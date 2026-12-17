@@ -16,6 +16,8 @@ import {
 import { HighlightTextarea, type Mark } from "./HighlightTextarea";
 import { SR_ONLY } from "./ActionBar";
 import { D } from "./days.messages";
+import { KeptRows, SourceCheckCard } from "./SourceCheckCard";
+import type { SourceActions } from "./useSourceAnswers";
 import { W } from "./workspace.messages";
 import {
   dayFindings, headingFindings, headingTitle, preambleFindings, sourceFor,
@@ -42,66 +44,99 @@ export type EditorLinks = {
   keyOf: Map<ReviewFinding, string>;
   activeKey: string | null;
   onSelect: (key: string) => void;
-  /** Registers the textarea of an editor ("body:<index>", "title:<index>", "preamble"). */
+  /** Registers the textarea of an editor ("body:<index>", "title:<index>", "preamble", "field:<name>"). */
   register: (slot: string, el: HTMLTextAreaElement | null) => void;
+  /** AA-1428: the answers about the source-check sentences. */
+  source: SourceActions;
 };
+
+const placeOf = (f: ReviewFinding): Span => ({ start: f.start ?? 0, end: f.end ?? 0 });
+
+/** The place of a heading's finding inside the day's title. */
+function titlePlace(day: ReviewDay): (f: ReviewFinding) => Span {
+  const off = titleStart(day);
+  return (f) => ({ start: (f.start ?? 0) - off, end: (f.end ?? 0) - off });
+}
 
 /** A finding of one editor: its span in the edited text, `gone` once its words were rewritten. */
 export type Located = { finding: ReviewFinding; key: string; span: Span | null; gone: boolean };
 
-/** The findings' spans found again in the edited text (null: the words are gone). `offset` moves a span from the
- * checked text into the edited piece (the title starts after the heading's prefix). */
-function locate(findings: ReviewFinding[], original: string, edited: string, keyOf: Map<ReviewFinding, string>,
-  offset = 0): Located[] {
-  const spans = findings.map((f) => ({ start: (f.start ?? 0) - offset, end: (f.end ?? 0) - offset }));
+/** The findings' spans found again in the edited text (null: the words are gone). `spanOf` gives a finding's place in
+ * `original` when it counts from elsewhere (the title starts after the heading's prefix, a list item on its line). */
+export function locate(findings: ReviewFinding[], original: string, edited: string, keyOf: Map<ReviewFinding, string>,
+  spanOf: (f: ReviewFinding) => Span | null = placeOf): Located[] {
+  const spans = findings.map((f) => spanOf(f) ?? { start: 0, end: 0 });
   const found = relocateSpans(original, edited, spans);
   return findings.map((finding, i) => ({
     finding, key: keyOf.get(finding) ?? "", span: found[i], gone: found[i] == null && finding.start != null,
   }));
 }
 
-function marksOf(list: Located[], activeKey: string | null, label: (s: Severity) => string): Mark[] {
+export function marksOf(list: Located[], activeKey: string | null, label: (s: Severity) => string): Mark[] {
   return list.filter((l) => l.span).map((l) => ({
     ...(l.span as Span), key: l.key, severity: l.finding.severity, active: l.key === activeKey,
     title: `${label(l.finding.severity)}: ${l.finding.message}`,
   }));
 }
 
-/** The findings of one editor: full severity label, the reason, "changed" once the words are gone; a click selects. */
-export function FindingRows({ list, activeKey, onSelect }: {
+/** The findings of one editor: full severity label, the reason, "changed" once the words are gone; a click selects.
+ * AA-1428: a source-check sentence is a card beside what the supplier wrote; the kept ones follow, folded. */
+export function FindingRows({ ws, list, kept = [], links }: {
+  ws: ReviewWorkspace; list: Located[]; kept?: ReviewFinding[]; links: EditorLinks;
+}) {
+  const t = useT(W);
+  const rows = list.filter((l) => !l.finding.check);
+  const cards = list.filter((l) => l.finding.check);
+  return (
+    <>
+      {list.length > 0 && (
+        <div style={{ marginTop: SPACE.sm }}>
+          <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, marginBottom: SPACE["2xs"] }}>{t("findingsTitle")}</div>
+          <PlainRows list={rows} activeKey={links.activeKey} onSelect={links.onSelect} />
+          <div style={{ display: "grid", gap: SPACE.sm, marginTop: rows.length && cards.length ? SPACE.sm : 0 }}>
+            {cards.map((l) => (
+              <SourceCheckCard key={l.finding.check!.subject_key ?? l.key} f={l.finding} active={l.key === links.activeKey}
+                gone={l.gone} selectTitle={t("findingSelect")} source={links.source} onSelect={() => links.onSelect(l.key)} />
+            ))}
+          </div>
+        </div>
+      )}
+      <KeptRows ws={ws} list={kept} source={links.source} />
+    </>
+  );
+}
+
+function PlainRows({ list, activeKey, onSelect }: {
   list: Located[]; activeKey: string | null; onSelect: (key: string) => void;
 }) {
   const t = useT(W);
   const sev = useSevLabel();
   if (!list.length) return null;
   return (
-    <div style={{ marginTop: SPACE.sm }}>
-      <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, marginBottom: SPACE["2xs"] }}>{t("findingsTitle")}</div>
-      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: SPACE["2xs"] }}>
-        {list.map((l) => {
-          const gone = l.gone;
-          return (
-            <li key={l.key}>
-              <ListButton
-                selected={l.key === activeKey}
-                aria-current={l.key === activeKey ? "true" : undefined}
-                title={gone ? t("findingGone") : t("findingSelect")}
-                onClick={() => onSelect(l.key)}
-                style={{ alignItems: "flex-start", opacity: gone ? 0.7 : 1 }}
-              >
-                <Badge tone={gone ? "neutral" : SEV_TONE[l.finding.severity]} style={{ flexShrink: 0 }}>
-                  {sev(l.finding.severity)}
-                </Badge>
-                <span style={{ minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.5, color: K.body }}>
-                  <span style={{ textDecoration: gone ? "line-through" : undefined }}>{l.finding.message}</span>
-                  {gone && <span style={{ display: "block", color: K.muted }}>{t("findingGone")}</span>}
-                </span>
-              </ListButton>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: SPACE["2xs"] }}>
+      {list.map((l) => {
+        const gone = l.gone;
+        return (
+          <li key={l.key}>
+            <ListButton
+              selected={l.key === activeKey}
+              aria-current={l.key === activeKey ? "true" : undefined}
+              title={gone ? t("findingGone") : t("findingSelect")}
+              onClick={() => onSelect(l.key)}
+              style={{ alignItems: "flex-start", opacity: gone ? 0.7 : 1 }}
+            >
+              <Badge tone={gone ? "neutral" : SEV_TONE[l.finding.severity]} style={{ flexShrink: 0 }}>
+                {sev(l.finding.severity)}
+              </Badge>
+              <span style={{ minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.5, color: K.body }}>
+                <span style={{ textDecoration: gone ? "line-through" : undefined }}>{l.finding.message}</span>
+                {gone && <span style={{ display: "block", color: K.muted }}>{t("findingGone")}</span>}
+              </span>
+            </ListButton>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -199,7 +234,7 @@ function BodyEditor({ ws, day, id, label, value, readOnly, marks, facts, list, l
         describedBy={legend ? `${id}-f` : undefined} textareaRef={(el) => links.register(`body:${day.index}`, el)}
         minRows={4} />
       {legend && <p id={`${id}-f`} style={{ fontSize: TYPE.caption, color: K.muted, margin: `${SPACE.xs} 0 0` }}>{t("factLegend")}</p>}
-      <FindingRows list={list} activeKey={links.activeKey} onSelect={links.onSelect} />
+      <FindingRows ws={ws} list={list} kept={(ws.kept ?? []).filter((f) => f.day_index === day.index)} links={links} />
       {!wide && <SourcePane ws={ws} day={day} folded />}
     </div>
   );
@@ -221,7 +256,7 @@ export function DayEditor({ ws, day, value, title, edited, readOnly, links, onEd
   const wide = useMediaQuery("(min-width: 1024px)");
   const label = td("dayLabel", day.day, day.last_day);
   const inBody = locate(dayFindings(ws.findings, day.index), day.body, value, links.keyOf);
-  const inTitle = locate(headingFindings(ws.findings, day.index), headingTitle(day), title, links.keyOf, titleStart(day));
+  const inTitle = locate(headingFindings(ws.findings, day.index), headingTitle(day), title, links.keyOf, titlePlace(day));
   const facts = relocateSpans(day.body, value, day.source_facts ?? []).filter((s): s is Span => s != null);
   const all = [...inTitle, ...inBody];
   const editor = (
@@ -280,7 +315,7 @@ export function PreambleEditor({ ws, value, edited, readOnly, links, onEdit, onU
       <HighlightTextarea id={`${id}-b`} value={value} onChange={onEdit} readOnly={readOnly}
         marks={marksOf(list, links.activeKey, sev)} minRows={whole ? 10 : 4}
         textareaRef={(el) => links.register("preamble", el)} />
-      <FindingRows list={list} activeKey={links.activeKey} onSelect={links.onSelect} />
+      <FindingRows ws={ws} list={list} links={links} />
     </section>
   );
 }

@@ -43,7 +43,49 @@ export type ReviewFinding = {
   message: string;
   /** "heading": the span is inside the day's heading (a word in its title); null: inside the body or the field. */
   part?: "heading" | null;
+  /** AA-1428: only on a source-check finding: the sentence beside what the supplier wrote, and the answer. */
+  check?: SourceCheck;
 };
+
+/** AA-1428: a reviewer's answer about one sentence. `basis` (kept only) is optional: where the fact comes from. */
+export type SentenceAnswer = {
+  kind: "kept" | "unsupported"; basis: "in_source" | "background" | null; by: string | null; by_name: string | null;
+  at: string | null;
+};
+
+/** A part of the source: a field, or one day of the itinerary. */
+export type SourcePlace = { field: string; day: number | null };
+
+/** A passage of the source; `whole`: no close sentence was found, so this is the whole day or field. `at` is its place
+ * in `source_fields` (code points). */
+export type SourcePassage = SourcePlace & {
+  text: string; whole: boolean; at: { index: number; start: number; end: number } | null;
+};
+
+export type SourceCheck = {
+  /** The whole sentence around the checked words. */
+  sentence: string;
+  subject_key: string | null;
+  /** Every checked piece of the sentence (the checker stops at "St."): an answer is sent for all of them. */
+  subject_keys: string[];
+  /** Why this sentence has no answer here: no stored check to answer, or elephant riding (its own finding). */
+  blocked: "not_logged" | "policy" | null;
+  /** The reasons, the strongest first. */
+  codes: string[];
+  answer: SentenceAnswer | null;
+  /** It was kept before, but the sentence in front of it changed since. */
+  asked_again: boolean;
+  /** Numbers and names the source does not have (usually none). */
+  missing: string[];
+  /** The closest passage by our own word match, never the checker's reason; null: nothing close. */
+  passage: SourcePassage | null;
+  /** The fact stands in a day this sentence was not compared with. */
+  elsewhere: SourcePassage | null;
+  compared: SourcePlace[];
+};
+
+/** One field or day of the source as the supplier wrote it. */
+export type SourceField = SourcePlace & { last_day: number | null; text: string };
 
 export type SourceDay = { day: number; last_day: number; text: string };
 
@@ -63,8 +105,12 @@ export type ReviewWorkspace = {
   preamble: string;
   days: ReviewDay[];
   findings: ReviewFinding[];
+  /** AA-1428: the sentences a reviewer kept: listed, never counted as something to look at. */
+  kept?: ReviewFinding[];
   counts: Record<Severity, number>;
   source_days: SourceDay[];
+  /** AA-1428: the whole source, every field and line. */
+  source_fields?: SourceField[];
   notes: string[];
   human_attest_publish: boolean;
   two_person_publish: boolean;

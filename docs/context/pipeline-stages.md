@@ -46,7 +46,8 @@
   Ground truth for the Jev Question (AA-845): in a Review Queue review ("Source check" tab) a reviewer
   marks single sentences unsupported (`decision_log.outcome` truth=false for that sentence only); a
   Review approve stamps truth=true on the rest, a Review reject stamps nothing (it judges the whole
-  version). `GET /admin/decisions/claim-sample` rebuilds a stratified sentence sample (+ the source
+  version). A sentence a reviewer keeps ("Correct, keep it", AA-1428) is not a truth label by itself (truth null);
+  its optional reason is ("It is in the source" true, "General knowledge" false), and an approve keeps it. `GET /admin/decisions/claim-sample` rebuilds a stratified sentence sample (+ the source
   Jev read) for panel labelling ($0).
 - **A1 day oracle + quality shadow** (AA-925, Quality System v1 Q-2): one duration / day-marker reader,
   `services/content_generation/day_parse.py` (`prompts._estimate_day_count` and `seo_meta_utils.tour_days`
@@ -401,7 +402,15 @@
     field (the review's version against the saved draft) next to the confirmations, so stray text is seen before it
     goes live; text before
     the first heading, or the whole itinerary when no canonical heading can be read (or it is empty), is edited as one
-    block, so a tour with a legacy itinerary can be fixed there too; a save is the draft
+    block, so a tour with a legacy itinerary can be fixed there too. Each source-check sentence (AA-1428,
+    `services/quality/sentence_answers.py`, `sentence_source.py`, no model call) is one optional card: the sentence, the
+    closest passage of the source it was compared with (our word match, not the checker's reason; a weak match shows
+    the whole day or field) and the whole source one click away (`source_fields`). Keep is stored per source + sentence
+    in `decision_log.outcome` (`POST .../claims/label` `{kept, basis?}`), so it holds in later versions; a kept sentence
+    moves to `kept`, always listed with who and when, and is asked again when it opens with "It" / "There" and the
+    sentence before it changed. A sentence the checker read in two pieces ("St.") is one card; `also` sends its other keys,
+    stored together or not at all. No Keep without a stored check row, none for an elephant-riding sentence, another
+    day's copy is asked separately, another person's answer is replaced only on request. A save is the draft
     save with `base_version_num` = the review's version (409 `draft_other_base` against another version's draft) and
     its audit row keeps the before / after text of each changed day (and its heading when the title changed). `POST /admin/review-queue/{id}/publish`
     (`content.publish | review.act`) publishes that draft through the **human-attest gate**

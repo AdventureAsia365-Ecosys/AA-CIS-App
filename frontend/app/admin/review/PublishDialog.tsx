@@ -8,10 +8,11 @@
 
 import { Send, ShieldCheck } from "lucide-react";
 import {
-  Button, Checkbox, K, Modal, RADIUS, SPACE, Spinner, TYPE, sans, useIsPhone, useT, type Translator,
+  Button, Callout, Checkbox, K, Modal, RADIUS, SPACE, Spinner, TYPE, sans, useIsPhone, useT, type Translator,
 } from "../../_kit";
 import { D, CONFIRM_KEYS } from "./days.messages";
 import { FIELD } from "./messages";
+import { S } from "./sourceCheck.messages";
 import { W } from "./workspace.messages";
 import type { Busy } from "./useReviewActions";
 import type { ReviewFinding, ReviewWorkspace } from "@/lib/reviewDays";
@@ -177,6 +178,7 @@ export function PublishDialog({
 }) {
   const t = useT(W);
   const td = useT(D);
+  const ts = useT(S);
   const attest = ws.human_attest_publish;
   const missing = codes.filter((c) => !ticked.has(c)).length;
   const footer = (
@@ -188,6 +190,7 @@ export function PublishDialog({
       footer={footer} testId="review-publish-dialog">
       <div style={{ display: "grid", gap: SPACE.xl }}>
         <Changes days={days} fields={fields} />
+        {(ws.kept?.length ?? 0) > 0 && <Callout tone="info">{ts("publishKept", ws.kept!.length)}</Callout>}
         {attest && codes.length > 0 && <ConfirmList ws={ws} codes={codes} ticked={ticked} onTick={onTick} />}
         {!attest && <ChecksStep ws={ws} busy={busy} onChecks={onChecks} />}
       </div>

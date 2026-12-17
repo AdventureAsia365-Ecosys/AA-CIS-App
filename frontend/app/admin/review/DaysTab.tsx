@@ -29,7 +29,7 @@ function TourFindings({ ws, links }: { ws: ReviewWorkspace; links: EditorLinks }
   return (
     <section id="rv-tour" style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, background: K.card, padding: SPACE.lg }}>
       <h3 style={{ margin: 0, fontSize: TYPE.h3, color: K.ink }}>{td("tourIssues")}</h3>
-      <FindingRows list={list} activeKey={links.activeKey} onSelect={links.onSelect} />
+      <FindingRows ws={ws} list={list} links={links} />
     </section>
   );
 }

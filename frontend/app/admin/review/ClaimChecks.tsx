@@ -11,7 +11,8 @@ import { ShieldAlert, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { K, Button, Badge, Spinner, useT, type Tone, type Translator, SPACE, TYPE } from "../../_kit";
 import { FIELD, M } from "./messages";
-import { fetchReviewClaims, labelReviewClaim, type ReviewClaim } from "./reviewApi";
+import { fetchReviewClaims, type ReviewClaim } from "./reviewApi";
+import type { SourceActions } from "./useSourceAnswers";
 
 type T = Translator<typeof M.en>;
 
@@ -31,7 +32,17 @@ function fieldName(c: ReviewClaim, t: T, field: Translator<typeof FIELD.en>): st
   return c.day != null ? t("day", base, c.day) : base;
 }
 
-export function ClaimChecks({ reviewId, canLabel }: { reviewId: string; canLabel: boolean }) {
+/** The reviewer's own answer about the sentence, when there is one. */
+function AnswerBadge({ c, t }: { c: ReviewClaim; t: T }) {
+  if (c.marked_unsupported) return <Badge tone="danger" dot={false}>{t("markedUnsupported")}</Badge>;
+  return c.kept ? <Badge tone="success" dot={false}>{t("keptAnswer")}</Badge> : null;
+}
+
+export function ClaimChecks({ reviewId, canLabel, onAnswer }: {
+  reviewId: string; canLabel: boolean;
+  /** AA-1428: stores the answer and shows it on the sentence's card too; asks before it replaces another person's. */
+  onAnswer: SourceActions["answer"];
+}) {
   const qc = useQueryClient();
   const t = useT(M);
   const fieldT = useT(FIELD);
@@ -44,7 +55,7 @@ export function ClaimChecks({ reviewId, canLabel }: { reviewId: string; canLabel
   });
   const label = useMutation({
     mutationFn: (v: { subjectKey: string; unsupported: boolean }) =>
-      labelReviewClaim(reviewId, v.subjectKey, v.unsupported),
+      onAnswer([v.subjectKey], { unsupported: v.unsupported }),
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 
@@ -123,7 +134,7 @@ export function ClaimChecks({ reviewId, canLabel }: { reviewId: string; canLabel
                     {fieldName(c, t, fieldT)}
                   </span>
                   <Badge tone={b.tone}>{b.text}</Badge>
-                  {c.marked_unsupported && <Badge tone="danger" dot={false}>{t("markedUnsupported")}</Badge>}
+                  <AnswerBadge c={c} t={t} />
                 </div>
                 <div style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.55, overflowWrap: "anywhere" }}>{c.sentence}</div>
               </div>
@@ -155,11 +166,6 @@ export function ClaimChecks({ reviewId, canLabel }: { reviewId: string; canLabel
           );
         })}
       </ul>
-      {label.isError && (
-        <div style={{ fontSize: TYPE.caption, color: K.danger, marginTop: SPACE.sm }}>
-          {label.error instanceof Error ? label.error.message : t("labelFailed")}
-        </div>
-      )}
     </section>
   );
 }

@@ -3,7 +3,11 @@
 
   GET  /review-queue/{review_id}/findings  the review's CURRENT text (the person's open draft of the review's version,
                                            else the version itself) cut into days, every finding with its day and
-                                           exact span, the source days beside them, the general remarks of the AI
+                                           exact span, the source days beside them, each doubtful sentence with
+                                           what the supplier wrote about it and the reviewer's answer (AA-1428:
+                                           answered ones are in ``kept``, the whole source in ``source_fields``;
+                                           the answers are POST .../claims/label, review.py), the general remarks
+                                           of the AI
                                            judge as tour-level notes, the text hash a publish attests (content.read).
                                            Recomputed on each call with no model call (services/quality/review_days).
   POST /review-queue/{review_id}/publish   Publish to Master: the person's draft of the review's version goes live
@@ -30,6 +34,7 @@ from api.services import content_publish_gate as gate
 from services.content_generation import tour_draft as td
 from services.quality import human_attest
 from services.quality import review_days as day_checks
+from services.quality import sentence_answers, sentence_source
 
 _REVIEW_SQL = f"""
     SELECT rq.id::text AS review_id, rq.tour_id::text AS tour_id, rq.review_status::text AS review_status,
@@ -78,41 +83,6 @@ def _notes(failure_summary: Optional[str], issues: Any) -> list[str]:
     return out
 
 
-async def _unsupported(conn: Any, source: dict, current: dict, stored_meta: Any) -> list[dict]:
-    """The source-check sentences of the CURRENT text, read from what is stored (no Jev call): the grounding
-    violations of the review's version, the newest logged Jev verdict of each sentence that is still in the text (a
-    sentence the person rewrote has a new key and no verdict), and the reviewer's own 'not in the source' marks."""
-    from services.content_generation import grounding as gr
-    out: list[dict] = []
-    grounding = _jsonish(stored_meta, {}).get("grounding")
-    for v in (grounding.get("violations") or []) if isinstance(grounding, dict) else []:
-        if isinstance(v, dict) and v.get("sentence"):
-            out.append({"field": v.get("field"), "day": v.get("day"), "sentence": v["sentence"],
-                        "code": v.get("code") or "UNSUPPORTED_CLAIM",
-                        "message": "The source check found this sentence unsupported by the source"})
-    generated = {"subtitle": current.get("aa_subtitle"), "summary": current.get("aa_summary"),
-                 "highlights": _as_list(current.get("aa_highlights")), "itineraries": current.get("aa_itineraries")}
-    units = gr.review_units(source, generated)
-    if not units:
-        return out
-    verdicts = await gr.latest_verdicts(conn, [u["subject_key"] for u in units])
-    for u in units:
-        v = verdicts.get((gr.QUESTION, u["subject_key"]))
-        if v is None:
-            continue
-        label = v.get("outcome") or {}
-        if label.get("source") == gr.REVIEW_UNSUPPORTED_SOURCE:
-            out.append({**u, "code": "MARKED_UNSUPPORTED", "message": "A reviewer marked this sentence as not in "
-                                                                      "the source"})
-        elif v.get("zone") == "reject":
-            out.append({**u, "code": "UNSUPPORTED_CLAIM", "message": "The source check found no support for this "
-                                                                     "sentence"})
-        elif v.get("zone") == "grey" and v.get("probability") is not None and v["probability"] < 0.5:
-            out.append({**u, "code": "CLAIM_UNCERTAIN", "message": "The source check was not sure the source "
-                                                                   "supports this sentence"})
-    return out
-
-
 def _source_days(source: dict) -> list[dict]:
     from services.content_generation.s1_writer_v2 import source_day_blocks
     from services.quality.s1_facts import field_text
@@ -136,7 +106,7 @@ async def _workspace(conn: Any, review_id: str, request: Optional[Request] = Non
     fields = td.fields_of(current)
     view = day_checks.findings(fields, source=source, confirmable=await human_attest.confirmable(conn),
                                 forbidden_words=words, country=country,
-                                unsupported=await _unsupported(conn, source, fields, row["metadata"]))
+                                unsupported=await sentence_answers.doubtful(conn, source, fields, row["metadata"]))
     return {
         "review_id": row["review_id"], "tour_id": row["tour_id"], "review_status": row["review_status"],
         "version": {"id": row["version_id"], "version_num": row["version_num"]},
@@ -152,6 +122,8 @@ async def _workspace(conn: Any, review_id: str, request: Optional[Request] = Non
         "fields": fields,
         **view,
         "source_days": _source_days(source),
+        # AA-1428: the whole source as the supplier wrote it; a source-check passage points into it (check.passage.at)
+        "source_fields": sentence_source.source_panel(source),
         "notes": _notes(row["failure_summary"], row["issues"]),
         "human_attest_publish": await human_attest.attest_on(conn),
         "two_person_publish": await gate.switch_on(conn),
