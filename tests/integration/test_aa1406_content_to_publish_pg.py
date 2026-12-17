@@ -237,7 +237,9 @@ async def test_the_publish_of_a_sent_sheet_draft_records_that_it_is_the_sent_tex
     draft_id = await _fact_draft(conn, tour_id)
     await _send_facts(conn, tour_id)
     with patch.object(tour_detail, "_source_fanout_raw", AsyncMock()):
-        pub = await fact_drafts.publish_fact_draft(tour_id, _request(conn, user=APPROVER), x_admin_secret="s")
+        # AA-1429: the approver holds content.publish (the built-in content role sends for approval)
+        pub = await fact_drafts.publish_fact_draft(tour_id, _request(conn, role="content_lead", user=APPROVER),
+                                                   x_admin_secret="s")
     assert pub["updated"] == ["duration"]
     row = await conn.fetchrow("SELECT actor, details FROM acp_shared.audit_log WHERE action = "
                               "'raw_tour.sheet_draft_published' AND resource_id = $1", tour_id)

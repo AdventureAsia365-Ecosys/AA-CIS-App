@@ -43,7 +43,8 @@ class _OneConnPool:
         yield self.conn
 
 
-def _request(conn, *, role="content", user=EDITOR, body=None):
+# AA-1429: the editor who also publishes is a content lead (the built-in content role sends for approval)
+def _request(conn, *, role="content_lead", user=EDITOR, body=None):
     return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=_OneConnPool(conn))), scope={},
                            headers={"x-admin-role": role, "x-admin-user-id": user},
                            json=AsyncMock(return_value=body or {}))
@@ -172,9 +173,9 @@ async def test_two_person_switch_refuses_the_writer_and_the_content_role(conn):
     await conn.execute("UPDATE silver_aa_internal.generated_content SET revalidate_passed = true WHERE id = $1::uuid",
                        out["draft"]["id"])
     await _switch(conn, True)
-    with pytest.raises(HTTPException) as e:          # content (no content.publish)
+    with pytest.raises(HTTPException) as e:          # content (no content.publish): AA-1429, whatever the switch
         await ap.publish_tour_draft(tour_id, _request(conn, role="content", user=LEAD), x_admin_secret="s")
-    assert e.value.status_code == 403 and e.value.detail["code"] == "two_person_required"
+    assert e.value.status_code == 403 and e.value.detail["code"] == "approval_required"
     # the lead edits the draft too: now an editor of it, so the lead may not publish it either
     await ap.put_tour_draft(tour_id, _request(conn, role="content_lead", user=LEAD), ap.drafts.DraftSave(
         fields={"aa_summary": "Three calm days"}, reason="zz tone"))
@@ -259,7 +260,7 @@ async def test_an_excel_reimport_merges_field_by_field_and_the_hand_edit_wins(co
     fields = [(f["field"], f["before"], f["after"]) for f in state["draft"]["fields"]]
     assert fields == [("duration", "3 days", "4 days")]
     with patch.object(ap.tour_detail, "_source_fanout_raw", AsyncMock()) as fan:
-        pub = await ap.publish_fact_draft(tour_id, _request(conn, role="content", user=LEAD), x_admin_secret="s")
+        pub = await ap.publish_fact_draft(tour_id, _request(conn, role="content_lead", user=LEAD), x_admin_secret="s")
     assert pub["updated"] == ["duration"] and fan.await_args.args[3] == ["duration"]
     row = await conn.fetchrow("SELECT duration, inclusions FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid",
                               tour_id)
@@ -379,8 +380,8 @@ async def test_a_check_that_ran_on_older_text_never_passes_the_newer_text(conn):
 async def test_aa1407_draft_and_versions_carry_the_gate_refusal(conn):
     """AA-1407: GET draft / versions say whether this caller's publish or promote would be refused, with the editors the
     publish counts (read on real Postgres). Switch on: the draft's author gets same_person, another approver none, the
-    built-in content role two_person_required on the approved version; a custom role without content.publish gets
-    approval_required."""
+    built-in content role approval_required on the approved version (AA-1429); a custom role without content.publish
+    gets approval_required."""
     from api.core.staff_authz import StaffPrincipal
     from api.routers.admin_pipeline import _publish
     tour_id, _v1 = await _tour(conn)
@@ -394,7 +395,7 @@ async def test_aa1407_draft_and_versions_carry_the_gate_refusal(conn):
     assert other["publish_refusal"] is None
     versions = (await ap.list_tour_versions(tour_id, _request(conn, role="content"), x_admin_secret="s"))["versions"]
     assert [(v["version_num"], v["status"], v["publish_refusal"]) for v in versions] == [
-        (2, "draft", None), (1, "approved", "two_person_required")]
+        (2, "draft", None), (1, "approved", "approval_required")]   # AA-1429: the built-in content role
     writer = StaffPrincipal(kind="staff", role="custom_content_writer", auth="cognito",
                             perms=frozenset({"content.read", "content.write", "review.act"}))
     with patch.object(_publish, "_principal", lambda _r: writer):

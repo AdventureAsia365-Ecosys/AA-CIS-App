@@ -349,5 +349,6 @@ async def test_a_trashed_source_leaves_the_review_tile_like_the_page(conn, monke
 async def test_a_content_role_gets_only_its_tiles(conn):
     assert list(await _summary(conn, "content")) == [
         "review_assigned_to_me", "review_waiting", "supply_drafts", "supply_no_description", "aa_content_drafts",
-        "review_held_by_policy", "tours_without_cover", "s1_decided_for_you"]  # AA-1393: content holds photos.write
+        "review_held_by_policy", "sent_for_approval",   # AA-1429: the built-in content role sends for approval
+        "tours_without_cover"]  # AA-1393: content holds photos.write
     assert list(await _summary(conn, "tenant_qa")) == ["compliance_holds", "place_cards_to_review"]

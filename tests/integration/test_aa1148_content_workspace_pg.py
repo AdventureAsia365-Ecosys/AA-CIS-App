@@ -69,7 +69,8 @@ class _OneConnPool:
         yield self.conn
 
 
-def _request(conn, *, role="content", user=EDITOR):
+# AA-1429: the person who publishes here holds content.publish (the built-in content role sends for approval)
+def _request(conn, *, role="content_lead", user=EDITOR):
     return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=_OneConnPool(conn))), scope={},
                            headers={"x-admin-role": role, "x-admin-user-id": user}, json=AsyncMock(return_value={}))
 
