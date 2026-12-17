@@ -141,6 +141,14 @@ def test_a_riding_sentence_is_known_where_it_stands(text, sentence, rides):
     assert sa.names_riding({"summary": text}, {"field": "summary", "sentence": sentence}, "Invented Land") is rides
 
 
+def test_a_highlight_is_not_read_as_the_longer_one_that_holds_its_words():
+    walk, ride = "Follow the old fern path", "Follow the old fern path on an elephant ride"
+    page = {"highlights": [ride, walk]}
+    rides = [sa.names_riding(page, {"field": "highlights", "day": None, "sentence": s}, None) for s in (walk, ride)]
+    assert rides == [False, True]
+    assert sa._wholes(page, {"field": "highlights", "day": None, "sentence": walk}) == [sa._hash(walk)]
+
+
 def test_riding_is_read_in_the_day_of_the_piece():
     text = f"Day 1 — Camp\n{CAMP} Kala on foot.\n\nDay 2 — River\n{CAMP} {RIDE}"
     on = [sa.names_riding({"itineraries": text}, {"field": "itineraries", "day": d, "sentence": CAMP}, None)

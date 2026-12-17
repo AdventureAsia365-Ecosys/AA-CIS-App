@@ -84,6 +84,23 @@ test("a sentence stands beside what the supplier wrote; the whole source opens a
   })).toBe(IT);
 });
 
+test("typing survives a lost connection while another person saved", async ({ page, context }) => {
+  const ws = workspace();
+  const api = await reviewApi(page, ws);
+  await open(page);
+  const text = day(page, 1).getByRole("textbox", { name: "Day 1 text" });
+  await text.fill("My unsaved day one.");
+  ws.text_sha = "c".repeat(64);                                   // what the next read would bring
+  await page.clock.setFixedTime(new Date(Date.now() + 120_000));  // the loaded review is not fresh any more
+  const reads = api.reads;
+  await context.setOffline(true);
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
+  await context.setOffline(false);
+  await page.waitForTimeout(1500);
+  await expect(text).toHaveValue("My unsaved day one.");
+  expect(api.reads).toBe(reads);
+});
+
 test("Keep folds the card with who and when, keeps the typing, and Undo brings it back", async ({ page }) => {
   const api = await reviewApi(page);
   await open(page);

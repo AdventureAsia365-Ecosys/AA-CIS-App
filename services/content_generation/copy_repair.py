@@ -64,7 +64,10 @@ Return strict JSON only."""
 
 WORDING, MEAL = "source_wording", "meal_promise"
 _BREAK_RE = re.compile(r"(?<=[.!?])([\"'’”)\]]*)\s+(?=[\"'‘“(]?[A-Z]|\[)")
-_ABBREVIATION_RE = re.compile(r"\b(?:St|Mt|Mr|Mrs|Ms|Dr|No|Jr|Sr|vs|approx|incl|e\.g|i\.e|[A-Z])\.$")
+# Titles, ranks and address words too (AA-1428): a cut after "The house of Gen." leaves half a sentence.
+_ABBREVIATION_RE = re.compile(
+    r"\b(?:Sts?|Ste|Mts?|Mr|Mrs|Ms|Dr|Prof|Gen|Col|Capt|Maj|Lt|Sgt|Pres|Gov|Rev|Fr|Ft|Ave|Blvd|Rd|No|Jr|Sr|vs|approx|"
+    r"incl|e\.g|i\.e|[A-Z])\.$")
 _LINE_LEAD_RE = re.compile(r"\s*(?:[-•*]\s+)?")
 _DAY_LEAD_RE = re.compile(r"\s*\**Days?\s+\d+[^—:\n]{0,12}(?:—|:)\s*")
 _BARE_EMPTY_RE = re.compile(

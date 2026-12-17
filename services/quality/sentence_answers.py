@@ -111,20 +111,22 @@ def answer_view(outcome: Optional[Mapping[str, Any]], names: Mapping[str, str]) 
 
 
 def whole_sentences(generated: Mapping[str, Any], unit: Mapping[str, Any]) -> list[tuple[str, int, int]]:
-    """(text, start, end) of the whole sentence around each place of a checked piece, in its field or its day."""
-    text, sentence = gr._as_text(generated.get(unit["field"])), unit["sentence"]
+    """(text, start, end) of the whole sentence around each place of a checked piece, in its field or its day. A longer
+    sentence or highlight that only contains the same words is another one (``sentence_text.places``)."""
+    value, sentence = generated.get(unit["field"]), unit["sentence"]
+    text = gr._as_text(value)
     texts = [text]
-    if unit["field"] == "itineraries" and unit.get("day") is not None:
+    if unit["field"] == "highlights" and isinstance(value, list):
+        items = [gr._as_text(v) for v in value]
+        texts = [v for v in items if v.strip() == sentence] or items
+    elif unit["field"] == "itineraries" and unit.get("day") is not None:
         from services.quality.review_days import split_days
         days = [d.body for d in split_days(text)[1] if d.first <= unit["day"] <= d.last]
         texts = [body for body in days if sentence in body] or texts
-    out = []
-    for t in texts:
-        at = t.find(sentence) if sentence else -1
-        while at >= 0:
-            out.append((t, *sentence_text.whole(t, at, at + len(sentence))))
-            at = t.find(sentence, at + 1)
-    return out
+    found = [(t, *sentence_text.places(t, sentence)) for t in texts]
+    own = any(alone for _t, _at, alone in found)
+    return [(t, *sentence_text.whole(t, at, at + len(sentence))) for t, places, alone in found if alone or not own
+            for at in places]
 
 
 def _wholes(generated: Mapping[str, Any], unit: Mapping[str, Any]) -> list[str]:

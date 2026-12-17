@@ -117,9 +117,10 @@ export function ReviewWorkspace({ reviewId }: { reviewId: string }) {
   const { role } = useAdminIdentity();
   const [done, setDone] = useState<Published | null>(null);
   const key = useMemo(() => ["review-findings", reviewId], [reviewId]);
-  // Once published the page shows its published state and does not fetch the closed review again.
+  // Once published the page shows its published state and does not fetch the closed review again. A new text remounts
+  // the form (below), so it is read again only when the page asks: never because the connection came back (AA-1428).
   const { data: ws, isError, refetch } = useQuery({
-    queryKey: key, queryFn: () => fetchReviewFindings(reviewId), enabled: done === null,
+    queryKey: key, queryFn: () => fetchReviewFindings(reviewId), enabled: done === null, refetchOnReconnect: false,
   });
   const tourId = ws?.tour_id ?? null;
   const { data: row } = useQuery({
