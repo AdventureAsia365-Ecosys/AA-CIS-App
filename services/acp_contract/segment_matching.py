@@ -80,6 +80,9 @@ from services.acp_contract.atom_ranking import atoms_say_transit, classify_exclu
 from services.acp_contract.research_carry import after_matching
 # AA-988 — the segment-write lock shared with the orphan GC (recompute stage `segment_gc`).
 from services.acp_contract.segment_gc import holds_segment_lock_shared
+from services.acp_contract.segment_members import (
+    brand_fit_follows, drop_dead_members, hold_inputs, place_members, plans_again, tour_inputs,
+)
 
 # ── reference table, ported from Ms. Thư's aa-social-media (reference/action-verbs.toml) ───
 # Deliberately narrow (see that file's own comment) — only add a class when a real export shows
@@ -990,24 +993,9 @@ async def _assert_written_one_country(conn, written_ids: Iterable[str],
             + "; ".join(f"{sid} {sorted(c)}" for sid, c in sorted(worse.items())[:10]))
 
 
-# AA-988 — member rows of THIS tour's dead atoms (soft-deleted by a re-atomize, or an empty-day marker). Not the
-# active-atom view: an atom of a paused / trashed tour is not dead and keeps its membership for a restore.
-_DEAD_MEMBERS_OF_TOUR_SQL = """
-    DELETE FROM acp_contract.atom_segment_member m
-     USING acp_contract.tour_atoms ta
-     WHERE ta.atom_id = m.atom_id AND ta.tour_id = $1::uuid AND (ta.deleted OR ta.is_empty_marker)
-"""
-
-
-def _rows_affected(status) -> int:
-    try:
-        return int(str(status).split()[-1])
-    except (ValueError, IndexError):
-        return 0
-
-
 @holds_segment_lock_shared
-async def run_segment_matching(tour_id: str, pool) -> dict:
+@plans_again
+async def run_segment_matching(tour_id: str, pool, *, clear_brand_fit: bool = False) -> dict:
     """Incrementally fold ONE tour's atoms into the platform-wide Segment set (AA-545 — replaces
     AA-509's per-tenant, full-recompute wrapper; see this module's own docstring for why and
     how). Triggered once, at A3, right after that tour's own atomize (`services/export/
@@ -1031,28 +1019,21 @@ async def run_segment_matching(tour_id: str, pool) -> dict:
     so a Segment left with dead members only becomes a zero-reference orphan for the `segment_gc` stage. The whole
     run holds the segment-write lock SHARED (`holds_segment_lock_shared`): the GC never deletes a Segment between
     this run's candidate read and its write.
+
+    AA-1428 — the write transactions of all runs go one after another, on the inputs each run planned on (a changed tour
+    is planned again, segment_members.hold_inputs). `clear_brand_fit`: the stored brand-fit scores of the changed
+    Segments go with the write (for the callers that do not clear them: the tour recompute and the catch-up).
     """
     async with pool.acquire() as conn:
-        atom_rows = await conn.fetch("""
-            SELECT ta.atom_id, ta.tour_id, ta.itinerary_day, ta.place, ta.action,
-                   ta.activity_type,
-                   coalesce(rt.country, '') AS country
-            FROM acp_contract.v_active_tour_atoms ta
-            LEFT JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = ta.tour_id
-            WHERE ta.tour_id = $1::uuid
-              AND ta.place IS NOT NULL AND ta.action IS NOT NULL
-        """, tour_id)
+        planned = await tour_inputs(conn, tour_id)
+        atom_rows, assigned_rows = planned.atoms, planned.assigned
         if not atom_rows:
             # AA-988 — a tour with no matchable atom left still drops its dead atoms' memberships
-            dead = _rows_affected(await conn.execute(_DEAD_MEMBERS_OF_TOUR_SQL, tour_id))
+            async with conn.transaction(), brand_fit_follows(conn, tour_id, clear_brand_fit):
+                dead = await drop_dead_members(conn, tour_id)
             return {"segments_written": 0, "atoms": 0, "aliases": 0, "existing_segments": 0,
                     "dead_members_removed": dead}
 
-        atom_ids = [r["atom_id"] for r in atom_rows]
-        assigned_rows = await conn.fetch("""
-            SELECT atom_id, segment_id FROM acp_contract.atom_segment_member
-            WHERE atom_id = ANY($1::text[])
-        """, atom_ids)
         # AA-695 — each existing Segment's country = its member tours' most common country.
         # S218 — scoped: a Segment never spans countries (may_join), so only this tour's country
         # (and unknown) can join; a Segment with no members has given way to an alias target and
@@ -1116,7 +1097,8 @@ async def run_segment_matching(tour_id: str, pool) -> dict:
     claimed = set(assigned.values())
 
     async with pool.acquire() as conn:
-        async with conn.transaction():
+        async with conn.transaction(), brand_fit_follows(conn, tour_id, clear_brand_fit) as touched:
+            await hold_inputs(conn, tour_id, planned)
             # AA-857 — a fresh mint that collides with another country's Segment (or an alias old
             # id) is re-minted before anything is written; read inside the write transaction to
             # keep the window to a concurrent run short (the check after the member insert closes it).
@@ -1127,6 +1109,7 @@ async def run_segment_matching(tour_id: str, pool) -> dict:
             # run fails here, before any write (the transaction rolls back).
             assert_each_atom_in_one_segment(to_write, [a.atom_id for a in forming_atoms])
             written_ids = {s.id for s in to_write} | {target for _, target in alias_rows}
+            touched |= written_ids
             # AA-857 — damage that predates this run (a Segment already mixed) is reported, and the
             # post-write check below fails only when this run adds a country to it.
             mixed_before = await _mixed_written(conn, written_ids)
@@ -1152,13 +1135,9 @@ async def run_segment_matching(tour_id: str, pool) -> dict:
                 """, excluded_atom_ids)
             # AA-988 — the same for this tour's DEAD atoms (replaced by a re-atomize): their Segments are left to the
             # `segment_gc` stage when nothing else refers to them. Other tours are untouched.
-            dead_members = _rows_affected(await conn.execute(_DEAD_MEMBERS_OF_TOUR_SQL, tour_id))
-            if to_write:
-                await conn.executemany("""
-                    INSERT INTO acp_contract.atom_segment_member (segment_id, atom_id)
-                    VALUES ($1, $2)
-                    ON CONFLICT DO NOTHING
-                """, [(s.id, atom_id) for s in to_write for atom_id in s.atom_ids])
+            dead_members = await drop_dead_members(conn, tour_id)
+            # AA-1428 — an atom that moved leaves its old Segment: one membership per atom.
+            left_members = await place_members(conn, to_write)
 
             if alias_rows:
                 await conn.executemany("""
@@ -1190,7 +1169,7 @@ async def run_segment_matching(tour_id: str, pool) -> dict:
         "segments_written": len(to_write), "atoms": len(new_atoms), "aliases": len(alias_rows),
         "existing_segments": len(existing_rows), "same_place_asked": asked, "kept_apart": len(apart),
         "excluded_atoms": len(excluded_atom_ids), "dead_members_removed": dead_members,
-        "reminted": len(remints),
+        "left_members_removed": left_members, "reminted": len(remints),
         "remints": {old: r["to"] for old, r in remints.items()},
         "unclaimed_existing": guard.unclaimed_existing,
         "already_mixed": sorted(mixed_before),

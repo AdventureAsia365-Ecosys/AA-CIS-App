@@ -654,7 +654,13 @@
     "Adventure Asia catalog writer", `generated_at` = `updated_at` else `published_at`; `model` and `human_edited`
     null, both recorded admin-side on `generated_content`) to `/v1/tours/pool`, `/v1/tours/{id}` and `/{id}/full`.
     **A3 atomize is a job** (`a3_atomize`, one tour at a time), enqueued by publish
-    (`process_export`) and by `POST /admin/atoms/atomize` (one job per tour).
+    (`process_export`) and by `POST /admin/atoms/atomize` (one job per tour). AA-1428 (S314): a job whose version the
+    tour no longer serves writes nothing and ends succeeded with `atomize.status = "superseded"` (checked at the start
+    and in the transaction of each day); a later step that fails (Segments, brand-fit cache, card links, place job) fails
+    the attempt, the next one repeats the steps, and the last failure stays visible as a failed job.
+  - **One membership per atom (AA-1428)**: the segment stage removes an atom's row in the Segment it left
+    (`services/acp_contract/segment_members.py`). An atom staff deleted (mark `staff_deleted` in
+    `tour_atoms.human_seam_notes`) is never brought back by a re-read; one the pipeline retired may return.
   - **Recompute stage registry (AA-735 nac 3, ADR 0003 layer B + C)**: the platform-wide
     Segment/Score/Route recompute is a declared stage registry in `services/recompute/`, not two
     hand-written chains. Each stage (`segment`, `landing`, `score`, `route`) is a pure

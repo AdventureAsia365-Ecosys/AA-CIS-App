@@ -145,6 +145,14 @@
   folder. `services/photos/photo_places.py` is the one writer; a place merge moves the suggestion (`merges.REPOINT`,
   `validity_fix.REPOINT`). The nightly `photo_sync` does the same once `cis.photos.place_match_on_sync` is on (seeded
   off: on after the reviewed first apply of every source). People answer all three lists on Content › Photos › Review.
+  **AA-1428 (S314): the automatic places follow the tours.** The part `recheck` of `photo_match`
+  (`services/photos/place_recheck.py`, $0) looks again at every tour photo after a place build: an automatic place that
+  left the tour is kept when the file name still shows it, moved when the rules give another place, else cleared; a place
+  a person set is never touched. The automatic run gives a place of the whole country only while
+  `cis.photos.place_match_on_sync` is on (off: only the tour's own places; the others are counted as `wait`). It then
+  sets and empties the stored place covers. The system queues it by itself (one
+  coalesced job, trigger `after_places`) after `tour_graph_build` and after a `photo_sync`; an administrator can run it
+  with `POST /admin/photos/match` `{"parts": ["recheck"]}` (DRY RUN by default).
   Coverage (`services/photos/coverage.py`, `GET /admin/photos/coverage`, Content › Photos › Overview): each live tour under
   the cover level the pool serves it (tour, place, nearby, country, none) per country, and the folders and photos of each
   Drive source; a country without any photo says so on the Tours tab and in the photo picker.

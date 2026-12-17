@@ -38,6 +38,13 @@ AA-993 G3 (ADR 0016 D1) — drain-safe on a deploy, so a released job never runs
 Concurrency 1: the Segment/Score/Route recompute is platform-wide, and one tour at a time is what
 the admin trigger already did.
 
+AA-1428 (S314) — a job follows the version the tour serves, and a step it could not finish is not hidden:
+* a job whose version is no longer the served one (a late retry, a new text published meanwhile) ends succeeded with
+  `atomize.status = "superseded"` and runs no later step: it is not a failure, the served version has its own job;
+* a later step that failed (Segments + recompute enqueue, brand-fit cache, place-card links, place job) fails the
+  attempt with A3StepsIncomplete: the next attempt skips the days already read and runs the steps again for the same
+  Segments (`progress.redo_segment_ids`); when the last attempt still has one, the job ends failed, result kept.
+
 AA-688: the thread reports progress (embedding pre-pass, question landing) through a sync
 callback that schedules ctx.progress() on the worker's loop — fire-and-forget, so a failed
 progress write never fails or blocks the atomize run.
@@ -107,6 +114,7 @@ RELEASE_DELAY_SECONDS = WORKER_STOP_TIMEOUT_SECONDS
 @job_kind(KIND, concurrency=1, max_attempts=2, expected_seconds=1800, release_delay_seconds=RELEASE_DELAY_SECONDS)
 async def run(ctx: JobContext) -> Optional[dict]:
     from services.acp_contract.a3_atomize import AtomizeIncomplete
+    from services.export.a3_follow_steps import REDO_SEGMENTS, A3StepsIncomplete, failed_steps
     from services.export.handler import _run_a3_atomize_background
 
     p = ctx.payload
@@ -118,6 +126,8 @@ async def run(ctx: JobContext) -> Optional[dict]:
     force_since = _force_since(ctx.job.progress) if force else None
     await ctx.progress(phase="atomizing", tour_id=p["tour_id"],
                        **({"force_since": force_since.isoformat()} if force_since else {}))
+    progress = ctx.job.progress if isinstance(ctx.job.progress, dict) else {}
+    redo = progress.get(REDO_SEGMENTS)      # AA-1428: set by an attempt whose later steps failed
     final_attempt = ctx.job.attempt >= ctx.job.max_attempts
     worker_loop = asyncio.get_running_loop()
     stop = threading.Event()   # AA-993 G3: set when this handler is cancelled
@@ -140,6 +150,7 @@ async def run(ctx: JobContext) -> Optional[dict]:
             version_id=p["version_id"], reraise=True, progress=_report, force=force,
             retry_failed_days=not final_attempt, should_stop=stop.is_set, tour_lock=True,
             **({"force_since": force_since} if force_since else {}),
+            **({"redo_segment_ids": redo} if redo else {}),
         ))
 
     try:
@@ -156,5 +167,10 @@ async def run(ctx: JobContext) -> Optional[dict]:
     if atomize.get("status") == "failed":
         ctx.set_result(result)   # stored on the failed row (queue.fail keeps ctx.result)
         raise AtomizeIncomplete(atomize)
-    await ctx.progress(phase="done")
+    failed = failed_steps(outcome)
+    if failed:
+        ctx.set_result(result)
+        await ctx.progress(steps_failed=failed, **{REDO_SEGMENTS: outcome.get(REDO_SEGMENTS) or []})
+        raise A3StepsIncomplete(failed, outcome)
+    await ctx.progress(phase="done", **({"steps_failed": [], REDO_SEGMENTS: []} if redo else {}))
     return result

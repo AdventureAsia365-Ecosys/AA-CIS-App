@@ -18,6 +18,7 @@ from services.acp_shared.atom_extraction import day_fingerprint
 from services.export import handler
 from shared.llm_client.role_config import SAFE_DEFAULTS
 from shared.repository.published_catalog_repository import PublishedCatalogRepository
+from tests.unit.a3_fake_conn import atomize_conn
 
 TOUR_ID = "44444444-4444-4444-4444-444444444444"
 VERSION_ID = "77777777-7777-7777-7777-777777777777"
@@ -196,7 +197,7 @@ async def test_enqueue_force_goes_into_the_payload_and_dedupe_off_drops_the_key(
 
 @pytest.mark.asyncio
 async def test_force_rereads_every_day_even_with_matching_fingerprints():
-    conn = AsyncMock()
+    conn = atomize_conn()
     conn.fetch.return_value = [
         {"day_number": 1, "fingerprint_hash": day_fingerprint("Arrival in Hanoi", "Walk through the Old Quarter.",
                                                               FP_MODEL)},
@@ -214,7 +215,7 @@ async def test_force_skips_days_this_job_already_reread():
     """AA-993 G3 review: a forced job re-claimed after a release (or retried) skips a day whose fingerprint matches and
     was written since the job's first attempt started; a day read before that is still re-read."""
     since = datetime(2026, 10, 27, 10, 0, tzinfo=timezone.utc)
-    conn = AsyncMock()
+    conn = atomize_conn()
     conn.fetch.return_value = [
         {"day_number": 1, "fingerprint_hash": day_fingerprint("Arrival in Hanoi", "Walk through the Old Quarter.",
                                                               FP_MODEL),
@@ -234,7 +235,7 @@ async def test_force_skips_days_this_job_already_reread():
 @pytest.mark.asyncio
 async def test_force_since_never_skips_a_changed_day():
     since = datetime(2026, 10, 27, 10, 0, tzinfo=timezone.utc)
-    conn = AsyncMock()
+    conn = atomize_conn()
     conn.fetch.return_value = [
         {"day_number": 1, "fingerprint_hash": "stale", "atomized_at": since + timedelta(minutes=2)},
         {"day_number": 2, "fingerprint_hash": "stale", "atomized_at": since + timedelta(minutes=3)}]
@@ -247,7 +248,7 @@ async def test_force_since_never_skips_a_changed_day():
 
 @pytest.mark.asyncio
 async def test_without_force_matching_fingerprints_still_skip():
-    conn = AsyncMock()
+    conn = atomize_conn()
     conn.fetch.return_value = [
         {"day_number": 1, "fingerprint_hash": day_fingerprint("Arrival in Hanoi", "Walk through the Old Quarter.",
                                                               FP_MODEL)},
@@ -264,7 +265,7 @@ async def test_without_force_matching_fingerprints_still_skip():
 @pytest.mark.asyncio
 async def test_atoms_on_days_the_new_itinerary_lacks_are_retired():
     """s1-001: live 4 days, v2 1 day — days 2-4 must not keep live atoms (memo C6). Also on an all-skipped run."""
-    conn = AsyncMock()
+    conn = atomize_conn()
     conn.fetch.return_value = []
     conn.execute.return_value = "UPDATE 6"
     one_day = "Day 1 — Kathmandu\nA walk in Thamel."
@@ -283,7 +284,7 @@ async def test_atoms_on_days_the_new_itinerary_lacks_are_retired():
 @pytest.mark.asyncio
 async def test_legacy_path_retires_the_atoms_it_replaces():
     """L1: no "Day N —" headers → legacy path with random ids; after a good read the older live atoms go."""
-    conn = AsyncMock()
+    conn = atomize_conn()
     conn.fetchval.return_value = None
     conn.execute.return_value = "UPDATE 3"
     cm, _ = _gateway(_atoms("Old Quarter", "walk"))
@@ -299,7 +300,7 @@ async def test_legacy_path_retires_the_atoms_it_replaces():
 @pytest.mark.asyncio
 async def test_legacy_force_ignores_the_whole_tour_hash_skip():
     row = {"id": TOUR_ID, "name": "T", "aa_summary": "", "aa_highlights": [], "itinerary_source": "free text"}
-    conn = AsyncMock()
+    conn = atomize_conn()
     conn.fetchval.return_value = a3_atomize._source_hash(row)
     cm, gen = _gateway(_atoms("Old Quarter", "walk"))
     with cm, patch.object(a3_atomize, "record_call_with_pool", AsyncMock()):

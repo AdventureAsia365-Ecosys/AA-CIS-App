@@ -85,6 +85,8 @@ class RecomputeScope:
     `jev_changed_only` (AA-1083) — Jev is asked only about the Segments whose inputs changed: the tour's Segments on a
     tour run, `segment_ids` plus the catch-up's Segments on a platform run (None `segment_ids` = every Segment).
     Every other Segment keeps its stored verdicts (`landing` / `score` read `ctx.data["jev_segment_ids"]`).
+    `clear_brand_fit` (AA-1428) — `segment` also drops the stored brand-fit scores of the Segments it changed (the tour
+    recompute; the a3 job clears them itself).
     """
 
     tour_id: Optional[str] = None
@@ -92,6 +94,7 @@ class RecomputeScope:
     log_reason: str = ""
     log_tour_id: Optional[str] = None
     jev_changed_only: bool = False
+    clear_brand_fit: bool = False
 
 
 @dataclass
@@ -150,7 +153,8 @@ async def _run_segment(ctx: RecomputeContext, scope: RecomputeScope) -> dict:
     if not scope.tour_id:
         raise ValueError("segment stage needs scope.tour_id")
     from services.acp_contract.segment_matching import run_segment_matching
-    segment_result = await run_segment_matching(scope.tour_id, ctx.pool)
+    segment_result = await run_segment_matching(scope.tour_id, ctx.pool,
+                                                **({"clear_brand_fit": True} if scope.clear_brand_fit else {}))
     logger.info("segment_matching_done", tour_id=scope.log_tour_id or scope.tour_id,
                 result=segment_result)
     return segment_result

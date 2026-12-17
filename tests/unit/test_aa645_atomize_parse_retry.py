@@ -22,6 +22,7 @@ from services.export import handler
 from services.jobs import a3_atomize_job
 from shared.jobs import queue
 from shared.jobs.registry import JobContext, NonRetryable
+from tests.unit.a3_fake_conn import atomize_conn
 
 TOUR_ID = "44444444-4444-4444-4444-444444444444"
 VERSION_ID = "77777777-7777-7777-7777-777777777777"
@@ -85,7 +86,7 @@ def _fingerprint_days(conn):
 
 
 def _conn():
-    conn = AsyncMock()
+    conn = atomize_conn()
     conn.fetch.return_value = []          # no fingerprint yet: both days are read
     conn.execute.return_value = "UPDATE 0"
     return conn
@@ -160,7 +161,7 @@ async def test_a_day_still_failing_keeps_no_fingerprint_and_the_other_day_is_kep
 
 @pytest.mark.asyncio
 async def test_legacy_path_retries_too():
-    conn = AsyncMock()
+    conn = atomize_conn()
     conn.fetchval.return_value = None
     conn.execute.return_value = "UPDATE 0"
     patches, gen, record, unusable = _run(_Resp("{not json"), _Resp(_atoms("Old Quarter", "walk")))
@@ -179,7 +180,7 @@ async def test_legacy_path_retries_too():
 
 @pytest.mark.asyncio
 async def test_legacy_path_fails_after_two_bad_replies():
-    conn = AsyncMock()
+    conn = atomize_conn()
     conn.fetchval.return_value = None
     patches, gen, record, unusable = _run(_Resp("{bad"), RuntimeError("down"))
     for p in patches:

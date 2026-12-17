@@ -7725,7 +7725,8 @@
               "enum": [
                 "folders",
                 "places",
-                "flags"
+                "flags",
+                "recheck"
               ],
               "type": "string"
             },

@@ -333,8 +333,10 @@ async def test_destination_cover_uses_canonical_photo_path(monkeypatch):
     duplicate copy's own place_photo.id; covers set earlier by this job (same prefix) are rewritten."""
     monkeypatch.setenv("PUBLIC_API_BASE", "https://api.example.invalid/")
     conn = _CoverConn()
-    assert await S.fill_destination_covers(conn) == 2
-    (sql, args), = conn.calls
+    assert await S.fill_destination_covers(conn) == 4        # 2 set + 2 emptied (AA-1428, the second statement)
+    (sql, args), (gone, gone_args) = conn.calls
+    assert "cover_image_url = NULL" in gone and "NOT EXISTS" in gone and "LIKE $1 || '%'" in gone
+    assert gone_args == ("https://api.example.invalid/content/photos/",)      # only a cover this job set
     flat = " ".join(sql.split())
     assert "FROM shared.v_destination_photos p" in flat and "p.position = 1" in flat
     assert "shared.place_photo" not in flat and "p.id" not in flat

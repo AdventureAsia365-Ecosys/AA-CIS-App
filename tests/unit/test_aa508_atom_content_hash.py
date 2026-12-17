@@ -36,6 +36,7 @@ from services.acp_shared.atom_extraction import (
     content_hash_atom_id, day_fingerprint, derive_atom_text, normalise,
 )
 from shared.llm_client.role_config import SAFE_DEFAULTS
+from tests.unit.a3_fake_conn import atomize_conn
 
 # AA-619 — the day-fingerprint is now keyed on the live a3_atomize config model (was the removed
 # `_T5_MODEL_TIER` constant). With no DB in the unit env, get_stage_config()
@@ -66,7 +67,7 @@ def _pool_ctx(conn):
 def _fake_conn(existing_fingerprints=None):
     """`existing_fingerprints`: list of {"day_number":..., "fingerprint_hash":...} rows
     returned by the ONE `SELECT ... FROM acp_contract.atomize_day_fingerprint` fetch()."""
-    conn = AsyncMock()
+    conn = atomize_conn()
     conn.fetch.return_value = existing_fingerprints or []
     return conn
 

@@ -11,6 +11,7 @@ from shared.secrets import get_database_url
 from shared.tour_liveness import SOURCE_NOT_LIVE, SourceNotLiveError, SourceState, source_state
 from services.content_generation import human_lock as _human_lock   # AA-1146: the hand-edit lock of a Master
 from services.content_workspace.store import export_guard as _required_list_guard   # AA-1148: hand-made tours
+from services.export.a3_follow_steps import REDO_SEGMENTS, place_steps
 from services.export.single_conn import _SingleConnAsPool
 
 logger = structlog.get_logger()
@@ -173,7 +174,8 @@ async def recompute_segment_score_route(tour_id: str, pool, *, log_tour_id: str 
     AA-1056 — `should_stop` / `on_stage` go to run_stages (the `recompute` job's cancel event and stage name)."""
     from services.recompute import TOUR_STAGES, RecomputeScope, run_stages
     from services.recompute.jev_scope import scope_enabled
-    scope = RecomputeScope(tour_id=tour_id, log_tour_id=log_tour_id, jev_changed_only=scope_enabled())   # AA-1083
+    scope = RecomputeScope(tour_id=tour_id, log_tour_id=log_tour_id, clear_brand_fit=True,   # AA-1428
+                           jev_changed_only=scope_enabled())   # AA-1083
     results = await run_stages(TOUR_STAGES, scope, pool=pool, progress=progress, should_stop=should_stop,
                                on_stage=on_stage)
     return {"segment": results["segment"], "ranking": results["score"], "route": results["route"],
@@ -260,7 +262,8 @@ async def _run_a3_atomize_background(tour_id: str, rewritten: dict, country: str
                                       reraise: bool = False, progress=None, force: bool = False,
                                       retry_failed_days: bool = False,
                                       should_stop: Optional[Callable[[], bool]] = None,
-                                      tour_lock: bool = False, force_since=None) -> dict:
+                                      tour_lock: bool = False, force_since=None,
+                                      redo_segment_ids: Optional[list] = None) -> dict:
     """AA-993 G3 — `tour_lock=True` (the `a3_atomize` job) runs the whole chain below under the tour's session lock
     (a3_tour_lock); `should_stop` (the job's cancel event) is asked at every day boundary and between the later steps
     and raises AtomizeStopped. Both default off, so any other caller is unchanged. A lock that could not be taken
@@ -271,6 +274,8 @@ async def _run_a3_atomize_background(tour_id: str, rewritten: dict, country: str
               should_stop=should_stop)
     if force_since is not None:
         kw["force_since"] = force_since
+    if redo_segment_ids:          # AA-1428: the Segments of an earlier attempt whose steps failed
+        kw["redo_segment_ids"] = redo_segment_ids
     if not tour_lock:
         return await _a3_atomize_chain(tour_id, rewritten, country, version_id, **kw)
     try:
@@ -286,7 +291,8 @@ async def _run_a3_atomize_background(tour_id: str, rewritten: dict, country: str
 async def _a3_atomize_chain(tour_id: str, rewritten: dict, country: str, version_id: str,
                             reraise: bool = False, progress=None, force: bool = False,
                             retry_failed_days: bool = False,
-                            should_stop: Optional[Callable[[], bool]] = None, force_since=None) -> dict:
+                            should_stop: Optional[Callable[[], bool]] = None, force_since=None,
+                            redo_segment_ids: Optional[list] = None) -> dict:
     """AA-526 — the actual A3 atomize call, launched fire-and-forget from process_export() so a
     slow multi-day LLM atomize run (services.acp_contract.a3_atomize.run_a3_atomize(), up to
     one LLM call per itinerary day) never adds latency to — or risks an API Gateway
@@ -310,6 +316,10 @@ async def _a3_atomize_chain(tour_id: str, rewritten: dict, country: str, version
     attempt re-reads only those days and runs the later steps once on the whole tour. On the final attempt the job
     passes False: the later steps run on the days that did succeed, and the job then fails itself.
 
+    AA-1428 (S314) — a version the tour no longer serves ends here as `atomize.status = "superseded"`: no later step
+    runs (the served version's own job does them). A later step that failed is named in the outcome with the Segments
+    to repeat (`redo_segment_ids`); the job runs again or ends failed (services/export/a3_follow_steps.py).
+
     Returns {"segment_score_route": "ok" | "failed: <error>"} so the job result shows a failed
     Segment/Score/Route step (S218: it failed silently for every tour from 05/10)."""
     from services.acp_contract.a3_atomize import AtomizeStopped, stop_if_asked
@@ -330,8 +340,10 @@ async def _a3_atomize_chain(tour_id: str, rewritten: dict, country: str, version
         logger.info("a3_atomize_done", tour_id=tour_id, result=result)
         outcome["atomize"] = {k: result.get(k) for k in ("status", "atom_count", "days_total", "days_read",
                                                           "orphan_atoms_deleted", "replaced_atoms_deleted",
-                                                          "days_failed", "day_errors", "error")
+                                                          "days_failed", "day_errors", "error", "served_version_id")
                               if k in result}
+        if result.get("status") == "superseded":
+            return outcome
         if retry_failed_days and result.get("status") == "failed":
             from services.acp_contract.a3_atomize import AtomizeIncomplete
             raise AtomizeIncomplete(result)
@@ -365,7 +377,8 @@ async def _a3_atomize_chain(tour_id: str, rewritten: dict, country: str, version
             # AA-988 — read the tour's Segments BEFORE the segment stage too: it now drops the member rows of the
             # atoms this atomize replaced, and the Segments those atoms left still need their brand-fit cache cleared
             # and their score re-landed (recurrence / questions changed).
-            segment_ids_before = await tour_segment_ids(pool, tour_id)
+            segment_ids_before = sorted(set(await tour_segment_ids(pool, tour_id)) | set(redo_segment_ids or ()))
+            outcome[REDO_SEGMENTS] = segment_ids_before
             # AA-1081 (S278): what each of those Segments is judged on, read before the segment stage rewrites the
             # tour's memberships (best effort: None = unknown, every Segment of the tour counts as changed).
             try:
@@ -375,6 +388,7 @@ async def _a3_atomize_chain(tour_id: str, rewritten: dict, country: str, version
                 logger.warning("a3_segment_states_failed", tour_id=tour_id, exc_info=True)
             await run_stages(["segment"], RecomputeScope(tour_id=tour_id), pool=pool)
             segment_ids = sorted(set(segment_ids_before) | set(await tour_segment_ids(pool, tour_id)))
+            outcome[REDO_SEGMENTS] = segment_ids
             # AA-645 step 0 (T13): the T7 Debate brand-fit cache scored these Segments (and the Routes through
             # them) on their atoms' old text; drop the rows of the Segments this run changed, so the next Slate
             # re-judges them on the new text (lazy, cached again on first use). AA-1081 (S278): only a Segment whose
@@ -387,6 +401,7 @@ async def _a3_atomize_chain(tour_id: str, rewritten: dict, country: str, version
                     changed = segment_ids
                 else:
                     changed = changed_segments(states_before, await segment_states(pool, segment_ids), segment_ids)
+                    changed = sorted(set(changed) | set(redo_segment_ids or ()))
                 outcome["brand_fit_segments_changed"] = len(changed)
                 outcome["brand_fit_cache_cleared"] = await clear_brand_fit_cache(pool, changed)
             except Exception as cache_exc:
@@ -406,28 +421,8 @@ async def _a3_atomize_chain(tour_id: str, rewritten: dict, country: str, version
             # publish itself having failed. It is still an error, and lands in the job result.
             outcome["segment_score_route"] = f"failed: {type(exc).__name__}: {str(exc)[:200]}"
             logger.error("a3_segment_score_route_failed", tour_id=tour_id, exc_info=True)
-        _stop_if_asked("place_cards_relink")   # AA-993 G3
-        # AA-989 — the $0 place-card relink: a card link is keyed on atom_id, so every atom this run replaced lost
-        # its link. Rule skip + existing card by alias / core name + stored miss only, never a draft
-        # (max_places=0). BEFORE place_extract: the card fields are in its components_hash, a relink after it
-        # would extract the tour twice. Best-effort; a failure is recorded in the result, never fails atomize.
-        try:
-            from services.acp_shared.place_cards import relink_tour_place_cards
-            outcome["place_cards_relink"] = await relink_tour_place_cards(pool, str(tour_id))
-        except Exception as exc:
-            outcome["place_cards_relink"] = f"failed: {type(exc).__name__}: {str(exc)[:200]}"
-            logger.warning("a3_place_cards_relink_failed", tour_id=tour_id, exc_info=True)
-        _stop_if_asked("place_extract")   # AA-993 G3
-        # AA-712 — the tour's places / day skeleton (place_extract job, background kind). Best-effort
-        # like the recompute enqueue; a failure is visible in the job result, never fails atomize.
-        try:
-            from services.places.enqueue import after_atomize
-            from shared.llm_client.call_log import current_job_id
-            outcome.update(await after_atomize(pool, tour_id=str(tour_id), version_id=str(version_id),
-                                               atomize_job_id=current_job_id()))
-        except Exception as exc:
-            outcome["place_extract"] = f"enqueue failed: {type(exc).__name__}: {str(exc)[:200]}"
-            logger.warning("a3_place_extract_enqueue_failed", tour_id=tour_id, exc_info=True)
+        # AA-989 / AA-712: the card links, then the place job. AA-1428: the job repeats a failed step (failed_steps).
+        await place_steps(pool, str(tour_id), str(version_id), outcome, _stop_if_asked)
     except AtomizeStopped:
         raise   # AA-993 G3: a cancelled run, not a failure (the job that owns the tour now re-runs it)
     except Exception as exc:
@@ -534,6 +529,16 @@ async def mark_tour_rejected(conn, tour_id: str) -> None:
     """, tour_id)
     if row and row["batch_id"]:
         await sync_batch_completion(conn, row["batch_id"])
+
+
+async def _purge_trip_pages(conn, reason: str) -> None:
+    """AA-1428: queue the one shared TripPlanner purge after a catalogue change (never raises; none without
+    services/jobs, the legacy export Lambda package)."""
+    try:
+        from services.jobs.tripplanner_purge_job import enqueue_catalog_text
+    except ImportError:
+        return
+    await enqueue_catalog_text(conn, reason=reason)
 
 
 async def _source_fanout_master(conn, tour_id: str, catalog_id: str) -> Optional[dict]:
@@ -698,6 +703,8 @@ async def process_export(version_id: str, *, atomize_dedupe: bool = True, atomiz
             await notify_tripplanner(conn, published.events, trigger="publish")
             # AA-1039 R6: a `restored` event also clears the tenants' retirement flags and mails "back on sale"
             await fan_out_to_tenants(conn, published.events, trigger="publish")
+        # AA-1428: a new text of a tour that stays live writes no event; one shared job drops the trip pages' cache.
+        await _purge_trip_pages(conn, "master_published")
         # AA-1049: a publish that lifted an elephant-riding policy hold puts the tour back in the ranking / route
         # caches, the place graph and the trip pages (the same post-commit work as Set Active). Best-effort.
         lifted = list(getattr(published, "recompute", None) or [])
@@ -749,6 +756,8 @@ async def process_export(version_id: str, *, atomize_dedupe: bool = True, atomiz
         # version of it still waiting in the review queue is noise: dismiss (soft, row kept).
         # Reviewers then only see tours with nothing published; improving a published tour is a
         # Regenerate, not a manual fix. Best-effort like 3b — the publish is already done.
+        # AA-1428: only rows of the AA tour itself (they name its version). A row of an agency's copy
+        # (tenant_tour_version_id) is that agency's own review, as in services/tour_lifecycle/policy.py.
         # AA-1049: a pending elephant-riding policy review of a NEWER version is kept (that version still needs its
         # person); one of this version or an older one is closed with the rest.
         try:
@@ -763,7 +772,8 @@ async def process_export(version_id: str, *, atomize_dedupe: bool = True, atomiz
             await conn.execute(f"""
                 UPDATE {silver}.review_queue rq
                 SET review_status = 'dismissed'::review_status_enum, reviewed_at = NOW()
-                WHERE rq.tour_id = $1::uuid AND rq.review_status = 'pending'{spare}
+                WHERE rq.tour_id = $1::uuid AND rq.review_status = 'pending'
+                  AND rq.generated_content_id IS NOT NULL{spare}
             """, tour_id, *([int(row.get("version_num") or 0)] if spare else []))
         except Exception as exc:
             logger.error("review_dismiss_on_publish_failed", tour_id=str(tour_id), error=str(exc))
