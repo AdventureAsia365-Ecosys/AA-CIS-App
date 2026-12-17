@@ -17,10 +17,10 @@ are page-specific and the pages that offer them do not read this hint. ``reason`
 
 AA-1407: ``content_publish`` is how the content publish gate (api/services/content_publish_gate.py) treats this
 session, for the list pages that show Approve / Make current per row: ``publishes`` (holds content.publish) or
-``approval_required`` (AA-1429: a staff role without content.publish that holds review.act, built-in or custom, and
-any custom role without content.publish as since AA-1393, whatever the switch). No DB read: since AA-1429 the
-two-person switch no longer changes the session-level answer (``two_person_required`` stays in the contract, never
-returned for a staff session). null for any other session (its pages hide the buttons by capability).
+``approval_required`` (AA-1429: a staff role without content.publish that holds review.act or content.write,
+built-in or custom, and any custom role without content.publish as since AA-1393, whatever the switch). No DB read:
+since AA-1429 the two-person switch no longer changes the session-level answer (``two_person_required`` stays in the
+contract, never returned for a staff session). null for any other session (its pages hide the buttons by capability).
 ``same_person`` is per item and never decided here: the item payloads carry ``publish_refusal``. A display hint only:
 the routes decide.
 
@@ -35,7 +35,8 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
 from api.core import staff_roles
-from api.core.staff_authz import CONTENT_PUBLISH, READ_ONLY_ROLES, REVIEW_ACT, StaffPrincipal, staff_policy
+from api.core.staff_authz import (CONTENT_PUBLISH, CONTENT_WRITE, READ_ONLY_ROLES, REVIEW_ACT, StaffPrincipal,
+                                  staff_policy)
 from api.routers.admin import verify_admin_secret
 from api.services import content_publish_gate as gate
 
@@ -55,11 +56,13 @@ class SessionHint(BaseModel):
 
 def content_publish_mode(principal: StaffPrincipal) -> Optional[ContentPublish]:
     """AA-1407: the session-level answer of gate.refusal without an author (pure). AA-1429: a staff role without
-    content.publish sends for approval whatever the switch, so no switch read is needed."""
+    content.publish sends for approval whatever the switch, so no switch read is needed. A role that can write tour
+    content (content.write) or act on reviews (review.act) is told who approves, so the hint keeps matching the gate
+    for any role added later; a role that does neither never reaches a publish button and gets null."""
     perms = set(principal.perms)
     if not gate.needs_approval(perms, machine=principal.kind == "machine"):
         return "publishes" if CONTENT_PUBLISH in perms else None
-    if staff_roles.is_custom_code(principal.role) or REVIEW_ACT in perms:   # custom: unchanged since AA-1393
+    if staff_roles.is_custom_code(principal.role) or perms & {REVIEW_ACT, CONTENT_WRITE}:   # custom: as since AA-1393
         return "approval_required"
     return None
 

@@ -286,10 +286,18 @@ def test_a_publisher_never_reads_the_ledger(as_caller, principal):
 
 # ── 5. What the pages are told ──────────────────────────────────────────────────────────────────────────────────────
 
+# A built-in role that may write tour content but neither publishes nor acts on reviews (none exists today): the hint
+# still says "approval_required", the same answer the publish routes give it.
+BUILT_IN_WRITE_ONLY = StaffPrincipal(kind="staff", role="ai_ops", auth="cognito",
+                                     perms=frozenset({"content.read", "content.write"}))
+
+
 @pytest.mark.parametrize("principal,mode", [
     (CONTENT, "approval_required"), (WRITER, "approval_required"), (ADMIN, "publishes"), (OWNER, "publishes"),
     (LEAD, "publishes"), (CUSTOM_PUBLISHER, "publishes"), (principal_from_role("finance"), None),
-], ids=["content", "custom_writer", "admin", "business_owner", "content_lead", "custom_publisher", "finance"])
+    (BUILT_IN_WRITE_ONLY, "approval_required"),
+], ids=["content", "custom_writer", "admin", "business_owner", "content_lead", "custom_publisher", "finance",
+        "built_in_content_write_without_review_act"])
 def test_the_session_hint(principal, mode):
     assert admin_session.content_publish_mode(principal) == mode
 
