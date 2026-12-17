@@ -21,7 +21,7 @@ import asyncpg
 import pytest
 
 from services.jobs import s1_rewrite_job  # noqa: F401 — registers the s1_rewrite kind
-from shared.jobs import queue
+from shared.jobs import lease, queue
 from shared.jobs.worker import Worker, job_tenant_id
 from shared.llm_client import call_log
 from tests.unit.jobs.test_aa993_g2_s1_resume import BATCH_ID, TOUR_ID, FakeDB, FakeRewrite, _patches
@@ -137,7 +137,7 @@ def _worker_patches(db: FakeDB, rows: list, progress_store: dict) -> ExitStack:
     stack.enter_context(patch.object(queue, "complete", AsyncMock()))
     stack.enter_context(patch.object(queue, "fail", AsyncMock(return_value="failed")))
     stack.enter_context(patch.object(queue, "release", AsyncMock(return_value="queued")))
-    stack.enter_context(patch.object(queue, "heartbeat", AsyncMock(return_value=(True, False))))
+    stack.enter_context(patch.object(lease, "heartbeat", AsyncMock(return_value=(True, False))))
     stack.enter_context(patch.object(queue, "newer_worker_alive", AsyncMock(return_value=True)))
     stack.enter_context(patch("shared.jobs.worker.run_terminal_hook", AsyncMock()))
     return stack

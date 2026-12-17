@@ -33,7 +33,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import AbstractSet, Callable, Optional
 
 from services.acp_contract.ranking_reference import PLACE_KIND_NOUNS, PLACE_KINDS, keyword_words
 
@@ -306,17 +306,19 @@ def unqualified_words(place: Optional[str]) -> Optional[frozenset[str]]:
     return frozenset(set(tidy(place).split()) | keyword_words(place or "") | FILLER | SEARCH_MODIFIERS)
 
 
-def bare_words_to_skip(place: Optional[str], keywords) -> Optional[frozenset[str]]:
+def bare_words_to_skip(place: Optional[str], keywords, *,
+                       words_of: Callable[[str], AbstractSet[str]] = keyword_words) -> Optional[frozenset[str]]:
     """`unqualified_words(place)`, applied only once `keywords` (the demand store's keywords) hold a locality-qualified
     keyword of the place: every word of the place plus a word outside that set ("ganesh temple kandy"). Until the
     requalify run buys one, None: the Segment keeps claiming its bare name, so ranking never drops below today's
-    demand before the qualified rows exist. One pass over `keywords`, only for a namesake place."""
+    demand before the qualified rows exist. One pass over `keywords`, only for a namesake place. `words_of`: the
+    tokenizer (AA-1428: a caller that asks about many places passes one that remembers its answers)."""
     bare = unqualified_words(place)
     if bare is None:
         return None
     own = keyword_words(place or "") - FILLER
     for keyword in keywords:
-        words = keyword_words(keyword)
+        words = words_of(keyword)
         if own <= words and not words <= bare:
             return bare
     return None
