@@ -320,6 +320,22 @@ test("another person took my day out and put one in: nothing is saved, both text
   await expect(text(page, 1)).toHaveValue("My day one.");
 });
 
+test("a day with the same text under another title is not taken for mine: nothing is saved", async ({ page }) => {
+  const api = await reviewApi(page);
+  await open(page);
+  await text(page, 1).fill("My day one.");
+  const ws = workspace();
+  const days = ws.days.map((d) => (d.day === 1 ? { ...d, heading: `${d.heading_prefix}Another town` } : d));
+  const now = { ...savedByAnother(0, ""), days, fields: { ...ws.fields,
+    aa_itineraries: days.map((d) => d.heading + d.lead + d.body + d.trail).join("") } };
+  api.stale = { detail: STALE, now };
+  await page.getByRole("button", { name: "Save draft" }).click();
+  const place = page.getByTestId("stale-dialog").getByRole("region", { name: "Itinerary" });
+  await expect(place).toContainText("Another town");
+  await expect(place).toContainText("My day one.");
+  expect(api.saved).toHaveLength(1);                                                // the refused one only
+});
+
 for (const [lang, width, height] of [["en", 1440, 900], ["vi", 1440, 900], ["en", 390, 844], ["vi", 390, 844]] as const) {
   test(`the preview fits and passes axe (${lang}, ${width}px)`, async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: "cis_lang", value: lang, url: baseURL ?? "http://localhost:3001", sameSite: "Lax" }]);

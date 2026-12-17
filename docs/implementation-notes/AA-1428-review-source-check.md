@@ -120,10 +120,13 @@ a sentence with AI is not built (a later PR, after both are used on real tours).
 - **Two people**: a save sends the hash of each field it was edited on (`field_shas`). The API refuses only a field that
   changed (409 `stale_fields`, nothing saved, the other text and name in the answer). The page then puts the edits on the
   new text: different days are saved together and the page says so; the same place is shown side by side, and the edits
-  stay in the page until the person chooses. A day is found by its unchanged text, wherever it stands now. A changed day is
+  stay in the page until the person chooses. A day is found by its unchanged title and text together,
+  wherever it stands now; the text alone does not show which day it is ("Free day." can be any day). A changed day is
   found by its place, only while every day stayed at its place: the same number, and its text or its own title. Equal
-  numbers alone prove nothing (one day out and one in leaves 1..N). Otherwise nothing is put together or saved, and the page
-  shows both texts. The price: "not certain" also when the other person rewrote a day's text and title together.
+  numbers alone prove nothing (one day out and one in leaves 1..N). An edit goes in without a question only on a day whose
+  title and text are still the ones it was made on. Otherwise nothing is put together or saved, and the page shows both
+  texts. The price: "not certain" also when the other person rewrote a day's text and title together, and when one person
+  changed the title and the other the text of the same day.
 - **Removing writes no "not in the source" answer.** People also remove for style, and that would spoil the labels.
 
 ### Changed

@@ -186,29 +186,42 @@ function myDays(ws: ReviewWorkspace, bodies: Record<number, string>, heads: Reco
     .map((d) => ({ was: d, body: bodies[d.index], title: heads[d.index] }));
 }
 
-/** Does `pick` give `value` for exactly one day of both texts? */
-const onlyOne = (was: ReviewWorkspace, now: ReviewWorkspace, value: string, pick: (d: ReviewDay) => string) =>
-  value.trim() !== "" && [was, now].every((w) => w.days.filter((x) => pick(x) === value).length === 1);
+const sameText = (a: ReviewDay, b: ReviewDay) => a.body === b.body;
+const sameTitle = (a: ReviewDay, b: ReviewDay) => headingTitle(a) === headingTitle(b);
 
 /** Did every day stay where it was? Equal day numbers do not show it (one day out and one in leaves 1..N), so each day
- * must also keep its text or its own title at its place, and no text may stand at another place. */
+ * must also keep its title and its text at its place. One of the two may have changed, when the other one stands once in
+ * both texts and what changed stands at no other place now. */
 function daysStayed(was: ReviewWorkspace, now: ReviewWorkspace): boolean {
-  const body = (d: ReviewDay) => d.body;
+  const text = (d: ReviewDay) => d.body;
+  const once = (value: string, pick: (d: ReviewDay) => string) =>
+    value.trim() !== "" && [was, now].every((w) => w.days.filter((x) => pick(x) === value).length === 1);
+  const gone = (value: string, pick: (d: ReviewDay) => string) => value.trim() === "" || !now.days.some((x) => pick(x) === value);
   return was.days.length === now.days.length && was.days.every((d, i) => {
     const here = now.days[i];
     if (d.day !== here.day || d.last_day !== here.last_day) return false;
-    if (d.body === here.body && (d.body.trim() !== "" || d.heading === here.heading)) return true;
-    const moved = d.body.trim() !== "" && now.days.map(body).includes(d.body);
-    return !moved && headingTitle(d) === headingTitle(here) && onlyOne(was, now, headingTitle(d), headingTitle);
+    if (sameText(d, here) && sameTitle(d, here)) return true;
+    if (sameText(d, here)) return once(d.body, text) && gone(headingTitle(d), headingTitle);
+    return sameTitle(d, here) && once(headingTitle(d), headingTitle) && gone(d.body, text);
   });
 }
 
-/** The day of the other text that is my day `d`, or null when that is not certain. A day whose text is unchanged is found
- * by its text, wherever it stands now; any other only by its place, while every day stayed where it was. So two of my
- * days never meet on one: a text found at another place means that the days moved. */
+/** The day of the other text that is my day `d`, or null when that is not certain. A day with the same title and text is
+ * found wherever it stands now, when there is one such day in both texts; the text alone does not show it ("Free day."
+ * can be any day). Any other day is found only by its place, while every day stayed where it was. */
 function sameDay(was: ReviewWorkspace, now: ReviewWorkspace, d: ReviewDay): ReviewDay | null {
-  if (onlyOne(was, now, d.body, (x) => x.body)) return now.days.find((x) => x.body === d.body) ?? null;
+  const [mine, theirs] = [was, now].map((w) => w.days.filter((x) => sameText(x, d) && sameTitle(x, d)));
+  if (mine.length === 1 && theirs.length === 1 && (d.body + headingTitle(d)).trim() !== "") return theirs[0];
   return daysStayed(was, now) ? now.days[was.days.indexOf(d)] : null;
+}
+
+/** Where my edit goes, or null. When they changed the half of the day that I did not (its title, its text), it may be
+ * another day now, and no clash would show it: not certain either. */
+function dayFor(was: ReviewWorkspace, now: ReviewWorkspace, m: ReturnType<typeof myDays>[number]): ReviewDay | null {
+  const there = sameDay(was, now, m.was);
+  if (!there) return null;
+  const asItWas = (m.body !== undefined || sameText(m.was, there)) && (m.title !== undefined || sameTitle(m.was, there));
+  return asItWas ? there : null;
 }
 
 /** The text before day 1 is another thing once days were made of it, or taken away. */
@@ -230,7 +243,7 @@ export function rebase(was: ReviewWorkspace, now: ReviewWorkspace, plain: Record
   const newBodies: Record<number, string> = PREAMBLE in bodies ? { [PREAMBLE]: bodies[PREAMBLE] } : {};
   const newHeads: Record<number, string> = {};
   for (const m of myDays(was, bodies, heads)) {
-    const there = sameDay(was, now, m.was);
+    const there = dayFor(was, now, m);
     if (!there) return null;
     if (m.body !== undefined) {
       newBodies[there.index] = m.body;

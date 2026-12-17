@@ -6,8 +6,9 @@
 //   4. a highlight that moved to another line is found where it is now, never on a line that only holds its words;
 //   5. my edits on another person's text: different days are put together, the same day is a clash with both texts, the
 //      same edit is none, a day that is gone stops it;
-//   6. a day is found by its text after days were added, removed or renumbered, or share a number; else nothing is saved
-//      and both texts are shown; no mix of one day out, one in and edits ever loses a text without showing it;
+//   6. a day is found by its title and text after days were added, removed or renumbered, or share a number or a text;
+//      else nothing is saved and both texts are shown; no mix of days out, in, moved and edited ever loses a text without
+//      showing it, or puts an edit on another day;
 //   7. several removals before one save: every place to edit stays listed until it is done, a day's title included, Undo
 //      goes back one at a time, and a removal the person took back in the text itself is no removal any more;
 //   8. every text is there in both languages, carries no issue id and never says that every place was found.
@@ -107,27 +108,29 @@ test("5. my edits on the text another person saved", () => {
   assert.deepEqual(renamed.clashes, [{ field: "aa_itineraries", day: 1, theirs: "Theirs", mine: "Mine" }]);
 });
 
-/** A review of [day number, body] pairs. */
+/** A review of [day number, body, title] days; without a title the day is called by its number. */
 const numbered = (...days) => {
-  const list = days.map(([n, body], i) => day(n, body, i));
+  const list = days.map(([n, body, title = `T${n}`], i) => ({ ...day(n, body, i), heading: `Day ${n} — ${title}` }));
   return { preamble: "", days: list, fields: { aa_itineraries: list.map((d) => d.heading + d.lead + d.body + d.trail).join("") } };
 };
+/** Days 1..N of these texts. A title belongs to its day and moves with it: the first word of the text. */
+const trip = (...bodies) => numbered(...bodies.map((b, i) => [i + 1, b, b.split(/\W/)[0]]));
 const bodiesOf = (out) => [...out.fields.aa_itineraries.matchAll(/Day (\d+) — [^\n]*\n([^\n]*)/g)].map((m) => [Number(m[1]), m[2]]);
 
 test("6a. a day that was added, removed or renumbered: my edit stays with its text", () => {
-  const was = numbered([1, "One."], [2, "Two."], [3, "Three."]);
+  const was = trip("One.", "Two.", "Three.");
   const mine = { 2: "Three, cut." };
-  let out = rebase(was, numbered([1, "Zero."], [2, "One."], [3, "Two."], [4, "Three."]), {}, mine, {});
+  let out = rebase(was, trip("Zero.", "One.", "Two.", "Three."), {}, mine, {});
   assert.deepEqual([bodiesOf(out), out.clashes], [[[1, "Zero."], [2, "One."], [3, "Two."], [4, "Three, cut."]], []]);
-  out = rebase(was, numbered([1, "One."], [2, "Three."]), {}, mine, {});
+  out = rebase(was, trip("One.", "Three."), {}, mine, {});
   assert.deepEqual([bodiesOf(out), out.clashes], [[[1, "One."], [2, "Three, cut."]], []]);
-  assert.equal(rebase(was, numbered([1, "One."], [2, "Three."]), {}, { 1: "Two, cut." }, {}), null);       // my day is gone
-  assert.equal(rebase(was, numbered([1, "Zero."], [2, "One."], [3, "Two."], [4, "Three, theirs."]), {}, mine, {}), null);
+  assert.equal(rebase(was, trip("One.", "Three."), {}, { 1: "Two, cut." }, {}), null);       // my day is gone
+  assert.equal(rebase(was, trip("Zero.", "One.", "Two.", "Three, theirs."), {}, mine, {}), null);
   // one day out and one in: the numbers are the same, the days are not
-  out = rebase(was, numbered([1, "One."], [2, "Three."], [3, "New."]), {}, mine, {});
+  out = rebase(was, trip("One.", "Three.", "New."), {}, mine, {});
   assert.deepEqual([bodiesOf(out), out.clashes], [[[1, "One."], [2, "Three, cut."], [3, "New."]], []]);
   // a title follows its day, under the number it has now
-  out = rebase(was, numbered([1, "Zero."], [2, "One."], [3, "Two."], [4, "Three."]), {}, {}, { 2: "Mine" });
+  out = rebase(was, trip("Zero.", "One.", "Two.", "Three."), {}, {}, { 2: "Mine" });
   assert.match(out.fields.aa_itineraries, /Day 4 — Mine\nThree\./);
 });
 
@@ -152,33 +155,33 @@ test("6c. text that was one block and is days now is not put in front of them", 
 });
 
 test("6d. one day out and one in: an edited day never lands on another one", () => {
-  const was = numbered([1, "One."], [2, "Two."], [3, "Three."]);
+  const was = trip("One.", "Two.", "Three.");
   const [two, three] = [{ 1: "Two, mine." }, { 2: "Three, mine." }];
-  const out = numbered([1, "One."], [2, "Three."], [3, "Four."]);            // Two removed, Four added at the end
+  const out = trip("One.", "Three.", "Four.");                              // Two removed, Four added at the end
   assert.equal(rebase(was, out, {}, two, {}), null);
   assert.equal(rebase(was, out, {}, { ...two, ...three }, {}), null);
-  const put = numbered([1, "One."], [2, "New."], [3, "Two."]);               // New put in at 2, Three removed
+  const put = trip("One.", "New.", "Two.");                                 // New put in at 2, Three removed
   assert.equal(rebase(was, put, {}, three, {}), null);
   assert.deepEqual(bodiesOf(rebase(was, put, {}, two, {})), [[1, "One."], [2, "New."], [3, "Two, mine."]]);
   // the day that moved was edited by them too: its own title says that it is another day
   const titled = (ws, ...titles) => ({ ...ws, days: ws.days.map((d, i) => ({ ...d, heading: `${d.heading_prefix}${titles[i]}` })) });
-  const moved = titled(numbered([1, "One."], [2, "Three, theirs."], [3, "Four."]), "Pier", "Caves", "Home");
+  const moved = titled(trip("One.", "Three, theirs.", "Four."), "Pier", "Caves", "Home");
   assert.equal(rebase(titled(was, "Pier", "Falls", "Caves"), moved, {}, two, {}), null);
   assert.equal(rebase(titled(was, "Pier", "", ""), titled(moved, "Pier", "", ""), {}, two, {}), null);       // no title, no proof
-  const same = titled(numbered([1, "One."], [2, "Two, theirs."], [3, "Three."]), "Pier", "Falls", "Caves");
+  const same = titled(trip("One.", "Two, theirs.", "Three."), "Pier", "Falls", "Caves");
   assert.deepEqual(rebase(titled(was, "Pier", "Falls", "Caves"), same, {}, two, {}).clashes,
     [{ field: "aa_itineraries", day: 2, theirs: "Two, theirs.", mine: "Two, mine." }]);
 });
 
 test("6e. every mix of one day out, one in and one edited: my text stands once, and what it replaces is shown", () => {
   const texts = ["One.", "Two.", "Three."];
-  const was = numbered(...texts.map((b, i) => [i + 1, b]));
+  const was = trip(...texts);
   let certain = 0;
   for (let out = 0; out < 3; out++) for (let at = 0; at < 3; at++) for (let edit = -1; edit < 3; edit++) for (let mine = 1; mine < 8; mine++) {
     const theirs = texts.map((b, i) => (i === edit ? `${b} Theirs.` : b)).filter((_, i) => i !== out);
     theirs.splice(at, 0, "New.");
     const bodies = Object.fromEntries([0, 1, 2].filter((i) => mine & (1 << i)).map((i) => [i, `${texts[i]} Mine.`]));
-    const r = rebase(was, numbered(...theirs.map((b, i) => [i + 1, b])), {}, bodies, {});
+    const r = rebase(was, trip(...theirs), {}, bodies, {});
     const what = JSON.stringify({ theirs, bodies });
     if (!r) continue;
     certain += 1;
@@ -203,6 +206,50 @@ test("6f. not certain: both texts, every edit of mine in it", () => {
     { field: "aa_summary", day: null, theirs: "A walk, theirs.", mine: "A walk, mine." },
     { field: "aa_itineraries", day: null, part: "all", theirs: now.fields.aa_itineraries.trim(),
       mine: "Before, mine.\n\nDay 2 — T2\nTwo, mine.\n\nDay 3 — Caves\nThree." }]);
+});
+
+test("6g. the same text does not make it the same day: the title must be the same too", () => {
+  const free = "Free day.";
+  const days = (...list) => numbered(...list.map(([title, body], i) => [i + 1, body, title]));
+  const [arrive, hue, hoiAn, hanoi, leave] = [["Arrive", "Land."], ["Hue", free], ["Hoi An", free], ["Hanoi", free], ["Leave", "Fly."]];
+  const was = days(arrive, hue, hoiAn, leave);
+  const mine = { 1: "Free day. See the Hue citadel." };
+  assert.equal(rebase(was, days(arrive, hoiAn, hanoi, leave), {}, mine, {}), null);                // Hue out, Hanoi in
+  // the two changed places: each edit goes with its day
+  const swapped = rebase(was, days(arrive, hoiAn, hue, leave), {}, mine, {});
+  assert.match(swapped.fields.aa_itineraries, /Day 2 — Hoi An\nFree day\.\n\nDay 3 — Hue\nFree day\. See the Hue citadel\./);
+  assert.deepEqual(swapped.clashes, []);
+  // the text stands once in both, under the title of another day: somewhere else, and at the same place
+  const one = days(arrive, hue, leave);
+  assert.equal(rebase(one, days(arrive, leave, hanoi), {}, mine, {}), null);
+  assert.equal(rebase(one, days(arrive, hanoi, leave), {}, mine, {}), null);
+  // the same title on another text: my title is not put on it unasked
+  assert.equal(rebase(one, days(arrive, ["Hue", "Hike."], leave), {}, {}, { 1: "Hue, free" }), null);
+  // a day that stayed as it was still takes my edit while they work on another one
+  const other = rebase(was, days(arrive, hue, ["Hoi An", "Free day, theirs."], leave), {}, mine, {});
+  assert.deepEqual([bodiesOf(other)[1], other.clashes], [[2, mine[1]], []]);
+});
+
+test("6h. all pairs of three-day trips: an edit goes in unasked only on a day with the title and text it was made on", () => {
+  const kinds = ["A", "B", ""].flatMap((t) => ["x", "y", ""].map((b) => [t, b]));
+  const trips = kinds.flatMap((a) => kinds.flatMap((b) => kinds.map((c) => [a, b, c])));
+  const ws = trips.map((list) => numbered(...list.map(([t, b], i) => [i + 1, b, t])));
+  const mine = { 0: "mine 0", 1: "mine 1" };
+  let [unasked, moved] = [0, 0];
+  for (let w = 0; w < ws.length; w += 5) for (let n = 0; n < ws.length; n++) {
+    const r = rebase(ws[w], ws[n], {}, mine, {});
+    if (!r || r.clashes.length) continue;
+    unasked += 1;
+    const got = r.fields.aa_itineraries.split("\n");
+    for (const i of [0, 1]) {
+      const at = [0, 1, 2].filter((k) => got[got.findIndex((l) => l.startsWith(`Day ${k + 1} `)) + 1] === mine[i]);
+      const what = JSON.stringify({ was: trips[w], now: trips[n], i, at });
+      assert.equal(at.length, 1, what);
+      assert.deepEqual(trips[n][at[0]], trips[w][i], what);
+      if (at[0] !== i) moved += 1;
+    }
+  }
+  assert.ok(unasked > 100 && moved > 50, `${unasked} ${moved}`);
 });
 
 test("7. two removals before one save", () => {
