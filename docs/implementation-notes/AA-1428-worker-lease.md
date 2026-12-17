@@ -91,7 +91,9 @@ measured yet: read it from the first recompute after the deploy.
   a normal run has few Segments in scope. A stopped run in `landing` or `route` still runs to the end of that stage.
 - The worker's liveness row (`shared.job_worker.last_seen_at`) is still written from the event loop. During a long stall
   the Jobs page can show the worker as not live although its jobs are safe.
-- The in-API dev worker keeps the old heartbeat.
+- The in-API dev worker keeps the old heartbeat (`lease.LoopHeartbeat`).
+- `heartbeat` and the keyword matching moved to files of their own because `queue.py`, `worker.py` and
+  `atom_ranking.py` may not grow (file-size ratchet); their code is unchanged apart from what is listed above.
 
 ## Should know
 

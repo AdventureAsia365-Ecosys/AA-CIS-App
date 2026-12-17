@@ -52,7 +52,7 @@ class Lease:
     cap: int                       # the kind's concurrency cap, for a take-back
     max_silent_seconds: float
     ended: asyncio.Future
-    claimed_at: Optional[str] = field(init=False)   # the claim's own mark; a later claim of the same row has another one
+    claimed_at: Optional[str] = field(init=False)   # the claim's own mark; a later claim of this row has another
     lost: bool = field(default=False, init=False)
 
     def __post_init__(self) -> None:
