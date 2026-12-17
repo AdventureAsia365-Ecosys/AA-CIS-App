@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import {
-  Button, EmptyState, K, PageFrame, PageFrameBody, RADIUS, SPACE, Spinner, TYPE, useAdminIdentity, useConfirm, useLang,
+  Button, Callout, EmptyState, K, PageFrame, PageFrameBody, RADIUS, SPACE, Spinner, TYPE, useAdminIdentity, useConfirm, useLang,
   useT, useToast,
 } from "../../_kit";
 import { can } from "@/lib/rbac";
@@ -29,12 +29,16 @@ import { PublishDialog } from "./PublishDialog";
 import { fetchReviewFindings, fetchReviewQueue } from "./reviewApi";
 import { draftToPatchValue, mapRow, type ReviewItem } from "./reviewModel";
 import { useFindingNav } from "./useFindingNav";
+import { SourcePanel } from "./SourcePanel";
+import { S } from "./sourceCheck.messages";
 import { useReviewActions } from "./useReviewActions";
+import { useSourceAnswers } from "./useSourceAnswers";
 import { useWorkspaceEdits, type WorkspaceEdits } from "./useWorkspaceEdits";
 import { W } from "./workspace.messages";
 import { WorkspaceHeader, type WorkspaceTab } from "./WorkspaceHeader";
 import { confirmCodes, draftFields, type ReviewWorkspace } from "@/lib/reviewDays";
 import { dayChanges, fieldChanges, fieldText, publishBlock, stepStates, workspaceAccess } from "@/lib/reviewWorkspace";
+import { allAnswered } from "@/lib/sourceCheck";
 
 /** The queue row of a review (name, country and the AI text of its version), looked up by its tour. */
 async function fetchRow(reviewId: string, tourId: string, lang: "en" | "vi"): Promise<ReviewItem | null> {
@@ -46,10 +50,12 @@ async function fetchRow(reviewId: string, tourId: string, lang: "en" | "vi"): Pr
 /** What the signed-in role may do on this review (the BFF and the API check every call again); a review that is no
  * longer pending (published, superseded, approved, rejected) opens read only, without the action bar. */
 function accessOf(role: string, ws: ReviewWorkspace) {
-  return workspaceAccess({
+  const access = workspaceAccess({
     canWrite: can(role, "content.write"), canAct: can(role, "review.act"), canPublish: can(role, "content.publish"),
     draftConflict: !!ws.draft_conflict, reviewStatus: ws.review_status, publishRefusal: ws.publish_refusal,
   });
+  // AA-1428: an answer about a doubtful sentence belongs to an open review
+  return { ...access, canAnswer: access.canLabel && !access.closed };
 }
 
 /** What the page shows after a Publish to Master from it. */
@@ -183,13 +189,19 @@ function TabBody({ tab, ws, ed, readOnly, canLabel, links, showAll, onToggleAll 
       {tab === "fields" && (
         <>
           <p style={{ margin: 0, fontSize: TYPE.caption, color: K.muted }}>{t("otherFieldsHelp")}</p>
-          <PlainFields ws={ws} plain={ed.plain} readOnly={readOnly} keyOf={links.keyOf} activeKey={links.activeKey}
-            onSelect={links.onSelect} onChange={ed.setPlainField} />
+          <PlainFields ws={ws} plain={ed.plain} readOnly={readOnly} links={links} onChange={ed.setPlainField} />
         </>
       )}
-      {tab === "source" && <ClaimChecks reviewId={ws.review_id} canLabel={canLabel} />}
+      {tab === "source" && <ClaimChecks reviewId={ws.review_id} canLabel={canLabel} onAnswer={links.source.answer} />}
     </div>
   );
+}
+
+/** AA-1428: every doubtful sentence is kept and nothing was edited: what happens next. */
+function AnsweredNotice({ show }: { show: boolean }) {
+  const t = useT(S);
+  if (!show) return null;
+  return <Callout tone="success" role="status" testId="review-all-answered">{t("allAnswered")}</Callout>;
 }
 
 function toggled(s: Set<string>, c: string, on: boolean): Set<string> {
@@ -199,8 +211,8 @@ function toggled(s: Set<string>, c: string, on: boolean): Set<string> {
   return next;
 }
 
-function WorkspaceForm({ ws, row, readOnly, closed, canLabel, mayPublish, refusal, onChanged, onPublished, queryKey }: {
-  ws: ReviewWorkspace; row: ReviewItem | null; readOnly: boolean; closed: boolean; canLabel: boolean;
+function WorkspaceForm({ ws, row, readOnly, closed, canLabel, canAnswer, mayPublish, refusal, onChanged, onPublished, queryKey }: {
+  ws: ReviewWorkspace; row: ReviewItem | null; readOnly: boolean; closed: boolean; canLabel: boolean; canAnswer: boolean;
   mayPublish: boolean; refusal: string | null; onChanged: () => Promise<void>; onPublished: (p: Published) => Promise<void>;
   queryKey: readonly unknown[];
 }) {
@@ -226,8 +238,12 @@ function WorkspaceForm({ ws, row, readOnly, closed, canLabel, mayPublish, refusa
   const stepIn = stepInputOf(ws, ed.dirty, mustFix, codes, ticked, act.checks);
   const block = publishBlock(stepIn);
   const itinFindings = ws.findings.filter((f) => f.field === "aa_itineraries").length;
+  const { source, panel, closePanel } = useSourceAnswers({ ws, queryKey, dirty: ed.dirty, confirm,
+    canAnswer, nav: fnav });
+  const answered = allAnswered(ws, ed.dirty);
   const links: EditorLinks = {
     keyOf: fnav.keyOf, activeKey: fnav.activeKey, onSelect: (k) => fnav.select(k, true), register: fnav.register,
+    source,
   };
 
   async function back() {
@@ -257,6 +273,7 @@ function WorkspaceForm({ ws, row, readOnly, closed, canLabel, mayPublish, refusa
         dayFindings={itinFindings} fieldFindings={ws.findings.length - itinFindings} />
       <PageFrameBody style={{ flex: 1 }}>
         {closed && <ClosedNotice />}
+        <AnsweredNotice show={answered} />
         <TabBody tab={tab} ws={ws} ed={ed} readOnly={readOnly} canLabel={canLabel} links={links} showAll={showAll}
           onToggleAll={() => setShowAll((v) => !v)} />
       </PageFrameBody>
@@ -265,8 +282,9 @@ function WorkspaceForm({ ws, row, readOnly, closed, canLabel, mayPublish, refusa
           onReason={ed.setReason} dirtyCount={ed.dirtyCount} draftVersion={ws.draft?.version_num ?? null} busy={act.busy}
           canSave={act.busy === null && ed.dirty && ed.reasonOk} onSave={save} mayPublish={mayPublish} block={block}
           mustFix={mustFix} onReview={() => setDialog(true)} refusal={refusal}
-          refusalMessage={ws.publish_refusal_message} />
+          refusalMessage={ws.publish_refusal_message} answered={answered} />
       )}
+      <SourcePanel panel={panel} onClose={closePanel} rows={ws.source_fields} />
       {dialog && (
         <PublishDialog open onClose={() => setDialog(false)} ws={ws} days={diff.days} fields={diff.fields} codes={codes}
           ticked={ticked} block={block} busy={act.busy} onPublish={publish} onChecks={(id) => act.runChecks(id)}

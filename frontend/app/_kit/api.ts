@@ -9,11 +9,14 @@ export class ApiError extends Error {
   status: number;
   /** AA-1148: the router's error code (`detail.code`, e.g. facts_changed), when the body had one. */
   code: string | null;
-  constructor(message: string, status: number, code: string | null = null) {
+  /** AA-1428: the router's whole `detail` (who answered first, what changed), for a page that shows more than words. */
+  detail: unknown;
+  constructor(message: string, status: number, code: string | null = null, detail: unknown = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -85,7 +88,8 @@ async function parseOrThrow<T>(res: Response): Promise<T> {
     } catch {
       /* non-JSON error body */
     }
-    throw new ApiError(apiErrorMessage(body, res.status), res.status, apiErrorCode(body));
+    throw new ApiError(apiErrorMessage(body, res.status), res.status, apiErrorCode(body),
+      (body as { detail?: unknown } | null)?.detail ?? null);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;

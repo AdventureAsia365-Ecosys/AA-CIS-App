@@ -8,6 +8,7 @@
 import { ApprovalNote } from "../_components/ApprovalNote";
 import { Check, Save, Send } from "lucide-react";
 import { Button, Input, K, RADIUS, SPACE, Spinner, TYPE, useIsPhone, useT, type Translator } from "../../_kit";
+import { S } from "./sourceCheck.messages";
 import { W } from "./workspace.messages";
 import type { Busy } from "./useReviewActions";
 import type { PublishBlock, StepState } from "@/lib/reviewWorkspace";
@@ -134,16 +135,20 @@ function PublishSlot({ mayPublish, primary, disabled, onReview, refusal, refusal
 
 export function ActionBar({
   steps, attest, reason, reasonOk, onReason, dirtyCount, draftVersion, busy, canSave, onSave, mayPublish, block,
-  mustFix, onReview, refusal = null, refusalMessage = null,
+  mustFix, onReview, refusal = null, refusalMessage = null, answered = false,
 }: {
   steps: Steps; attest: boolean; reason: string; reasonOk: boolean; onReason: (v: string) => void;
   dirtyCount: number; draftVersion: number | null; busy: Busy; canSave: boolean; onSave: () => void;
   mayPublish: boolean; block: PublishBlock; mustFix: number; onReview: () => void;
   /** AA-1407: the server's publish refusal: who approves is shown in place of "Review and publish". */
   refusal?: string | null; refusalMessage?: string | null;
+  /** AA-1428: every doubt is answered by a Keep and nothing was edited: there is no draft to ask for. */
+  answered?: boolean;
 }) {
   const t = useT(W);
+  const ts = useT(S);
   const phone = useIsPhone();
+  const why = answered ? ts("allAnswered") : barReason(t, block, mustFix);
   const saveFirst = steps.save === "current";
   return (
     <div role="region" aria-label={t("stepsAria")} data-testid="review-action-bar"
@@ -157,7 +162,7 @@ export function ActionBar({
           onReview={onReview} refusal={refusal} refusalMessage={refusalMessage} />
       </div>
       <StatusLine phone={phone} reasonOk={reasonOk} status={saveStatus(t, dirtyCount, draftVersion)} dirty={dirtyCount > 0}
-        reason={mayPublish ? barReason(t, block, mustFix) : null} />
+        reason={mayPublish ? why : null} />
     </div>
   );
 }

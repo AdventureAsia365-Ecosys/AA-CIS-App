@@ -243,7 +243,7 @@ def cards(located: list[tuple[dict, Mapping[str, Any]]], source: Mapping[str, An
         blocked = ("policy" if any(_touches(finding, r) for r in riding)
                    else None if entry.get("subject_key") and entry.get("logged") else "not_logged")
         check = {**finding["check"], "subject_key": entry.get("subject_key"), "blocked": blocked,
-                 "codes": entry.get("codes") or [finding["code"]], "answer": answer,
+                 "codes": list(entry.get("codes", [finding["code"]])), "answer": answer,
                  "asked_again": bool(entry.get("asked_again")), **index.explain(entry)}
         done = bool(answer and answer["kind"] == "kept" and not check["asked_again"])
         (kept if done else open_).append({**finding, "check": check})

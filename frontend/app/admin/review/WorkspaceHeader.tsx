@@ -11,6 +11,7 @@ import {
   useIsPhone, useT, type Translator,
 } from "../../_kit";
 import { D } from "./days.messages";
+import { S } from "./sourceCheck.messages";
 import { W } from "./workspace.messages";
 import { SEV_TONE, useSevLabel } from "./DayEditor";
 import type { ReviewWorkspace, Severity } from "@/lib/reviewDays";
@@ -62,6 +63,8 @@ function FindingNav({ count, active, onPrev, onNext }: { count: number; active: 
 function ProgressLine({ ws }: { ws: ReviewWorkspace }) {
   const t = useT(W);
   const sev = useSevLabel();
+  const ts = useT(S);
+  const kept = ws.kept?.length ?? 0;
   const p = progress(ws);
   const counts = severityCounts(ws.findings);
   return (
@@ -71,6 +74,7 @@ function ProgressLine({ ws }: { ws: ReviewWorkspace }) {
       {(["block", "confirm", "warning"] as Severity[]).filter((s) => counts[s] > 0).map((s) => (
         <Badge key={s} tone={SEV_TONE[s]} style={{ flexShrink: 0 }}>{`${sev(s)} · ${counts[s]}`}</Badge>
       ))}
+      {kept > 0 && <Badge tone="success" style={{ flexShrink: 0 }}>{ts("keptTitle", kept)}</Badge>}
     </div>
   );
 }

@@ -6,17 +6,20 @@
 // the focus, so a second J does not type a "j".
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PREAMBLE, headingTitle, type ReviewDay, type ReviewWorkspace, type Span } from "@/lib/reviewDays";
+import { PREAMBLE, headingTitle, type ReviewDay, type ReviewFinding, type ReviewWorkspace, type Span } from "@/lib/reviewDays";
 import {
-  cpToUnit, navFindings, relocateSpans, stepIndex, type FindingTarget, type NavFinding,
+  cpToUnit, fieldText, navFindings, relocateSpans, stepIndex, type FindingTarget, type NavFinding,
 } from "@/lib/reviewWorkspace";
+import { fieldSpan } from "@/lib/sourceCheck";
 import type { WorkspaceEdits } from "./useWorkspaceEdits";
 import type { WorkspaceTab } from "./WorkspaceHeader";
 
 /** The days the page shows: those with a finding (body or heading) or an edit, or all of them. */
 export function shownDays(ws: ReviewWorkspace, showAll: boolean, edited: Set<number>): ReviewDay[] {
   if (showAll) return ws.days;
-  const flagged = new Set(ws.findings.filter((f) => f.field === "aa_itineraries" && f.day_index != null).map((f) => f.day_index));
+  // a day whose last doubt was just answered stays in view, so its "Undo" does not disappear (AA-1428)
+  const flagged = new Set([...ws.findings, ...(ws.kept ?? [])]
+    .filter((f) => f.field === "aa_itineraries" && f.day_index != null).map((f) => f.day_index));
   return ws.days.filter((d) => d.findings > 0 || flagged.has(d.index) || edited.has(d.index));
 }
 
@@ -26,6 +29,7 @@ function slotOf(tg: FindingTarget): string | null {
     case "body": return `body:${tg.dayIndex}`;
     case "heading": return `title:${tg.dayIndex}`;
     case "preamble": return "preamble";
+    case "field": return `field:${tg.field}`;
     default: return null;
   }
 }
@@ -42,15 +46,22 @@ function titleSpan(d: ReviewDay, edited: string | undefined, start: number, end:
   return one(title0, edited ?? title0, start - off, end - off);
 }
 
+/** A plain field's finding in its text box as edited now. */
+function fieldSpanNow(ws: ReviewWorkspace, f: ReviewFinding, edited: string | undefined): Span | null {
+  const at = fieldSpan(ws, f);
+  const stored = fieldText(ws.fields[f.field]);
+  return at && one(stored, edited ?? stored, at.start, at.end);
+}
+
 /** The span of a finding in the text as edited now (code points), for the selection. */
-export function spanNow(ws: ReviewWorkspace, n: NavFinding, edits: Record<number, string>,
-  titles: Record<number, string>): Span | null {
+export function spanNow(ws: ReviewWorkspace, n: NavFinding,
+  { edits, titles, plain }: Pick<WorkspaceEdits, "edits" | "titles" | "plain">): Span | null {
+  if (n.target.kind === "field") return fieldSpanNow(ws, n.finding, plain[n.target.field]);
   const { start, end } = n.finding;
   const tg = n.target;
   if (start == null || end == null) return null;
   if (tg.kind === "preamble") return one(ws.preamble, edits[PREAMBLE] ?? ws.preamble, start, end);
-  if (tg.kind !== "body" && tg.kind !== "heading") return null;
-  const d = ws.days.find((x) => x.index === tg.dayIndex);
+  const d = "dayIndex" in tg ? ws.days.find((x) => x.index === tg.dayIndex) : undefined;
   if (!d) return null;
   return tg.kind === "body" ? one(d.body, edits[d.index] ?? d.body, start, end) : titleSpan(d, titles[d.index], start, end);
 }
@@ -78,11 +89,9 @@ function afterPaint(fn: () => void) {
 }
 
 function showField(field: string, focus: boolean) {
-  afterPaint(() => {
-    const el = document.getElementById(`rf-${field}`);
-    el?.scrollIntoView({ block: "center" });
-    if (focus) el?.focus({ preventScroll: true });
-  });
+  const el = document.getElementById(`rf-${field}`);
+  el?.scrollIntoView({ block: "center" });
+  if (focus) el?.focus({ preventScroll: true });
 }
 
 function showInText(key: string, area: HTMLTextAreaElement | null, span: Span | null, focus: boolean) {
@@ -108,14 +117,18 @@ export function useFindingNav(ws: ReviewWorkspace, ed: WorkspaceEdits, showAll: 
     const tg = n.target;
     if (tg.kind === "field") {
       setTab("fields");
-      showField(tg.field, focus);
+      afterPaint(() => {
+        const span = spanNow(ws, n, ed);
+        if (span) showInText(key, editors.current.get(`field:${tg.field}`) ?? null, span, focus);
+        else showField(tg.field, focus);
+      });
       return;
     }
     setTab("days");
     const hidden = "dayIndex" in tg && !shownDays(ws, showAll, ed.editedDays).some((d) => d.index === tg.dayIndex);
     if (hidden) setShowAll(true);
     const slot = slotOf(tg);
-    afterPaint(() => showInText(key, slot ? editors.current.get(slot) ?? null : null, spanNow(ws, n, ed.edits, ed.titles), focus));
+    afterPaint(() => showInText(key, slot ? editors.current.get(slot) ?? null : null, spanNow(ws, n, ed), focus));
   }
 
   function step(dir: 1 | -1) {

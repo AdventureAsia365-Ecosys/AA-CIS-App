@@ -5,7 +5,7 @@
 
 import { adminHeaders, apiGet, apiSend } from "../../_kit";
 import type { ReasonCode } from "@/lib/writingReasons";
-import type { ReviewWorkspace } from "@/lib/reviewDays";
+import type { ReviewWorkspace, SentenceAnswer } from "@/lib/reviewDays";
 import { assignQuery } from "@/lib/reviewPolicy";
 
 export type ReviewRaw = Record<string, unknown> & {
@@ -225,6 +225,7 @@ export type ReviewClaim = {
   promise_probability: number | null;
   label: ClaimLabel | null;
   marked_unsupported: boolean;
+  kept?: boolean;
 };
 export type ReviewClaimsResponse = {
   review_id: string;
@@ -240,14 +241,15 @@ export function fetchReviewClaims(reviewId: string): Promise<ReviewClaimsRespons
   return apiGet<ReviewClaimsResponse>(`/api/admin/review-queue/${reviewId}/claims`, { admin: true });
 }
 
-export function labelReviewClaim(
-  reviewId: string,
-  subjectKey: string,
-  unsupported: boolean,
-): Promise<{ rows_updated: number }> {
+/** One answer about one sentence: `unsupported` or `kept`, true to set it, false to take it back. `replace`: yes, over
+ * another person's answer (without it the API says whose it is: 409 other_answer). */
+export type AnswerBody = { unsupported: boolean } | { kept: boolean; basis?: SentenceAnswer["basis"] };
+
+export function labelReviewClaim(reviewId: string, subjectKey: string, answer: AnswerBody,
+  replace = false): Promise<{ rows_updated: number; answer: SentenceAnswer | null }> {
   return apiSend(`/api/admin/review-queue/${reviewId}/claims/label`, {
     method: "POST",
-    body: { subject_key: subjectKey, unsupported },
+    body: { subject_key: subjectKey, ...answer, ...(replace ? { replace } : {}) },
     admin: true,
   });
 }
