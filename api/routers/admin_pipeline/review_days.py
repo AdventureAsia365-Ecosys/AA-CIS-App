@@ -34,7 +34,7 @@ from api.services import content_publish_gate as gate
 from services.content_generation import tour_draft as td
 from services.quality import human_attest
 from services.quality import review_days as day_checks
-from services.quality import sentence_answers, sentence_source
+from services.quality import sentence_answers, sentence_cut, sentence_source
 
 _REVIEW_SQL = f"""
     SELECT rq.id::text AS review_id, rq.tour_id::text AS tour_id, rq.review_status::text AS review_status,
@@ -107,6 +107,10 @@ async def _workspace(conn: Any, review_id: str, request: Optional[Request] = Non
     view = day_checks.findings(fields, source=source, confirmable=await human_attest.confirmable(conn),
                                 forbidden_words=words, country=country,
                                 unsupported=await sentence_answers.doubtful(conn, source, fields, row["metadata"]))
+    page = sentence_cut.Page(fields, country)
+    for f in view["findings"]:
+        if f.get("check"):   # AA-1428: why this sentence cannot be removed, before a click (None: it can)
+            f["check"]["cut_problem"] = sentence_cut.cut_problem(page, f, f["check"]["sentence"])
     return {
         "review_id": row["review_id"], "tour_id": row["tour_id"], "review_status": row["review_status"],
         "version": {"id": row["version_id"], "version_num": row["version_num"]},
@@ -120,6 +124,8 @@ async def _workspace(conn: Any, review_id: str, request: Optional[Request] = Non
         "text_from": "draft" if mine else "version",
         "text_sha": human_attest.text_sha(current),
         "fields": fields,
+        # AA-1428: what a save sends back for the fields it changes, so it never writes over another person's save
+        "field_shas": {f: td.field_sha(fields[f]) for f in td.DRAFT_FIELDS},
         **view,
         "source_days": _source_days(source),
         # AA-1428: the whole source as the supplier wrote it; a source-check passage points into it (check.passage.at)

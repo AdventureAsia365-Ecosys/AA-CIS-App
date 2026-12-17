@@ -39,7 +39,7 @@ export const S = defineMessages(
     keepHint: "Not asked again on this page while the sentence and the source stay the same. A new AI rewrite can still "
       + "change it.",
     saving: "Saving…",
-    edited: "Changed. The new sentence has not been checked against the source.",
+    edited: "Changed or removed. The new text has not been checked against the source.",
     notLogged: "The result of the old check is no longer stored, so an answer cannot be saved. Edit the sentence if it is "
       + "wrong.",
     policy: "This sentence is about elephant riding. Answer it there, not here.",
@@ -90,7 +90,7 @@ export const S = defineMessages(
     keep: "Đúng, giữ lại",
     keepHint: "Không hỏi lại ở màn hình duyệt khi câu và nguồn chưa đổi. Lần AI viết lại sau vẫn có thể sửa câu này.",
     saving: "Đang lưu…",
-    edited: "Đã sửa. Câu mới chưa kiểm lại với nguồn.",
+    edited: "Đã sửa hoặc bỏ. Nội dung mới chưa kiểm lại với nguồn.",
     notLogged: "Kết quả lần kiểm cũ không còn lưu, nên không lưu được câu trả lời. Nếu câu sai, hãy sửa trong bài.",
     policy: "Câu này nói về cưỡi voi. Hãy trả lời ở mục cưỡi voi, không phải ở đây.",
     policyGo: "Đến mục cưỡi voi",

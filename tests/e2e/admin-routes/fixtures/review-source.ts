@@ -33,7 +33,7 @@ const COMPARED = [{ field: "summary", day: null }, { field: "itineraries", day: 
 
 const check = (sentence: string, key: string | null, over = {}) => ({ sentence, subject_key: key, blocked: null as string | null,
   codes: ["CLAIM_UNCERTAIN"], answer: null as unknown, asked_again: false, missing: [] as string[], passage: null as unknown,
-  elsewhere: null as unknown, compared: COMPARED, ...over });
+  elsewhere: null as unknown, compared: COMPARED, cut_problem: null as string | null, ...over });
 const at = (text: string, sentence: string) => ({ start: text.indexOf(sentence), end: text.indexOf(sentence) + sentence.length });
 const inDay = (day: number, body: string, sentence: string, c: ReturnType<typeof check>) => ({ day, day_index: day - 1,
   field: "aa_itineraries", item: null, ...at(body, sentence), code: c.codes[0], severity: "warning", message: "m", part: null, check: c });
@@ -48,8 +48,9 @@ export const FINDINGS = () => [
   inDay(2, BODY2, BREAKFAST, check(BREAKFAST, "k-day2", { passage: passage(4, SOURCE[4].text, true),
     elsewhere: passage(3, "Breakfast at the Brindle Inn.") })),
   inDay(2, BODY2, RIDE, check(RIDE, "k-ride", { blocked: "policy" })),
+  inField("aa_summary", SUMMARY, CHAPEL, check(CHAPEL, "k-chapel")),
   inField("aa_summary", SUMMARY, IT, check(IT, "k-it", { passage: passage(1, "Visit the chapel on the hill, kept by the fishermen of the village.") })),
-  inField("aa_summary", SUMMARY, LODGE, check(LODGE, null, { blocked: "not_logged", codes: ["UNSUPPORTED_NUMBER"], missing: ["12"] })),
+  inField("aa_summary", SUMMARY, LODGE, check(LODGE, null, { blocked: "not_logged", cut_problem: "only_sentence", codes: ["UNSUPPORTED_NUMBER"], missing: ["12"] })),
   inField("aa_highlights", PIER, PIER, check(PIER, "k-pier"), 1),
 ];
 
@@ -70,6 +71,7 @@ export function workspace(over: Record<string, unknown> = {}) {
       seo_title: "Quillmoor Coast: three easy days", seo_meta: "Walk the Quillmoor coast over three easy days.", seo_keywords_used: ["coast walk"],
       og_tags: null,
     },
+    field_shas: { aa_summary: "s".repeat(64), aa_itineraries: "i".repeat(64) },
     preamble: "", days, findings, kept: [], counts: { block: 0, confirm: 1, warning: findings.length - 1 },
     source_days: SOURCE.filter((r) => r.day != null).map((r) => ({ day: r.day, last_day: r.last_day, text: r.text })),
     source_fields: SOURCE, notes: [], human_attest_publish: true, two_person_publish: false, publish_refusal: null,
@@ -79,3 +81,39 @@ export function workspace(over: Record<string, unknown> = {}) {
 
 export const QUEUE_ROW = { id: REVIEW_ID, tour_id: TOUR_ID, generated_content_id: "v-1", aa_name: "Quillmoor Coast",
   src_name: "Quillmoor Coast 3D", country: "Thailand", version_num: 4, review_status: "pending", gate_failures: [] };
+
+const TEXTS = { summary: SUMMARY, day1: BODY1, day2: BODY2 };
+export const CUT_SUMMARY = { before: TEXTS.summary, after: `${IT} ${LODGE}` };
+
+type Place = { field: string; day_index: number | null; day: number | null; item: number | null; part: string | null };
+const box = (field: string, o: Partial<Place> = {}): Place => ({ field, day_index: null, day: null, item: null, part: null, ...o });
+const change = (id: string, place: Place, old: string, over: Record<string, unknown> = {}) => ({ id, ...place, start: 0, end: old.length, old,
+  match: "same", shared: [] as string[], sensitive: [] as string[], ticked: true, problem: null as string | null, ...over });
+
+/** POST .../sentences/plan for the breakfast sentence of day 1: a copy on day 2 (ticked), a figure in the summary and in
+ * the SEO text (not ticked; the SEO one cannot be cut). `take` as the API reads it. */
+export function breakfastPlan(take: string[] | null, over: Record<string, unknown> = {}) {
+  const on = (id: string, first: boolean) => (take ? take.includes(id) : first);
+  const [one, two, three] = [on("d1", true), on("d2", true), on("sum", false)];
+  const day1 = box("aa_itineraries", { day_index: 0, day: 1 });
+  const day2 = box("aa_itineraries", { day_index: 1, day: 2 });
+  return {
+    changes: [
+      change("d1", day1, BREAKFAST, { match: "target", ticked: one, ...over }),
+      change("d2", day2, BREAKFAST, { ticked: two }),
+      change("sum", box("aa_summary"), LODGE, { match: "fact", shared: ["12 rooms"], ticked: three }),
+      change("seo", box("seo_meta"), "Twelve rooms wait.", { match: "fact", shared: ["12 rooms"], ticked: false, problem: "seo_meta" }),
+    ],
+    results: [
+      ...(one ? [{ ...day1, before: BODY1, after: "Meet your guide at the pier.", leaning: [] }] : []),
+      ...(two ? [{ ...day2, before: BODY2, after: `${PATH} ${RIDE}`, leaning: [] }] : []),
+      ...(three ? [{ ...box("aa_summary"), before: SUMMARY, after: `${CHAPEL} ${IT}`, leaning: [] }] : []),
+    ],
+  };
+}
+
+/** The plan for the chapel sentence: the next sentence ("It was built ...") may be about it. */
+export const chapelPlan = () => ({
+  changes: [change("c", box("aa_summary"), CHAPEL, { match: "target" })],
+  results: [{ ...box("aa_summary"), ...CUT_SUMMARY, leaning: [{ start: 0, end: IT.length, text: IT }] }],
+});

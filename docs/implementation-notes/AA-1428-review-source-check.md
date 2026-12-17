@@ -62,3 +62,49 @@ a sentence with AI is not built (a later PR, after both are used on real tours).
 - The AI writer does not read these answers. A new AI run can still cut or reword a kept sentence; the button says so.
 - After a hand edit the card disappears because nothing checked the new sentence. The page says "has not been checked".
 - SEO title, SEO description, mobile card, description and name are never checked against the source (`GROUNDED_FIELDS`).
+
+## PR 2: Remove this sentence, by code only
+
+### Decisions
+
+- **The preview is planned on the server, on the text in the editor.** `POST .../sentences/plan` gets the edited fields and
+  writes nothing. Ticking a place asks again with the ticked ids, so every limit is read with all ticked cuts in place:
+  two cuts that are fine alone cannot empty a day together. One rule set, tested in Python, none in the browser.
+- **"Put into the text" changes the page only.** Every text box is set while it still holds the text the plan was made on,
+  all of them or none. "Save draft" stays the one write, with one audit row.
+- **The whole sentence goes.** The checker's piece can stop at "St."; the cut takes the sentence around it, and a paragraph
+  of one sentence goes with its blank line (`copy_repair._cut` leaves an extra one, so this module has its own cut).
+- **Not cut by code**: fact lines (meals, overnight, distance), elephant riding, names and titles, the only sentence of a
+  field (also of the optional ones), a day's only prose, a highlight when 3 would not stay, an SEO text that would be too
+  short or incomplete. The button is disabled with the reason, next to "Edit by hand".
+- **A second question** for permit, visa, insurance, age, health, safety, "not included", fee and cancellation text. Such a
+  sentence is never ticked elsewhere.
+- **Other places**: exact copies are ticked. The same figure with the same noun, the same year or the same name is listed
+  unticked, and only when the source does not have it; a fact the source states ties nothing together. The text never
+  says that every place was found, and always offers Summary, Highlights, SEO and the mobile card to read again.
+- **The next sentence** that opens with "It", "There", "From there" is named in the preview and opened after it.
+- **Two people**: a save sends the hash of each field it was edited on (`field_shas`). The API refuses only a field that
+  changed (409 `stale_fields`, nothing saved, the other text and name in the answer). The page then puts the edits on the
+  new text by day number: different days are saved together and the page says so; the same place is shown side by side,
+  and the edits stay in the page until the person chooses.
+- **Removing writes no "not in the source" answer.** People also remove for style, and that would spoil the labels.
+
+### Changed
+
+- New `services/quality/sentence_cut.py`, route module `review_sentences.py`, policy and snapshots for the new route.
+- `PUT /tours/{id}/draft` takes `expected`; `tour_draft.field_sha` / `stale_fields`; `GET .../findings` returns `field_shas`
+  and `check.cut_problem`.
+- Frontend: `SentenceCutDialog.tsx`, `useSentenceCut.ts`, `useDraftSave.tsx`, `sentenceCut.messages.ts`, `lib/sentenceCut.ts`;
+  `ChangeBlock.tsx` moved out of `PublishDialog.tsx`.
+
+### Tradeoffs
+
+- The search finds words: "130 years old" is not found from "built in 1893".
+- The word lists (what needs a second question, number words up to twelve) are English and fixed in code.
+- `expected` is optional: the draft editor in Master Content does not send it yet and saves as before.
+
+### Should know
+
+- Agencies' adapted copies are not touched. After a publish the normal chain runs (atomize, source fan-out), and the tour
+  sync check is owed as after any tour change.
+- Both lists of `test_aa882_staff_authz` and the route count of `test_aa1097_admin_pipeline_package` grew by the new route.

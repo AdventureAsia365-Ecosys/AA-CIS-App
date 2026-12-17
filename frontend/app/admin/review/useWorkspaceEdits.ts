@@ -6,6 +6,7 @@
 import { useMemo, useState } from "react";
 import { PREAMBLE, editedHeading, type ReviewWorkspace } from "@/lib/reviewDays";
 import { PLAIN_FIELD_ORDER } from "@/lib/reviewWorkspace";
+import type { Edits as CutEdits } from "@/lib/sentenceCut";
 import { toDraft } from "./reviewModel";
 
 type Edits = Record<number, string>;
@@ -47,10 +48,16 @@ export function useWorkspaceEdits(ws: ReviewWorkspace, defaultReason: string) {
   const dirtyCount = editedDays.size + changedPlain.length;
   const trimmed = reason.trim().length;
   return {
-    plain, edits, titles, reason, bodies, heads, changedPlain, editedDays, dirtyCount,
+    plain, edits, titles, all: { plain, edits, titles }, reason, bodies, heads, changedPlain, editedDays, dirtyCount,
     dirty: dirtyCount > 0,
     reasonOk: trimmed >= 3 && trimmed <= 500,
     setReason,
+    /** AA-1428: every edit at once (a removed sentence put into the text, or taken back). */
+    replaceAll: (e: CutEdits) => {
+      setPlain(e.plain);
+      setEdits(e.edits);
+      setTitles(e.titles);
+    },
     setPlainField: (f: string, v: string) => setPlain((d) => ({ ...d, [f]: v })),
     setBody: (i: number, v: string) => setEdits((e) => ({ ...e, [i]: v })),
     setTitle: (i: number, v: string) => setTitles((e) => ({ ...e, [i]: v })),

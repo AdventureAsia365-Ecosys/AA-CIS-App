@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import {
   Button, Callout, EmptyState, K, PageFrame, PageFrameBody, RADIUS, SPACE, Spinner, TYPE, useAdminIdentity, useConfirm, useLang,
-  useT, useToast,
+  useT,
 } from "../../_kit";
 import { can } from "@/lib/rbac";
 import { ActionBar } from "./ActionBar";
@@ -27,16 +27,19 @@ import { M } from "./messages";
 import { PlainFields } from "./PlainFields";
 import { PublishDialog } from "./PublishDialog";
 import { fetchReviewFindings, fetchReviewQueue } from "./reviewApi";
-import { draftToPatchValue, mapRow, type ReviewItem } from "./reviewModel";
+import { mapRow, type ReviewItem } from "./reviewModel";
 import { useFindingNav } from "./useFindingNav";
 import { SourcePanel } from "./SourcePanel";
 import { S } from "./sourceCheck.messages";
 import { useReviewActions } from "./useReviewActions";
+import { CutBanner, SentenceCutDialog } from "./SentenceCutDialog";
+import { StaleDialog, useDraftSave } from "./useDraftSave";
+import { useSentenceCut } from "./useSentenceCut";
 import { useSourceAnswers } from "./useSourceAnswers";
 import { useWorkspaceEdits, type WorkspaceEdits } from "./useWorkspaceEdits";
 import { W } from "./workspace.messages";
 import { WorkspaceHeader, type WorkspaceTab } from "./WorkspaceHeader";
-import { confirmCodes, draftFields, type ReviewWorkspace } from "@/lib/reviewDays";
+import { confirmCodes, type ReviewWorkspace } from "@/lib/reviewDays";
 import { dayChanges, fieldChanges, fieldText, publishBlock, stepStates, workspaceAccess } from "@/lib/reviewWorkspace";
 import { allAnswered } from "@/lib/sourceCheck";
 
@@ -219,7 +222,6 @@ function WorkspaceForm({ ws, row, readOnly, closed, canLabel, canAnswer, mayPubl
   const t = useT(W);
   const td = useT(D);
   const tm = useT(M);
-  const toast = useToast();
   const router = useRouter();
   const { confirm, confirmDialog } = useConfirm();
   const ed = useWorkspaceEdits(ws, td("reasonDefault"));
@@ -238,8 +240,10 @@ function WorkspaceForm({ ws, row, readOnly, closed, canLabel, canAnswer, mayPubl
   const stepIn = stepInputOf(ws, ed.dirty, mustFix, codes, ticked, act.checks);
   const block = publishBlock(stepIn);
   const itinFindings = ws.findings.filter((f) => f.field === "aa_itineraries").length;
+  const cut = useSentenceCut(ws, ed, fnav.goTo);
   const { source, panel, closePanel } = useSourceAnswers({ ws, queryKey, dirty: ed.dirty, confirm,
-    canAnswer, nav: fnav });
+    canAnswer, nav: fnav, canRemove: !readOnly, onRemove: cut.open });
+  const draft = useDraftSave(ws, ed, act);
   const answered = allAnswered(ws, ed.dirty);
   const links: EditorLinks = {
     keyOf: fnav.keyOf, activeKey: fnav.activeKey, onSelect: (k) => fnav.select(k, true), register: fnav.register,
@@ -250,13 +254,6 @@ function WorkspaceForm({ ws, row, readOnly, closed, canLabel, canAnswer, mayPubl
     const leave = !ed.dirty || await confirm({ title: t("leaveTitle"), body: t("leaveBody"), confirmLabel: t("leaveConfirm"),
       cancelLabel: t("cancel"), destructive: true });
     if (leave) router.push("/admin/review");
-  }
-
-  function save() {
-    if (!ed.reasonOk) return toast.error(td("reasonShort"));
-    const body: Record<string, unknown> = {};
-    for (const f of ed.changedPlain) body[f] = draftToPatchValue(f, ed.plain[f]);
-    return act.save(draftFields(ws, ed.bodies, body, ed.heads), ed.reason.trim());
   }
 
   async function publish() {
@@ -274,16 +271,19 @@ function WorkspaceForm({ ws, row, readOnly, closed, canLabel, canAnswer, mayPubl
       <PageFrameBody style={{ flex: 1 }}>
         {closed && <ClosedNotice />}
         <AnsweredNotice show={answered} />
+        <CutBanner cut={cut} />
         <TabBody tab={tab} ws={ws} ed={ed} readOnly={readOnly} canLabel={canLabel} links={links} showAll={showAll}
           onToggleAll={() => setShowAll((v) => !v)} />
       </PageFrameBody>
       {!readOnly && (
         <ActionBar steps={stepStates(stepIn)} attest={ws.human_attest_publish} reason={ed.reason} reasonOk={ed.reasonOk}
           onReason={ed.setReason} dirtyCount={ed.dirtyCount} draftVersion={ws.draft?.version_num ?? null} busy={act.busy}
-          canSave={act.busy === null && ed.dirty && ed.reasonOk} onSave={save} mayPublish={mayPublish} block={block}
+          canSave={act.busy === null && ed.dirty && ed.reasonOk} onSave={draft.save} mayPublish={mayPublish} block={block}
           mustFix={mustFix} onReview={() => setDialog(true)} refusal={refusal}
           refusalMessage={ws.publish_refusal_message} answered={answered} />
       )}
+      <SentenceCutDialog cut={cut} />
+      <StaleDialog draft={draft} busy={act.busy !== null} />
       <SourcePanel panel={panel} onClose={closePanel} rows={ws.source_fields} />
       {dialog && (
         <PublishDialog open onClose={() => setDialog(false)} ws={ws} days={diff.days} fields={diff.fields} codes={codes}

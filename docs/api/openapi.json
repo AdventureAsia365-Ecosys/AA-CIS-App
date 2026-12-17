@@ -5107,6 +5107,13 @@
             ],
             "title": "Base Version Num"
           },
+          "expected": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Expected",
+            "type": "object"
+          },
           "fields": {
             "additionalProperties": true,
             "title": "Fields",
@@ -13462,6 +13469,85 @@
           "mode"
         ],
         "title": "SentenceApplyBody",
+        "type": "object"
+      },
+      "SentencePlace": {
+        "description": "The text box the sentence is in, as a finding names it.",
+        "properties": {
+          "day_index": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Index"
+          },
+          "field": {
+            "maxLength": 40,
+            "title": "Field",
+            "type": "string"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "title": "SentencePlace",
+        "type": "object"
+      },
+      "SentencePlanBody": {
+        "properties": {
+          "fields": {
+            "additionalProperties": true,
+            "title": "Fields",
+            "type": "object"
+          },
+          "place": {
+            "$ref": "#/components/schemas/SentencePlace"
+          },
+          "sentence": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Sentence",
+            "type": "string"
+          },
+          "take": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take"
+          }
+        },
+        "required": [
+          "place",
+          "sentence",
+          "fields"
+        ],
+        "title": "SentencePlanBody",
         "type": "object"
       },
       "SentenceSuggestBody": {
@@ -54621,6 +54707,89 @@
           }
         },
         "summary": "Admin Reopen Review",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/review-queue/{review_id}/sentences/plan": {
+      "post": {
+        "description": "``fields``: the text columns as they stand in the editor. ``take``: the ids of the changes to include (none sent:\nthe sentence and its plain copies). 404 ``sentence_gone`` when the sentence is not in that text any more.",
+        "operationId": "admin_plan_sentence_cut_admin_review_queue__review_id__sentences_plan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentencePlanBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The before / after of removing one sentence from the text in the editor (writes nothing)",
         "tags": [
           "admin-pipeline"
         ]

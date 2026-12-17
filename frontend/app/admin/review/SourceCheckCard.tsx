@@ -1,15 +1,17 @@
 "use client";
 // app/admin/review/SourceCheckCard.tsx — AA-1428: one doubtful sentence of a tour as a card: the sentence (a click
-// shows it in the text), what the supplier wrote about it, and "Correct, keep it". Most of these sentences have no
+// shows it in the text), what the supplier wrote about it, "Correct, keep it" and "Remove this sentence" (by code, with
+// a preview: SentenceCutDialog). Most of these sentences have no
 // missing number or name: the card reads well without one. A kept sentence folds to one line with who and when; it is
 // never hidden. The computer's doubt is optional work (the blue badge says so): nothing here blocks publishing.
 
-import { Check, FileText, Undo2 } from "lucide-react";
+import { Check, FileText, Scissors, Undo2 } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import {
   Badge, Button, ChipButton, K, ListButton, RADIUS, SPACE, Spinner, TYPE, sans, useFormat, useIsPhone, useT,
 } from "../../_kit";
 import { FIELD } from "./messages";
+import { C, CP } from "./sentenceCut.messages";
 import { S } from "./sourceCheck.messages";
 import { useSourceName } from "./SourcePanel";
 import type { SourceActions } from "./useSourceAnswers";
@@ -105,33 +107,67 @@ function Sentence({ check, title, onSelect }: { check: SourceCheck; title: strin
   );
 }
 
-/** Why there is no answer to give here, or the answer button with what it does. */
-function Answer({ f, gone, source }: { f: ReviewFinding; gone: boolean; source: SourceActions }) {
+/** "Correct, keep it", or why it cannot be stored. */
+function Keep({ check, source, wide }: { check: SourceCheck; source: SourceActions; wide: React.CSSProperties | undefined }) {
   const t = useT(S);
-  const phone = useIsPhone();
   const hintId = useId();
-  const check = f.check!;
-  if (gone) return <p style={NOTE}>{t("edited")}</p>;
-  if (check.blocked === "policy") {
-    return (
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm }}>
-        <p style={NOTE}>{t("policy")}</p>
-        <Button variant="secondary" size="sm" onClick={() => source.goToRiding(f)}>{t("policyGo")}</Button>
-      </div>
-    );
-  }
   if (!source.canAnswer) return null;
-  if (check.blocked || !check.subject_key) return <p style={NOTE}>{t("notLogged")}</p>;
+  if (check.blocked || !check.subject_key) return <p style={{ ...NOTE, flex: "1 1 240px" }}>{t("notLogged")}</p>;
   const key = check.subject_key;
   const busy = source.busy === key;
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm }}>
+    <>
       <Button variant="secondary" disabled={source.busy !== null} aria-describedby={hintId}
-        onClick={() => source.answer(key, { kept: true })} style={phone ? { width: "100%", minHeight: 44 } : undefined}>
+        onClick={() => source.answer(key, { kept: true })} style={wide}>
         {busy ? <Spinner size={12} color="currentColor" /> : <Check size={13} aria-hidden />}
         {busy ? t("saving") : t("keep")}
       </Button>
-      <p id={hintId} style={{ ...NOTE, flex: "1 1 240px" }}>{t("keepHint")}</p>
+      <p id={hintId} style={{ ...NOTE, order: 1, flex: "1 1 100%" }}>{t("keepHint")}</p>
+    </>
+  );
+}
+
+/** "Remove this sentence"; when code cannot cut it, the reason and the way to edit it by hand. */
+function Remove({ f, source, wide, onSelect }: {
+  f: ReviewFinding; source: SourceActions; wide: React.CSSProperties | undefined; onSelect: () => void;
+}) {
+  const t = useT(C);
+  const why = useT(CP);
+  const whyId = useId();
+  const problem = f.check!.cut_problem;
+  if (!source.canRemove) return null;
+  return (
+    <>
+      <Button variant="ghost" disabled={!!problem} aria-describedby={problem ? whyId : undefined} style={wide}
+        onClick={() => source.onRemove(f)}><Scissors size={13} aria-hidden /> {t("remove")}</Button>
+      {problem && <Button variant="ghost" onClick={onSelect} style={wide}>{t("byHand")}</Button>}
+      {problem && <p id={whyId} style={{ ...NOTE, order: 2, flex: "1 1 100%" }}>{why(problem)}</p>}
+    </>
+  );
+}
+
+/** What the person can do about the sentence, or why it is not answered here. */
+function Answer({ f, gone, source, onSelect }: {
+  f: ReviewFinding; gone: boolean; source: SourceActions; onSelect: () => void;
+}) {
+  const t = useT(S);
+  const phone = useIsPhone();
+  if (gone) return <p style={NOTE}>{t("edited")}</p>;
+  const wide = phone ? { width: "100%", minHeight: 44 } : undefined;
+  const riding = f.check!.blocked === "policy";
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm }}>
+      {riding ? (
+        <>
+          <p style={NOTE}>{t("policy")}</p>
+          <Button variant="secondary" size="sm" onClick={() => source.goToRiding(f)}>{t("policyGo")}</Button>
+        </>
+      ) : (
+        <>
+          <Keep check={f.check!} source={source} wide={wide} />
+          <Remove f={f} source={source} wide={wide} onSelect={onSelect} />
+        </>
+      )}
     </div>
   );
 }
@@ -160,7 +196,7 @@ export function SourceCheckCard({ f, active, gone, selectTitle, source, onSelect
         <Sentence check={check} title={selectTitle} onSelect={onSelect} />
         <Supplier check={check} openSource={source.openSource} />
       </div>
-      <Answer f={f} gone={gone} source={source} />
+      <Answer f={f} gone={gone} source={source} onSelect={onSelect} />
     </div>
   );
 }

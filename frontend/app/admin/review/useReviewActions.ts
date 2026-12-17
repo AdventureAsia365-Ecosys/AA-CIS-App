@@ -6,7 +6,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useT, useToast } from "../../_kit";
+import { ApiError, useT, useToast } from "../../_kit";
 import { D } from "./days.messages";
 import { fetchReviewFindings, pollJob, publishCheckedDraft, publishReview, saveReviewDraft, startRevalidate } from "./reviewApi";
 import type { ReviewWorkspace } from "@/lib/reviewDays";
@@ -22,14 +22,20 @@ export function useReviewActions(ws: ReviewWorkspace, onChanged: () => Promise<v
   const [checks, setChecks] = useState<boolean | null>(null);
   const fail = (e: unknown, fallback: string) => toast.error(e instanceof Error ? e.message : fallback);
 
-  async function save(fields: Record<string, unknown>, reason: string): Promise<boolean> {
+  /** AA-1428: `onStale` handles a save that met another person's (409 stale_fields: nothing was saved). */
+  async function save(fields: Record<string, unknown>, reason: string, shas?: Record<string, string>,
+    onStale?: (e: ApiError) => Promise<void>): Promise<boolean> {
     setBusy("save");
     try {
-      await saveReviewDraft(ws.tour_id, ws.version.version_num, fields, reason);
+      await saveReviewDraft(ws.tour_id, ws.version.version_num, fields, reason, shas);
       toast.success(t("saved"));
       await onChanged();
       return true;
     } catch (e) {
+      if (onStale && e instanceof ApiError && e.code === "stale_fields") {
+        await onStale(e).catch((x) => fail(x, t("saveFailed")));
+        return false;
+      }
       fail(e, t("saveFailed"));
       return false;
     } finally {

@@ -62,6 +62,8 @@ export type SourcePassage = SourcePlace & {
   text: string; whole: boolean; at: { index: number; start: number; end: number } | null;
 };
 
+export type CutProblem = "policy" | "fact_line" | "title" | "only_sentence" | "day_prose" | "highlights_min" | "seo_meta";
+
 export type SourceCheck = {
   /** The whole sentence around the checked words. */
   sentence: string;
@@ -80,6 +82,8 @@ export type SourceCheck = {
   /** The fact stands in a day this sentence was not compared with. */
   elsewhere: SourcePassage | null;
   compared: SourcePlace[];
+  /** Why the sentence cannot be removed (services/quality/sentence_cut.py); null or missing: it can. */
+  cut_problem?: CutProblem | null;
 };
 
 /** One field or day of the source as the supplier wrote it. */
@@ -100,6 +104,8 @@ export type ReviewWorkspace = {
   text_from: "draft" | "version";
   text_sha: string;
   fields: Record<string, unknown>;
+  /** AA-1428: the hash of each stored field, sent back with a save of that field. */
+  field_shas?: Record<string, string>;
   preamble: string;
   days: ReviewDay[];
   findings: ReviewFinding[];
