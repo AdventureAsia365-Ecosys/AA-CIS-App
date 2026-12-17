@@ -7,7 +7,8 @@ sentences it reads (sentence_text.py).
 4. a fact that stands only in a day that was not compared is named as such;
 5. the panel is the whole source, and a passage points into it;
 6. one card per sentence, also when the checker read it in two pieces ("St."), a kept one apart, a riding sentence
-   without an answer.
+   without an answer;
+7. the card is the sentence that is doubted, not a longer one with the same words in it.
 Invented tour text only."""
 from __future__ import annotations
 
@@ -212,6 +213,48 @@ def test_a_stored_violation_without_a_key_on_the_same_words_does_not_take_the_bu
     assert [f["check"]["blocked"] for f in cards] == ["not_logged"]
 
 
+DAWN, PLAIN = "Cycle through the rice fields of Mai Chau at dawn", "Cycle through the rice fields of Mai Chau"
+
+
+def _units_page(content, doubted):
+    """(the open cards, {sentence: key}) when only the sentences ``doubted`` are doubtful."""
+    units = gr.review_units(SOURCE, sa.grounded(content))
+    rows = [{**u, "code": "CLAIM_UNCERTAIN", "codes": ["CLAIM_UNCERTAIN"], "message": "not sure", "logged": True,
+             "answer": None, "asked_again": False} for u in units if u["sentence"] in doubted]
+    view = rd.findings(content, source=SOURCE, confirmable=frozenset(), unsupported=rows)
+    return [f for f in view["findings"] if f.get("check")], {u["sentence"]: u["subject_key"] for u in units}
+
+
+@pytest.mark.parametrize("items,doubted,at", [
+    ([DAWN, PLAIN], [PLAIN], [(1, PLAIN)]), ([DAWN, PLAIN], [DAWN], [(0, DAWN)]),
+    ([DAWN, PLAIN], [DAWN, PLAIN], [(0, DAWN), (1, PLAIN)]), ([PLAIN, DAWN], [DAWN, PLAIN], [(1, DAWN), (0, PLAIN)]),
+    ([f"Sleep by the lake. {PLAIN}.", f"{PLAIN}."], [f"{PLAIN}."], [(1, f"{PLAIN}.")]),      # a sentence of another item
+])
+def test_a_highlight_that_is_part_of_another_one_keeps_its_own_card(items, doubted, at):
+    cards, keys = _units_page({"aa_highlights": items}, doubted)
+    assert sorted((f["item"], f["check"]["sentence"]) for f in cards) == sorted(at)
+    assert all(f["check"]["subject_keys"] == [keys[f["check"]["sentence"]]] for f in cards)
+
+
+def test_words_inside_another_sentence_of_the_field_or_the_day_are_not_the_card():
+    text = f"At first light the guides say: {PLAIN} with us. Tea follows at the pier.\n{PLAIN}"
+    cards, keys = _units_page({"aa_itineraries": f"Day 1 — Ride\n{text}"}, [PLAIN])
+    assert [(f["start"], f["check"]["sentence"]) for f in cards] == [(text.rindex(PLAIN), PLAIN)]
+    assert cards[0]["check"]["subject_keys"] == [keys[PLAIN]]
+    inside = f"At first light the guides say: {PLAIN}. Tea follows at the pier. {PLAIN}."
+    cards, _keys = _units_page({"aa_summary": inside}, [f"{PLAIN}."])
+    assert [f["start"] for f in cards] == [inside.rindex(PLAIN)]
+
+
+def test_a_stored_sentence_that_only_stands_inside_another_one_still_has_its_place():
+    """No unit of the text has these words any more: the older finding is shown on the sentence that holds them."""
+    content = {"aa_highlights": ["Fern gullies", DAWN]}
+    row = {"field": "highlights", "day": None, "sentence": PLAIN, "subject_key": None, "logged": False}
+    cards = [f for f in rd.findings(content, source=SOURCE, confirmable=frozenset(), unsupported=[row])["findings"]
+             if f.get("check")]
+    assert [(f["item"], f["check"]["sentence"], f["check"]["blocked"]) for f in cards] == [(1, DAWN, "not_logged")]
+
+
 # ── sentences ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -221,6 +264,16 @@ def test_a_sentence_is_whole_across_an_abbreviation_and_a_bullet():
         "Old town", "Visit the church of St. Orla by the pier.", "It was built by sailors.", "Lunch stop"]
     at = text.index("Orla")
     assert text[slice(*st.whole(text, at, at + 4))] == "Visit the church of St. Orla by the pier."
+
+
+@pytest.mark.parametrize("title", ["Gen.", "Prof.", "Capt.", "Col.", "Sgt.", "Pres.", "Ft.", "Ave.", "Sts.", "St."])
+def test_a_title_does_not_end_a_sentence(title):
+    text = f"We walk the hill. The house of {title} Giap was built in 1893. Lunch follows."
+    sentence = f"The house of {title} Giap was built in 1893."
+    for piece in (f"The house of {title}", "Giap was built in 1893."):
+        at = text.index(piece)
+        assert text[slice(*st.whole(text, at, at + len(piece)))] == sentence
+    assert sentence in [text[s:e] for s, e in st.sentences(text)]
 
 
 @pytest.mark.parametrize("sentence,leans", [

@@ -436,33 +436,29 @@ def _field_findings(content: Mapping[str, Any]) -> list[dict]:
 
 def _locate_sentence(content, days: list[Day], u: Mapping[str, Any]) -> Optional[dict]:
     """The place of a stored source-check sentence in the current text, or None when it is no longer there (the
-    reviewer already rewrote it). The place is the WHOLE sentence: the checked piece can stop at "St."."""
+    reviewer already rewrote it). The place is the WHOLE sentence: the checked piece can stop at "St.". The same words can
+    also be part of a longer sentence or highlight, which nobody doubted: where they stand on their own comes first."""
     sentence = (u.get("sentence") or "").strip()
-    if not sentence:
-        return None
     field = u.get("field") or ""
     col = field if field.startswith("aa_") else f"aa_{field}"
-
-    def _found(text: str, at: int, **place) -> dict:
-        start, end = sentence_text.whole(text, at, at + len(sentence))
-        return {**_finding(code, WARNING, msg, field=col, start=start, end=end, **place),
-                "check": {"sentence": text[start:end]}}
-
-    code, msg = u.get("code") or "UNSUPPORTED_CLAIM", u.get("message") or "The source does not support this sentence"
     if col == "aa_itineraries":
         wanted = u.get("day")
-        ordered = sorted(days, key=lambda d: (not (wanted is not None and d.first <= int(wanted) <= d.last), d.index))
-        for d in ordered:
-            at = d.body.find(sentence)
-            if at >= 0:
-                return _found(d.body, at, day=d)
+        texts = [(wanted is not None and not d.first <= int(wanted) <= d.last, d.body, {"day": d}) for d in days]
+    else:
+        texts = [(item is not None and text.strip() != sentence, text, {"item": item})      # a highlight is one unit
+                 for f, _d, item, text in _locations(content, days) if f == col]
+    best = None
+    for n, (other, text, place) in enumerate(texts):
+        found, own = sentence_text.places(text, sentence)
+        if found and (best is None or (not own, other, n) < best[0]):
+            best = (not own, other, n), text, found[0], place
+    if best is None:
         return None
-    for f, _d, item, text in _locations(content, days):
-        if f == col:
-            at = text.find(sentence)
-            if at >= 0:
-                return _found(text, at, item=item)
-    return None
+    _rank, text, at, place = best
+    start, end = sentence_text.whole(text, at, at + len(sentence))
+    return {**_finding(u.get("code") or "UNSUPPORTED_CLAIM", WARNING,
+                       u.get("message") or "The source does not support this sentence", field=col, start=start, end=end,
+                       **place), "check": {"sentence": text[start:end]}}
 
 
 # A fact clause of a day ("Overnight: Velmora lodge", "Meals: breakfast, lunch.") anywhere in a line: the writer puts

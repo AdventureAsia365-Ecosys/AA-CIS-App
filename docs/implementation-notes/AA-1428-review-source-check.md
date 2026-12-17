@@ -37,9 +37,17 @@ a sentence with AI is not built (a later PR, after both are used on real tours).
   its keys (`check.subject_keys`). The page sends all of them (`also`) and they are stored together or not at all. It is
   kept only when every doubtful piece is; a piece without a check row takes the button away. The text of the whole
   sentence is hashed with the answer (`whole`), so a kept piece is asked again when the rest of its sentence changed.
+- **The card is the sentence that is doubted, not a longer one that holds its words.** "Cycle through the rice fields" also
+  stands in "Cycle through the rice fields at dawn". `sentence_text.places` takes the place where the words are a sentence
+  or a checked piece of their own (a highlight: the whole item); only without one, a place inside other words. The card and
+  the answer (`whole_sentences`: riding test, stored hash) read the same places.
+- **A title does not end a sentence**: "Gen.", "Prof.", "Capt.", "Ft." and others joined "St." in the one list
+  (`copy_repair._ABBREVIATION_RE`). "Ave." and "Rd." can also end a sentence; the two sentences then count as one, which
+  the page shows.
 - **Another person's answer** is replaced only after a question that names them (409 `other_answer`), in both directions.
 - **No reload after an answer.** Only that sentence changes in the loaded review, so typing that is not saved survives,
-  also when someone else saved in between.
+  also when someone else saved in between. The review is not read again when the connection comes back either
+  (`refetchOnReconnect: false`): a new text rebuilds the form.
 - **No "save with only Keeps".** It would make a hand-edited copy without an edit, and publishing that locks the Master.
   The page says "All answered. Nothing to edit here" and the approver uses Approve in the list.
 
