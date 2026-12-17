@@ -13,9 +13,9 @@ check (api/routers/admin_pipeline/_publish.refuse_live_change) refuses a role th
   never published that holds a review row waiting for an approver, 403 ``held_for_approval``
 
 A key never published (S0/A0 only, no Master) stays hers; an administrator, a content lead and the machine keep their
-behaviour (AA-1429: the built-in Content role is refused like the writer) and never pay the published-key read. The principal is patched (a verified
-custom session); the check, key_was_published and the handlers are the real code; the lifecycle actions are mocks
-that record a call. No DB: a fake connection answers the key reads; invented ids.
+behaviour (AA-1429: the built-in Content role is refused like the writer) and never pay the published-key read. The
+principal is patched (a verified custom session); the check, key_was_published and the handlers are the real code;
+the lifecycle actions are mocks that record a call. No DB: a fake connection answers the key reads; invented ids.
 """
 from __future__ import annotations
 

@@ -6,7 +6,8 @@ the live view (catalog._live_tour, CIS 516) serves for a published tour: an edit
 publish. The in-route check (tour_detail._refuse_live_facts → _publish.refuse_live_change) refuses a role that sends
 tour content for approval (gate.needs_approval) with 403 ``approval_required`` before any write when the tour's key
 was ever published. A key never published stays hers; an administrator, a content lead, a custom role holding
-content.publish and the machine keep their behaviour (AA-1429: the built-in Content role is refused like the writer) and never pay the published-key read.
+content.publish and the machine keep their behaviour (AA-1429: the built-in Content role is refused like the writer)
+and never pay the published-key read.
 
 The principal is patched (a verified custom session); the check, key_was_published and the handlers are the real
 code; the history row, the audit row and the fan-out are mocks. No DB: a fake connection answers the reads; invented
