@@ -77,7 +77,8 @@ ROUTES_SQL = """
 PHOTOS_SQL = """
     SELECT p.id::text AS id, p.drive_source_id::text AS source_id, s.country_iso2 AS iso2, p.drive_folder_id,
            p.folder_path, p.file_name, p.tour_id::text AS tour_id, p.destination_id::text AS destination_id, p.status,
-           p.match_source, l.state AS folder_state, l.reason AS folder_reason, l.tour_id::text AS folder_tour,
+           p.match_source, p.destination_match_source,
+           l.state AS folder_state, l.reason AS folder_reason, l.tour_id::text AS folder_tour,
            r.kind AS review_kind, r.state AS review_state,
            r.label_key AS review_label, r.decided_by AS review_by, r.reason AS review_reason,
            r.suggested_destination_id::text AS review_place, r.found_country_iso2 AS review_found

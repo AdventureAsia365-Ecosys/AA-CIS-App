@@ -350,7 +350,8 @@
     second person) the publisher must hold `content.publish` (admin, content_lead; else 403 `two_person_required`) and
     must not be one of the version's editors (403 `same_person`) — `api/routers/admin_pipeline/_publish.py`,
     `api/services/content_publish_gate.py` (reads the switch in the route's transaction, fails closed). The route
-    capability is `content.publish | review.act`, so `content` publishes only while the switch is off. **Lock**: a
+    capability is `content.publish | review.act`, but since AA-1429 the gate refuses every staff role without
+    `content.publish` (403 `approval_required`, the built-in `content` role included), whatever the switch. **Lock**: a
     person's publish of a hand-edited version (`process_export` exits approve / promote / human_publish) sets
     `published_tours.human_lock_*`; a writer's version published by a person lifts it. Automatic exits (auto_publish,
     recompose, lambda) over a locked Master are refused (`HumanLockedError`, the version → hitl), the `s1_rewrite` job

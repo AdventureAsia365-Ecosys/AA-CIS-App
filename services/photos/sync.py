@@ -683,13 +683,23 @@ async def mark_gone(conn, *, source_id: str, root_id: str, seen: list[str], skip
     return int(res.split()[-1])
 
 
+CLEAR_GONE_COVERS_SQL = """
+    UPDATE shared.destinations d SET cover_image_url = NULL
+     WHERE d.cover_image_url LIKE $1 || '%'
+       AND NOT EXISTS (SELECT 1 FROM shared.v_destination_photos p WHERE p.destination_id = d.id)
+"""
+
+
 async def fill_destination_covers(conn) -> int:
     """Set shared.destinations.cover_image_url from matched photos. Only empty covers, or covers this
     job set earlier, are written — an image set by anyone else is left alone.
 
     AA-995: the cover is the destination's position-1 photo in shared.v_destination_photos, whose ``path`` names the
     canonical row of the same file (mig 290: earliest matched, served row with that sha256). A cover this job set
-    earlier on a duplicate copy's id is rewritten to the canonical id, so one picture has one URL everywhere."""
+    earlier on a duplicate copy's id is rewritten to the canonical id, so one picture has one URL everywhere.
+
+    AA-1428: a cover this job set on a place whose last photo has left is emptied (TripPlanner and the agency pages
+    read the stored cover). Returns the places whose cover changed, set or emptied."""
     base = public_base()
     prefix = f"{base}/content/photos/"
     res = await conn.execute(
@@ -701,4 +711,5 @@ async def fill_destination_covers(conn) -> int:
            AND (d.cover_image_url IS NULL OR d.cover_image_url LIKE $2 || '%')
            AND d.cover_image_url IS DISTINCT FROM $1 || p.path || '?size=large'
         """, base, prefix)
-    return int(res.split()[-1])
+    gone = await conn.execute(CLEAR_GONE_COVERS_SQL, prefix)
+    return int(res.split()[-1]) + int(gone.split()[-1])

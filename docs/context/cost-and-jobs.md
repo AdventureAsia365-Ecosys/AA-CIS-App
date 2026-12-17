@@ -133,12 +133,13 @@
   stop or a fatal DataForSEO error (401/402/403) skips the remaining sub-calls, the partial result is neither cached
   nor persisted and S1 goes on without fresh SEO data. `s1_prefetch.prefetch()` needs a budgeted client.
   **AA-1410 (CIS 538): the daily AI limit of a custom staff role's S1 runs.** A person holding a CIS custom role
-  (`custom_<name>`, e.g. the content writer) may start S1 runs up to `cis.content.s1.custom_role_max_tours` tours
+  (`custom_<name>`, e.g. the content writer), or since AA-1429 any staff role without `content.publish` (the built-in
+  Content Team role `content`; administrators, content leads and the machine stay unlimited), may start S1 runs up to `cis.content.s1.custom_role_max_tours` tours
   (default 10, 0-25) and `cis.content.s1.custom_role_daily_usd` USD (default 10, 0-30) per UTC day, counted from her
   own S1 jobs of the day (`shared.job.created_by` = the verified `admin:<id>`; tours = one per `s1_rewrite` plus the
   tour list of an `s1_batch_ingest`; USD = `llm_call_log` + `dfs_call_log` of those jobs). Checked before anything is
   queued or paid on run-tour-async (also Regenerate), s1-batch/submit, s1/seo-prefetch and run-tour (which then
-  refuses a custom role anyway, 409 `async_only`: a sync run has no job row); refusal 409 `daily_ai_limit` with the
+  refuses a capped role anyway, 409 `async_only`: a sync run has no job row); refusal 409 `daily_ai_limit` with the
   reset time, 503 `daily_ai_limit_unavailable` when the ledger cannot be read (fail closed). `GET
   /admin/s1/daily-limit?tours=<n>` answers the same decision. `services/content_generation/s1_daily_cap.py`. The S1
   jobs' `created_by` is the verified person on every path (was the forwarded header, or `admin:s1-batch`). One
@@ -654,7 +655,13 @@
     "Adventure Asia catalog writer", `generated_at` = `updated_at` else `published_at`; `model` and `human_edited`
     null, both recorded admin-side on `generated_content`) to `/v1/tours/pool`, `/v1/tours/{id}` and `/{id}/full`.
     **A3 atomize is a job** (`a3_atomize`, one tour at a time), enqueued by publish
-    (`process_export`) and by `POST /admin/atoms/atomize` (one job per tour).
+    (`process_export`) and by `POST /admin/atoms/atomize` (one job per tour). AA-1428 (S314): a job whose version the
+    tour no longer serves writes nothing and ends succeeded with `atomize.status = "superseded"` (checked at the start
+    and in the transaction of each day); a later step that fails (Segments, brand-fit cache, card links, place job) fails
+    the attempt, the next one repeats the steps, and the last failure stays visible as a failed job.
+  - **One membership per atom (AA-1428)**: the segment stage removes an atom's row in the Segment it left
+    (`services/acp_contract/segment_members.py`). An atom staff deleted (mark `staff_deleted` in
+    `tour_atoms.human_seam_notes`) is never brought back by a re-read; one the pipeline retired may return.
   - **Recompute stage registry (AA-735 nac 3, ADR 0003 layer B + C)**: the platform-wide
     Segment/Score/Route recompute is a declared stage registry in `services/recompute/`, not two
     hand-written chains. Each stage (`segment`, `landing`, `score`, `route`) is a pure

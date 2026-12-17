@@ -70,8 +70,8 @@ CASES = [
     # (principal, switch, editors, expected)
     (WRITER, False, [], gate.APPROVAL_REQUIRED),
     (WRITER, True, [f"admin:{OTHER}"], gate.APPROVAL_REQUIRED),
-    (CONTENT, False, [], None),
-    (CONTENT, True, [], gate.TWO_PERSON_REQUIRED),
+    (CONTENT, False, [], gate.APPROVAL_REQUIRED),       # AA-1429: the built-in content role sends for approval
+    (CONTENT, True, [], gate.APPROVAL_REQUIRED),
     (ADMIN, True, [f"admin:{ME}"], gate.SAME_PERSON),
     (ADMIN, True, [f"admin:{OTHER}"], None),
     (ADMIN, False, [f"admin:{ME}"], None),
@@ -225,8 +225,8 @@ def _session(principal, switch):
 @pytest.mark.parametrize("principal, switch, mode, reads", [
     (WRITER, True, "approval_required", 0),
     (WRITER, False, "approval_required", 0),
-    (CONTENT, False, "publishes", 1),
-    (CONTENT, True, "two_person_required", 1),
+    (CONTENT, False, "approval_required", 0),          # AA-1429: whatever the switch, no switch read
+    (CONTENT, True, "approval_required", 0),
     (ADMIN, True, "publishes", 0),
     (LEAD, True, "publishes", 0),
     (CUSTOM_PUBLISHER, True, "publishes", 0),
@@ -235,7 +235,7 @@ def test_session_hint_content_publish_modes(setup, principal, switch, mode, read
     setup.switch = switch
     hint, acquired = _session(principal, switch)
     assert hint.content_publish == mode
-    assert acquired == reads and setup.reads == reads        # the switch read only for the one case it decides
+    assert acquired == reads and setup.reads == reads        # AA-1429: the session never reads the switch
 
 
 def test_session_hint_has_no_publish_mode_without_a_publish_capability(setup):

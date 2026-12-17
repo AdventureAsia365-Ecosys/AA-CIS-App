@@ -11,16 +11,23 @@ LEAD = frozenset({"content.read", "content.write", "review.act", "content.publis
 WRITER = frozenset({"content.read", "content.write", "review.act"})
 
 
+# AA-1429: a staff WRITER (review.act without content.publish) sends for approval whatever the switch; the machine
+# (no role, no capabilities) keeps the two-person answer of the switch.
 @pytest.mark.parametrize("switch,perms,actor,author,expected", [
-    (False, WRITER, "admin:zz-1", "admin:zz-1", None),
+    (False, WRITER, "admin:zz-1", "admin:zz-1", gate.APPROVAL_REQUIRED),
     (False, LEAD, "admin:zz-1", "admin:zz-1", None),
-    (True, WRITER, "admin:zz-1", "admin:zz-2", gate.TWO_PERSON_REQUIRED),
+    (True, WRITER, "admin:zz-1", "admin:zz-2", gate.APPROVAL_REQUIRED),
     (True, LEAD, "admin:zz-1", "admin:zz-1", gate.SAME_PERSON),
     (True, LEAD, "admin:zz-1", "admin:zz-2", None),
     (True, LEAD, "admin:zz-1", None, None),
 ])
 def test_refusal(switch, perms, actor, author, expected):
     assert gate.refusal(switch=switch, perms=perms, actor=actor, author=author) == expected
+
+
+@pytest.mark.parametrize("switch,expected", [(False, None), (True, gate.TWO_PERSON_REQUIRED)])
+def test_the_machine_follows_the_switch(switch, expected):
+    assert gate.refusal(switch=switch, perms=frozenset(), actor="admin", author=None, machine=True) == expected
 
 
 def test_every_refusal_has_a_message():

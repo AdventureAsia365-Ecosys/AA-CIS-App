@@ -171,6 +171,7 @@ async def sync_one_source(conn, client, s3, source: dict, *, limit: Optional[int
           expected_seconds=1800, deploy_blocking=True)
 async def run(ctx: JobContext) -> dict:
     from services.photos.drive import DriveClient, load_credentials
+    from services.photos.place_recheck import enqueue_after_places
     from services.photos.sync import fill_destination_covers
     from shared.secrets import get_database_url
 
@@ -204,6 +205,8 @@ async def run(ctx: JobContext) -> dict:
             summary["folders"].append(res)
             logger.info("photo_sync_source_done", **{k: v for k, v in res.items() if not isinstance(v, (dict, list))})
         summary["covers_set"] = await fill_destination_covers(conn) if match_dest and not dry_run else 0
+        if not dry_run:        # AA-1428: the photo places and the place covers follow what this sync wrote
+            summary["recheck_job"] = await enqueue_after_places(ctx.pool, reason=KIND)
     finally:
         await conn.close()
         await client.aclose()

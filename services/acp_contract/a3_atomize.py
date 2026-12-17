@@ -44,6 +44,7 @@ from services.acp_shared.atom_extraction import (
     source_hash as _source_hash,
     atoms_from_reply as _atoms_from_reply,
 )
+from services.acp_contract.served_version import AtomizeSuperseded, hold_served_version, staff_deleted_atoms
 from services.content_generation.itinerary_utils import parse_canonical_itinerary_days
 from shared.llm_client import batch_lane
 from shared.llm_client.client import LLMClient
@@ -239,7 +240,24 @@ async def run_a3_atomize(
     A day already being read finishes (its atoms and fingerprint row commit together), so a stop never leaves a half
     day. The legacy whole-tour path is one read, asked once before it. `force_since` (per-day path only): see
     `_atomize_per_day`.
+
+    AA-1428 (S314) — the atoms follow the version the tour SERVES. A run of a version that is not (or no longer) the
+    served one writes nothing (more) and returns status "superseded": checked before the first read and again in the
+    transaction of every write (services/acp_contract/served_version.py). A paid read that came back too late is still
+    in the ledger. An atom staff deleted stays deleted when the text names it again.
     """
+    try:
+        async with pool.acquire() as conn:
+            await hold_served_version(conn, tour_id, version_id)
+        return await _atomize(tour_id, rewritten, pool, country, version_id, force, should_stop, force_since)
+    except AtomizeSuperseded as exc:
+        logger.info("a3_atomize_superseded", tour_id=tour_id, version_id=version_id, served_version_id=exc.served)
+        return {"status": "superseded", "atom_count": 0, "served_version_id": exc.served}
+
+
+async def _atomize(tour_id: str, rewritten: dict, pool, country: str, version_id: str | None, force: bool,
+                   should_stop: Callable[[], bool] | None, force_since: datetime | None) -> dict:
+    """The run behind `run_a3_atomize`: per day, or the legacy whole-tour read."""
     row = atomize_row(tour_id, rewritten)
     # Whole-tour hash — AA-508 keeps this (STEP0 build-task instruction: "giữ lại source_hash
     # cấp-tour hiện có làm fallback/audit"). Still written onto every atom row either path
@@ -252,7 +270,8 @@ async def run_a3_atomize(
     if not days or not version_id:
         stop_if_asked(should_stop, tour_id, "legacy_read")
         return await _atomize_whole_tour_legacy(tour_id, row, source_hash, pool, country,
-                                                forbidden_words=forbidden_words, force=force)
+                                                forbidden_words=forbidden_words, force=force,
+                                                version_id=version_id)
     return await _atomize_per_day(
         tour_id, version_id, row, days, source_hash, pool, country,
         forbidden_words=forbidden_words, force=force, should_stop=should_stop, force_since=force_since,
@@ -282,6 +301,11 @@ _RETIRE_REPLACED_SQL = """
 """
 
 
+def _raise_if(exc: Exception | None) -> None:
+    if exc is not None:
+        raise exc
+
+
 def _rowcount(status) -> int:
     try:
         return int(str(status).split()[-1])
@@ -289,8 +313,9 @@ def _rowcount(status) -> int:
         return 0
 
 
-async def _retire_orphan_days(pool, tour_id: str, day_numbers) -> int:
-    async with pool.acquire() as conn:
+async def _retire_orphan_days(pool, tour_id: str, day_numbers, version_id: str | None = None) -> int:
+    async with pool.acquire() as conn, conn.transaction():
+        await hold_served_version(conn, tour_id, version_id, lock=True)
         status = await conn.execute(_RETIRE_ORPHAN_DAYS_SQL, tour_id, OWNER_SCOPE, sorted(int(d) for d in day_numbers))
     n = _rowcount(status)
     if n:
@@ -298,9 +323,52 @@ async def _retire_orphan_days(pool, tour_id: str, day_numbers) -> int:
     return n
 
 
+async def _write_legacy_read(conn, tour_id: str, atoms: list[dict], source_hash: str,
+                             forbidden_words: list[str] | None) -> tuple[int, int]:
+    """One whole-tour read: insert its atoms (random ids) or the zero-atom marker, retire the earlier ones.
+    Returns (atoms inserted, earlier atoms retired)."""
+    inserted = 0
+    kept_ids: list[str] = []
+    if atoms:
+        for atom in atoms:
+            atom_id = f"atom_{uuid.uuid4().hex[:10]}"
+            kept_ids.append(atom_id)
+            place = atom.get("place") or ""
+            action = _strip_atom_action(atom.get("action") or "", forbidden_words)   # S218 audit
+            text = _derive_atom_text(place, action)
+            await conn.execute("""
+                INSERT INTO acp_contract.tour_atoms
+                    (atom_id, tour_id, owner_scope, text, place, action, activity_type,
+                     emotional_hook, visual_potential, persona_fit, season_note, starred,
+                     deleted, weight, source_hash, itinerary_day,
+                     created_at, updated_at)
+                VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13,
+                        $14, $15, $16, now(), now())
+            """, atom_id, tour_id, OWNER_SCOPE, text, place or None, action or None,
+                atom.get("activity_type"), atom.get("emotional_hook"),
+                atom.get("visual_potential", 1), json.dumps(atom.get("persona_fit") or []),
+                atom.get("season_note"), False, False, 1.0, source_hash,
+                atom.get("itinerary_day"))
+            inserted += 1
+    else:
+        marker_id = f"atom_marker_{uuid.uuid4().hex[:10]}"
+        kept_ids.append(marker_id)
+        await conn.execute("""
+            INSERT INTO acp_contract.tour_atoms
+                (atom_id, tour_id, owner_scope, text, starred, deleted,
+                 is_empty_marker, weight, source_hash, created_at, updated_at)
+            VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, now(), now())
+        """, marker_id, tour_id, OWNER_SCOPE,
+            "(zero-atom marker — no content, see is_empty_marker)",
+            False, False, True, 1.0, source_hash)
+    # AA-645 step 0 (L1): this read replaces every earlier live atom of the tour (random ids never upsert).
+    replaced = _rowcount(await conn.execute(_RETIRE_REPLACED_SQL, tour_id, OWNER_SCOPE, kept_ids))
+    return inserted, replaced
+
+
 async def _atomize_whole_tour_legacy(
     tour_id: str, row: dict, source_hash: str, pool, country: str,
-    forbidden_words: list[str] | None = None, force: bool = False,
+    forbidden_words: list[str] | None = None, force: bool = False, version_id: str | None = None,
 ) -> dict:
     """Pre-AA-508 behavior, unchanged (see run_a3_atomize()'s own docstring for when this runs).
     Random atom_id, one LLM call for the whole itinerary, source_hash-over-the-whole-tour skip."""
@@ -331,43 +399,13 @@ async def _atomize_whole_tour_legacy(
     # AA-754 — distinctiveness scoring was removed end-to-end. Atoms no longer carry a
     # distinctiveness value. The `country` param is retained for call-site compatibility but no
     # longer read here.
-    inserted = 0
-    kept_ids: list[str] = []
-    async with pool.acquire() as conn:
-        if atoms:
-            for atom in atoms:
-                atom_id = f"atom_{uuid.uuid4().hex[:10]}"
-                kept_ids.append(atom_id)
-                place = atom.get("place") or ""
-                action = _strip_atom_action(atom.get("action") or "", forbidden_words)   # S218 audit
-                text = _derive_atom_text(place, action)
-                await conn.execute("""
-                    INSERT INTO acp_contract.tour_atoms
-                        (atom_id, tour_id, owner_scope, text, place, action, activity_type,
-                         emotional_hook, visual_potential, persona_fit, season_note, starred,
-                         deleted, weight, source_hash, itinerary_day,
-                         created_at, updated_at)
-                    VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13,
-                            $14, $15, $16, now(), now())
-                """, atom_id, tour_id, OWNER_SCOPE, text, place or None, action or None,
-                    atom.get("activity_type"), atom.get("emotional_hook"),
-                    atom.get("visual_potential", 1), json.dumps(atom.get("persona_fit") or []),
-                    atom.get("season_note"), False, False, 1.0, source_hash,
-                    atom.get("itinerary_day"))
-                inserted += 1
-        else:
-            marker_id = f"atom_marker_{uuid.uuid4().hex[:10]}"
-            kept_ids.append(marker_id)
-            await conn.execute("""
-                INSERT INTO acp_contract.tour_atoms
-                    (atom_id, tour_id, owner_scope, text, starred, deleted,
-                     is_empty_marker, weight, source_hash, created_at, updated_at)
-                VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, now(), now())
-            """, marker_id, tour_id, OWNER_SCOPE,
-                "(zero-atom marker — no content, see is_empty_marker)",
-                False, False, True, 1.0, source_hash)
-        # AA-645 step 0 (L1): this read replaces every earlier live atom of the tour (random ids never upsert).
-        replaced = _rowcount(await conn.execute(_RETIRE_REPLACED_SQL, tour_id, OWNER_SCOPE, kept_ids))
+    superseded = None
+    try:
+        async with pool.acquire() as conn, conn.transaction():
+            await hold_served_version(conn, tour_id, version_id, lock=True)   # AA-1428
+            inserted, replaced = await _write_legacy_read(conn, tour_id, atoms, source_hash, forbidden_words)
+    except AtomizeSuperseded as exc:
+        superseded, inserted, replaced = exc, 0, 0     # the read was paid: its ledger row is written below
     if replaced:
         logger.info("a3_atomize_legacy_replaced", tour_id=tour_id, atoms=replaced)
 
@@ -387,6 +425,7 @@ async def _atomize_whole_tour_legacy(
         account=llm_result.satellite_account, fallback_used=llm_result.fallback_used,
         provider=llm_result.provider, **billed_fields(llm_result),
     )
+    _raise_if(superseded)
     return {"status": "success", "atom_count": inserted, "replaced_atoms_deleted": replaced}
 
 
@@ -429,6 +468,88 @@ async def ground_day_atoms(atoms: list[dict], day: dict, owner_scope: str, tour_
         logger.info("a3_atomize_atoms_dropped_by_jev", tour_id=tour_id, day_number=day_num,
                     dropped=len(atoms) - len(kept), kept=len(kept))
     return kept
+
+
+async def _write_day(conn, tour_id: str, version_id: str, day_num: int, day: dict, atoms: list[dict], fp: str,
+                     source_hash: str, forbidden_words: list[str] | None) -> list[str]:
+    """Store one day's read in the caller's transaction: its atoms (or the zero-atom marker), the retirement of the
+    day's other atoms, and its fingerprint row. Returns the ids written."""
+    staff_deleted = await staff_deleted_atoms(conn, tour_id) if atoms else set()
+    new_atom_ids: list[str] = []
+    if atoms:
+        for atom in atoms:
+            place = atom.get("place") or ""
+            # S218 audit: strip before the content-hash id and text are derived.
+            action = _strip_atom_action(atom.get("action") or "", forbidden_words)
+            text = _derive_atom_text(place, action)
+            # AA-610 — evidence: the verbatim source-text span `said` (atom_ranking.py)
+            # should measure, not `text`'s place—action join. checkable_evidence()
+            # falls back to the whole day's body if the model's quote doesn't actually
+            # check out against it, per its own docstring — never None here.
+            evidence = _checkable_evidence(atom.get("evidence") or "", day["body"])
+            atom_id = _content_hash_atom_id(OWNER_SCOPE, tour_id, day_num, place, action)
+            # ON CONFLICT never touches starred/weight — starred is a human curation
+            # flag, weight is content_metrics.py's own learned value (usage-log-derived). AA-1428: an atom
+            # staff deleted stays deleted ($18); one the pipeline had retired comes back.
+            await conn.execute("""
+                INSERT INTO acp_contract.tour_atoms
+                    (atom_id, tour_id, owner_scope, text, place, action, evidence,
+                     activity_type, emotional_hook, visual_potential, persona_fit,
+                     season_note, starred, deleted, weight, source_hash, itinerary_day,
+                     created_at, updated_at)
+                VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12,
+                        $13, $14, $15, $16, $17, now(), now())
+                ON CONFLICT (atom_id) DO UPDATE SET
+                    text = excluded.text, place = excluded.place,
+                    action = excluded.action, evidence = excluded.evidence,
+                    activity_type = excluded.activity_type,
+                    emotional_hook = excluded.emotional_hook,
+                    visual_potential = excluded.visual_potential,
+                    persona_fit = excluded.persona_fit,
+                    season_note = excluded.season_note,
+                    source_hash = excluded.source_hash,
+                    deleted = $18, updated_at = now()
+            """, atom_id, tour_id, OWNER_SCOPE, text, place or None, action or None,
+                evidence, atom.get("activity_type"), atom.get("emotional_hook"),
+                atom.get("visual_potential", 1),
+                json.dumps(atom.get("persona_fit") or []), atom.get("season_note"),
+                False, False, 1.0, source_hash, day_num, atom_id in staff_deleted)
+            new_atom_ids.append(atom_id)
+    else:
+        marker_id = _content_hash_atom_id(
+            OWNER_SCOPE, tour_id, day_num, "__empty__", "__empty__",
+        )
+        await conn.execute("""
+            INSERT INTO acp_contract.tour_atoms
+                (atom_id, tour_id, owner_scope, text, starred, deleted,
+                 is_empty_marker, weight, source_hash, itinerary_day, created_at, updated_at)
+            VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, now(), now())
+            ON CONFLICT (atom_id) DO UPDATE SET
+                deleted = false, source_hash = excluded.source_hash, updated_at = now()
+        """, marker_id, tour_id, OWNER_SCOPE,
+            "(zero-atom marker — no content, see is_empty_marker)",
+            False, False, True, 1.0, source_hash, day_num)
+        new_atom_ids.append(marker_id)
+
+    # AA-508 — this day's content changed (that's why it was in `to_ask`) and may now
+    # produce FEWER atoms than a prior read of the same day did; soft-delete whichever of
+    # THIS day's previously-live atoms this read did not reproduce. Mirrors aa-social-
+    # media's own delete_missing() — soft, not hard, per this table's existing admin-PATCH
+    # soft-delete convention (no hard DELETE precedent on tour_atoms).
+    await conn.execute("""
+        UPDATE acp_contract.tour_atoms SET deleted = true, updated_at = now()
+        WHERE tour_id = $1::uuid AND owner_scope = $2 AND itinerary_day = $3
+          AND NOT deleted AND atom_id != ALL($4::text[])
+    """, tour_id, OWNER_SCOPE, day_num, new_atom_ids)
+
+    await conn.execute("""
+        INSERT INTO acp_contract.atomize_day_fingerprint
+            (tenant_tour_version_id, day_number, fingerprint_hash, atomized_at)
+        VALUES ($1::uuid, $2, $3, now())
+        ON CONFLICT (tenant_tour_version_id, day_number) DO UPDATE SET
+            fingerprint_hash = excluded.fingerprint_hash, atomized_at = now()
+    """, version_id, day_num, fp)
+    return new_atom_ids
 
 
 async def _atomize_per_day(
@@ -483,7 +604,7 @@ async def _atomize_per_day(
 
     # AA-645 step 0 (C6): whatever is read below, a day this itinerary does not have keeps no live atom. Cheap (one
     # UPDATE), and done before the all-skipped return too.
-    orphans = await _retire_orphan_days(pool, tour_id, days.keys())
+    orphans = await _retire_orphan_days(pool, tour_id, days.keys(), version_id)
 
     if not to_ask:
         logger.info("a3_atomize_all_days_skipped", tour_id=tour_id, version_id=version_id,
@@ -518,87 +639,22 @@ async def _atomize_per_day(
         atoms = [a for a in atoms if not _is_logistics_atom(a.get("place") or "", a.get("action") or "")]  # S224
         atoms = await ground_day_atoms(atoms, day, OWNER_SCOPE, tour_id, day_num, pool)   # AA-694 A3-1
 
-        new_atom_ids = []
-        async with pool.acquire() as conn:
-            if atoms:
-                for atom in atoms:
-                    place = atom.get("place") or ""
-                    # S218 audit: strip before the content-hash id and text are derived.
-                    action = _strip_atom_action(atom.get("action") or "", forbidden_words)
-                    text = _derive_atom_text(place, action)
-                    # AA-610 — evidence: the verbatim source-text span `said` (atom_ranking.py)
-                    # should measure, not `text`'s place—action join. checkable_evidence()
-                    # falls back to the whole day's body if the model's quote doesn't actually
-                    # check out against it, per its own docstring — never None here.
-                    evidence = _checkable_evidence(atom.get("evidence") or "", day["body"])
-                    atom_id = _content_hash_atom_id(OWNER_SCOPE, tour_id, day_num, place, action)
-                    # ON CONFLICT never touches starred/weight — starred is a human curation
-                    # flag, weight is content_metrics.py's own learned value (usage-log-derived).
-                    await conn.execute("""
-                        INSERT INTO acp_contract.tour_atoms
-                            (atom_id, tour_id, owner_scope, text, place, action, evidence,
-                             activity_type, emotional_hook, visual_potential, persona_fit,
-                             season_note, starred, deleted, weight, source_hash, itinerary_day,
-                             created_at, updated_at)
-                        VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12,
-                                $13, $14, $15, $16, $17, now(), now())
-                        ON CONFLICT (atom_id) DO UPDATE SET
-                            text = excluded.text, place = excluded.place,
-                            action = excluded.action, evidence = excluded.evidence,
-                            activity_type = excluded.activity_type,
-                            emotional_hook = excluded.emotional_hook,
-                            visual_potential = excluded.visual_potential,
-                            persona_fit = excluded.persona_fit,
-                            season_note = excluded.season_note,
-                            source_hash = excluded.source_hash,
-                            deleted = false, updated_at = now()
-                    """, atom_id, tour_id, OWNER_SCOPE, text, place or None, action or None,
-                        evidence, atom.get("activity_type"), atom.get("emotional_hook"),
-                        atom.get("visual_potential", 1),
-                        json.dumps(atom.get("persona_fit") or []), atom.get("season_note"),
-                        False, False, 1.0, source_hash, day_num)
-                    new_atom_ids.append(atom_id)
-                    inserted += 1
-            else:
-                marker_id = _content_hash_atom_id(
-                    OWNER_SCOPE, tour_id, day_num, "__empty__", "__empty__",
-                )
-                await conn.execute("""
-                    INSERT INTO acp_contract.tour_atoms
-                        (atom_id, tour_id, owner_scope, text, starred, deleted,
-                         is_empty_marker, weight, source_hash, itinerary_day, created_at, updated_at)
-                    VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, now(), now())
-                    ON CONFLICT (atom_id) DO UPDATE SET
-                        deleted = false, source_hash = excluded.source_hash, updated_at = now()
-                """, marker_id, tour_id, OWNER_SCOPE,
-                    "(zero-atom marker — no content, see is_empty_marker)",
-                    False, False, True, 1.0, source_hash, day_num)
-                new_atom_ids.append(marker_id)
-
-            # AA-508 — this day's content changed (that's why it was in `to_ask`) and may now
-            # produce FEWER atoms than a prior read of the same day did; soft-delete whichever of
-            # THIS day's previously-live atoms this read did not reproduce. Mirrors aa-social-
-            # media's own delete_missing() — soft, not hard, per this table's existing admin-PATCH
-            # soft-delete convention (no hard DELETE precedent on tour_atoms).
-            await conn.execute("""
-                UPDATE acp_contract.tour_atoms SET deleted = true, updated_at = now()
-                WHERE tour_id = $1::uuid AND owner_scope = $2 AND itinerary_day = $3
-                  AND NOT deleted AND atom_id != ALL($4::text[])
-            """, tour_id, OWNER_SCOPE, day_num, new_atom_ids)
-
-            await conn.execute("""
-                INSERT INTO acp_contract.atomize_day_fingerprint
-                    (tenant_tour_version_id, day_number, fingerprint_hash, atomized_at)
-                VALUES ($1::uuid, $2, $3, now())
-                ON CONFLICT (tenant_tour_version_id, day_number) DO UPDATE SET
-                    fingerprint_hash = excluded.fingerprint_hash, atomized_at = now()
-            """, version_id, day_num, fp)
+        superseded = None
+        try:
+            async with pool.acquire() as conn, conn.transaction():
+                await hold_served_version(conn, tour_id, version_id, lock=True)   # AA-1428
+                new_atom_ids = await _write_day(conn, tour_id, version_id, day_num, day, atoms, fp, source_hash,
+                                                forbidden_words)
+            inserted += len(new_atom_ids) if atoms else 0
+        except AtomizeSuperseded as exc:
+            superseded, new_atom_ids = exc, []         # the read was paid: its ledger row is written below
         days_read += 1
         if batch_lane.already_ledgered(llm_result):
             # AA-1076: a gateway batch reply: the batch wrote its llm_call_log row (one per request) at ingest.
             days_from_batch += 1
             logger.info("a3_atomize_day_from_batch", tour_id=tour_id, day_number=day_num,
                         atoms_extracted=len(new_atom_ids))
+            _raise_if(superseded)
             continue
         # AA-505 — per-day atom count, real and immediate (same reasoning as the legacy path).
         # AA-757 — cost/model/account/fallback/provider from the gateway response.
@@ -614,6 +670,7 @@ async def _atomize_per_day(
             account=llm_result.satellite_account, fallback_used=llm_result.fallback_used,
             provider=llm_result.provider, **billed_fields(llm_result),
         )
+        _raise_if(superseded)
 
     result = {
         "status": "failed" if days_failed else "success",

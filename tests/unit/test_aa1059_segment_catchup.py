@@ -81,7 +81,7 @@ def _lock(busy=()):
 @pytest.mark.asyncio
 async def test_run_segments_each_candidate_under_its_tour_lock_and_returns_counts():
     pool, _ = _pool(ROWS, [{"segment_id": "seg-b"}, {"segment_id": "seg-a"}])
-    seg = AsyncMock(side_effect=lambda tour, p: {"segments_written": 1 if tour == T1 else 0})
+    seg = AsyncMock(side_effect=lambda tour, p, *, clear_brand_fit: {"segments_written": int(tour == T1 and clear_brand_fit)})
     with patch("services.acp_contract.segment_matching.run_segment_matching", seg), \
          patch("services.export.handler.a3_tour_lock", _lock()):
         out = await sc.run_segment_catchup(pool, max_tours=10)
@@ -96,7 +96,7 @@ async def test_run_segments_each_candidate_under_its_tour_lock_and_returns_count
 async def test_a_busy_tour_is_skipped_and_a_failure_is_counted_by_class_only():
     pool, _ = _pool(ROWS)
 
-    async def seg(tour, p):
+    async def seg(tour, p, **_kw):
         raise ValueError("a message that must not reach the result")
 
     with patch("services.acp_contract.segment_matching.run_segment_matching", AsyncMock(side_effect=seg)), \

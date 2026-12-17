@@ -14,7 +14,7 @@ def _src(rel):
 
 
 def test_a3_atom_reads_use_the_active_view_not_raw_tour_atoms():
-    seg = _src("services/acp_contract/segment_matching.py")
+    seg = _src("services/acp_contract/segment_members.py")      # TOUR_ATOMS_SQL, the read of the segment stage
     rank = _src("services/acp_contract/atom_ranking.py")
     route = _src("services/acp_contract/route_detection.py")
     # The main per-tour atom load, both ranking member loads, and the route day-join all read the view.

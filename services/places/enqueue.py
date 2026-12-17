@@ -132,6 +132,21 @@ async def after_atomize(db, *, tour_id: str, version_id: str, atomize_job_id: Op
     return {"place_extract_job": job_id, "place_extract_job_reused": not created, "place_extract_trigger": why}
 
 
+async def after_atom_curation(db, *, tour_id: str, atom_id: str, created_by: str) -> Optional[str]:
+    """AA-1428: a person deleted an atom or brought it back: the tour's places are built on its atoms, so they follow
+    (one queued job per tour; the same gate as after an atomize). Best effort, never raises. The job id, or None."""
+    try:
+        allowed, _why = await auto_allowed(db, tour_id)
+        if not allowed:
+            return None
+        job_id, _ = await enqueue_place_extract(db, tour_id=tour_id, version_id=None, reason=f"atom_curated:{atom_id}",
+                                                created_by=created_by)
+        return job_id
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("place_extract_after_curation_failed", tour_id=str(tour_id), error=type(exc).__name__)
+        return None
+
+
 async def after_liveness_change(db, *, tour_id: str, new_status: str, created_by: str) -> dict:
     """Master status change / trash / restore / set-active. Views filter liveness themselves, so a
     tour leaving needs only a graph rebuild; a tour (re-)entering also gets its places extracted

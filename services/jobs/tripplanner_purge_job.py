@@ -40,6 +40,16 @@ when it (or every delivery attempt) is lost, TripPlanner's own bound (it never s
 30 minutes, AA-1372 TripPlanner half) is what the setting guide promises. TripPlanner must accept 1.1 before CIS sends
 one (a 1.0 route answers 400, final here).
 
+AA-1428 (S314): the AA catalogue itself also changes without a lifecycle event: a new text of a tour that stays live, a
+new tour graph (stops, coordinates, routes), photos that moved. The public pages kept the old answer for up to 30
+minutes after each, and one visitor more. Those paths call ``enqueue_catalog_text`` with payload
+``{"catalog_text": {"reason": <CATALOG_TEXT_REASONS>}}``. One queued job absorbs every later enqueue (shared/jobs/
+coalesce.py: it starts 3 minutes after the last one, at most 20 minutes after the first), so a wave of 200 tours sends a
+handful of notices, not 200. On the wire it is the 1.1 ``tenant_text`` notice with ``tenant_id`` null, which drops the
+whole catalogue tag; it carries the reason ``approval_setting`` because TripPlanner answers 400 to a reason it does not
+know (final here). The job's own payload and result name the real cause. The TripPlanner browse Lambda keeps the places
+of a country for up to 30 minutes of its own, so a moved place can still show that long after a purge.
+
 Observable: the job row (Jobs page: status, attempts, result with HTTP status and latency), the AA/Jobs/CIS
 CloudWatch metrics every kind gets, and one log line per attempt (``tripplanner_purge_delivered`` /
 ``tripplanner_purge_failed`` / ``tripplanner_purge_not_configured``). No secret, no payload body in logs.
@@ -59,6 +69,7 @@ from typing import Any, Iterable, Optional
 import structlog
 
 from shared.jobs import queue
+from shared.jobs.coalesce import enqueue_coalesced
 from shared.jobs.registry import JobContext, NonRetryable, job_kind
 
 logger = structlog.get_logger()
@@ -90,6 +101,9 @@ _SM_READ_TIMEOUT_S = 3
 # AA-1372: why an agency's served tour text changed (TripPlanner lib/catalogPurge.ts TENANT_TEXT_REASONS).
 TENANT_TEXT_REASONS = ("version_approved", "version_rejected", "version_edited", "approval_setting")
 TENANT_TEXT_KEY_PREFIX = f"{KEY_PREFIX}tenant_text:"
+# AA-1428: why the AA catalogue changed without a lifecycle event (job payload; never sent)
+CATALOG_TEXT_REASONS = ("master_published", "graph_built", "photos_changed", "manual")
+CATALOG_TEXT_WIRE = {"tenant_id": None, "reason": "approval_setting"}   # every page: see the module docstring
 
 # 4xx answers a retry cannot fix (TripPlanner refused the signature, the payload or the route). 408 / 425 / 429 and
 # every 5xx (503 = TripPlanner's secret not set yet) are retried.
@@ -287,7 +301,13 @@ async def _send(body: bytes, event_key: str, *, secret: str, url: str, post=None
 @job_kind(KIND, concurrency=1, max_attempts=MAX_ATTEMPTS, expected_seconds=60)
 async def run(ctx: JobContext) -> dict:
     if isinstance(ctx.payload, dict) and "tenant_text" in ctx.payload:
-        return await _run_tenant_text(ctx)
+        change = tenant_text_change(ctx.payload)
+        return await _run_text_notice(ctx, change, {"tenant_text": change["reason"], "tenant_id": change["tenant_id"]})
+    if isinstance(ctx.payload, dict) and "catalog_text" in ctx.payload:      # AA-1428
+        cause = ctx.payload["catalog_text"]
+        return await _run_text_notice(ctx, CATALOG_TEXT_WIRE, {
+            "catalog_text": cause.get("reason") if isinstance(cause, dict) else None,
+            "coalesced": ctx.payload.get("coalesced", 0)})
     key = (ctx.payload or {}).get("event_key")
     if not key or not isinstance(key, str):
         raise NonRetryable("payload needs event_key")
@@ -315,11 +335,10 @@ async def run(ctx: JobContext) -> dict:
     return {**base, **result}
 
 
-async def _run_tenant_text(ctx: JobContext) -> dict:
-    """AA-1372: one agency text change (no outbox row to read: the payload is the whole notice)."""
-    change = tenant_text_change(ctx.payload)
-    base = {"tenant_text": change["reason"], "tenant_id": change["tenant_id"],
-            "trigger": (ctx.payload or {}).get("trigger")}
+async def _run_text_notice(ctx: JobContext, change: dict, base: dict) -> dict:
+    """AA-1372 / AA-1428: one text change, of an agency or of the catalogue (no outbox row to read: ``change`` is the
+    whole notice). ``base`` names the cause in the result and the log."""
+    base = {**base, "trigger": (ctx.payload or {}).get("trigger")}
     url = target_url()
     secret = await hmac_secret() if url else None
     if not url or not secret:
@@ -380,6 +399,23 @@ async def enqueue_tenant_text(db, tenant_id: Optional[str], *, reason: str, ref:
     except Exception as exc:
         logger.warning("tripplanner_purge_enqueue_failed", tenant_text=reason, error=type(exc).__name__)
         return False
+
+
+async def enqueue_catalog_text(db, *, reason: str, trigger: str = "after_commit",
+                               created_by: str = "system:tour_sync") -> Optional[str]:
+    """AA-1428: the one shared purge after the catalogue changed (see the module docstring). Best-effort like
+    :func:`enqueue_for_events`: never raises. Returns the job id (new or the queued one it folded into)."""
+    if reason not in CATALOG_TEXT_REASONS:
+        logger.warning("tripplanner_purge_enqueue_failed", catalog_text=reason, error="unknown_reason")
+        return None
+    try:
+        job_id, _ = await enqueue_coalesced(db, KIND, {"catalog_text": {"reason": reason}, "trigger": trigger},
+                                            match={"catalog_text": {}}, created_by=created_by,
+                                            max_attempts=MAX_ATTEMPTS)
+        return job_id
+    except Exception as exc:
+        logger.warning("tripplanner_purge_enqueue_failed", catalog_text=reason, error=type(exc).__name__)
+        return None
 
 
 async def sweep(db, *, window_s: int = SWEEP_WINDOW_S, lag_s: int = SWEEP_LAG_S) -> int:

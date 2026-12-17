@@ -63,8 +63,8 @@ otherwise. Neither preset ever sets the owner flag.
 
 ## What waits for the business owner
 
-- **Publishing tour content.** A custom role without `content.publish` never publishes, whatever the two-person switch
-  (`cis.content.publish_two_person`):
+- **Publishing tour content.** A role without `content.publish` (custom since AA-1393; the built-in Content Team role
+  too since AA-1429) never publishes, whatever the two-person switch (`cis.content.publish_two_person`):
   - every person-triggered publish she tries (Review Queue approve or publish, promote, a draft's or a fact draft's
     publish, supply content publish and unpublish) is refused with "Your staff role sends tour content for approval"
     (403 `approval_required`, `api/services/content_publish_gate.py`);
@@ -87,8 +87,10 @@ otherwise. Neither preset ever sets the owner flag.
     `/admin/tours/{id}/raw`, a tour never published) and reran.
 
   An administrator (the business owner or the tech lead) or a content lead approves it in the Review Queue, which runs
-  the publish gate. The built-in Content role keeps the older rule (it publishes through `review.act` while the switch
-  is off). Why a code rule and not the switch: turning the switch on changes the rule for everyone (the content lead's
+  the publish gate. Since AA-1429 (S314, owner meeting 17/12) the built-in Content Team role (`content`, `review.act`
+  without `content.publish`) follows the same rule: every role without `content.publish`, built-in or custom, sends
+  for approval and has the daily AI limit, so moving her from the custom preset to the standard role changes nothing
+  here. Why a code rule and not the switch: turning the switch on changes the rule for everyone (the content lead's
   and the business owner's own edits then need a second person too) and is a maker-checker setting the tech lead and
   the business owner must both act on; she keeps submitting content for approval either way.
 - **AI-gated auto-publish is not approval.** The AI gate passing is a quality check, not the business owner's
