@@ -242,15 +242,15 @@ export function fetchReviewClaims(reviewId: string): Promise<ReviewClaimsRespons
   return apiGet<ReviewClaimsResponse>(`/api/admin/review-queue/${reviewId}/claims`, { admin: true });
 }
 
-/** One answer about one sentence: `unsupported` or `kept`, true to set it, false to take it back. `replace`: yes, over
+/** One answer about one sentence (`keys`: every checked piece of it, stored together or not at all): `unsupported` or `kept`, true to set it, false to take it back. `replace`: yes, over
  * another person's answer (without it the API says whose it is: 409 other_answer). */
 export type AnswerBody = { unsupported: boolean } | { kept: boolean; basis?: SentenceAnswer["basis"] };
 
-export function labelReviewClaim(reviewId: string, subjectKey: string, answer: AnswerBody,
+export function labelReviewClaim(reviewId: string, keys: string[], answer: AnswerBody,
   replace = false): Promise<{ rows_updated: number; answer: SentenceAnswer | null }> {
   return apiSend(`/api/admin/review-queue/${reviewId}/claims/label`, {
     method: "POST",
-    body: { subject_key: subjectKey, ...answer, ...(replace ? { replace } : {}) },
+    body: { subject_key: keys[0], ...(keys.length > 1 ? { also: keys.slice(1) } : {}), ...answer, ...(replace ? { replace } : {}) },
     admin: true,
   });
 }

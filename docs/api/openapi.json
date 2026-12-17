@@ -3166,8 +3166,18 @@
         "type": "object"
       },
       "ClaimLabelBody": {
-        "description": "One answer about one sentence: ``unsupported`` (AA-845) or ``kept`` (AA-1428), true to set it, false to take it\nback. ``basis`` (kept only): where the fact comes from. ``replace``: yes, over another person's answer.",
+        "description": "One answer about one sentence: ``unsupported`` (AA-845) or ``kept`` (AA-1428), true to set it, false to take it\nback. ``basis`` (kept only): where the fact comes from. ``replace``: yes, over another person's answer. ``also``:\nthe other checked pieces of the same sentence (``check.subject_keys``), answered together or not at all.",
         "properties": {
+          "also": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Also",
+            "type": "array"
+          },
           "basis": {
             "anyOf": [
               {

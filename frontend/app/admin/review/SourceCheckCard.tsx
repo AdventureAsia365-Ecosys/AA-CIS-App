@@ -118,7 +118,7 @@ function Keep({ check, source, wide }: { check: SourceCheck; source: SourceActio
   return (
     <>
       <Button variant="secondary" disabled={source.busy !== null} aria-describedby={hintId}
-        onClick={() => source.answer(key, { kept: true })} style={wide}>
+        onClick={() => source.answer(check.subject_keys, { kept: true })} style={wide}>
         {busy ? <Spinner size={12} color="currentColor" /> : <Check size={13} aria-hidden />}
         {busy ? t("saving") : t("keep")}
       </Button>
@@ -207,13 +207,12 @@ const BASES = [["in_source", "inSource"], ["background", "background"]] as const
 function Basis({ check, source }: { check: SourceCheck; source: SourceActions }) {
   const t = useT(S);
   const now = check.answer?.basis ?? null;
-  const key = check.subject_key!;
   return (
     <div role="group" aria-label={t("basisAsk")} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm }}>
       <span style={NOTE}>{t("basisAsk")}</span>
       {BASES.map(([value, label]) => (
         <ChipButton key={value} size="sm" selected={now === value} disabled={source.busy !== null}
-          onClick={() => source.answer(key, { kept: true, basis: now === value ? null : value })}>{t(label)}</ChipButton>
+          onClick={() => source.answer(check.subject_keys, { kept: true, basis: now === value ? null : value })}>{t(label)}</ChipButton>
       ))}
       <span style={NOTE}>{t("backgroundHint")}</span>
     </div>
@@ -230,7 +229,7 @@ function Also({ ws, f, source }: { ws: ReviewWorkspace; f: ReviewFinding; source
         <div key={other.check!.subject_key} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm }}>
           <p style={NOTE}>{t("alsoOne", place(other))}</p>
           <Button variant="ghost" size="sm" disabled={source.busy !== null}
-            onClick={() => source.answer(other.check!.subject_key!, { kept: true })}>{t("alsoKeep", place(other))}</Button>
+            onClick={() => source.answer(other.check!.subject_keys, { kept: true })}>{t("alsoKeep", place(other))}</Button>
         </div>
       ))}
     </>
@@ -254,7 +253,7 @@ function KeptRow({ ws, f, source }: { ws: ReviewWorkspace; f: ReviewFinding; sou
         </span>
         {source.canAnswer && (
           <Button variant="ghost" size="sm" disabled={source.busy !== null}
-            onClick={() => source.answer(check.subject_key!, { kept: false })}><Undo2 size={12} aria-hidden /> {t("undo")}</Button>
+            onClick={() => source.answer(check.subject_keys, { kept: false })}><Undo2 size={12} aria-hidden /> {t("undo")}</Button>
         )}
       </div>
       <p style={TEXT}>{check.sentence}</p>

@@ -116,6 +116,23 @@ test("the same sentence on another day is asked, not kept along", async ({ page 
   expect(api.sent.map((s) => s.subject_key)).toEqual(["k-day1", "k-day2"]);
 });
 
+test("a sentence the checker read in two pieces is one card, kept and undone as a whole", async ({ page }) => {
+  const one = workspace();
+  const findings = one.findings.map((f) => ("check" in f && f.check?.subject_key === "k-path"
+    ? { ...f, check: { ...f.check, subject_keys: ["k-path", "k-path-2"] } } : f));
+  const api = await reviewApi(page, workspace({ findings }));
+  await open(page);
+  await card(page, PATH).getByRole("button", { name: "Correct, keep it" }).click();
+  await expect(kept(page, PATH)).toHaveCount(1);
+  await expect(card(page, PATH)).toHaveCount(0);
+  await expect(kept(page, PATH)).not.toContainText("The same sentence is also in");
+  await kept(page, PATH).getByRole("button", { name: "Undo" }).click();
+  await expect(card(page, PATH)).toHaveCount(1);
+  expect(api.sent).toEqual([{ subject_key: "k-path", also: ["k-path-2"], kept: true },
+    { subject_key: "k-path", also: ["k-path-2"], kept: false }]);
+  expect(api.reads).toBe(1);
+});
+
 test("no button where an answer cannot be stored or belongs elsewhere", async ({ page }) => {
   await reviewApi(page);
   await open(page);

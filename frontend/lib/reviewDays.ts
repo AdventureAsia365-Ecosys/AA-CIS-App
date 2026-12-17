@@ -68,6 +68,8 @@ export type SourceCheck = {
   /** The whole sentence around the checked words. */
   sentence: string;
   subject_key: string | null;
+  /** Every checked piece of the sentence (the checker stops at "St."): an answer is sent for all of them. */
+  subject_keys: string[];
   /** Why this sentence has no answer here: no stored check to answer, or elephant riding (its own finding). */
   blocked: "not_logged" | "policy" | null;
   /** The reasons, the strongest first. */

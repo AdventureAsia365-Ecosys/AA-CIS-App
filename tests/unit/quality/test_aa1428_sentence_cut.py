@@ -161,6 +161,31 @@ def test_a_name_the_source_lacks_ties_two_sentences_and_a_known_place_does_not()
     ("The minimum age is 12.", ["health"]), ("Wear a helmet on the ridge.", ["safety"]),
     ("Lunch is not included.", ["not_included"]), ("The park fee is paid on arrival.", ["not_included", "fee"]),
     ("Cancel up to seven days before.", ["cancellation"]), ("The inn is 130 years old.", []), (CHAPEL, []),
+    # age limits in other words
+    ("Travellers must be at least 12 years old to join.", ["health"]), ("Children under 10 cannot join this trek.", ["health"]),
+    ("You must be 18 or over.", ["health"]), ("Suitable for ages 12 and up.", ["health"]),
+    ("Guests must be sixteen to ride the zip line.", ["health"]), ("The boat takes travellers between 8 and 70.", ["health"]),
+    ("The ridge is for adults only.", ["health"]), ("Not for under-12s.", ["health"]), ("The age limit is ten.", ["health"]),
+    ("Children must be accompanied by an adult.", ["health"]), ("The walk is for those aged twelve or older.", ["health"]),
+    # health in other words
+    ("The trek is not suitable for people with heart conditions.", ["health"]), ("This day isn't recommended for bad knees.", ["health"]),
+    ("Tell the guide about asthma.", ["health"]), ("The lanes are hard for anyone with reduced mobility.", ["health"]),
+    # not included in other words
+    ("Lunch isn't included on this day.", ["not_included"]), ("Lunch isn’t included on this day.", ["not_included"]),
+    ("Meals are not covered.", ["not_included"]), ("The price does not include the boat.", ["not_included"]),
+    ("You pay locally for the boat.", ["not_included"]), ("You pay the boatman in cash.", ["not_included"]),
+    ("Dinner is not in the price.", ["not_included"]), ("Drinks cost extra.", ["fee"]),
+    ("The rocks can be slippery after rain.", ["safety"]), ("The deposit is nonrefundable.", ["fee", "cancellation"]),
+    ("Lunch is at own expense.", ["not_included"]), ("No meals on this day.", ["not_included"]),
+    ("Dinner is on your own.", ["not_included"]), ("Not for children under five.", ["health"]),
+    ("Minimum age 12.", ["health"]), ("The weight limit is 90 kg.", ["health"]),
+    # what only looks like one
+    ("Explore the lanes on your own.", []),
+    ("Guests walk at least 5 km along the bay.", []), ("The lane is under 10 minutes from the pier.", []),
+    ("The inn hosts travellers from 12 countries.", []), ("The market is in the heart of the old town.", []),
+    ("You climb over 60 steps to the tower.", []), ("Pay your respects at the shrine.", []),
+    ("A Bronze Age site with 12 tombs stands above the bay.", []), ("Weather conditions change fast on the ridge.", []),
+    ("The trail is not steep and lunch is included.", []), ("The falls drop from 40 m to the pool.", []),
 ])
 def test_what_needs_a_second_look(sentence, codes):
     assert sc.sensitive(sentence) == codes
@@ -171,7 +196,7 @@ def test_a_sensitive_copy_is_never_ticked_beforehand():
     fields = {**FIELDS, "aa_summary": f"A gentle walk. {fee}", "mobile_card_text": f"A coast walk. {fee}"}
     changes = _plan({"field": "aa_summary"}, fee, fields)["changes"]
     assert [(c["match"], c["ticked"], c["sensitive"]) for c in changes] == \
-        [("target", True, ["fee"]), ("same", False, ["fee"])]
+        [("target", True, ["not_included", "fee"]), ("same", False, ["not_included", "fee"])]
     taken = _plan({"field": "aa_summary"}, fee, fields, take=[c["id"] for c in changes])
     assert all(c["ticked"] for c in taken["changes"])
 

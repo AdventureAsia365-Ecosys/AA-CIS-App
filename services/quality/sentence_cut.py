@@ -17,7 +17,7 @@ other ticked cut already in it, so two cuts that are fine alone cannot empty a d
 What needs a second look (``sensitive``)
 ----------------------------------------
 Permit, visa, insurance, age, health, safety, "not included", fee and cancellation text: the page asks twice, and such a
-sentence elsewhere is never ticked beforehand.
+sentence elsewhere is never ticked beforehand. This reads words, so an unusual wording can still be missed.
 
 Other places
 ------------
@@ -41,16 +41,53 @@ HEADING = review_days.HEADING
 TITLES = frozenset({"aa_name", "seo_title"})
 LIST_FIELD, ITINERARY = "aa_highlights", "aa_itineraries"
 
+# Words that make a sentence a condition of the trip, not a description. A wide net on purpose: a match costs one more
+# click, a miss removes a condition in one. Numbers are read with what they count ("under 10 minutes" is no age limit).
+_N = (r"(?:\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|"
+      r"seventeen|eighteen|twenty(?:-one)?|sixty(?:-five)?|seventy(?:-five)?|eighty)\b")
+_NOT = r"(?:\b(?:not|never)|n['’]t)\s+(?:\w+\s+){0,2}"
+_LIMIT = (rf"(?:at\s+least|over|under|above|below|from|up\s+to|minimum|between\s+{_N}\s+and|"
+          rf"(?:older|younger|more|less)\s+than)\s+{_N}")
+_WHO = (r"\b(?:child(?:ren)?|kids?|infants?|minors?|teen\w*|adults?|travell?ers?|guests?|visitors?|participants?|"
+        r"riders?|hikers?|trekkers?|passengers?|persons?|people|anyone|everyone|those|you)\b")
+_NO_AGE = (r"(?!\s*[-–]?\s*(?:%|°|k?m|kms|km/h|kilomet\w+|met(?:er|re)s?|miles?|f(?:oo|ee)?t|steps?|stairs?|hours?|"
+           r"hrs?|min(?:ute)?s?|days?|nights?|weeks?|months?|kgs?|kilos?|degrees?|percent|countries|nations|species|"
+           r"rooms?|tables?|villages?|temples?|boats?|islands?|people|guests|travell?ers|others)(?!\w))")
+_AGE = (
+    rf"\bage\s+limits?\b|(?<!stone )(?<!iron )(?<!bronze )\bage[ds]?\s+(?:\w+\s+){{0,3}}{_N}|"
+    rf"\b{_LIMIT}\s+years?\s+(?:old|of\s+age)\b|\bunder\s+{_N}\s+years?\b|"
+    rf"{_WHO}[^.!?]{{0,40}}?\b{_LIMIT}{_NO_AGE}|{_WHO}\s+must\s+be\s+{_N}{_NO_AGE}|"
+    rf"\b{_N}(?:\s+years?(?:\s+(?:old|of\s+age))?)?\s+(?:or|and)\s+"
+    r"(?:over|older|above|up|upwards|under|younger|below)\b|"
+    r"\b(?:height|weight)\s+limits?\b|\b(?:under|over)[-–\s]\d{1,2}['’]?s\b|\b\d{1,2}[-\s]year[-\s]olds\b|"
+    r"\badults?[-\s]only\b|\bno\s+(?:children|kids|infants|minors)\b|"
+    r"\baccompanied\s+by\s+(?:an?\s+)?(?:adult|parent|guardian)")
+_BODY = (
+    r"\bhealth\b|\bmedic(?:al|ation)\w*|\bpregnan\w+|\ballerg\w+|\bvaccin\w+|\bfitness\b|"
+    r"\b(?:must|should|need\s+to)\s+be\s+(?:\w+\s+){0,2}fit\b|\bphysically\s+fit\b|\baltitude\s+sickness\b|"
+    r"\bacclimati\w+|\bdoctors?\b|\basthma\w*|\bdiabet\w+|\bepilep\w+|\bvertigo\b|\bmobility\b|\bwheelchairs?\b|"
+    r"\bdisabilit\w+|\binjur\w+|\billness\w*|\bunsuitable\b|"
+    r"\b(?:heart|back|knee|joint|lung|breathing|respiratory|pre-?existing)\s+"
+    r"(?:conditions?|problems?|issues?|disease|trouble|pain)\b|"
+    rf"{_NOT}(?:suitable|recommended|advis(?:ed|able)|appropriate)\b")
+
 SENSITIVE = {
-    "permit": r"\bpermits?\b|\bvisas?\b|\bpassports?\b|\blicen[cs]es?\b",
-    "insurance": r"\binsur\w+",
-    "health": r"\bminimum age\b|\bage limits?\b|\baged?\s+\d+|\bunder\s+\d+\s+years?\b|\bhealth\b|\bmedical\b|"
-              r"\bpregnan\w+|\ballerg\w+|\bvaccin\w+|\bfitness\b|\baltitude sickness\b|\bacclimati\w+",
-    "safety": r"\bsafety\b|\bunsafe\b|\bdanger\w*|\bhazard\w*|\brisks?\b|\bwarning\b|\bhelmets?\b|\blife ?jackets?\b",
-    "not_included": r"\bnot\s+(?:be\s+)?included\b|\bexclud\w+|\bat\s+(?:your|their)\s+own\s+(?:cost|expense)\b|"
-                    r"\bpaid?\s+(?:locally|on\s+(?:site|arrival))\b",
-    "fee": r"\bfees?\b|\bsurcharges?\b|\bsupplements?\b|\bdeposits?\b|\bextra\s+(?:cost|charge)s?\b",
-    "cancellation": r"\bcancel\w*|\brefund\w*|\bno[- ]shows?\b",
+    "permit": r"\bpermits?\b|\bpermission\b|\bvisas?\b|\bpassports?\b|\blicen[cs]es?\b",
+    "insurance": r"\b(?:un)?insur\w+",
+    "health": f"{_AGE}|{_BODY}",
+    "safety": r"\bsafe(?:ty|ly)?\b|\bunsafe\b|\bdanger\w*|\bhazard\w*|\brisks?\b|\bwarning\b|\bcaution\b|"
+              r"\bemergenc\w+|\bslippery\b|\bhelmets?\b|\bharness\w*|\bseat\s?belts?\b|\blife\s?(?:jackets?|vests?)\b",
+    "not_included": rf"{_NOT}(?:included?|includes|cover(?:ed|s)?)\b|"
+                    rf"{_NOT}(?:part\s+of|in)\s+(?:the|your|this)\s+(?:\w+\s+)?(?:price|package|rate|cost)\b|"
+                    r"\bexclud\w+|\bown\s+(?:cost|expense|account)\b|\bno\s+(?:meals?|breakfast|lunch|dinner|drinks)\b|"
+                    r"\b(?:breakfast|lunch|dinner|meals?|drinks)\s+(?:is|are)\s+on\s+your\s+own\b|"
+                    r"\bpay(?:s|ing)?\s+for\b|\bpayable\b|"
+                    r"\b(?:pay(?:s|ing)?|paid)\s+(?:\w+\s+){0,3}(?:locally|directly|separately|extra|in\s+cash|"
+                    r"on\s+(?:site|arrival|the\s+(?:spot|day)))\b",
+    "fee": r"\bfees?\b|\bsurcharges?\b|\bsupplements?\b|\bdeposits?\b|"
+           r"\b(?:extra|additional)\s+(?:cost|charge|payment)s?\b|\bcosts?\s+extra\b|\bgratuit(?:y|ies)\b",
+    "cancellation": r"\bcancel\w*|\b(?:non)?refund\w*|\bno[- ]shows?\b|\brebook\w*|\breschedul\w+|"
+                    r"\bdays?['’]?\s+notice\b",
 }
 _SENSITIVE_RE = {code: re.compile(p, re.IGNORECASE) for code, p in SENSITIVE.items()}
 

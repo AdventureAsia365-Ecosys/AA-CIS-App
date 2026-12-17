@@ -7,18 +7,19 @@
 //   5. a list item's place is counted in the whole text box, in code points;
 //   6. "all answered" only without an open finding, an edit or a draft;
 //   7. the key of a finding does not change when another one leaves the list;
-//   8. every text is there in both languages, says "optional" / "không bắt buộc" and carries no issue id.
+//   8. a sentence the checker read in two pieces moves only when both are answered, and is no "same sentence" of itself;
+//   9. every text is there in both languages, says "optional" / "không bắt buộc" and carries no issue id.
 // Invented text only. Run: npm run test:unit.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { allAnswered, applyAnswer, fieldSpan, sameSentence } from "./sourceCheck.ts";
+import { allAnswered, answersWhole, applyAnswer, fieldSpan, sameSentence } from "./sourceCheck.ts";
 import { navFindings } from "./reviewWorkspace.ts";
 
-const check = (key, over = {}) => ({ sentence: "Breakfast is included at the hotel.", subject_key: key, blocked: null,
-  codes: ["CLAIM_UNCERTAIN"], answer: null, asked_again: false, missing: [], passage: null, elsewhere: null, compared: [], ...over });
+const check = (key, over = {}) => ({ sentence: "Breakfast is included at the hotel.", subject_key: key,
+  subject_keys: [key], blocked: null, codes: ["CLAIM_UNCERTAIN"], answer: null, asked_again: false, missing: [], passage: null, elsewhere: null, compared: [], ...over });
 const finding = (o) => ({ day: null, day_index: null, field: "aa_itineraries", item: null, start: 0, end: 10,
   code: "CLAIM_UNCERTAIN", severity: "warning", message: "m", part: null, ...o });
 const ANSWER = { kind: "kept", basis: null, by: "u-1", by_name: "Lan Vo", at: "2026-12-17T08:00:00Z" };
@@ -37,7 +38,7 @@ const review = () => ({
 
 test("1. a Keep moves its own sentence and nothing else", () => {
   const ws = review();
-  const now = applyAnswer(ws, "k1", ANSWER);
+  const now = applyAnswer(ws, ["k1"], ANSWER);
   assert.deepEqual(now.kept.map((f) => [f.check.subject_key, f.check.answer.by_name]), [["k1", "Lan Vo"]]);
   assert.deepEqual(now.findings.map((f) => f.check?.subject_key ?? f.code), ["MEAL_CLAIM_UNBACKED", "k2", "k3"]);
   assert.deepEqual(now.days.map((d) => d.findings), [1, 1]);
@@ -48,25 +49,25 @@ test("1. a Keep moves its own sentence and nothing else", () => {
 });
 
 test("2. Undo puts it back at its place; without a doubt left it has no card", () => {
-  const kept = applyAnswer(review(), "k2", ANSWER);
-  const back = applyAnswer(kept, "k2", null);
+  const kept = applyAnswer(review(), ["k2"], ANSWER);
+  const back = applyAnswer(kept, ["k2"], null);
   assert.equal(back.kept.length, 0);
   assert.deepEqual(new Set(back.findings.map((f) => f.check?.subject_key)), new Set([undefined, "k1", "k2", "k3"]));
   assert.equal(back.findings.find((f) => f.check?.subject_key === "k2").check.answer, null);
   const calm = { ...review(), findings: [], kept: [finding({ check: check("k9", { codes: [], answer: ANSWER }) })] };
-  assert.deepEqual(applyAnswer(calm, "k9", null).findings, []);
+  assert.deepEqual(applyAnswer(calm, ["k9"], null).findings, []);
 });
 
 test("3. the mark of a reviewer is the first reason and stays an open finding", () => {
-  const now = applyAnswer(review(), "k3", { ...ANSWER, kind: "unsupported" });
+  const now = applyAnswer(review(), ["k3"], { ...ANSWER, kind: "unsupported" });
   const f = now.findings.find((x) => x.check?.subject_key === "k3");
   assert.deepEqual(f.check.codes, ["MARKED_UNSUPPORTED", "CLAIM_UNCERTAIN"]);
   assert.equal(f.code, "MARKED_UNSUPPORTED");
-  assert.deepEqual(applyAnswer(now, "k3", null).findings.find((x) => x.check?.subject_key === "k3").check.codes, ["CLAIM_UNCERTAIN"]);
+  assert.deepEqual(applyAnswer(now, ["k3"], null).findings.find((x) => x.check?.subject_key === "k3").check.codes, ["CLAIM_UNCERTAIN"]);
 });
 
 test("4. the same words on another day are asked, not kept along", () => {
-  const now = applyAnswer(review(), "k1", ANSWER);
+  const now = applyAnswer(review(), ["k1"], ANSWER);
   assert.deepEqual(sameSentence(now, now.kept[0]).map((f) => f.day), [2]);
   const blocked = { ...now, findings: now.findings.map((f) => (f.check ? { ...f, check: { ...f.check, blocked: "policy" } } : f)) };
   assert.deepEqual(sameSentence(blocked, now.kept[0]), []);
@@ -92,11 +93,25 @@ test("6. all answered", () => {
 test("7. the keys of the findings that stay do not change", () => {
   const ws = review();
   const keys = (w) => new Map(navFindings(w.findings).map((n) => [n.finding.check?.subject_key ?? n.finding.code, n.key]));
-  const [before, after] = [keys(ws), keys(applyAnswer(ws, "k1", ANSWER))];
+  const [before, after] = [keys(ws), keys(applyAnswer(ws, ["k1"], ANSWER))];
   for (const [k, v] of after) assert.equal(v, before.get(k), k);
 });
 
-test("8. the texts", () => {
+test("8. a sentence in two pieces", () => {
+  const church = (over = {}) => finding({ field: "aa_summary", start: 50, end: 90,
+    check: check("a", { subject_keys: ["a", "b"], sentence: "The church of St. Orla is old.", ...over }) });
+  const ws = { ...review(), findings: [church()] };
+  assert.equal(applyAnswer(ws, ["a"], ANSWER).findings.length, 1, "one piece kept: still open");
+  assert.equal(answersWhole(ws, ["a"]), false);
+  assert.equal(answersWhole(ws, ["zz"]), false);
+  const now = applyAnswer(ws, ["a", "b"], ANSWER);
+  assert.deepEqual([now.findings.length, now.kept.length, answersWhole(ws, ["a", "b"])], [0, 1, true]);
+  assert.equal(applyAnswer(now, ["a", "b"], null).findings.length, 1);
+  assert.equal(applyAnswer(ws, ["b"], { ...ANSWER, kind: "unsupported" }).findings[0].code, "MARKED_UNSUPPORTED");
+  assert.deepEqual(sameSentence(ws, church()), []);
+});
+
+test("9. the texts", () => {
   const src = readFileSync(fileURLToPath(new URL("../app/admin/review/sourceCheck.messages.ts", import.meta.url)), "utf8");
   const texts = src.slice(src.indexOf("export const SF"));
   assert.doesNotMatch(texts, /AA-\d+|Jev|subject_key/);

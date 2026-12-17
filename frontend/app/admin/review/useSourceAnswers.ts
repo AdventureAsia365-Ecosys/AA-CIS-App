@@ -12,7 +12,7 @@ import { labelReviewClaim, type AnswerBody } from "./reviewApi";
 import { S } from "./sourceCheck.messages";
 import type { useFindingNav } from "./useFindingNav";
 import type { ReviewFinding, ReviewWorkspace, SentenceAnswer, SourcePassage } from "@/lib/reviewDays";
-import { applyAnswer, ridingOf } from "@/lib/sourceCheck";
+import { answersWhole, applyAnswer, ridingOf } from "@/lib/sourceCheck";
 
 /** What a source-check card needs from the page. */
 export type SourceActions = {
@@ -22,7 +22,8 @@ export type SourceActions = {
   busy: string | null;
   /** The sentence answered last: its row takes the focus when it changes shape. */
   last: string | null;
-  answer: (key: string, body: AnswerBody) => Promise<boolean>;
+  /** `keys`: every checked piece of the sentence (`check.subject_keys`). */
+  answer: (keys: string[], body: AnswerBody) => Promise<boolean>;
   /** Opens the whole source, at a passage when there is one. */
   openSource: (at: SourcePassage["at"]) => void;
   /** May this person edit the text, and the preview of removing the sentence. */
@@ -56,26 +57,26 @@ export function useSourceAnswers({ ws, queryKey, dirty, confirm, canAnswer, canR
     });
   }
 
-  async function store(key: string, body: AnswerBody) {
+  async function store(keys: string[], body: AnswerBody) {
     try {
-      return await labelReviewClaim(ws.review_id, key, body);
+      return await labelReviewClaim(ws.review_id, keys, body);
     } catch (e) {
       const other = otherAnswer(e);
       if (!other) throw e;
-      return await replaceIt(other) ? await labelReviewClaim(ws.review_id, key, body, true) : null;
+      return await replaceIt(other) ? await labelReviewClaim(ws.review_id, keys, body, true) : null;
     }
   }
 
-  async function answer(key: string, body: AnswerBody): Promise<boolean> {
-    setBusy(key);
+  async function answer(keys: string[], body: AnswerBody): Promise<boolean> {
+    setBusy(keys[0]);
     try {
-      const out = await store(key, body);
+      const out = await store(keys, body);
       if (!out) return false;
-      const shown = [...ws.findings, ...(ws.kept ?? [])].some((f) => f.check?.subject_key === key);
-      setLast(key);
-      qc.setQueryData<ReviewWorkspace>(queryKey, (now) => (now ? applyAnswer(now, key, out.answer) : now));
-      // a sentence marked in the "Source check" tab that had no card yet: read the review again, never over typing
-      if (!shown && !dirty) await qc.invalidateQueries({ queryKey });
+      setLast(keys[0]);
+      qc.setQueryData<ReviewWorkspace>(queryKey, (now) => (now ? applyAnswer(now, keys, out.answer) : now));
+      // an answer of the "Source check" tab about a sentence without a card, or about one piece of a sentence: read the
+      // review again, never over typing
+      if (!answersWhole(ws, keys) && !dirty) await qc.invalidateQueries({ queryKey });
       return true;
     } catch {
       toast.error(t("failed"));

@@ -31,7 +31,8 @@ const passage = (index: number, quote: string, whole = false) => {
 };
 const COMPARED = [{ field: "summary", day: null }, { field: "itineraries", day: 1 }, { field: "itineraries", day: 2 }];
 
-const check = (sentence: string, key: string | null, over = {}) => ({ sentence, subject_key: key, blocked: null as string | null,
+const check = (sentence: string, key: string | null, over = {}) => ({ sentence, subject_key: key,
+  subject_keys: key ? [key] : [], blocked: null as string | null,
   codes: ["CLAIM_UNCERTAIN"], answer: null as unknown, asked_again: false, missing: [] as string[], passage: null as unknown,
   elsewhere: null as unknown, compared: COMPARED, cut_problem: null as string | null, ...over });
 const at = (text: string, sentence: string) => ({ start: text.indexOf(sentence), end: text.indexOf(sentence) + sentence.length });

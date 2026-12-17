@@ -12,10 +12,22 @@ import { fieldText } from "./reviewWorkspace.ts";
 
 export const isSourceCheck = (f: ReviewFinding): boolean => f.check != null;
 
-/** The loaded review after an answer about one sentence (null: the answer was taken back). Every place under the same
- * key moves together: kept ones to `kept`, the others back to `findings`. The text and the edits are not touched. */
-export function applyAnswer(ws: ReviewWorkspace, key: string, answer: SentenceAnswer | null): ReviewWorkspace {
-  const mine = (f: ReviewFinding) => f.check?.subject_key === key;
+const keysOf = (f: ReviewFinding): string[] => f.check?.subject_keys ?? [];
+
+/** Do `keys` answer whole cards only? Not when no card has them, or when a card has a checked piece more than these. */
+export function answersWhole(ws: ReviewWorkspace, keys: string[]): boolean {
+  const touched = [...ws.findings, ...(ws.kept ?? [])].filter((f) => keysOf(f).some((k) => keys.includes(k)));
+  return touched.length > 0 && touched.every((f) => keysOf(f).every((k) => keys.includes(k)));
+}
+
+/** The loaded review after an answer about one sentence (null: the answer was taken back), `keys` its checked pieces.
+ * Every place under the same keys moves together: kept ones to `kept`, the others back to `findings`. A Keep of one
+ * piece leaves a sentence with another piece open. The text and the edits are not touched. */
+export function applyAnswer(ws: ReviewWorkspace, keys: string[], answer: SentenceAnswer | null): ReviewWorkspace {
+  const mine = (f: ReviewFinding) => {
+    const held = keysOf(f).filter((k) => keys.includes(k));
+    return held.length > 0 && (answer?.kind !== "kept" || held.length === keysOf(f).length);
+  };
   const told = (f: ReviewFinding): ReviewFinding => {
     const check = f.check!;
     const codes = check.codes.filter((c) => c !== "MARKED_UNSUPPORTED");
@@ -47,12 +59,12 @@ function inOldOrder(before: ReviewFinding[], now: ReviewFinding[]): ReviewFindin
 
 const squashed = (s: string) => s.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
 
-/** The open places with the same words as `f` under another key, one per key, in reading order. */
+/** The open places with the same words as `f` under other keys, one per key, in reading order. */
 export function sameSentence(ws: ReviewWorkspace, f: ReviewFinding): ReviewFinding[] {
   const mine = f.check;
   if (!mine) return [];
   const words = squashed(mine.sentence);
-  const others = ws.findings.filter((o) => o.check?.blocked === null && o.check.subject_key !== mine.subject_key
+  const others = ws.findings.filter((o) => o.check?.blocked === null && !keysOf(o).some((k) => mine.subject_keys.includes(k))
     && squashed(o.check.sentence) === words);
   return others.filter((o, i) => others.findIndex((x) => x.check!.subject_key === o.check!.subject_key) === i);
 }

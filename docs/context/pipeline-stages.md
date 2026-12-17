@@ -408,7 +408,8 @@
     the whole day or field) and the whole source one click away (`source_fields`). Keep is stored per source + sentence
     in `decision_log.outcome` (`POST .../claims/label` `{kept, basis?}`), so it holds in later versions; a kept sentence
     moves to `kept`, always listed with who and when, and is asked again when it opens with "It" / "There" and the
-    sentence before it changed. No Keep without a stored check row, none for an elephant-riding sentence, another
+    sentence before it changed. A sentence the checker read in two pieces ("St.") is one card; `also` sends its other keys,
+    stored together or not at all. No Keep without a stored check row, none for an elephant-riding sentence, another
     day's copy is asked separately, another person's answer is replaced only on request. **Remove this sentence** is by
     code only (`services/quality/sentence_cut.py`): `POST .../sentences/plan` (content.write) reads the text in the
     editor and writes nothing; it returns before / after, the next sentence that leans on the one that goes, exact
