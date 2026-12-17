@@ -222,14 +222,15 @@ async def estimate(pool, *, segment_ids: Optional[set[str]], jev_changed_only: b
 
     # a3_demand — per market, the Segments asked (in scope, or with no current Score row there)
     walks: list[list[str]] = []
+    index = ar.DemandIndex(demand_rows)
     for market in DFS_LOCATION_MAP:
         previous = await ar.previous_demand(pool, market) if jev_ids is not None else {}
         for r in rankable:
             if jev_ids is not None and r["segment_id"] not in jev_ids and r["segment_id"] in previous:
                 continue
             moment = ar.landing_moment(r["canonical_place"], r["canonical_action"])
-            walks.append([ar.demand_subject_key(moment, kw) for kw, _v in ar.demand_candidates(
-                r["canonical_place"], r["canonical_action"], demand_rows, market)[:ar.DEMAND_MAX_TRIES]])
+            walks.append([ar.demand_subject_key(moment, kw) for kw, _v in index.candidates(
+                r["canonical_place"], r["canonical_action"], market)[:ar.DEMAND_MAX_TRIES]])
     stored = await ar.stored_decisions(pool, [ar.DEMAND_Q], {k for w in walks for k in w})
     new[ar.DEMAND_STAGE] = len({k for w in walks if (k := _walk_demand(w, stored)) is not None})
 

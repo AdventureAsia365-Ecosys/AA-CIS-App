@@ -4,7 +4,7 @@ The job used to wait in process up to 1,800 s for the lock, holding a worker slo
 then failed while the holder (an earlier attempt's thread, still working) was alive. Now it takes the lock at the first
 try or ends the attempt with registry.Reschedule (the attempt not counted, due again after the release delay). The
 conversion happens in run(), outside the thread: a Reschedule raised inside it would be wrapped as a stage failure.
-Only an attempt that keeps finding the lock busy for LOCK_MAX_WAIT_SECONDS gives up (recompute_lock_timeout).
+Only an attempt that keeps finding the lock busy for lock_max_wait_seconds() gives up (recompute_lock_timeout).
 No DB: the in-memory lock table of the AA-1056 tests.
 """
 from __future__ import annotations
@@ -47,7 +47,7 @@ def test_the_busy_window_is_kept_across_reschedules_of_one_attempt():
     later = rc.lock_busy_outcome(ctx, now=NOW + timedelta(seconds=600))
     assert isinstance(later, registry.Reschedule)
     assert later.progress["lock_busy"]["since"] == NOW.isoformat()
-    stuck = rc.lock_busy_outcome(ctx, now=NOW + timedelta(seconds=rc.LOCK_MAX_WAIT_SECONDS))
+    stuck = rc.lock_busy_outcome(ctx, now=NOW + timedelta(seconds=rc.lock_max_wait_seconds()))
     assert isinstance(stuck, RecomputeLockTimeout)
     error, retryable, _reason = failure_outcome(stuck)
     assert retryable and error.startswith("RecomputeLockTimeout: recompute_lock_timeout: ")
@@ -55,7 +55,7 @@ def test_the_busy_window_is_kept_across_reschedules_of_one_attempt():
 
 def test_a_new_attempt_starts_its_own_window():
     ctx = _ctx({"scope": "platform"})
-    old = (NOW - timedelta(seconds=rc.LOCK_MAX_WAIT_SECONDS * 2)).isoformat()
+    old = (NOW - timedelta(seconds=rc.lock_max_wait_seconds() * 2)).isoformat()
     ctx.job.progress = {"lock_busy": {"attempt": 1, "since": old}}
     ctx.job.attempt = 2
     out = rc.lock_busy_outcome(ctx, now=NOW)

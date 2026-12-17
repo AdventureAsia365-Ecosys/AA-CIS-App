@@ -6,7 +6,7 @@ also run inside the API process (started from the FastAPI lifespan) for local/de
 default/stray API deploy runs a second worker against shared.job.
 
 Lifecycle of one job:
-  claim (lease) -> heartbeat every `heartbeat_seconds` -> handler returns   -> succeeded
+  claim (lease) -> renewed every `heartbeat_seconds`   -> handler returns   -> succeeded
                                                          raises BudgetExceeded -> stopped_budget
                                                          raises                -> retry w/ backoff or failed
   admin cancel  -> the heartbeat sees cancel_requested -> handler task cancelled -> cancelled
@@ -14,6 +14,10 @@ Lifecycle of one job:
                    (AA-993 G1: `JOB_WORKER_GRACE_SECONDS`; a release during a deploy does not count toward
                    queue.MAX_RELEASES; the kind's `release_delay_seconds` delays the re-claim)
   worker dies   -> lease expires -> reaper (any worker) re-queues or fails the job
+
+AA-1428: on the service worker the leases are renewed by a thread of their own (shared/jobs/lease.py), so a handler that
+keeps this event loop busy no longer loses its lease. Without `lease_connect` (the in-API dev worker) each job renews
+its lease from this loop.
 """
 from __future__ import annotations
 
@@ -29,6 +33,7 @@ from typing import Optional
 import sentry_sdk
 import structlog
 
+from shared import ops_thresholds
 from shared.cost_guard import BudgetExceeded
 from shared.llm_client import call_log, capacity, run_cap
 from shared.llm_client.errors import LLM_ACCESS_DENIED_REASON, LLMAccessDenied, is_llm_access_denied, stage_disabled_in
@@ -36,9 +41,9 @@ from shared.llm_client.tenant_budget import approval_stop_in
 from shared.pg_connection import StableSavepointConnection
 from shared.sentry_init import release  # AA-884: APP_GIT_SHA of this image, written to shared.job_worker
 
-from . import lanes, queue
+from . import lanes, lease, queue
 from .registry import (
-    HANDLED_FAILURES, RESCHEDULE_MAX_COUNT, JobContext, NonRetryable, Reschedule, kinds, run_terminal_hook,
+    HANDLED_FAILURES, RESCHEDULE_MAX_COUNT, JobContext, JobKind, NonRetryable, Reschedule, kinds, run_terminal_hook,
 )
 
 logger = structlog.get_logger()
@@ -178,7 +183,7 @@ class Worker:
     def __init__(self, pool, *, worker_id: Optional[str] = None, poll_seconds: float = 5.0,
                  lease_seconds: int = 90, heartbeat_seconds: float = 20.0,
                  reap_every_seconds: float = 30.0, grace_seconds: float = 20.0,
-                 max_parallel: int = 4, resources: Optional[dict] = None):
+                 max_parallel: int = 4, resources: Optional[dict] = None, lease_connect=None):
         self.pool = pool
         self.resources = resources or {}
         self.worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
@@ -188,6 +193,9 @@ class Worker:
         self.reap_every_seconds = reap_every_seconds
         self.grace_seconds = grace_seconds
         self.max_parallel = max_parallel
+        # AA-1428: renews the leases from its own thread and connection (None = from this loop, over the pool).
+        self.leases = lease.LeaseKeeper(self.worker_id, lease_connect, lease_seconds=lease_seconds,
+                                        heartbeat_seconds=heartbeat_seconds) if lease_connect else None
         self._stopping = asyncio.Event()
         self._running: dict[str, asyncio.Task] = {}
         self._running_kinds: dict[str, str] = {}   # job id -> kind (background group cap, AA-712)
@@ -249,7 +257,7 @@ class Worker:
             reaped = None
             try:
                 if loop.time() - last_reap >= self.reap_every_seconds:
-                    reaped = await queue.reap(self.pool)
+                    reaped = await queue.reap(self.pool, worker_id=self.worker_id, running=list(self._running))
                     if reaped["requeued"] or reaped["failed"]:
                         logger.warning("job_reaped", **reaped)
                     for job_id in reaped["failed"]:
@@ -365,7 +373,8 @@ class Worker:
                 caps = capacity.without_held(caps, held)
             if not caps:
                 break
-            job = await queue.claim(self.pool, self.worker_id, caps, self.lease_seconds)
+            job = await queue.claim(self.pool, self.worker_id, caps, self.lease_seconds,
+                                    exclude=list(self._running))
             if job is None:
                 break
             task = asyncio.create_task(self._execute(job), name=f"job:{job.kind}:{job.id}")
@@ -435,31 +444,27 @@ class Worker:
         # AA-1025 H2: and the job's kind, so each LLM call reserves its tokens on its line (capacity.KIND_LINES).
         # AA-1058: and the tour / content piece the payload names, so every ledger row of the job carries them.
         # AA-1126 G4: and the payload's cap_usd, the hard cap of a capped run (run_cap: S1 rewrite, eval, ad-hoc).
+        held = self._hold_lease(job, kind)
         with call_log.bind_job(job.id), call_log.bind_tenant(job_tenant_id(job.payload)), \
                 call_log.bind_attribution(**job_attribution(job.payload)), \
                 capacity.bind_kind(job.kind), run_cap.bind_payload(job.payload), _degraded_collect() as degraded_box:
             handler_task = asyncio.create_task(kind.handler(ctx))
         cancelled_by_admin = False
         try:
-            while True:
-                done, _ = await asyncio.wait({handler_task}, timeout=self.heartbeat_seconds)
-                if done:
-                    break
-                owned, cancel = await queue.heartbeat(self.pool, job.id, self.worker_id,
-                                                      self.lease_seconds)
-                if not owned:  # the reaper took it (lease lost) — stop, someone else owns it now
-                    log.warning("job_lease_lost")
-                    handler_task.cancel()
-                    await asyncio.gather(handler_task, return_exceptions=True)
-                    return
-                if cancel:
-                    cancelled_by_admin = True
-                    handler_task.cancel()
-                    await asyncio.gather(handler_task, return_exceptions=True)
-                    await queue.mark_cancelled(self.pool, job.id, self.worker_id, ctx.cost_usd)
-                    await run_terminal_hook(self.pool, job.id)
-                    log.info("job_cancelled")
-                    return
+            ended = await self._watch(job, handler_task, held)
+            if ended == lease.LOST:  # the reaper took it (lease lost) — stop, someone else owns it now
+                log.warning("job_lease_lost")
+                handler_task.cancel()
+                await asyncio.gather(handler_task, return_exceptions=True)
+                return
+            if ended == lease.CANCEL:
+                cancelled_by_admin = True
+                handler_task.cancel()
+                await asyncio.gather(handler_task, return_exceptions=True)
+                await queue.mark_cancelled(self.pool, job.id, self.worker_id, ctx.cost_usd)
+                await run_terminal_hook(self.pool, job.id)
+                log.info("job_cancelled")
+                return
             result = _degraded_result(handler_task.result() or ctx.result, degraded_box)
             await queue.complete(self.pool, job.id, self.worker_id, result,
                                  round(ctx.cost_usd, 6))
@@ -514,6 +519,34 @@ class Worker:
             log_job_failed(log, e, next_status=status, reason=reason)
             if status == "failed":
                 await run_terminal_hook(self.pool, job.id)
+        finally:
+            if held is not None:      # nothing renews the row once this wrapper is gone
+                self.leases.drop(held)
+
+    def _hold_lease(self, job: queue.Job, kind: JobKind) -> Optional[lease.Lease]:
+        """AA-1428 — hands the job's lease to the keeper thread (None: no keeper, `_watch` renews it)."""
+        if self.leases is None:
+            return None
+        return self.leases.hold(job, cap=kind.cap(),
+                                max_silent_seconds=ops_thresholds.jobs_overdue_factor() * kind.expected_seconds)
+
+    async def _watch(self, job: queue.Job, handler_task: asyncio.Task, held: Optional[lease.Lease]) -> Optional[str]:
+        """Waits for the handler: None = it ended, else why it must stop (lease.LOST / lease.CANCEL)."""
+        if held is not None:
+            while not (handler_task.done() or held.ended.done()):
+                self.leases.ensure_running()
+                await asyncio.wait({handler_task, held.ended}, timeout=self.heartbeat_seconds,
+                                   return_when=asyncio.FIRST_COMPLETED)
+            return None if handler_task.done() else held.ended.result()
+        while True:
+            done, _ = await asyncio.wait({handler_task}, timeout=self.heartbeat_seconds)
+            if done:
+                return None
+            owned, cancel = await queue.heartbeat(self.pool, job.id, self.worker_id, self.lease_seconds)
+            if not owned:
+                return lease.LOST
+            if cancel:
+                return lease.CANCEL
 
     async def _newer_worker_alive_safe(self) -> bool:
         """AA-993 G1 — is a worker of a newer task revision alive (this task is being replaced by a deploy)?
@@ -535,6 +568,14 @@ class Worker:
 
     # ── shutdown ──────────────────────────────────────────────────────────────────────────────
     async def shutdown(self) -> None:
+        """Drain (`_drain`), the leases renewed until every job is released; then the keeper thread ends (AA-1428)."""
+        try:
+            await self._drain()
+        finally:
+            if self.leases is not None:
+                self.leases.stop()
+
+    async def _drain(self) -> None:
         """Stop claiming, give running jobs `grace_seconds` to finish, release the rest, then flush the ops events
         counted since the last flush (S263; bounded by OPS_FLUSH_ON_STOP_TIMEOUT_S, inside the release margin)."""
         self._stopping.set()
@@ -750,6 +791,7 @@ async def _main() -> None:
     slots = max_parallel + lanes.monitor_slots_bound()
     asyncio.get_running_loop().set_default_executor(
         ThreadPoolExecutor(max_workers=2 * slots, thread_name_prefix="job"))
+    # AA-1428: plus the lease keeper's one connection outside this pool (shared/jobs/lease.py).
     pool = await asyncpg.create_pool(get_database_url(), min_size=1, max_size=max(5, slots + 2),
                                      connection_class=StableSavepointConnection,  # S291: depth-named savepoints
                                      server_settings={"application_name": "cis-worker"})  # AA-824
@@ -763,7 +805,8 @@ async def _main() -> None:
     # from it; a background refresh every 30 s (off under ENVIRONMENT=test).
     from shared import settings as platform_settings
     settings_refresh_task = platform_settings.start_refresher(pool)
-    worker = Worker(pool, max_parallel=max_parallel, grace_seconds=grace_seconds, resources={"redis": redis})
+    worker = Worker(pool, max_parallel=max_parallel, grace_seconds=grace_seconds, resources={"redis": redis},
+                    lease_connect=lease.connect)
     logger.info("job_worker_config", max_parallel=max_parallel, monitor_slots=slots - max_parallel,
                 executor_threads=2 * slots,
                 grace_seconds=grace_seconds)

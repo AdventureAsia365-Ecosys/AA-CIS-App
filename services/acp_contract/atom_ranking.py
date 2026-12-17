@@ -219,24 +219,48 @@ def compute_demand(
     return {market: volume for market, (_fit, volume) in best.items()}
 
 
+class DemandIndex:
+    """AA-1428 — the bought keywords, tokenized once and indexed by word, for the passes that ask about every Segment.
+
+    Reading every keyword again for every Segment and market (thousands of Segments x every row x 6 markets) was nearly
+    the whole CPU time of the Score stage. `candidates()` gives exactly what that scan gave: a keyword can only be
+    claimed through a shared word that is not a kind of place, so only the rows under those words are looked at."""
+
+    def __init__(self, demand_rows: Sequence[tuple[str, str, int]]):
+        self._words: dict[str, frozenset[str]] = {}
+        self._rows: dict[tuple[str, str], list[int]] = {}        # (market, word) -> positions in demand_rows
+        self._demand_rows = demand_rows
+        for i, (keyword, market, _volume) in enumerate(demand_rows):
+            if keyword not in self._words:
+                self._words[keyword] = frozenset(keyword_words(keyword))
+            for word in self._words[keyword] - PLACE_KINDS:
+                self._rows.setdefault((market, word), []).append(i)
+
+    def candidates(self, place: str, action: str, market: str) -> list[tuple[str, int]]:
+        """Every keyword this Segment could claim for one market, best first (see demand_candidates())."""
+        claimable = claimable_words(place, action)
+        hits = {i for word in claimable - PLACE_KINDS for i in self._rows.get((market, word), ())}
+        if not hits:
+            return []
+        bare = bare_words_to_skip(place, self._words, words_of=self._words.__getitem__)
+        scored = []
+        for i in hits:
+            keyword, _market, volume = self._demand_rows[i]
+            kw_words = self._words[keyword]
+            if bare is not None and kw_words <= bare:
+                continue
+            scored.append((len(kw_words & claimable), volume, keyword))
+        scored.sort(key=lambda t: (-t[0], -t[1], t[2]))
+        return [(keyword, volume) for _fit, volume, keyword in scored]
+
+
 def demand_candidates(
     place: str, action: str, demand_rows: list[tuple[str, str, int]], market: str,
 ) -> list[tuple[str, int]]:
     """AA-694 A3-6 — every keyword this Segment could claim for one market, best first by the same
-    (fit, volume) order `compute_demand()` uses. `compute_demand()` returns the head of this list."""
-    claimable = claimable_words(place, action)
-    bare = bare_words_to_skip(place, (row[0] for row in demand_rows))
-    scored = []
-    for keyword, kw_market, volume in demand_rows:
-        if kw_market != market:
-            continue
-        kw_words = keyword_words(keyword)
-        shared = kw_words & claimable
-        if not shared - PLACE_KINDS or (bare is not None and kw_words <= bare):
-            continue
-        scored.append((len(shared), volume, keyword))
-    scored.sort(key=lambda t: (-t[0], -t[1], t[2]))
-    return [(keyword, volume) for _fit, volume, keyword in scored]
+    (fit, volume) order `compute_demand()` uses. `compute_demand()` returns the head of this list.
+    One Segment; a pass over many builds one `DemandIndex`."""
+    return DemandIndex(demand_rows).candidates(place, action, market)
 
 
 # AA-694 A3-6 — the demand-ownership Jev Question (migration 188). One shared word lets a Segment claim
@@ -247,6 +271,10 @@ DEMAND_STAGE = "a3_demand"
 DEMAND_Q = "a3_demand_belongs"
 DEMAND_MAX_TRIES = 3
 DEMAND_CONCURRENCY = 8
+
+
+def _never_stop() -> None:
+    """The `stop_check` of a caller that cannot be stopped."""
 
 
 def demand_subject_key(moment: str, keyword: str) -> str:
@@ -272,7 +300,8 @@ async def previous_demand(pool, market: str) -> dict[str, int | None]:
 
 
 async def resolve_demand(pool, segments: list[tuple[str, str, str]], demand_rows, market: str, *,
-                         ask_ids=None, previous: dict | None = None) -> dict[str, dict]:
+                         ask_ids=None, previous: dict | None = None,
+                         stop_check: Callable[[], None] | None = None) -> dict[str, dict]:
     """segment_id -> {market: volume} (empty when nothing is claimed or every tried keyword is
     rejected). `segments` = (segment_id, place, action).
 
@@ -281,21 +310,26 @@ async def resolve_demand(pool, segments: list[tuple[str, str, str]], demand_rows
     candidates all have a stored verdict gets exactly what the old pass gave, at today's volume. When the walk reaches
     a candidate with no stored verdict (a newly bought keyword, an expired verdict), the Segment keeps the demand it
     has in the current Score of this market (`previous`, from previous_demand()); one with no current ranked row
-    there is new to the Score and is asked like a Segment in scope."""
+    there is new to the Score and is asked like a Segment in scope.
+
+    AA-1428 — `stop_check` is called before every Segment; it raises when the run was told to stop."""
     previous = previous or {}
+    stop_check = stop_check or _never_stop
+    index = DemandIndex(demand_rows)
     sem = asyncio.Semaphore(DEMAND_CONCURRENCY)
     rejected_count = 0
     out: dict[str, dict] = {}
     to_ask = []
     walks: dict[str, list[tuple[str, int]]] = {}
     for segment in segments:
+        stop_check()
         segment_id, place, action = segment
         if ask_ids is None or segment_id in ask_ids:
             to_ask.append(segment)
             continue
         moment = landing_moment(place, action)
         walks[segment_id] = [(demand_subject_key(moment, kw), volume) for kw, volume in
-                             demand_candidates(place, action, demand_rows, market)[:DEMAND_MAX_TRIES]]
+                             index.candidates(place, action, market)[:DEMAND_MAX_TRIES]]
     stored = await stored_decisions(pool, [DEMAND_Q], {k for w in walks.values() for k, _v in w}) if walks else {}
     kept = 0
     by_id = {s[0]: s for s in segments}
@@ -321,8 +355,10 @@ async def resolve_demand(pool, segments: list[tuple[str, str, str]], demand_rows
     async def _one(segment_id: str, place: str, action: str):
         nonlocal rejected_count
         moment = landing_moment(place, action)
-        for keyword, volume in demand_candidates(place, action, demand_rows, market)[:DEMAND_MAX_TRIES]:
+        stop_check()
+        for keyword, volume in index.candidates(place, action, market)[:DEMAND_MAX_TRIES]:
             async with sem:
+                stop_check()
                 dec = await decide(DEMAND_STAGE, demand_subject_key(moment, keyword),
                                    {"keyword": keyword, "moment": moment}, [DEMAND_Q], pool=pool)
             if not dec.rejected(DEMAND_Q):
@@ -1058,7 +1094,8 @@ async def resolve_exclusions(pool, rows, *, cached_only: bool = False, ask_ids=N
 # ── DB-facing wrapper (impure) ──────────────────────────────────────────────────────────────
 
 async def run_atom_ranking(market: str, pool, question_counts: dict[str, int], *,
-                           jev_segment_ids: set[str] | None = None) -> dict:
+                           jev_segment_ids: set[str] | None = None,
+                           stop_check: Callable[[], None] | None = None) -> dict:
     """Rebuild atom_ranking WHOLE for one market, platform-wide, via versioned-swap (AA-734) —
     write the new rows at the next version (superseded_at NULL), supersede the market's previous
     current rows in the same transaction, then delete the superseded rows after it commits. A
@@ -1087,7 +1124,13 @@ async def run_atom_ranking(market: str, pool, question_counts: dict[str, int], *
     defended anyway) counts as 0 questions, not a crash.
 
     AA-1083 — `jev_segment_ids` (None = ask about every Segment): Jev is asked only about these Segments; every other
-    Segment keeps its stored transit pick and the demand it has in the current Score of this market."""
+    Segment keeps its stored transit pick and the demand it has in the current Score of this market.
+
+    AA-1428 — `stop_check` (raises when the run was told to stop) is called before the market, before every Segment of
+    the demand pass and before the write; never inside the write transaction, so a stopped run leaves this market's
+    current rows as they were."""
+    stop_check = stop_check or _never_stop
+    stop_check()
     async with pool.acquire() as conn:
         segment_rows = await conn.fetch("""
             SELECT asg.segment_id, asg.canonical_place, asg.canonical_action,
@@ -1115,7 +1158,7 @@ async def run_atom_ranking(market: str, pool, question_counts: dict[str, int], *
                 if not exclusions[r["segment_id"]]]
     previous = await previous_demand(pool, market) if jev_segment_ids is not None else None
     demand_by_segment = await resolve_demand(pool, rankable, demand_tuples, market, ask_ids=jev_segment_ids,
-                                             previous=previous)
+                                             previous=previous, stop_check=stop_check)
 
     included: list[Candidate] = []
     excluded: list[ExcludedSegment] = []
@@ -1138,6 +1181,7 @@ async def run_atom_ranking(market: str, pool, question_counts: dict[str, int], *
 
     ranked_row_count = sum(len(r.tour_ids) for r in ranked)
     excluded_row_count = sum(len(e.tour_ids) for e in excluded)
+    stop_check()
 
     # AA-734 — versioned-swap instead of DELETE+INSERT, so a reader filtering `superseded_at IS
     # NULL` never sees this market's rows gone mid-recompute (the headline Score count no longer
@@ -1224,7 +1268,7 @@ async def run_atom_ranking(market: str, pool, question_counts: dict[str, int], *
 
 __all__ = [
     "Candidate", "RankedSegment", "ExcludedSegment",
-    "rank_segments", "compute_demand", "demand_candidates", "resolve_demand", "land_questions_for_segment",
+    "rank_segments", "compute_demand", "DemandIndex", "demand_candidates", "resolve_demand", "land_questions_for_segment",
     "classify_exclusion", "resolve_exclusions", "previous_demand", "stored_decisions",
     "run_atom_ranking",
 ]
