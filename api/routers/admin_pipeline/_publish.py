@@ -41,11 +41,18 @@ def request_is_custom(request: Request) -> bool:
     return staff_roles.is_custom_code(_principal(request).role)
 
 
+def request_is_machine(request: Request) -> bool:
+    """AA-1429: is the caller the secret session without a role (scheduled jobs, ops scripts), not a person?"""
+    return _principal(request).kind == "machine"
+
+
 def hold_for_approval_of(request: Request) -> bool:
-    """AA-1393: does an S1 run this caller starts wait for approval? True for a custom role without content.publish
-    (gate.needs_approval): its approved version goes to the Review Queue, never the S1 auto publish, whatever the
-    two-person switch, for a hand-made and a sheet tour alike. Derived from the verified principal, never a body."""
-    return gate.needs_approval(request_perms(request), request_is_custom(request))
+    """AA-1393 / AA-1429: does this caller send tour content for approval? True for every staff role without
+    content.publish, built-in (the Content Team role ``content``) or custom (gate.needs_approval): an S1 run it starts
+    goes to the Review Queue, never the S1 auto publish, and its publishes are refused, whatever the two-person
+    switch, for a hand-made and a sheet tour alike. False for the machine. Derived from the verified principal, never
+    a body."""
+    return gate.needs_approval(request_perms(request), machine=request_is_machine(request))
 
 
 # AA-1393: is this Review Queue row one an S1 run held for approval created (a policy review may prefix its summary)?
@@ -59,7 +66,7 @@ async def refuse_closing_held(conn: Any, request: Request, review_id: str) -> No
     """AA-1393: a role that sends tour content for approval never dismisses or supersedes a held Review Queue row (403
     ``held_for_approval``): only an approver closes it, so the version cannot vanish before they see it. She withdraws
     her own submission with a reject (a recorded reason). No read for any other caller."""
-    if not gate.needs_approval(request_perms(request), request_is_custom(request)):
+    if not hold_for_approval_of(request):
         return
     if await conn.fetchval(_HELD_ROW_SQL, review_id, gate.HELD_SUMMARY):
         code = gate.HELD_FOR_APPROVAL
@@ -159,17 +166,17 @@ def price_read_only() -> HTTPException:
 
 async def publish_refusal_of(conn: Any, request: Request, *, editors: Iterable[Optional[str]] = ()) -> Optional[str]:
     """AA-1407: the refusal code :func:`enforce_publish_gate` would raise for this caller and these ``editors``, or
-    None: ``approval_required`` (a custom role without content.publish, whatever the switch), and with
+    None: ``approval_required`` (a staff role without content.publish, whatever the switch; AA-1429), and with
     cis.content.publish_two_person on, ``two_person_required`` (no content.publish) or ``same_person`` (the caller is
     one of ``editors``). Reads the switch in ``conn`` (fails closed). The GET payloads carry it as ``publish_refusal``
     so the UI shows who approves instead of a button the API refuses; the publish routes raise it."""
-    perms, custom = request_perms(request), request_is_custom(request)
+    perms, machine = request_perms(request), request_is_machine(request)
     switch = await gate.switch_on(conn)
-    if not switch and not gate.needs_approval(perms, custom):
+    if not switch and not gate.needs_approval(perms, machine=machine):
         return None
     actor = request_actor(request)
     wrote = actor if actor != "admin" and actor in {e for e in editors if e} else None
-    return gate.refusal(switch=switch, perms=perms, actor=actor, author=wrote, custom=custom)
+    return gate.refusal(switch=switch, perms=perms, actor=actor, author=wrote, machine=machine)
 
 
 def refusal_fields(code: Optional[str]) -> dict:
@@ -180,8 +187,9 @@ def refusal_fields(code: Optional[str]) -> dict:
 async def enforce_publish_gate(conn: Any, request: Request, *, editors: Iterable[Optional[str]] = ()) -> None:
     """403 when cis.content.publish_two_person is on and the caller may not publish this version: no content.publish
     (``two_person_required``), or the caller wrote it (``same_person``; ``editors`` = everyone who wrote it). Reads
-    the switch in ``conn`` (fails closed). AA-1393: a custom role without content.publish gets ``approval_required``
-    whatever the switch. AA-1407: the decision is :func:`publish_refusal_of` (one rule for the 403 and the flag)."""
+    the switch in ``conn`` (fails closed). AA-1393 / AA-1429: a staff role without content.publish (built-in or
+    custom) gets ``approval_required`` whatever the switch. AA-1407: the decision is :func:`publish_refusal_of` (one
+    rule for the 403 and the flag)."""
     code = await publish_refusal_of(conn, request, editors=editors)
     if code is not None:
         raise HTTPException(status_code=403, detail={"code": code, "message": gate.MESSAGES[code]},

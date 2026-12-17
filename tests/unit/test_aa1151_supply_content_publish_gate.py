@@ -73,15 +73,24 @@ def _post(c: TestClient, role: str, user: str):
 
 def test_switch_off_publishes_without_reading_the_author(monkeypatch):
     c, conn = _client(monkeypatch, switch=False)
-    r = _post(c, "content", AUTHOR)
+    r = _post(c, "content_lead", AUTHOR)
     assert r.status_code == 200, r.text
     assert conn.reads == 0
+
+
+@pytest.mark.parametrize("switch", [False, True])
+def test_the_builtin_content_role_sends_for_approval(monkeypatch, switch):
+    """AA-1429: review.act without content.publish never publishes supply content, switch on or off."""
+    c, _conn = _client(monkeypatch, switch=switch)
+    r = _post(c, "content", OTHER)
+    assert r.status_code == 403, r.text
+    assert r.headers.get("x-error-code") == "approval_required"
 
 
 @pytest.mark.parametrize(
     "role, user, status, code",
     [
-        ("content", OTHER, 403, "two_person_required"),
+        ("content", OTHER, 403, "approval_required"),     # AA-1429
         ("content_lead", AUTHOR, 403, "same_person"),
         ("content_lead", OTHER, 200, None),
         ("admin", OTHER, 200, None),

@@ -252,6 +252,9 @@ def _request(conn):
     pool.acquire.return_value = acq
     req = MagicMock()
     req.app.state.pool = pool
+    # AA-1429: a role that publishes. A bare MagicMock header is an unknown staff role without content.publish,
+    # which now sends for approval (403 approval_required) before the behaviour under test.
+    req.headers = {"x-admin-role": "content_lead"}
     return req
 
 

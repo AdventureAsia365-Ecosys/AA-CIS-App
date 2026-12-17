@@ -30,7 +30,7 @@ OLDEST = datetime(2026, 11, 2, 8, 30, tzinfo=timezone.utc)
 CONTENT_KEYS = ["supply_drafts", "supply_no_description", "aa_content_drafts"]
 # AA-1368: review_assigned_to_me (the caller's own Review Queue rows) sits before review_waiting
 # AA-1406: content_to_publish (content.publish) after review_waiting; sent_for_approval only for a viewer who may not
-# publish tour content (none of the built-in roles below while the two-person switch is off)
+# publish tour content (AA-1429: the built-in content role below)
 ALL_KEYS = ["settings_to_approve", "compliance_exceptions_to_approve", "erasure_to_approve", "review_assigned_to_me",
             "review_waiting", "content_to_publish",
             *CONTENT_KEYS, "compliance_holds", "ops_open_problems", "review_held_by_policy", "place_cards_to_review",
@@ -41,7 +41,9 @@ EXPECTED = {
                      "compliance_holds", "review_held_by_policy", "place_cards_to_review", "tours_without_cover",
                      "s1_decided_for_you"],
     "content": ["review_assigned_to_me", "review_waiting", *CONTENT_KEYS, "review_held_by_policy",
-                "tours_without_cover", "s1_decided_for_you"],   # AA-1393: content holds photos.write
+                # AA-1429: the built-in content role sends for approval (her own sent row; the approvers'
+                # s1_decided_for_you is hidden from her, as from the writer)
+                "sent_for_approval", "tours_without_cover"],   # AA-1393: content holds photos.write
     "tenant_qa": ["compliance_holds", "place_cards_to_review"],
 }
 REFUSED = ["viewer", "ai_ops", "finance", "support", "customer_success"]
@@ -75,12 +77,6 @@ def client(monkeypatch):
         return owner["value"]
 
     monkeypatch.setattr(admin_my_work, "_is_business_owner", is_owner)
-    switch = {"value": False}
-
-    async def switch_on(_conn):
-        return switch["value"]
-
-    monkeypatch.setattr(admin_my_work, "_switch_on", switch_on)
     app = FastAPI()
     app.include_router(admin_my_work.router)
     app.state.pool = _Pool()
@@ -88,7 +84,6 @@ def client(monkeypatch):
     c.calls = calls
     c.seen = seen
     c.owner = owner
-    c.switch = switch
     return c
 
 

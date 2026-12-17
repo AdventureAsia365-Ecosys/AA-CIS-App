@@ -42,11 +42,13 @@ role, tech lead decision Q1); every other role (the three fields and the Pricing
 `master.admin`, `quality.write`, `wave.run`, `atoms.write`, `a4.unpublish`, `tenant.read` and `tenant_content.read`,
 plus `places.read` and `place_cards.review`), Booking custom role `custom_b2b_desk` "B2B desk" (Sales without
 `bill.read`: no supplier bills, payouts or bank details), CRM roles cleared; `content_ops` is relabelled "Content
-only". A custom role without `content.publish` never publishes tour content, whatever the two-person switch: every
+only". A custom role without `content.publish` (since AA-1429, S314: any staff role without it, the built-in `content`
+role included) never publishes tour content, whatever the two-person switch: every
 publish route answers 403 `approval_required` (`api/services/content_publish_gate.py`), the supply content unpublish
 too, and an S1 run it starts (run-tour, run-tour-async, s1-batch/submit) is held: the server sets
 `hold_for_approval` from the caller's role, and an approved version goes to the Review Queue instead of the S1 auto
-publish (`admin_pipeline/_engine._route_approved`). AA-1410 (CIS 538): a custom role's S1 runs have a daily AI limit
+publish (`admin_pipeline/_engine._route_approved`). AA-1410 (CIS 538): a custom role's S1 runs (AA-1429: and those
+of any role without `content.publish`) have a daily AI limit
 per person (tours and USD, settings `cis.content.s1.custom_role_max_tours` / `custom_role_daily_usd`; see
 [cost and jobs](cost-and-jobs.md)), and the auto-publish switch `cis.content.s1.custom_role_auto_publish` ships as
 `shadow`: the run is held exactly as above and one `s1.custom_role_auto_decision` audit row (actor

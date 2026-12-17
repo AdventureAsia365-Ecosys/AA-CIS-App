@@ -110,13 +110,9 @@ async def _peer_principal(request: Request, limits: wc.Limits) -> tuple[str, obj
 
 
 async def _publishes(pool, perms, role) -> frozenset:
-    """AA-1406: what the person may publish (the two-person switch read only when it decides)."""
+    """AA-1406: what the person may publish (AA-1429: from the capabilities alone, no switch read)."""
     from api.routers import admin_my_work as mw
-    perms = frozenset(perms)
-    if not mw.switch_matters(perms, role):
-        return mw.publish_kinds(perms, role, switch=False)
-    async with pool.acquire() as conn:
-        return await mw.publishes_of(conn, perms, role)
+    return mw.publish_kinds(frozenset(perms))
 
 
 async def _person_queues(pool, principal, token: str, client: str) -> tuple[str, str, list[dict]]:

@@ -71,7 +71,7 @@ def as_caller(monkeypatch):
 @pytest.mark.parametrize("principal,held", [
     (WRITER, True),                                   # the Content writer role: held
     (CUSTOM_LEAD, False),                             # a custom role that holds content.publish
-    (principal_from_role("content"), False),          # the built-in content role (its rule is unchanged)
+    (principal_from_role("content"), True),           # AA-1429: the built-in content role is held too
     (principal_from_role("admin"), False),
     (None, False),                                    # the machine (scheduled waves, the batch consumers)
 ])
@@ -246,12 +246,11 @@ def test_a_held_review_row_enters_pending_even_for_a_live_tour():
 
 # ── 3. Supply content: taking content off Booking ─────────────────────────────────────────────────────────────────
 
-def _unpublish(monkeypatch, *, custom: bool, perms):
+def _unpublish(monkeypatch, *, perms):
     from tests.unit.test_aa1151_supply_content_publish_gate import AUTHOR, ENTITY, SECRET, _client
     from services.supply_content import review
 
     c, _conn = _client(monkeypatch, switch=False)
-    monkeypatch.setattr(_publish, "request_is_custom", lambda _r: custom)
     monkeypatch.setattr(_publish, "request_perms", lambda _r: frozenset(perms))
 
     async def unpublish(_conn, entity_id, *, actor):
@@ -263,11 +262,12 @@ def _unpublish(monkeypatch, *, custom: bool, perms):
 
 
 def test_the_content_writer_never_takes_supply_content_off_booking(monkeypatch):
-    r = _unpublish(monkeypatch, custom=True, perms={"content.read", "content.write", "review.act"})
+    r = _unpublish(monkeypatch, perms={"content.read", "content.write", "review.act"})
     assert r.status_code == 403, r.text
     assert r.headers.get("x-error-code") == gate.APPROVAL_REQUIRED
 
 
-def test_the_builtin_content_role_still_unpublishes(monkeypatch):
-    r = _unpublish(monkeypatch, custom=False, perms={"content.read", "content.write", "review.act"})
+def test_a_role_with_content_publish_still_unpublishes(monkeypatch):
+    # AA-1429: the built-in content role (review.act without content.publish) is refused like the writer above
+    r = _unpublish(monkeypatch, perms={"content.read", "content.write", "review.act", "content.publish"})
     assert r.status_code == 200, r.text

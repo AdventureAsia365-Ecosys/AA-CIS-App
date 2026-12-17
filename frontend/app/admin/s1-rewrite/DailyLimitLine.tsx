@@ -1,8 +1,9 @@
 "use client";
 // app/admin/s1-rewrite/DailyLimitLine.tsx — AA-1410 follow-up (S312): before a run starts, a role the daily AI limit
-// covers (a custom staff role) reads what is left today: GET /api/admin/s1/daily-limit?tours=<n> (the same decision
-// the S1 routes apply; the caller's own usage). Nothing for a role the limit does not cover (`applies` false) or when
-// the read fails (the routes still refuse over the limit). Display only.
+// covers (a custom staff role; AA-1429: any role without content.publish) reads what is left today:
+// GET /api/admin/s1/daily-limit?tours=<n> (the same decision the S1 routes apply; the caller's own usage). Nothing
+// for a role the limit does not cover (`applies` false) or when the read fails (the routes still refuse over the
+// limit). Display only.
 
 import { useQuery } from "@tanstack/react-query";
 import { K, SPACE, TYPE, apiGet, useFormat, useT } from "../../_kit";

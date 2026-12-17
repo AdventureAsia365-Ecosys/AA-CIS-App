@@ -367,6 +367,9 @@ def _approve(conn, body=None):
     from api.routers import v1_pipeline
     req = MagicMock()
     req.app.state.pool = _pool(conn)
+    # AA-1429: a role that publishes. A bare MagicMock header is an unknown staff role without content.publish,
+    # which now sends for approval (403 approval_required) before the behaviour under test.
+    req.headers = {"x-admin-role": "content_lead"}
     with patch("services.export.handler.process_export", new=AsyncMock()) as export:
         try:
             return asyncio.run(v1_pipeline.approve_review(REVIEW_ID, req, None, body)), export
