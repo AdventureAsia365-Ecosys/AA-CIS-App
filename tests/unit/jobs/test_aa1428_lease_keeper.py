@@ -53,8 +53,8 @@ class Row:
 @pytest.fixture
 def row(monkeypatch):
     r = Row()
-    monkeypatch.setattr(queue, "heartbeat", r.heartbeat)
-    monkeypatch.setattr(queue, "take_back", AsyncMock(return_value=False))
+    monkeypatch.setattr(lease_mod, "heartbeat", r.heartbeat)
+    monkeypatch.setattr(lease_mod, "take_back", AsyncMock(return_value=False))
     monkeypatch.setattr(lease_mod, "RETRY_SECONDS", 0.02)
     return r
 
@@ -72,6 +72,11 @@ def _pool():
 
 def _keeper(row, *, lease_seconds=1, heartbeat_seconds=0.05):
     return LeaseKeeper("w", row.connect, lease_seconds=lease_seconds, heartbeat_seconds=heartbeat_seconds)
+
+
+def _kind(*, cap=1, overdue_s=60):
+    """A kind whose running job counts as overdue after `overdue_s` (the setting's factor is 2)."""
+    return registry.JobKind("busy_job", AsyncMock(), concurrency=cap, expected_seconds=overdue_s / 2)
 
 
 def _gaps(beats):
@@ -100,6 +105,7 @@ async def test_the_lease_is_renewed_while_a_handler_blocks_the_worker_loop(row, 
             patch.object(w, "_flush_ops_events", AsyncMock()), capture_logs() as logs:
         await w._execute_job(_job())
         await w.shutdown()
+        w.leases.stop()
     complete.assert_awaited_once()
     during = [b for b in row.beats if blocked["from"] <= b <= blocked["to"]]
     assert len(during) >= 3 and max(_gaps([blocked["from"], *during, blocked["to"]])) < 1.0
@@ -135,7 +141,7 @@ async def test_a_job_is_not_renewed_after_its_wrapper_ended(row, monkeypatch):
 @pytest.mark.asyncio
 async def test_a_loop_that_never_answers_again_loses_its_jobs(row):
     keeper = _keeper(row)
-    held = keeper.hold(_job(), cap=1, max_silent_seconds=0.3)
+    held = keeper.hold(_job(), _kind(cap=1, overdue_s=0.3))
     started = time.monotonic()
     time.sleep(0.8)                     # the worker's loop hangs: nothing answers the keeper
     assert row.beats and max(row.beats) - started < 0.5
@@ -150,9 +156,19 @@ async def test_a_loop_that_never_answers_again_loses_its_jobs(row):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("answer, why", [((False, False), LOST), ((True, True), CANCEL)])
+async def test_the_loop_heartbeat_reports_the_same(row, answer, why):
+    row.answer = answer
+    beat = lease_mod.LoopHeartbeat(_pool(), "w", lease_seconds=1, heartbeat_seconds=0.02)
+    handler = asyncio.create_task(asyncio.sleep(30))
+    assert await asyncio.wait_for(beat.watch(beat.hold(_job(), _kind()), handler), 1) == why
+    handler.cancel()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer, why", [((False, False), LOST), ((True, True), CANCEL)])
 async def test_lost_and_cancel_wake_the_wrapper_at_once(row, answer, why):
     keeper = _keeper(row)
-    held = keeper.hold(_job(), cap=1, max_silent_seconds=60)
+    held = keeper.hold(_job(), _kind(cap=1, overdue_s=60))
     row.answer = answer
     assert await asyncio.wait_for(held.ended, 1) == why
     keeper.stop()
@@ -161,20 +177,20 @@ async def test_lost_and_cancel_wake_the_wrapper_at_once(row, answer, why):
 @pytest.mark.asyncio
 async def test_a_lost_job_is_tried_back_once_with_its_own_claim(row):
     row.answer = (False, False)
-    queue.take_back.return_value = True
+    lease_mod.take_back.return_value = True
     keeper = _keeper(row)
     job = _job()
-    held = keeper.hold(job, cap=2, max_silent_seconds=60)
+    held = keeper.hold(job, _kind(cap=2, overdue_s=60))
     await asyncio.sleep(0.12)
-    args, kw = queue.take_back.await_args
+    args, kw = lease_mod.take_back.await_args
     assert args[1:] == (job, "w", 1)
     assert kw == {"claimed_at": "2026-12-16T15:21:06+00:00", "cap": 2}
     assert not held.ended.done()        # taken back: the handler goes on
-    queue.take_back.return_value = False
+    lease_mod.take_back.return_value = False
     assert await asyncio.wait_for(held.ended, 1) == LOST
-    n = queue.take_back.await_count
+    n = lease_mod.take_back.await_count
     await asyncio.sleep(0.12)
-    assert queue.take_back.await_count == n     # a lost job is not asked about again
+    assert lease_mod.take_back.await_count == n     # a lost job is not asked about again
     keeper.stop()
 
 
@@ -208,7 +224,7 @@ async def test_an_admin_cancel_stops_the_handler_and_marks_the_row(row, monkeypa
 async def test_a_database_error_reconnects_soon(row):
     row.fail_next = 1
     keeper = _keeper(row)
-    held = keeper.hold(_job(), cap=1, max_silent_seconds=60)
+    held = keeper.hold(_job(), _kind(cap=1, overdue_s=60))
     await asyncio.sleep(0.2)
     assert row.connects == 2 and row.terminated == 1 and row.beats
     assert not held.ended.done()        # an unreachable database is not a lost lease
@@ -218,7 +234,7 @@ async def test_a_database_error_reconnects_soon(row):
 @pytest.mark.asyncio
 async def test_stop_ends_the_thread_and_a_dead_thread_is_started_again(row):
     keeper = _keeper(row)
-    keeper.hold(_job(), cap=1, max_silent_seconds=60)
+    keeper.hold(_job(), _kind(cap=1, overdue_s=60))
     first = keeper._thread
     assert first.is_alive() and first.daemon
     keeper.ensure_running()
@@ -237,7 +253,7 @@ async def test_stop_ends_the_thread_and_a_dead_thread_is_started_again(row):
 
 def test_a_worker_without_a_lease_connection_keeps_its_old_heartbeat():
     """The in-API dev worker (api/main.py): no thread, each job renews from the loop over the pool."""
-    assert Worker(MagicMock(), worker_id="w").leases is None
+    assert isinstance(Worker(MagicMock(), worker_id="w").leases, lease_mod.LoopHeartbeat)
 
 
 def test_the_service_worker_uses_the_keeper():

@@ -185,7 +185,7 @@
     renewing a job when the job's wrapper ends, and while the worker's loop has been silent for longer than the job's
     overdue age (`expected_seconds` x `cis.ops.jobs_overdue_factor`); it dies with the process, so a dead worker is
     still found after one lease. A worker never reaps or re-claims a job it is running. A row another worker's reaper
-    re-queued and nobody claimed is taken back for the same attempt (`queue.take_back`, under the claim lock, never
+    re-queued and nobody claimed is taken back for the same attempt (`lease.take_back`, under the claim lock, never
     above the kind's cap; `progress.lease_taken_back_at`). Logs: `job_worker_loop_blocked` (the loop was silent for
     longer than the lease: the case that used to lose jobs), `job_lease_taken_back`, `job_lease_lost`,
     `job_lease_beat_failed`. The in-API dev worker has no keeper: each job renews from the loop.

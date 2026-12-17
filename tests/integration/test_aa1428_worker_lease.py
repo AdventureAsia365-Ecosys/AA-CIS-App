@@ -5,6 +5,7 @@ CPU-bound handlers starved the heartbeat on the shared event loop past the lease
 """
 import asyncio
 import os
+import signal
 import sys
 import time
 
@@ -15,8 +16,8 @@ import pytest_asyncio
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
-from shared.jobs import queue, registry  # noqa: E402
-from shared.jobs.worker import Worker  # noqa: E402
+from shared.jobs import lease, queue, registry  # noqa: E402
+from shared.jobs.worker import Worker, serve  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 WORKER_IDS = ("aa1428-a", "aa1428-b")
@@ -129,7 +130,7 @@ async def test_a_blocked_loop_keeps_its_lease_only_with_the_keeper(pool, kinds, 
         assert row["status"] == "succeeded" and row["attempt"] == 1 and kinds["runs"] == 1
     else:
         assert row["status"] == "queued"        # 2.5 s of work thrown away
-    await worker.shutdown()
+    worker.leases.stop()
 
 
 @pytest.mark.asyncio
@@ -155,7 +156,7 @@ async def test_a_dead_worker_is_found_after_one_lease(pool, kinds):
 async def test_cancel_and_shutdown_still_work_with_the_keeper(pool, kinds):
     first, _ = await registry.enqueue(pool, "slow_job", {})
     worker = _worker(pool, grace_seconds=1.5)
-    runner = asyncio.create_task(worker.run())
+    served = asyncio.create_task(serve(worker, signals=(signal.SIGTERM,)))
     await _until(pool, first, ("running",))
     await queue.request_cancel(pool, first)
     row = await _until(pool, first, ("cancelled",))
@@ -163,11 +164,10 @@ async def test_cancel_and_shutdown_still_work_with_the_keeper(pool, kinds):
 
     second, _ = await registry.enqueue(pool, "slow_job", {})
     await _until(pool, second, ("running",))
-    drain = asyncio.create_task(worker.shutdown())          # the grace window is longer than the lease
+    os.kill(os.getpid(), signal.SIGTERM)                    # the grace window (1.5 s) is longer than the lease
     await asyncio.sleep(1.3)
     assert (await _row(pool, second))["live"]               # renewed while draining
-    await drain
-    await runner
+    await asyncio.wait_for(served, 10)
     row = await _row(pool, second)
     assert row["status"] == "queued" and row["attempt"] == 0 and row["locked_by"] is None
     assert not worker.leases._thread.is_alive()
@@ -187,7 +187,7 @@ async def _lost(pool, kind="k", **kw):
 
 async def _take_back(pool, job, claimed_at, cap=1):
     async with pool.acquire() as conn:
-        return await queue.take_back(conn, job, "aa1428-a", 60, claimed_at=claimed_at, cap=cap)
+        return await lease.take_back(conn, job, "aa1428-a", 60, claimed_at=claimed_at, cap=cap)
 
 
 @pytest.mark.asyncio
@@ -197,7 +197,7 @@ async def test_a_requeued_row_nobody_claimed_is_taken_back(pool):
     row = await _row(pool, job.id)
     assert row["status"] == "running" and row["locked_by"] == "aa1428-a" and row["attempt"] == 1 and row["live"]
     assert row["error"] is None and "lease_taken_back_at" in row["progress"]
-    assert await queue.heartbeat(pool, job.id, "aa1428-a", 60) == (True, False)
+    assert await lease.heartbeat(pool, job.id, "aa1428-a", 60) == (True, False)
     assert await queue.complete(pool, job.id, "aa1428-a", {"ok": 1}, None)
 
 
@@ -266,6 +266,7 @@ async def test_the_running_handler_goes_on_after_a_take_back(pool, kinds):
     row = await _until(pool, job_id, ("running",), timeout=3)
     assert row["attempt"] == 1 and row["locked_by"] == "aa1428-a" and not running.done()
     await worker.shutdown()
+    worker.leases.stop()
     assert (await _row(pool, job_id))["status"] == "queued"
 
 

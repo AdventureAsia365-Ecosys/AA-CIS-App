@@ -129,8 +129,7 @@ async def claim(pool, worker_id: str, caps: dict[str, int], lease_seconds: int, 
                 exclude: Sequence[str] = ()) -> Optional[Job]:
     """Claims the next due job of a kind in `caps` whose running count is below its cap.
 
-    `exclude` (AA-1428): the jobs whose handler still runs on this worker. Another worker's reaper may have re-queued
-    such a row; it is taken back (`take_back`) or left to another worker, never run a second time beside itself.
+    `exclude` (AA-1428): the jobs whose handler still runs on this worker, never run a second time beside itself.
 
     `started_at` keeps the FIRST attempt's start; AA-751 (plan F18) also merges
     `progress.attempt_started_at` = now() on every claim, so the overdue-running metric
@@ -164,47 +163,6 @@ async def claim(pool, worker_id: str, caps: dict[str, int], lease_seconds: int, 
                 worker_id, json.dumps(caps), lease_seconds, list(exclude),
             )
     return _to_job(row) if row else None
-
-
-async def heartbeat(pool, job_id: str, worker_id: str, lease_seconds: int) -> tuple[bool, bool]:
-    """Extends the lease. Returns (still_owned, cancel_requested)."""
-    row = await pool.fetchrow(
-        """
-        UPDATE shared.job SET locked_until = now() + make_interval(secs => $3), updated_at = now()
-        WHERE id = $1::uuid AND status = 'running' AND locked_by = $2
-        RETURNING cancel_requested
-        """,
-        job_id, worker_id, lease_seconds,
-    )
-    return (row is not None, bool(row["cancel_requested"]) if row else False)
-
-
-async def take_back(conn, job: Job, worker_id: str, lease_seconds: int, *, claimed_at: Optional[str],
-                    cap: int) -> bool:
-    """AA-1428 — a late heartbeat found the row no longer ours: make it ours again when the reaper only re-queued it
-    and nobody claimed it since. True = the running handler goes on with its attempt.
-
-    Atomic with every claim (the claim lock). Only the very claim the handler runs: the same `attempt` (a release or a
-    reschedule lowers it) and the same `progress.attempt_started_at` (every claim writes its own), still carrying the
-    reaper's error. Never above the kind's cap: when another job of the kind took the place, the row stays queued.
-    `conn` is one connection, not a pool."""
-    if not claimed_at:
-        return False
-    async with conn.transaction():
-        await conn.execute("SELECT pg_advisory_xact_lock($1)", _CLAIM_LOCK_KEY)
-        row = await conn.fetchrow(
-            """
-            UPDATE shared.job j SET status = 'running', locked_by = $2,
-                   locked_until = now() + make_interval(secs => $3), error = NULL, updated_at = now(),
-                   progress = j.progress || jsonb_build_object('lease_taken_back_at', now())
-            WHERE j.id = $1::uuid AND j.status = 'queued' AND j.attempt = $4 AND j.error = $6
-              AND j.progress ->> 'attempt_started_at' = $5
-              AND (SELECT count(*) FROM shared.job r WHERE r.kind = j.kind AND r.status = 'running') < $7
-            RETURNING j.id
-            """,
-            job.id, worker_id, lease_seconds, job.attempt, claimed_at, LEASE_EXPIRED_REQUEUED, cap,
-        )
-    return row is not None
 
 
 async def set_progress(pool, job_id: str, progress: dict, cost_usd: Optional[float] = None) -> None:
@@ -406,15 +364,14 @@ async def released_since(pool, since: datetime) -> dict:
             "by_kind": by_kind}
 
 
-# The reaper's mark on a row it re-queued; take_back() looks for it.
+# The reaper's mark on a row it re-queued (lease.take_back looks for it).
 LEASE_EXPIRED_REQUEUED = "lease expired (worker stopped); re-queued"
 
 
 async def reap(pool, *, worker_id: str = "", running: Sequence[str] = ()) -> dict:
     """Jobs whose lease expired (the worker died): re-queue while attempts remain, else fail.
 
-    `worker_id` / `running` (AA-1428): the worker that reaps and the jobs whose handler it is running right now. It
-    knows they are alive, so it never reaps its own (a late lease is renewed by its next beat)."""
+    AA-1428: never the rows of `running` that `worker_id`, the reaping worker, holds: it runs them, they are alive."""
     mine = (worker_id, list(running))
     requeued = await pool.fetch(
         """

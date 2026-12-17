@@ -33,7 +33,7 @@ the job.
 - **A worker does not reap or re-claim what it runs.** `reap(worker_id=, running=)` and `claim(exclude=)`. This alone
   removes point 2, also when the keeper cannot reach the database for a while. Other workers still reap it.
 - **Take-back is still needed, for one case**: during a deploy two workers are up, and the other one's reaper can
-  re-queue a row after a database stall. `queue.take_back` takes the claim lock and matches the attempt number, the
+  re-queue a row after a database stall. `lease.take_back` takes the claim lock and matches the attempt number, the
   claim's own `attempt_started_at` and the reaper's error text. The attempt number alone is not enough: a release
   lowers it, so a later claim can carry the same number. A row the reaper *failed* (no attempts left) is not taken back:
   its terminal hook already ran.
@@ -43,17 +43,17 @@ the job.
   factor (2 h by default). A run that is only slow is no longer called stuck. A stuck holder still shows: each attempt
   logs `recompute_lock_busy`, the waiting job fails with `recompute_lock_timeout` after the window, and the ops check
   `recompute_lifecycle_lag` fires after 30 minutes as before.
-- **Word index for the demand pass** (`atom_ranking.DemandIndex`). A keyword can only be claimed through a shared word
+- **Word index for the demand pass** (`demand_index.DemandIndex`, cut out of `atom_ranking.py`). A keyword can only be claimed through a shared word
   that is not a kind of place, so only the rows under those words are read. Same candidates in the same order: compared
   with the old scan over four invented catalogues.
 
 ## Changed
 
-- `shared/jobs/lease.py` (new), `worker.py` (`lease_connect`, `_hold_lease`, `_watch`, `shutdown` ends the keeper),
-  `queue.py` (`take_back`, `claim(exclude=)`, `reap(worker_id=, running=)`, `LEASE_EXPIRED_REQUEUED`).
+- `shared/jobs/lease.py` (new: the keeper, `take_back`, `heartbeat` moved from `queue.py`), `worker.py` (`lease_connect`; `serve` ends the keeper),
+  `queue.py` (`claim(exclude=)`, `reap(worker_id=, running=)`, `LEASE_EXPIRED_REQUEUED`).
 - `services/jobs/recompute_job.py` (`EXPECTED_SECONDS` 3600, `lock_max_wait_seconds()`), `services/recompute/stages.py`
   (`ctx.stop_check`), `services/recompute/jev_scope.py` (the estimate uses the index),
-  `services/acp_contract/atom_ranking.py`, `keyword_qualify.py` (`words_of`).
+  `services/acp_contract/demand_index.py` (new), `atom_ranking.py`, `keyword_qualify.py` (`words_of`).
 - Tests: `tests/unit/jobs/test_aa1428_lease_keeper.py`, `tests/unit/test_aa1428_score_stage.py`,
   `tests/integration/test_aa1428_worker_lease.py`. Two recompute test files follow the new wait window, and one fake
   `claim` takes the new argument.

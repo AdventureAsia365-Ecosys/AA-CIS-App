@@ -16,7 +16,7 @@ What it never does:
   and any worker's reaper re-queues the jobs, as before.
 
 A row another worker's reaper re-queued although the handler still runs here is taken back when nobody claimed it yet
-(queue.take_back); otherwise the job is reported `lost` and the worker cancels the handler, as before.
+(take_back); otherwise the job is reported `lost` and the worker cancels the handler, as before.
 """
 from __future__ import annotations
 
@@ -28,14 +28,17 @@ from typing import Awaitable, Callable, Optional
 
 import structlog
 
+from shared import ops_thresholds
+
 from . import queue
+from .registry import JobKind
 
 logger = structlog.get_logger()
 
 LOST = "lost"
 CANCEL = "cancel"
 
-STATEMENT_TIMEOUT_S = 5.0  # technical-constant: one single-row UPDATE; a slower one must not hold up the other leases
+STATEMENT_TIMEOUT_S = 5.0  # technical-constant: one single-row UPDATE; a slow one must not hold up the other leases
 CONNECT_TIMEOUT_S = 10.0   # technical-constant: well inside the 90 s lease, so a failed connect can be tried again
 RETRY_SECONDS = 2.0        # technical-constant: pause after a failed beat (reconnect), instead of a whole heartbeat
 JOIN_TIMEOUT_S = 2.0       # technical-constant: the shutdown does not wait longer for the (daemon) thread
@@ -43,7 +46,7 @@ JOIN_TIMEOUT_S = 2.0       # technical-constant: the shutdown does not wait long
 
 @dataclass(eq=False)
 class Lease:
-    """One running job. `ended` (a future of the worker's loop) resolves to LOST or CANCEL when the handler must stop."""
+    """One running job. `ended` is a future of the worker's loop: LOST or CANCEL when the handler must stop."""
 
     job: queue.Job
     cap: int                       # the kind's concurrency cap, for a take-back
@@ -79,11 +82,13 @@ class LeaseKeeper:
         self._thread: Optional[threading.Thread] = None
 
     # ── called on the worker's loop ───────────────────────────────────────────────────────────
-    def hold(self, job: queue.Job, *, cap: int, max_silent_seconds: float) -> Lease:
-        """Renews the job's lease from now until drop(). Starts the thread at the first job."""
+    def hold(self, job: queue.Job, kind: JobKind) -> Lease:
+        """Renews the job's lease from now until drop(), but not while the worker's loop has been silent for longer
+        than the job's overdue age. Starts the thread at the first job."""
         self._loop = asyncio.get_running_loop()
         self._answered()
-        lease = Lease(job, cap, max_silent_seconds, self._loop.create_future())
+        overdue_s = ops_thresholds.jobs_overdue_factor() * kind.expected_seconds
+        lease = Lease(job, kind.cap(), overdue_s, self._loop.create_future())
         self._leases[job.id] = lease
         self.ensure_running()
         return lease
@@ -92,6 +97,14 @@ class LeaseKeeper:
         """The job's wrapper ended (or is about to release the row): nothing renews it any more."""
         if self._leases.get(lease.job.id) is lease:
             del self._leases[lease.job.id]
+
+    async def watch(self, lease: Lease, handler_task: asyncio.Task) -> Optional[str]:
+        """Waits for the handler: None = it ended, else why it must stop (LOST / CANCEL)."""
+        while not (handler_task.done() or lease.ended.done()):
+            self.ensure_running()
+            await asyncio.wait({handler_task, lease.ended}, timeout=self.heartbeat_seconds,
+                               return_when=asyncio.FIRST_COMPLETED)
+        return None if handler_task.done() else lease.ended.result()
 
     def ensure_running(self) -> None:
         if self._stop.is_set() or (self._thread is not None and self._thread.is_alive()):
@@ -148,10 +161,10 @@ class LeaseKeeper:
     async def _renew(self, lease: Lease) -> bool:
         job = lease.job
         try:
-            owned, cancel = await queue.heartbeat(self._conn, job.id, self.worker_id, self.lease_seconds)
+            owned, cancel = await heartbeat(self._conn, job.id, self.worker_id, self.lease_seconds)
             if not owned and self._leases.get(job.id) is lease:
-                owned = await queue.take_back(self._conn, job, self.worker_id, self.lease_seconds,
-                                              claimed_at=lease.claimed_at, cap=lease.cap)
+                owned = await take_back(self._conn, job, self.worker_id, self.lease_seconds,
+                                        claimed_at=lease.claimed_at, cap=lease.cap)
                 if owned:
                     logger.warning("job_lease_taken_back", job_id=job.id, kind=job.kind, attempt=job.attempt)
         except asyncio.TimeoutError:      # e.g. a locked row: the other leases still get their turn
@@ -190,6 +203,82 @@ class LeaseKeeper:
             await conn.close(timeout=JOIN_TIMEOUT_S)
         except Exception:  # noqa: BLE001 — the process is ending anyway
             conn.terminate()
+
+
+async def heartbeat(pool, job_id: str, worker_id: str, lease_seconds: int) -> tuple[bool, bool]:
+    """Extends the lease. Returns (still_owned, cancel_requested)."""
+    row = await pool.fetchrow(
+        """
+        UPDATE shared.job SET locked_until = now() + make_interval(secs => $3), updated_at = now()
+        WHERE id = $1::uuid AND status = 'running' AND locked_by = $2
+        RETURNING cancel_requested
+        """,
+        job_id, worker_id, lease_seconds,
+    )
+    return (row is not None, bool(row["cancel_requested"]) if row else False)
+
+
+async def take_back(conn, job: queue.Job, worker_id: str, lease_seconds: int, *, claimed_at: Optional[str],
+                    cap: int) -> bool:
+    """AA-1428 — a late heartbeat found the row no longer ours: make it ours again when the reaper only re-queued it
+    and nobody claimed it since. True = the running handler goes on with its attempt.
+
+    Atomic with every claim (the claim lock). Only the very claim the handler runs: the same `attempt` (a release or a
+    reschedule lowers it) and the same `progress.attempt_started_at` (every claim writes its own), still carrying the
+    reaper's error. Never above the kind's cap: when another job of the kind took the place, the row stays queued.
+    `conn` is one connection, not a pool."""
+    if not claimed_at:
+        return False
+    async with conn.transaction():
+        await conn.execute("SELECT pg_advisory_xact_lock($1)", queue._CLAIM_LOCK_KEY)
+        row = await conn.fetchrow(
+            """
+            UPDATE shared.job j SET status = 'running', locked_by = $2,
+                   locked_until = now() + make_interval(secs => $3), error = NULL, updated_at = now(),
+                   progress = j.progress || jsonb_build_object('lease_taken_back_at', now())
+            WHERE j.id = $1::uuid AND j.status = 'queued' AND j.attempt = $4 AND j.error = $6
+              AND j.progress ->> 'attempt_started_at' = $5
+              AND (SELECT count(*) FROM shared.job r WHERE r.kind = j.kind AND r.status = 'running') < $7
+            RETURNING j.id
+            """,
+            job.id, worker_id, lease_seconds, job.attempt, claimed_at, queue.LEASE_EXPIRED_REQUEUED, cap,
+        )
+    return row is not None
+
+
+class LoopHeartbeat:
+    """The same interface without a thread (the in-API dev worker): each job renews its lease from the worker's loop,
+    over the pool."""
+
+    def __init__(self, pool, worker_id: str, *, lease_seconds: int, heartbeat_seconds: float):
+        self._args = (worker_id, lease_seconds)
+        self._pool = pool
+        self._heartbeat_seconds = heartbeat_seconds
+
+    def hold(self, job: queue.Job, kind: JobKind) -> queue.Job:
+        return job
+
+    async def watch(self, job: queue.Job, handler_task: asyncio.Task) -> Optional[str]:
+        while True:
+            done, _ = await asyncio.wait({handler_task}, timeout=self._heartbeat_seconds)
+            if done:
+                return None
+            owned, cancel = await heartbeat(self._pool, job.id, *self._args)
+            if not owned:
+                return LOST
+            if cancel:
+                return CANCEL
+
+    def drop(self, job: queue.Job) -> None:
+        pass
+
+    def stop(self) -> None:
+        pass
+
+
+def for_worker(pool, worker_id: str, connect=None, **seconds) -> LeaseKeeper | LoopHeartbeat:
+    """The keeper thread when the worker gives it a connection (`connect`), else the loop heartbeat."""
+    return LeaseKeeper(worker_id, connect, **seconds) if connect else LoopHeartbeat(pool, worker_id, **seconds)
 
 
 async def connect():

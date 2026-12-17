@@ -11,6 +11,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from services.acp_contract import atom_ranking as ar
+from services.acp_contract import demand_index
 from services.acp_contract.keyword_qualify import bare_words_to_skip
 from services.acp_contract.ranking_reference import PLACE_KINDS, claimable_words, keyword_words
 from services.recompute import RecomputeScope, run_stages
@@ -40,11 +41,12 @@ def _catalogue(seed=1428):
     """Invented places and keywords, dense enough that most Segments claim several keywords: plain names, names made
     only of kind words, namesake names ("Ganesh Temple", "Hotel Himalaya") with and without a qualified keyword."""
     r = random.Random(seed)
-    names = ["Zarvoka", "Velmira", "Tulesh", "Quonida", "Brisk", "Ormandel", "Pelluno", "Korrabay", "Ishtova", "Drennik"]
+    names = ["Zarvoka", "Velmira", "Tulesh", "Quonida", "Brisk", "Ormandel", "Pelluno", "Korrabay", "Ishtova"]
     kinds = ["temple", "market", "lake", "village", "old", "palace", "mount", "city"]
     namesakes = ["Ganesh Temple", "Holy Trinity Chapel", "Hotel Himalaya", "Royal Inn", "City Palace", "Sri Rama Temple"]
     places = [f"{r.choice(names)} {r.choice(names + kinds)}".title() for _ in range(120)]
-    places += namesakes + [f"{n} {r.choice(names)}" for n in namesakes] + ["Old Market", "the Village", "", "Đèo Velmira"]
+    places += namesakes + [f"{n} {r.choice(names)}" for n in namesakes]
+    places += ["Old Market", "the Village", "", "Đèo Velmira"]
     actions = ["walk the Nakasendo", "visit", "", "taste Quonida tea", "climb Mount Brisk"]
     segments = [(p, r.choice(actions)) for p in places]
     tails = ["", "tour", "hiking", "near me", "opening hours", "temple", "2-day trek", "market"]
@@ -52,7 +54,7 @@ def _catalogue(seed=1428):
     keywords += [n.lower() for n in namesakes] + [f"{n.lower()} zarvoka" for n in namesakes[::2]]
     keywords += ["", "the of", "nakasendo walk", "ganesh temple photos"]
     rows = [(k, m, r.choice([0, 10, 10, 70, 900, 90500])) for k in keywords for m in MARKETS if r.random() < 0.8]
-    rows += rows[:20] + [(k, m, v + 1) for k, m, v in rows[20:40]]       # repeated rows, and one keyword at two volumes
+    rows += rows[:20] + [(k, m, v + 1) for k, m, v in rows[20:40]]       # repeated rows, and keywords at two volumes
     r.shuffle(rows)
     return segments, rows
 
@@ -73,7 +75,7 @@ def test_the_index_gives_the_same_candidates_as_the_full_scan(seed):
 
 def test_the_index_reads_each_keyword_once():
     segments, rows = _catalogue()
-    with patch.object(ar, "keyword_words", side_effect=keyword_words) as read:
+    with patch.object(demand_index, "keyword_words", side_effect=keyword_words) as read:
         index = ar.DemandIndex(rows)
         n = read.call_count
         for place, action in segments:
@@ -84,8 +86,8 @@ def test_the_index_reads_each_keyword_once():
 # ── stop inside the stage ───────────────────────────────────────────────────────────────────────
 
 def _score_pool(n_segments, writes):
-    segments = [{"segment_id": f"s{i}", "canonical_place": f"Zarvoka{i}", "canonical_action": "visit", "tour_ids": ["t1"],
-                 "said": 10, "activity_types": []} for i in range(n_segments)]
+    segments = [{"segment_id": f"s{i}", "canonical_place": f"Zarvoka{i}", "canonical_action": "visit",
+                 "tour_ids": ["t1"], "said": 10, "activity_types": []} for i in range(n_segments)]
     conn = MagicMock()
 
     async def fetch(sql, *a):
@@ -119,7 +121,8 @@ async def _score(should_stop, *, n=50, markets=("US", "UK", "AU"), jev=True, wri
             patch("services.seo_intelligence.seed_builder.DFS_LOCATION_MAP", dict.fromkeys(markets, 1)):
         scope = RecomputeScope(segment_ids=set(), jev_changed_only=not jev)
         try:
-            return await run_stages(["landing", "score"], scope, pool=_score_pool(n, writes), should_stop=should_stop), decide
+            out = await run_stages(["landing", "score"], scope, pool=_score_pool(n, writes), should_stop=should_stop)
+            return out, decide
         except RecomputeStopped as e:
             return e, decide
 
