@@ -7,7 +7,8 @@ What is cut
 The whole sentence around the checked words (``sentence_text.whole``): the checker stops at "St. Mary", and cutting its
 piece would leave "The church of St.". A paragraph of one sentence goes with the blank line it leaves. No list knows
 every title, so what is left in front of a cut and ends in a short word with a stop is shown as a possible half sentence
-(``half``), unless the page or the source has that word without the stop ("Hue").
+(``half``), unless the page or the source has that word without the stop ("Hue"). So is a sentence that keeps one mark
+of a pair of quotes or brackets.
 
 What is never cut (``problem``)
 -------------------------------
@@ -109,9 +110,16 @@ _SENSITIVE_RE = {code: re.compile(p, re.IGNORECASE) for code, p in SENSITIVE.ite
 _CONDITION_RE = re.compile(r"\b(?:not?|never|none|nor|cannot|without|unless|except|only|must|required?|minimum|maximum|"
                            r"at\s+(?:least|most))\b|n['’]t\b", re.IGNORECASE)
 
-_NUMBER_WORDS = {w: str(n) for n, w in enumerate(
-    "two three four five six seven eight nine ten eleven twelve".split(), start=2)}
-_NUMBER_WORD_RE = re.compile(r"\b(" + "|".join(_NUMBER_WORDS) + r")\b", re.IGNORECASE)
+# Numbers in words: "fifteen", "twenty-five", "a hundred and twenty", "two thousand". "One" alone is no number here.
+_ONES_WORDS = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen " \
+               "seventeen eighteen nineteen".split()
+_TENS_WORDS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+_WORD_VALUE = {"a": 1, "an": 1, **{w: n for n, w in enumerate(_ONES_WORDS, start=1)},
+               **{w: 10 * n for n, w in enumerate(_TENS_WORDS, start=2)}}
+_SMALL = rf"(?:(?:{'|'.join(_TENS_WORDS)})(?:[-\s](?:{'|'.join(_ONES_WORDS[:9])}))?|{'|'.join(_ONES_WORDS[1:])})"
+_HUNDREDS = rf"(?:an?|one|{_SMALL})\s+hundred(?:\s+(?:and\s+)?(?:one|{_SMALL}))?"
+_THOUSANDS = rf"(?:an?|one|{_HUNDREDS}|{_SMALL})\s+thousand(?:\s+(?:and\s+)?(?:{_HUNDREDS}|one|{_SMALL}))?"
+_NUMBER_WORD_RE = re.compile(rf"\b(?:{_THOUSANDS}|{_HUNDREDS}|{_SMALL})\b", re.IGNORECASE)
 _FIGURE_RE = re.compile(r"(?<![\w.,:/])(\d{1,2}:\d{2}|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![:/]\d)")
 _COUNTED_RE = re.compile(r"\s*[-–]?\s*([A-Za-zÀ-ỹ°%]+)")
 COUNTED_WORDS = 3       # technical-constant: "14 old stone bridges", how far behind a number its noun is looked for
@@ -120,6 +128,8 @@ _UNITS = {"kilometre": "km", "kilometer": "km", "metre": "m", "meter": "m", "hr"
           "mile": "mile", "mi": "mile", "foot": "ft", "feet": "ft"}
 _NOT_A_NOUN = frozenset("and or to of in on at the a an by from with for is are was were it as".split())
 _HALF_RE = re.compile(r"(?:^|\s)([A-Z][a-z]{1,4})\.$")       # "The house of Gen.", also "We walk in Hue."
+_LEAD_RE = re.compile(r"[ \t\-•*]*(?:\(?\d{1,2}[.)][ \t]*)?")      # a bullet or a list number: no text of its own
+_PAIRS = {"“": "”", "‘": "’", "(": ")", "[": "]"}
 _BLANK_LINE_END_RE = re.compile(r"(?:^|\n)[ \t\r]*\n[ \t\r]*$")
 
 
@@ -188,11 +198,11 @@ def slots_of(fields: Mapping[str, Any]) -> list[Slot]:
 
 
 def cut(text: str, start: int, end: int) -> tuple[str, int]:
-    """(``text`` without ``start``..``end``, where the cut was). A line with nothing else goes whole, with the
-    blank line it would leave; inside a line one space stays between the neighbours."""
+    """(``text`` without ``start``..``end``, where the cut was). A line with nothing else goes whole, with its
+    bullet or number and the blank line it would leave; inside a line one space stays between the neighbours."""
     head, tail = text[:start], text[end:]
     line = head[head.rfind("\n") + 1:]
-    if not line.strip(" \t-•*") and not tail.split("\n", 1)[0].strip():
+    if _LEAD_RE.fullmatch(line) and not tail.split("\n", 1)[0].strip():
         head, tail = head[:len(head) - len(line)], tail.partition("\n")[2]
         if not head or _BLANK_LINE_END_RE.search(head):
             tail = tail.lstrip("\r\n")
@@ -304,7 +314,8 @@ class Page:
         return out
 
     def _halves(self, slot: Slot) -> list[str]:
-        """What stays beside each cut when the words on its edge end like an abbreviation no list knows ("Hon.")."""
+        """What may be half of something after the cuts: what stays beside one when the words on its edge end like an
+        abbreviation no list knows ("Hon."), and what keeps one mark of a pair of quotes or brackets."""
         hits, spans = self.accepted[slot.key], sentence_text.sentences(slot.text)
         stay = [s for s in spans if not _touches([(h.start, h.end) for h in hits], *s)]
         out = []
@@ -315,12 +326,38 @@ class Page:
                 out.append(slot.text[slice(*before)])
             if after and self._cut_short(h.text):
                 out.append(slot.text[slice(*after)])
-        return out
+        marks = _single_marks(slot.text, [(h.start, h.end) for h in hits])
+        out += [slot.text[s:e] for s, e in stay if any(s <= m < e for m in marks)]
+        return list(dict.fromkeys(out))
 
     def _cut_short(self, sentence: str) -> bool:
         last = _HALF_RE.search(sentence)
         text = "\n".join([*(s.text for s in self.slots), self.words]) if last else ""
         return bool(last) and not re.search(rf"\b{last.group(1)}\b(?!\.)", text)
+
+
+def _pairs(text: str) -> list[tuple[int, int]]:
+    """(open, close) of each pair of quotes and brackets. A straight quote opens after a space; a ’ inside or at the
+    end of a word is an apostrophe while no ‘ is open."""
+    out: list[tuple[int, int]] = []
+    waiting: list[tuple[str, int]] = []
+    for i, ch in enumerate(text):
+        before, after = text[i - 1:i], text[i + 1:i + 2]
+        if ch in _PAIRS or (ch == '"' and (not before or before.isspace() or before in _PAIRS)):
+            waiting.append((_PAIRS.get(ch, ch), i))
+        elif ch in "”’)]\"" and not (ch == "’" and after.isalnum()):
+            at = next((k for k in range(len(waiting) - 1, -1, -1) if waiting[k][0] == ch), None)
+            if at is not None:
+                out.append((waiting[at][1], i))
+                del waiting[at:]
+    return out
+
+
+def _single_marks(text: str, spans: list[tuple[int, int]]) -> list[int]:
+    """Where a quote or bracket stays alone, because a cut takes the other one of its pair."""
+    def gone(at: int) -> bool:
+        return any(s <= at < e for s, e in spans)
+    return [b if gone(a) else a for a, b in _pairs(text) if gone(a) != gone(b)]
 
 
 def _leaning(after: str, places: list[int]) -> list[dict]:
@@ -355,11 +392,24 @@ def _counted(text: str, at: int) -> list[tuple[str, int]]:
     return out
 
 
+def _in_digits(m: re.Match) -> str:
+    """A number in words as digits: "two thousand five hundred" is 2500."""
+    total = part = 0
+    for w in re.findall(r"[a-z]+", m.group(0).lower()):
+        if w == "hundred":
+            part *= 100
+        elif w == "thousand":
+            total, part = part * 1000, 0
+        else:
+            part += _WORD_VALUE.get(w, 0)           # "and" counts nothing
+    return str(total + part)
+
+
 def figures(text: str) -> dict[tuple[str, Optional[str]], str]:
     """{(number, a noun or unit behind it): the words} of a text: "14 stone bridges" counts stone and bridges. A year, a
-    time and a number with nothing behind it have no noun. Number words up to twelve count."""
+    time and a number with nothing behind it have no noun. A number in words counts (``_NUMBER_WORD_RE``)."""
     out: dict[tuple[str, Optional[str]], str] = {}
-    plain = _NUMBER_WORD_RE.sub(lambda m: _NUMBER_WORDS[m.group(1).lower()], grounding._GLUED_RE.sub(" ", text or ""))
+    plain = _NUMBER_WORD_RE.sub(_in_digits, grounding._GLUED_RE.sub(" ", text or ""))
     for m in _FIGURE_RE.finditer(plain):
         number, nouns = m.group(1).replace(",", ""), _counted(plain, m.end())
         if not nouns or (_ALONE_RE.match(number) and nouns[0][0] not in _UNITS.values()):
@@ -377,12 +427,29 @@ class Facts:
     known: tuple[str, ...]
 
 
-def facts_of(sentence: str, source: Mapping[str, Any], page_names: Iterable[str] = ()) -> Facts:
-    """``page_names``: the names inside the other sentences; the first word of ``sentence`` has a capital anyway, so it
-    is a name only when it is one there. The tour's own name and country tie nothing together."""
+def _opener(sentence: str) -> Optional[str]:
+    """The first word of a sentence when it has a capital."""
+    m = re.match(r"\W*([A-Z][\w'’-]*)", sentence)
+    return m.group(1) if m else None
+
+
+def _opening_name(sentence: str, rest: list[str], source: str) -> Optional[str]:
+    """The first word of ``sentence`` when it is a name. It has a capital anyway, so it is one when it is a name inside
+    another sentence, or opens another one and neither the page nor the source has it as a common word."""
+    word = _opener(sentence)
+    if not word or any(word in repair_contract.new_names("", s) for s in rest):
+        return word
+    if word not in map(_opener, rest) or not repair_contract.new_names("", f"a {word}", source):
+        return None
+    return None if re.search(rf"\b{re.escape(word.lower())}\b", "\n".join([sentence, *rest])) else word
+
+
+def facts_of(sentence: str, source: Mapping[str, Any], rest: Iterable[str] = ()) -> Facts:
+    """``rest``: the other sentences, which tell whether the first word of ``sentence`` is a name. The tour's own name
+    and country tie nothing together."""
     text = grounding.source_text(dict(source or {}))
-    opener = re.match(r"\W*([A-Z][\w'’-]*)", sentence)
-    first = [opener.group(1)] if opener and opener.group(1) in set(page_names) else []
+    opener = _opening_name(sentence, list(rest), text)
+    first = [opener] if opener else []
     names = list(dict.fromkeys([*first, *repair_contract.new_names("", sentence)]))
     own = f"{(source or {}).get('name') or ''} {(source or {}).get('country') or ''}"
     new = [n for n in names if repair_contract.new_names("", f"a {n}", text)]
@@ -406,8 +473,8 @@ def others(page: Page, target: Hit, source: Mapping[str, Any]) -> tuple[list[Hit
     rest = [(slot, start, end) for slot in page.slots
             for start, end in ([(0, len(slot.text))] if slot.is_title else sentence_text.sentences(slot.text))
             if not (slot.key == target.slot.key and start < target.end and target.start < end)]
-    names = [n for slot, s, e in rest if not slot.is_title for n in repair_contract.new_names("", slot.text[s:e])]
-    facts, same, out = facts_of(target.text, source, names), sentence_text.same_key(target.text), []
+    texts = [slot.text[s:e] for slot, s, e in rest if not slot.is_title]
+    facts, same, out = facts_of(target.text, source, texts), sentence_text.same_key(target.text), []
     known: dict[str, None] = {}
     for slot, start, end in rest:
         text = slot.text[start:end]

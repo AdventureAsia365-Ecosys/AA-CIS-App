@@ -415,7 +415,7 @@
     editor and writes nothing; it returns before / after, the next sentence that leans on the one that goes, exact
     copies (ticked, unless they can be a condition of the trip), the same figure with the same noun / year, the same name
     when the source lacks it (never ticked; a name the source has is only named, `known`), what may be left as half a
-    sentence (`half`) and why a sentence cannot be cut (fact line, riding, the only sentence, a day's only prose, under 3 highlights, the SEO text).
+    sentence or with half a pair of quotes or brackets (`half`) and why a sentence cannot be cut (fact line, riding, the only sentence, a day's only prose, under 3 highlights, the SEO text).
     It finds words, not meaning, so the page asks the person to read the other fields too. A save is the draft
     save with `base_version_num` = the review's version (409 `draft_other_base` against another version's draft) and
     `expected`, the hash of each field it was edited on (409 `stale_fields` with the other text when someone changed that

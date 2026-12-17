@@ -3,14 +3,15 @@
 // (admin-routes.yml): the before / after preview, copies ticked and the same figure not, what cannot be cut, the second
 // question about text a traveller may need, the next sentence that leans on the one that goes, "Put into the text" with
 // Undo, one draft save with the hash of each field, and the save that meets another person's: different days together,
-// the same day side by side with nothing lost. English and Vietnamese, desktop and phone, axe. The API is answered in the
+// the same day, or a day that cannot be found for certain, side by side with nothing lost. A day's title opens its own
+// editor, the day's own undo takes a removal back, reading other fields keeps the ticks, and the keyboard keeps its place. English and Vietnamese, desktop and phone, axe. The API is answered in the
 // browser from fixtures/review-source.ts; its own behaviour is tested in tests/unit/quality/test_aa1428_sentence_cut.py
 // and tests/integration/test_aa1428_review_cut_pg.py.
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import {
-  BREAKFAST, CHAPEL, CUT_SUMMARY, IT, LODGE, PATH, QUEUE_ROW, REVIEW_ID, RIDE, breakfastPlan, chapelPlan, workspace,
+  BREAKFAST, CHAPEL, CUT_SUMMARY, IT, LODGE, PATH, QUEUE_ROW, REVIEW_ID, RIDE, breakfastPlan, chapelPlan, titleMatch, workspace,
 } from "./fixtures/review-source";
 
 type Body = Record<string, unknown>;
@@ -96,7 +97,7 @@ test("Undo is refused once the person typed in that text", async ({ page }) => {
   await dialog(page).getByRole("button", { name: "Put into the text" }).click();
   await text(page, 1).fill("Meet your guide at the old pier.");
   await banner(page).getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByText("You typed in that text after the change.")).toBeVisible();
+  await expect(page.getByText("That text changed after the sentence was removed.")).toBeVisible();
   await expect(text(page, 1)).toHaveValue("Meet your guide at the old pier.");
 });
 
@@ -145,9 +146,9 @@ test("the next sentence that may be about the one that goes is named and opened;
   await page.getByRole("tab", { name: /Other fields/ }).click();
   await card(page, CHAPEL).getByRole("button", { name: "Remove this sentence" }).click();
   await expect(dialog(page)).toContainText(`The next sentence may be about the one that goes: “${IT}”`);
-  await expect(dialog(page)).toContainText("No identical sentence was found, and none with the same number of the same thing or with a name that the source does not have.");
+  await expect(dialog(page)).toContainText("The search found nothing to list here.");
   await expect(dialog(page)).toContainText("Other sentences also have: Orla. They are not listed, because the source has the same names.");
-  await expect(dialog(page)).toContainText("This may be only half a sentence: “The house of Cmdr.”");
+  await expect(dialog(page)).toContainText("“The house of Cmdr.” Read it in the text after the change.");
   await dialog(page).getByRole("button", { name: "Put into the text" }).click();
   await expect(banner(page)).toContainText("Still to edit by hand:");
   await expect(banner(page).locator("..")).toBeFocused();
@@ -187,6 +188,68 @@ test("two sentences removed before one save: what the first left to edit stays l
   await summary.fill("A chapel was built by fishermen long ago. The lodge has twelve rooms.");
   await expect(banner(page)).not.toContainText("Still to edit by hand:");
   expect(api.saved).toEqual([]);
+});
+
+test("a match in a day's title is named as the title and opens the title", async ({ page }) => {
+  await reviewApi(page, (take) => breakfastPlan(take, {}, [titleMatch()]));
+  await open(page);
+  await removeOn(page, 1);
+  await dialog(page).getByRole("button", { name: "Edit Title of Day 2 by hand" }).click();
+  await dialog(page).getByRole("button", { name: "Put into the text" }).click();
+  await banner(page).getByRole("button", { name: "Title of Day 2" }).click();
+  const title = day(page, 2).getByRole("textbox").first();
+  await expect(title).toBeFocused();
+  expect(await title.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe("Ferns");
+  await title.fill("Valley");
+  await expect(banner(page)).not.toContainText("Still to edit by hand:");
+});
+
+test("the day's own undo takes the removal back: the banner goes and does not come back with typing", async ({ page }) => {
+  await reviewApi(page);
+  await open(page);
+  await removeOn(page, 1);
+  await dialog(page).getByRole("checkbox", { name: "Cut this sentence in Day 2" }).uncheck();
+  await expect(dialog(page)).toContainText("1 sentence goes");
+  await dialog(page).getByRole("button", { name: "Put into the text" }).click();
+  await expect(banner(page)).toBeVisible();
+  await day(page, 1).getByRole("button", { name: "Undo changes" }).click();
+  await expect(text(page, 1)).toHaveValue(`Meet your guide at the pier. ${BREAKFAST}`);
+  await expect(banner(page)).toHaveCount(0);
+  await text(page, 1).fill("Typed.");
+  await expect(banner(page)).toHaveCount(0);
+});
+
+test("reading another field stays in the preview: ticks and marks are kept", async ({ page }) => {
+  await reviewApi(page);
+  await open(page);
+  await removeOn(page, 1);
+  const d = dialog(page);
+  await d.getByRole("checkbox", { name: "Cut this sentence in Summary" }).check();
+  await d.getByRole("checkbox", { name: "Cut this sentence in Day 2" }).uncheck();
+  await expect(d).toContainText("2 sentences go");
+  await d.locator("summary", { hasText: "Summary" }).click();
+  await expect(d.locator("details[open]")).toContainText(`${CHAPEL} ${IT}`);
+  await expect(d.locator("details[open]")).not.toContainText(LODGE);                // with the ticked cut in it
+  await expect(d.getByRole("checkbox", { name: "Cut this sentence in Summary" })).toBeChecked();
+  await expect(d.getByRole("checkbox", { name: "Cut this sentence in Day 2" })).not.toBeChecked();
+});
+
+test("the keyboard keeps its place: after Cancel, Escape and the last Undo", async ({ page }) => {
+  await reviewApi(page);
+  await open(page);
+  const button = day(page, 1).getByRole("button", { name: "Remove this sentence" });
+  for (const close of [() => page.keyboard.press("Escape"), () => dialog(page).getByRole("button", { name: "Cancel" }).click()]) {
+    await button.press("Enter");
+    await expect(dialog(page).locator("del").first()).toBeVisible();
+    await close();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(button).toBeFocused();
+  }
+  await button.press("Enter");
+  await dialog(page).getByRole("button", { name: "Put into the text" }).click();
+  await banner(page).getByRole("button", { name: "Undo" }).press("Enter");
+  await expect(banner(page)).toHaveCount(0);
+  await expect(text(page, 1)).toBeFocused();
 });
 
 /** The same review after another person saved: `body` is their day, `n` its number. */
@@ -233,6 +296,28 @@ test("two people on the same day: both texts side by side, my edits stay, nothin
   await d.getByRole("button", { name: "Save with my text here" }).click();
   await expect(d).toHaveCount(0);
   expect((api.saved.at(-1) as { fields: Record<string, string> }).fields.aa_itineraries).toContain("My day one.");
+});
+
+test("another person took my day out and put one in: nothing is saved, both texts are shown", async ({ page }) => {
+  const api = await reviewApi(page);
+  await open(page);
+  await text(page, 1).fill("My day one.");
+  const ws = workspace();
+  const bodies = [ws.days[1].body, ws.days[2].body, "A new last day."];              // day 1 out, one added at the end
+  const days = ws.days.map((d, i) => ({ ...d, body: bodies[i] }));
+  const now = { ...savedByAnother(0, ""), days, fields: { ...ws.fields,
+    aa_itineraries: days.map((d) => d.heading + d.lead + d.body + d.trail).join("") } };
+  api.stale = { detail: STALE, now };
+  await page.getByRole("button", { name: "Save draft" }).click();
+  const d = page.getByTestId("stale-dialog");
+  await expect(d).toContainText("it is not certain which day your edit belongs to. Nothing was saved.");
+  const place = d.getByRole("region", { name: "Itinerary" });
+  await expect(place).toContainText("A new last day.");
+  await expect(place).toContainText("My day one.");
+  await expect(d.getByRole("button", { name: "Save with my text here" })).toHaveCount(0);
+  expect(api.saved).toHaveLength(1);                                                // the refused one only
+  await d.getByRole("button", { name: "Back to my edits" }).click();
+  await expect(text(page, 1)).toHaveValue("My day one.");
 });
 
 for (const [lang, width, height] of [["en", 1440, 900], ["vi", 1440, 900], ["en", 390, 844], ["vi", 390, 844]] as const) {

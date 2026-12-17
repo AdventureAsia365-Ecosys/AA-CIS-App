@@ -10,6 +10,7 @@ import { PREAMBLE, headingTitle, type ReviewDay, type ReviewFinding, type Review
 import {
   cpToUnit, fieldText, navFindings, relocateSpans, stepIndex, type FindingTarget, type NavFinding,
 } from "@/lib/reviewWorkspace";
+import type { CutPlace } from "@/lib/sentenceCut";
 import { fieldSpan } from "@/lib/sourceCheck";
 import type { WorkspaceEdits } from "./useWorkspaceEdits";
 import type { WorkspaceTab } from "./WorkspaceHeader";
@@ -138,12 +139,14 @@ export function useFindingNav(ws: ReviewWorkspace, ed: WorkspaceEdits, showAll: 
     afterPaint(() => showInText(key, slot ? editors.current.get(slot) ?? null : null, spanNow(ws, n, ed), focus));
   }
 
-  /** Opens a place of the text (a tab, a day that may be filtered out) with `words` selected, for an edit by hand. */
-  function goTo(place: { field: string; day_index: number | null }, words?: string) {
+  /** Opens a place of the text (a tab, a day that may be filtered out, its title or its text) with `words` selected, for
+   * an edit by hand. */
+  function goTo(place: Pick<CutPlace, "field" | "day_index" | "part">, words?: string) {
     const inDays = place.field === "aa_itineraries";
     setTab(inDays ? "days" : "fields");
     if (inDays && place.day_index != null) setShowAll(true);
-    const slot = inDays ? (place.day_index == null ? "preamble" : `body:${place.day_index}`) : `field:${place.field}`;
+    const inDay = place.day_index == null ? "preamble" : `${place.part === "heading" ? "title" : "body"}:${place.day_index}`;
+    const slot = inDays ? inDay : `field:${place.field}`;
     afterPaint(() => showWords(editors.current.get(slot) ?? null, words));
   }
 

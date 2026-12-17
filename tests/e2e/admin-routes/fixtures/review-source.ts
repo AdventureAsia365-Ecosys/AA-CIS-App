@@ -93,7 +93,7 @@ const change = (id: string, place: Place, old: string, over: Record<string, unkn
 
 /** POST .../sentences/plan for the breakfast sentence of day 1: a copy on day 2 (ticked), a figure in the summary and in
  * the SEO text (not ticked; the SEO one cannot be cut). `take` as the API reads it. */
-export function breakfastPlan(take: string[] | null, over: Record<string, unknown> = {}) {
+export function breakfastPlan(take: string[] | null, over: Record<string, unknown> = {}, more: ReturnType<typeof change>[] = []) {
   const on = (id: string, first: boolean) => (take ? take.includes(id) : first);
   const [one, two, three] = [on("d1", true), on("d2", true), on("sum", false)];
   const day1 = box("aa_itineraries", { day_index: 0, day: 1 });
@@ -104,6 +104,7 @@ export function breakfastPlan(take: string[] | null, over: Record<string, unknow
       change("d2", day2, BREAKFAST, { ticked: two }),
       change("sum", box("aa_summary"), LODGE, { match: "fact", shared: ["12 rooms"], ticked: three }),
       change("seo", box("seo_meta"), "Twelve rooms wait.", { match: "fact", shared: ["12 rooms"], ticked: false, problem: "seo_meta" }),
+      ...more,
     ],
     results: [
       ...(one ? [{ ...day1, before: BODY1, after: "Meet your guide at the pier.", leaning: [], half: [] }] : []),
@@ -113,6 +114,10 @@ export function breakfastPlan(take: string[] | null, over: Record<string, unknow
     known: [] as string[],
   };
 }
+
+/** A match in the title of day 2: a title is edited by hand, never cut. */
+export const titleMatch = () => change("t2", box("aa_itineraries", { day_index: 1, day: 2, part: "heading" }), "Ferns",
+  { match: "fact", shared: ["Ferns"], ticked: false, problem: "title" });
 
 /** The plan for the chapel sentence: the next sentence ("It was built ...") may be about it. */
 export const chapelPlan = (over: { half?: string[]; known?: string[] } = {}) => ({

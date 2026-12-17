@@ -1,6 +1,7 @@
 """AA-1428 — "Remove this sentence" by code (services/quality/sentence_cut.py).
 
-1. the cut: inside a paragraph, the first and last sentence, a whole paragraph with its blank line, a bullet, CRLF;
+1. the cut: inside a paragraph, the first and last sentence, a whole paragraph with its blank line, a bullet or a list
+   number, CRLF;
 2. the whole sentence goes, also when the checker's piece stopped at "St.";
 3. what is never cut: a fact line, riding, the only sentence, a day's only prose, the third highlight, an SEO text that
    would be too short, a title; and two cuts that are fine alone but not together;
@@ -9,7 +10,7 @@
    also when the source has it, a name of the source only named; a sensitive sentence or one with a "not" is never ticked
    elsewhere;
 6. words that also stand inside a longer sentence or highlight are cut where they stand on their own; what may be half a
-   sentence is shown;
+   sentence, or keeps half a pair of quotes or brackets, is shown;
 7. the plan is the same for the same input, writes nothing, and a sentence that is gone is an error.
 Invented tour text only."""
 from __future__ import annotations
@@ -59,6 +60,11 @@ def _cut(text, sentence):
     ("- One is here.\n- Two is here.\n- Three is here.", "Two is here.", "- One is here.\n- Three is here."),
     ("One is here.\r\n\r\nTwo is here.\r\n\r\nThree is here.", "Two is here.", "One is here.\r\n\r\nThree is here."),
     ("One is here. Two is here.\nThree is here.", "Two is here.", "One is here.\nThree is here."),
+    ("1. One is here.\n2. Two is here.", "One is here.", "2. Two is here."),
+    ("1) One is here.\n\n2) Two is here.", "Two is here.", "1) One is here."),
+    ("(1) One is here.\n(2) Two is here.", "One is here.", "(2) Two is here."),
+    ("1. One is here. Two is here.\n2. Three is here.", "One is here.", "1. Two is here.\n2. Three is here."),
+    ("It opened in 1893. One is here.", "One is here.", "It opened in 1893."),
 ])
 def test_a_cut_leaves_clean_text(text, sentence, left):
     assert _cut(text, sentence) == left
@@ -100,6 +106,37 @@ def test_what_may_be_half_a_sentence_is_shown():
     assert _plan({"field": "aa_summary"}, "The old gate is red.", fields)["results"][0]["half"] == ["The night is in Hue."]
     source = {**SOURCE, "summary": "Two nights in Hue by the river."}
     assert _plan({"field": "aa_summary"}, "The old gate is red.", fields, source=source)["results"][0]["half"] == []
+
+
+@pytest.mark.parametrize("text,sentence,half", [
+    ("We say “The hall is old. It was built in 1893.” Lunch follows.", "It was built in 1893.”", ["We say “The hall is old."]),
+    ("We say “The hall is old. It was built in 1893.” Lunch follows.", "We say “The hall is old.", ["It was built in 1893.”"]),
+    ('We say "The hall is old. It was built in 1893." Lunch follows.', 'It was built in 1893."', ['We say "The hall is old.']),
+    ("We say ‘The inn’s hall is old. It was built in 1893.’ Lunch follows.", "It was built in 1893.’", ["We say ‘The inn’s hall is old."]),
+    ("The inn (built in 1893. Closed on Monday.) is old. Lunch follows.", "Closed on Monday.) is old.", ["The inn (built in 1893."]),
+    # nothing is cut in two
+    ("He says “Come in.” The hall is old. Lunch follows.", "The hall is old.", []),
+    ("The hall (“the old one”) is here. The travellers’ rest is near. It’s open.", "The travellers’ rest is near.", []),
+    ("We say “The hall is old.” It was built in 1893.", "We say “The hall is old.”", []),
+    ("1) The hall is old. It was built in 1893. Lunch follows.", "The hall is old.", []),
+])
+def test_half_a_pair_of_quotes_or_brackets_is_shown(text, sentence, half):
+    out = _plan({"field": "aa_summary"}, sentence, {**FIELDS, "aa_summary": text})["results"][0]
+    assert out["half"] == half
+    assert all(h in out["after"] for h in half)
+
+
+def test_a_pair_that_goes_whole_in_two_cuts_is_not_half():
+    body = "Meet the guide. “The bell rings. The bell rings.” Lunch follows."
+    fields = {**FIELDS, "aa_summary": body}
+    out = _plan({"field": "aa_summary"}, "“The bell rings.", fields)
+    assert out["results"][0]["half"] == ["The bell rings.”"]
+    page = sc.Page(fields, None)
+    slot = page.slot({"field": "aa_summary", "day_index": None, "item": None})
+    for words in ("“The bell rings.", "The bell rings.”"):
+        at = body.index(words)
+        page.accept(sc.Hit(slot, at, at + len(words), sc.TARGET))
+    assert page.results()[0]["half"] == []
 
 
 def test_the_highlight_that_is_the_sentence_goes_not_the_one_that_holds_its_words():
@@ -204,6 +241,15 @@ def test_the_same_number_needs_the_same_noun_and_counts_also_when_the_source_has
     ("The bus leaves at 7:30.", "Be at the pier at 7:30 sharp.", ["7:30"]),
     ("The bus leaves at 7:30.", "The boat is back by 6:30.", None),
     ("The path crosses 14 stone bridges.", "The inn has 14 rooms.", None),
+    # numbers in words
+    ("The inn has fifteen rooms.", "Its fifteen rooms face the sea.", ["15 rooms"]),
+    ("The stair has 20 steps.", "Climb the twenty steps at dawn.", ["20 steps"]),
+    ("The stair has twenty-five steps.", "Climb the 25 steps at dawn.", ["25 steps"]),
+    ("The inn has one hundred rooms.", "Its one hundred rooms face the sea.", ["100 rooms"]),
+    ("The stair has a hundred and twenty steps.", "Climb the 120 steps at dawn.", ["120 steps"]),
+    ("The hall seats two thousand five hundred guests.", "Its 2,500 guests sit on mats.", ["2500 guests"]),
+    ("The inn has fifteen rooms.", "Its fifty rooms face the sea.", None),
+    ("Hundreds of rooms are free.", "The inn has 100 rooms.", None),
 ])
 @pytest.mark.parametrize("in_source", [True, False])
 def test_the_places_with_the_same_figure_are_listed_and_never_ticked(sentence, other, shared, in_source):
@@ -221,6 +267,17 @@ def test_a_name_the_source_has_is_named_and_its_places_are_not_listed():
     out = _plan(place, sentence, fields)
     assert [c["shared"] for c in out["changes"][1:]] == [["Orla", "Finch"]] and out["known"] == []
     assert _plan({"field": "aa_itineraries", "day_index": 1}, "Tea in Thailand.", fields)["known"] == []
+
+
+def test_a_name_that_only_opens_sentences_ties_them():
+    def shared(sentence, other, summary="", more=""):
+        fields = {"aa_summary": f"A gentle walk. {sentence}", "aa_itineraries": f"Day 1 — Arrive\nMeet the guide. {other}{more}"}
+        out = _plan({"field": "aa_summary"}, sentence, fields, source={**SOURCE, "summary": summary})
+        return [c["shared"] for c in out["changes"][1:]], out["known"]
+    assert shared("Zorba runs the spa.", "Zorba cooks dinner.") == ([["Zorba"]], [])
+    assert shared("The spa is warm.", "The bay is calm.") == ([], [])                      # a common word
+    assert shared("Climb to the bell.", "Climb to the bay.", more=" Guests climb for an hour.") == ([], [])
+    assert shared("Climb to the bell.", "Climb to the bay.", "A climb to the bell.") == ([], [])
 
 
 def test_a_name_the_source_lacks_ties_two_sentences_and_a_known_place_does_not():

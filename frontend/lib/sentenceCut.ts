@@ -4,8 +4,10 @@
 //   - editorFields: the text in the editor as the columns the server reads (unsaved edits included);
 //   - putSlots: every box is set only while its text is still the one the plan was made on, all of them or none; the
 //     answer also gives the way back (Undo);
-//   - undoable, openTodos: several removals before one save, taken back one at a time, with every place still to edit;
-//   - rebase: my edits on the text another person saved in the meantime, and the places both of us changed.
+//   - inText, undoable, openTodos: several removals before one save, taken back one at a time, with every place still to
+//     edit;
+//   - rebase: my edits on the text another person saved in the meantime, and the places both of us changed; bothTexts:
+//     the two texts when it is not certain which day an edit belongs to.
 
 import {
   PREAMBLE, draftFields, editedHeading, headingTitle, type CutProblem, type ReviewDay,
@@ -108,6 +110,14 @@ export function untouched(ws: ReviewWorkspace, now: Edits, after: Edits, results
     : now.plain[r.field] === after.plain[r.field]));
 }
 
+/** A field as it reads with the cuts of a preview in it, for reading it again (a list: one item per line). */
+export function textWithCuts(fields: Record<string, unknown>, results: CutResult[], field: string): string {
+  const now = (item: number | null, text: string) => results.find((r) => r.field === field && r.item === item)?.after ?? text;
+  const value = fields[field];
+  if (Array.isArray(value)) return value.map((v, i) => now(i, String(v))).filter((v) => v.trim()).join("\n");
+  return now(null, String(value ?? ""));
+}
+
 /** The edits of now with the boxes of a cut as they were before it. */
 export function putBack(now: Edits, before: Edits, results: CutResult[]): Edits {
   const out = { plain: { ...now.plain }, edits: { ...now.edits }, titles: now.titles };
@@ -130,23 +140,43 @@ export type Todo = { place: CutPlace; words: string };
 /** One removal put into the text: the edits before and after it. */
 export type Applied = { before: Edits; after: Edits; results: CutResult[]; todo: Todo[] };
 
+/** The boxes of a removal that do not hold their old text again (the day's own "Undo changes" puts the stored one back). */
+export function openBoxes(ws: ReviewWorkspace, now: Edits, a: Applied): CutResult[] {
+  return a.results.filter((r) => {
+    if (r.field !== "aa_itineraries") return now.plain[r.field] !== a.before.plain[r.field];
+    const i = r.day_index ?? PREAMBLE;
+    const text = dayText(ws, now, i);
+    return text !== dayText(ws, a.before, i) && text !== dayText(ws, { plain: {}, edits: {}, titles: {} }, i);
+  });
+}
+
+/** Is a removal still in the text? Not when the person took every box of it back. */
+export const inText = (ws: ReviewWorkspace, now: Edits, a: Applied): boolean => openBoxes(ws, now, a).length > 0;
+
 /** Which removal Undo takes back: the newest one whose text nobody touched since (a later removal counts); -1: none. */
 export function undoable(ws: ReviewWorkspace, now: Edits, applied: Applied[]): number {
-  return applied.findLastIndex((a) => untouched(ws, now, a.after, a.results));
+  return applied.findLastIndex((a) => inText(ws, now, a) && untouched(ws, now, a.after, openBoxes(ws, now, a)));
+}
+
+/** The text of a place now; a day's title is a place of its own. */
+function placeText(ws: ReviewWorkspace, now: Edits, p: CutPlace): string {
+  if (p.field !== "aa_itineraries") return now.plain[p.field] ?? "";
+  if (p.part !== "heading") return dayText(ws, now, p.day_index ?? PREAMBLE) ?? "";
+  const d = ws.days.find((x) => x.index === p.day_index);
+  return d ? now.titles[d.index] ?? headingTitle(d) : "";
 }
 
 /** The places of every removal still to edit by hand, one of each; a place whose words are gone is done. */
 export function openTodos(ws: ReviewWorkspace, now: Edits, applied: Applied[]): Todo[] {
-  const text = (p: CutPlace) => (p.field === "aa_itineraries" ? dayText(ws, now, p.day_index ?? PREAMBLE) : now.plain[p.field]) ?? "";
-  const key = (x: Todo) => [x.place.field, x.place.day_index ?? "", x.words].join(":");
-  const all = applied.flatMap((a) => a.todo).filter((x) => text(x.place).includes(x.words));
+  const key = (x: Todo) => [x.place.field, x.place.day_index ?? "", x.place.part ?? "", x.words].join(":");
+  const all = applied.flatMap((a) => a.todo).filter((x) => placeText(ws, now, x.place).includes(x.words));
   return all.filter((x, i) => all.findIndex((y) => key(y) === key(x)) === i);
 }
 
 // ── two people on one review ─────────────────────────────────────────────────────────────────────────────────────
 
-/** A place both people changed: the text we both started from, the other one's and mine. `day`: the itinerary. */
-export type Clash = { field: string; day: number | null; theirs: string; mine: string };
+/** A place both people changed: the other one's text and mine. `day`: the itinerary; `part` "all": all of its days. */
+export type Clash = { field: string; day: number | null; part?: "all"; theirs: string; mine: string };
 
 export type Rebased = { fields: Record<string, unknown>; clashes: Clash[] };
 
@@ -156,17 +186,29 @@ function myDays(ws: ReviewWorkspace, bodies: Record<number, string>, heads: Reco
     .map((d) => ({ was: d, body: bodies[d.index], title: heads[d.index] }));
 }
 
+/** Does `pick` give `value` for exactly one day of both texts? */
+const onlyOne = (was: ReviewWorkspace, now: ReviewWorkspace, value: string, pick: (d: ReviewDay) => string) =>
+  value.trim() !== "" && [was, now].every((w) => w.days.filter((x) => pick(x) === value).length === 1);
+
+/** Did every day stay where it was? Equal day numbers do not show it (one day out and one in leaves 1..N), so each day
+ * must also keep its text or its own title at its place, and no text may stand at another place. */
+function daysStayed(was: ReviewWorkspace, now: ReviewWorkspace): boolean {
+  const body = (d: ReviewDay) => d.body;
+  return was.days.length === now.days.length && was.days.every((d, i) => {
+    const here = now.days[i];
+    if (d.day !== here.day || d.last_day !== here.last_day) return false;
+    if (d.body === here.body && (d.body.trim() !== "" || d.heading === here.heading)) return true;
+    const moved = d.body.trim() !== "" && now.days.map(body).includes(d.body);
+    return !moved && headingTitle(d) === headingTitle(here) && onlyOne(was, now, headingTitle(d), headingTitle);
+  });
+}
+
 /** The day of the other text that is my day `d`, or null when that is not certain. A day whose text is unchanged is found
- * by its text, wherever it stands now. A changed one is found by its place, and only while both texts have the same days
- * in the same order and its number stands once: after an added or removed day "Day 3" is another day. */
+ * by its text, wherever it stands now; any other only by its place, while every day stayed where it was. So two of my
+ * days never meet on one: a text found at another place means that the days moved. */
 function sameDay(was: ReviewWorkspace, now: ReviewWorkspace, d: ReviewDay): ReviewDay | null {
-  const numbers = (w: ReviewWorkspace) => w.days.map((x) => `${x.day}-${x.last_day}`).join();
-  const here = numbers(was) === numbers(now) ? now.days[was.days.indexOf(d)] : undefined;
-  if (here?.body === d.body) return here;
-  const same = (w: ReviewWorkspace) => w.days.filter((x) => x.body.trim() && x.body === d.body);
-  const [mine, theirs] = [same(was), same(now)];
-  if (theirs.length) return mine.length === 1 && theirs.length === 1 ? theirs[0] : null;
-  return here && was.days.filter((x) => x.day === d.day).length === 1 ? here : null;
+  if (onlyOne(was, now, d.body, (x) => x.body)) return now.days.find((x) => x.body === d.body) ?? null;
+  return daysStayed(was, now) ? now.days[was.days.indexOf(d)] : null;
 }
 
 /** The text before day 1 is another thing once days were made of it, or taken away. */
@@ -200,4 +242,13 @@ export function rebase(was: ReviewWorkspace, now: ReviewWorkspace, plain: Record
     }
   }
   return { fields: draftFields(now, newBodies, plain, newHeads), clashes };
+}
+
+/** Both texts when `rebase` gives none: each field I edited, and the saved itinerary beside every day I edited. */
+export function bothTexts(now: ReviewWorkspace, was: ReviewWorkspace, plain: Record<string, unknown>,
+  bodies: Record<number, string>, heads: Record<number, string>): Clash[] {
+  const fields = Object.entries(plain).map(([field, v]) => ({ field, day: null, theirs: fieldText(now.fields[field]), mine: fieldText(v) }));
+  const days = myDays(was, bodies, heads).map((m) => `${editedHeading(m.was, m.title).trim()}\n${m.body ?? m.was.body}`);
+  const mine = [bodies[PREAMBLE], ...days].filter((x) => x !== undefined).map((x) => x.trim()).join("\n\n");
+  return [...fields, { field: "aa_itineraries", day: null, part: "all", theirs: fieldText(now.fields.aa_itineraries).trim(), mine }];
 }

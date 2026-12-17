@@ -2,7 +2,8 @@
 // app/admin/review/useDraftSave.tsx — AA-1428: the save of a review's edits when another person saved in the meantime.
 // Every field is sent with the hash of the text it was edited on. The API refuses a field that changed since (409
 // stale_fields) and saves nothing; the page then reads the new text and puts my edits on it. Different days or fields:
-// saved together, and the page says so. The same place: both texts side by side, my edits stay in the page.
+// saved together, and the page says so. The same place, or a day that cannot be found for certain: both texts side by
+// side, my edits stay in the page.
 
 import { useState } from "react";
 import { ApiError, Button, K, Modal, RADIUS, SPACE, TYPE, sans, useT, useToast } from "../../_kit";
@@ -13,9 +14,10 @@ import { C } from "./sentenceCut.messages";
 import type { useReviewActions } from "./useReviewActions";
 import type { WorkspaceEdits } from "./useWorkspaceEdits";
 import { draftFields, type ReviewWorkspace } from "@/lib/reviewDays";
-import { columnValue, rebase, type Rebased } from "@/lib/sentenceCut";
+import { bothTexts, columnValue, rebase, type Clash, type Rebased } from "@/lib/sentenceCut";
 
-type Stale = { now: ReviewWorkspace; who: string; rebased: Rebased | null };
+/** `texts`: what the person reads side by side; `rebased` null: nothing can be saved. */
+type Stale = { now: ReviewWorkspace; who: string; rebased: Rebased | null; texts: Clash[] };
 
 export function useDraftSave(ws: ReviewWorkspace, ed: WorkspaceEdits, act: ReturnType<typeof useReviewActions>) {
   const t = useT(C);
@@ -30,7 +32,7 @@ export function useDraftSave(ws: ReviewWorkspace, ed: WorkspaceEdits, act: Retur
     const now = await fetchReviewFindings(ws.review_id);
     const rebased = rebase(ws, now, plain(), ed.bodies, ed.heads);
     if (!rebased || rebased.clashes.length) {
-      setStale({ now, who, rebased });
+      setStale({ now, who, rebased, texts: rebased?.clashes ?? bothTexts(now, ws, plain(), ed.bodies, ed.heads) });
       return;
     }
     if (await act.save(rebased.fields, ed.reason.trim(), now.field_shas)) toast.success(t("merged", who));
@@ -67,7 +69,6 @@ export function StaleDialog({ draft, busy }: { draft: ReturnType<typeof useDraft
   const name = useBoxName();
   const { stale, closeStale, saveMine } = draft;
   if (!stale) return null;
-  const clashes = stale.rebased?.clashes ?? [];
   const footer = (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm, width: "100%" }}>
       <span style={{ flex: "1 1 200px", fontSize: TYPE.caption, color: K.muted }}>{stale.rebased && t("staleMineHelp")}</span>
@@ -76,10 +77,10 @@ export function StaleDialog({ draft, busy }: { draft: ReturnType<typeof useDraft
     </div>
   );
   return (
-    <Modal open onClose={closeStale} title={t("staleTitle")} width={880} pinFooter initialFocus footer={footer} testId="stale-dialog">
+    <Modal open onClose={closeStale} title={t(stale.rebased ? "staleTitle" : "staleLostTitle")} width={880} pinFooter initialFocus footer={footer} testId="stale-dialog">
       <div style={{ display: "grid", gap: SPACE.lg }}>
         <p style={{ margin: 0, fontSize: TYPE.small, color: K.ink }}>{stale.rebased ? t("staleHelp", stale.who) : t("staleLost", stale.who)}</p>
-        {clashes.map((c, i) => (
+        {stale.texts.map((c, i) => (
           <section key={i} aria-label={name(c)} style={{ display: "grid", gap: SPACE.xs }}>
             <h3 style={{ margin: 0, fontSize: TYPE.small, color: K.ink }}>{name(c)}</h3>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: SPACE.sm }}>

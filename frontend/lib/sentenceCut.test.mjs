@@ -6,8 +6,10 @@
 //   4. a highlight that moved to another line is found where it is now, never on a line that only holds its words;
 //   5. my edits on another person's text: different days are put together, the same day is a clash with both texts, the
 //      same edit is none, a day that is gone stops it;
-//   6. a day is found by its text after days were added, removed or renumbered, or share a number; else nothing is saved;
-//   7. several removals before one save: every place to edit stays listed until it is done, Undo goes back one at a time;
+//   6. a day is found by its text after days were added, removed or renumbered, or share a number; else nothing is saved
+//      and both texts are shown; no mix of one day out, one in and edits ever loses a text without showing it;
+//   7. several removals before one save: every place to edit stays listed until it is done, a day's title included, Undo
+//      goes back one at a time, and a removal the person took back in the text itself is no removal any more;
 //   8. every text is there in both languages, carries no issue id and never says that every place was found.
 // Invented text only. Run: npm run test:unit.
 
@@ -16,7 +18,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  columnValue, editorFields, openTodos, placeNow, putBack, putSlots, rebase, undoable, untouched,
+  bothTexts, columnValue, editorFields, inText, openBoxes, openTodos, placeNow, putBack, putSlots, rebase, textWithCuts,
+  undoable, untouched,
 } from "./sentenceCut.ts";
 import { PREAMBLE } from "./reviewDays.ts";
 
@@ -148,6 +151,60 @@ test("6c. text that was one block and is days now is not put in front of them", 
   assert.equal(rebase(was, now, {}, { [PREAMBLE]: "All in one, mine." }, {}).clashes.length, 1);
 });
 
+test("6d. one day out and one in: an edited day never lands on another one", () => {
+  const was = numbered([1, "One."], [2, "Two."], [3, "Three."]);
+  const [two, three] = [{ 1: "Two, mine." }, { 2: "Three, mine." }];
+  const out = numbered([1, "One."], [2, "Three."], [3, "Four."]);            // Two removed, Four added at the end
+  assert.equal(rebase(was, out, {}, two, {}), null);
+  assert.equal(rebase(was, out, {}, { ...two, ...three }, {}), null);
+  const put = numbered([1, "One."], [2, "New."], [3, "Two."]);               // New put in at 2, Three removed
+  assert.equal(rebase(was, put, {}, three, {}), null);
+  assert.deepEqual(bodiesOf(rebase(was, put, {}, two, {})), [[1, "One."], [2, "New."], [3, "Two, mine."]]);
+  // the day that moved was edited by them too: its own title says that it is another day
+  const titled = (ws, ...titles) => ({ ...ws, days: ws.days.map((d, i) => ({ ...d, heading: `${d.heading_prefix}${titles[i]}` })) });
+  const moved = titled(numbered([1, "One."], [2, "Three, theirs."], [3, "Four."]), "Pier", "Caves", "Home");
+  assert.equal(rebase(titled(was, "Pier", "Falls", "Caves"), moved, {}, two, {}), null);
+  assert.equal(rebase(titled(was, "Pier", "", ""), titled(moved, "Pier", "", ""), {}, two, {}), null);       // no title, no proof
+  const same = titled(numbered([1, "One."], [2, "Two, theirs."], [3, "Three."]), "Pier", "Falls", "Caves");
+  assert.deepEqual(rebase(titled(was, "Pier", "Falls", "Caves"), same, {}, two, {}).clashes,
+    [{ field: "aa_itineraries", day: 2, theirs: "Two, theirs.", mine: "Two, mine." }]);
+});
+
+test("6e. every mix of one day out, one in and one edited: my text stands once, and what it replaces is shown", () => {
+  const texts = ["One.", "Two.", "Three."];
+  const was = numbered(...texts.map((b, i) => [i + 1, b]));
+  let certain = 0;
+  for (let out = 0; out < 3; out++) for (let at = 0; at < 3; at++) for (let edit = -1; edit < 3; edit++) for (let mine = 1; mine < 8; mine++) {
+    const theirs = texts.map((b, i) => (i === edit ? `${b} Theirs.` : b)).filter((_, i) => i !== out);
+    theirs.splice(at, 0, "New.");
+    const bodies = Object.fromEntries([0, 1, 2].filter((i) => mine & (1 << i)).map((i) => [i, `${texts[i]} Mine.`]));
+    const r = rebase(was, numbered(...theirs.map((b, i) => [i + 1, b])), {}, bodies, {});
+    const what = JSON.stringify({ theirs, bodies });
+    if (!r) continue;
+    certain += 1;
+    const now = bodiesOf(r).map((x) => x[1]);
+    for (const m of Object.values(bodies)) assert.equal(now.filter((x) => x === m).length, 1, what);
+    for (const t of theirs.filter((x) => !now.includes(x))) {
+      const own = bodies[texts.indexOf(t)] !== undefined;                    // the day I edited, untouched by them
+      assert.ok(own || r.clashes.some((c) => c.theirs === t), `${what}: ${t} is gone without a word`);
+      assert.ok(own || !texts.includes(t), `${what}: ${t} is another day`);
+    }
+  }
+  assert.ok(certain > 50, String(certain));
+});
+
+test("6f. not certain: both texts, every edit of mine in it", () => {
+  const was = { ...numbered([1, "One."], [2, "Two."], [3, "Three."]), preamble: "Before." };
+  was.fields.aa_summary = "A walk.";
+  const now = numbered([1, "One."], [2, "Three."], [3, "Four."]);
+  now.fields.aa_summary = "A walk, theirs.";
+  const [plain, bodies, heads] = [{ aa_summary: "A walk, mine." }, { [PREAMBLE]: "Before, mine.", 1: "Two, mine." }, { 2: "Caves" }];
+  assert.deepEqual(bothTexts(now, was, plain, bodies, heads), [
+    { field: "aa_summary", day: null, theirs: "A walk, theirs.", mine: "A walk, mine." },
+    { field: "aa_itineraries", day: null, part: "all", theirs: now.fields.aa_itineraries.trim(),
+      mine: "Before, mine.\n\nDay 2 — T2\nTwo, mine.\n\nDay 3 — Caves\nThree." }]);
+});
+
 test("7. two removals before one save", () => {
   const ws = review();
   const start = edits({ plain: { ...edits().plain, aa_summary: "A chapel. It is old. An inn. It is new." } });
@@ -177,12 +234,60 @@ test("7. two removals before one save", () => {
   assert.equal(undoable(ws, { ...typed, edits: { 0: "Typed too." } }, [day1, sum]), -1);
 });
 
+test("7b. a title to edit by hand stays listed until the title changed", () => {
+  const ws = review();
+  const title = { place: { field: "aa_itineraries", day_index: 0, item: null, part: "heading" }, words: "T1" };
+  const body = { place: { field: "aa_itineraries", day_index: 0, item: null, part: null }, words: "T1" };
+  const applied = [{ before: edits(), after: edits(), results: [], todo: [title, body, title] }];
+  assert.deepEqual(openTodos(ws, edits(), applied), [title]);
+  assert.deepEqual(openTodos(ws, edits({ titles: { 0: "T1 by the sea" } }), applied), [title]);
+  assert.deepEqual(openTodos(ws, edits({ titles: { 0: "Arrive" } }), applied), []);
+  assert.deepEqual(openTodos(ws, edits({ edits: { 0: "T1 is here." } }), applied), [title, body]);       // two places
+});
+
+test("7c. a removal taken back in the text itself is no removal any more", () => {
+  const ws = review();
+  const typed = edits({ edits: { 0: "One. Two. Typed." } });
+  const cut = (before, results) => ({ before, after: putSlots(ws, before, results), results, todo: [] });
+  const day1 = box("aa_itineraries", "One. Two. Typed.", "One. Typed.", { day_index: 0 });
+  const one = cut(typed, [day1, box("aa_summary", "A walk. A chapel.", "A walk.")]);
+  assert.equal(inText(ws, one.after, one), true);
+  // "Undo changes" of the day: the stored text is back, the summary is still cut; Undo takes back what is left
+  const undone = { ...one.after, edits: {} };
+  assert.equal(inText(ws, undone, one), true);
+  assert.equal(undoable(ws, undone, [one]), 0);
+  const back = putBack(undone, one.before, openBoxes(ws, undone, one));
+  assert.deepEqual([back.edits, back.plain.aa_summary], [{}, "A walk. A chapel."]);
+  assert.equal(inText(ws, back, one), false);
+  // two removals in one day, then the day's own undo: none is left
+  const a = cut(typed, [day1]);
+  const b = cut(a.after, [box("aa_itineraries", "One. Typed.", "Typed.", { day_index: 0 })]);
+  assert.deepEqual([a, b].map((x) => inText(ws, b.after, x)), [true, true]);
+  assert.deepEqual([a, b].map((x) => inText(ws, edits(), x)), [false, false]);
+  assert.equal(undoable(ws, edits(), [a, b]), -1);
+  // typing in it is not taking it back
+  assert.equal(inText(ws, edits({ edits: { 0: "One. More." } }), a), true);
+});
+
+test("7d. the fields to read again, with the cuts in them", () => {
+  const f = editorFields(review(), edits());
+  const results = [box("aa_summary", "A walk. A chapel.", "A walk."), box("aa_highlights", "Pier", "", { item: 1 }),
+    box("aa_highlights", "Bell", "Old bell", { item: 3 })];
+  assert.equal(textWithCuts(f, results, "aa_summary"), "A walk.");
+  assert.equal(textWithCuts(f, results, "aa_highlights"), "Falls\nInn\nOld bell");
+  assert.equal(textWithCuts(f, [], "aa_highlights"), "Falls\nPier\nInn\nBell");
+  assert.equal(textWithCuts(f, results, "seo_meta"), "");
+});
+
 test("8. the texts", () => {
   const src = readFileSync(fileURLToPath(new URL("../app/admin/review/sentenceCut.messages.ts", import.meta.url)), "utf8");
   const texts = src.slice(src.indexOf("export const CP"));
   assert.doesNotMatch(texts, /AA-\d+/);
-  // a name the source has is searched for and not listed: the text says so, and never that there is no such sentence
-  assert.match(texts, /othersNone: "No identical sentence was found, and none with the same number of the same thing or with a name that the source does not have\."/);
-  assert.match(texts, /othersNone: "Không tìm thấy câu giống hệt, câu có cùng số của cùng một thứ, hoặc câu có cùng tên mà nguồn không có\."/);
+  // the search can miss a number in words or a name: the text is about the search, never about the tour
+  assert.match(texts, /othersNone: "The search found nothing to list here\. It looks for the same sentence, the same number of the same thing and the same name, and it can miss some\."/);
+  assert.match(texts, /othersNone: "Máy không tìm thấy gì để liệt kê ở đây\. Máy tìm câu giống hệt, cùng số của cùng một thứ và cùng tên, và có thể bỏ sót\."/);
+  assert.doesNotMatch(texts, /no identical sentence|không tìm thấy câu/i);
+  // the same in both languages: an answer about riding names its place
+  assert.match(texts, /policy: "This sentence is about elephant riding\. Answer it in the elephant riding finding\."/);
   assert.doesNotMatch(texts, /all places|every place|no other place|nowhere else|tất cả các chỗ|mọi chỗ|không còn chỗ nào/i);
 });

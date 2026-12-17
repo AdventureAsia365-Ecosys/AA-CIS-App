@@ -2,7 +2,8 @@
 // app/admin/review/SentenceCutDialog.tsx — AA-1428: the preview of "Remove this sentence": before / after of every text
 // that changes, the next sentence that may be about the one that goes, the other places with the same sentence, number
 // or name (a copy is ticked, anything else never), and the fields to read again, because the search finds words and not
-// meaning. "Put into the text" changes the page only; nothing is saved here.
+// meaning: their text opens inside the preview, so no tick is lost. "Put into the text" changes the page only; nothing is
+// saved here.
 
 import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
@@ -15,19 +16,23 @@ import { FIELD } from "./messages";
 import { C, CP, CS } from "./sentenceCut.messages";
 import type { SentenceCut } from "./useSentenceCut";
 import { wordDiff } from "@/lib/reviewWorkspace";
-import type { CutChange, CutPlace, CutPlan } from "@/lib/sentenceCut";
+import { textWithCuts, type CutChange, type CutPlace, type CutPlan, type CutResult } from "@/lib/sentenceCut";
 
 const NOTE = { fontSize: TYPE.caption, color: K.muted, margin: 0, lineHeight: 1.5 } as const;
 /** The fields a person reads again after a cut: the source check never reads the last two. */
 const REREAD = ["aa_summary", "aa_highlights", "seo_meta", "mobile_card_text"] as const;
 
-/** "Day 5", "Before Day 1", "Summary": the name of a text box. */
+/** "Day 5", "Title of Day 5", "Before Day 1", "Summary": the name of a text box. */
 export function useBoxName() {
   const t = useT(C);
   const td = useT(D);
   const field = useT(FIELD);
-  return (p: Pick<CutPlace, "field" | "day">): string => {
-    if (p.field === "aa_itineraries") return p.day != null ? td("dayLabel", p.day, p.day) : t("beforeDay1");
+  return (p: Pick<CutPlace, "field" | "day" | "part">): string => {
+    if (p.field === "aa_itineraries" && p.part !== "all") {
+      if (p.day == null) return t("beforeDay1");
+      const day = td("dayLabel", p.day, p.day);
+      return p.part === "heading" ? t("titleOf", day) : day;
+    }
     return p.field in FIELD.en ? field(p.field as keyof typeof FIELD.en) : p.field;
   };
 }
@@ -79,22 +84,33 @@ function Other({ c, ticked, byHand, onTick, onHand }: {
   );
 }
 
-function Reread({ onGo }: { onGo: (field: string) => void }) {
+/** The fields to read again, opened in place with the ticked cuts in them: leaving the preview would lose the ticks. */
+function Reread({ fields, results }: { fields: Record<string, unknown>; results: CutResult[] }) {
   const t = useT(C);
   const field = useT(FIELD);
+  const texts = REREAD.map((f) => [f, textWithCuts(fields, results, f)] as const).filter(([, text]) => text.trim());
+  if (!texts.length) return null;
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm }}>
-      <span style={{ fontSize: TYPE.small, color: K.ink }}>{t("reread")}</span>
-      {REREAD.map((f) => <Button key={f} variant="ghost" size="sm" onClick={() => onGo(f)}>{field(f)}</Button>)}
+    <div style={{ display: "grid", gap: SPACE.xs }}>
+      <p style={{ margin: 0, fontSize: TYPE.small, color: K.ink }}>{t("reread")}</p>
+      {texts.map(([f, text]) => (
+        <details key={f}>
+          <summary style={{ cursor: "pointer", fontSize: TYPE.small, fontWeight: 600, color: K.ink, padding: `${SPACE.xs} 0` }}>{field(f)}</summary>
+          <p style={{ margin: 0, padding: `${SPACE.xs} ${SPACE.md}`, fontSize: TYPE.small, lineHeight: 1.6, color: K.body,
+            whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{text}</p>
+        </details>
+      ))}
     </div>
   );
 }
 
-function Others({ list, known, ticked, byHand, onTick, onHand, onGo }: {
-  list: CutChange[]; known: string[]; ticked: string[]; byHand: Set<string>; onTick: (id: string, on: boolean) => void;
-  onHand: (id: string) => void; onGo: (field: string) => void;
+function Others({ plan, fields, ticked, byHand, onTick, onHand }: {
+  plan: CutPlan; fields: Record<string, unknown>; ticked: string[]; byHand: Set<string>;
+  onTick: (id: string, on: boolean) => void; onHand: (id: string) => void;
 }) {
   const t = useT(C);
+  const { known, results } = plan;
+  const list = plan.changes.slice(1);
   return (
     <section aria-labelledby="rv-cut-others" style={{ display: "grid", gap: SPACE.sm }}>
       <h3 id="rv-cut-others" style={{ margin: 0, fontSize: TYPE.h3, color: K.ink }}>{t("others")}</h3>
@@ -107,7 +123,7 @@ function Others({ list, known, ticked, byHand, onTick, onHand, onGo }: {
             onHand={() => onHand(c.id)} />)}
         </ul>
       )}
-      <Reread onGo={onGo} />
+      <Reread fields={fields} results={results} />
     </section>
   );
 }
@@ -148,10 +164,6 @@ function Body({ cut }: { cut: SentenceCut }) {
   const [sure, setSure] = useState(false);
   const { data: plan, isError, isFetching } = cut.plan;
   const { line, ready } = useFooterLine(plan, sure);
-  const go = (field: string) => {
-    cut.close();
-    cut.goTo({ field, day_index: null });
-  };
   const footer = (
     <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", width: "100%" }}>
       <span id="rv-cut-why" role="status" style={{ flex: "1 1 200px", minWidth: 0, fontSize: TYPE.caption, color: K.ink }}>{line}</span>
@@ -173,8 +185,8 @@ function Body({ cut }: { cut: SentenceCut }) {
           <>
             <Target c={plan.changes[0]} sure={sure} onSure={setSure} />
             <Results plan={plan} />
-            <Others list={plan.changes.slice(1)} known={plan.known} ticked={cut.ticked} byHand={byHand} onTick={cut.tick}
-              onHand={(id) => setByHand((s) => flipped(s, id))} onGo={go} />
+            <Others plan={plan} fields={cut.fields} ticked={cut.ticked} byHand={byHand} onTick={cut.tick}
+              onHand={(id) => setByHand((s) => flipped(s, id))} />
           </>
         )}
       </div>
