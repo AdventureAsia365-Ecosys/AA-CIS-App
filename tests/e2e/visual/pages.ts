@@ -52,6 +52,8 @@ export const PAGES: VisualPage[] = [
     auth: "staff" },
   { slug: "content-workspace-supplier-links", route: "/admin/content-workspace/supplier-links",
     path: "/admin/content-workspace/supplier-links", auth: "staff" },
+  { slug: "content-workspace-skus", route: "/admin/content-workspace/skus", path: "/admin/content-workspace/skus",
+    auth: "staff" },
   { slug: "ai-gateway", route: "/admin/ai-gateway", path: "/admin/ai-gateway", auth: "staff" },
   { slug: "api-docs", route: "/admin/api-docs", path: "/admin/api-docs", auth: "staff" },
   { slug: "atom-curation", route: "/admin/atom-curation", path: "/admin/atom-curation", auth: "staff" },

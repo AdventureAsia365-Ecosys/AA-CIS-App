@@ -11,19 +11,22 @@
 // card shows the name, then State, Supplier and Country (column `priority`); Days and Created stay on the wide table.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link2, Plus, RefreshCw } from "lucide-react";
+import { Link2, Plus, RefreshCw, Tag } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import {
   Badge, Button, DataTable, K, PageFrame, PageHeader, apiGet, useCanWrite, useFormat, useT, type ColumnDef, SPACE,
 } from "../../_kit";
 import { CW_API, CW_PAGE, stateTone, tourHref, type TourRow } from "@/lib/contentWorkspace";
+import { SKU_PAGE } from "@/lib/tourSku";
 import { CW } from "./messages";
+import { SKU_MSG } from "./skuMessages";
 
 const KEY = ["content-workspace-tours"] as const;
 
 export default function ContentWorkspacePage() {
   const t = useT(CW);
+  const sku = useT(SKU_MSG);
   const qc = useQueryClient();
   const canCreate = useCanWrite("content.write");   // AA-1215: and not a read-only session
   const { formatDateTime } = useFormat();
@@ -67,6 +70,10 @@ export default function ContentWorkspacePage() {
           <span style={{ display: "inline-flex", gap: SPACE.sm, flexWrap: "wrap" }}>
             <Link href={`${CW_PAGE}/supplier-links`} style={{ textDecoration: "none" }}>
               <Button variant="secondary" size="sm"><Link2 size={13} /> {t("supplierLinks")}</Button>
+            </Link>
+            {/* AA-1427: tours without a SKU and SKUs two tours share */}
+            <Link href={SKU_PAGE} style={{ textDecoration: "none" }}>
+              <Button variant="secondary" size="sm"><Tag size={13} /> {sku("listTitle")}</Button>
             </Link>
             <Button variant="secondary" size="sm" onClick={() => void qc.invalidateQueries({ queryKey: KEY })}
               disabled={q.isFetching} aria-label="Refresh">
