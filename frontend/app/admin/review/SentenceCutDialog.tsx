@@ -16,7 +16,7 @@ import { FIELD } from "./messages";
 import { C, CP, CS } from "./sentenceCut.messages";
 import type { SentenceCut } from "./useSentenceCut";
 import { wordDiff } from "@/lib/reviewWorkspace";
-import { asksTwice, footerState, textWithCuts, type CutChange, type CutPlace, type CutPlan, type CutResult } from "@/lib/sentenceCut";
+import { askedFor, asksTwice, footerState, textWithCuts, type CutChange, type CutPlace, type CutPlan, type CutResult } from "@/lib/sentenceCut";
 
 const NOTE = { fontSize: TYPE.caption, color: K.muted, margin: 0, lineHeight: 1.5 } as const;
 /** The fields a person reads again after a cut: the source check never reads the last two. */
@@ -139,7 +139,7 @@ function Target({ plan, sure, onSure }: { plan: CutPlan; sure: boolean; onSure: 
   if (!asksTwice(plan)) return null;
   const codes = [...new Set(plan.changes.filter((x) => x.ticked).flatMap((x) => x.sensitive))];
   return (
-    <Callout tone="warning" title={t(c.sensitive.length ? "sensitive" : "sensitiveTicked", about(codes))}>
+    <Callout tone="warning" title={t(codes.every((x) => c.sensitive.includes(x)) ? "sensitive" : "sensitiveTicked", about(codes))}>
       <Checkbox checked={sure} onChange={(e) => onSure(e.target.checked)} label={t("sensitiveOk")} />
     </Callout>
   );
@@ -165,8 +165,11 @@ function useFooterLine(plan: CutPlan | undefined, sure: boolean): { line: string
 function Body({ cut }: { cut: SentenceCut }) {
   const t = useT(C);
   const [byHand, setByHand] = useState<Set<string>>(new Set());
-  const [sure, setSure] = useState(false);
+  // the "yes" to the second question, for the set of ticked sensitive sentences it was given for
+  const [sureFor, setSureFor] = useState<string | null>(null);
   const { data: plan, isError, isFetching } = cut.plan;
+  const asked = plan ? askedFor(plan) : "";
+  const sure = sureFor === asked;
   const { line, ready } = useFooterLine(plan, sure);
   const footer = (
     <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", width: "100%" }}>
@@ -187,7 +190,7 @@ function Body({ cut }: { cut: SentenceCut }) {
         )}
         {plan && !isError && (
           <>
-            <Target plan={plan} sure={sure} onSure={setSure} />
+            <Target plan={plan} sure={sure} onSure={(on) => setSureFor(on ? asked : null)} />
             <Results plan={plan} />
             <Others plan={plan} fields={cut.fields} ticked={cut.ticked} byHand={byHand} onTick={cut.tick}
               onHand={(id) => setByHand((s) => flipped(s, id))} />

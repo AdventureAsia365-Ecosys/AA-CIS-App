@@ -105,12 +105,13 @@ SENSITIVE = {
                     r"\b(?:pay(?:s|ing)?|paid)\s+(?:\w+\s+){0,3}(?:locally|directly|separately|extra|in\s+cash|"
                     r"on\s+(?:site|arrival|board|the\s+(?:spot|day)))\b|"
                     r"\bself[-\s]?(?:paid|pay|funded|financed)\b|"
-                    r"\bsettle[sd]?\b[^.!?]{0,60}?\b(?:themselves|yourself|yourselves|himself|herself)\b",
+                    r"\bsettl(?:e[sd]?|ing)\s+(?:the\s+|their\s+|your\s+)?(?:bill|account|balance|payment|costs?)\b"
+                    r"[^.!?]{0,60}?\b(?:themselves|yourself|yourselves|himself|herself|directly|separately)\b",
     "rule": rf"{_NOT}(?:allowed|permitted|accepted|admitted)\b|\bprohibited\b|"
             r"\bforbidden\b(?!\s+(?:purple\s+)?(?:city|palace))",
     "fee": r"\bfees?\b|\bsurcharges?\b|\bsupplements?\b|\bdeposits?\b|"
            r"\b(?:extra|additional)\s+(?:cost|charge|payment)s?\b|\bcosts?\s+extra\b|\bgratuit(?:y|ies)\b|"
-           r"\bpays?\s+(?:half|full|the)\s+(?:price|fare|rate)\b",
+           r"\b(?:pay(?:s|ing)?|paid)\s+(?:half|full|the)\s+(?:price|fare|rate)\b",
     "cancellation": r"\bcancel\w*|\b(?:non)?refund\w*|\bno[- ]shows?\b|\brebook\w*|\breschedul\w+|"
                     r"\bdays?['’]?\s+notice\b",
 }

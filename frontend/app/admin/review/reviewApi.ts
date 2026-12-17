@@ -274,6 +274,8 @@ export function saveReviewDraft(
   cuts: CutNote[] = [],
 ): Promise<unknown> {
   const expected = Object.fromEntries(Object.keys(fields).filter((f) => shas[f]).map((f) => [f, shas[f]]));
+  // audit data never blocks a save: the first 100, each sentence shortened (the API keeps the same bounds)
+  cuts = cuts.slice(0, 100).map((c) => ({ ...c, sentence: c.sentence.slice(0, 1000) }));
   return apiSend(`/api/admin/tours/${tourId}/draft`, {
     method: "PUT",
     body: { fields, reason, base_version_num: baseVersionNum, expected, ...(cuts.length ? { cuts } : {}) },

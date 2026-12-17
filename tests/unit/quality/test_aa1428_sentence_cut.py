@@ -324,6 +324,8 @@ def test_a_name_the_source_lacks_ties_two_sentences_and_a_known_place_does_not()
     ("Lunch is self-paid.", ["not_included"]), ("Meals are self-funded.", ["not_included"]),
     ("Pay the boatman on board.", ["not_included"]), ("Children 4 to 11 pay half price.", ["fee"]),
     ("Guests settle the bill for drinks themselves.", ["not_included"]),
+    ("Guests settling the bill themselves.", ["not_included"]), ("Children paid half price.", ["fee"]),
+    ("Seniors ride the ferry paying half price.", ["fee"]),
     # who may come
     ("Children are not allowed.", ["health", "rule"]), ("Children are not permitted.", ["health", "rule"]),
     ("This tour is not for young children.", ["health"]), ("Kids cannot join the dive.", ["health"]),
@@ -335,6 +337,8 @@ def test_a_name_the_source_lacks_ties_two_sentences_and_a_known_place_does_not()
     ("The beds are extra large.", []), ("Visit the Forbidden City at dawn.", []), ("Children love the puppet show.", []),
     ("Swim in the pool before dinner.", []), ("The tour is part of the trip of a lifetime.", []),
     ("Explore the lanes on your own.", []),
+    ("Settle into your cabin and treat yourself to the view.", []), ("Guests settle in and make themselves at home.", []),
+    ("The villagers settled here themselves in 1850.", []),
     ("Guests walk at least 5 km along the bay.", []), ("The lane is under 10 minutes from the pier.", []),
     ("The inn hosts travellers from 12 countries.", []), ("The market is in the heart of the old town.", []),
     ("You climb over 60 steps to the tower.", []), ("Pay your respects at the shrine.", []),

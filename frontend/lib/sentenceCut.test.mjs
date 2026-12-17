@@ -21,7 +21,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  asksTwice, bothTexts, columnValue, cutNotes, editorFields, footerState, inText, openBoxes, openTodos, placeNow, putBack, putSlots, rebase, textWithCuts,
+  askedFor, asksTwice, bothTexts, columnValue, cutNotes, editorFields, footerState, inText, openBoxes, openTodos, placeNow, putBack, putSlots, rebase, textWithCuts,
   undoable, untouched,
 } from "./sentenceCut.ts";
 import { PREAMBLE } from "./reviewDays.ts";
@@ -357,5 +357,10 @@ test("9. the footer and the audit of a preview", () => {
   assert.ok(!asksTwice(plain));                         // a sentence about a fee that is not ticked asks nothing
   assert.deepEqual(footerState(plain, false), { kind: "ready", n: 1 });
   assert.deepEqual(cutNotes(fee).map((c) => c.sentence), ["St.", "Sc."]);
+  // a "yes" is for the ticked sensitive sentences it was given for: one more ticked asks again
+  assert.equal(askedFor(fee), "c");
+  const more = plan([...fee.changes, change("d", { ticked: true, sensitive: ["permit"] })]);
+  assert.notEqual(askedFor(more), askedFor(fee));
+  assert.equal(askedFor(plain), "");
   assert.deepEqual(Object.keys(cutNotes(fee)[0]).sort(), ["day_index", "field", "item", "sentence"]);
 });

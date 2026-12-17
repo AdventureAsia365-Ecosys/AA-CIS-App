@@ -39,6 +39,10 @@ export type Edits = { plain: Record<string, string>; edits: Record<number, strin
 /** Does "Put into the text" ask a second time? When any ticked sentence is about a fee, a permit, an age ... */
 export const asksTwice = (plan: CutPlan): boolean => plan.changes.some((c) => c.ticked && c.sensitive.length > 0);
 
+/** The ticked sentences the second question is about: a "yes" holds for this set only, a newly ticked one asks again. */
+export const askedFor = (plan: CutPlan): string => plan.changes.filter((c) => c.ticked && c.sensitive.length > 0)
+  .map((c) => c.id).sort().join("|");
+
 /** What the preview's footer says: the sentence itself cannot go (then nothing else goes either), nothing ticked, the
  * second question first, or how many sentences go. */
 export function footerState(plan: CutPlan, sure: boolean): { kind: "blocked" | "nothing" | "confirm" | "ready"; n: number } {
