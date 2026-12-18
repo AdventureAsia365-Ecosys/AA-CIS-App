@@ -14,6 +14,7 @@ import { folderDecision, isFolder, itemKey, labelDecision, labelLeavesPublishedT
   NO_COUNTS, type Counts, type FolderAction, type FolderItem, type LabelAction, type LabelItem, type PlaceRef,
   type ReviewItem, type ReviewList } from "@/lib/photoReview";
 import { FolderCard, LabelCard } from "./ReviewCards";
+import { CoverDrawer, type CoverTour } from "./CoverDrawer";
 import { ReviewPicker, type Picked } from "./ReviewPicker";
 import { RV } from "./ReviewPanel.messages";
 import { REVIEW_PAGE, usePhotoReview } from "./usePhotoReview";
@@ -65,6 +66,7 @@ function ReviewItems({ list, country, refreshKey, onCounts }: {
   const { items, total, state, offset, setOffset, reload, answer } = usePhotoReview(list, country, refreshKey, onCounts);
   const { confirm, confirmDialog } = useConfirm();
   const [picking, setPicking] = useState<ReviewItem | null>(null);
+  const [cover, setCover] = useState<CoverTour | null>(null);   // AA-1435
 
   async function answerFolder(item: FolderItem, action: FolderAction, tour?: Picked) {
     if (leavesPublishedTour(item, action, tour?.id)) {
@@ -101,12 +103,13 @@ function ReviewItems({ list, country, refreshKey, onCounts }: {
       {items.length === 0 && <EmptyState title={t("emptyTitle")} description={t(LIST[list].empty)} />}
       {items.map((item) => (isFolder(item)
         ? <FolderCard key={itemKey(item)} item={item} canWrite={canWrite} onSearch={() => setPicking(item)}
-            onAnswer={(action, tour) => void answerFolder(item, action, tour)} />
+            onAnswer={(action, tour) => void answerFolder(item, action, tour)} onCover={setCover} />
         : <LabelCard key={itemKey(item)} item={item} canWrite={canWrite} onSearch={() => setPicking(item)}
             onAnswer={(action, place) => void answerLabel(item, action, place)} />))}
       <Pager offset={offset} total={total} onMove={setOffset} />
       {picking && <ReviewPicker key={itemKey(picking)} what={isFolder(picking) ? "tour" : "place"} onPick={pick}
         onClose={() => setPicking(null)} />}
+      <CoverDrawer tour={cover} onClose={() => setCover(null)} />
     </div>
   );
 }

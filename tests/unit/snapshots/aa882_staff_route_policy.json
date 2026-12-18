@@ -735,6 +735,10 @@
     "capability": null,
     "module": "api.routers.admin_photos"
   },
+  "GET /admin/photos/tours/{tour_id}/cover": {
+    "capability": null,
+    "module": "api.routers.admin_photos"
+  },
   "GET /admin/places/coverage": {
     "capability": null,
     "module": "api.routers.admin_places"
@@ -1893,6 +1897,10 @@
   },
   "POST /admin/photos/sync/schedule": {
     "capability": "photos.bulk",
+    "module": "api.routers.admin_photos"
+  },
+  "POST /admin/photos/tours/{tour_id}/cover": {
+    "capability": "photos.write",
     "module": "api.routers.admin_photos"
   },
   "POST /admin/photos/{photo_id}/assign": {

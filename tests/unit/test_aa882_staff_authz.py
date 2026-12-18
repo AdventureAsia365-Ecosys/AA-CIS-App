@@ -256,6 +256,7 @@ def test_content_work_routes_are_the_every_staff_pages():
         "/admin/photos/{photo_id}/assign",
         "/admin/photos/folders/{drive_folder_id}/decision",   # AA-1414: which tour one photo folder belongs to
         "/admin/photos/review/places/decision",               # AA-1414: which place the photos of one label show
+        "/admin/photos/tours/{tour_id}/cover",                # AA-1435: choose / undo a tour's cover photo
         "/admin/content-quality/place-cards", "/admin/content-quality/place-cards/duplicates",
         "/admin/content-quality/place-cards/{card_id}",
     }

@@ -129,6 +129,8 @@ _exempt(_STATE,
         "api/routers/admin_tenant_compliance.py", "services/acp_shared/subject_gate.py",
         "services/content_generation/human_lock.py", "services/content_generation/to_publish.py",
         "services/content_workspace/facts_draft.py", "services/photos/sheet.py", "services/tour_lifecycle/fanout.py")
+_exempt("stores a person's cover choice on the photo itself (photo_kind); the served cover is read live through "
+        "shared.v_tour_photos, so nothing derived from the tour is copied (AA-1435)", "services/photos/tour_cover.py")
 _exempt(_FROZEN, "services/ground_truth/review.py", "services/ground_truth/split_plan.py",
         "services/writing_memory/fact_filter.py")
 _exempt("an agency's saved plan is the plan of its day; the next plan reads today's atoms",
