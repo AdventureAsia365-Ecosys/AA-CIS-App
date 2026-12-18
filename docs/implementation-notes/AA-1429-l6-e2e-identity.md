@@ -60,6 +60,11 @@ e2e-cis-content-lead holds content_lead (which publishes). Root ADR 0006a A10i r
 
 ## Should know
 
+- On Dev the walk's `content-publish-refused` 403 is the E2E read-only cap (`e2e_read_only`), which runs before the
+  publish approval rule. The live sign of the rule is `publish_refusal = approval_required` on the draft read; the unit
+  tests here cover the rule on a real publish. Evidence and the Done comment must not present the 403 as the rule.
+- Code-health line ratchet: `api/core/staff_authz.py` and `api/services/staff_directory.py` sit at their baselines; a
+  new line there needs a line saved elsewhere in the same file.
 - Order on Dev: CIS migration applied → this PR deployed → Infra trigger + mailbox apply → the E2E owner adds the row
   on Platform › Staff (role Content Team, no invitation mail needed) → `node tools/uat/owner-walks.cjs` content steps.
 - Removal with the A10 family: trigger entry, receipt rule recipient, CHECK branch (a new migration), constants, the
