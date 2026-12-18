@@ -47,7 +47,7 @@ from services.content_workspace import facts_draft as FD
 from services.content_workspace import images as IMG
 from services.content_workspace import places as P
 from services.content_workspace import policy
-from services.content_workspace import suppliers as S
+from services.content_workspace import sku as SKU, suppliers as S
 
 logger = structlog.get_logger()
 
@@ -382,11 +382,9 @@ async def read_tour(pool, tour_id: str) -> dict:
         "tour_id": row["tour_id"], "entry_origin": row["entry_origin"], "state": state,
         "editable": manual and state != "retired",
         "facts_two_person": manual and published and two_person,   # a second person publishes the facts draft
-        "reason_required": manual and published, "facts_draft": facts_draft,
+        "reason_required": manual and published, "facts_draft": facts_draft, **SKU.editor_fields(live_row),
         "facts": {**stored, "country": row["country_iso2"], "supplier_id": row["supplier_id"]},
         "country_name": row["country"], "provider": row["provider"], "supplier": supplier,
-        "sku": live_row.get("sku"),   # AA-1427: the SKU field (PUT /tours/{id}/sku), any active tour
-        "active": live_row.get("source_status") == "active" and live_row.get("deleted_at") is None,
         "checklist": items, "completeness": F.completeness(items), "has_draft": has_draft,
         "published_at": _iso(row["published_at"]), "locked": row["human_lock_at"] is not None,
         "from_price": await _from_price(pool, row["catalog_key"]), "limits": lim.as_dict(),

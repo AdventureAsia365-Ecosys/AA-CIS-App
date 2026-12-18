@@ -97,6 +97,13 @@ PROBLEM_TEXT = {
 }
 
 
+def editor_fields(row: Mapping) -> dict:
+    """The SKU fields of the tour editor (store.read_tour): the SKU field (PUT /tours/{id}/sku) is open for any
+    active tour."""
+    return {"sku": row.get("sku"),
+            "active": row.get("source_status") == "active" and row.get("deleted_at") is None}
+
+
 def holder_view(row: Mapping) -> dict:
     return {"tour_id": row["tour_id"], "name": row["src_name"], "country": row["country"]}
 

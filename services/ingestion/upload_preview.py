@@ -113,6 +113,28 @@ def refused_label(row: dict) -> str:
     return f"another row of this file, {row_label(row)}"
 
 
+class FileSkus:
+    """AA-1427: the SKUs a Commit writes, by the preview's rule: a new tour never takes a SKU another active tour or an
+    earlier row of the file has. A refused row is written without its SKU (the refusal kept in ``refused``); a kept
+    SKU is normalised and remembered for the later rows."""
+
+    def __init__(self, conn: Any) -> None:
+        self.conn = conn
+        self.taken: dict[str, str] = {}
+        self.refused: list[dict] = []
+
+    async def admit(self, row: dict) -> None:
+        from services.content_workspace.sku import normal, upload_refusal
+
+        refused = await upload_refusal(self.conn, row, self.taken)
+        if refused:
+            row["sku"] = None
+            self.refused.append(refused)
+        elif normal(row.get("sku")):
+            row["sku"] = normal(row.get("sku"))
+            self.taken[row["sku"]] = refused_label(row)
+
+
 async def preview_rows(conn: Any, tenant_id: str, rows: list[dict], jev_by_row: dict[int, Any],
                        near_dups: Any) -> UploadPreview:
     """Sort the parsed ``rows`` into the four lists. ``jev_by_row``: row index -> its Jev verdict (rows with an

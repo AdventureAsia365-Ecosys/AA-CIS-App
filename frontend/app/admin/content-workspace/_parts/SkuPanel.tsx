@@ -53,24 +53,18 @@ function CheckLine({ typed, current, check, loading }: {
   return <p style={{ ...style, color: K.success }}>{t("free")}</p>;
 }
 
-export function SkuPanel({ tourId, current, active }: { tourId: string; current: string | null; active: boolean }) {
+function useSkuSave(tourId: string) {
   const t = useT(SKU_MSG);
   const toast = useToast();
   const qc = useQueryClient();
-  const writer = useCanWrite("content.write");
-  const [typed, setTyped] = useState(current ?? "");
-  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const check = useSkuCheck(typed, current, tourId);
-  const needReason = reasonNeeded(current, typed);
-  const ready = canSaveSku({ current, typed, reason, check: check.data });
-  const save = async () => {
+  const save = async (typed: string, reason: string, saved: () => void) => {
     setBusy(true);
     try {
       const res = await apiSend<SkuSaved>(skuSaveUrl(tourId), { method: "PUT",
         body: { sku: normalSku(typed) || null, reason: reason.trim() || null } });
       toast.success(!res.sku ? t("cleared") : res.photo_match ? t("saved") : t("savedNoPhotos"), 4000);
-      setReason("");
+      saved();
       void qc.invalidateQueries({ queryKey: ["content-workspace-tour", tourId] });
       void qc.invalidateQueries({ queryKey: ["tour-skus"] });
     } catch (e) {
@@ -79,6 +73,38 @@ export function SkuPanel({ tourId, current, active }: { tourId: string; current:
       setBusy(false);
     }
   };
+  return { busy, save };
+}
+
+function SkuActions({ needReason, reason, onReason, ready, busy, onSave }: {
+  needReason: boolean; reason: string; onReason: (v: string) => void; ready: boolean; busy: boolean;
+  onSave: () => void;
+}) {
+  const t = useT(SKU_MSG);
+  return (
+    <>
+      {needReason && (
+        <Field label={t("reason")} hint={t("reasonHint")}>
+          <Input value={reason} maxLength={500} onChange={(e) => onReason(e.target.value)}
+            data-testid="cw-sku-reason" style={{ width: "100%" }} />
+        </Field>
+      )}
+      <div>
+        <Button size="sm" variant="primary" disabled={!ready || busy} onClick={onSave}
+          testId="cw-sku-save">{busy ? t("saving") : t("save")}</Button>
+      </div>
+    </>
+  );
+}
+
+export function SkuPanel({ tourId, current, active }: { tourId: string; current: string | null; active: boolean }) {
+  const t = useT(SKU_MSG);
+  const writer = useCanWrite("content.write");
+  const [typed, setTyped] = useState(current ?? "");
+  const [reason, setReason] = useState("");
+  const { busy, save } = useSkuSave(tourId);
+  const check = useSkuCheck(typed, current, tourId);
+  const ready = canSaveSku({ current, typed, reason, check: check.data });
   const editable = writer && active;
   return (
     <Section title={t("panelTitle")} testId="cw-sku">
@@ -92,17 +118,9 @@ export function SkuPanel({ tourId, current, active }: { tourId: string; current:
         </Field>
         {!current && !typed && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("none")}</span>}
         <CheckLine typed={typed} current={current} check={check.data} loading={check.isFetching} />
-        {editable && needReason && (
-          <Field label={t("reason")} hint={t("reasonHint")}>
-            <Input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)}
-              data-testid="cw-sku-reason" style={{ width: "100%" }} />
-          </Field>
-        )}
         {editable && (
-          <div>
-            <Button size="sm" variant="primary" disabled={!ready || busy} onClick={() => void save()}
-              testId="cw-sku-save">{busy ? t("saving") : t("save")}</Button>
-          </div>
+          <SkuActions needReason={reasonNeeded(current, typed)} reason={reason} onReason={setReason} ready={ready}
+            busy={busy} onSave={() => void save(typed, reason, () => setReason(""))} />
         )}
         {!writer && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("readOnly")}</span>}
         <Link href={SKU_PAGE} style={{ fontSize: TYPE.caption, color: K.accentDeep }}>{t("openList")}</Link>
