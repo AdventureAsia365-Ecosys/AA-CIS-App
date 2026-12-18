@@ -347,6 +347,14 @@
     "capability": null,
     "module": "api.routers.admin_content_workspace"
   },
+  "GET /admin/content-workspace/skus": {
+    "capability": null,
+    "module": "api.routers.admin_content_workspace"
+  },
+  "GET /admin/content-workspace/skus/check": {
+    "capability": null,
+    "module": "api.routers.admin_content_workspace"
+  },
   "GET /admin/content-workspace/supplier-links": {
     "capability": null,
     "module": "api.routers.admin_content_workspace"
@@ -1667,6 +1675,10 @@
     "capability": "quality.write",
     "module": "api.routers.admin_content_quality"
   },
+  "POST /admin/content-workspace/skus": {
+    "capability": "content.write",
+    "module": "api.routers.admin_content_workspace"
+  },
   "POST /admin/content-workspace/supplier-links": {
     "capability": "content.write",
     "module": "api.routers.admin_content_workspace"
@@ -2496,6 +2508,10 @@
     "module": "api.routers.admin_budgets"
   },
   "PUT /admin/content-workspace/tours/{tour_id}/facts": {
+    "capability": "content.write",
+    "module": "api.routers.admin_content_workspace"
+  },
+  "PUT /admin/content-workspace/tours/{tour_id}/sku": {
     "capability": "content.write",
     "module": "api.routers.admin_content_workspace"
   },

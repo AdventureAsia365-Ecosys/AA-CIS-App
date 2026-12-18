@@ -5,7 +5,8 @@ country (services/photos/photo_places.py), from what is in the database. No Driv
 Payload: {"dry_run": bool (default TRUE: counts and the folders that would change, nothing written),
           "source_id": uuid | None, "country": str | None (the country's name; neither = every active source),
           "parts": a list of "folders", "places", "flags", "recheck" (default ["folders"]),
-          "trigger"?: "after_places" (the automatic recheck)}
+          "trigger"?: "after_places" (the automatic recheck) | "sku_edit" (AA-1427: a tour SKU save queued it; its
+          apply writes only to sources that already have link rows, the others are ``stopped: not_open``)}
 
 The first apply of a source writes its link rows; only then does the photo_sync use the score for it (the
 bootstrap gate: an unreviewed scorer never reaches the photos on a night run). In that first run a folder whose photos
@@ -53,6 +54,8 @@ DEFAULT_PARTS = (FOLDERS,)
 FOLDERS_FIRST = "folders_first"
 ANSWERS_MAX = 1500   # technical-constant: keeps shared.job.result readable; answers_total is complete
 FOLDERS_MISSING = "folders_missing"
+NOT_OPEN = "not_open"            # AA-1427: an automatic run never writes the first link rows of a source
+SKU_TRIGGER = "sku_edit"         # AA-1427: queued by a tour SKU save (services/content_workspace/sku.py)
 CHANGES_MAX = 1000   # technical-constant: keeps shared.job.result readable; changes_total is complete
 SYNC_WAIT_SECONDS = 300   # technical-constant: the automatic run looks again every 5 minutes while a sync runs
 SYNC_RUNNING_SQL = "SELECT 1 FROM shared.job WHERE kind = 'photo_sync' AND status = 'running' LIMIT 1"
@@ -122,13 +125,26 @@ def sources_to_sync_first(sources, missing: Counter, links: dict) -> set[str]:
     return {s for s in sources if missing.get(s) and s not in opened}
 
 
-def summarise(plans: list, labels: dict[str, str], missing: Counter, waiting: set[str]) -> list[dict]:
+def unopened_sources(sources, links: dict) -> set[str]:
+    """AA-1427: the sources without any link row (their bootstrap gate is closed until a reviewed apply)."""
+    opened = {row["drive_source_id"] for row in links.values()}
+    return {s for s in sources if s not in opened}
+
+
+def _stopped(source_id: str, waiting: set[str], closed: set[str]) -> Optional[str]:
+    if source_id in waiting:
+        return FOLDERS_MISSING
+    return NOT_OPEN if source_id in closed else None
+
+
+def summarise(plans: list, labels: dict[str, str], missing: Counter, waiting: set[str],
+              closed: Optional[set[str]] = None) -> list[dict]:
     """Per source: folders and photos per action and per state, and why it cannot be applied (``stopped``)."""
     out: dict[str, dict] = {}
     for source_id, label in labels.items():
         out[source_id] = {"source_id": source_id, "label": label, "folders": 0, "photos": 0, "by_state": {},
                           "by_action": {}, "photos_without_folder": missing.get(source_id, 0),
-                          "stopped": FOLDERS_MISSING if source_id in waiting else None}
+                          "stopped": _stopped(source_id, waiting, closed or set())}
     for p in plans:
         s = out[p.seen.source.source_id]
         s["folders"] += 1
@@ -160,13 +176,17 @@ async def _match_folders(ctx: JobContext, conn, rows, sources: dict, dry_run: bo
     # CPU work (seconds for the whole catalogue): off the worker's event loop
     plans = await asyncio.to_thread(FL.plan_folders, seen, links, match)
     waiting = sources_to_sync_first(sources, missing, links)
-    writable = plans if dry_run else [p for p in plans if p.seen.source.source_id not in waiting]
+    # AA-1427: the run a SKU save queues writes only to sources whose folders were already reviewed
+    closed = unopened_sources(sources, links) - waiting if (ctx.payload or {}).get("trigger") == SKU_TRIGGER else set()
+    held = waiting | closed
+    writable = plans if dry_run else [p for p in plans if p.seen.source.source_id not in held]
     changed = [p for p in writable if FL.is_change(p)]
     res = {"settings": match.policy.as_dict(), "name_match": match.name_match,
-           "sources": summarise(plans, {r["source_id"]: r["label"] for r in rows}, missing, waiting),
+           "sources": summarise(plans, {r["source_id"]: r["label"] for r in rows}, missing, waiting, closed),
            "changes": [FL.describe(p, match) for p in changed[:CHANGES_MAX]], "changes_total": len(changed)}
     if not dry_run:
-        res["stopped"] = FOLDERS_MISSING if waiting == set(sources) else None
+        res["stopped"] = (FOLDERS_MISSING if waiting == set(sources)
+                          else NOT_OPEN if held == set(sources) else None)
         res.update(await _apply(conn, writable))
     return res
 

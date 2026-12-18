@@ -47,7 +47,7 @@ from services.content_workspace import facts_draft as FD
 from services.content_workspace import images as IMG
 from services.content_workspace import places as P
 from services.content_workspace import policy
-from services.content_workspace import suppliers as S
+from services.content_workspace import sku as SKU, suppliers as S
 
 logger = structlog.get_logger()
 
@@ -137,7 +137,7 @@ _TOUR_SQL = """
            rt.duration, rt.group_size, rt.inclusions, rt.exclusions, rt.best_time_to_go, rt.country,
            rt.country_iso2::text AS country_iso2, rt.provider, rt.supplier_id::text AS supplier_id, rt.entry_origin,
            rt.manual_facts::text AS manual_facts, rt.source_status::text AS source_status, rt.deleted_at,
-           rt.ingest_at, (COALESCE(rt.source_group_id, rt.tour_id))::text AS catalog_key,
+           rt.ingest_at, (COALESCE(rt.source_group_id, rt.tour_id))::text AS catalog_key, rt.sku,
            pt.master_status::text AS master_status, pt.deleted_at AS master_deleted_at, pt.published_at,
            pt.human_lock_at
       FROM silver_aa_internal.raw_tours rt
@@ -382,7 +382,7 @@ async def read_tour(pool, tour_id: str) -> dict:
         "tour_id": row["tour_id"], "entry_origin": row["entry_origin"], "state": state,
         "editable": manual and state != "retired",
         "facts_two_person": manual and published and two_person,   # a second person publishes the facts draft
-        "reason_required": manual and published, "facts_draft": facts_draft,
+        "reason_required": manual and published, "facts_draft": facts_draft, **SKU.editor_fields(live_row),
         "facts": {**stored, "country": row["country_iso2"], "supplier_id": row["supplier_id"]},
         "country_name": row["country"], "provider": row["provider"], "supplier": supplier,
         "checklist": items, "completeness": F.completeness(items), "has_draft": has_draft,

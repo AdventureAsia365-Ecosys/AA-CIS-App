@@ -131,6 +131,7 @@ const UNLISTED = new Set([
   "/admin/content-workspace/new",            // AA-1148: New tour of the content workspace list
   "/admin/content-workspace/[tourId]",       // AA-1148: a hand-made tour, opened from the content workspace list
   "/admin/content-workspace/supplier-links", // AA-1148: Supplier links of the content workspace list
+  "/admin/content-workspace/skus", // AA-1427: Tour SKUs, from the content workspace list and the tour editor
   "/admin/review/[id]",                      // AA-1376: one review, opened from a Review Queue row
   "/admin/notifications",                    // AA-1254: the bell's "View all" (topbar, every page)
   "/admin/today/to-publish",                 // AA-1406: Today's "Sent for your approval" / "Sent for approval" tiles

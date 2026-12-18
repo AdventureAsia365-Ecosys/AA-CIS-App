@@ -101,7 +101,8 @@ test("openFirst: only a dynamic staff route, opened from a list page that is its
     assert.ok(PAGES.some((q) => q.path === p.path && !q.openFirst), `${p.slug}: its list page ${p.path} is captured too`);
   }
   assert.deepEqual(changedSlugs(["frontend/app/admin/content-workspace/_parts/FactsForm.tsx"]),
-    ["content-workspace", "content-workspace-new", "content-workspace-supplier-links", "content-workspace-tour"]);
+    ["content-workspace", "content-workspace-new", "content-workspace-skus", "content-workspace-supplier-links",
+      "content-workspace-tour"]);
 });
 
 test("AA-1148: every dynamic admin route is captured; each openFirst test id is rendered by a page", () => {

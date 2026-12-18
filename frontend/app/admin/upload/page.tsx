@@ -710,6 +710,27 @@ function UploadHistorySection({ history, loading, onRefresh }: {
 
 // ─── DuplicateReview (Step 5) ─────────────────────────────────────────────────
 
+type DecisionSent = { ok: boolean; notice?: string; failure?: string };
+
+// One staged row's decision. `notice`: AA-1427, the sheet's SKU is another tour's (the server names the row and the
+// SKU the tour kept); `failure`: the refusal line shown for the row. A network error is a plain failure (no line).
+async function sendDecision(item: StagingItem, dec: Decision, merge: MergeChoice | undefined,
+                            handMade: string): Promise<DecisionSent> {
+  try {
+    const res = await fetch(`/api/admin/upload-staging/${item.staging_id}/decide`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(decisionBody(dec, merge)),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) return { ok: true, notice: body?.sku_refused?.message || undefined };
+    const why = refusalText(body, String(res.status), { [FACT_DRAFT_HAND_MADE]: handMade });
+    return { ok: false, failure: `${item.incoming.src_name || "—"}: ${why}` };
+  } catch {
+    return { ok: false };
+  }
+}
+
 function DuplicateReviewStep({
   batchIds,
   onDone,
@@ -726,6 +747,7 @@ function DuplicateReviewStep({
   const [submitted, setSubmitted] = useState<Record<string, boolean>>({});
   const [error, setError]         = useState("");
   const [merges, setMerges]       = useState<Record<string, MergeChoice>>({});
+  const toast = useToast();
 
   useEffect(() => {
     async function fetchAll() {
@@ -756,22 +778,11 @@ function DuplicateReviewStep({
     const failures: string[] = [];
     for (const item of items) {
       if (submitted[item.staging_id]) continue;
-      const dec = decisions[item.staging_id] || "bypass";
-      try {
-        const res = await fetch(`/api/admin/upload-staging/${item.staging_id}/decide`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(decisionBody(dec, merges[item.staging_id])),
-        });
-        results[item.staging_id] = res.ok;
-        if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          const why = refusalText(body, String(res.status), { [FACT_DRAFT_HAND_MADE]: t("handMadeMatch") });
-          failures.push(`${item.incoming.src_name || "—"}: ${why}`);
-        }
-      } catch {
-        results[item.staging_id] = false;
-      }
+      const sent = await sendDecision(item, decisions[item.staging_id] || "bypass", merges[item.staging_id],
+        t("handMadeMatch"));
+      results[item.staging_id] = sent.ok;
+      if (sent.notice) toast.info(sent.notice, 0);
+      if (sent.failure) failures.push(sent.failure);
     }
     setSubmitted(prev => ({ ...prev, ...results }));
     const allOk = Object.values(results).every(Boolean);

@@ -77,6 +77,12 @@ async def _write_ingest_details(conn, batch_id: str, rows_parsed: int, rows_land
     """, batch_id, json.dumps(details, default=str))
 
 
+def _warn_sku_refused(batch_id: str, refused: list[dict]) -> None:
+    """AA-1427: log the rows whose SKU the Commit refused (written without it)."""
+    if refused:
+        logger.warning("aa1427_upload_sku_refused", batch_id=batch_id, rows=[x["row"] for x in refused])
+
+
 async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", tabs: list[str] | None = None) -> dict:
     """Download Excel từ S3, parse, insert bronze.raw_sources → bronze.raw_tours.
 
@@ -192,6 +198,9 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
         # in-file) tour → skipped, not staged (Nghiệp S206: no manual review for this case).
         from services.ingestion.near_duplicate import Checker as _NearDupChecker
         near_dups = _NearDupChecker(conn, tenant_uuid)
+        # AA-1427: a new tour never takes a SKU another active tour (or an earlier row) has; same rule as the preview
+        from services.ingestion.upload_preview import FileSkus
+        file_skus = FileSkus(conn)
 
         for idx, r in enumerate(records):
             jev = jev_by_row.get(idx)
@@ -270,6 +279,7 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
                     "reason": jev.drop_reason,
                 })
             else:
+                await file_skus.admit(r)
                 near_dups.accept(r)
                 seen_keys.add((nname, nprov))
                 r["source_group_id"] = str(uuid.uuid4())
@@ -290,6 +300,7 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
                                      rows_parsed=len(records), rows_landed=len(ids), drops=drops)
 
         logger.info("inserted", count=len(ids), staged=len(staged_ids), source_id=source_id)
+        _warn_sku_refused(batch_id_new, file_skus.refused)
 
         batch_id = batch_id_new
 
@@ -301,6 +312,7 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
             "staged_ids":    staged_ids,
             "source_id":     batch_id,
             "rows_dropped":  len(insert_failures) + len(in_file_drops),
+            "sku_refused":   file_skus.refused,
         }
 
     except Exception as e:

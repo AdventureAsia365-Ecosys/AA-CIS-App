@@ -120,6 +120,8 @@ export interface TourView {
   country_name: string | null;
   provider: string | null;
   supplier: Supplier | null;
+  sku?: string | null;        // AA-1427: the tour's SKU (the editor's SKU panel, any active tour)
+  active?: boolean;           // AA-1427: the active version, not trashed (only it takes a SKU)
   checklist: CheckItem[];
   completeness: number;
   has_draft: boolean;
