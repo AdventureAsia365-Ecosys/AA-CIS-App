@@ -52,7 +52,9 @@ test("Duplicate Review offers only Bypass and Create a new tour when the match w
   const page = read("../app/admin/upload/page.tsx");
   assert.match(read("../app/admin/upload/MatchNote.tsx"), /if \(item\.matched_hand_made\) return t\("handMadeMatch"\)/);
   // Confirm all shows the hand-made text for a refused merge, not the bare HTTP status
-  assert.match(page, /refusalText\(body, String\(res\.status\), \{ \[FACT_DRAFT_HAND_MADE\]: t\("handMadeMatch"\) \}\)/);
+  // (S315: the per-row request moved into sendDecision(); the caller passes the hand-made text in)
+  assert.match(page, /refusalText\(body, String\(res\.status\), \{ \[FACT_DRAFT_HAND_MADE\]: handMade \}\)/);
+  assert.match(page, /sendDecision\([^;]*t\("handMadeMatch"\)\)/s);
   const msgs = read("../app/admin/upload/messages.ts");
   const lines = msgs.split("\n").filter(l => l.trim().startsWith("handMadeMatch:"));
   assert.equal(lines.length, 2, "handMadeMatch in EN and VI");
