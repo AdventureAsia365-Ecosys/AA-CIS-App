@@ -12,6 +12,12 @@ workspace with its own save rules (reason, two-person publish): this module refu
 
 Undo is a second choice: the caller sends the previous photo id (or null: the automatic cover again) with the photo
 it expects to replace, so an undo never overwrites someone else's newer choice (409 ``cover_changed``).
+
+A choice never loses a role a person gave in the photo import sheet. The country's cover (``country_cover``, one per
+country) is refused (422 ``country_cover``: change it in the sheet). A photo the sheet put in the article (``body``
+with its ``sort_order``) may be chosen: the audit row keeps that role as ``replaced``, and when the choice is cleared
+again (an undo, a newer choice, back to automatic) the photo gets its ``body`` role and order back, read from the
+tour's latest cover audit row when that row made this photo the choice.
 """
 from __future__ import annotations
 
@@ -22,7 +28,7 @@ TOUR_SQL = """SELECT rt.tour_id::text AS tour_id, rt.src_name, rt.country, rt.en
 # The tour's matched photos: the chosen one first, then 290's order. ``served``: a large rendition exists (only a
 # served photo can be shown, so only it can be chosen).
 PHOTOS_SQL = """
-    SELECT p.id::text AS photo_id, p.file_name, p.place_label, (p.photo_kind = 'tour_cover') AS chosen,
+    SELECT p.id::text AS photo_id, p.file_name, p.place_label, p.photo_kind, (p.photo_kind = 'tour_cover') AS chosen,
            (p.s3_key_large IS NOT NULL) AS served, (p.s3_key_small IS NOT NULL) AS has_small
       FROM shared.place_photo p
      WHERE p.tour_id = $1::uuid AND p.status = 'matched'
@@ -32,11 +38,19 @@ COVER_SQL = """SELECT v.photo_id::text AS photo_id, v.path FROM shared.v_tour_ph
 CHOSEN_SQL = """SELECT p.id::text AS photo_id FROM shared.place_photo p
                  WHERE p.tour_id = $1::uuid AND p.photo_kind = 'tour_cover' AND p.status <> 'rejected'
                  FOR UPDATE"""
-CANDIDATE_SQL = """SELECT 1 AS ok FROM shared.place_photo p
+CANDIDATE_SQL = """SELECT p.photo_kind, p.sort_order FROM shared.place_photo p
                     WHERE p.id = $1::uuid AND p.tour_id = $2::uuid AND p.status = 'matched'
                       AND p.s3_key_large IS NOT NULL"""
-# sort_order is cleared exactly when photo_kind is (the rule of ASSIGN_SQL and the sync's UPSERT_SQL).
-CLEAR_SQL = """UPDATE shared.place_photo SET photo_kind = NULL, sort_order = NULL, updated_at = now()
+# The tour's latest cover choice (chain_seq: the audit trigger's insert order, also within one transaction). Its
+# ``replaced`` is the sheet role the chosen photo held before (null: none).
+PRIOR_SQL = """SELECT a.details->>'after' AS photo_id, a.details->'replaced'->>'kind' AS kind,
+                      (a.details->'replaced'->>'sort_order')::int AS sort_order
+                 FROM acp_shared.audit_log a
+                WHERE a.action = $1 AND a.resource_type = 'tour' AND a.resource_id = $2
+                ORDER BY a.chain_seq DESC NULLS LAST, a.created_at DESC LIMIT 1"""
+# Clearing the choice puts back the photo's sheet role ($2/$3: 'body' and its order) or none (NULL, NULL); sort_order
+# goes with photo_kind (the rule of ASSIGN_SQL and the sync's UPSERT_SQL).
+CLEAR_SQL = """UPDATE shared.place_photo SET photo_kind = $2, sort_order = $3, updated_at = now()
                 WHERE id = $1::uuid AND photo_kind = 'tour_cover'"""
 SET_SQL = """UPDATE shared.place_photo SET photo_kind = 'tour_cover', sort_order = NULL, updated_at = now()
               WHERE id = $1::uuid"""
@@ -66,7 +80,7 @@ async def describe(conn, tour_id: str, *, base: str) -> dict:
         "chosen_photo_id": chosen,
         "cover": None if cover is None else {"photo_id": cover["photo_id"], "url": f"{base}{cover['path']}?size=small"},
         "photos": [{"photo_id": r["photo_id"], "file_name": r["file_name"], "place_label": r["place_label"],
-                    "chosen": bool(r["chosen"]), "served": bool(r["served"]),
+                    "kind": r["photo_kind"], "chosen": bool(r["chosen"]), "served": bool(r["served"]),
                     "url_small": _url(base, r["photo_id"]) if r["has_small"] else None} for r in rows],
     }
 
@@ -88,17 +102,31 @@ async def choose(conn, tour_id: str, photo_id: Optional[str], *, actor: str, exp
     current = await conn.fetchval(CHOSEN_SQL, tour_id)
     if expect and current != expected_photo_id:
         raise CoverError(409, "cover_changed", "Someone changed this tour's cover since you opened it: reload it")
-    if photo_id is not None and not await conn.fetchval(CANDIDATE_SQL, photo_id, tour_id):
-        raise CoverError(422, "not_a_tour_photo", "Choose a matched photo of this tour that has its picture file")
     if photo_id == current:
         return {"tour_id": tour_id, "chosen_photo_id": current, "previous_photo_id": current, "changed": False}
+    replaced = None
+    if photo_id is not None:
+        cand = await conn.fetchrow(CANDIDATE_SQL, photo_id, tour_id)
+        if cand is None:
+            raise CoverError(422, "not_a_tour_photo", "Choose a matched photo of this tour that has its picture file")
+        if cand["photo_kind"] == "country_cover":
+            raise CoverError(422, "country_cover", "This photo is the country's cover: change that in the photo "
+                             "import sheet, or choose another photo")
+        if cand["photo_kind"] == "body":
+            replaced = {"kind": "body", "sort_order": cand["sort_order"]}
+    restored = None
     if current is not None:
-        await conn.execute(CLEAR_SQL, current)
+        prior = await conn.fetchrow(PRIOR_SQL, PlatformAuditAction.PHOTO_TOUR_COVER_CHOSEN, tour_id)
+        if prior is not None and prior["photo_id"] == current and prior["kind"] == "body":
+            restored = {"kind": "body", "sort_order": prior["sort_order"]}
+        await conn.execute(CLEAR_SQL, current, *((restored["kind"], restored["sort_order"]) if restored
+                                                 else (None, None)))
     if photo_id is not None:
         await conn.execute(SET_SQL, photo_id)
     await write_audit_log(conn, tenant_id=None, actor=actor, action=PlatformAuditAction.PHOTO_TOUR_COVER_CHOSEN,
                           resource_type="tour", resource_id=tour_id,
-                          details={"before": current, "after": photo_id, "undo": expect})
+                          details={"before": current, "after": photo_id, "undo": expect, "replaced": replaced,
+                                   "restored": restored})
     return {"tour_id": tour_id, "chosen_photo_id": photo_id, "previous_photo_id": current, "changed": True}
 
 

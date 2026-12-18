@@ -66,7 +66,9 @@ function PhotoTile({ photo, tour, writer, busy, onChoose }: {
         {photo.place_label || photo.file_name}
       </span>
       {isCover ? <Badge tone="success">{t("isCover")}</Badge>
-        : writer && canChoose(tour, photo) && (
+        : photo.kind === "country_cover" ? (
+          <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("countryCover")}</span>
+        ) : writer && canChoose(tour, photo) && (
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => onChoose(photo.photo_id)}
             ariaLabel={`${t("setCover")}: ${photo.place_label || photo.file_name}`}>{t("setCover")}</Button>
         )}

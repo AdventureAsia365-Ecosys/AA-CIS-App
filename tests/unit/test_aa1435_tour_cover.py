@@ -15,8 +15,10 @@ NEW = "33333333-3333-3333-3333-333333333333"
 
 
 class FakeConn:
-    def __init__(self, *, origin="sheet", current=None, candidate=True, tour=True):
+    def __init__(self, *, origin="sheet", current=None, candidate=True, tour=True, kind=None, order=None,
+                 prior=None):
         self.origin, self.current, self.candidate, self.tour = origin, current, candidate, tour
+        self.kind, self.order, self.prior = kind, order, prior
         self.calls: list[tuple[str, tuple]] = []
 
     async def execute(self, sql, *args):
@@ -29,21 +31,24 @@ class FakeConn:
                     "entry_origin": self.origin} if self.tour else None
         if sql == TC.COVER_SQL:
             return {"photo_id": NEW, "path": f"/content/photos/{NEW}"}
+        if sql == TC.CANDIDATE_SQL:
+            return {"photo_kind": self.kind, "sort_order": self.order} if self.candidate else None
+        if sql == TC.PRIOR_SQL:
+            assert args == ("photo_tour_cover.chosen", TOUR)
+            return self.prior
         raise AssertionError(sql)
 
     async def fetchval(self, sql, *args):
         if sql == TC.CHOSEN_SQL:
             return self.current
-        if sql == TC.CANDIDATE_SQL:
-            return 1 if self.candidate else None
         raise AssertionError(sql)
 
     async def fetch(self, sql, *args):
         assert sql == TC.PHOTOS_SQL
-        return [{"photo_id": NEW, "file_name": "b.jpg", "place_label": "Corran Ridge", "chosen": True, "served": True,
-                 "has_small": True},
-                {"photo_id": OLD, "file_name": "a.jpg", "place_label": None, "chosen": False, "served": False,
-                 "has_small": False}]
+        return [{"photo_id": NEW, "file_name": "b.jpg", "place_label": "Corran Ridge", "photo_kind": "tour_cover",
+                 "chosen": True, "served": True, "has_small": True},
+                {"photo_id": OLD, "file_name": "a.jpg", "place_label": None, "photo_kind": "country_cover",
+                 "chosen": False, "served": False, "has_small": False}]
 
 
 @pytest.fixture
@@ -70,19 +75,21 @@ def test_choose_replaces_the_previous_choice_and_audits_last(audit):
     conn = FakeConn(current=OLD)
     done = _run(TC.choose(conn, TOUR, NEW, actor="admin:zz"))
     assert done == {"tour_id": TOUR, "chosen_photo_id": NEW, "previous_photo_id": OLD, "changed": True}
-    assert _writes(conn) == [(TC.CLEAR_SQL, (OLD,)), (TC.SET_SQL, (NEW,))]       # clear first: one cover per tour
+    # clear first: one cover per tour
+    assert _writes(conn) == [(TC.CLEAR_SQL, (OLD, None, None)), (TC.SET_SQL, (NEW,))]
     assert audit == [{"tenant_id": None, "actor": "admin:zz", "action": "photo_tour_cover.chosen",
                       "resource_type": "tour", "resource_id": TOUR,
-                      "details": {"before": OLD, "after": NEW, "undo": False}}]
+                      "details": {"before": OLD, "after": NEW, "undo": False, "replaced": None, "restored": None}}]
 
 
 def test_undo_restores_the_previous_photo_or_the_automatic_cover(audit):
     conn = FakeConn(current=NEW)
     done = _run(TC.choose(conn, TOUR, OLD, actor="admin:zz", expect=True, expected_photo_id=NEW))
-    assert done["chosen_photo_id"] == OLD and _writes(conn) == [(TC.CLEAR_SQL, (NEW,)), (TC.SET_SQL, (OLD,))]
+    assert done["chosen_photo_id"] == OLD
+    assert _writes(conn) == [(TC.CLEAR_SQL, (NEW, None, None)), (TC.SET_SQL, (OLD,))]
     conn = FakeConn(current=NEW)
     done = _run(TC.choose(conn, TOUR, None, actor="admin:zz", expect=True, expected_photo_id=NEW))
-    assert done["chosen_photo_id"] is None and _writes(conn) == [(TC.CLEAR_SQL, (NEW,))]
+    assert done["chosen_photo_id"] is None and _writes(conn) == [(TC.CLEAR_SQL, (NEW, None, None))]
     assert [a["details"]["undo"] for a in audit] == [True, True]
 
 
@@ -98,10 +105,30 @@ def test_the_same_choice_writes_nothing(audit):
     assert _writes(conn) == [] and audit == []
 
 
+def test_choosing_an_article_photo_keeps_its_role_for_the_undo(audit):
+    conn = FakeConn(current=OLD, kind="body", order=4)
+    _run(TC.choose(conn, TOUR, NEW, actor="a"))
+    assert audit[-1]["details"]["replaced"] == {"kind": "body", "sort_order": 4}
+    # the undo clears NEW: the latest cover audit row made NEW the choice, so NEW gets 'body' 4 back
+    conn = FakeConn(current=NEW, prior={"photo_id": NEW, "kind": "body", "sort_order": 4})
+    _run(TC.choose(conn, TOUR, OLD, actor="a", expect=True, expected_photo_id=NEW))
+    assert _writes(conn) == [(TC.CLEAR_SQL, (NEW, "body", 4)), (TC.SET_SQL, (OLD,))]
+    assert audit[-1]["details"]["restored"] == {"kind": "body", "sort_order": 4}
+
+
+def test_a_role_is_restored_only_from_the_row_that_made_the_photo_the_choice(audit):
+    # the latest row chose another photo (the sheet set NEW since): NEW is cleared to no role
+    conn = FakeConn(current=NEW, prior={"photo_id": OLD, "kind": "body", "sort_order": 4})
+    _run(TC.choose(conn, TOUR, None, actor="a"))
+    assert _writes(conn) == [(TC.CLEAR_SQL, (NEW, None, None))] and audit[-1]["details"]["restored"] is None
+
+
 @pytest.mark.parametrize("conn,code,status", [
     (FakeConn(origin="manual"), "hand_made", 409),
     (FakeConn(tour=False), "not_found", 404),
     (FakeConn(candidate=False), "not_a_tour_photo", 422),
+    (FakeConn(kind="country_cover"), "country_cover", 422),
+    (FakeConn(current=OLD, kind="country_cover"), "country_cover", 422),
 ])
 def test_refusals(conn, code, status, audit):
     with pytest.raises(TC.CoverError) as err:
@@ -116,6 +143,7 @@ def test_describe_lists_the_chosen_photo_and_the_cover_shown():
     assert got["cover"] == {"photo_id": NEW, "url": f"https://img.example/content/photos/{NEW}?size=small"}
     assert [p["url_small"] for p in got["photos"]] == [f"https://img.example/content/photos/{NEW}?size=small", None]
     assert [p["served"] for p in got["photos"]] == [True, False]
+    assert [p["kind"] for p in got["photos"]] == ["tour_cover", "country_cover"]
 
 
 def test_the_write_route_needs_photos_write():

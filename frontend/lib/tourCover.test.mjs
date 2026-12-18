@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { canChoose, chooseBody, coverState, coverUrl, undoBody } from "./tourCover.ts";
 
-const photo = (id, extra = {}) => ({ photo_id: id, file_name: `${id}.jpg`, place_label: null, chosen: false,
+const photo = (id, extra = {}) => ({ photo_id: id, file_name: `${id}.jpg`, place_label: null, kind: null, chosen: false,
   served: true, url_small: null, ...extra });
 
 test("the route names the tour", () => {
@@ -21,6 +21,8 @@ test("only a served photo of a sheet tour that is not the choice can be chosen",
   assert.equal(canChoose(tour, photo("p2")), true);
   assert.equal(canChoose(tour, photo("p1")), false);
   assert.equal(canChoose(tour, photo("p3", { served: false })), false);
+  assert.equal(canChoose(tour, photo("p4", { kind: "country_cover" })), false);
+  assert.equal(canChoose(tour, photo("p5", { kind: "body" })), true);
   assert.equal(canChoose({ ...tour, hand_made: true }, photo("p2")), false);
 });
 
