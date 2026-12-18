@@ -44,6 +44,7 @@ from services.notifications import EventType, NotificationService
 from shared.tour_liveness import SourceState, source_not_live_message
 from shared.repository.raw_tour_repository import source_columns
 
+from services.content_workspace import sku as _sku
 from . import derivatives as _d, hand_made as _hand_made
 from . import policy as _policy
 
@@ -513,21 +514,38 @@ async def supersede(conn, *, decision: str, tenant_id: str, batch_id: str, paylo
                 "WHERE source_group_id = $1::uuid", group_id)
         before = await served_state(conn, source_id)
         old_live: list[str] = []
+        live_sku: Optional[str] = None
         if decision in ("replace", "update") and matched_group_id and decision != "create_new":
             rows = await conn.fetch("""
                 UPDATE silver_aa_internal.raw_tours
                    SET source_status = 'superseded'::silver_aa_internal.source_status_enum
                  WHERE source_group_id = $1::uuid AND source_status = 'active'
-                RETURNING tour_id::text AS tour_id
+                RETURNING tour_id::text AS tour_id, sku
             """, group_id)
             old_live = [r["tour_id"] for r in rows]
+            live_sku = next((_sku.normal(r["sku"]) for r in rows if _sku.normal(r["sku"])), None)
         status = "superseded" if decision == "keep_both" else "active"
+        sku_refused = None
+        if status == "active":
+            # AA-1427: the SKU follows the tour, not the sheet: a blank sheet SKU keeps the live one; a SKU another
+            # tour has is refused with the row named (the tour keeps its SKU, a new tour gets none)
+            sku_key, sku_refused = await _sku.version_sku(conn, payload, live_key=live_sku,
+                                                          group_key=group_id if old_live else None)
+            payload = {**payload, "sku": sku_key}
         new_tour_id = await _insert_version(conn, tenant_id=tenant_id, batch_id=batch_id, payload=payload,
                                             group_id=group_id, version=version, status=status)
         out = Outcome("supersede", new_tour_id, await key_of(conn, new_tour_id), payload.get("src_name") or "")
         out.before = before
         out.extra.update({"decision": decision, "superseded": old_live, "source_version": version})
+        if sku_refused:
+            out.extra["sku_refused"] = sku_refused
+            logger.warning("aa1427_staged_sku_refused", tour_id=new_tour_id, sku=sku_refused["sku"],
+                           kept=sku_refused["kept"])
         await _cascade(conn, out, actor, superseded=old_live or None, replaced_by=new_tour_id)
+        if old_live and payload["sku"] != live_sku:      # audit row last: its trigger holds a transaction lock
+            await _sku.audit_version_change(conn, actor=actor, tour_id=new_tour_id, sku=payload["sku"],
+                                            previous=live_sku, source="upload", country=payload.get("country"),
+                                            name=payload.get("src_name"))
     return out
 
 
@@ -549,9 +567,10 @@ async def set_active(conn, tour_id, *, actor: str = "admin") -> Outcome:
             UPDATE silver_aa_internal.raw_tours
                SET source_status = 'superseded'::silver_aa_internal.source_status_enum
              WHERE source_group_id = $1::uuid AND source_status = 'active' AND tour_id <> $2::uuid
-            RETURNING tour_id::text AS tour_id
+            RETURNING tour_id::text AS tour_id, sku
         """, v["source_group_id"], out.tour_id)
         old_live = [r["tour_id"] for r in rows]
+        sku_change = await _version_switch_sku(conn, v, rows, out) if v["source_status"] != "active" else None
         await conn.execute("""
             UPDATE silver_aa_internal.raw_tours
                SET source_status = 'active'::silver_aa_internal.source_status_enum
@@ -566,8 +585,34 @@ async def set_active(conn, tour_id, *, actor: str = "admin") -> Outcome:
         out.masters_on = [r["tour_id"] for r in on]
         await _hold_reenabled_for_policy(conn, out)
         await _cascade(conn, out, actor, superseded=old_live or None, replaced_by=out.tour_id)
+        if sku_change:                                    # audit row last: its trigger holds a transaction lock
+            await _sku.audit_version_change(conn, actor=actor, tour_id=out.tour_id, **sku_change)
         out.add_recompute(out.tour_id, "inactive" if out.tour_id in out.extra.get("policy_held", []) else "active")
     return out
+
+
+async def _version_switch_sku(conn, v, live_rows, out: Outcome) -> Optional[dict]:
+    """AA-1427: the SKU of a version set_active makes live. The SKU follows the tour: the version takes the live
+    version's SKU (staff may have set it in the editor after that version was superseded); with no live SKU it keeps
+    its own unless another tour has it (then none, the refusal in ``out.extra``). Writes the version's SKU; returns
+    the audit fields when the tour's SKU changed (a live version existed), else None."""
+    live_sku = next((_sku.normal(r["sku"]) for r in live_rows if _sku.normal(r["sku"])), None)
+    row = await conn.fetchrow("SELECT src_name, sku, country FROM silver_aa_internal.raw_tours "
+                              "WHERE tour_id = $1::uuid", out.tour_id)
+    if live_sku:
+        key = live_sku
+    else:
+        key, refused = await _sku.version_sku(conn, dict(row), live_key=None, group_key=v["source_group_id"])
+        if refused:
+            out.extra["sku_refused"] = refused
+            logger.warning("aa1427_set_active_sku_refused", tour_id=out.tour_id, sku=refused["sku"])
+    if key != (row["sku"] or None):
+        await conn.execute("UPDATE silver_aa_internal.raw_tours SET sku = $2 WHERE tour_id = $1::uuid", out.tour_id,
+                           key)
+    if live_rows and key != live_sku:
+        return {"sku": key, "previous": live_sku, "source": "set_active", "country": row["country"],
+                "name": row["src_name"]}
+    return None
 
 
 # ── Master actions ─────────────────────────────────────────────────────────────────────────────────────────────────

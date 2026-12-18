@@ -726,6 +726,7 @@ function DuplicateReviewStep({
   const [submitted, setSubmitted] = useState<Record<string, boolean>>({});
   const [error, setError]         = useState("");
   const [merges, setMerges]       = useState<Record<string, MergeChoice>>({});
+  const toast = useToast();
 
   useEffect(() => {
     async function fetchAll() {
@@ -764,7 +765,11 @@ function DuplicateReviewStep({
           body: JSON.stringify(decisionBody(dec, merges[item.staging_id])),
         });
         results[item.staging_id] = res.ok;
-        if (!res.ok) {
+        if (res.ok) {
+          // AA-1427: the sheet's SKU is another tour's: the server names the row and the SKU the tour kept
+          const body = await res.json().catch(() => ({}));
+          if (body?.sku_refused?.message) toast.info(body.sku_refused.message, 0);
+        } else {
           const body = await res.json().catch(() => ({}));
           const why = refusalText(body, String(res.status), { [FACT_DRAFT_HAND_MADE]: t("handMadeMatch") });
           failures.push(`${item.incoming.src_name || "—"}: ${why}`);

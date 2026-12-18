@@ -62,7 +62,8 @@ async def _tour(c, name, sku=None, deleted=False, country="Vietnam"):
 
 async def _audits(c, tid):
     return [json.loads(r["details"]) if isinstance(r["details"], str) else r["details"] for r in await c.fetch(
-        "SELECT details FROM acp_shared.audit_log WHERE action = $1 AND resource_id = $2 ORDER BY created_at",
+        "SELECT details FROM acp_shared.audit_log WHERE action = $1 AND resource_id = $2 "
+        "ORDER BY created_at, chain_seq",
         S.AUDIT_ACTION, tid)]
 
 
@@ -160,3 +161,90 @@ async def test_a_save_queues_one_photo_match_run_for_a_country_with_a_source(con
     country = await conn.fetchval("SELECT name FROM shared.countries WHERE iso2 = 'VN'")
     assert (payload["trigger"], payload["country"], payload["dry_run"], payload["parts"]) == (
         "sku_edit", country, False, ["folders"])
+
+
+# ── the other write paths of the Upload: the staged accept (supersede) and set_active (review of S315) ──────────────
+async def _live(c, name, sku=None):
+    """A live sheet version 1 of its own key (the shape a Replace / Update of the Upload's Duplicate Review matches)."""
+    tid = str(uuid.uuid4())
+    await c.execute("""INSERT INTO silver_aa_internal.raw_tours (tour_id, tenant_id, batch_id, src_name, country, sku,
+                                                                 entry_origin, source_group_id, source_version,
+                                                                 source_status)
+                       VALUES ($1::uuid, $2::uuid, $3::uuid, $4, 'Vietnam', $5, 'sheet', $1::uuid, 1, 'active')""",
+                    tid, MASTER, BATCH_ID, name, sku)
+    return tid
+
+
+async def _accept(c, decision, matched, sheet_sku, name="Zz1427f Lumen Lake Walk"):
+    from services.tour_lifecycle import supersede
+    payload = {"src_name": name, "country": "Vietnam", "sku": sheet_sku, "source_tab": "Tour Data",
+               "source_row_from": 9}
+    return await supersede(c, decision=decision, tenant_id=MASTER, batch_id=BATCH_ID, payload=payload,
+                           matched_tour_id=matched, matched_group_id=matched, actor="admin:test")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("decision", ["replace", "update"])
+async def test_a_reupload_without_a_sku_keeps_the_tour_sku(conn, decision):
+    live = await _live(conn, "Zz1427f Lumen Lake Walk", sku="ZQF-41")
+    out = await _accept(conn, decision, live, None)
+    assert await _sku(conn, out.tour_id) == "ZQF-41" and "sku_refused" not in out.extra
+    assert await _audits(conn, out.tour_id) == []                                 # the tour's SKU did not change
+
+
+@pytest.mark.asyncio
+async def test_a_reupload_with_a_sku_another_tour_has_keeps_the_tour_sku_and_names_the_row(conn):
+    live = await _live(conn, "Zz1427f Lumen Lake Walk", sku="ZQF-42")
+    await _live(conn, "Zz1427f Orrin Pass Ride", sku="ZQF-HELD2")
+    out = await _accept(conn, "replace", live, " zqf-held2 ")
+    assert await _sku(conn, out.tour_id) == "ZQF-42"
+    refused = out.extra["sku_refused"]
+    assert (refused["sku"], refused["kept"], refused["reason"]) == ("ZQF-HELD2", "ZQF-42", "sku_shared")
+    assert refused["message"].startswith("Row 9 of Tour Data (\u201cZz1427f Lumen Lake Walk\u201d): SKU ZQF-HELD2 "
+                                         "is already on \u201cZz1427f Orrin Pass Ride\u201d")
+    assert await _audits(conn, out.tour_id) == []
+
+
+@pytest.mark.asyncio
+async def test_a_reupload_with_a_free_new_sku_takes_it_with_an_audit_row(conn):
+    live = await _live(conn, "Zz1427f Lumen Lake Walk", sku="ZQF-43")
+    out = await _accept(conn, "update", live, "zqf-43b")
+    assert await _sku(conn, out.tour_id) == "ZQF-43B" and "sku_refused" not in out.extra
+    audit = (await _audits(conn, out.tour_id))[-1]
+    assert (audit["sku"], audit["previous_sku"], audit["source"]) == ("ZQF-43B", "ZQF-43", "upload")
+
+
+@pytest.mark.asyncio
+async def test_create_new_never_takes_a_sku_another_tour_has(conn):
+    live = await _live(conn, "Zz1427f Lumen Lake Walk", sku="ZQF-44")
+    out = await _accept(conn, "create_new", live, "ZQF-44")
+    assert out.tour_id != live and await _sku(conn, out.tour_id) is None
+    assert out.extra["sku_refused"]["kept"] is None and await _sku(conn, live) == "ZQF-44"
+
+
+@pytest.mark.asyncio
+async def test_set_active_brings_the_tour_sku_to_the_older_version(conn):
+    from services.tour_lifecycle import set_active
+    live = await _live(conn, "Zz1427f Lumen Lake Walk", sku="ZQF-45")
+    old = await _live(conn, "Zz1427f Lumen Lake Walk")
+    await conn.execute("UPDATE silver_aa_internal.raw_tours SET source_group_id = $1::uuid, source_version = CASE "
+                       "WHEN tour_id = $1::uuid THEN 2 ELSE 1 END, source_status = CASE WHEN tour_id = $1::uuid THEN "
+                       "'active' ELSE 'superseded' END::silver_aa_internal.source_status_enum "
+                       "WHERE tour_id IN ($1::uuid, $2::uuid)", live, old)
+    out = await set_active(conn, old)
+    assert await _sku(conn, old) == "ZQF-45" and "sku_refused" not in out.extra
+    assert await _audits(conn, old) == []
+
+
+@pytest.mark.asyncio
+async def test_set_active_drops_an_old_version_sku_another_tour_now_has(conn):
+    from services.tour_lifecycle import set_active
+    live = await _live(conn, "Zz1427f Lumen Lake Walk")
+    old = await _live(conn, "Zz1427f Lumen Lake Walk", sku="ZQF-46")
+    await _live(conn, "Zz1427f Orrin Pass Ride", sku="ZQF-46")
+    await conn.execute("UPDATE silver_aa_internal.raw_tours SET source_group_id = $1::uuid, source_version = CASE "
+                       "WHEN tour_id = $1::uuid THEN 2 ELSE 1 END, source_status = CASE WHEN tour_id = $1::uuid THEN "
+                       "'active' ELSE 'superseded' END::silver_aa_internal.source_status_enum "
+                       "WHERE tour_id IN ($1::uuid, $2::uuid)", live, old)
+    out = await set_active(conn, old)
+    assert await _sku(conn, old) is None and out.extra["sku_refused"]["sku"] == "ZQF-46"

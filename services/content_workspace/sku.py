@@ -369,19 +369,49 @@ def row_label(row: Mapping) -> str:
     return f"\u201c{name}\u201d"
 
 
-async def upload_refusal(conn, row: Mapping, in_file: dict[str, str]) -> Optional[dict]:
-    """The SKU of a row the Upload writes as a NEW tour, refused when another active tour carries it or an earlier
-    row of the file took it: the tour is written without the SKU and the row is named. None when it is kept (or
-    blank). ``in_file``: SKU key -> label of the row that took it; the caller adds a kept SKU to it."""
+async def upload_refusal(conn, row: Mapping, in_file: dict[str, str], *, group_key: Optional[str] = None,
+                         kept: Optional[str] = None) -> Optional[dict]:
+    """The SKU of a row the Upload writes, refused when another active tour carries it or an earlier row of the file
+    took it: the row is named. None when it is kept (or blank). ``in_file``: SKU key -> label of the row that took it;
+    the caller adds a kept SKU to it. ``group_key``: the source group the row becomes a version of (its own versions
+    are not another tour). ``kept``: the SKU the tour keeps instead (a re-upload of a tour that has one); without it
+    the tour is written without a SKU."""
     key = normal(row.get("sku"))
     if not key:
         return None
     if key in in_file:
         holder = in_file[key]
-    elif (held := others(await conn.fetch(HOLDERS_SQL, [key]), None, None)):
+    elif (held := others(await conn.fetch(HOLDERS_SQL, [key]), None, group_key)):
         holder = f"\u201c{held[0]['name']}\u201d" + (f" ({held[0]['country']})" if held[0].get("country") else "")
     else:
         return None
-    return {"sku": key, "row": row_label(row), "holder": holder, "reason": "sku_shared",
-            "message": f"{row_label(row)}: SKU {key} is already on {holder}. The tour is saved without a SKU; give "
-                       "it its own SKU in the tour editor."}
+    outcome = (f"The tour keeps its SKU {kept}." if kept else
+               "The tour is saved without a SKU; give it its own SKU in the tour editor.")
+    return {"sku": key, "row": row_label(row), "holder": holder, "reason": "sku_shared", "kept": kept or None,
+            "message": f"{row_label(row)}: SKU {key} is already on {holder}. {outcome}"}
+
+
+async def version_sku(conn, row: Mapping, *, live_key: Optional[str],
+                      group_key: Optional[str]) -> tuple[Optional[str], Optional[dict]]:
+    """The SKU a version is written with when it becomes the live one of a tour (the Upload's staged accept:
+    replace / update / create_new). ``live_key``: the SKU of the live version it replaces (staff may have set it in
+    the editor, or the S313 backfill), None for a new tour. A blank sheet SKU keeps ``live_key``; the same SKU is
+    kept; another one is taken only when no other tour has it, else the tour keeps ``live_key`` and the refusal names
+    the row. Returns (SKU key to write or None, refusal or None)."""
+    live_key = normal(live_key) or None
+    key = normal(row.get("sku"))
+    if not key or key == live_key:
+        return live_key, None
+    await conn.fetchval(LOCK_SQL, key)    # a save of the same SKU on another tour waits for this transaction
+    refused = await upload_refusal(conn, row, {}, group_key=group_key, kept=live_key)
+    if refused:
+        return live_key, refused
+    return key, None
+
+
+async def audit_version_change(conn, *, actor: str, tour_id: str, sku: Optional[str], previous: Optional[str],
+                               source: str, country: Optional[str], name: Optional[str]) -> None:
+    """The ``tour.sku_changed`` row of a SKU that a sheet re-upload or a version switch changed (no reason asked:
+    the person chose the sheet or the version, not the SKU)."""
+    await _audit(conn, actor=actor, tour_id=tour_id, sku=sku, previous=previous, reason=None, source=source,
+                 country=country, name=name)

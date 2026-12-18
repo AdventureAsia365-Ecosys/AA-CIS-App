@@ -111,6 +111,10 @@ class _Conn:
         self.asked.append(keys)
         return [h for h in self.holders if h["sku_key"] in keys]
 
+    async def fetchval(self, sql, *args):
+        self.locked = getattr(self, "locked", []) + list(args)
+        return True
+
 
 @pytest.mark.asyncio
 async def test_upload_refuses_a_sku_another_tour_has_and_names_the_row():
@@ -129,6 +133,31 @@ async def test_upload_refuses_a_sku_an_earlier_row_of_the_file_took():
     conn = _Conn()
     out = await S.upload_refusal(conn, {"src_name": "Quiet Bay", "sku": "ZQ-6"}, {"ZQ-6": "another row"})
     assert out["holder"] == "another row" and conn.asked == []
+
+
+@pytest.mark.asyncio
+async def test_a_new_version_keeps_the_tour_sku_when_the_sheet_has_none_or_the_same():
+    conn = _Conn([_t(C, "Kavora Ridge Trek", "ZQ-5")])
+    assert await S.version_sku(conn, {"src_name": "Kavora Ridge Trek", "sku": ""}, live_key="zq-5",
+                               group_key=C) == ("ZQ-5", None)
+    assert await S.version_sku(conn, {"src_name": "Kavora Ridge Trek", "sku": "zq-5 "}, live_key="ZQ-5",
+                               group_key=C) == ("ZQ-5", None)
+    assert conn.asked == []
+
+
+@pytest.mark.asyncio
+async def test_a_new_version_takes_a_free_sheet_sku_and_refuses_another_tours_one():
+    conn = _Conn([_t(C, "Kavora Ridge Trek", "ZQ-5"), _t(D, "Lumen Lake Walk", "ZQ-7")])
+    row = {"src_name": "Lumen Lake Walk", "sku": "zq-8", "source_tab": "Tour Data", "source_row_from": 4}
+    assert await S.version_sku(conn, row, live_key="ZQ-7", group_key=D) == ("ZQ-8", None)
+    key, refused = await S.version_sku(conn, {**row, "sku": "ZQ-5"}, live_key="ZQ-7", group_key=D)
+    assert key == "ZQ-7" and refused["kept"] == "ZQ-7"
+    assert refused["message"].endswith("is already on \u201cKavora Ridge Trek\u201d (Laos). The tour keeps its "
+                                       "SKU ZQ-7.")
+    key, refused = await S.version_sku(conn, {**row, "sku": "ZQ-5"}, live_key=None, group_key=None)
+    assert key is None and refused["kept"] is None and "saved without a SKU" in refused["message"]
+    # the tour's own versions are not another tour
+    assert await S.version_sku(conn, {**row, "sku": "ZQ-7"}, live_key=None, group_key=D) == ("ZQ-7", None)
 
 
 @pytest.mark.asyncio

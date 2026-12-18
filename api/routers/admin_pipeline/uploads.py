@@ -556,6 +556,8 @@ async def decide_staging(
         "new_tour_id": new_tour_id,
         "restored_tour_id": restored_tour_id,
         "lifecycle": outcome.summary(),
+        # AA-1427: the sheet's SKU was refused (another tour has it): the row named, the SKU the tour kept
+        "sku_refused": (getattr(outcome, "extra", None) or {}).get("sku_refused"),
     }
 
 
@@ -582,7 +584,9 @@ async def set_tour_active(
         raise _lifecycle_http(e)
     logger.info("tour_set_active", tour_id=tour_id, source_id=outcome.source_id)
     await run_after_commit(pool, outcome)
-    return {"tour_id": outcome.tour_id, "source_status": "active", "lifecycle": outcome.summary()}
+    # AA-1427: this version's SKU is another tour's (it goes live without one)
+    return {"tour_id": outcome.tour_id, "source_status": "active", "lifecycle": outcome.summary(),
+            "sku_refused": (getattr(outcome, "extra", None) or {}).get("sku_refused")}
 
 
 @router.delete("/raw-tours/{tour_id}")
