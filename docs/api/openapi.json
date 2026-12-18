@@ -44892,7 +44892,7 @@
         ]
       },
       "post": {
-        "description": "Writes place_photo.photo_kind 'tour_cover' (services/photos/tour_cover.py); shared.v_tour_photos serves it as\nthe cover, so TripPlanner, the agency pool and Booking show it. After the commit, best effort: one TripPlanner\ncatalogue purge (its pages drop their cached copy) and one tour sync check (AA-1428) that proves it.",
+        "description": "Writes place_photo.photo_kind 'tour_cover'; shared.v_tour_photos serves it as the cover (TripPlanner, the\nagency pool, Booking). After the commit, best effort: one catalogue purge and one tour sync check (AA-1428).",
         "operationId": "choose_tour_cover_admin_photos_tours__tour_id__cover_post",
         "parameters": [
           {

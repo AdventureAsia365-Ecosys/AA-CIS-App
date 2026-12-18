@@ -146,6 +146,39 @@ def test_describe_lists_the_chosen_photo_and_the_cover_shown():
     assert [p["kind"] for p in got["photos"]] == ["tour_cover", "country_cover"]
 
 
+class TxConn:
+    def transaction(self):
+        class _Tx:
+            async def __aenter__(self):
+                return None
+
+            async def __aexit__(self, *exc):
+                return False
+        return _Tx()
+
+
+def test_after_change_purges_and_queues_one_check_best_effort(monkeypatch):
+    import services.jobs.tripplanner_purge_job as P
+    from services.tour_sync import schedule
+
+    async def purge(conn, **kw):
+        assert kw == {"reason": "photos_changed", "created_by": "admin:zz"}
+        return "purge-1"
+
+    async def queued(conn, trigger, actor):
+        assert trigger == schedule.AFTER_CHANGE
+        return "check-1", True
+
+    async def broken(conn, trigger, actor):
+        raise RuntimeError("no queue")
+
+    monkeypatch.setattr(P, "enqueue_catalog_text", purge)
+    monkeypatch.setattr(schedule, "queue_now", queued)
+    assert _run(TC.after_change(TxConn(), actor="admin:zz", tour_id=TOUR)) == ("purge-1", "check-1")
+    monkeypatch.setattr(schedule, "queue_now", broken)
+    assert _run(TC.after_change(TxConn(), actor="admin:zz", tour_id=TOUR)) == ("purge-1", None)
+
+
 def test_the_write_route_needs_photos_write():
     from api.core.staff_authz import PHOTOS_WRITE, POLICY
     assert POLICY[("POST", "/admin/photos/tours/{tour_id}/cover")] == PHOTOS_WRITE

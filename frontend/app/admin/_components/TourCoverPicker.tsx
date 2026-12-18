@@ -46,32 +46,47 @@ function useChoose(tourId: string) {
   return { busy, choose: (photoId: string | null) => void send(chooseBody(photoId), false) };
 }
 
-function PhotoTile({ photo, tour, writer, busy, onChoose }: {
-  photo: CoverPhoto; tour: TourCover; writer: boolean; busy: boolean; onChoose: (id: string) => void;
-}) {
+type TileProps = { photo: CoverPhoto; tour: TourCover; writer: boolean; busy: boolean; onChoose: (id: string) => void };
+
+function Thumb({ photo, isCover }: { photo: CoverPhoto; isCover: boolean }) {
   const t = useT(COVER_MSG);
-  const isCover = tour.cover?.photo_id === photo.photo_id;
+  if (!photo.url_small) {
+    return (
+      <div style={{ width: THUMB_H * 1.5, height: THUMB_H, borderRadius: 6, background: K.line2, display: "grid",
+        placeItems: "center", fontSize: TYPE.caption, color: K.muted }}>{t("noFile")}</div>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- public redirect URL, small thumbnails
+    <img src={photo.url_small} alt={t("photoAlt", photo.place_label || photo.file_name)} loading="lazy"
+      style={{ width: THUMB_H * 1.5, height: THUMB_H, objectFit: "cover", borderRadius: 6, background: K.line2,
+        outline: isCover ? `2px solid ${K.accent}` : undefined }} />
+  );
+}
+
+/** Under a tile: the cover badge, the country-cover note (changed in the sheet), or "Set as cover". */
+function TileAction({ photo, tour, writer, busy, onChoose }: TileProps) {
+  const t = useT(COVER_MSG);
+  if (tour.cover?.photo_id === photo.photo_id) return <Badge tone="success">{t("isCover")}</Badge>;
+  if (photo.kind === "country_cover") {
+    return <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("countryCover")}</span>;
+  }
+  if (!writer || !canChoose(tour, photo)) return null;
+  return (
+    <Button size="sm" variant="secondary" disabled={busy} onClick={() => onChoose(photo.photo_id)}
+      ariaLabel={`${t("setCover")}: ${photo.place_label || photo.file_name}`}>{t("setCover")}</Button>
+  );
+}
+
+function PhotoTile(props: TileProps) {
+  const { photo, tour } = props;
   return (
     <div data-testid="tour-cover-photo" style={{ display: "grid", gap: SPACE.xs, width: THUMB_H * 1.5 }}>
-      {photo.url_small ? (
-        // eslint-disable-next-line @next/next/no-img-element -- public redirect URL, small thumbnails
-        <img src={photo.url_small} alt={t("photoAlt", photo.place_label || photo.file_name)} loading="lazy"
-          style={{ width: THUMB_H * 1.5, height: THUMB_H, objectFit: "cover", borderRadius: 6, background: K.line2,
-            outline: isCover ? `2px solid ${K.accent}` : undefined }} />
-      ) : (
-        <div style={{ width: THUMB_H * 1.5, height: THUMB_H, borderRadius: 6, background: K.line2, display: "grid",
-          placeItems: "center", fontSize: TYPE.caption, color: K.muted }}>{t("noFile")}</div>
-      )}
+      <Thumb photo={photo} isCover={tour.cover?.photo_id === photo.photo_id} />
       <span style={{ fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>
         {photo.place_label || photo.file_name}
       </span>
-      {isCover ? <Badge tone="success">{t("isCover")}</Badge>
-        : photo.kind === "country_cover" ? (
-          <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("countryCover")}</span>
-        ) : writer && canChoose(tour, photo) && (
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => onChoose(photo.photo_id)}
-            ariaLabel={`${t("setCover")}: ${photo.place_label || photo.file_name}`}>{t("setCover")}</Button>
-        )}
+      <TileAction {...props} />
     </div>
   );
 }
@@ -88,6 +103,32 @@ function StateLine({ tour }: { tour: TourCover }) {
   );
 }
 
+/** A hand-made tour: where its cover is chosen. A sheet tour: the state line, its photos, "Use the automatic cover". */
+function TourPhotos({ tour, writer, busy, onChoose }: {
+  tour: TourCover; writer: boolean; busy: boolean; onChoose: (id: string | null) => void;
+}) {
+  const t = useT(COVER_MSG);
+  if (tour.hand_made) return <p role="status" style={{ margin: 0, fontSize: TYPE.small }}>{t("handMade")}</p>;
+  return (
+    <>
+      <StateLine tour={tour} />
+      {!tour.photos.length && <p style={{ margin: 0, fontSize: TYPE.small, color: K.muted }}>{t("noPhotos")}</p>}
+      <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap" }}>
+        {tour.photos.map((p) => (
+          <PhotoTile key={p.photo_id} photo={p} tour={tour} writer={writer} busy={busy} onChoose={onChoose} />
+        ))}
+      </div>
+      {writer && tour.chosen_photo_id && (
+        <div>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => onChoose(null)}
+            testId="tour-cover-automatic">{t("useAutomatic")}</Button>
+        </div>
+      )}
+      {!writer && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("readOnly")}</span>}
+    </>
+  );
+}
+
 /** The cover picker of one tour. `bare`: no Section frame (inside a drawer that has its own title). */
 export function TourCoverPicker({ tourId, bare = false }: { tourId: string; bare?: boolean }) {
   const t = useT(COVER_MSG);
@@ -101,25 +142,7 @@ export function TourCoverPicker({ tourId, bare = false }: { tourId: string; bare
       <p style={{ margin: 0, fontSize: TYPE.small, color: K.muted }}>{t("hint")}</p>
       {q.isError && <p role="alert" style={{ margin: 0, color: K.danger }}>{(q.error as Error)?.message}</p>}
       {!tour && !q.isError && <p style={{ margin: 0, color: K.muted }}>…</p>}
-      {tour?.hand_made && <p role="status" style={{ margin: 0, fontSize: TYPE.small }}>{t("handMade")}</p>}
-      {tour && !tour.hand_made && (
-        <>
-          <StateLine tour={tour} />
-          {!tour.photos.length && <p style={{ margin: 0, fontSize: TYPE.small, color: K.muted }}>{t("noPhotos")}</p>}
-          <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap" }}>
-            {tour.photos.map((p) => (
-              <PhotoTile key={p.photo_id} photo={p} tour={tour} writer={writer} busy={busy} onChoose={choose} />
-            ))}
-          </div>
-          {writer && tour.chosen_photo_id && (
-            <div>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => choose(null)}
-                testId="tour-cover-automatic">{t("useAutomatic")}</Button>
-            </div>
-          )}
-          {!writer && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("readOnly")}</span>}
-        </>
-      )}
+      {tour && <TourPhotos tour={tour} writer={writer} busy={busy} onChoose={choose} />}
     </div>
   );
   return bare ? body : <Section title={t("title")} testId="tour-cover-panel">{body}</Section>;

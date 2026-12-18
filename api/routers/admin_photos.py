@@ -14,9 +14,8 @@ Admin (`/admin/photos`, behind the admin BFF):
                                      one incremental photo_sync job per country, idempotent per day.
   - POST /destination-match       — AA-671 S257: enqueue a `photo_destination_match` job (DRY RUN by default).
   - POST /{photo_id}/assign       — set tour / destination by hand, or reject (admin secret).
-  - GET  /tours/{tour_id}/cover   — AA-1435: the tour's matched photos, its chosen cover, the cover shown now.
-  - POST /tours/{tour_id}/cover   — AA-1435: {photo_id | null, expected_photo_id?}: choose the cover (null: the
-                                     automatic one again); undo = the previous id with the expected one.
+  - GET|POST /tours/{tour_id}/cover — AA-1435: the tour's photos, chosen cover and cover shown now | choose it
+                                     ({photo_id | null: automatic}; undo = previous id + expected_photo_id).
   - GET  /sku-report?country=     — AA-1367: Drive folders matched by tour SKU / by name only / by hand / not at all,
                                      active tours without a SKU, SKUs two tours share (the rename report).
   - GET  /import/template?country= — AA-1367: the photo import sheet (.xlsx, base64) of one country, prefilled.
@@ -614,65 +613,47 @@ async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_s
             "photos_updated": folder_count if not body.reject else 1, "covers_set": covers}
 
 
-# ── AA-1435: the cover photo a person chooses for a tour, with undo ─────────────────────────────────────────────
+# ── AA-1435: the cover photo a person chooses for a tour, with undo (services/photos/tour_cover.py) ───────────
 
 class CoverChoiceRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     photo_id: Optional[str] = None            # null: no choice, the automatic cover (first photo by file name)
-    # Undo: the choice this call replaces (null = none). When given, a newer choice by someone else is refused (409).
-    expected_photo_id: Optional[str] = None
-
-
-def _cover_error(exc) -> HTTPException:
-    return HTTPException(status_code=exc.status, detail={"code": exc.code, "message": exc.message})
+    expected_photo_id: Optional[str] = None   # undo: the choice it replaces; a newer one by someone else is a 409
 
 
 @router.get("/tours/{tour_id}/cover", summary="A tour's matched photos, its chosen cover and the cover shown now")
 async def tour_cover(tour_id: str, request: Request):
     from services.photos import tour_cover as TC
     from services.photos.sync import public_base
-    tid = _uuid(tour_id, "tour_id")
     async with request.app.state.pool.acquire() as conn:
         try:
-            return await TC.describe(conn, tid, base=public_base())
+            return await TC.describe(conn, _uuid(tour_id, "tour_id"), base=public_base())
         except TC.CoverError as exc:
-            raise _cover_error(exc) from None
+            raise HTTPException(status_code=exc.status, detail=exc.detail()) from None
 
 
 @router.post("/tours/{tour_id}/cover", summary="Choose a tour's cover photo (or undo a choice)")
 async def choose_tour_cover(tour_id: str, body: CoverChoiceRequest, request: Request,
                             x_admin_user_id: Optional[str] = Header(None)):
-    """Writes place_photo.photo_kind 'tour_cover' (services/photos/tour_cover.py); shared.v_tour_photos serves it as
-    the cover, so TripPlanner, the agency pool and Booking show it. After the commit, best effort: one TripPlanner
-    catalogue purge (its pages drop their cached copy) and one tour sync check (AA-1428) that proves it."""
-    from services.jobs.tripplanner_purge_job import enqueue_catalog_text
+    """Writes place_photo.photo_kind 'tour_cover'; shared.v_tour_photos serves it as the cover (TripPlanner, the
+    agency pool, Booking). After the commit, best effort: one catalogue purge and one tour sync check (AA-1428)."""
     from services.photos import tour_cover as TC
     from services.photos.sync import public_base
-    from services.tour_sync import schedule as sync_schedule
-    tid = _uuid(tour_id, "tour_id")
-    pid = _uuid(body.photo_id, "photo_id")
+    tid, pid = _uuid(tour_id, "tour_id"), _uuid(body.photo_id, "photo_id")
     expect = "expected_photo_id" in body.model_fields_set
     expected = _uuid(body.expected_photo_id, "expected_photo_id")
     actor = f"admin:{x_admin_user_id or 'unknown'}"[:64]
-    pool = request.app.state.pool
-    async with pool.acquire() as conn:
+    async with request.app.state.pool.acquire() as conn:
         try:
             async with conn.transaction():
                 done = await TC.choose(conn, tid, pid, actor=actor, expect=expect, expected_photo_id=expected)
         except TC.CoverError as exc:
-            raise _cover_error(exc) from None
-        purge_job = check_job = None
-        if done["changed"]:
-            purge_job = await enqueue_catalog_text(conn, reason="photos_changed", created_by=actor)
-            try:
-                async with conn.transaction():
-                    check_job, _ = await sync_schedule.queue_now(conn, sync_schedule.AFTER_CHANGE, actor)
-            except Exception as exc:   # best effort: the nightly run proves it too
-                logger.warning("tour_cover_sync_check_not_queued", tour_id=tid, error=type(exc).__name__)
+            raise HTTPException(status_code=exc.status, detail=exc.detail()) from None
+        jobs = await TC.after_change(conn, actor=actor, tour_id=tid) if done["changed"] else (None, None)
         view = await TC.describe(conn, tid, base=public_base())
     logger.info("admin_tour_cover_chosen", tour_id=tid, before=done["previous_photo_id"],
                 after=done["chosen_photo_id"], undo=expect, actor=actor)
-    return {**done, "purge_job_id": purge_job, "sync_check_job_id": check_job, "tour": view}
+    return {**done, "purge_job_id": jobs[0], "sync_check_job_id": jobs[1], "tour": view}
 
 
 # ── AA-1367: the rename report and the photo import sheet ───────────────────────────────────────────────────────

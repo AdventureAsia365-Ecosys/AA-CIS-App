@@ -23,6 +23,10 @@ from __future__ import annotations
 
 from typing import Optional
 
+import structlog
+
+logger = structlog.get_logger()
+
 TOUR_SQL = """SELECT rt.tour_id::text AS tour_id, rt.src_name, rt.country, rt.entry_origin
                 FROM silver_aa_internal.raw_tours rt WHERE rt.tour_id = $1::uuid"""
 # The tour's matched photos: the chosen one first, then 290's order. ``served``: a large rendition exists (only a
@@ -61,6 +65,9 @@ class CoverError(Exception):
         super().__init__(status, code, message)
         self.status, self.code, self.message = status, code, message
 
+    def detail(self) -> dict:
+        return {"code": self.code, "message": self.message}
+
 
 def _url(base: str, photo_id: str, size: str = "small") -> str:
     return f"{base}/content/photos/{photo_id}?size={size}"
@@ -85,6 +92,29 @@ async def describe(conn, tour_id: str, *, base: str) -> dict:
     }
 
 
+async def _replaced_role(conn, tour_id: str, photo_id: str) -> Optional[dict]:
+    """Refuse a photo that cannot be chosen; return the sheet role the choice replaces (``body`` + order) or None."""
+    cand = await conn.fetchrow(CANDIDATE_SQL, photo_id, tour_id)
+    if cand is None:
+        raise CoverError(422, "not_a_tour_photo", "Choose a matched photo of this tour that has its picture file")
+    if cand["photo_kind"] == "country_cover":
+        raise CoverError(422, "country_cover", "This photo is the country's cover: change that in the photo import "
+                         "sheet, or choose another photo")
+    return {"kind": "body", "sort_order": cand["sort_order"]} if cand["photo_kind"] == "body" else None
+
+
+async def _clear(conn, tour_id: str, current: str) -> Optional[dict]:
+    """Clear the current choice, giving the photo back the sheet role the choice replaced; return that role."""
+    from services.acp_shared.audit_log import PlatformAuditAction
+
+    prior = await conn.fetchrow(PRIOR_SQL, PlatformAuditAction.PHOTO_TOUR_COVER_CHOSEN, tour_id)
+    restored = None
+    if prior is not None and prior["photo_id"] == current and prior["kind"] == "body":
+        restored = {"kind": "body", "sort_order": prior["sort_order"]}
+    await conn.execute(CLEAR_SQL, current, *((restored["kind"], restored["sort_order"]) if restored else (None, None)))
+    return restored
+
+
 async def choose(conn, tour_id: str, photo_id: Optional[str], *, actor: str, expect: bool = False,
                  expected_photo_id: Optional[str] = None) -> dict:
     """Make ``photo_id`` the tour's chosen cover (None: no choice, the automatic cover). Runs in the caller's
@@ -104,23 +134,8 @@ async def choose(conn, tour_id: str, photo_id: Optional[str], *, actor: str, exp
         raise CoverError(409, "cover_changed", "Someone changed this tour's cover since you opened it: reload it")
     if photo_id == current:
         return {"tour_id": tour_id, "chosen_photo_id": current, "previous_photo_id": current, "changed": False}
-    replaced = None
-    if photo_id is not None:
-        cand = await conn.fetchrow(CANDIDATE_SQL, photo_id, tour_id)
-        if cand is None:
-            raise CoverError(422, "not_a_tour_photo", "Choose a matched photo of this tour that has its picture file")
-        if cand["photo_kind"] == "country_cover":
-            raise CoverError(422, "country_cover", "This photo is the country's cover: change that in the photo "
-                             "import sheet, or choose another photo")
-        if cand["photo_kind"] == "body":
-            replaced = {"kind": "body", "sort_order": cand["sort_order"]}
-    restored = None
-    if current is not None:
-        prior = await conn.fetchrow(PRIOR_SQL, PlatformAuditAction.PHOTO_TOUR_COVER_CHOSEN, tour_id)
-        if prior is not None and prior["photo_id"] == current and prior["kind"] == "body":
-            restored = {"kind": "body", "sort_order": prior["sort_order"]}
-        await conn.execute(CLEAR_SQL, current, *((restored["kind"], restored["sort_order"]) if restored
-                                                 else (None, None)))
+    replaced = None if photo_id is None else await _replaced_role(conn, tour_id, photo_id)
+    restored = None if current is None else await _clear(conn, tour_id, current)
     if photo_id is not None:
         await conn.execute(SET_SQL, photo_id)
     await write_audit_log(conn, tenant_id=None, actor=actor, action=PlatformAuditAction.PHOTO_TOUR_COVER_CHOSEN,
@@ -130,4 +145,20 @@ async def choose(conn, tour_id: str, photo_id: Optional[str], *, actor: str, exp
     return {"tour_id": tour_id, "chosen_photo_id": photo_id, "previous_photo_id": current, "changed": True}
 
 
-__all__ = ["CoverError", "choose", "describe"]
+async def after_change(conn, *, actor: str, tour_id: str) -> tuple[Optional[str], Optional[str]]:
+    """After the commit, best effort: one TripPlanner catalogue purge (its pages drop their cached copy) and one tour
+    sync check (AA-1428) that proves the change. Returns (purge job id, sync check job id)."""
+    from services.jobs.tripplanner_purge_job import enqueue_catalog_text
+    from services.tour_sync import schedule as sync_schedule
+
+    purge_job = await enqueue_catalog_text(conn, reason="photos_changed", created_by=actor)
+    check_job = None
+    try:
+        async with conn.transaction():
+            check_job, _ = await sync_schedule.queue_now(conn, sync_schedule.AFTER_CHANGE, actor)
+    except Exception as exc:   # best effort: the nightly run proves it too
+        logger.warning("tour_cover_sync_check_not_queued", tour_id=tour_id, error=type(exc).__name__)
+    return purge_job, check_job
+
+
+__all__ = ["CoverError", "after_change", "choose", "describe"]
