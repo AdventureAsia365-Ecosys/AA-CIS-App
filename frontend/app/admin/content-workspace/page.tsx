@@ -20,7 +20,7 @@ import {
 import { CW_API, CW_PAGE, stateTone, tourHref, type TourRow } from "@/lib/contentWorkspace";
 import { SKU_PAGE } from "@/lib/tourSku";
 import { CW } from "./messages";
-import { SKU_MSG } from "./skuMessages";
+import { SKU_MSG } from "./sku.messages";
 
 const KEY = ["content-workspace-tours"] as const;
 

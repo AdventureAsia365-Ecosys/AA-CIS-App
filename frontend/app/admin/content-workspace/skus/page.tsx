@@ -19,7 +19,7 @@ import {
   REASON_MIN, SKU_VIEWS, bulkItems, skuFormatProblem, skuReportUrl, type BulkResult, type BulkRowResult,
   type SkuReport, type SkuRow, type SkuView,
 } from "@/lib/tourSku";
-import { SKU_MSG } from "../skuMessages";
+import { SKU_MSG } from "../sku.messages";
 
 type Tr = ReturnType<typeof useT<typeof SKU_MSG.en>>;
 interface Filters { view: SkuView; country: string; q: string }

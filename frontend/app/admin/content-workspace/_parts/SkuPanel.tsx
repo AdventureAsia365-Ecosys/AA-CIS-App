@@ -17,7 +17,7 @@ import {
   SKU_PAGE, canSaveSku, normalSku, reasonNeeded, skuCheckUrl, skuFormatProblem, skuSaveUrl, type SkuCheck,
   type SkuSaved,
 } from "@/lib/tourSku";
-import { SKU_MSG } from "../skuMessages";
+import { SKU_MSG } from "../sku.messages";
 
 const CHECK_PAUSE_MS = 400;   // UI pacing of the check while typing (not a policy value)
 

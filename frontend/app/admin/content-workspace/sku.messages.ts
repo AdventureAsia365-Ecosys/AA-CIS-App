@@ -1,4 +1,4 @@
-// app/admin/content-workspace/skuMessages.ts — AA-1427 step 2: the SKU field of the tour editor and the Tour SKUs
+// app/admin/content-workspace/sku.messages.ts — AA-1427 step 2: the SKU field of the tour editor and the Tour SKUs
 // list, English and Vietnamese.
 
 import { defineMessages } from "../../_kit/core/i18n";
