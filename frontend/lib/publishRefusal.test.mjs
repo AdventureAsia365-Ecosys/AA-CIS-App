@@ -111,9 +111,10 @@ test("every page that offered a refused button reads the server flag", () => {
   assert.doesNotMatch(supply, /\{acts\.republish && published && republishable && \(/);
   // master content: Make current is a publish capability now, not content.write
   assert.doesNotMatch(read("../app/admin/master-content/page.tsx"), /const canPromote = can\(role, "content\.write"\)/);
-  // the Review Queue hides Dismiss on a held row for a role that sends content for approval
-  assert.match(read("../app/admin/review/page.tsx"), /holdsForApproval && item\.heldForApproval/);
-  assert.match(read("../app/admin/review/page.tsx"), /<DismissButton hidden=\{dismissHidden\(item\)\}/);
+  // the Review Queue hides Dismiss on a held row for a role that sends content for approval (AA-1302: in the row menu)
+  assert.match(read("../app/admin/review/page.tsx"), /const holdsForApproval = publishMode === "approval_required"/);
+  assert.match(read("../app/admin/review/RowActions.tsx"), /const dismissHidden = holdsForApproval && item\.heldForApproval;/);
+  assert.match(read("../app/admin/review/RowActions.tsx"), /if \(!dismissHidden\) items\.push\(\{ label: t\("dismiss"\)/);
 });
 
 test("holdsPublishCap: content.publish or review.act", async () => {

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 
 test("the approver note is not inside the non-wrapping button row", () => {
-  const page = read("../app/admin/review/page.tsx");
+  const page = read("../app/admin/review/RowActions.tsx");   // AA-1302: the Actions cell moved out of page.tsx
   const row = page.indexOf('whiteSpace: "nowrap", flexWrap: "nowrap"');
   assert.ok(row > 0, "the Actions cell keeps its one-line button row");
   const rowEnd = page.indexOf("</div>", row);

@@ -14,11 +14,15 @@
 // from the row's failure codes; Regenerate carries the chip too (RegenerateModal.tsx).
 // AA-1368: each pending row has a reviewer and a due date (Reviewer column, filter, Assign selected / Assign
 // unassigned: AssignModal.tsx); Approve is the reviewer's "sell", Reject with a note the "fix".
+// AA-1302 (S315): three tabs on the pending view (Needs a fix · Ready to approve · Held by policy, QueueTabs.tsx, counted
+// by the API under the other filters), one Open button per row with the decisions behind its menu (RowActions.tsx),
+// the reason as words in the page's language (RowReason.tsx) and the "updating TripPlanner / Booking / agencies" line
+// after a publish (SyncLine.tsx).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, CheckCircle, Filter, RotateCcw, UserCheck, X } from "lucide-react";
+import { CheckCircle, Filter, RotateCcw, UserCheck, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import {
   K, mono, sans,
   Button,
@@ -33,13 +37,14 @@ import {
   useLang,
   useT,
   Select,
-  IconButton, SPACE, TYPE, space,
+  SPACE, TYPE, space,
 } from "../../_kit";
 import { M } from "./messages";
 import { can } from "@/lib/rbac";
 import { RegenerateModal } from "./RegenerateModal";
 import { ReasonActionModal, type ReasonAction } from "./ReasonActionModal";
-import { ApproverWait, AssignModal, ReviewerCell, toastAssigned, type AssignTarget } from "./AssignModal";
+import { RowActions } from "./RowActions";
+import { AssignModal, ReviewerCell, toastAssigned, type AssignTarget } from "./AssignModal";
 import { useContentPublishMode } from "../../_kit/useSessionAccess";
 import { modeRefusal } from "@/lib/publishRefusal";
 import { AssignControls } from "./AssignControls";
@@ -49,25 +54,14 @@ import { assignForStatus, closedForStatus, closedFromSearch, queueEmpty, statusF
 import { ApproveWouldPublish, WouldPublishBadge, WouldPublishFilter } from "./WouldPublish";
 import { A } from "./assign.messages";
 import type { ReasonCode } from "@/lib/writingReasons";
-import {
-  approveReview,
-  reopenReview,
-  dismissReview,
-  fetchReviewQueue,
-  rejectReview,
-} from "./reviewApi";
-import {
-  SEV_STYLE,
-  codeSeverity,
-  mapRow,
-  BLOCK_STYLE,
-  NO_POLICY_FILTER,
-  POLICY_FILTER,
-  reviewLinkFromSearch,
-  type ReviewItem,
-} from "./reviewModel";
+import { approveReview, dismissReview, fetchReviewQueue, rejectReview, reopenReview } from "./reviewApi";
+import { SEV_STYLE, codeSeverity, mapRow, reviewLinkFromSearch, type ReviewItem } from "./reviewModel";
 import { reviewLevel, scoreFilterNumbers } from "@/lib/qualityThresholds";
 import { usePassLine, useScoreBands } from "../_components/useQualityThresholds";
+import { tabAssignPolicy, tabForStatus, tabFromSearch, tabListPolicy, type ReviewTabFilter } from "@/lib/reviewTabs";
+import { QueueTabs } from "./QueueTabs";
+import { RowReason } from "./RowReason";
+import { SyncLine } from "./SyncLine";
 
 // AA-1217 (S300 audit P0-07): no reviewer-name prompt on load any more. The admin BFF sets the reviewer handle of the
 // audit trail from the verified staff identity (app/api/admin/[...path]/route.ts, lib/reviewerHandle.ts).
@@ -144,26 +138,10 @@ function ClosedBanner({ closed, onClear }: { closed: string; onClear: () => void
 }
 
 /** What a link asked for (?policy=, ?tour_id=; AA-1409 ?status=, ?closed=): the queue's starting filters. */
-interface ReviewLink { policy: string; tourId: string | null; assign: string; status: string; closed: string;
-  wouldPublish: boolean }   // AA-1410: ?would_publish=1 (Today's "Decided for you")
-
-/** Dismiss, hidden (AA-1407) on a row held for approval for a role whose approval goes to someone else. */
-function DismissButton({ hidden, disabled, title, label, onClick }: {
-  hidden: boolean; disabled?: boolean; title: string; label: string; onClick: () => void;
-}) {
-  if (hidden) return null;
-  return <IconButton size="sm" onClick={onClick} disabled={disabled} title={title} label={label}><Ban size={13} /></IconButton>;
-}
-
-/** Approve (in the one-line button row), or nothing there when (AA-1407) the session's approval goes to someone else:
- *  the note saying who the row waits for then sits on its own wrapping line under the row (S312: inside the
- *  non-wrapping row it ran past the table's right edge at 1440). */
-function ApproveButton({ refused, ok, busy, label, onApprove }: {
-  refused: boolean; ok: boolean; busy?: boolean; label: string; onApprove: () => void;
-}) {
-  if (refused) return null;
-  return <Button variant={ok ? "primary" : "ghost"} size="sm" disabled={!ok || busy} onClick={onApprove}>{label}</Button>;
-}
+interface ReviewLink { tourId: string | null; assign: string; status: string; closed: string;
+  wouldPublish: boolean;    // AA-1410: ?would_publish=1 (Today's "Decided for you")
+  tab: ReviewTabFilter;     // AA-1302: ?tab=, or what an older ?policy= link meant (lib/reviewTabs tabFromSearch)
+  policy: string }          // ?policy=: the list's policy filter while no tab is open (lib/reviewTabs tabListPolicy)
 
 /** The queue's empty state in the page's language (lib/reviewPolicy queueEmpty picks the message). */
 function useQueueEmpty(assign: string, f: Parameters<typeof queueEmpty>[1]): { title: string; body: string } {
@@ -191,8 +169,6 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const publishMode = useContentPublishMode();
   const approveRefused = modeRefusal(publishMode) !== null;
   const holdsForApproval = publishMode === "approval_required";
-  const dismissHidden = useCallback((item: ReviewItem) => holdsForApproval && item.heldForApproval,
-    [holdsForApproval]);
   // AA-1409: Reopen of a row the daily pass closed is an administrator's (the API checks settings.write)
   const canReopen = can(role, "settings.write");
 
@@ -201,9 +177,11 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const [filterClosed, setFilterClosed] = useState(link.closed);
   const [filterCountry, setCountryRaw] = useState("all");
   const [filterScore, setScoreRaw] = useState("all");
-  // AA-1190: a link may open the queue filtered by policy (?policy=none from My work's "ready to review" tile,
-  // ?policy=elephant_riding from "Held by policy"). The link comes from useSearchParams (ReviewQueueFromUrl below).
-  const [filterPolicy, setPolicyRaw] = useState(link.policy);
+  // AA-1302: the tab of the pending view (an older ?policy= link from My work opens its tab; lib/reviewTabs). The link
+  // comes from useSearchParams (ReviewQueueFromUrl below).
+  const [tabPick, setTabRaw] = useState<ReviewTabFilter>(link.tab);
+  const tab = tabForStatus(filterStatus, tabPick);
+  const listPolicy = tabListPolicy(tab, link.policy);   // an older ?policy=none link lists every row its tile counts
   // AA-1368: the reviewer filter (all | me | none | late | today); ?assignee=me from My work's "assigned to you"
   const [filterAssign, setAssignRaw] = useState(link.assign);
   const [filterWouldPublish, setWouldPublishRaw] = useState(link.wouldPublish);   // AA-1410
@@ -219,7 +197,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   };
   const setCountry = (v: string) => { setCountryRaw(v); setPageIndex(0); };
   const setScore = (v: string) => { setScoreRaw(v); setPageIndex(0); };
-  const setPolicy = (v: string) => { setPolicyRaw(v); setPageIndex(0); };
+  const setTab = (v: ReviewTabFilter) => { setTabRaw(v); setPageIndex(0); };
   const setAssign = (v: string) => { setAssignRaw(v); setPageIndex(0); };
   const setWouldPublish = (v: boolean) => { setWouldPublishRaw(v); setPageIndex(0); };
   const [assignTarget, setAssignTarget] = useState<AssignTarget | null>(null);
@@ -227,7 +205,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   // Deep-link ?tour_id= from Master Content ("N failed" badge), from the same link.
   const [tourFilter, setTourFilter] = useState<string | null>(link.tourId);
   const empty = useQueueEmpty(filterAssign, { wouldPublish: filterWouldPublish, country: filterCountry,
-    score: filterScore, policy: filterPolicy, tourId: tourFilter, closed: filterClosed });
+    score: filterScore, policy: tab === "all" ? listPolicy : tab, tourId: tourFilter, closed: filterClosed });
   const router = useRouter();
   const [regenItems, setRegenItems] = useState<ReviewItem[]>([]);
   // AA-916 — the Reject / Dismiss waiting for its reason chip
@@ -236,8 +214,8 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const [regenerating, setRegenerating] = useState<Set<string>>(new Set());
   // ── Query: the review queue for the selected status ──
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ["review-queue", filterStatus, filterCountry, filterScore, filterPolicy, filterAssign, tourFilter, filterClosed,
-      filterWouldPublish, pageIndex, pageSize],
+    queryKey: ["review-queue", filterStatus, filterCountry, filterScore, tab, listPolicy, filterAssign, tourFilter,
+      filterClosed, filterWouldPublish, pageIndex, pageSize],
     queryFn: () =>
       fetchReviewQueue({
         status: filterStatus,
@@ -246,7 +224,8 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
         country: filterCountry,
         score: filterScore,
         tourId: tourFilter,
-        policy: filterPolicy,
+        tab,
+        policy: listPolicy,
         assign: filterAssign,
         closed: filterClosed,
         wouldPublish: filterWouldPublish,
@@ -301,6 +280,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
     onSuccess: () => {
       toast.success(t("approved"));
       invalidate();
+      qc.invalidateQueries({ queryKey: ["review-queue-sync"] });   // AA-1302: the sync line appears at once
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : t("approveFailed")),
   });
@@ -334,22 +314,9 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   // ── Filters run on the server (AA-739); the country list comes from the server facets, so it
   // lists every country in this status, not only the ones on the loaded page. ──
   const countries = data?.facets?.countries ?? [];
-  const policyCount = data?.facets?.policy_reviews ?? 0;
   const filtered = items;
 
   // ── Columns ──
-  const canApprove = useCallback((item: ReviewItem) => {
-    // AA-1404: reworded in an edited copy: Approve would put the riding back on sale (the server refuses it too)
-    if (item.rewordedCopy) return false;
-    // AA-1049: an elephant-riding policy review is approvable when the server says so (the held Master's own version,
-    // or a version that passes the approve gate with the policy as its only hold).
-    if (item.policyReview && !item.human_edited) return item.policyReview.approvable;
-    const failCount = (item.raw.failures || []).length;
-    return item.human_edited
-      ? item.revalidate_passed === true
-      : passLine != null && item.score >= passLine && failCount === 0;
-  }, [passLine]);
-
   const columns = useMemo<ColumnDef<ReviewItem, unknown>[]>(
     () => [
       {
@@ -419,7 +386,6 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
         enableSorting: false,
         cell: (c) => {
           if (c.row.original.regenerating) return <StatusBadge status="regenerating" />;
-          const b = c.row.original.block;
           const pr = c.row.original.policyReview;
           return (
             <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, alignItems: "flex-start" }}>
@@ -429,29 +395,9 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               <WouldPublishBadge on={c.row.original.wouldPublish} />
               {pr && <PolicyCell pr={pr} pending={c.row.original.raw?.review_status === "pending"} />}
               <RewordedCopyNote rc={c.row.original.rewordedCopy} />
-              {b && (
-                <span
-                  style={{
-                    fontSize: TYPE.caption,
-                    fontWeight: 700,
-                    padding: `${SPACE["2xs"]} ${SPACE.sm}`,
-                    borderRadius: 6,
-                    background: BLOCK_STYLE[b.kind].bg,
-                    color: BLOCK_STYLE[b.kind].color,
-                    border: `1px solid ${BLOCK_STYLE[b.kind].border}`,
-                    maxWidth: 360,
-                  }}
-                >
-                  {b.label}
-                </span>
-              )}
+              {/* AA-1302: the reason (and, AA-728, what to do when Regenerate cannot fix it) as words */}
+              <RowReason item={c.row.original} />
               <ReasonChips codes={c.row.original.codes} />
-              {/* AA-728 — when Regenerate cannot fix this row, tell the reviewer what to do. */}
-              {!c.row.original.retryable && c.row.original.hint && (
-                <span style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.4, maxWidth: 360 }}>
-                  {c.row.original.hint}
-                </span>
-              )}
             </div>
           );
         },
@@ -469,54 +415,18 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
         header: t("colActions"),
         enableSorting: false,
         enableHiding: false,
-        cell: (c) => {
-          const item = c.row.original;
-          const ok = canApprove(item);
-          const busy = item.regenerating;
-          if (item.closedAutomatically && item.raw?.review_status === "dismissed") {
-            // AA-1409: a row the daily pass closed: only Reopen (administrators), never approve from here
-            return canReopen ? (
-              <span onClick={(e) => e.stopPropagation()}>
-                <Button variant="ghost" size="sm" disabled={reopenM.isPending} title={t("reopenTitle")}
-                  onClick={() => reopenM.mutate(item.id)}>
-                  <RotateCcw size={12} /> {t("reopen")}
-                </Button>
-              </span>
-            ) : <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("closedAutoLabel")}</span>;
-          }
-          if (!canAct) {
-            return <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("viewOnly")}</span>;
-          }
-          return (
-            <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, alignItems: "flex-start" }} onClick={(e) => e.stopPropagation()}>
-              {/* AA-728 (feedback r1) — two-row Actions cell so it still fits 1440px with the full
-                  TEXT Regenerate button restored (#605's icon-only button was too small to read).
-                  Row 1: Regenerate, only when the server marked the row retryable. Row 2: the
-                  always-present Dismiss · Reject · Approve. */}
-              {item.retryable && (
-                <Button variant="primary" size="sm" disabled={busy} onClick={() => setRegenItems([item])}
-                  title={t("regenerateTitle")}>
-                  <RotateCcw size={12} /> {t("regenerate")}
-                </Button>
-              )}
-              <div style={{ display: "flex", gap: SPACE.xs, alignItems: "center", whiteSpace: "nowrap", flexWrap: "nowrap" }}>
-                <DismissButton hidden={dismissHidden(item)} disabled={busy} title={t("dismissTitle")}
-                  label={t("dismiss")} onClick={() => setReasonAction({ action: "dismiss", item })} />
-                <Button variant="danger" size="sm" disabled={busy} onClick={() => setReasonAction({ action: "reject", item })}>
-                  {t("reject")}
-                </Button>
-                <ApproveButton refused={approveRefused} ok={ok} busy={busy} label={t("approve")}
-                  onApprove={() => approveM.mutate(item.id)} />
-              </div>
-              {approveRefused && <ApproverWait a={item.assignment} viewerName={userName} />}
-            </div>
-          );
-        },
+        // AA-1302: one Open button, the decisions behind its menu (RowActions.tsx keeps the AA-1407 / AA-1409 rules)
+        cell: (c) => (
+          <RowActions item={c.row.original} canAct={canAct} canReopen={canReopen} approveRefused={approveRefused}
+            holdsForApproval={holdsForApproval} passLine={passLine} userName={userName} reopening={reopenM.isPending}
+            onReopen={(id) => reopenM.mutate(id)} onApprove={(id) => approveM.mutate(id)}
+            onReason={(action, item) => setReasonAction({ action, item })} onRegenerate={(item) => setRegenItems([item])} />
+        ),
       },
     ],
-    // bands / canApprove (the pass line): the score colour and the Approve rule follow the thresholds in force
-    [approveM, reopenM, canAct, canReopen, t, ta, bands, canApprove, setRegenItems, setReasonAction, approveRefused,
-      dismissHidden, userName],
+    // bands / passLine: the score colour and the Approve rule follow the thresholds in force
+    [approveM, reopenM, canAct, canReopen, t, ta, bands, passLine, approveRefused, holdsForApproval, userName,
+      setReasonAction, setRegenItems],
   );
 
   // ── Non-blocking regenerate: mark rows regenerating, close modal, let the poll refresh ──
@@ -591,6 +501,10 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
           </Button>
         </div>
       )}
+
+      {/* AA-1302: the publish sync line, then the tabs of the pending view */}
+      <SyncLine />
+      {filterStatus === "pending" && <QueueTabs active={tab} counts={data?.facets?.tabs} onChange={setTab} />}
 
       {/* Legend */}
       {!isLoading && filtered.length > 0 && (
@@ -675,17 +589,11 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               <option value="low">{t("low", filterNums.low, filterNums.belowPass)}</option>
               <option value="ok">{t("ok", filterNums.pass)}</option>
             </Select>
-            <Select value={filterPolicy} onChange={(e) => setPolicy(e.target.value)} style={selectStyle}
-              aria-label={t("policyBadge")}>
-              <option value="all">{t("allReviews")}</option>
-              <option value={POLICY_FILTER}>{t("policyFilter", policyCount)}</option>
-              <option value={NO_POLICY_FILTER}>{t("noPolicyFilter")}</option>
-            </Select>
             <WouldPublishFilter on={filterWouldPublish} facets={data?.facets} onChange={setWouldPublish}
               selectStyle={selectStyle} />
             <AssignControls status={filterStatus} value={filterAssign} onChange={setAssign} canAct={canAct}
               selectStyle={selectStyle} onAssignUnassigned={() => setAssignTarget({ allUnassigned: true,
-                view: { policy: filterPolicy, country: filterCountry, score: filterScore, tourId: tourFilter } })} />
+                view: { policy: tabAssignPolicy(tab, link.policy), country: filterCountry, score: filterScore, tourId: tourFilter } })} />
             <Button variant="ghost" size="sm" onClick={() => refetch()}>
               <RotateCcw size={12} style={{ animation: isFetching ? "spin .8s linear infinite" : undefined }} /> {t("refresh")}
             </Button>
@@ -777,9 +685,11 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
  *  writes the URL itself, so only a navigation changes it); the person's own filter picks hold until then. */
 function ReviewQueueFromUrl() {
   const search = useSearchParams().toString();
-  const link = { ...reviewLinkFromSearch(search), status: statusFromSearch(search), closed: closedFromSearch(search),
-    wouldPublish: wouldPublishFromSearch(search) };
-  return <ReviewQueueInner key={`${link.policy}|${link.tourId ?? ""}|${link.assign}|${link.status}|${link.closed}|${
+  const { policy, ...rest } = reviewLinkFromSearch(search);
+  const link = { ...rest, policy, status: statusFromSearch(search), closed: closedFromSearch(search),
+    wouldPublish: wouldPublishFromSearch(search), tab: tabFromSearch(search) };
+  // the tab is not in the key: the strip writes ?tab= on a pick (history.replaceState), which must not reset the queue
+  return <ReviewQueueInner key={`${policy}|${link.tourId ?? ""}|${link.assign}|${link.status}|${link.closed}|${
     link.wouldPublish}`} link={link} />;
 }
 

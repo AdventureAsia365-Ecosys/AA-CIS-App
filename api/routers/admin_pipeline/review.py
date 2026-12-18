@@ -287,6 +287,7 @@ async def admin_review_queue(
     due: Optional[str] = None,
     closed: Optional[str] = None,
     would_publish: bool = False,
+    tab: Literal["all", "fix", "ready", "policy"] = "all",   # AA-1302: services/quality/review_tabs.py
 ):
     """AA-739: server-side paging + filters (country, score band, tour) and full facets, so the
     page no longer paginates/filters client-side over a 20-row slice (it showed 20 of 54 and only
@@ -302,7 +303,9 @@ async def admin_review_queue(
     AA-1410 follow-up: ``would_publish=1`` keeps the held runs the shadow switch would have published (each row says
     ``would_publish``; ``facets.would_publish`` counts them), the rows the batch approve takes.
 
-    An unknown ``status`` / ``score`` / ``policy`` value is a 422 (REVIEW_STATUS_FILTERS, REVIEW_SCORE_FILTERS)."""
+    AA-1302: ``tab=fix|ready|policy`` keeps one tab of services/quality/review_tabs.py; ``facets.tabs`` counts every
+    tab under the other filters. An unknown ``status`` / ``score`` / ``policy`` / ``tab`` value is a 422
+    (REVIEW_STATUS_FILTERS, REVIEW_SCORE_FILTERS)."""
     from services.quality import approve_gate, policy_review, review_expire
     verify_admin_secret(x_admin_secret)
     _check_review_queue_filters(status, score, policy, assignee, due, closed)
@@ -317,7 +320,8 @@ async def admin_review_queue(
         due=due, viewer_id=staff_id_of(request) if assignee == "me" else None,   # only "me" reads the caller
         closed=closed, would_publish=would_publish)
     from services.content_generation.s1_custom_role_auto import would_publish_sql
-    where_sql = " AND ".join(where)
+    from services.quality import review_tabs
+    where_sql = " AND ".join(where + review_tabs.clauses(tab))   # AA-1302: the tab's rows; its counts below
 
     async with pool.acquire() as conn:
         rows = await conn.fetch(f"""
@@ -370,6 +374,7 @@ async def admin_review_queue(
             WHERE {" AND ".join(facet_where)}
             GROUP BY rt.country ORDER BY rt.country
         """, *facet_params)
+        tabs = await review_tabs.counts(conn, " AND ".join(where), params)   # AA-1302: the same filters, every tab
         # AA-1049: can a policy row be approved as it is? The held Master's own version: yes (the approve puts back
         # what was on sale); another version: the approve gate's own answer (v1_pipeline._APPROVE_GATE_SQL).
         policy_gate: dict = {}
@@ -476,7 +481,7 @@ async def admin_review_queue(
         "facets": {"countries": [{"country": f["country"], "n": f["n"]} for f in facet_rows
                                  if f["country"]],
                    "policy_reviews": sum(int(f.get("policy_n") or 0) for f in facet_rows),
-                   "would_publish": sum(int(f.get("would_publish_n") or 0) for f in facet_rows)},
+                   "would_publish": sum(int(f.get("would_publish_n") or 0) for f in facet_rows), "tabs": tabs},
     }
 
 

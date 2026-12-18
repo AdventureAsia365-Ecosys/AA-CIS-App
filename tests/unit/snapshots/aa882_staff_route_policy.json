@@ -963,6 +963,10 @@
     "capability": "review.act",
     "module": "api.routers.admin_pipeline"
   },
+  "GET /admin/review-queue/sync": {
+    "capability": null,
+    "module": "api.routers.admin_pipeline"
+  },
   "GET /admin/review-queue/{review_id}/claims": {
     "capability": null,
     "module": "api.routers.admin_pipeline"

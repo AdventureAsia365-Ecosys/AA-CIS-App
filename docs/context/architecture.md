@@ -27,7 +27,11 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     ADR 0019 d6); there is no agency machine path to `/v1/*` until R8.
   - Admin pages: `dashboard`, `upload` (A0), `s1-rewrite`, `review` (A2 Review Queue — table
     view with a Dismiss action, AA-626; migrated to the UI kit + react-query with multi-select
-    bulk regenerate and non-blocking regenerate, AA-662 PR 2 / AA-719), `master-content` (AA-718:
+    bulk regenerate and non-blocking regenerate, AA-662 PR 2 / AA-719; AA-1302: three tabs on the pending view,
+    Needs a fix · Ready to approve · Held by policy, counted by `GET /admin/review-queue` `facets.tabs` from one SQL
+    per tab in `services/quality/review_tabs.py`, one Open button per row with Approve / Reject / Dismiss / Regenerate
+    behind its menu, and a line "updating TripPlanner, Booking and the agencies" while tours approved there wait for a
+    passing tour sync check, `GET /admin/review-queue/sync`), `master-content` (AA-718:
     server-side filter/sort/paginate + filter-aware stat cards + windowed cost + derived pipeline
     status, via react-query — see A3 note below), `atom-curation` (**Atoms & routes**, sections
     01 Atomize · 02 Segment · 03 Score · 04 Route/Hub; was "Social Content"), `tenant-qa/*` (AA-1039: `quality` =

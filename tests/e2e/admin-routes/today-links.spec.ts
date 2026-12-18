@@ -96,8 +96,14 @@ const NO_COVER_LIST = { tours: [], with_photos: 0, total: 9, cover: "missing" };
 
 const EMPTY_REVIEW_PAGE = { data: [], pagination: { total: 0, page: 1, page_size: 25 }, facets: { countries: [], policy_reviews: 0 } };
 
-const policySelect = (page: Page) => page.getByRole("combobox", { name: "Elephant riding policy" });
 const selectedTab = (page: Page, testId: string) => page.locator(`[data-testid="${testId}"] [role="tab"][aria-selected="true"]`);
+// AA-1302: the Review Queue's tab (?policy=elephant_riding -> Held by policy; no filter -> Needs a fix). The older links
+// that name rows of more than one tab (?policy=none, its count is Needs a fix + Ready to approve; ?tour_id=) open no tab.
+const reviewTab = (page: Page) => selectedTab(page, "review-tabs");
+const noReviewTab = async (page: Page) => {
+  await expect(page.getByTestId("review-tabs")).toBeVisible();
+  await expect(reviewTab(page)).toHaveCount(0);
+};
 
 // What the target page shows for a filter that never reaches an API read.
 const UI_CHECKS: Partial<Record<MyWorkKey, (page: Page) => Promise<void>>> = {
@@ -106,8 +112,9 @@ const UI_CHECKS: Partial<Record<MyWorkKey, (page: Page) => Promise<void>>> = {
     await expect(selectedTab(page, "compliance-tabs")).toHaveText(/exception/i);
   },
   settings_to_approve: async (page) => { await expect(page.getByTestId("settings-pending-only")).toBeVisible(); },
-  review_waiting: async (page) => { await expect(policySelect(page)).toHaveValue("none"); },
-  review_held_by_policy: async (page) => { await expect(policySelect(page)).toHaveValue("elephant_riding"); },
+  // AA-1302: the policy select became the queue's tabs; ?policy=none lists every row its tile counts (no tab)
+  review_waiting: noReviewTab,
+  review_held_by_policy: async (page) => { await expect(reviewTab(page)).toHaveText(/Held by policy/); },
   tours_without_cover: async (page) => {
     await expect(page.getByTestId("photos-cover-missing-total")).toHaveText("9 live tours without a cover photo");
   },
@@ -221,7 +228,7 @@ test("an item row opens its own page (the queue that fits shows its items, not o
   await expect(link).toHaveAttribute("href", REVIEW_ITEM.href);
   await link.click();
   await page.waitForURL((u) => `${u.pathname}${u.search}` === REVIEW_ITEM.href, { timeout: 20_000 });
-  await expect(policySelect(page)).toHaveValue("none");
+  await noReviewTab(page);   // the tour's row may sit in Needs a fix or Ready to approve
 });
 
 test("Review Queue follows Back / Forward and a link without a filter", async ({ page, baseURL }) => {
@@ -230,24 +237,24 @@ test("Review Queue follows Back / Forward and a link without a filter", async ({
   await openToday(page);
   await page.getByTestId("kit-needs-action-review_waiting").click();
   await page.waitForURL(/\/admin\/review\?policy=none$/);
-  await expect(policySelect(page)).toHaveValue("none");
+  await noReviewTab(page);
 
   // another link to the same page (the router pushes; the page stays mounted)
   rec.start();
   await page.evaluate(() => window.history.pushState(null, "", "/admin/review?policy=elephant_riding"));
-  await expect(policySelect(page)).toHaveValue("elephant_riding");
-  expect(await rec.settle()).toContain("/api/admin/review-queue?status=pending&page=1&page_size=25&policy=elephant_riding");
+  await expect(reviewTab(page)).toHaveText(/Held by policy/);
+  expect(await rec.settle()).toContain("/api/admin/review-queue?status=pending&page=1&page_size=25&tab=policy");
 
   await page.goBack();
   await page.waitForURL(/\/admin\/review\?policy=none$/);
-  await expect(policySelect(page)).toHaveValue("none");
+  await noReviewTab(page);
   await page.goForward();
   await page.waitForURL(/policy=elephant_riding$/);
-  await expect(policySelect(page)).toHaveValue("elephant_riding");
+  await expect(reviewTab(page)).toHaveText(/Held by policy/);
 
-  // a person's pick holds on its URL; the menu link without a filter shows every review again
-  await policySelect(page).selectOption("none");
-  await expect(policySelect(page)).toHaveValue("none");
+  // a person's pick holds on its URL; the menu link without a filter opens the first tab again
+  await page.getByTestId("review-tabs").getByRole("tab", { name: /Ready to approve/ }).click();
+  await expect(reviewTab(page)).toHaveText(/Ready to approve/);
   await page.evaluate(() => window.history.pushState(null, "", "/admin/review"));
-  await expect(policySelect(page)).toHaveValue("all");
+  await expect(reviewTab(page)).toHaveText(/Needs a fix/);
 });
