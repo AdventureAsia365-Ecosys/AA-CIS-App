@@ -5,6 +5,7 @@ ran, above zero for each planted fault). ``day headings`` is the SQL twin of
 ``itinerary_utils.parse_canonical_itinerary_days`` and the text hash the twin of ``atom_extraction.source_hash``."""
 from __future__ import annotations
 
+from services.acp_contract.route_detection import LEAST_DAYS, LEAST_PLACES, MOST_DAYS
 from services.acp_contract.served_version import STAFF_DELETED
 from services.tour_sync.defs import (
     ACTIVE, BASELINE, INFO, JOB, LIVE, MUST, SEGMENT, Check, Repair, examples, since_baseline,
@@ -31,6 +32,36 @@ PAGE_DAYS = r"""days AS (
                '^Days?\s+(\d+)(?:[ \t]*(?:[-–]|to)[ \t]*(\d{1,3}))?\s+—', 'gn') m
          CROSS JOIN LATERAL generate_series(m[1]::int, CASE WHEN m[2]::int > m[1]::int
                AND m[2]::int <= m[1]::int + 14 THEN m[2]::int ELSE m[1]::int END) d(n))"""
+
+# The journeys today's moments give: the SQL twin of route_detection.derive_routes (_runs, then _spans: runs of
+# consecutive days cut into spans of MOST_DAYS, a trailing span shorter than LEAST_DAYS joins the one before; a span
+# needs LEAST_DAYS days and LEAST_PLACES places). The moments are the rows run_route_detection reads (ranked, not
+# excluded, current; the first day of the Segment's live atoms in that tour: run_route_detection's own read).
+# S315: the first version joined a day table built from a MATERIALIZED moment CTE back to that CTE. atom_ranking is
+# rewritten by every recompute, so its statistics are often stale; the planner then guessed 1 moment for ~17,000, ran
+# that join as a nested loop that sorted and windowed every moment again for each moment, and the check never
+# finished inside its 60 s timeout on Dev. Here the islands and spans are window functions over the moments, joined to
+# nothing, so a wrong row guess cannot turn into a pairwise loop (the moment read itself uses index lookups).
+# tests/integration/test_aa1428_routes_check_db.py pins the result against derive_routes and the time on a Dev-sized
+# catalogue whose ranking statistics are made stale.
+ROUTE_WANT = f"""mom AS (
+        SELECT ar.segment_id, ar.tour_id, s.canonical_place AS place, min(a.itinerary_day)::int AS day
+          FROM (SELECT DISTINCT segment_id, tour_id FROM acp_contract.atom_ranking
+                 WHERE excluded_reason IS NULL AND superseded_at IS NULL) ar
+          JOIN acp_contract.atom_segment s ON s.segment_id = ar.segment_id
+          JOIN acp_contract.atom_segment_member m ON m.segment_id = ar.segment_id
+          JOIN acp_contract.v_active_tour_atoms a ON a.atom_id = m.atom_id AND a.tour_id = ar.tour_id
+         WHERE a.itinerary_day IS NOT NULL GROUP BY ar.segment_id, ar.tour_id, s.canonical_place),
+      isl AS (SELECT mom.*, mom.day - dense_rank() OVER (PARTITION BY mom.tour_id ORDER BY mom.day) AS g FROM mom),
+      pos AS (SELECT isl.*, dense_rank() OVER (PARTITION BY isl.tour_id, isl.g ORDER BY isl.day) AS rn FROM isl),
+      sp AS (SELECT pos.*, max(pos.rn) OVER (PARTITION BY pos.tour_id, pos.g) AS len FROM pos),
+      want AS (SELECT sp.tour_id, min(sp.day) AS f, max(sp.day) AS l,
+                      jsonb_agg(sp.segment_id ORDER BY sp.day, sp.segment_id COLLATE "C") AS ids
+                 FROM sp
+                GROUP BY sp.tour_id, sp.g, LEAST((sp.rn - 1) / {MOST_DAYS}, CASE
+                         WHEN sp.len > {MOST_DAYS} AND sp.len % {MOST_DAYS} BETWEEN 1 AND {LEAST_DAYS - 1}
+                         THEN sp.len / {MOST_DAYS} - 1 ELSE (sp.len - 1) / {MOST_DAYS} END)
+               HAVING count(DISTINCT sp.day) >= {LEAST_DAYS} AND count(DISTINCT sp.place) >= {LEAST_PLACES})"""
 
 MASTER_FIELDS = ("aa_name", "aa_subtitle", "aa_summary", "aa_description", "aa_itineraries", "mobile_card_text",
                  "seo_title", "seo_meta")
@@ -298,25 +329,7 @@ CHECKS: tuple[Check, ...] = (
     Check("routes_of_todays_moments", "routes", MUST,
           "A journey of a tour is not the one its moments give today.",
           "Một hành trình của tour không phải là hành trình mà các khoảnh khắc hôm nay tạo ra.",
-          f"""WITH mom AS MATERIALIZED (
-                SELECT ar.segment_id, ar.tour_id, s.canonical_place AS place, min(a.itinerary_day)::int AS day
-                  FROM (SELECT DISTINCT segment_id, tour_id FROM acp_contract.atom_ranking
-                         WHERE excluded_reason IS NULL AND superseded_at IS NULL) ar
-                  JOIN acp_contract.atom_segment s ON s.segment_id = ar.segment_id
-                  JOIN acp_contract.atom_segment_member m ON m.segment_id = ar.segment_id
-                  JOIN acp_contract.v_active_tour_atoms a ON a.atom_id = m.atom_id AND a.tour_id = ar.tour_id
-                 WHERE a.itinerary_day IS NOT NULL GROUP BY ar.segment_id, ar.tour_id, s.canonical_place),
-              dd AS (SELECT DISTINCT tour_id, day FROM mom),
-              isl AS (SELECT tour_id, day, day - row_number() OVER (PARTITION BY tour_id ORDER BY day) AS g FROM dd),
-              pos AS (SELECT tour_id, day, g, row_number() OVER (PARTITION BY tour_id, g ORDER BY day) AS rn,
-                             count(*) OVER (PARTITION BY tour_id, g) AS len FROM isl),
-              sp AS (SELECT tour_id, day, g, LEAST((rn - 1) / 5, CASE WHEN len > 5 AND len % 5 = 1 THEN len / 5 - 1
-                                                                      ELSE (len - 1) / 5 END) AS k FROM pos),
-              want AS (SELECT mom.tour_id, min(mom.day) AS f, max(mom.day) AS l,
-                              jsonb_agg(mom.segment_id ORDER BY mom.day, mom.segment_id COLLATE "C") AS ids
-                         FROM sp JOIN mom ON mom.tour_id = sp.tour_id AND mom.day = sp.day
-                        GROUP BY mom.tour_id, sp.g, sp.k
-                       HAVING count(DISTINCT mom.day) >= 2 AND count(DISTINCT mom.place) >= 2),
+          f"""WITH {ROUTE_WANT},
               have AS (SELECT tour_id, first_day::int AS f, last_day::int AS l, ordered_segment_ids AS ids
                          FROM acp_contract.route WHERE superseded_at IS NULL)
               SELECT count(DISTINCT COALESCE(w.tour_id, h.tour_id))::int AS n,
