@@ -362,6 +362,15 @@ def _review_pool(row):
 ADMIN_ID = uuid.UUID(int=9)
 
 
+def _lead_request(pool):
+    """AA-1429: the Review Queue actions as a content lead (publishes, no daily AI limit). A bare MagicMock header is
+    an unknown staff role without content.publish: it may not close a held row and is under the S1 daily limit."""
+    req = MagicMock()
+    req.app.state.pool = pool
+    req.headers = {"x-admin-role": "content_lead"}
+    return req
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("ttv,writer,header,actor", [
     (None, "a1", str(ADMIN_ID).upper(), str(ADMIN_ID)),       # the BFF's JWT sub, stored canonical
@@ -370,8 +379,7 @@ ADMIN_ID = uuid.UUID(int=9)
 async def test_dismiss_with_a_code_writes_a_reason_only_signal(ttv, writer, header, actor):
     review = str(uuid.uuid4())
     pool, conn = _review_pool({"tenant_id": uuid.UUID(wm.PLATFORM_TENANT_ID), "tenant_tour_version_id": ttv})
-    req = MagicMock()
-    req.app.state.pool = pool
+    req = _lead_request(pool)
     out = await ap.admin_dismiss_review(review, req, ap.ReviewReasonBody(reason_code="voice_off_brand"),
                                         x_admin_secret=SECRET, x_admin_user_id=header)
     assert out == {"status": "dismissed", "review_id": review}
@@ -386,8 +394,7 @@ async def test_dismiss_with_a_code_writes_a_reason_only_signal(ttv, writer, head
 async def test_reject_without_a_body_writes_no_signal_and_with_one_writes_after_the_reject():
     review = str(uuid.uuid4())
     pool, conn = _review_pool({"tenant_id": uuid.UUID(wm.PLATFORM_TENANT_ID), "tenant_tour_version_id": None})
-    req = MagicMock()
-    req.app.state.pool = pool
+    req = _lead_request(pool)
     with patch("api.routers.v1_pipeline.reject_review", new=AsyncMock(return_value={"status": "rejected"})) as rj:
         assert await ap.admin_reject_review(review, req, None, x_admin_secret=SECRET) == {"status": "rejected"}
         assert _signal_calls(conn) == []
@@ -403,8 +410,7 @@ async def test_reject_without_a_body_writes_no_signal_and_with_one_writes_after_
 async def test_regenerate_keeps_the_job_payload_and_signals_only_a_new_job():
     review = str(uuid.uuid4())
     pool, conn = _review_pool({"tenant_id": uuid.UUID(wm.PLATFORM_TENANT_ID), "tenant_tour_version_id": None})
-    req = MagicMock()
-    req.app.state.pool = pool
+    req = _lead_request(pool)
     body = ap.TourRunRequest(tour_id="t", batch_id="b", tenant_id="x", review_id=review, reason_code="ai_phrasing")
     with patch("shared.jobs.registry.enqueue", new=AsyncMock(side_effect=[("j1", True), ("j1", False)])) as enq:
         await ap.run_tour_async(body, req, x_admin_secret=SECRET, x_admin_user_id="u9")

@@ -30,8 +30,9 @@ export function RewordedCopyNote({ rc }: { rc: RewordedCopy | null }) {
   if (!rc) return null;
   const copy = rc.draft_version_num != null ? `v${rc.draft_version_num}` : "";
   return (
-    <span data-testid="review-reworded-copy" title={t("rewordedCopyTitle")}>
-      <Badge tone="info" dot={false}>{t("rewordedCopy", copy)}</Badge>
+    // A sentence, not a short label: it wraps inside the row at 390 px (it pushed the page sideways, S314 deploy check).
+    <span data-testid="review-reworded-copy" title={t("rewordedCopyTitle")} style={{ display: "block", maxWidth: "100%", minWidth: 0 }}>
+      <Badge tone="info" dot={false} style={{ whiteSpace: "normal" }}>{t("rewordedCopy", copy)}</Badge>
     </span>
   );
 }

@@ -436,8 +436,8 @@ def test_reads_run_as_the_view_role(world):
     body = r.json()
     assert r.status_code == 200 and {k: body[k] for k in ("role", "read_only", "reason")} == {
         "role": "content", "read_only": True, "reason": "view_as"}
-    # AA-1407: the view role's publish mode (the built-in content role publishes while the two-person switch is off)
-    assert body["content_publish"] in ("publishes", "two_person_required")
+    # AA-1407: the view role's publish mode (AA-1429: the built-in content role sends for approval, whatever the switch)
+    assert body["content_publish"] == "approval_required"
     plain = client.get("/admin/session", headers={"Authorization": f"Bearer {FAKE_TOKEN}"})
     assert plain.json()["role"] == "admin" and plain.json()["read_only"] is False
 

@@ -5,7 +5,7 @@ Covers, without a database:
 - the band per viewer: the content writer (a custom role without content.publish) gets no approve-band tile, the
   publisher queues in watch (never counted, never late), her assigned rows as work and her own "Sent for approval"
   row; an approver gets content_to_publish, supply_drafts and aa_content_drafts in approve;
-- the two-person switch moves a built-in content role's review tiles to watch (read only when it decides);
+- AA-1429: the built-in content role's review tiles are watch too (no switch read);
 - the peer relay serves a tile only in its registry band;
 - the mark: current only while the text hash and the last save match; a save flags it changed; the copy of a base
   version strips it; the counter's FROM / WHERE excludes a wording draft whose base version waits in the Review Queue
@@ -51,35 +51,30 @@ def _groups(tiles) -> dict:
 # ── who may publish what ────────────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("switch", [False, True])
-def test_publish_kinds_follow_the_publish_routes(switch):
-    assert mw.publish_kinds(_perms("admin"), "admin", switch=switch) == frozenset({"tour", "supply", "aa_content"})
+def test_publish_kinds_follow_the_publish_routes():
+    assert mw.publish_kinds(_perms("admin")) == frozenset({"tour", "supply", "aa_content"})
     lead = _perms("content_lead")   # holds content.publish: tour and supply whatever the switch
-    got = mw.publish_kinds(lead, "content_lead", switch=switch)
+    got = mw.publish_kinds(lead)
     assert {"tour", "supply"} <= got
     assert ("aa_content" in got) is ("master.admin" in lead)
 
 
-def test_the_built_in_content_role_publishes_by_the_switch():
+def test_the_built_in_content_role_publishes_nothing():
+    """AA-1429: review.act without content.publish publishes neither tour nor supply content, switch on or off."""
     perms = _perms("content")
     assert "content.publish" not in perms and "review.act" in perms
-    assert mw.publish_kinds(perms, "content", switch=False) == frozenset({"tour", "supply"})
-    assert mw.publish_kinds(perms, "content", switch=True) == frozenset()
-    assert mw.switch_matters(perms, "content") is True
+    assert mw.publish_kinds(perms) == frozenset()
 
 
-def test_the_writer_publishes_nothing_whatever_the_switch():
-    for switch in (False, True):
-        assert mw.publish_kinds(WRITER_PERMS, WRITER_ROLE, switch=switch) == frozenset()
-    assert mw.switch_matters(WRITER_PERMS, WRITER_ROLE) is False   # no switch read for her
-    assert mw.switch_matters(_perms("admin"), "admin") is False
+def test_the_writer_publishes_nothing():
+    assert mw.publish_kinds(WRITER_PERMS) == frozenset()
 
 
 # ── the band per viewer ─────────────────────────────────────────────────────────────────────────────────────────────
 
 
 def test_the_writer_gets_no_approve_tile():
-    tiles = mw.tiles_for(WRITER_PERMS, WRITER_ROLE, publishes=mw.publish_kinds(WRITER_PERMS, WRITER_ROLE, switch=False))
+    tiles = mw.tiles_for(WRITER_PERMS, WRITER_ROLE, publishes=mw.publish_kinds(WRITER_PERMS))
     groups = _groups(tiles)
     assert mw.APPROVE not in groups.values()
     assert groups["review_assigned_to_me"] == mw.WORK
@@ -119,29 +114,13 @@ def test_the_business_owner_gets_content_to_publish_in_approve():
     assert "sent_for_approval" not in groups   # an approver hands nothing over
 
 
-def test_the_switch_moves_the_built_in_content_review_tiles_to_watch():
+def test_the_built_in_content_review_tiles_are_watch():
+    """AA-1429: the built-in Content Team role gets the writer's band (no switch read: publish_kinds is pure)."""
     perms = _perms("content")
-    on = _groups(mw.tiles_for(perms, "content", publishes=mw.publish_kinds(perms, "content", switch=True)))
-    assert on["review_waiting"] == mw.WATCH and on["supply_drafts"] == mw.WATCH
-    assert on["review_assigned_to_me"] == mw.WORK and on["sent_for_approval"] == mw.WATCH
-    off = _groups(mw.tiles_for(perms, "content"))
-    assert off["review_waiting"] == mw.APPROVE and "sent_for_approval" not in off
-
-
-def test_the_summary_reads_the_switch_only_when_it_decides(monkeypatch):
-    reads = []
-
-    async def switch_on(_conn):
-        reads.append(1)
-        return True
-
-    monkeypatch.setattr(mw, "_switch_on", switch_on)
-    assert asyncio.run(mw.publishes_of(object(), _perms("admin"), "admin")) == frozenset(
-        {"tour", "supply", "aa_content"})
-    assert asyncio.run(mw.publishes_of(object(), WRITER_PERMS, WRITER_ROLE)) == frozenset()
-    assert reads == []
-    assert asyncio.run(mw.publishes_of(object(), _perms("content"), "content")) == frozenset()
-    assert reads == [1]
+    groups = _groups(mw.tiles_for(perms, "content"))
+    assert groups["review_waiting"] == mw.WATCH and groups["supply_drafts"] == mw.WATCH
+    assert groups["review_assigned_to_me"] == mw.WORK and groups["sent_for_approval"] == mw.WATCH
+    assert mw.APPROVE not in groups.values()
 
 
 def test_peer_relay_skips_a_tile_outside_its_registry_band():

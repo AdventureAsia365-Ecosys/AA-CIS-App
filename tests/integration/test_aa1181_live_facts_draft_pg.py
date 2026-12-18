@@ -223,7 +223,7 @@ async def test_a_live_edit_waits_as_a_draft_until_a_second_person_publishes_it(c
             assert (e.value.status_code, e.value.detail["code"]) == (403, "same_person")
         with pytest.raises(HTTPException) as e:
             await _publish(conn, tour_id, role="content", user=EDITOR)
-        assert (e.value.status_code, e.value.detail["code"]) == (403, "two_person_required")
+        assert (e.value.status_code, e.value.detail["code"]) == (403, "approval_required")   # AA-1429
         assert await _served(conn, tour_id) == served
         res = await _publish(conn, tour_id, user=LEAD_D)
 

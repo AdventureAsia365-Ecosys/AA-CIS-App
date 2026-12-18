@@ -74,8 +74,8 @@ AA-1406 (S312): the band follows what the viewer may publish (:func:`publish_kin
 and ``content_publish_gate.refusal``). ``content_to_publish`` counts the tour wording drafts sent for approval and every
 open fact draft (services/content_generation/to_publish.py; never the viewer's own, never a tour with a pending Review
 Queue row). The publisher's queues (``review_waiting``, ``supply_drafts``, ``aa_content_drafts``) are approval work in
-``approve``; for a viewer who may not publish that kind (the content writer, a custom role without content.publish)
-they are ``watch`` (shown, never counted, never late) and ``review_assigned_to_me`` is her ``work``; her own
+``approve``; for a viewer who may not publish that kind (AA-1429: any role without content.publish, built-in or
+custom) they are ``watch`` (shown, never counted, never late) and ``review_assigned_to_me`` is her ``work``; her own
 ``sent_for_approval`` watch row lists what she handed over. ``Tile.publish_kind`` / ``writer_group``; the answer's
 ``group`` is the viewer's. Pull only: no bell, e-mail or reminder.
 
@@ -121,45 +121,24 @@ GROUPS: tuple[str, ...] = (APPROVE, WORK, PLATFORM, WATCH)
 TOUR, SUPPLY, AA_CONTENT = "tour", "supply", "aa_content"
 
 
-def publish_kinds(perms: frozenset[str], role: Optional[str], *, switch: bool) -> frozenset[str]:
+def publish_kinds(perms: frozenset[str]) -> frozenset[str]:
     """AA-1406: what the viewer may publish, the rule of the publish routes (POLICY) and their gate
-    (``content_publish_gate.refusal`` without the per-draft same-person case; ``switch``: two-person publishing on):
+    (``content_publish_gate.refusal`` without the per-draft same-person case):
 
-    - ``tour`` (draft, fact draft, Review Queue approve: content.publish | review.act + the gate): content.publish, or
-      review.act for a built-in role while the switch is off;
-    - ``supply`` (review.act + the gate): review.act and (content.publish, or a built-in role while the switch is off);
+    - ``tour`` (draft, fact draft, Review Queue approve: content.publish | review.act + the gate): content.publish;
+    - ``supply`` (review.act + the gate): review.act and content.publish;
     - ``aa_content`` (master.admin).
-    A custom role without content.publish publishes neither tour nor supply content, whatever the switch. Pure."""
-    from api.core import staff_roles
-
-    custom = staff_roles.is_custom_code(role)
-    built_in_open = not custom and not switch
+    AA-1429: a role without content.publish, built-in (the Content Team role) or custom, publishes neither tour nor
+    supply content, whatever the two-person switch (which only adds the per-draft same-person case), so the switch is
+    never read here. Pure."""
     out: set[str] = set()
-    if CONTENT_PUBLISH in perms or (REVIEW_ACT in perms and built_in_open):
+    if CONTENT_PUBLISH in perms:
         out.add(TOUR)
-    if REVIEW_ACT in perms and (CONTENT_PUBLISH in perms or built_in_open):
-        out.add(SUPPLY)
+        if REVIEW_ACT in perms:
+            out.add(SUPPLY)
     if MASTER_ADMIN in perms:
         out.add(AA_CONTENT)
     return frozenset(out)
-
-
-def switch_matters(perms: frozenset[str], role: Optional[str]) -> bool:
-    """Only a built-in review.act role without content.publish publishes or not by the two-person switch."""
-    from api.core import staff_roles
-    return REVIEW_ACT in perms and CONTENT_PUBLISH not in perms and not staff_roles.is_custom_code(role)
-
-
-async def _switch_on(conn) -> bool:
-    from api.services import content_publish_gate
-    return await content_publish_gate.switch_on(conn)
-
-
-async def publishes_of(conn, perms: frozenset[str], role: Optional[str]) -> frozenset[str]:
-    """:func:`publish_kinds` with the switch in force (read only when it decides; a failed read is on: fail
-    closed, the viewer then sees the publisher queues in watch)."""
-    switch = await _switch_on(conn) if switch_matters(perms, role) else False
-    return publish_kinds(perms, role, switch=switch)
 
 
 @dataclass(frozen=True)
@@ -172,7 +151,7 @@ class Viewer:
     actor: Optional[str] = None
     is_business_owner: bool = False
     staff_id: Optional[str] = None   # AA-1368: the caller's admin_users.id (the "assigned to me" tile)
-    # AA-1406: what the viewer may publish (publishes_of); None = the rule with the switch off (sync callers)
+    # AA-1406: what the viewer may publish (publish_kinds); None = publish_kinds(perms)
     publishes: Optional[frozenset[str]] = None
 
 
@@ -460,9 +439,9 @@ def effective_group(tile: Tile, publishes: frozenset[str]) -> Optional[str]:
 def tiles_for(perms: frozenset[str], role: Optional[str] = None, *, is_business_owner: bool = False,
               publishes: Optional[frozenset[str]] = None) -> list[Tile]:
     """The tiles a caller holding ``perms`` (with ``role``) may act on, in display order, each in the caller's group
-    (AA-1406: ``publishes`` from :func:`publishes_of`; None = :func:`publish_kinds` with the switch off). A tile the
+    (AA-1406: ``publishes`` from :func:`publish_kinds`; None = :func:`publish_kinds` of ``perms``). A tile the
     caller only watches never counts toward the total."""
-    kinds = publish_kinds(perms, role, switch=False) if publishes is None else publishes
+    kinds = publish_kinds(perms) if publishes is None else publishes
     out: list[Tile] = []
     for t in TILES:
         if (t.capability not in perms or (t.roles is not None and role not in t.roles)
@@ -549,7 +528,7 @@ async def my_work_summary(
         owner = False
         if items or any(t.not_business_owner for t in tiles_for(principal.perms, principal.role)):
             owner = await _is_business_owner(request, conn)
-        publishes = await publishes_of(conn, principal.perms, principal.role)
+        publishes = publish_kinds(principal.perms)
         viewer = Viewer(role=principal.role, perms=principal.perms, actor=_actor(request), is_business_owner=owner,
                         staff_id=staff_id_of(request), publishes=publishes)
         tiles = tiles_for(principal.perms, principal.role, is_business_owner=owner, publishes=publishes)

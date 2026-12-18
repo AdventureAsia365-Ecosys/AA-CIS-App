@@ -150,8 +150,10 @@ def test_the_assigned_queue_counts_the_callers_own_rows(env):
     """AA-1368: the serve viewer carries the resolved staff row's id, so review_assigned_to_me counts exactly the rows
     assigned to the caller (My work's ``assignee=me`` for the same person), never everyone's."""
     issuer, _, directory, _ = env
-    uid = directory.add(role="content", iss=ISS, sub=SUB)
-    body = _get(_peer(issuer, groups=("cis-content", "booking-sales"))).json()
+    # AA-1429: a content lead (review.act + content.publish); for the built-in content role the queue is her work band,
+    # which the registry's approve band does not relay (the writer's rule since AA-1406)
+    uid = directory.add(role="content_lead", iss=ISS, sub=SUB)
+    body = _get(_peer(issuer, groups=("cis-content_lead", "booking-sales"))).json()
     assert body["access"] == "granted" and "review_assigned_to_me" in [q["key"] for q in body["queues"]]
     assert directory.viewers and {v.staff_id for v in directory.viewers} == {uid}
 

@@ -12,10 +12,10 @@ check (api/routers/admin_pipeline/_publish.refuse_live_change) refuses a role th
   the live Master switched off and the key's pending reviews dismissed), with LIVE_REPLACE_APPROVAL_MESSAGE; on a key
   never published that holds a review row waiting for an approver, 403 ``held_for_approval``
 
-A key never published (S0/A0 only, no Master) stays hers; an administrator, a content lead, the built-in Content role
-and the machine keep their behaviour and never pay the published-key read. The principal is patched (a verified
-custom session); the check, key_was_published and the handlers are the real code; the lifecycle actions are mocks
-that record a call. No DB: a fake connection answers the key reads; invented ids.
+A key never published (S0/A0 only, no Master) stays hers; an administrator, a content lead and the machine keep their
+behaviour (AA-1429: the built-in Content role is refused like the writer) and never pay the published-key read. The
+principal is patched (a verified custom session); the check, key_was_published and the handlers are the real code;
+the lifecycle actions are mocks that record a call. No DB: a fake connection answers the key reads; invented ids.
 """
 from __future__ import annotations
 
@@ -166,8 +166,8 @@ def test_the_content_writer_keeps_a_key_never_published(actions, route):
     assert conn.reads == 2                 # key_of + the published-key EXISTS
 
 
-@pytest.mark.parametrize("principal", [ADMIN, LEAD, CONTENT, WRITER_WHO_PUBLISHES, MACHINE],
-                         ids=["admin", "content_lead", "content", "custom_with_publish", "machine"])
+@pytest.mark.parametrize("principal", [ADMIN, LEAD, WRITER_WHO_PUBLISHES, MACHINE],
+                         ids=["admin", "content_lead", "custom_with_publish", "machine"])
 @pytest.mark.parametrize("route", sorted(ROUTES))
 def test_a_caller_who_may_publish_keeps_the_route_without_the_read(actions, route, principal):
     actions.as_role(principal)
@@ -176,13 +176,25 @@ def test_a_caller_who_may_publish_keeps_the_route_without_the_read(actions, rout
     assert _called(actions, route)
 
 
+@pytest.mark.parametrize("route", sorted(ROUTES))
+def test_the_builtin_content_role_is_refused_like_the_writer(actions, route):
+    """AA-1429: the built-in Content Team role (review.act without content.publish) sends for approval too."""
+    actions.as_role(CONTENT)
+    conn = _Conn(published=True)
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(ROUTES[route](conn))
+    assert e.value.status_code == 403 and e.value.headers["X-Error-Code"] == gate.APPROVAL_REQUIRED
+    assert not _called(actions, route)
+
+
 def test_the_check_is_the_publish_gate_rule(monkeypatch):
-    """The refusal follows gate.needs_approval: a custom role without content.publish, never a built-in role."""
+    """The refusal follows gate.needs_approval: AA-1429, any staff role without content.publish, never the machine."""
     req = _request(_Conn(published=True))
-    for principal, refused in ((WRITER, True), (WRITER_WHO_PUBLISHES, False), (CONTENT, False), (LEAD, False)):
+    for principal, refused in ((WRITER, True), (WRITER_WHO_PUBLISHES, False), (CONTENT, True), (LEAD, False),
+                               (MACHINE, False)):
         monkeypatch.setattr(_publish, "_principal", lambda _r, p=principal: p)
         assert _publish.hold_for_approval_of(req) is refused, principal.role
-        assert gate.needs_approval(principal.perms, principal.role.startswith("custom_")) is refused
+        assert gate.needs_approval(principal.perms, machine=principal.kind == "machine") is refused
 
 
 # ── AA-1401: the Replace / Update decision of an upload staging row on a published key ──────────────────────────────
@@ -231,8 +243,8 @@ def test_the_content_writer_cannot_replace_a_key_holding_a_row_for_an_approver(a
     assert actions.supersede.await_count == 0 and conn.deleted == []
 
 
-@pytest.mark.parametrize("principal", [ADMIN, LEAD, CONTENT, WRITER_WHO_PUBLISHES, MACHINE],
-                         ids=["admin", "content_lead", "content", "custom_with_publish", "machine"])
+@pytest.mark.parametrize("principal", [ADMIN, LEAD, WRITER_WHO_PUBLISHES, MACHINE],
+                         ids=["admin", "content_lead", "custom_with_publish", "machine"])
 @pytest.mark.parametrize("decision", ["replace", "update"])
 def test_an_approver_replaces_without_the_read(actions, decision, principal):
     actions.as_role(principal)
@@ -268,7 +280,7 @@ class _ListConn:
 @pytest.mark.parametrize("principal, expected", [
     (WRITER, [True, True, False, False]),
     (LEAD, [False, False, False, False]),
-    (CONTENT, [False, False, False, False]),
+    (CONTENT, [True, True, False, False]),    # AA-1429
     (MACHINE, [False, False, False, False]),
 ], ids=["writer", "content_lead", "content", "machine"])
 def test_the_staging_list_says_when_replace_needs_an_approver(actions, principal, expected):
