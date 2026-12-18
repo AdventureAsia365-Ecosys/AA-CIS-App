@@ -78,6 +78,17 @@ administrator the orchestrating agent signs in as for live checks that only an o
 - its audit rows name it: the directory row's display name is "E2E owner (agent, Dev only)", and the bearer log line
   carries ``e2e_owner``.
 
+A10i (AA-1429, S315, root ADR 0006a A10i): the Dev-only Content Team E2E identity,
+:data:`E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL`, the built-in ``content`` role ("Content Team": ``review.act``, no
+``content.publish``), so the agent can prove live that such a person sends a tour for approval and an administrator
+publishes it. Same directory rules as A10d (not an owner, no password, no Booking grant, no CRM role; the CIS
+migration of AA-1429), same Dev-only guard, same read-only cap, with its OWN write allow-list
+(:data:`E2E_CONTENT_TEAM_WRITES`): save a tour's wording draft and send it for approval, nothing else. Both routes
+refuse it (403 ``e2e_read_only``, before any write or audit row) unless the tour is SYNTHETIC
+(:func:`is_synthetic_tour`: a hand-made tour whose stored name starts with :data:`SYNTHETIC_TOUR_MARK`;
+api/routers/admin_pipeline/drafts.py). Publish, discard, withdraw, the checks (a paid model call) and every S1 run
+stay refused by the cap: its publish attempt never reaches the publish gate. It never gets an A10b exception.
+
 Two identity flags (api/core/staff_identity.StaffIdentity) carry this:
 
 - ``e2e_read_only``: any Dev-only E2E identity (:data:`DEV_ONLY_E2E_STAFF_ROLES`, :func:`is_dev_only_e2e_staff`).
@@ -85,6 +96,8 @@ Two identity flags (api/core/staff_identity.StaffIdentity) carry this:
 - ``e2e_allowlisted_writes``: the A10b identity only (:func:`is_e2e_cis_admin`). Every A10b exception (the write
   allow-list in the middleware and the route policy, the route-level checks of A10b-1 / A10b-2, the sentence modes,
   ``docs.owner_read``) keys on this flag, never on ``e2e_read_only``.
+- ``e2e_content_team_writes``: the A10i identity only (:func:`is_e2e_content_team` on both the row and the token,
+  role ``content``, no custom role). It opens :data:`E2E_CONTENT_TEAM_WRITES` alone, never the A10b list.
 
 A third flag, ``e2e_owner``, marks the A10h session (:func:`is_e2e_owner`); it is never True together with
 ``e2e_read_only``.
@@ -116,13 +129,20 @@ E2E_CIS_CONTENT_LEAD_TEST_STAFF_ROLE = "content_lead"
 E2E_CUSTOM_MAKER_TEST_STAFF_EMAIL = "e2e-custom-maker@e2e-mail.lumiguides.it.com"
 E2E_CUSTOM_MAKER_TEST_STAFF_ROLE = "content_lead"   # the directory role column (the custom role's based_on)
 
+# A10i (AA-1429, S315, root ADR 0006a A10i): exactly the built-in content role ("Content Team", no content.publish), no
+# custom role, no Booking or CRM grant (same address as AA-CIS-Infra workforce.py E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL
+# and the CIS admin_users_email_chk of AA-1429). Read-only with its own two-route write allow-list.
+E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL = "e2e-cis-content@e2e-mail.lumiguides.it.com"
+E2E_CIS_CONTENT_TEAM_TEST_STAFF_ROLE = "content"
+
 # Every Dev-only CIS E2E identity and its one directory role (read-only map). A10b admin, A10d customer_success,
-# A10f content_lead, A10g content_lead (+ a custom role).
+# A10f content_lead, A10g content_lead (+ a custom role), A10i content.
 DEV_ONLY_E2E_STAFF_ROLES: Mapping[str, str] = MappingProxyType({
     E2E_CIS_ADMIN_TEST_STAFF_EMAIL: E2E_CIS_ADMIN_TEST_STAFF_ROLE,
     E2E_CIS_CS_TEST_STAFF_EMAIL: E2E_CIS_CS_TEST_STAFF_ROLE,
     E2E_CIS_CONTENT_LEAD_TEST_STAFF_EMAIL: E2E_CIS_CONTENT_LEAD_TEST_STAFF_ROLE,
     E2E_CUSTOM_MAKER_TEST_STAFF_EMAIL: E2E_CUSTOM_MAKER_TEST_STAFF_ROLE,
+    E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL: E2E_CIS_CONTENT_TEAM_TEST_STAFF_ROLE,
 })
 
 # A10h (AA-1176, S288, root ADR 0006a A10h): the Dev-only E2E owner (same address as AA-CIS-Infra workforce.py
@@ -244,6 +264,26 @@ E2E_ALLOWED_WRITE_PATHS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("POST", re.compile(rf"{_SAGA}/{_UUID}/advance")),
     ("POST", re.compile(rf"{_SAGA}/{_UUID}/stop")),
 )
+# A10i (AA-1429): the writes the Content Team E2E session may make, on a SYNTHETIC tour only (checked by the two routes
+# in api/routers/admin_pipeline/drafts.py before any write): save the wording draft, send it for approval. Never the
+# publish, discard, withdraw or checks routes of the same draft. Its own list: never joined to E2E_ALLOWED_WRITES.
+E2E_CONTENT_TEAM_WRITES: frozenset[tuple[str, str]] = frozenset({
+    ("PUT", "/admin/tours/{tour_id}/draft"),
+    ("POST", "/admin/tours/{tour_id}/draft/send"),
+})
+E2E_CONTENT_TEAM_WRITE_PATHS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("PUT", re.compile(rf"/admin/tours/{_UUID}/draft")),
+    ("POST", re.compile(rf"/admin/tours/{_UUID}/draft/send")),
+)
+# A10i: what makes a tour synthetic. CIS has no tour flag for it, so the rule is the one the agent's owner walks use: a
+# hand-made tour (raw_tours.entry_origin 'manual', CIS 478) whose stored name (manual_facts.name, written by the
+# content workspace facts save, which stays refused to the A10i session) starts with the mark. A sheet tour, an unknown
+# id, a missing name or another prefix is not synthetic.
+SYNTHETIC_TOUR_MARK = "SYNTHETIC"
+SYNTHETIC_TOUR_SQL = (
+    "SELECT (rt.entry_origin = 'manual' AND starts_with(rt.manual_facts ->> 'name', $2)) IS TRUE AS ok"
+    " FROM silver_aa_internal.raw_tours rt WHERE rt.tour_id = $1::uuid"
+)
 # The sentence-apply modes an A10b session may use (Cut, manual Edit). Not "rewrite".
 E2E_SENTENCE_MODES: frozenset[str] = frozenset({"cut", "manual"})
 
@@ -297,6 +337,12 @@ def is_e2e_custom_maker(email: Any) -> bool:
     return normalise(email) == E2E_CUSTOM_MAKER_TEST_STAFF_EMAIL
 
 
+def is_e2e_content_team(email: Any) -> bool:
+    """A10i: True for the Content Team E2E address only. ASCII only, checked on the RAW value (the look-alike rule of
+    :func:`is_e2e_owner`), then trimmed and lower-cased and compared exactly."""
+    return isinstance(email, str) and email.isascii() and normalise(email) == E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL
+
+
 def e2e_booking_role_allowed(email: Any, booking_role: Any) -> bool:
     """A10e-2: True for no Booking grant, or for the one grant :data:`DEV_ONLY_E2E_BOOKING_ROLES` allows the address,
     only where ``ENVIRONMENT`` is exactly ``"dev"`` (the staff directory's E2E scope rule). A10g (AA-1155): any Booking
@@ -319,7 +365,7 @@ def e2e_booking_rule(email: Any) -> str:
 
 
 def is_dev_only_e2e_staff(email: Any) -> bool:
-    """True for every Dev-only CIS E2E address (:data:`DEV_ONLY_E2E_STAFF_ROLES`: A10b, A10d, A10f, A10g)."""
+    """True for every Dev-only CIS E2E address (:data:`DEV_ONLY_E2E_STAFF_ROLES`: A10b, A10d, A10f, A10g, A10i)."""
     return normalise(email) in DEV_ONLY_E2E_STAFF_ROLES
 
 
@@ -327,6 +373,32 @@ def has_allowlisted_writes(identity: Any) -> bool:
     """True only for a verified identity that is the A10b session (``e2e_read_only`` AND ``e2e_allowlisted_writes``).
     Every A10b exception asks this, never ``e2e_read_only`` alone (AA-1035 A10d)."""
     return bool(getattr(identity, "e2e_read_only", False) and getattr(identity, "e2e_allowlisted_writes", False))
+
+
+def has_content_team_writes(identity: Any) -> bool:
+    """A10i: True only for a verified identity that is the Content Team session (``e2e_read_only`` AND
+    ``e2e_content_team_writes``). Never True for A10b: its two flags are set from different addresses."""
+    return bool(getattr(identity, "e2e_read_only", False) and getattr(identity, "e2e_content_team_writes", False))
+
+
+def allows_e2e_write_route(identity: Any, method: str, route: str) -> bool:
+    """The route policy's check for a read-only E2E identity: the matched route template is on ITS OWN allow-list
+    (A10b: :data:`E2E_ALLOWED_WRITES`; A10i: :data:`E2E_CONTENT_TEAM_WRITES`); every other E2E identity has none."""
+    key = (str(method).upper(), route)
+    if has_allowlisted_writes(identity):
+        return key in E2E_ALLOWED_WRITES
+    if has_content_team_writes(identity):
+        return key in E2E_CONTENT_TEAM_WRITES
+    return False
+
+
+def allows_e2e_write_path(identity: Any, method: str, path: str) -> bool:
+    """The middleware's check (before routing) on the concrete path, matched in full: the identity's own list."""
+    if has_allowlisted_writes(identity):
+        return is_allowed_e2e_write_path(method, path)
+    if has_content_team_writes(identity):
+        return any(method == m and pattern.fullmatch(path or "") for m, pattern in E2E_CONTENT_TEAM_WRITE_PATHS)
+    return False
 
 
 def dev_only_e2e_environment() -> bool:
@@ -382,3 +454,26 @@ async def synthetic_write_refusal(identity: Any, conn: Any, tenant_id: Any) -> s
     except ValueError:
         return "tenant_not_synthetic"
     return None if await is_synthetic_tenant(conn, tid) else "tenant_not_synthetic"
+
+
+async def is_synthetic_tour(conn: Any, tour_id: Any) -> bool:
+    """A10i: True only for a hand-made tour whose stored name starts with :data:`SYNTHETIC_TOUR_MARK` (a sheet tour, a
+    missing name, an unknown id or one that is not a uuid: False)."""
+    try:
+        tid = str(uuid.UUID(str(tour_id)))
+    except ValueError:
+        return False
+    return (await conn.fetchval(SYNTHETIC_TOUR_SQL, tid, SYNTHETIC_TOUR_MARK)) is True
+
+
+async def synthetic_tour_refusal(identity: Any, conn: Any, tour_id: Any) -> str | None:
+    """A10i (AA-1429): why a tour draft write is refused to this identity, or None when it may go on.
+
+    None, without a DB read, for every identity that is not a Dev-only E2E session. ``not_allowlisted`` for any
+    Dev-only E2E identity other than the Content Team one (defence in depth behind the middleware and the route
+    policy). ``tour_not_synthetic`` when the tour is not synthetic (:func:`is_synthetic_tour`)."""
+    if not getattr(identity, "e2e_read_only", False):
+        return None
+    if not has_content_team_writes(identity):
+        return "not_allowlisted"
+    return None if await is_synthetic_tour(conn, tour_id) else "tour_not_synthetic"

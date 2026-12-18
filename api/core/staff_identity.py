@@ -60,6 +60,10 @@ Rules
 5e. **Dev-only E2E A10f / A10g (AA-1155, root ADR 0006a A10f / A10g).** ``e2e-cis-content-lead@`` (content_lead) and
    ``e2e-custom-maker@`` (a custom role) follow 5c: refused outside ``ENVIRONMENT`` dev, else ``e2e_read_only``
    (no write allow-list).
+5e-1. **Dev-only E2E A10i (AA-1429, S315, root ADR 0006a A10i).** ``e2e-cis-content@`` (the built-in ``content``
+   role) follows 5c, and when BOTH the row and the token name that address, with role ``content`` and no custom role,
+   the identity also carries ``e2e_content_team_writes``: the one flag that opens its own two-route allow-list (save a
+   synthetic tour's wording draft, send it for approval; api/core/e2e_staff.E2E_CONTENT_TEAM_WRITES).
 5f. **Dev-only E2E owner (AA-1176, S288, root ADR 0006a A10h; api/core/e2e_staff.py).** When the row or the token's
    ``email`` is ``e2e-owner@e2e-mail.lumiguides.it.com`` (or a value that lower-cases to it): if ``ENVIRONMENT`` is not
    exactly ``dev`` the token is refused, 403 ``e2e_not_allowed_here``; else it is refused 403 ``e2e_owner_scope``
@@ -198,6 +202,9 @@ class StaffIdentity:
     # AA-1035 A10d: the A10b identity only; the one flag that opens the e2e_staff.E2E_ALLOWED_WRITES allow-list and the
     # other A10b exceptions. Never True without e2e_read_only.
     e2e_allowlisted_writes: bool = False
+    # AA-1429 A10i: the Content Team E2E identity only (e2e_staff.E2E_CONTENT_TEAM_WRITES). Never True without
+    # e2e_read_only, never together with e2e_allowlisted_writes.
+    e2e_content_team_writes: bool = False
     # AA-1155 (T8): the capabilities this session holds: ROLE_PERMS of a built-in role, the custom role's own set for a
     # cis-custom holder (role = the custom code). /auth/verify-admin returns them; staff_authz reads them for a custom
     # role (never the built-in base role of the row).
@@ -484,6 +491,12 @@ async def resolve_staff(db: Any, principal: Principal, *, touch_login: bool = Fa
         (e2e_staff.is_e2e_cis_admin(row.email) or e2e_staff.is_e2e_cis_admin(principal.email))
         and not e2e_staff.is_e2e_cis_cs(row.email) and not e2e_staff.is_e2e_cis_cs(principal.email)
     )
+    # A10i: both sides name the Content Team address, with exactly the built-in content role (rule 5e-1).
+    e2e_content_team_writes = (
+        e2e_staff.is_e2e_content_team(row.email) and e2e_staff.is_e2e_content_team(principal.email)
+        and role == e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_ROLE and not custom and row.custom_role is None
+        and not e2e_allowlisted_writes
+    )
     if e2e_read_only:
         if not e2e_staff.dev_only_e2e_environment():
             logger.warning("staff_identity_refused", reason=e2e_staff.E2E_NOT_ALLOWED_HERE, admin_id=row.admin_id,
@@ -491,7 +504,8 @@ async def resolve_staff(db: Any, principal: Principal, *, touch_login: bool = Fa
             raise StaffAuthError(403, e2e_staff.E2E_NOT_ALLOWED_HERE, e2e_staff.E2E_NOT_ALLOWED_HERE)
         if loaded_now:
             logger.info("staff_identity_e2e_read_only", admin_id=row.admin_id, sub=principal.sub,
-                        client_id=principal.client_id, allowlisted_writes=e2e_allowlisted_writes)
+                        client_id=principal.client_id, allowlisted_writes=e2e_allowlisted_writes,
+                        content_team_writes=e2e_content_team_writes)
     e2e_owner = _check_e2e_owner(row, principal, role, custom, loaded_now)
     preview = identity_config.is_preview_client(principal.client_id)
     final_role = PREVIEW_ROLE if preview else role
@@ -507,6 +521,7 @@ async def resolve_staff(db: Any, principal: Principal, *, touch_login: bool = Fa
         iss=principal.iss, sub=principal.sub, client_id=principal.client_id,
         is_owner=False if preview or e2e_read_only else row.is_owner, preview=preview,
         e2e_read_only=e2e_read_only, e2e_allowlisted_writes=e2e_read_only and e2e_allowlisted_writes,
+        e2e_content_team_writes=e2e_read_only and e2e_content_team_writes,
         e2e_owner=e2e_owner and not e2e_read_only,
         capabilities=frozenset(capabilities),
         custom_label=custom_role.label if custom_role is not None and not preview else None,

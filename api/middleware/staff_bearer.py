@@ -152,9 +152,10 @@ class StaffBearerMiddleware:
             await JSONResponse({"detail": exc.detail}, status_code=exc.status, headers=extra)(scope, receive, send)
             return
 
-        # AA-1035 A10d: the allow-list is the A10b identity's alone (e2e_allowlisted_writes), never any e2e_read_only.
+        # AA-1035 A10d: an allow-list belongs to one identity (A10b e2e_allowlisted_writes, AA-1429 A10i
+        # e2e_content_team_writes), never to any e2e_read_only.
         if (identity.e2e_read_only and method not in e2e_staff.READ_METHODS
-                and not (identity.e2e_allowlisted_writes and e2e_staff.is_allowed_e2e_write_path(method, path))):
+                and not e2e_staff.allows_e2e_write_path(identity, method, path)):
             logger.warning("staff_bearer_refused", status=403, reason=e2e_staff.E2E_READ_ONLY, method=method,
                            path=path, admin_id=identity.admin_id)
             await JSONResponse({"detail": e2e_staff.E2E_READ_ONLY}, status_code=403)(scope, receive, send)

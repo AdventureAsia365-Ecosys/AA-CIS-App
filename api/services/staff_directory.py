@@ -159,6 +159,8 @@ _E2E_TEST_STAFF_ROLES = MappingProxyType({
     e2e_staff.E2E_CIS_CONTENT_LEAD_TEST_STAFF_EMAIL: e2e_staff.E2E_CIS_CONTENT_LEAD_TEST_STAFF_ROLE,
     e2e_staff.E2E_CUSTOM_MAKER_TEST_STAFF_EMAIL: scr.E2E_ANY_CUSTOM_ROLE,
     e2e_staff.E2E_OWNER_TEST_STAFF_EMAIL: e2e_staff.E2E_OWNER_TEST_STAFF_ROLE,   # AA-1176 A10h (+ Booking admin)
+    # AA-1429 A10i: the Dev-only Content Team account, the built-in content role only
+    e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL: e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_ROLE,
 })
 _DEV_ONLY_E2E_EMAILS = frozenset(e2e_staff.DEV_ONLY_E2E_ADDRESSES)   # the E2E addresses that may exist only on Dev
 # The name each E2E address goes by in the directory's refusals.
@@ -169,6 +171,7 @@ _E2E_ACCOUNT_NAMES = MappingProxyType({
     e2e_staff.E2E_CIS_CONTENT_LEAD_TEST_STAFF_EMAIL: "E2E content lead account",
     e2e_staff.E2E_CUSTOM_MAKER_TEST_STAFF_EMAIL: "E2E custom-role maker account",
     e2e_staff.E2E_OWNER_TEST_STAFF_EMAIL: "E2E owner account",
+    e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL: "E2E content team account",
 })
 
 # The break-glass account (ADR 0006 decision 11; S242 plan D1). Never written from the UI.
