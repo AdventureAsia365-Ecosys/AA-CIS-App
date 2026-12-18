@@ -851,8 +851,7 @@ class StaffPrincipal:
     is_owner: bool = False
     # AA-816 A10b / AA-1035 A10d: the verified identity is a Dev-only E2E CIS identity (reads only).
     e2e_read_only: bool = False
-    # AA-1035 A10d: the A10b identity only (api/core/e2e_staff.E2E_ALLOWED_WRITES, docs.owner_read "e2e_dev").
-    e2e_allowlisted_writes: bool = False
+    e2e_allowlisted_writes: bool = False   # AA-1035 A10d: A10b only (e2e_staff.E2E_ALLOWED_WRITES, owner_read e2e_dev)
     e2e_content_team_writes: bool = False   # AA-1429 A10i: e2e_staff.E2E_CONTENT_TEAM_WRITES
     view_as_session: Optional[str] = None   # AA-1157: the open view-as-a-role session (id): every write refused
 
