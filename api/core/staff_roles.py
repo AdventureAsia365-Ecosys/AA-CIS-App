@@ -49,6 +49,10 @@ EDITOR_POLICY: dict[tuple[str, str], str] = {
     ("GET", "/admin/platform/presets"): "staff.read",
     ("POST", "/admin/platform/presets"): "staff.write",
     ("PATCH", "/admin/platform/presets/{code}"): "staff.write",
+    # AA-1431: the tabs each standard role sees (api/routers/admin_role_tabs.py): read staff.read, save the admin role
+    # only (settings.approve, approve class: no custom role may hold it)
+    ("GET", "/admin/platform/role-tabs"): "staff.read",
+    ("PUT", "/admin/platform/role-tabs"): "settings.approve",
 }
 
 # The approve class (CIS 462 staff_role_capability_not_approve_chk): reserved for built-in roles.

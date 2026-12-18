@@ -61,16 +61,43 @@ function TabsTable({ view, draft, editable, onToggle }: {
   );
 }
 
-/** The editor once the list is loaded: the table, the save / discard / default buttons and the outcome. */
-function Loaded({ view }: { view: RoleTabsView }) {
+/** The notices above the table: not applied yet, read-only, the last save's outcome. */
+function Notices({ view, outcome, onDismiss }: { view: RoleTabsView; outcome: Outcome; onDismiss: () => void }) {
+  const t = useT(ROLE_TABS);
+  return (
+    <>
+      {!view.available && <Callout tone="warning">{t("unavailable")}</Callout>}
+      {view.available && !view.can_edit && <Callout tone="info">{t("readOnly")}</Callout>}
+      {outcome && <Callout tone={outcome.kind === "ok" ? "success" : "danger"} role={outcome.kind === "ok" ? "status" : "alert"}
+        onDismiss={onDismiss} testId="role-tabs-outcome">{outcome.message}</Callout>}
+    </>
+  );
+}
+
+/** Save, discard and back-to-default, for an administrator. */
+function SaveBar({ dirty, atDefault, busy, onSave, onDiscard, onDefault }: {
+  dirty: boolean; atDefault: boolean; busy: boolean; onSave: () => void; onDiscard: () => void; onDefault: () => void;
+}) {
+  const t = useT(ROLE_TABS);
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, padding: `${SPACE.sm} 0` }}>
+      <Button size="sm" testId="role-tabs-save" disabled={!dirty || busy} onClick={onSave}>
+        {busy ? t("saving") : t("save")}</Button>
+      <Button size="sm" variant="secondary" testId="role-tabs-discard" disabled={!dirty || busy}
+        onClick={onDiscard}>{t("discard")}</Button>
+      <Button size="sm" variant="ghost" testId="role-tabs-default" disabled={atDefault || busy}
+        onClick={onDefault}>{t("reset")}</Button>
+    </div>
+  );
+}
+
+/** The editor's draft and its save (the stored list replaces the draft after a save). */
+function useRoleTabsDraft(view: RoleTabsView) {
   const t = useT(ROLE_TABS);
   const qc = useQueryClient();
   const [draft, setDraft] = useState<Draft>(view.matrix);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
-  const editable = view.can_edit && !busy;
-  const dirty = tabsChanged(draft, view.matrix, view.roles);
-  const atDefault = !tabsChanged(draft, view.defaults, view.roles);
   const save = async () => {
     setBusy(true);
     try {
@@ -83,23 +110,21 @@ function Loaded({ view }: { view: RoleTabsView }) {
     }
     setBusy(false);
   };
+  return { draft, setDraft, busy, outcome, setOutcome, save };
+}
+
+/** The editor once the list is loaded: the notices, the table and the save bar. */
+function Loaded({ view }: { view: RoleTabsView }) {
+  const { draft, setDraft, busy, outcome, setOutcome, save } = useRoleTabsDraft(view);
   return (
     <>
-      {!view.available && <Callout tone="warning">{t("unavailable")}</Callout>}
-      {view.available && !view.can_edit && <Callout tone="info">{t("readOnly")}</Callout>}
-      {outcome && <Callout tone={outcome.kind === "ok" ? "success" : "danger"} role={outcome.kind === "ok" ? "status" : "alert"}
-        onDismiss={() => setOutcome(null)} testId="role-tabs-outcome">{outcome.message}</Callout>}
-      <TabsTable view={view} draft={draft} editable={editable}
+      <Notices view={view} outcome={outcome} onDismiss={() => setOutcome(null)} />
+      <TabsTable view={view} draft={draft} editable={view.can_edit && !busy}
         onToggle={(role, tab) => { setOutcome(null); setDraft((d) => toggleTab(d, role, tab)); }} />
       {view.can_edit && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, padding: `${SPACE.sm} 0` }}>
-          <Button size="sm" testId="role-tabs-save" disabled={!dirty || busy} onClick={() => void save()}>
-            {busy ? t("saving") : t("save")}</Button>
-          <Button size="sm" variant="secondary" testId="role-tabs-discard" disabled={!dirty || busy}
-            onClick={() => setDraft(view.matrix)}>{t("discard")}</Button>
-          <Button size="sm" variant="ghost" testId="role-tabs-default" disabled={atDefault || busy}
-            onClick={() => setDraft(view.defaults)}>{t("reset")}</Button>
-        </div>
+        <SaveBar dirty={tabsChanged(draft, view.matrix, view.roles)} atDefault={!tabsChanged(draft, view.defaults, view.roles)}
+          busy={busy} onSave={() => void save()} onDiscard={() => setDraft(view.matrix)}
+          onDefault={() => setDraft(view.defaults)} />
       )}
     </>
   );
