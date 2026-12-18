@@ -8,7 +8,8 @@
 
 import { useSyncExternalStore } from "react";
 import { isReadOnlyRole, registerSessionCapabilities } from "@/lib/rbac";
-import { CAPS_COOKIE, ROLE_NAME_COOKIE } from "@/lib/staffSession";
+import { parseTabsCookie } from "@/lib/roleTabs";
+import { CAPS_COOKIE, ROLE_NAME_COOKIE, TABS_COOKIE } from "@/lib/staffSession";
 import { STAFF_VIEW_DISPLAY_COOKIE, parseDisplayCookie } from "@/lib/staffViewAs";
 
 export interface AdminIdentity {
@@ -25,6 +26,9 @@ export interface AdminIdentity {
   readOnly: boolean;
   /** AA-1215: the opposite of readOnly, for a page that only needs the cookie-level answer. */
   canWrite: boolean;
+  /** AA-1431: the role's tabs from the cis_tabs cookie (null = no narrowing, or a view-as session: GET /admin/session
+   *  answers for the view role; app/_kit/useRoleTabs.ts merges the two). */
+  tabs: readonly string[] | null;
 }
 
 function readCookie(name: string): string {
@@ -45,7 +49,7 @@ function readIdentity(): AdminIdentity {
     registerSessionCapabilities(view.role, view.caps);
     const rawUser = readCookie("cis_user");
     return { role: view.role, isAdmin: view.role === "admin", userName: rawUser ? decodeURIComponent(rawUser) : "Admin",
-      roleName: view.label, viewing: true, readOnly: true, canWrite: false };
+      roleName: view.label, viewing: true, readOnly: true, canWrite: false, tabs: null };
   }
   const role = readCookie("cis_role");
   const rawName = readCookie("cis_user");
@@ -60,8 +64,10 @@ function readIdentity(): AdminIdentity {
   if (role) registerSessionCapabilities(role, caps);
   const rawRoleName = readCookie(ROLE_NAME_COOKIE);
   const readOnly = isReadOnlyRole(role);
+  const rawTabs = document.cookie.split(";").some((c) => c.trim().startsWith(TABS_COOKIE + "="))
+    ? readCookie(TABS_COOKIE) : null;
   return { role, isAdmin: role === "admin", userName, roleName: rawRoleName ? decodeURIComponent(rawRoleName) : "",
-    viewing: false, readOnly, canWrite: !readOnly };
+    viewing: false, readOnly, canWrite: !readOnly, tabs: parseTabsCookie(rawTabs) };
 }
 
 // The cookie value is read fresh each snapshot; it only changes on login/logout (a navigation),
@@ -70,7 +76,7 @@ const EMPTY = () => () => {};
 
 // AA-1215: before hydration nothing is known: no write control (canWrite false), and no read-only note either.
 const SERVER: AdminIdentity = { role: "", isAdmin: false, userName: "Content", roleName: "", viewing: false,
-  readOnly: false, canWrite: false };
+  readOnly: false, canWrite: false, tabs: null };
 
 // Cache the client snapshot so useSyncExternalStore gets a stable reference between renders
 // (it compares by identity; a fresh object each call would loop).

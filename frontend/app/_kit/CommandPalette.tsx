@@ -24,6 +24,8 @@ import { allEntries, followExternal, useNavLabel, type NavEntry } from "./adminN
 import { useT } from "./core/useI18n";
 import { SHELL_MESSAGES } from "./shell.messages";
 import { useAdminIdentity } from "./useAdminIdentity";
+import { useRoleTabs } from "./useRoleTabs";
+import { tabShown } from "@/lib/roleTabs";
 import { apiGet } from "./api";
 import { tenant360Href } from "@/lib/adminIa";
 
@@ -48,6 +50,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 function PaletteDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const { role } = useAdminIdentity();
+  const tabs = useRoleTabs();   // AA-1431: ⌘K never reveals a page outside the role's tabs
   const t = useT(SHELL_MESSAGES);
   const navLabel = useNavLabel();
   const [query, setQuery] = useState("");
@@ -80,7 +83,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
   const groups = useMemo(() => {
     const q = debounced.toLowerCase();
     const pageEntries: NavEntry[] = q
-      ? allEntries(role).filter((e) => e.label.toLowerCase().includes(q) || navLabel(e.label).toLowerCase().includes(q))
+      ? allEntries(role, tabs).filter((e) => e.label.toLowerCase().includes(q) || navLabel(e.label).toLowerCase().includes(q))
       : [];
     const pages: Row[] = pageEntries.map((e) => ({
       kind: "page" as const, label: navLabel(e.label), href: e.href, icon: e.icon, ...(e.external ? { external: true } : {}),
@@ -103,13 +106,15 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
       sub: [j.id.slice(0, 8), j.status].filter(Boolean).join(" · "),
       href: `/admin/jobs?job=${encodeURIComponent(j.id)}`,
     }));
+    // AA-1431: a tour, tenant or job row opens a page of a tab; a row whose page the role's tabs hide is left out.
+    const shown = (rows: Row[]) => rows.filter((r) => tabShown(tabs, r.href.split("?")[0]));
     return [
       { title: t("groupPages"), rows: pages },
-      { title: t("groupTours"), rows: tours },
-      { title: t("groupTenants"), rows: tenants },
-      { title: t("groupJobs"), rows: jobs },
+      { title: t("groupTours"), rows: shown(tours) },
+      { title: t("groupTenants"), rows: shown(tenants) },
+      { title: t("groupJobs"), rows: shown(jobs) },
     ].filter((g) => g.rows.length > 0);
-  }, [data, debounced, role, t, navLabel]);
+  }, [data, debounced, role, tabs, t, navLabel]);
 
   const flat = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
 

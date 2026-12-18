@@ -5,9 +5,10 @@
 // GET /api/admin/platform/roles/cis, writes POST / PATCH there (api/routers/admin_platform_roles.py): the backend
 // re-checks the owner, refuses an approve-class or unknown capability (400) and audits every change before and
 // after. Kit components only.
+// AA-1431 (owner meeting 17/12/2026: standard roles only): no "New custom role" button any more; the existing custom
+// roles stay listed so an owner can archive them once nobody holds them (never deleted).
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
 import { useState } from "react";
 import {
   Badge, Button, Checkbox, ConfirmModal, Field, Input, K, Modal, Section, Select, apiGet, mono, useT, SPACE, TYPE,
@@ -46,12 +47,6 @@ export function RoleEditor() {
   return (
     <Section testId="staff-role-editor" title={t("title")}
       description={view && !view.can_edit ? `${t("description")} ${t("readOnly")}` : t("description")}
-      actions={canEdit && (
-        <Button size="sm" variant="secondary" testId="role-editor-new" disabled={write.busy}
-          onClick={() => open({ kind: "new" })}>
-          <Plus size={13} /> {t("newRole")}
-        </Button>
-      )}
       bodyStyle={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
       <EditorStatus outcome={write.outcome} onOutcome={write.setOutcome} loading={q.isLoading} error={q.error}
         unavailable={!!view && !view.custom_available} empty={!!view && view.custom.length === 0}

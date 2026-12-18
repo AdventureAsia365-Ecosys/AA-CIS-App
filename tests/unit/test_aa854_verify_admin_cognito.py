@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
 import api.main as main_mod
-from api.core import identity_config, staff_identity
+from api.core import identity_config, role_tabs, staff_identity
 from api.core.staff_authz import ROLE_PERMS
 from api.main import app, get_pool
 from api.routers.auth import _create_admin_jwt
@@ -61,7 +61,9 @@ def test_linked_admin_gets_200_with_directory_fields(client, directory, issuer):
     # AA-1155 (T8, R5.2): the session's capabilities (ROLE_PERMS of the built-in role) and no custom role label.
     assert body == {"admin_id": uid, "username": "staff-1", "role": "admin", "valid": True,
                     "email": EMAIL, "display_name": "Staff One", "auth": "cognito",
-                    "capabilities": sorted(ROLE_PERMS["admin"]), "custom_role_label": None}
+                    "capabilities": sorted(ROLE_PERMS["admin"]), "custom_role_label": None,
+                    # AA-1431: every narrowed role's tabs (the compiled default here) and none for admin
+                    "role_tabs": role_tabs.default_matrix(), "tabs": None}
     assert directory.touches == [uid]          # last_login_at
     assert directory.links == 0
 
@@ -263,7 +265,8 @@ def test_legacy_flag_explicitly_on_accepts_hs256_and_reports_auth_legacy(legacy,
     assert res.status_code == 200, res.text
     assert res.json() == {"admin_id": uid, "username": "u-content", "role": "content", "valid": True,
                           "email": None, "display_name": None, "auth": "legacy",
-                          "capabilities": sorted(ROLE_PERMS["content"]), "custom_role_label": None}
+                          "capabilities": sorted(ROLE_PERMS["content"]), "custom_role_label": None,
+                          "role_tabs": role_tabs.default_matrix(), "tabs": role_tabs.default_matrix()["content"]}
 
 
 @pytest.mark.parametrize("value", [None, "false", "0", "no", "off", "", "  ", "ture", "enabled"])

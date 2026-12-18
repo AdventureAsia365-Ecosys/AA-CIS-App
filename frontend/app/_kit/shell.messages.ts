@@ -52,8 +52,9 @@ export const SHELL_MESSAGES = defineMessages(
     appTripplannerHint: "TripPlanner public site (opens in a new tab)",
     // BottomNav
     primaryMobile: "Primary (mobile)",
-    moreNavigation: "More navigation",
-    more: "More",
+    // AA-1431: the phone menu button opens the whole menu of the role (its tabs only), never a "More" fold.
+    moreNavigation: "Open the menu",
+    more: "Menu",
     // CommandPalette
     globalSearch: "Global search",
     searchAria: "Search tours, tenants, jobs",
@@ -123,8 +124,8 @@ export const SHELL_MESSAGES = defineMessages(
     appTripplannerLabel: "TripPlanner",
     appTripplannerHint: "Trang công khai TripPlanner (mở trong tab mới)",
     primaryMobile: "Điều hướng chính (di động)",
-    moreNavigation: "Thêm mục điều hướng",
-    more: "Thêm",
+    moreNavigation: "Mở menu",
+    more: "Menu",
     globalSearch: "Tìm kiếm toàn cục",
     searchAria: "Tìm tour, tenant, job",
     typeTwoChars: "Gõ ít nhất 2 ký tự để tìm.",

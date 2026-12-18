@@ -86,7 +86,7 @@ CIS_ROLE_LABELS = MappingProxyType({
 # Staff page's BOOKING_ROLE messages). Their capabilities are AA-Booking app/auth/staff.py PERMISSIONS.
 BOOKING_ROLE_LABELS = MappingProxyType({
     "admin": "Administrator",
-    "sales": "Sales",
+    "sales": "B2B desk",   # AA-1431: the Booking role is shown as B2B desk (AA-Booking view_as label)
     "contracting": "Product & operations",
     "finance": "Finance",
 })

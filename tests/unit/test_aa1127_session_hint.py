@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api.core import staff_authz
+from api.core import role_tabs, staff_authz
 from api.routers import admin_session as router_mod
 
 
@@ -48,4 +48,6 @@ def test_dev_e2e_admin_is_read_only_like_the_api():
 def test_route_returns_the_callers_hint():
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=None)))   # the viewer reads no switch
     out = asyncio.run(router_mod.get_session(request, principal=_principal("viewer")))
-    assert out.model_dump() == {"role": "viewer", "read_only": True, "reason": "role", "content_publish": None}
+    # AA-1431: + the viewer's tabs (the compiled default of cis.platform.role_tabs: no settings row in a unit test)
+    assert out.model_dump() == {"role": "viewer", "read_only": True, "reason": "role", "content_publish": None,
+                                "tabs": role_tabs.default_matrix()["viewer"]}

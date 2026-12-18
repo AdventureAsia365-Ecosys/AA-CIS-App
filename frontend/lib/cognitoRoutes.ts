@@ -21,6 +21,7 @@ import {
 import { adminVerifyCache, verifyStaffToken } from "./auth-server";
 import { isTransientStatus, loginErrorFor } from "./loginErrors";
 import { isStaffSubject } from "./rbac";
+import { tabsForRole } from "./roleTabs";
 import {
   POST_LOGIN_PATH,
   REFRESH_SKEW_S,
@@ -145,9 +146,12 @@ export async function handleCallback(request: NextRequest, kind: StaffClientKind
 type ApplyCookies = (response: NextResponse) => void;
 
 /** AA-1155: the display cookies of a verified session (role, name, capability list, custom role name). */
-function displayOf(verified: { role: string; name: string; capabilities: string[]; customLabel: string | null }) {
+function displayOf(verified: {
+  role: string; name: string; capabilities: string[]; customLabel: string | null;
+  roleTabs?: Record<string, string[]> | null;
+}) {
   return { role: verified.role, name: verified.name, capabilities: verified.capabilities,
-    roleName: verified.customLabel };
+    roleName: verified.customLabel, tabs: tabsForRole(verified.roleTabs, verified.role) };   // AA-1431
 }
 
 type RefreshOutcome =

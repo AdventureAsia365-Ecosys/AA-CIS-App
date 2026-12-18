@@ -27,6 +27,7 @@ import {
 import { useCallback } from "react";
 import { canSeeNavItem, type Capability } from "@/lib/rbac";
 import { ADMIN_IA, type NavIcon } from "@/lib/adminIa";
+import { tabIdOf, type Tabs } from "@/lib/roleTabs";
 import { appPageUrl } from "@/lib/apps";
 import { useLang } from "./core/useI18n";
 import { NAV_MESSAGES } from "./nav.messages";
@@ -43,6 +44,8 @@ export interface NavEntry {
   capabilities?: readonly Capability[];
   /** AA-1366 follow-up: the person's own page (Security), shown to every staff member (lib/rbac.ts canSeeNavItem). */
   personal?: boolean;
+  /** AA-1431: the entry's tab id (lib/roleTabs.ts), null when it is never a tab (Today, Security). */
+  tab: string | null;
 }
 
 export interface NavGroup {
@@ -115,16 +118,18 @@ export const NAV_GROUPS: NavGroup[] = ADMIN_IA.map((g) => ({
   label: g.label,
   items: g.items.filter((it) => !it.hidden).map((it) => ({
     href: it.external ? appPageUrl(it.external, it.href) : it.href, label: it.label, icon: ICONS[it.icon],
+    tab: tabIdOf(it),
     ...(it.also ? { also: it.also } : {}),
     ...(it.personal ? { personal: true } : {}),
     ...(it.external ? { external: true, capabilities: it.capabilities ?? [] } : {}),
   })),
 }));
 
-/** The groups `role` sees, each with only the items the role may open; empty groups left out. */
-export function visibleGroups(role: string): NavGroup[] {
+/** The groups `role` sees, each with only the items the role may open and (AA-1431) its tabs show; a hidden tab is
+ *  left out, never folded into another menu. Empty groups left out. */
+export function visibleGroups(role: string, tabs: Tabs = null): NavGroup[] {
   return NAV_GROUPS
-    .map((g) => ({ ...g, items: g.items.filter((n) => canSeeNavItem(role, n)) }))
+    .map((g) => ({ ...g, items: g.items.filter((n) => canSeeNavItem(role, n, tabs)) }))
     .filter((g) => g.items.length > 0);
 }
 
@@ -170,9 +175,9 @@ export function activeGroup(pathname: string): NavGroup | null {
   return activeEntry(pathname)?.group ?? null;
 }
 
-/** Flat list of every entry, filtered by role. */
-export function allEntries(role: string): NavEntry[] {
-  return visibleGroups(role).flatMap((g) => g.items);
+/** Flat list of every entry, filtered by role and (AA-1431) its tabs. */
+export function allEntries(role: string, tabs: Tabs = null): NavEntry[] {
+  return visibleGroups(role, tabs).flatMap((g) => g.items);
 }
 
 /** The group label of the page at `pathname` (breadcrumb root), or null outside the nav. */

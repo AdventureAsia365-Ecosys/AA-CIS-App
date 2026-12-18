@@ -285,10 +285,10 @@ function Label({ text, htmlFor, hint, children }: { text: string; htmlFor: strin
 }
 
 function CisRoleSelect({ id, value, onChange, disabled }: { id: string; value: string; onChange: (v: string) => void; disabled?: boolean }) {
-  const m = useT(MANAGE);
   const { roleLabel } = useStaffWords();
-  const custom = customRoleOptions(useRolesCatalogue().data, "cis");   // AA-1155: active CIS custom roles
-  const listed = (ASSIGNABLE_STAFF_ROLES as readonly string[]).includes(value) || custom.some((c) => c.code === value);
+  // AA-1431 (standard roles only): no custom role is offered any more; a person who still holds one sees it, not
+  // selectable, until an owner moves them to a standard role.
+  const listed = (ASSIGNABLE_STAFF_ROLES as readonly string[]).includes(value);
   return (
     <Select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} style={fieldStyle}>
       {/* AA-878 — the read-only viewer is never assignable here; a viewer row shows its role, not selectable.
@@ -297,11 +297,6 @@ function CisRoleSelect({ id, value, onChange, disabled }: { id: string; value: s
         <option value={value} disabled>{roleLabel(value)}</option>
       )}
       {ASSIGNABLE_STAFF_ROLES.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
-      {custom.length > 0 && (
-        <optgroup label={m("customRoleGroup")}>
-          {custom.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
-        </optgroup>
-      )}
     </Select>
   );
 }

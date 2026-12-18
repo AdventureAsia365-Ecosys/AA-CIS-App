@@ -1,8 +1,9 @@
 "use client";
 // app/_kit/BottomNav.tsx
-// AA-752 — phone (< 768px) bottom navigation: Overview (or My work, AA-1156) · Review (badge) · Master · Jobs · More.
+// AA-752 — phone (< 768px) bottom navigation: Overview (or My work, AA-1156) · Review (badge) · Master · Jobs · Menu.
 // Fixed to the bottom, hidden ≥ 768px (the `.aa-bottom-nav` media query in globals.css). Each
-// target is ≥ 44px tall; the active item is gold. "More" opens the existing off-canvas drawer.
+// target is ≥ 44px tall; the active item is gold. "Menu" (AA-1431: was "More") opens the off-canvas drawer,
+// which holds only the role's tabs.
 // AA-883 — items are filtered by role (lib/rbac.ts canSeePage, same rule as the sidebar), so a
 // reviewer / content user no longer gets Overview and Jobs buttons that only redirect them away.
 // AA-1230 (S300 audit K-1, K-3): the items are links (next/link), and the Review count sits after the label in the DOM
@@ -18,6 +19,7 @@ import { useT } from "./core/useI18n";
 import { SHELL_MESSAGES } from "./shell.messages";
 import { useReviewPendingCount } from "./useReviewPendingCount";
 import { useAdminIdentity } from "./useAdminIdentity";
+import { useRoleTabs } from "./useRoleTabs";
 import { canSeePage } from "@/lib/rbac";
 
 // AA-1156 / AA-1190: My work (AA-1254: Today) first for every role that lands there (admin included); Overview only for
@@ -33,8 +35,9 @@ const ITEMS = [
 export function BottomNav({ onOpenMore }: { onOpenMore: () => void }) {
   const pathname = usePathname();
   const { role } = useAdminIdentity();
+  const tabs = useRoleTabs();   // AA-1431: a page outside the role's tabs is left out
   const items = ITEMS.filter((it) =>
-    canSeePage(role, it.href) && !("unlessCanSee" in it && canSeePage(role, it.unlessCanSee)));
+    canSeePage(role, it.href, tabs) && !("unlessCanSee" in it && canSeePage(role, it.unlessCanSee, tabs)));
 
   // Same query (key + request) as the Sidebar badge — see useReviewPendingCount.
   const pending = useReviewPendingCount();

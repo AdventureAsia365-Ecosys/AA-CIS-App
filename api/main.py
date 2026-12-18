@@ -83,6 +83,7 @@ from api.routers.admin_usage_explorer import router as admin_usage_explorer_rout
 from api.routers.admin_decisions import router as admin_decisions_router  # AA-660
 from api.routers.admin_platform import router as admin_platform_router  # AA-883
 from api.routers.admin_platform_roles import router as admin_platform_roles_router  # AA-1155 T13 / T14
+from api.routers.admin_role_tabs import router as admin_role_tabs_router  # AA-1431 tabs per staff role
 from api.routers.admin_photos import router as admin_photos_router, public_router as photos_public_router  # AA-708
 from api.routers.admin_photo_folders import router as admin_photo_folders_router  # AA-1414
 from api.routers.admin_photo_sources import router as admin_photo_sources_router  # AA-1413
@@ -149,6 +150,7 @@ from api.version import __version__  # AA-891 — release version (release-pleas
 from api.core import staff_identity  # AA-816 C3
 from api.core import login_throttle  # AA-876
 from api.core import view_as  # AA-1035 — a view-as token is not a tenant session (verify-tenant)
+from api.core import role_tabs  # AA-1431 — the tabs each standard staff role sees
 from api.core.sentry import init_sentry
 from api.schemas.public_api import Health, Readiness, TenantSession  # AA-899
 # AA-1036: the tenant.login audit row was written here by the retired API-key sign-in; the partner sign-in writes it
@@ -435,6 +437,7 @@ app.include_router(admin_usage_explorer_router)  # AA-1045 — /admin/usage-expl
 app.include_router(admin_decisions_router)  # AA-660 — /admin/decisions (Jev per stage, cost)
 app.include_router(admin_platform_router)  # AA-883 — /admin/platform/staff (read-only staff directory)
 app.include_router(admin_platform_roles_router)  # AA-1155 — the CIS role editor and the people-role presets
+app.include_router(admin_role_tabs_router)  # AA-1431 — the tabs each standard staff role sees
 app.include_router(admin_platform_ops_router)  # AA-884 — /admin/platform/{apps,audit,cost}
 app.include_router(admin_aws_bills_router)  # AA-1197 — /admin/aws-bills (Spend › Monthly bills)
 app.include_router(admin_aws_bill_invoices_router)  # AA-1277 — /admin/aws-bills/{account}/{month}/invoices
@@ -706,6 +709,7 @@ async def _verify_admin(request: Request, db: asyncpg.Pool):
             admin_id=identity.admin_id, username=identity.username, role=identity.role, valid=True,
             email=identity.email, display_name=identity.display_name, auth=staff_identity.AUTH_COGNITO,
             capabilities=sorted(identity.capabilities), custom_role_label=identity.custom_label,
+            **(await _role_tabs_fields(identity.role)),
         )
 
     if not staff_identity.legacy_login_enabled():
@@ -731,7 +735,15 @@ async def _verify_admin(request: Request, db: asyncpg.Pool):
         display_name=display_name,
         auth=staff_identity.AUTH_LEGACY,
         capabilities=sorted(ROLE_PERMS.get(role, frozenset())),
+        **(await _role_tabs_fields(role)),
     )
+
+
+async def _role_tabs_fields(role: str) -> dict:
+    """AA-1431: ``role_tabs`` (every narrowed role's tabs) and ``tabs`` (this role's, None = no narrowing) of the
+    verify-admin answer; never raises (api/core/role_tabs.matrix serves the compiled default on a read error)."""
+    tabs_by_role = await role_tabs.matrix()
+    return {"role_tabs": tabs_by_role, "tabs": role_tabs.tabs_for(role, tabs_by_role)}
 
 # AA-911 (root ADR 0019 d23, S271): the CIS -> AA-Booking sign-in bridge is retired. POST /auth/booking-token and
 # GET /auth/.well-known/jwks.json are gone (404): Booking staff sign in with the Cognito WORKFORCE booking-staff client

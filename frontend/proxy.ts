@@ -57,12 +57,15 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { adminVerifyCache, verifiedStaffOf } from "./lib/auth-server";
 import {
-  ADMIN_ROOT, adminRootTarget, canSeePage, isStaffSubject, landingPage, pageRule, type StaffSession,
+  ADMIN_ROOT, NOT_ALLOWED_PAGE, adminRootTarget, canSeePage, hiddenByTabs, isStaffSubject, landingPage, pageRule,
+  type StaffSession,
 } from "./lib/rbac";
+import { tabsForRole } from "./lib/roleTabs";
 import { NONCE_HEADER, contentSecurityPolicy, newNonce, sentryOrigin } from "./lib/securityHeaders";
 import { STAFF_VIEW_AS_COOKIE, effectiveSession, ownStaffView } from "./lib/staffViewAs";
 import {
   CAPS_COOKIE,
+  TABS_COOKIE,
   REFRESH_PATH,
   STAFF_REFRESH_COOKIE,
   STAFF_REFRESH_COOKIE_PATH,
@@ -190,6 +193,11 @@ async function sessionGate(
   const subject = await sessionSubject(request, staffToken);
   if (subject instanceof NextResponse) return subject;
   if (!canSeePage(subject, request.nextUrl.pathname)) {
+    // AA-1431: a page the capabilities open but the role's tabs hide → the not-allowed page (every staff role may
+    // open it and it is never a tab, so this cannot loop; it links to the landing page).
+    if (hiddenByTabs(subject, request.nextUrl.pathname)) {
+      return NextResponse.redirect(new URL(NOT_ALLOWED_PAGE, request.url));
+    }
     // Real staff session, page not allowed for its capabilities → its own landing page, not /login.
     // Every role's landing page is allowed for that role (lib/rbacCaps.test.mjs 4), so this cannot loop.
     return NextResponse.redirect(new URL(landingPage(subject), request.url));
@@ -202,7 +210,7 @@ async function sessionGate(
 async function sessionSubject(
   request: NextRequest,
   staffToken: string,
-): Promise<NextResponse | { role: string; capabilities: string[] }> {
+): Promise<NextResponse | { role: string; capabilities: string[]; tabs: readonly string[] | null }> {
   if (isCognitoToken(staffToken) && tokenExpiresSoon(staffToken)) {
     // AA-816: refresh first (no verify round trip for a token that is about to die). The route
     // validates `next` as a same-site path before redirecting back to it.
@@ -218,8 +226,10 @@ async function sessionSubject(
   // AA-1157: inside the owner's own "view as a lower role" session, the pages are the view role's (never wider than
   // the verified session: lib/staffViewAs.ts effectiveSession). The API decides every call anyway.
   const view = ownStaffView(request.cookies.get(STAFF_VIEW_AS_COOKIE)?.value, verified.adminId);
-  return effectiveSession({ role: String(verified.role ?? ""), capabilities: verified.capabilities ?? [],
+  const session = effectiveSession({ role: String(verified.role ?? ""), capabilities: verified.capabilities ?? [],
     cognito: isCognitoToken(staffToken) }, view);
+  // AA-1431: the effective role's tabs (the view role's inside a view-as session); null = no narrowing.
+  return { ...session, tabs: tabsForRole(verified.roleTabs, session.role) };
 }
 
 // ── AA-232 helper — verify cis_admin_token ──────────────────────────────────
@@ -228,7 +238,9 @@ async function sessionSubject(
 // #1). Only the /auth/verify-admin network-failure case below keeps the
 // fail-open-in-dev / fail-closed-in-prod policy (as the tenant gate had; now portal/proxy.ts) — and only for a legacy
 // HS256 token: a Cognito token (AA-816) always fails closed.
-async function verifyAdminToken(request: NextRequest): Promise<NextResponse | (StaffSession & { adminId?: string })> {
+async function verifyAdminToken(
+  request: NextRequest,
+): Promise<NextResponse | (StaffSession & { adminId?: string; roleTabs?: Record<string, string[]> | null })> {
   const token = request.cookies.get(STAFF_TOKEN_COOKIE)?.value;
   if (!token) {
     // AA-252: no JWT present → fail closed. The legacy ADMIN_SECRET fallback
@@ -244,7 +256,9 @@ async function verifyAdminToken(request: NextRequest): Promise<NextResponse | (S
   // milliseconds earlier — under any transient backend latency this could
   // lose the race and bounce the fresh login straight back to /login.
   const cached = adminVerifyCache.get(token);
-  if (cached) return { role: cached.role, capabilities: cached.capabilities, adminId: cached.adminId };
+  if (cached) {
+    return { role: cached.role, capabilities: cached.capabilities, adminId: cached.adminId, roleTabs: cached.roleTabs };
+  }
 
   try {
     const res = await fetch(`${API_URL}/auth/verify-admin`, {
@@ -265,7 +279,8 @@ async function verifyAdminToken(request: NextRequest): Promise<NextResponse | (S
     }
     const verified = verifiedStaffOf(await res.json());   // AA-1155: with the capability list
     adminVerifyCache.set(token, verified);
-    return { role: verified.role, capabilities: verified.capabilities, adminId: verified.adminId };
+    return { role: verified.role, capabilities: verified.capabilities, adminId: verified.adminId,
+      roleTabs: verified.roleTabs };
   } catch {
     const isDev = process.env.NODE_ENV === "development";
     if (!isDev || isCognitoToken(token)) {
@@ -281,6 +296,7 @@ function toStaffLogin(request: NextRequest): NextResponse {
   const response = NextResponse.redirect(loginUrl(request));
   response.cookies.delete("cis_role");
   response.cookies.delete(CAPS_COOKIE);
+  response.cookies.delete(TABS_COOKIE);   // AA-1431
   response.cookies.delete(STAFF_TOKEN_COOKIE);
   response.cookies.set(STAFF_REFRESH_COOKIE, "", { path: STAFF_REFRESH_COOKIE_PATH, maxAge: 0 });
   return response;

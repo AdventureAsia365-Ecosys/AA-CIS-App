@@ -8,7 +8,7 @@ export const ROLES = defineMessages(
   {
     title: "Roles & permissions",
     intro:
-      "Every staff role of every app and what it may do. Read-only: built-in roles are defined in code, custom roles are set by an owner. People get their roles on the Staff & access page.",
+      "Every staff role of every app, what it may do and which tabs it sees. Built-in roles are defined in code; administrators set the tabs per role below. People get their roles on the Staff & access page.",
     filter: "Filter roles or permissions",
     loadError: "Could not load the roles",
     appCis: "CIS (content and platform)",
@@ -42,7 +42,7 @@ export const ROLES = defineMessages(
   {
     title: "Vai trò & quyền",
     intro:
-      "Mọi vai trò nhân sự của từng ứng dụng và quyền của nó. Chỉ xem: vai trò có sẵn được định nghĩa trong code, vai trò tùy chỉnh do chủ sở hữu thiết lập. Gán vai trò cho người ở trang Nhân sự & quyền.",
+      "Mọi vai trò nhân sự của từng ứng dụng, quyền của nó và các tab nó thấy. Vai trò có sẵn được định nghĩa trong code; quản trị viên đặt tab cho từng vai trò ở bên dưới. Gán vai trò cho người ở trang Nhân sự & quyền.",
     filter: "Lọc vai trò hoặc quyền",
     loadError: "Không tải được danh sách vai trò",
     appCis: "CIS (nội dung và nền tảng)",

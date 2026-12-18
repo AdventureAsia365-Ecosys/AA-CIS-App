@@ -554,6 +554,18 @@ Tenant 360 `?tab=settings`, `/admin/settings?tab=ui-kit` → `/admin/platform/ui
 names (`/api/admin/content-quality/*`, `/admin/platform/crm/*`). `frontend/lib/adminIa.test.mjs` checks that every
 page URL of the S265 nav still opens a page, nav items never point at an old URL and every admin page has a nav
 entry; `tests/e2e/smoke/aa1039-admin-ia-redirects.spec.ts` checks the 307s on the deployed host.
+
+**Tabs per standard role (AA-1431, owner meeting 17/12/2026).** Each menu entry is a tab (`frontend/lib/roleTabs.ts`:
+a CIS page's href without `/admin/`, a Trade page `booking/<path>`; Today, the person's Security page and the pages
+outside the menu are never tabs). The setting `cis.platform.role_tabs` (json, single approval; `api/core/role_tabs.py`)
+lists, per built-in role but admin, the tabs it sees; it only narrows what the capabilities open, admin is never
+narrowed, a custom role follows its capabilities. Administrators edit it on Platform › Roles & permissions
+(`GET/PUT /admin/platform/role-tabs`, `settings.approve` on a company sign-in, saved through the settings registry).
+`/auth/verify-admin` returns `role_tabs` + `tabs`, `GET /admin/session` returns `tabs`, the sign-in sets the
+`cis_tabs` display cookie. The sidebar, the phone bar ("Menu", no "More" fold) and the ⌘K palette hide every entry
+outside the list; the proxy sends a hidden tab to `/admin/not-allowed`. The Staff page offers standard roles only (no
+"New custom role", no custom role in the CIS picker); existing custom roles are archived from the role editor once
+nobody holds them (never deleted).
 The other apps are links from the typed registry `frontend/lib/apps.ts` (Booking admin, TripPlanner
 public site; no tenant-portal link until there is a real support view, since the portal needs a tenant
 session); deep links are built only there, never from a return URL, never with a

@@ -1,0 +1,133 @@
+// frontend/lib/roleTabs.test.mjs
+// AA-1431 — standard roles, each role sees only its tabs (lib/roleTabs.ts, lib/rbac.ts, lib/roleTabsEditor.ts):
+//   1. every navigation entry is a tab except Today, the person's Security page and the hidden slot; ids are unique;
+//   2. tabOf maps sub-pages to their tab (the longest route wins) and pages outside the menu to none;
+//   3. the tabs narrow canSeePage / canSeeNavItem, never widen; null tabs narrow nothing; admin is never narrowed by
+//      the matrix (tabsForRole);
+//   4. hiddenByTabs: the page the capabilities open and the tabs hide (the proxy's not-allowed page), and the
+//      not-allowed page itself is open to every staff role and is never a tab;
+//   5. the cis_tabs cookie round trip ("*" = no narrowing, a missing cookie narrows nothing, unknown ids dropped);
+//   6. the session hint wins over the cookie once the API answers (null included);
+//   7. the editor: rows in menu order, locked boxes for pages the permissions do not open, the PUT body drops locked
+//      boxes and carries the version;
+//   8. the seed of the setting (backend api/core/role_tabs.py, compiled defaults) only lists tabs each role's
+//      capabilities open, never admin.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import { ADMIN_IA } from "./adminIa.ts";
+import { NOT_ALLOWED_PAGE, STAFF_ROLES, canSeeNavItem, canSeePage, hiddenByTabs } from "./rbac.ts";
+import {
+  TAB_IDS, itemTabShown, parseTabsCookie, tabIdOf, tabOf, tabShown, tabsCookieValue, tabsForRole,
+} from "./roleTabs.ts";
+import { capsOpenTab, roleTabsBody, tabRows, tabsChanged, toggleTab } from "./roleTabsEditor.ts";
+import { sessionTabs } from "./sessionAccess.ts";
+
+const ITEMS = ADMIN_IA.flatMap((g) => g.items);
+
+test("1. every menu entry is a tab but Today, Security and the hidden slot; ids unique", () => {
+  const untabbed = ITEMS.filter((i) => tabIdOf(i) === null).map((i) => i.href).sort();
+  const hidden = ITEMS.filter((i) => i.hidden).map((i) => i.href);
+  assert.deepEqual(untabbed, ["/admin/today", "/security", ...hidden].sort());
+  assert.equal(new Set(TAB_IDS).size, TAB_IDS.length);
+  assert.ok(TAB_IDS.includes("review") && TAB_IDS.includes("platform/staff") && TAB_IDS.includes("booking/b2b-desk"));
+  assert.ok(TAB_IDS.includes("booking"), "the Booking admin entry (href /) is the tab 'booking'");
+});
+
+test("2. tabOf: sub-pages belong to their tab, the longest route wins, pages outside the menu to none", () => {
+  assert.equal(tabOf("/admin/review"), "review");
+  assert.equal(tabOf("/admin/review/abc-123"), "review");
+  assert.equal(tabOf("/admin/places/cards/7"), "places/cards");
+  assert.equal(tabOf("/admin/places"), "places");
+  assert.equal(tabOf("/admin/upload/reconcile"), "upload/reconcile");
+  assert.equal(tabOf("/admin/tenants/view-as"), "tenants");
+  assert.equal(tabOf("/admin/today"), null);
+  assert.equal(tabOf("/admin/notifications"), null);
+  assert.equal(tabOf(NOT_ALLOWED_PAGE), null);
+  assert.equal(tabOf("/admin/reviewers"), null, "a sibling path is never a sub-page");
+});
+
+test("3. the tabs narrow, never widen; null narrows nothing", () => {
+  const tabs = ["review", "master-content"];
+  assert.equal(canSeePage("content", "/admin/review", tabs), true);
+  assert.equal(canSeePage("content", "/admin/photos", tabs), false);
+  assert.equal(canSeePage("content", "/admin/photos", null), true);
+  assert.equal(canSeePage("content", "/admin/today", tabs), true, "Today is never a tab");
+  assert.equal(canSeePage("content", "/admin/jobs", ["jobs"]), false, "a listed tab the capabilities do not open");
+  assert.equal(canSeePage({ role: "content", capabilities: [], tabs }, "/admin/photos"), false, "a session's own tabs");
+  assert.equal(canSeePage({ role: "content", tabs: null }, "/admin/photos"), true);
+  const security = ITEMS.find((i) => i.personal);
+  assert.equal(canSeeNavItem("content", security, []), true, "the person's Security page always shows");
+  const b2b = ITEMS.find((i) => i.external && i.href === "/b2b-desk");
+  assert.equal(canSeeNavItem("finance", b2b, null), true);
+  assert.equal(canSeeNavItem("finance", b2b, ["booking"]), false);
+  assert.equal(canSeeNavItem("finance", b2b, ["booking/b2b-desk"]), true);
+  assert.equal(itemTabShown(["x"], { href: "https://elsewhere.example/b2b-desk", external: true }), false);
+  assert.equal(itemTabShown(["booking/b2b-desk"], { href: "https://elsewhere.example/b2b-desk", external: true,
+    tab: "booking/b2b-desk" }), true);
+  assert.equal(tabShown(undefined, "/admin/jobs"), true);
+  const matrix = { content: ["review"], admin: ["review"] };
+  assert.deepEqual(tabsForRole(matrix, "content"), ["review"]);
+  assert.equal(tabsForRole(matrix, "support"), null, "a role the matrix does not list is not narrowed");
+  assert.deepEqual(tabsForRole({ content: ["review", "nope"] }, "content"), ["review"], "unknown ids dropped");
+  assert.equal(tabsForRole(null, "content"), null);
+});
+
+test("4. hiddenByTabs and the not-allowed page", () => {
+  const s = { role: "content", tabs: ["review"] };
+  assert.equal(hiddenByTabs(s, "/admin/photos"), true);
+  assert.equal(hiddenByTabs(s, "/admin/review"), false);
+  assert.equal(hiddenByTabs(s, "/admin/jobs"), false, "a page the capabilities refuse is not a tab matter");
+  for (const role of STAFF_ROLES) {
+    assert.equal(canSeePage({ role, tabs: [] }, NOT_ALLOWED_PAGE), true, role);
+  }
+});
+
+test("5. the cis_tabs cookie", () => {
+  assert.equal(tabsCookieValue(null), "*");
+  assert.equal(parseTabsCookie("*"), null);
+  assert.equal(parseTabsCookie(null), null);
+  assert.deepEqual(parseTabsCookie(""), []);
+  assert.deepEqual(parseTabsCookie(tabsCookieValue(["review", "places/cards"])), ["review", "places/cards"]);
+  assert.deepEqual(parseTabsCookie(encodeURIComponent("review,places/cards,nope")), ["review", "places/cards"]);
+});
+
+test("6. the session hint wins over the cookie once it answers", () => {
+  assert.deepEqual(sessionTabs(undefined, ["review"]), ["review"]);
+  assert.deepEqual(sessionTabs({ role: "content", read_only: false, reason: null }, ["review"]), ["review"],
+    "an older API without tabs");
+  assert.equal(sessionTabs({ role: "admin", read_only: false, reason: null, tabs: null }, ["review"]), null);
+  assert.deepEqual(sessionTabs({ role: "content", read_only: false, reason: null, tabs: ["photos"] }, null),
+    ["photos"]);
+});
+
+test("7. the editor helpers", () => {
+  const view = { tabs: [...TAB_IDS], roles: ["content", "support"], matrix: { content: ["review"], support: [] },
+    defaults: { content: ["review"], support: ["tenants"] }, version: 3, stored: true, available: true,
+    can_edit: true };
+  const rows = tabRows(view);
+  assert.deepEqual(rows.map((r) => r.id), [...TAB_IDS]);
+  assert.equal(rows.find((r) => r.id === "review").group, "AA Catalogue");
+  assert.equal(capsOpenTab("content", "review"), true);
+  assert.equal(capsOpenTab("content", "jobs"), false);
+  assert.equal(capsOpenTab("support", "tenants"), true);
+  const draft = toggleTab(toggleTab(view.matrix, "content", "photos"), "content", "jobs");
+  assert.equal(tabsChanged(draft, view.matrix, view.roles), true);
+  assert.equal(tabsChanged({ content: ["review"], support: [] }, view.matrix, view.roles), false);
+  assert.deepEqual(roleTabsBody(view, draft), { tabs: { content: ["review", "photos"], support: [] }, base_version: 3 });
+});
+
+test("8. the seed only lists tabs the role's capabilities open, never admin", () => {
+  const compiled = JSON.parse(readFileSync(new URL("../../shared/settings/compiled_defaults.json", import.meta.url)));
+  const def = compiled.definitions.find((d) => d.key === "cis.platform.role_tabs");
+  assert.ok(def, "the setting is compiled");
+  assert.equal("admin" in def.default_value, false);
+  for (const [role, tabs] of Object.entries(def.default_value)) {
+    for (const tab of tabs) {
+      assert.ok(TAB_IDS.includes(tab), `${role}: ${tab} is a tab`);
+      assert.ok(capsOpenTab(role, tab), `${role}: ${tab} is opened by the role's capabilities`);
+    }
+  }
+});

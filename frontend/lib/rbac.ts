@@ -20,6 +20,8 @@
 // AA-1035 R2 (CIS 362, root ADR 0019 d3): six more roles. reviewer merged into content (CIS 363) and the alias is gone
 // (CIS 375; the group cis-reviewer holds no role). The matrix is root
 // docs/audits/2026-11-03-S265-ecosystem-restructure/clarifications.md section 3; the backend is the authority.
+import { itemTabShown, tabShown, type Tabs } from "./roleTabs.ts";
+
 export type StaffRole =
   | "admin" | "content" | "viewer"
   | "content_lead" | "tenant_qa" | "customer_success" | "support" | "finance" | "ai_ops";
@@ -62,6 +64,8 @@ const MY_WORK: StaffRole[] = ["admin", "content_lead", "content", "tenant_qa"];
 const MY_WORK_LANDING: readonly StaffRole[] = ["admin", "content_lead", "content", "tenant_qa"];
 // AA-1254 (root ADR 0025): the landing page of those roles is Today (My work redirects there).
 export const TODAY_PAGE = "/admin/today";
+/** AA-1431: the page a hidden tab sends its visitor to (app/admin/not-allowed). */
+export const NOT_ALLOWED_PAGE = "/admin/not-allowed";
 // The capabilities that open My work (the backend route's any_of, api/core/staff_authz.py POLICY).
 const MY_WORK_CAPS: Capability[] = [
   "review.act", "content.write", "quality.write", "settings.approve", "compliance.write", "tenant.write", "ops.write",
@@ -99,6 +103,8 @@ export function isCustomRole(role: string | null | undefined): boolean {
 export interface StaffSession {
   role: string | null | undefined;
   capabilities?: readonly string[] | null;
+  /** AA-1431: the tabs this session's role sees (lib/roleTabs.ts); null or missing = no narrowing. */
+  tabs?: readonly string[] | null;
 }
 /** Who a rule is checked for: a role, or a verified session. */
 export type StaffSubject = string | null | undefined | StaffSession;
@@ -115,6 +121,11 @@ export function registerSessionCapabilities(role: string, capabilities: readonly
 function knownCapabilities(list: readonly string[] | null | undefined): readonly Capability[] {
   const known = new Set<string>(CAPABILITIES);
   return (list ?? []).filter((c): c is Capability => known.has(c));
+}
+
+/** AA-1431: the tabs a verified session carries (a bare role string carries none: no narrowing). */
+function subjectTabs(subject: StaffSubject): Tabs {
+  return typeof subject === "object" && subject !== null ? subject.tabs : null;
 }
 
 function subjectRole(subject: StaffSubject): string | null {
@@ -211,6 +222,8 @@ export const PAGE_RULES: PageRule[] = [
   { prefix: "/admin/docs", caps: ["docs.read"], roles: EVERY_STAFF },
   // AA-1254: the bell's "View all" (every staff role; the backend scopes the rows by role)
   { prefix: "/admin/notifications", caps: ["notifications.read"], roles: EVERY_STAFF },
+  // AA-1431: where the page gate sends a page the role's tabs hide (every staff role; never a tab itself)
+  { prefix: NOT_ALLOWED_PAGE, caps: ["notifications.read", "docs.read"], roles: EVERY_STAFF },
   // AA-883 — Platform pages (staff directory first). Matches /admin/platform and /admin/platform/…
   // only, never a sibling such as /admin/platform-x (pageRule compares prefix or prefix + "/").
   // AA-1170 — Platform › Compliance (readiness per framework): compliance.read (admin at first; a custom role may hold
@@ -246,12 +259,23 @@ export function pageRule(pathname: string): PageRule | undefined {
   return PAGE_RULES.find((r) => pathname === r.prefix || pathname.startsWith(r.prefix + "/"));
 }
 
-/** AA-1155: may this subject (a role or a verified session) open `pathname`? By the rule's capabilities. */
-export function canSeePage(subject: StaffSubject, pathname: string): boolean {
+/** AA-1155: may this subject's capabilities open `pathname`? (the rule alone, without the tabs) */
+export function capsOpenPage(subject: StaffSubject, pathname: string): boolean {
   const rule = pageRule(pathname);
   if (!rule) return false;
   const held = capabilitiesOf(subject);
   return rule.caps.some((c) => held.includes(c));
+}
+
+/** AA-1155: may this subject (a role or a verified session) open `pathname`? By the rule's capabilities, and
+ *  (AA-1431) the role's tabs: `tabs` when given, else the session's own; the tabs only narrow. */
+export function canSeePage(subject: StaffSubject, pathname: string, tabs?: Tabs): boolean {
+  return capsOpenPage(subject, pathname) && tabShown(tabs === undefined ? subjectTabs(subject) : tabs, pathname);
+}
+
+/** AA-1431: the page the capabilities open but the role's tabs hide (the gate shows the not-allowed page for it). */
+export function hiddenByTabs(subject: StaffSubject, pathname: string): boolean {
+  return capsOpenPage(subject, pathname) && !canSeePage(subject, pathname);
 }
 
 /** AA-1037 — may `role` see this admin nav item (lib/adminIa.ts IaItem)? A personal page (AA-1366 follow-up): every
@@ -260,13 +284,18 @@ export function canSeePage(subject: StaffSubject, pathname: string): boolean {
  *  role. The other app still checks its own grant. */
 export function canSeeNavItem(
   role: StaffSubject,
-  item: { href: string; external?: string | boolean; capabilities?: readonly Capability[]; personal?: boolean },
+  item: {
+    href: string; external?: string | boolean; capabilities?: readonly Capability[]; personal?: boolean;
+    tab?: string | null;
+  },
+  tabs?: Tabs,
 ): boolean {
   // AA-1366 follow-up: a personal page (Security: the person's own password and authenticator) is every staff
   // member's, never a capability's; still fail closed for a non-staff value.
   if (item.personal) return isStaffSubject(role);
-  if (item.external) return (item.capabilities ?? []).some((c) => can(role, c));
-  return canSeePage(role, item.href);
+  const shownTabs = tabs === undefined ? subjectTabs(role) : tabs;   // AA-1431: the role's tabs narrow every item
+  if (item.external) return (item.capabilities ?? []).some((c) => can(role, c)) && itemTabShown(shownTabs, item);
+  return canSeePage(role, item.href, shownTabs);
 }
 
 // BFF proxy routes that attach the backend admin secret. Each handler calls requireStaff() with its
