@@ -13,7 +13,7 @@ import {
   ApiError, Badge, Button, K, Section, apiGet, apiSend, useCanWrite, useT, useToast, SPACE, TYPE,
 } from "../../_kit";
 import {
-  canChoose, chooseBody, coverQueryKey, coverState, coverUrl, undoBody, type CoverBody, type CoverChosen,
+  chooseBody, coverQueryKey, coverState, coverUrl, tileView, undoBody, type CoverBody, type CoverChosen,
   type CoverPhoto, type TourCover,
 } from "@/lib/tourCover";
 import { COVER_MSG } from "./TourCoverPicker.messages";
@@ -64,17 +64,21 @@ function Thumb({ photo, isCover }: { photo: CoverPhoto; isCover: boolean }) {
   );
 }
 
-/** Under a tile: the cover badge, the country-cover note (changed in the sheet), or "Set as cover". */
+/** Under a tile: the cover badge, the country-cover note (changed in the sheet), and/or "Set as cover" (logic: tileView;
+ * the automatic cover shows the badge AND the button, so staff can pin the photo they see). */
 function TileAction({ photo, tour, writer, busy, onChoose }: TileProps) {
   const t = useT(COVER_MSG);
-  if (tour.cover?.photo_id === photo.photo_id) return <Badge tone="success">{t("isCover")}</Badge>;
-  if (photo.kind === "country_cover") {
-    return <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("countryCover")}</span>;
-  }
-  if (!writer || !canChoose(tour, photo)) return null;
+  const view = tileView(tour, photo, writer);
+  if (!view.badge && !view.countryNote && !view.button) return null;
   return (
-    <Button size="sm" variant="secondary" disabled={busy} onClick={() => onChoose(photo.photo_id)}
-      ariaLabel={`${t("setCover")}: ${photo.place_label || photo.file_name}`}>{t("setCover")}</Button>
+    <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
+      {view.badge && <Badge tone="success">{t("isCover")}</Badge>}
+      {view.countryNote && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("countryCover")}</span>}
+      {view.button && (
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => onChoose(photo.photo_id)}
+          ariaLabel={`${t("setCover")}: ${photo.place_label || photo.file_name}`}>{t("setCover")}</Button>
+      )}
+    </div>
   );
 }
 

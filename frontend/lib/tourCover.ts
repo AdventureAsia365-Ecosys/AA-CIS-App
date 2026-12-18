@@ -45,6 +45,20 @@ export function canChoose(tour: Pick<TourCover, "hand_made" | "chosen_photo_id">
   return !tour.hand_made && photo.served && photo.kind !== "country_cover" && tour.chosen_photo_id !== photo.photo_id;
 }
 
+/** What a photo tile shows under its thumbnail. The cover shown now gets the "Cover" badge; when nobody chose it (the
+ * automatic cover, first photo by file name) it also keeps "Set as cover", so staff can make the photo they see a
+ * lasting choice that a new or hidden photo no longer moves. The country's cover gets its note instead of the button. */
+export interface TileView { badge: boolean; countryNote: boolean; button: boolean }
+export function tileView(tour: Pick<TourCover, "hand_made" | "chosen_photo_id" | "cover">, photo: CoverPhoto,
+  writer: boolean): TileView {
+  const badge = tour.cover?.photo_id === photo.photo_id;
+  return {
+    badge,
+    countryNote: !badge && photo.kind === "country_cover",
+    button: writer && canChoose(tour, photo),
+  };
+}
+
 /** "chosen" when a person chose the cover, "automatic" when the first photo by file name shows, "none" without one. */
 export function coverState(tour: Pick<TourCover, "chosen_photo_id" | "cover">): "chosen" | "automatic" | "none" {
   if (tour.chosen_photo_id && tour.cover?.photo_id === tour.chosen_photo_id) return "chosen";
