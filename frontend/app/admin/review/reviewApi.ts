@@ -8,6 +8,7 @@ import type { ReasonCode } from "@/lib/writingReasons";
 import type { ReviewWorkspace, SentenceAnswer } from "@/lib/reviewDays";
 import { assignQuery } from "@/lib/reviewPolicy";
 import type { CutNote, CutPlace, CutPlan } from "@/lib/sentenceCut";
+import type { SyncAnswer, TabCounts } from "@/lib/reviewTabs";
 
 export type ReviewRaw = Record<string, unknown> & {
   id: string | number;
@@ -20,7 +21,9 @@ export type ReviewQueueResponse = {
   pagination?: { page?: number; page_size?: number; total?: number };
   // AA-739: every country present for this status, independent of the current page/filters.
   // AA-1049: policy_reviews = the elephant-riding policy reviews in this status (any country).
-  facets?: { countries?: { country: string; n: number }[]; policy_reviews?: number; would_publish?: number };
+  // AA-1302: tabs = how many rows each tab holds under the other filters
+  facets?: { countries?: { country: string; n: number }[]; policy_reviews?: number; would_publish?: number;
+    tabs?: TabCounts };
 };
 
 export type ReviewQueueQuery = {
@@ -39,6 +42,8 @@ export type ReviewQueueQuery = {
   closed?: string;
   // AA-1410: only the held runs the shadow switch would have published
   wouldPublish?: boolean;
+  // AA-1302: fix | ready | policy (lib/reviewTabs.ts); "all" = no tab
+  tab?: string;
 };
 
 /** Set the filters whose value is not "all" (= no filter) or empty. */
@@ -56,7 +61,14 @@ export function fetchReviewQueue(q: ReviewQueueQuery): Promise<ReviewQueueRespon
   setFilters(qs, { country: q.country, score: q.score, tour_id: q.tourId, policy: q.policy });
   for (const [k, v] of Object.entries(assignQuery(q.assign))) qs.set(k, v);
   setFilters(qs, { closed: q.closed, would_publish: q.wouldPublish ? "1" : null });   // AA-1409, AA-1410
+  setFilters(qs, { tab: q.tab });   // AA-1302
   return apiGet<ReviewQueueResponse>(`/api/admin/review-queue?${qs.toString()}`, { admin: true });
+}
+
+// AA-1302: the tours approved here that the tour sync check has not proved in step in TripPlanner, Booking and the
+// agencies yet (the queue's sync line)
+export function fetchReviewSync(): Promise<SyncAnswer> {
+  return apiGet<SyncAnswer>("/api/admin/review-queue/sync", { admin: true });
 }
 
 // AA-1409: an administrator puts back a row the daily pass closed (an older version of a live tour); 409 when the tour

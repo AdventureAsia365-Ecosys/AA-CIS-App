@@ -149,6 +149,8 @@ def _run(rows, **query):
     conn = MagicMock()
     conn.fetch = AsyncMock(side_effect=[rows, [{"country": "India", "n": len(rows)}]])
     conn.fetchval = AsyncMock(side_effect=[len(rows), '[]'])
+    tabs = {"fix": 0, "ready": 0, "policy": 0}   # AA-1302: the tab counts (any other fetchrow: no row)
+    conn.fetchrow = AsyncMock(side_effect=lambda sql, *_a: tabs if " AS fix" in sql else None)
     cm = MagicMock()
     cm.__aenter__ = AsyncMock(return_value=conn)
     cm.__aexit__ = AsyncMock(return_value=False)

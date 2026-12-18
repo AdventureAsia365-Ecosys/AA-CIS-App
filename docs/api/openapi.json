@@ -54462,7 +54462,7 @@
     },
     "/admin/review-queue": {
       "get": {
-        "description": "AA-739: server-side paging + filters (country, score band, tour) and full facets, so the\npage no longer paginates/filters client-side over a 20-row slice (it showed 20 of 54 and only\nthe countries on that slice).\n\nAA-1049: ``policy=elephant_riding`` keeps only the elephant-riding policy reviews\n(services/quality/policy_review.py); every row carries ``policy_review`` (null, or {kind, held, approvable,\nevidence}) and the facets count them (``facets.policy_reviews``).\n\nAA-1409: ``closed=auto`` keeps the rows the daily pass closed because a newer version is live (``yesterday``: those\nclosed yesterday, ICT); each row says ``closed_automatically``.\n\nAA-1410 follow-up: ``would_publish=1`` keeps the held runs the shadow switch would have published (each row says\n``would_publish``; ``facets.would_publish`` counts them), the rows the batch approve takes.\n\nAn unknown ``status`` / ``score`` / ``policy`` value is a 422 (REVIEW_STATUS_FILTERS, REVIEW_SCORE_FILTERS).",
+        "description": "AA-739: server-side paging + filters (country, score band, tour) and full facets, so the\npage no longer paginates/filters client-side over a 20-row slice (it showed 20 of 54 and only\nthe countries on that slice).\n\nAA-1049: ``policy=elephant_riding`` keeps only the elephant-riding policy reviews\n(services/quality/policy_review.py); every row carries ``policy_review`` (null, or {kind, held, approvable,\nevidence}) and the facets count them (``facets.policy_reviews``).\n\nAA-1409: ``closed=auto`` keeps the rows the daily pass closed because a newer version is live (``yesterday``: those\nclosed yesterday, ICT); each row says ``closed_automatically``.\n\nAA-1410 follow-up: ``would_publish=1`` keeps the held runs the shadow switch would have published (each row says\n``would_publish``; ``facets.would_publish`` counts them), the rows the batch approve takes.\n\nAA-1302: ``tab=fix|ready|policy`` keeps one tab of services/quality/review_tabs.py; ``facets.tabs`` counts every\ntab under the other filters. An unknown ``status`` / ``score`` / ``policy`` / ``tab`` value is a 422\n(REVIEW_STATUS_FILTERS, REVIEW_SCORE_FILTERS).",
         "operationId": "admin_review_queue_admin_review_queue_get",
         "parameters": [
           {
@@ -54609,6 +54609,22 @@
               "default": false,
               "title": "Would Publish",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tab",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "fix",
+                "ready",
+                "policy"
+              ],
+              "title": "Tab",
+              "type": "string"
             }
           },
           {
@@ -54875,6 +54891,73 @@
           }
         },
         "summary": "Staff who may review, the default first, and the default due date",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/review-queue/sync": {
+      "get": {
+        "operationId": "admin_review_queue_sync_admin_review_queue_sync_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Admin Review Queue Sync Admin Review Queue Sync Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tours approved in the Review Queue that the tour sync check has not proved",
         "tags": [
           "admin-pipeline"
         ]

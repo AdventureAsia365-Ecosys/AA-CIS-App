@@ -25,6 +25,7 @@ Parts (each under the 800-line file ratchet of .github/code-health.json):
   review_assign   AA-1368: the Review Queue's reviewer picker and assign (one or many rows, a due date)
   review_batch    AA-1410 follow-up: approve the "would have published" rows of held S1 runs in one click
   review_sentences AA-1428: the before / after of removing one sentence from a review's text (writes nothing)
+  review_sync     AA-1302: the Review Queue's "updating TripPlanner / Booking / agencies" line (read only)
   sheet_backfill  AA-1415: fill the empty source fields of matched tours from the reconciled supplier sheets
 
 Three things keep the package behaving as the single module did, so callers and tests need no change:
@@ -45,13 +46,13 @@ import types as _types
 from api.routers.admin_pipeline import _shared, _engine, _revalidate, _publish  # noqa: F401  helpers first (no routes)
 from api.routers.admin_pipeline import (  # noqa: F401  route parts, in the original route order
     runs, uploads, tours, review, versions, tour_detail, drafts, fact_drafts, metrics, brands, brand_identity, billing,
-    review_days, review_assign, review_batch, sheet_backfill, review_sentences,
+    review_days, review_assign, review_batch, sheet_backfill, review_sentences, review_sync,
 )
 from api.routers.admin_pipeline._shared import router
 
 _PARTS = (_shared, _engine, _revalidate, _publish, runs, uploads, tours, review, versions, tour_detail, drafts,
           fact_drafts, metrics, brands, brand_identity, billing, review_days, review_assign, review_batch,
-          sheet_backfill, review_sentences)
+          sheet_backfill, review_sentences, review_sync)
 
 for _part in _PARTS:
     for _name, _value in vars(_part).items():
