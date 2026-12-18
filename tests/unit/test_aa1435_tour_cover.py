@@ -126,3 +126,32 @@ def test_the_write_route_needs_photos_write():
 def test_the_module_is_listed_for_the_tour_sync_check():
     from services.tour_sync.readers import CHECKED, EXEMPT
     assert "services/photos/tour_cover.py" in EXEMPT and "services/photos/tour_cover.py" not in CHECKED
+
+
+class QueueConn:
+    def __init__(self, active=None):
+        self.active, self.locked = active, []
+
+    async def execute(self, sql, *args):
+        self.locked.append(args)
+
+    async def fetchval(self, sql, *args):
+        return self.active
+
+
+def test_queue_now_queues_one_check_at_a_time(monkeypatch):
+    from services.tour_sync import schedule
+    import shared.jobs.registry as R
+    queued = []
+
+    async def enqueue(conn, kind, payload, *, created_by):
+        queued.append((kind, payload, created_by))
+        return "job-new", True
+
+    monkeypatch.setattr(R, "enqueue", enqueue)
+    assert _run(schedule.queue_now(QueueConn(active="job-open"), schedule.AFTER_CHANGE, "admin:zz")) == (
+        "job-open", False)
+    conn = QueueConn()
+    assert _run(schedule.queue_now(conn, schedule.AFTER_CHANGE, "admin:zz")) == ("job-new", True)
+    assert conn.locked == [(schedule.KIND,)]
+    assert queued == [("tour_sync_check", {"trigger": "after_change", "requested_by": "admin:zz"}, "admin:zz")]
