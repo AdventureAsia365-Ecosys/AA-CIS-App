@@ -9,10 +9,10 @@ Migration-only PR of AA-1435 (MIG-4). The code PR (the "Set as cover" button wit
   tour and clears it when the photo moves or is rejected, so a choice survives every automatic refill. No new column.
 - `shared.v_tour_photos` puts that photo first among the tour's Drive photos; every other row keeps 290's order.
   A hand-made tour keeps its picks first (its cover is `manual_facts.cover_photo`, chosen in the content workspace).
-- Class contract (a view definition change), placeholder number `NEXT_cis` (tools/github/mig_number.py at ship).
+- Class contract (a view definition change), placeholder number `555` (tools/github/mig_number.py at ship).
 
 ## Changed
-- `api/migrations/NEXT_cis_aa1435_tour_cover_choice.sql`: the view, with 505's before/after guard over the tours
+- `api/migrations/555_aa1435_tour_cover_choice.sql`: the view, with 505's before/after guard over the tours
   without a chosen cover.
 - `tests/integration/test_aa1435_tour_cover_pg.py`: order with and without a choice, unserved choice, hand-made tour,
   guard, re-apply.

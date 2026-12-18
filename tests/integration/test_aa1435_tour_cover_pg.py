@@ -1,4 +1,4 @@
-"""AA-1435 (S315) — the chosen tour cover on real Postgres (migration NEXT_cis):
+"""AA-1435 (S315) — the chosen tour cover on real Postgres (migration 555):
 
 - a sheet tour's Drive photo with photo_kind 'tour_cover' is position 1 of shared.v_tour_photos, the rest keep 290's
   order behind it; without a chosen cover the rows and positions are exactly 290's;
@@ -23,10 +23,10 @@ from conftest import BATCH_ID, DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # no
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MASTER = "00000000-0000-0000-0000-000000000001"
-VERSION = "NEXT_cis"
+VERSION = "555"
 MIGRATION = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
-                         "NEXT_cis_aa1435_tour_cover_choice.sql")
-GUARD_START = "PERFORM set_config('aa.mNEXT_cis_before', ("
+                         "555_aa1435_tour_cover_choice.sql")
+GUARD_START = "PERFORM set_config('aa.m555_before', ("
 
 
 @pytest_asyncio.fixture

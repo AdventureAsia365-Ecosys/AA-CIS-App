@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1435 (S315, step 8 of the one tour workspace) — the cover photo staff choose for a tour from its
+-- Migration 555: AA-1435 (S315, step 8 of the one tour workspace) — the cover photo staff choose for a tour from its
 -- own Drive photos is the cover every consumer serves.
 --
 -- Why. A sheet tour's cover is position 1 of shared.v_tour_photos: today the first of its matched photos by file name
@@ -18,7 +18,7 @@
 --      through v_tour), the pool cover chain (services/photos/covers.py level 1), the photo coverage counts and the tour
 --      sync checks read this view live, so a chosen cover reaches TripPlanner, the agency pool and Booking with no
 --      consumer change (TripPlanner's page cache is told by the code PR: one tripplanner_purge catalog_text notice).
---   2. Register NEXT_cis.
+--   2. Register 555.
 --
 -- Guard. Before the view change the file hashes every row of the view of the tours WITHOUT a chosen cover (505's
 -- ROW(...)::text with the position, NULL only where 290's own order is not defined) and refuses to commit when the same
@@ -33,7 +33,7 @@
 -- Contract. catalog.tour.v1 / catalog.v_tour_photo keep their columns and rows; only which row is the cover can change,
 -- and only for a tour where a person chose one.
 --
--- Number. NEXT_cis is the placeholder tools/github/mig_number.py turns into the CIS main max + 1 at ship (this file,
+-- Number. 555 is the placeholder tools/github/mig_number.py turns into the CIS main max + 1 at ship (this file,
 -- tests/integration/test_aa1435_tour_cover_pg.py and docs/implementation-notes/AA-1435.md name it).
 --
 -- Runner. Like 290 / 505 (lesson S253): no SET ROLE; DB Migrate runs cis/ files as cis_owner, the owner of schema
@@ -52,18 +52,18 @@ SET LOCAL lock_timeout = '10s';
 DO $$
 BEGIN
     IF to_regprocedure('shared.manual_tour_photo_ids(jsonb)') IS NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.manual_tour_photo_ids(jsonb) missing (apply 505 first)';
+        RAISE EXCEPTION 'migration 555: shared.manual_tour_photo_ids(jsonb) missing (apply 505 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'shared'
                       AND table_name = 'place_photo' AND column_name = 'photo_kind') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.place_photo.photo_kind missing (apply 528 first)';
+        RAISE EXCEPTION 'migration 555: shared.place_photo.photo_kind missing (apply 528 first)';
     END IF;
 END $$;
 
 -- ── Guard, before: the rows of every tour without a chosen cover ─────────────────────────────────────────────────
 DO $$
 BEGIN
-    PERFORM set_config('aa.mNEXT_cis_before', (
+    PERFORM set_config('aa.m555_before', (
         SELECT count(*)::text || ':' || coalesce(md5(string_agg(g.r, ',' ORDER BY g.r)), '')
           FROM (SELECT ROW(v.tour_id, v.photo_id, v.path, v.place_label, v.destination_id, v.match_source,
                            CASE WHEN count(*) OVER (PARTITION BY v.tour_id, p.match_source = 'manual', p.file_name) = 1
@@ -119,7 +119,7 @@ SELECT r.tour_id, r.photo_id, '/content/photos/' || r.canon_id::text AS path, r.
 COMMENT ON VIEW shared.v_tour_photos IS 'AA-708 — matched AA photos per tour (read contract for TripPlanner / portal / '
     'AA-Booking). AA-995 (290): path names the canonical row of the same file (sha256). AA-1181 (505): a hand-made '
     'tour also lists the library photos staff picked for it (raw_tours.manual_facts cover_photo, then days[].photos), '
-    'first, once per file, with match_source manual. AA-1435 (NEXT_cis): the Drive photo staff chose as the tour''s '
+    'first, once per file, with match_source manual. AA-1435 (555): the Drive photo staff chose as the tour''s '
     'cover (place_photo.photo_kind tour_cover) comes first among the tour''s Drive photos.';
 
 -- ── Guard, after ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -137,14 +137,14 @@ BEGIN
              WHERE NOT EXISTS (SELECT 1 FROM shared.place_photo c
                                 WHERE c.tour_id = v.tour_id AND c.photo_kind = 'tour_cover'
                                   AND c.status = 'matched' AND c.s3_key_large IS NOT NULL)) g;
-    IF v_after IS DISTINCT FROM current_setting('aa.mNEXT_cis_before', true) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.v_tour_photos changed for tours without a chosen cover (% -> %)',
-            current_setting('aa.mNEXT_cis_before', true), v_after;
+    IF v_after IS DISTINCT FROM current_setting('aa.m555_before', true) THEN
+        RAISE EXCEPTION 'migration 555: shared.v_tour_photos changed for tours without a chosen cover (% -> %)',
+            current_setting('aa.m555_before', true), v_after;
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1435: the Drive photo chosen as a tour''s cover (place_photo.photo_kind tour_cover) is '
+VALUES ('555', now(), 'AA-1435: the Drive photo chosen as a tour''s cover (place_photo.photo_kind tour_cover) is '
                            'position 1 of shared.v_tour_photos among the tour''s Drive photos')
 ON CONFLICT (version) DO NOTHING;
 
