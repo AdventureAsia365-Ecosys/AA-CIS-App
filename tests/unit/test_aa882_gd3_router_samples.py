@@ -95,6 +95,8 @@ SAMPLES = [
     ("admin_platform", "GET", "/admin/platform/staff", None),
     ("admin_platform", "GET", "/admin/platform/staff/{staff_id}", None),
     ("admin_platform_roles", "GET", "/admin/platform/presets", None),                    # AA-1155 T14
+    ("admin_role_tabs", "GET", "/admin/platform/role-tabs", None),                       # AA-1431
+    ("admin_role_tabs", "PUT", "/admin/platform/role-tabs", {"tabs": {"content": ["review"]}, "base_version": 0}),
     ("admin_platform_compliance", "GET", "/admin/platform/compliance", None),              # AA-1170
     ("admin_platform_ops", "GET", "/admin/platform/apps", None),      # AA-884
     ("admin_platform_ops", "GET", "/admin/platform/audit", None),
