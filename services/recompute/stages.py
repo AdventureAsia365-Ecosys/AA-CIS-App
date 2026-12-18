@@ -63,6 +63,7 @@ AA-1057 retarget after `route` and the AA-988 clean-up at the end of the platfor
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Awaitable, Callable, Optional
 
 import structlog
@@ -105,10 +106,13 @@ class RecomputeContext:
     `data` — scratch dict where an earlier stage leaves outputs a later one needs: `question_counts` (landing ->
     score, AA-610: landing is market-independent, computed once) and `jev_segment_ids` (landing -> score, AA-1083:
     the Segments Jev may be asked about; None = every Segment).
+    `stop_check` (AA-1428) — raises RecomputeStopped once the run was told to stop; a long stage calls it at a cheap
+    boundary of its own (None = the run cannot be stopped).
     """
 
     pool: object
     progress: Optional[Callable[[dict], None]] = None
+    stop_check: Optional[Callable[[], None]] = None
     data: dict = field(default_factory=dict)
 
 
@@ -191,9 +195,10 @@ async def _run_score(ctx: RecomputeContext, scope: RecomputeScope) -> dict:
     jev_ids = ctx.data.get("jev_segment_ids")     # AA-1083 (None = every Segment)
     ranking_results = {}
     markets = list(DFS_LOCATION_MAP)
+    stop = {"stop_check": ctx.stop_check} if ctx.stop_check is not None else {}     # AA-1428
     for i, market_code in enumerate(markets, start=1):
         ranking_results[market_code] = await run_atom_ranking(market_code, ctx.pool, question_counts,
-                                                              jev_segment_ids=jev_ids)
+                                                              jev_segment_ids=jev_ids, **stop)
         # AA-687: emit ranking_markets steps so the Jobs page does not sit on the landing step
         # for the ~80 s ranking + route detection take.
         if ctx.progress:
@@ -394,17 +399,25 @@ async def run_stages(names: list[str], scope: RecomputeScope, *, pool,
     AA-1056 — `should_stop` (the `recompute` job's cancel event) is asked before every stage and raises
     RecomputeStopped, so a job released by a deploy stops at the next stage boundary instead of running on beside the
     attempt that re-claims it; `on_stage(name)` is told which stage starts (the job names it in a stage failure).
+    AA-1428 — the `score` stage (the longest) asks it inside its markets too (`ctx.stop_check`), so a stopped run frees
+    the platform lock within seconds instead of after the whole stage.
     Both default to None: every other caller is unchanged.
     """
     from .errors import RecomputeStopped
 
     stages = [get_stage(n) for n in names]  # raises KeyError on an unknown name, before running
-    ctx = RecomputeContext(pool=pool, progress=progress)
     results: dict = {}
-    for stage in stages:
+
+    def _check(where: str, stage_name: str) -> None:
         if should_stop is not None and should_stop():
-            logger.info("recompute_stopped", before=stage.name, tour_id=scope.log_tour_id or scope.tour_id)
-            raise RecomputeStopped(f"before stage {stage.name} (job cancelled)")
+            logger.info("recompute_stopped", **{where: stage_name}, tour_id=scope.log_tour_id or scope.tour_id)
+            raise RecomputeStopped(f"{where} stage {stage_name} (job cancelled)")
+
+    ctx = RecomputeContext(pool=pool, progress=progress)
+    for stage in stages:
+        _check("before", stage.name)
+        if should_stop is not None:
+            ctx.stop_check = partial(_check, "inside", stage.name)
         if on_stage is not None:
             on_stage(stage.name)
         results[stage.name] = await stage.run(ctx, scope)

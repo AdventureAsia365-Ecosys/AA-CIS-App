@@ -425,7 +425,7 @@ def test_the_worker_leaves_out_the_held_kinds(monkeypatch):
     load_kinds()
     claimed_caps = []
 
-    async def claim(pool, worker_id, caps, lease):
+    async def claim(pool, worker_id, caps, lease, *, exclude=()):
         claimed_caps.append(dict(caps))
         return None
 

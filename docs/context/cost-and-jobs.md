@@ -178,7 +178,17 @@
   losing it.
   - `shared/jobs/`: `queue.py` (enqueue with idempotency key, claim `FOR UPDATE SKIP LOCKED` under
     an advisory lock, lease + heartbeat, retry with backoff, reaper, cancel/retry), `registry.py`
-    (`@job_kind(name, concurrency, max_attempts)`, `JobContext` for progress/cost), `worker.py`.
+    (`@job_kind(name, concurrency, max_attempts)`, `JobContext` for progress/cost), `worker.py`, `lease.py`.
+  - **The lease (AA-1428)**: a claimed row is leased for 90 s and renewed every 20 s. On the service worker one daemon
+    thread (`lease.LeaseKeeper`) with its own loop and its own connection (`cis-worker-lease`, outside the pool) renews
+    every running job, so a handler that keeps the worker's event loop busy no longer loses its lease. It stops
+    renewing a job when the job's wrapper ends, and while the worker's loop has been silent for longer than the job's
+    overdue age (`expected_seconds` x `cis.ops.jobs_overdue_factor`); it dies with the process, so a dead worker is
+    still found after one lease. A worker never reaps or re-claims a job it is running. A row another worker's reaper
+    re-queued and nobody claimed is taken back for the same attempt (`lease.take_back`, under the claim lock, never
+    above the kind's cap; `progress.lease_taken_back_at`). Logs: `job_worker_loop_blocked` (the loop was silent for
+    longer than the lease: the case that used to lose jobs), `job_lease_taken_back`, `job_lease_lost`,
+    `job_lease_beat_failed`. The in-API dev worker has no keeper: each job renews from the loop.
   - **Table shape (AA-751 / X6, ADR 0003a decision 2, migration 242)**: `shared/jobs/job_table_template.sql`
     is the reference DDL of every owner's `<schema>.job` (CIS `shared.job`, Booking `booking.job` keeps a
     byte copy, a future `tripplanner.job`); no runner applies it, each owner's migration instantiates it.
@@ -685,12 +695,16 @@
   - **Recompute is drain-safe and swept (AA-1056)**: the `recompute` job runs under ONE platform session advisory
     lock (`services/export/handler.job_session_lock`, class `recompute`, key `platform`; the generic body of the
     AA-993 G3 `a3_tour_lock`), has `release_delay_seconds` = the worker's ECS stopTimeout
-    (`shared/jobs/registry.WORKER_STOP_TIMEOUT_SECONDS`, also a3_atomize's), stops at the next stage boundary once
-    its handler is cancelled (`run_stages(..., should_stop=, on_stage=)`), and fails with fixed codes
+    (`shared/jobs/registry.WORKER_STOP_TIMEOUT_SECONDS`, also a3_atomize's), stops at the next stage boundary, or inside
+    the long `score` stage at its next Segment (`ctx.stop_check`, AA-1428), once its handler is cancelled
+    (`run_stages(..., should_stop=, on_stage=)`; log `recompute_stopped` with `before=` / `inside=`), and fails with
+    fixed codes
     (`services/recompute/errors.py`: `recompute_bad_payload`, `recompute_lock_timeout`, `recompute_stopped`,
     `recompute_stage_failed` with the stage). A job that finds the lock taken does not wait in process (S282): it
     is rescheduled (`registry.Reschedule`, reason `recompute_lock_busy`, the attempt not counted) after the release
-    delay, and only an attempt that keeps finding it busy for the kind's expected time ends `recompute_lock_timeout`. `services/recompute/lifecycle.py` measures each tour on/off event
+    delay, and only an attempt that keeps finding it busy for as long as a run needs to count as overdue
+    (`lock_max_wait_seconds()` = expected 3,600 s x `cis.ops.jobs_overdue_factor`, 2 h by default; AA-1428: a normal
+    platform run took 48-65 min) ends `recompute_lock_timeout`. `services/recompute/lifecycle.py` measures each tour on/off event
     (`retired` / `paused` / `restored`) to the first recompute that STARTED after it and finished: the api ops sampler
     reads it every tick (ops check `recompute_lifecycle_lag`: an event waiting over 30 min), sweeps every 2 h (one
     platform recompute through `enqueue_recompute` for the events nothing covered, `created_by`

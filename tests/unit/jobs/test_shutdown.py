@@ -18,7 +18,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from structlog.testing import capture_logs
 
-from shared.jobs import queue, registry
+from shared.jobs import lease, queue, registry
 from shared.jobs import worker as worker_mod
 from shared.jobs.worker import Worker
 
@@ -101,7 +101,7 @@ async def _run_one(kind: str, *, grace: float, newer_alive=(False, False), relea
     release = AsyncMock(return_value=release_status)
     with patch.object(queue, "newer_worker_alive", AsyncMock(side_effect=list(newer_alive))), \
             patch.object(queue, "claim", AsyncMock(side_effect=[_job(kind), None])), \
-            patch.object(queue, "heartbeat", AsyncMock(return_value=(True, False))), \
+            patch.object(lease, "heartbeat", AsyncMock(return_value=(True, False))), \
             patch.object(queue, "complete", complete), patch.object(queue, "release", release), \
             patch.object(queue, "worker_stopped", AsyncMock()), \
             capture_logs() as logs:

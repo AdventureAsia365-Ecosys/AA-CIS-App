@@ -6,7 +6,7 @@ Covers:
   - grounding.review_units(): the subject keys equal what the S1 grounding run asks Jev with
     (subject_key(unit_source(tour, unit), sentence)), with the source itinerary split once;
   - tour_from_row / generated_from_row: same dicts as _execute_run_tour builds (JSON-string jsonb);
-  - record_approved_outcome keeps a reviewer's "unsupported"; record_rejected_outcome is per sentence;
+  - record_approved_outcome keeps a reviewer's "unsupported" and "kept" (AA-1428);
   - GET /admin/review-queue/{id}/claims and POST …/claims/label against a fake pool;
   - GET /admin/decisions/claim-sample stratification (seeded, per-tour cap).
 Mock-only: no TypeSafe call, no DB."""
@@ -128,7 +128,7 @@ def test_review_units_empty_without_source_or_content():
 
 
 @pytest.mark.asyncio
-async def test_approve_keeps_reviewer_unsupported_and_reject_is_per_sentence(monkeypatch):
+async def test_approve_keeps_a_reviewers_answer(monkeypatch):
     from services.content_generation import grounding as gr
 
     seen = []
@@ -141,12 +141,8 @@ async def test_approve_keeps_reviewer_unsupported_and_reject_is_per_sentence(mon
     tour, gen = gr.tour_from_row(RAW_ROW), gr.generated_from_row(RAW_ROW)
     n = await gr.record_approved_outcome(object(), tour, gen)
     assert n == len(gr.review_units(tour, gen))
-    assert all(x["truth"] is True and x["keep"] == (gr.REVIEW_UNSUPPORTED_SOURCE,) for x in seen)
-
-    seen.clear()
-    assert await gr.record_rejected_outcome(object(), "claim:x:y", ref="rq-1", by="u-9") == 1
-    assert seen == [dict(q="a1_claim_supported", s="claim:x:y", truth=False,
-                         source="review_sentence_unsupported", ref="rq-1", keep=(), by="u-9")]
+    assert all(x["truth"] is True and x["keep"] == (gr.REVIEW_UNSUPPORTED_SOURCE, gr.REVIEW_KEPT_SOURCE)
+               for x in seen)
 
 
 @pytest.mark.asyncio
@@ -181,17 +177,31 @@ class _Pool:
         self.outcome_for = outcome_for or {}
         self.executed = []
 
+    def acquire(self):
+        return self
+
+    transaction = acquire
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
     async def fetchrow(self, sql, *args):
         return {**RAW_ROW, "tour_id": "t-1", "generated_content_id": "gc-1", "review_status": "pending",
-                "human_edited": False}
+                "human_edited": False, "draft_version_num": None}
 
-    async def fetch(self, sql, questions, keys):
+    async def fetch(self, sql, questions, keys=()):
+        if "admin_users" in sql:
+            return []
         return [{"subject_key": k, "question_key": q, "zone": "grey", "mode": "enforce", "probability": 0.3,
                  "created_at": None, "outcome": self.outcome_for.get(k)}
                 for k in keys if k in self.verdict_keys for q in questions]
 
     async def execute(self, sql, *args):
-        self.executed.append((sql, args))
+        if "shared.decision_log" in sql:          # not the lock nor the audit row
+            self.executed.append((sql, args))
         return "UPDATE 1"
 
 
@@ -273,7 +283,7 @@ def test_reject_route_writes_no_outcome():
 
     import api.routers.admin_pipeline as ap
     src = inspect.getsource(ap.admin_reject_review)
-    assert "record_outcome" not in src and "record_rejected_outcome" not in src
+    assert "record_outcome" not in src and "sentence_answers" not in src
 
 
 # ── claim-sample stratification ────────────────────────────────────────────────────────────────────

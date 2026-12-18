@@ -30,8 +30,8 @@ AA-1056 (root S273 system picture §5 item 8) — drain-safe like a3_atomize (AA
   deploy releases a running job whose thread keeps going on the draining task;
 * `release_delay_seconds` = the worker's ECS stopTimeout (registry.WORKER_STOP_TIMEOUT_SECONDS): the released row is
   due again only after the old task is gone, so the lock wait is the exception;
-* a cancel event: set when the handler is cancelled; the thread stops at the next stage boundary (RecomputeStopped)
-  and drops its late progress writes;
+* a cancel event: set when the handler is cancelled; the thread stops at the next stage boundary, or inside the long
+  score stage at its next Segment (RecomputeStopped, AA-1428), and drops its late progress writes;
 * fixed error codes (services/recompute/errors.py) at the start of every failure message.
 
 AA-1083 — Jev only for what changed, an estimate and a per-run cap (services/recompute/jev_scope.py): before its stages
@@ -57,6 +57,7 @@ from services.recompute.errors import (
     BAD_PAYLOAD, LOCK_BUSY, RecomputeError, RecomputeLockBusy, RecomputeLockTimeout, RecomputeStageFailed,
     RecomputeStopped,
 )
+from shared import ops_thresholds
 from shared.cost_guard import BudgetExceeded
 from shared.jobs import queue
 from shared.jobs.registry import (
@@ -71,13 +72,21 @@ KIND = "recompute"
 LOCK_CLASS = "recompute"
 LOCK_KEY = "platform"
 LOCK_POLL_SECONDS = 2.0
-EXPECTED_SECONDS = 1800
-LOCK_MAX_WAIT_SECONDS = EXPECTED_SECONDS   # an older run holding it longer than its expected time is stuck
+# AA-1428 (S314): a healthy platform run took 48-65 min on Dev in the week of 16/12/2026 (p50 39-57 min).
+EXPECTED_SECONDS = 3600
 RELEASE_DELAY_SECONDS = WORKER_STOP_TIMEOUT_SECONDS
 # S282 (Sentry AA-CIS-API-19): the job does not wait in process for a busy lock (that held a worker slot and the one
-# running recompute for up to LOCK_MAX_WAIT_SECONDS, then failed a holder that was still working). It takes the lock at
-# the first try or is rescheduled RELEASE_DELAY_SECONDS later (the attempt not counted); LOCK_MAX_WAIT_SECONDS now
-# bounds the time one attempt keeps finding the lock busy across those reschedules.
+# running recompute, then failed a holder that was still working). It takes the lock at the first try or is rescheduled
+# RELEASE_DELAY_SECONDS later (the attempt not counted); lock_max_wait_seconds() bounds the time one attempt keeps
+# finding the lock busy across those reschedules.
+
+
+def lock_max_wait_seconds() -> float:
+    """How long the lock may be busy before its holder counts as stuck: the age at which a running recompute counts as
+    overdue (expected seconds x the setting cis.ops.jobs_overdue_factor, default 2 = 2 h), so a run that is merely slow
+    is never called stuck, and one the Jobs page flags as overdue is. AA-1428: it was the expected time alone (1,800 s,
+    below a normal run), and three waiting jobs failed behind a holder that was working."""
+    return ops_thresholds.jobs_overdue_factor() * EXPECTED_SECONDS
 
 
 @asynccontextmanager
@@ -85,7 +94,7 @@ async def recompute_lock(should_stop: Optional[Callable[[], bool]] = None, *,
                          poll_seconds: Optional[float] = None, max_wait_seconds: Optional[float] = None,
                          timeout_error: type[RecomputeError] = RecomputeLockTimeout):
     """Hold the platform recompute lock for the body (services/export/handler.job_session_lock). A waiting run that is
-    cancelled itself stops waiting (RecomputeStopped); one that waits longer than LOCK_MAX_WAIT_SECONDS gives up
+    cancelled itself stops waiting (RecomputeStopped); one that waits longer than lock_max_wait_seconds() gives up
     (`timeout_error`, default RecomputeLockTimeout, retryable). The job passes max_wait_seconds=0 and
     RecomputeLockBusy: one try, no wait (S282)."""
     from services.export.handler import job_session_lock
@@ -98,7 +107,7 @@ async def recompute_lock(should_stop: Optional[Callable[[], bool]] = None, *,
     async with job_session_lock(
             LOCK_CLASS, LOCK_KEY, check_stop=_check_stop,
             poll_seconds=LOCK_POLL_SECONDS if poll_seconds is None else poll_seconds,
-            max_wait_seconds=LOCK_MAX_WAIT_SECONDS if max_wait_seconds is None else max_wait_seconds,
+            max_wait_seconds=lock_max_wait_seconds() if max_wait_seconds is None else max_wait_seconds,
             timeout_error=timeout_error):
         yield
 
@@ -184,7 +193,7 @@ async def enqueue_recompute(pool, *, scope: str, reason: str, tour_id: Optional[
 def lock_busy_outcome(ctx: JobContext, *, now: Optional[datetime] = None) -> Exception:
     """S282 — what a busy platform lock ends this attempt with: a Reschedule (RELEASE_DELAY_SECONDS later, the attempt
     not counted, `progress.lock_busy` = {attempt, since}) while this attempt has found the lock busy for less than
-    LOCK_MAX_WAIT_SECONDS, else a RecomputeLockTimeout (the holder looks stuck; retryable, so the next attempt gets
+    lock_max_wait_seconds(), else a RecomputeLockTimeout (the holder looks stuck; retryable, so the next attempt gets
     its own window, like the in-process wait before)."""
     now = now or datetime.now(timezone.utc)
     seen = (ctx.job.progress or {}).get("lock_busy") or {}
@@ -195,7 +204,7 @@ def lock_busy_outcome(ctx: JobContext, *, now: Optional[datetime] = None) -> Exc
         except ValueError:
             since = now
     waited = max(0.0, (now - since).total_seconds())
-    if waited >= LOCK_MAX_WAIT_SECONDS:
+    if waited >= lock_max_wait_seconds():
         logger.warning("recompute_lock_stuck", job_id=ctx.job_id, attempt=ctx.job.attempt, busy_seconds=int(waited))
         return RecomputeLockTimeout(f"another run held the platform recompute lock for at least {int(waited)} s "
                                     "(this attempt was rescheduled meanwhile)")
@@ -212,7 +221,6 @@ def settle_recompute_error(ctx: JobContext, exc: RecomputeError) -> Exception:
     return lock_busy_outcome(ctx) if isinstance(exc, RecomputeLockBusy) else exc
 
 
-# A platform-wide recompute takes about 16-52 min on Dev (S281: 6 markets + route detection + embedding pre-pass).
 @job_kind(KIND, concurrency=1, max_attempts=2, expected_seconds=EXPECTED_SECONDS,
           release_delay_seconds=RELEASE_DELAY_SECONDS)
 async def run(ctx: JobContext) -> dict:
@@ -285,7 +293,7 @@ async def run(ctx: JobContext) -> dict:
     try:
         await asyncio.to_thread(_in_own_loop)
     except asyncio.CancelledError:
-        # The thread cannot be cancelled; tell it to stop at its next stage boundary (or lock poll).
+        # The thread cannot be cancelled; tell it to stop at its next boundary (stage, Segment of score, lock poll).
         stop.set()
         logger.warning("recompute_thread_stop_requested", job_id=ctx.job_id, scope=scope, stage=stage["name"])
         raise

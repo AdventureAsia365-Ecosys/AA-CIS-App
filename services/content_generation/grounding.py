@@ -675,8 +675,10 @@ def regrounding(state: dict) -> Optional[dict]:
 # approve hook, the reviewer's per-sentence label and the calibration sample, so all three stamp or
 # read exactly the decision_log rows the S1 run wrote.
 
-# decision_log.outcome `source` of a reviewer's per-sentence "unsupported" (truth=False).
+# decision_log.outcome `source` of a reviewer's answer about one sentence: "unsupported" (truth=False) and "kept"
+# (AA-1428); both are written by services/quality/sentence_answers.py.
 REVIEW_UNSUPPORTED_SOURCE = "review_sentence_unsupported"
+REVIEW_KEPT_SOURCE = "review_sentence_kept"
 REVIEW_APPROVE_SOURCE = "review_approve"
 
 
@@ -787,25 +789,6 @@ async def latest_verdicts(conn_or_pool, subject_keys: list[str],
     return out
 
 
-async def record_rejected_outcome(conn_or_pool, subject_key_: str, *, ref: Optional[str] = None,
-                                  by: Optional[str] = None) -> int:
-    """AA-845 — a reviewer marked ONE sentence "unsupported": stamp `a1_claim_supported` truth=False on
-    that sentence's decision_log rows. A Review reject scores the whole version and writes nothing
-    (S245 scope change: it would mislabel every supported sentence of a rejected version).
-    Best-effort: returns rows updated, never raises."""
-    from shared.llm_client.decide import record_outcome
-
-    return await record_outcome(conn_or_pool, QUESTION, subject_key_, truth=False,
-                                source=REVIEW_UNSUPPORTED_SOURCE, ref=ref, by=by)
-
-
-async def clear_rejected_outcome(conn_or_pool, subject_key_: str) -> int:
-    """AA-845 — undo a reviewer's "unsupported" on one sentence (only that source's label)."""
-    from shared.llm_client.decide import clear_outcome
-
-    return await clear_outcome(conn_or_pool, QUESTION, subject_key_, REVIEW_UNSUPPORTED_SOURCE)
-
-
 async def record_approved_outcome(conn_or_pool, tour: dict, generated: dict) -> int:
     """AA-756 — a human approved this master version in the Review Queue, so every grounded sentence
     is now known-supported truth. Stamp `a1_claim_supported` truth=True on each sentence unit's
@@ -817,7 +800,7 @@ async def record_approved_outcome(conn_or_pool, tour: dict, generated: dict) -> 
     approved sentence maps to exactly the row Jev wrote. Best-effort: never raises, returns rows
     updated.
 
-    AA-845: a sentence a reviewer marked "unsupported" keeps its truth=False (keep_sources)."""
+    AA-845, AA-1428: a sentence a reviewer marked "unsupported" or kept keeps that answer (keep_sources)."""
     from shared.llm_client.decide import record_outcome
 
     try:
@@ -831,6 +814,6 @@ async def record_approved_outcome(conn_or_pool, tour: dict, generated: dict) -> 
     for u in units:
         updated += await record_outcome(
             conn_or_pool, QUESTION, u["subject_key"], truth=True, source=REVIEW_APPROVE_SOURCE,
-            keep_sources=(REVIEW_UNSUPPORTED_SOURCE,))
+            keep_sources=(REVIEW_UNSUPPORTED_SOURCE, REVIEW_KEPT_SOURCE))
     logger.info("record_approved_outcome", units=len(units), rows_updated=updated)
     return updated

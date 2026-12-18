@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 from shared.cost_guard import BudgetExceeded  # noqa: E402
-from shared.jobs import queue  # noqa: E402
+from shared.jobs import lease, queue  # noqa: E402
 from shared.jobs import registry  # noqa: E402
 from shared.jobs.worker import Worker  # noqa: E402
 
@@ -147,7 +147,7 @@ async def test_cancel_queued_is_immediate_and_running_is_flagged(pool):
     r, _ = await queue.enqueue(pool, "k", {})
     await queue.claim(pool, "w", {"k": 1}, 60)
     assert await queue.request_cancel(pool, r) == "running"
-    assert await queue.heartbeat(pool, r, "w", 60) == (True, True)
+    assert await lease.heartbeat(pool, r, "w", 60) == (True, True)
 
 
 # ── worker end to end ─────────────────────────────────────────────────────────────────────────

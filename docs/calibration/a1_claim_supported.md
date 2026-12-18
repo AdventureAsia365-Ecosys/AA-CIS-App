@@ -108,6 +108,11 @@ A Review **reject** writes nothing (it judges the whole version — S228 Part 6)
 still writes truth=true for every sentence, except a sentence a reviewer marked. Precision on the
 reject side then comes from `GET /admin/decisions/outcomes/summary` without a new sample.
 
+**Correct, keep it** (AA-1428) is not the opposite label. A person can keep a sentence the source does not state
+(background about a named place), so it writes `"source": "review_sentence_kept"` with `"truth": null`, which the summary
+counts only in `with_outcome`. Its two optional answers do label: "It is in the source" = `true`, "General knowledge" =
+`false` (`basis` names which). An approve overwrites neither a mark nor a Keep.
+
 ### 3. Choosing the reject ceiling (after the set is approved)
 
 Zone → system action → quality (`grounding.classify`, enforce mode): a reject (p ≤ ceiling) on a

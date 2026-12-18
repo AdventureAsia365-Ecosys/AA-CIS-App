@@ -90,9 +90,10 @@ function targetOf(f: ReviewFinding): FindingTarget {
   return f.part === "heading" ? { kind: "heading", dayIndex: f.day_index } : { kind: "body", dayIndex: f.day_index };
 }
 
-/** A stable key of a finding (its place and code; `i` breaks ties between identical findings). */
+/** A stable key of a finding: its place and code; `i` counts identical findings, so a finding that leaves the list (an
+ * answered source check) does not rename the others. */
 export function findingKey(f: ReviewFinding, i: number): string {
-  return [f.field, f.day_index ?? "-", f.part ?? "body", f.start ?? "-", f.end ?? "-", f.code, i].join(":");
+  return [f.field, f.day_index ?? "-", f.item ?? "-", f.part ?? "body", f.start ?? "-", f.end ?? "-", f.code, i].join(":");
 }
 
 function rankOf(t: FindingTarget): [number, number, number] {
@@ -111,10 +112,17 @@ function rankOf(t: FindingTarget): [number, number, number] {
 /** Every finding in reading order: the itinerary-wide ones, the text before Day 1, each day (heading, then text, in
  * text order), then the other fields in tab order. */
 export function navFindings(findings: ReviewFinding[]): NavFinding[] {
-  const items = findings.map((finding, i) => ({ key: findingKey(finding, i), finding, target: targetOf(finding) }));
+  const seen = new Map<string, number>();
+  const items = findings.map((finding) => {
+    const base = findingKey(finding, 0);
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    return { key: findingKey(finding, n), finding, target: targetOf(finding) };
+  });
   return items.sort((x, y) => {
     const [a, b] = [rankOf(x.target), rankOf(y.target)];
-    return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || (x.finding.start ?? -1) - (y.finding.start ?? -1);
+    return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || (x.finding.item ?? -1) - (y.finding.item ?? -1)
+      || (x.finding.start ?? -1) - (y.finding.start ?? -1);
   });
 }
 

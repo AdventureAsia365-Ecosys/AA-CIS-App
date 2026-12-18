@@ -4,7 +4,7 @@
 import re
 from fastapi import Header, HTTPException, Request
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Annotated, Literal, Optional
 from api.core.tenant_scope import staff_id_of
 from api.routers.admin import verify_admin_secret
 from api.routers.v1_pipeline import ReviewApproveBody
@@ -626,6 +626,7 @@ async def admin_review_claims(review_id: str, request: Request, x_admin_secret: 
             "promise_probability": promise["probability"] if promise else None,
             "label": label,
             "marked_unsupported": bool(label and label["source"] == gr.REVIEW_UNSUPPORTED_SOURCE),
+            "kept": bool(label and label["source"] == gr.REVIEW_KEPT_SOURCE),
         })
     return {
         "review_id": review_id, "tour_id": row["tour_id"],
@@ -638,37 +639,45 @@ async def admin_review_claims(review_id: str, request: Request, x_admin_secret: 
 
 
 class ClaimLabelBody(BaseModel):
+    """One answer about one sentence: ``unsupported`` (AA-845) or ``kept`` (AA-1428), true to set it, false to take it
+    back. ``basis`` (kept only): where the fact comes from. ``replace``: yes, over another person's answer. ``also``:
+    the other checked pieces of the same sentence (``check.subject_keys``), answered together or not at all."""
     subject_key: str = Field(..., min_length=1, max_length=64)
+    also: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
+        default_factory=list, max_length=20)      # technical-constant: far more pieces than one sentence has
     unsupported: bool = True
+    kept: Optional[bool] = None
+    basis: Optional[Literal["in_source", "background"]] = None
+    replace: bool = False
 
 
 @router.post("/review-queue/{review_id}/claims/label",
-             summary="Mark (or unmark) one sentence as not supported by the source")
+             summary="Answer one doubtful sentence: not in the source, or correct and kept (or take the answer back)")
 async def admin_label_review_claim(review_id: str, body: ClaimLabelBody, request: Request,
                                    x_admin_secret: str = Header(None),
                                    x_admin_user_id: Optional[str] = Header(None)):
+    """AA-845 / AA-1428: the answer is stored on the sentence's own check rows (services/quality/sentence_answers.py).
+    404 ``sentence_gone``; 409 ``not_logged`` (nothing to stamp), ``other_answer`` (another person answered: send
+    ``replace``), ``policy_sentence`` (elephant riding has its own finding) and ``not_stored`` (0 rows updated)."""
     verify_admin_secret(x_admin_secret)
-    from services.content_generation import grounding as gr
+    from services.quality import sentence_answers as sa
 
-    pool = request.app.state.pool
-    _, units = await _review_claim_units(pool, review_id)
-    unit = next((u for u in units if u["subject_key"] == body.subject_key), None)
-    if unit is None:
-        raise HTTPException(status_code=404, detail="sentence not in this review's current version")
-    verdicts = await gr.latest_verdicts(pool, [body.subject_key])
-    if (gr.QUESTION, body.subject_key) not in verdicts:
-        raise HTTPException(status_code=409, detail=(
-            "No Jev verdict is logged for this sentence (edited after the source check, or aged out), "
-            "so there is nothing to label."))
+    if not _is_uuid(review_id):
+        raise HTTPException(status_code=404, detail="review not found")
     reviewer = x_admin_user_id if x_admin_user_id and _is_uuid(x_admin_user_id) else None
-    if body.unsupported:
-        updated = await gr.record_rejected_outcome(pool, body.subject_key, ref=review_id, by=reviewer)
-    else:
-        updated = await gr.clear_rejected_outcome(pool, body.subject_key)
-    logger.info("review_claim_labelled", review_id=review_id, subject_key=body.subject_key,
-                unsupported=body.unsupported, rows=updated, admin_user=reviewer)
-    return {"review_id": review_id, "subject_key": body.subject_key, "unsupported": body.unsupported,
-            "rows_updated": updated}
+    kind, on = (sa.UNSUPPORTED, body.unsupported) if body.kept is None else (sa.KEPT, body.kept)
+    async with request.app.state.pool.acquire() as conn:
+        try:
+            async with conn.transaction():
+                out = await sa.answer(conn, review_id, [body.subject_key, *body.also], kind=kind, undo=not on,
+                                      basis=body.basis if kind == sa.KEPT else None, replace=body.replace,
+                                      by=reviewer)
+        except sa.AnswerRefused as e:
+            raise HTTPException(status_code=e.status, detail=e.detail, headers={"X-Error-Code": e.code})
+    logger.info("review_claim_labelled", review_id=review_id, subject_key=body.subject_key, kind=kind, on=on,
+                rows=out["rows_updated"], admin_user=reviewer)
+    return {"review_id": review_id, "subject_key": body.subject_key, "unsupported": kind == sa.UNSUPPORTED and on,
+            "kept": kind == sa.KEPT and on, **out}
 
 
 class ReviewReasonBody(BaseModel):

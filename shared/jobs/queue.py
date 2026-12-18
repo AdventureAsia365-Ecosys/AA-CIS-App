@@ -125,8 +125,11 @@ async def enqueue(pool, kind: str, payload: dict, *, idempotency_key: Optional[s
     return str(existing), False
 
 
-async def claim(pool, worker_id: str, caps: dict[str, int], lease_seconds: int) -> Optional[Job]:
+async def claim(pool, worker_id: str, caps: dict[str, int], lease_seconds: int, *,
+                exclude: Sequence[str] = ()) -> Optional[Job]:
     """Claims the next due job of a kind in `caps` whose running count is below its cap.
+
+    `exclude` (AA-1428): the jobs whose handler still runs on this worker, never run a second time beside itself.
 
     `started_at` keeps the FIRST attempt's start; AA-751 (plan F18) also merges
     `progress.attempt_started_at` = now() on every claim, so the overdue-running metric
@@ -146,6 +149,7 @@ async def claim(pool, worker_id: str, caps: dict[str, int], lease_seconds: int) 
                 WHERE id = (
                     SELECT j.id FROM shared.job j
                     WHERE j.status = 'queued' AND j.run_after <= now() AND NOT j.cancel_requested
+                      AND j.id <> ALL($4::uuid[])
                       AND j.kind = ANY(SELECT jsonb_object_keys($2::jsonb))
                       AND (SELECT count(*) FROM shared.job r
                            WHERE r.kind = j.kind AND r.status = 'running')
@@ -156,22 +160,9 @@ async def claim(pool, worker_id: str, caps: dict[str, int], lease_seconds: int) 
                 )
                 RETURNING *
                 """,
-                worker_id, json.dumps(caps), lease_seconds,
+                worker_id, json.dumps(caps), lease_seconds, list(exclude),
             )
     return _to_job(row) if row else None
-
-
-async def heartbeat(pool, job_id: str, worker_id: str, lease_seconds: int) -> tuple[bool, bool]:
-    """Extends the lease. Returns (still_owned, cancel_requested)."""
-    row = await pool.fetchrow(
-        """
-        UPDATE shared.job SET locked_until = now() + make_interval(secs => $3), updated_at = now()
-        WHERE id = $1::uuid AND status = 'running' AND locked_by = $2
-        RETURNING cancel_requested
-        """,
-        job_id, worker_id, lease_seconds,
-    )
-    return (row is not None, bool(row["cancel_requested"]) if row else False)
 
 
 async def set_progress(pool, job_id: str, progress: dict, cost_usd: Optional[float] = None) -> None:
@@ -373,17 +364,25 @@ async def released_since(pool, since: datetime) -> dict:
             "by_kind": by_kind}
 
 
-async def reap(pool) -> dict:
-    """Jobs whose lease expired (the worker died): re-queue while attempts remain, else fail."""
+# The reaper's mark on a row it re-queued (lease.take_back looks for it).
+LEASE_EXPIRED_REQUEUED = "lease expired (worker stopped); re-queued"
+
+
+async def reap(pool, *, worker_id: str = "", running: Sequence[str] = ()) -> dict:
+    """Jobs whose lease expired (the worker died): re-queue while attempts remain, else fail.
+
+    AA-1428: never the rows of `running` that `worker_id`, the reaping worker, holds: it runs them, they are alive."""
+    mine = (worker_id, list(running))
     requeued = await pool.fetch(
         """
         UPDATE shared.job SET status = 'queued', run_after = now(), locked_by = NULL,
                locked_until = NULL, updated_at = now(),
-               error = 'lease expired (worker stopped); re-queued'
+               error = $3
         WHERE status = 'running' AND locked_until < now() AND attempt < max_attempts
-          AND NOT cancel_requested
+          AND NOT cancel_requested AND NOT (locked_by = $1 AND id = ANY($2::uuid[]))
         RETURNING id
-        """
+        """,
+        *mine, LEASE_EXPIRED_REQUEUED,
     )
     failed = await pool.fetch(
         f"""
@@ -392,9 +391,10 @@ async def reap(pool) -> dict:
                             ELSE 'lease expired (worker stopped); no attempts left' END,
                {_stamp_sql("shared.job.id", HANDLER_COST_SQL.replace("j.", "shared.job."))},
                locked_by = NULL, locked_until = NULL, finished_at = now(), updated_at = now()
-        WHERE status = 'running' AND locked_until < now()
+        WHERE status = 'running' AND locked_until < now() AND NOT (locked_by = $1 AND id = ANY($2::uuid[]))
         RETURNING id
-        """
+        """,
+        *mine,
     )
     return {"requeued": [str(r["id"]) for r in requeued], "failed": [str(r["id"]) for r in failed]}
 
