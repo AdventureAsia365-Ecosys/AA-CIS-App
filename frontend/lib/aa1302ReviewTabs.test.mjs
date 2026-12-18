@@ -9,20 +9,31 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { blockReason, hintKey, syncLine, tabAssignPolicy, tabForStatus, tabFromSearch } from "./reviewTabs.ts";
+import { blockReason, hintKey, syncLine, tabAssignPolicy, tabForStatus, tabFromSearch, tabListPolicy } from "./reviewTabs.ts";
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 
-test("a link opens its tab; older ?policy= links keep their meaning", () => {
+test("a link opens its tab; older links never hide a row they used to list", () => {
   assert.equal(tabFromSearch(""), "fix");
   assert.equal(tabFromSearch("tab=ready"), "ready");
   assert.equal(tabFromSearch("tab=policy&policy=none"), "policy");   // ?tab= wins
   assert.equal(tabFromSearch("tab=bogus"), "fix");
   assert.equal(tabFromSearch("policy=elephant_riding"), "policy");
-  assert.equal(tabFromSearch("policy=none"), "ready");
-  assert.equal(tabFromSearch("would_publish=1"), "ready");
+  // My work's tile counts Needs a fix + Ready to approve: no tab, the list keeps its policy filter
+  assert.equal(tabFromSearch("policy=none"), "all");
+  assert.equal(tabListPolicy("all", "none"), "none");
+  // Today's "Decided for you": the rows the batch approve takes, whatever tab they sit in
+  assert.equal(tabFromSearch("would_publish=1"), "all");
   assert.equal(tabFromSearch("tour_id=t-1"), "all");                // one tour may sit in any tab
-  assert.equal(tabFromSearch("policy=none&tour_id=t-1"), "ready");
+  assert.equal(tabFromSearch("policy=none&tour_id=t-1"), "all");    // Today's review_waiting item (open_items.py)
+  assert.equal(tabFromSearch("policy=elephant_riding&tour_id=t-1"), "all");
+  assert.equal(tabFromSearch("tab=fix&tour_id=t-1"), "fix");        // a person's pick, kept in the URL
+});
+
+test("a tab is its own policy filter; with no tab the link's ?policy= holds", () => {
+  assert.equal(tabListPolicy("ready", "none"), "all");
+  assert.equal(tabListPolicy("fix", "elephant_riding"), "all");
+  assert.equal(tabListPolicy("all", "all"), "all");
 });
 
 test("tabs belong to the pending view; Assign unassigned keeps the tab's policy rows", () => {
@@ -32,6 +43,8 @@ test("tabs belong to the pending view; Assign unassigned keeps the tab's policy 
   assert.equal(tabAssignPolicy("fix"), "none");
   assert.equal(tabAssignPolicy("ready"), "none");
   assert.equal(tabAssignPolicy("all"), "all");
+  assert.equal(tabAssignPolicy("all", "none"), "none");             // the ?policy=none link's rows
+  assert.equal(tabAssignPolicy("ready", "elephant_riding"), "none");
 });
 
 test("the reason of a row comes from the same inputs as the API's label", () => {

@@ -58,7 +58,7 @@ import { approveReview, dismissReview, fetchReviewQueue, rejectReview, reopenRev
 import { SEV_STYLE, codeSeverity, mapRow, reviewLinkFromSearch, type ReviewItem } from "./reviewModel";
 import { reviewLevel, scoreFilterNumbers } from "@/lib/qualityThresholds";
 import { usePassLine, useScoreBands } from "../_components/useQualityThresholds";
-import { tabAssignPolicy, tabForStatus, tabFromSearch, type ReviewTabFilter } from "@/lib/reviewTabs";
+import { tabAssignPolicy, tabForStatus, tabFromSearch, tabListPolicy, type ReviewTabFilter } from "@/lib/reviewTabs";
 import { QueueTabs } from "./QueueTabs";
 import { RowReason } from "./RowReason";
 import { SyncLine } from "./SyncLine";
@@ -140,7 +140,8 @@ function ClosedBanner({ closed, onClear }: { closed: string; onClear: () => void
 /** What a link asked for (?policy=, ?tour_id=; AA-1409 ?status=, ?closed=): the queue's starting filters. */
 interface ReviewLink { tourId: string | null; assign: string; status: string; closed: string;
   wouldPublish: boolean;    // AA-1410: ?would_publish=1 (Today's "Decided for you")
-  tab: ReviewTabFilter }    // AA-1302: ?tab=, or what an older ?policy= link meant (lib/reviewTabs tabFromSearch)
+  tab: ReviewTabFilter;     // AA-1302: ?tab=, or what an older ?policy= link meant (lib/reviewTabs tabFromSearch)
+  policy: string }          // ?policy=: the list's policy filter while no tab is open (lib/reviewTabs tabListPolicy)
 
 /** The queue's empty state in the page's language (lib/reviewPolicy queueEmpty picks the message). */
 function useQueueEmpty(assign: string, f: Parameters<typeof queueEmpty>[1]): { title: string; body: string } {
@@ -180,6 +181,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   // comes from useSearchParams (ReviewQueueFromUrl below).
   const [tabPick, setTabRaw] = useState<ReviewTabFilter>(link.tab);
   const tab = tabForStatus(filterStatus, tabPick);
+  const listPolicy = tabListPolicy(tab, link.policy);   // an older ?policy=none link lists every row its tile counts
   // AA-1368: the reviewer filter (all | me | none | late | today); ?assignee=me from My work's "assigned to you"
   const [filterAssign, setAssignRaw] = useState(link.assign);
   const [filterWouldPublish, setWouldPublishRaw] = useState(link.wouldPublish);   // AA-1410
@@ -203,7 +205,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   // Deep-link ?tour_id= from Master Content ("N failed" badge), from the same link.
   const [tourFilter, setTourFilter] = useState<string | null>(link.tourId);
   const empty = useQueueEmpty(filterAssign, { wouldPublish: filterWouldPublish, country: filterCountry,
-    score: filterScore, policy: tab, tourId: tourFilter, closed: filterClosed });
+    score: filterScore, policy: tab === "all" ? listPolicy : tab, tourId: tourFilter, closed: filterClosed });
   const router = useRouter();
   const [regenItems, setRegenItems] = useState<ReviewItem[]>([]);
   // AA-916 — the Reject / Dismiss waiting for its reason chip
@@ -212,8 +214,8 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const [regenerating, setRegenerating] = useState<Set<string>>(new Set());
   // ── Query: the review queue for the selected status ──
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ["review-queue", filterStatus, filterCountry, filterScore, tab, filterAssign, tourFilter, filterClosed,
-      filterWouldPublish, pageIndex, pageSize],
+    queryKey: ["review-queue", filterStatus, filterCountry, filterScore, tab, listPolicy, filterAssign, tourFilter,
+      filterClosed, filterWouldPublish, pageIndex, pageSize],
     queryFn: () =>
       fetchReviewQueue({
         status: filterStatus,
@@ -223,6 +225,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
         score: filterScore,
         tourId: tourFilter,
         tab,
+        policy: listPolicy,
         assign: filterAssign,
         closed: filterClosed,
         wouldPublish: filterWouldPublish,
@@ -590,7 +593,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               selectStyle={selectStyle} />
             <AssignControls status={filterStatus} value={filterAssign} onChange={setAssign} canAct={canAct}
               selectStyle={selectStyle} onAssignUnassigned={() => setAssignTarget({ allUnassigned: true,
-                view: { policy: tabAssignPolicy(tab), country: filterCountry, score: filterScore, tourId: tourFilter } })} />
+                view: { policy: tabAssignPolicy(tab, link.policy), country: filterCountry, score: filterScore, tourId: tourFilter } })} />
             <Button variant="ghost" size="sm" onClick={() => refetch()}>
               <RotateCcw size={12} style={{ animation: isFetching ? "spin .8s linear infinite" : undefined }} /> {t("refresh")}
             </Button>
@@ -683,7 +686,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
 function ReviewQueueFromUrl() {
   const search = useSearchParams().toString();
   const { policy, ...rest } = reviewLinkFromSearch(search);
-  const link = { ...rest, status: statusFromSearch(search), closed: closedFromSearch(search),
+  const link = { ...rest, policy, status: statusFromSearch(search), closed: closedFromSearch(search),
     wouldPublish: wouldPublishFromSearch(search), tab: tabFromSearch(search) };
   // the tab is not in the key: the strip writes ?tab= on a pick (history.replaceState), which must not reset the queue
   return <ReviewQueueInner key={`${policy}|${link.tourId ?? ""}|${link.assign}|${link.status}|${link.closed}|${

@@ -14,16 +14,24 @@ function isTab(v: string | null): v is ReviewTab {
   return v !== null && (REVIEW_TABS as readonly string[]).includes(v);
 }
 
-/** The tab a link opens: ?tab= first; then the older links: ?policy=elephant_riding ("Held by policy"),
- *  ?policy=none (My work's "ready to review") and ?would_publish=1 (Today's "Decided for you") open Ready to approve;
- *  ?tour_id= (one tour, any tab) opens no tab; anything else Needs a fix. */
+/** The tab a link opens: ?tab= first; then the older links, which never hide a row they used to list:
+ *  ?tour_id= (one tour, any tab: Master Content, Today's review_waiting items), ?would_publish=1 (Today's "Decided for
+ *  you": the rows the batch approve takes, in any tab) and ?policy=none (My work's "ready to review" tile, which counts
+ *  Needs a fix + Ready to approve; tabListPolicy keeps its policy filter) open no tab; ?policy=elephant_riding opens
+ *  Held by policy; anything else Needs a fix. */
 export function tabFromSearch(search: string): ReviewTabFilter {
   const q = new URLSearchParams(search);
   const tab = q.get("tab");
   if (isTab(tab)) return tab;
+  if (q.get("tour_id") || q.get("would_publish") === "1" || q.get("policy") === "none") return "all";
   if (q.get("policy") === "elephant_riding") return "policy";
-  if (q.get("policy") === "none" || q.get("would_publish") === "1") return "ready";
-  return q.get("tour_id") ? "all" : "fix";
+  return "fix";
+}
+
+/** The policy filter sent with the list: a tab is its own policy filter ("all"); with no tab the link's ?policy=
+ *  holds, so a ?policy=none link lists every row its tile counts and no policy review. */
+export function tabListPolicy(tab: ReviewTabFilter, linkPolicy: string): string {
+  return tab === "all" ? linkPolicy : "all";
 }
 
 /** The tab the API is asked for: tabs are the pending view's; another status lists every row. */
@@ -32,10 +40,10 @@ export function tabForStatus(status: string, tab: ReviewTabFilter): ReviewTabFil
 }
 
 /** The policy filter of "Assign unassigned" for a tab (the bulk assign knows the policy filter, not the tabs): the
- *  policy tab assigns the policy reviews; the other two the rows without them. */
-export function tabAssignPolicy(tab: ReviewTabFilter): string {
+ *  policy tab assigns the policy reviews; the other two the rows without them; no tab the link's policy filter. */
+export function tabAssignPolicy(tab: ReviewTabFilter, linkPolicy = "all"): string {
   if (tab === "policy") return "elephant_riding";
-  return tab === "all" ? "all" : "none";
+  return tab === "all" ? linkPolicy : "none";
 }
 
 // ── The reason of a row, as message keys of app/admin/review/queue.messages.ts ──────────────────────────────────────
