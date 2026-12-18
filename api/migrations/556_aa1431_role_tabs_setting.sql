@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1431 (S315; owner meeting 17/12/2026) — the tabs each standard staff role sees in the CIS admin:
+-- Migration 556: AA-1431 (S315; owner meeting 17/12/2026) — the tabs each standard staff role sees in the CIS admin:
 -- cis.platform.role_tabs.
 --
 -- Why. Permissions follow standard roles, never merged custom roles, and each role sees only the tabs its work needs;
@@ -15,7 +15,7 @@
 --                                every tab). Default: each role's tabs are exactly the menu pages its permissions open
 --                                today, so applying this file changes no menu; administrators narrow it afterwards.
 --      Plain label and EN + VI operator guide on the seed row (CIS 416 rule).
---   2. A post-check, and register NEXT_cis.
+--   2. A post-check, and register 556.
 --
 -- Behaviour on apply. None for running code: no value row is seeded, and the AA-1431 code (shipped with this file, the
 -- CIS 551 / 553 pattern for a settings seed: the readers serve the compiled default until the row exists, so no
@@ -26,7 +26,7 @@
 -- Applied on Dev by Infra Migration Apply when every job table is idle (root ADR 0017a). DM-6.1: role codes and page
 -- ids, no personal data. DM-7.1: no new table.
 --
--- Number. NEXT_cis: numbered at ship by tools/github/mig_number.py (root).
+-- Number. 556: numbered at ship by tools/github/mig_number.py (root).
 --
 -- Locks. One INSERT ... ON CONFLICT of one row (the definition guard trigger allows the file's role, cis_owner).
 -- lock_timeout 5s. Idempotent, one transaction, self-registering.
@@ -39,11 +39,11 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
     IF to_regclass('shared.setting_definition') IS NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition missing (apply 407 first)';
+        RAISE EXCEPTION 'migration 556: shared.setting_definition missing (apply 407 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition.guide missing (apply 416 first)';
+        RAISE EXCEPTION 'migration 556: shared.setting_definition.guide missing (apply 416 first)';
     END IF;
 END $$;
 
@@ -71,12 +71,12 @@ BEGIN
                     WHERE key = 'cis.platform.role_tabs' AND area = 'platform' AND value_type = 'json'
                       AND approval = 'single' AND jsonb_typeof(default_value) = 'object'
                       AND NOT (default_value ? 'admin') AND default_value ? 'content') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: cis.platform.role_tabs is not the setting of this file';
+        RAISE EXCEPTION 'migration 556: cis.platform.role_tabs is not the setting of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1431: tabs each standard staff role sees in the CIS admin')
+VALUES ('556', now(), 'AA-1431: tabs each standard staff role sees in the CIS admin')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;

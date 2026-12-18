@@ -1,4 +1,4 @@
-"""AA-1431 (S315) — CIS NEXT_cis: the setting cis.platform.role_tabs in shared.setting_definition (conftest replays
+"""AA-1431 (S315) — CIS 556: the setting cis.platform.role_tabs in shared.setting_definition (conftest replays
 every migration). Registered once; the row has the settings registry shape (app cis, area platform, json, platform
 scope, single approval, no evidence, no env override, enforced, a label and a complete EN + VI guide), equals the
 compiled default the reader serves and never lists admin; a value row is accepted; a re-run changes nothing. Runs in a
@@ -18,7 +18,7 @@ from api.core import role_tabs  # noqa: E402
 from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-MIG = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations", "NEXT_cis_aa1431_role_tabs_setting.sql")
+MIG = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations", "556_aa1431_role_tabs_setting.sql")
 INS = ("INSERT INTO shared.setting_value (key, value, version, proposed_by, reason, evidence_ref) "
        "VALUES ($1, $2::jsonb, 1, 'admin:zz-a', 'zz test: a reason of at least twenty characters', NULL) RETURNING id")
 
@@ -37,7 +37,7 @@ async def conn():
 
 @pytest.mark.asyncio
 async def test_registered_and_the_row_is_the_compiled_default(conn):
-    assert await conn.fetchval("SELECT count(*) AS n FROM shared.schema_versions WHERE version = 'NEXT_cis'") == 1
+    assert await conn.fetchval("SELECT count(*) AS n FROM shared.schema_versions WHERE version = '556'") == 1
     row = await conn.fetchrow(
         "SELECT default_value::text AS d, app, area, scope_kind, approval, evidence_required, env_override, enforced, "
         "value_type, label, shared.setting_guide_complete(guide) AS guided FROM shared.setting_definition "
@@ -64,7 +64,7 @@ async def test_rerun_changes_nothing(conn):
     before = await conn.fetchval("SELECT count(*) AS n FROM shared.setting_definition")
     await conn.execute(body)
     assert await conn.fetchval("SELECT count(*) AS n FROM shared.setting_definition") == before
-    assert await conn.fetchval("SELECT count(*) AS n FROM shared.schema_versions WHERE version = 'NEXT_cis'") == 1
+    assert await conn.fetchval("SELECT count(*) AS n FROM shared.schema_versions WHERE version = '556'") == 1
 
 
 @pytest.mark.asyncio
