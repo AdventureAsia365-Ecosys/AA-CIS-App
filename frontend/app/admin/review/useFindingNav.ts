@@ -10,6 +10,7 @@ import { PREAMBLE, headingTitle, type ReviewDay, type ReviewFinding, type Review
 import {
   cpToUnit, fieldText, navFindings, relocateSpans, stepIndex, type FindingTarget, type NavFinding,
 } from "@/lib/reviewWorkspace";
+import type { CutPlace } from "@/lib/sentenceCut";
 import { fieldSpan } from "@/lib/sourceCheck";
 import type { WorkspaceEdits } from "./useWorkspaceEdits";
 import type { WorkspaceTab } from "./WorkspaceHeader";
@@ -102,6 +103,13 @@ function showInText(key: string, area: HTMLTextAreaElement | null, span: Span | 
   if (span) area.setSelectionRange(cpToUnit(area.value, span.start), cpToUnit(area.value, span.end));
 }
 
+function showWords(area: HTMLTextAreaElement | null, words: string | undefined) {
+  area?.scrollIntoView({ block: "center" });
+  area?.focus({ preventScroll: true });
+  const at = words ? area?.value.indexOf(words) ?? -1 : -1;
+  if (at >= 0) area?.setSelectionRange(at, at + words!.length);
+}
+
 export function useFindingNav(ws: ReviewWorkspace, ed: WorkspaceEdits, showAll: boolean,
   setTab: (t: WorkspaceTab) => void, setShowAll: (v: boolean) => void) {
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -131,6 +139,17 @@ export function useFindingNav(ws: ReviewWorkspace, ed: WorkspaceEdits, showAll: 
     afterPaint(() => showInText(key, slot ? editors.current.get(slot) ?? null : null, spanNow(ws, n, ed), focus));
   }
 
+  /** Opens a place of the text (a tab, a day that may be filtered out, its title or its text) with `words` selected, for
+   * an edit by hand. */
+  function goTo(place: Pick<CutPlace, "field" | "day_index" | "part">, words?: string) {
+    const inDays = place.field === "aa_itineraries";
+    setTab(inDays ? "days" : "fields");
+    if (inDays && place.day_index != null) setShowAll(true);
+    const inDay = place.day_index == null ? "preamble" : `${place.part === "heading" ? "title" : "body"}:${place.day_index}`;
+    const slot = inDays ? inDay : `field:${place.field}`;
+    afterPaint(() => showWords(editors.current.get(slot) ?? null, words));
+  }
+
   function step(dir: 1 | -1) {
     const i = stepIndex(nav.length, activeIndex < 0 ? null : activeIndex, dir);
     if (i != null) select(nav[i].key, false);
@@ -156,5 +175,5 @@ export function useFindingNav(ws: ReviewWorkspace, ed: WorkspaceEdits, showAll: 
     if (el) editors.current.set(slot, el);
     else editors.current.delete(slot);
   };
-  return { nav, keyOf, activeKey, activeIndex, select, step, register };
+  return { nav, keyOf, activeKey, activeIndex, select, goTo, step, register };
 }

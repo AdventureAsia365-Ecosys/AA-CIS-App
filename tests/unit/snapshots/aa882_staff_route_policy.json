@@ -1127,6 +1127,10 @@
     "capability": "tenant.read|tenant.book.account.read|billing.read",
     "module": "api.routers.admin"
   },
+  "GET /admin/tour-sync": {
+    "capability": "ops.read",
+    "module": "api.routers.admin_tour_sync"
+  },
   "GET /admin/tours": {
     "capability": null,
     "module": "api.routers.admin_pipeline"
@@ -2115,6 +2119,10 @@
     "capability": "settings.write",
     "module": "api.routers.admin_pipeline"
   },
+  "POST /admin/review-queue/{review_id}/sentences/plan": {
+    "capability": "content.write",
+    "module": "api.routers.admin_pipeline"
+  },
   "POST /admin/review-queue/{review_id}/supersede": {
     "capability": "review.act",
     "module": "api.routers.admin_pipeline"
@@ -2258,6 +2266,10 @@
   "POST /admin/tenants/{tenant_id}/view-as": {
     "capability": "tenant.view_as",
     "module": "api.routers.admin_view_as"
+  },
+  "POST /admin/tour-sync/run": {
+    "capability": "ops.write",
+    "module": "api.routers.admin_tour_sync"
   },
   "POST /admin/tours/{tour_id}/draft/publish": {
     "capability": "content.publish|review.act",

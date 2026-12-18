@@ -484,6 +484,7 @@ POLICY: dict[tuple[str, str], Any] = {
     **{("POST", "/admin/review-queue/{review_id}/" + a): REVIEW_ACT  # AA-845 claims/label; AA-1368 assign (below)
        for a in ("reject", "dismiss", "supersede", "claims/label")}, ("POST", "/admin/review-queue/assign"): REVIEW_ACT,
     ("POST", "/admin/review-queue/{review_id}/reopen"): SETTINGS_WRITE,  # AA-1409: admins (they set expire_live_days)
+    ("POST", "/admin/review-queue/{review_id}/sentences/plan"): CONTENT_WRITE,  # AA-1428: a preview, writes nothing
     ("POST", "/admin/review-queue/approve-batch"): any_of(CONTENT_PUBLISH, REVIEW_ACT),  # AA-1410: would-publish rows
     ("PATCH", "/admin/tours/{tour_id}/country"): CONTENT_WRITE, ("PATCH", "/admin/tours/{tour_id}/raw"): CONTENT_WRITE,
     ("PATCH", "/admin/tours/{tour_id}/generated/{content_id}"): CONTENT_WRITE,
@@ -586,8 +587,7 @@ POLICY: dict[tuple[str, str], Any] = {
     # admin_places — AA-847 content-validity fixes (precision / hide / merge destinations; audit + undo)
     ("POST", "/admin/places/validity/fix"): OPS_WRITE,
     # admin_places — AA-847 line geometry: shapes backfill (Geoapify Place Details credits) and manual GeoJSON
-    ("POST", "/admin/places/shapes/backfill"): OPS_WRITE,
-    ("PUT", "/admin/places/{destination_id}/shape"): OPS_WRITE,
+    ("POST", "/admin/places/shapes/backfill"): OPS_WRITE, ("PUT", "/admin/places/{destination_id}/shape"): OPS_WRITE,
     ("DELETE", "/admin/places/{destination_id}/shape"): OPS_WRITE,
     # admin_places — AA-847 Problem 2: automatic duplicate merge (undo a merge, allow-list / approve a dry run, run)
     ("POST", "/admin/places/merges/{merge_id}/undo"): OPS_WRITE,
@@ -615,6 +615,7 @@ POLICY: dict[tuple[str, str], Any] = {
     **{("POST", "/admin/overview/incidents" + p): OPS_WRITE for p in ("", "/{incident_id}")},  # AA-1142 incidents
     **{("GET", "/admin/overview/" + p): OPS_READ for p in (  # AA-1142: incidents, per-agency drill-down, SLO drill
         "incidents", "incidents/{incident_id}", "status/tenants", "status/slo/drill")},
+    ("GET", "/admin/tour-sync"): OPS_READ, ("POST", "/admin/tour-sync/run"): OPS_WRITE,   # AA-1428
     ("GET", "/admin/data-coverage"): OPS_READ, ("GET", "/admin/my-work/summary"): any_of(REVIEW_ACT, CONTENT_WRITE,
       QUALITY_WRITE, SETTINGS_APPROVE, COMPLIANCE_WRITE, TENANT_WRITE, OPS_WRITE, PHOTOS_WRITE, OPS_READ,
       CONTENT_PUBLISH),  # My work; AA-1406: + the list behind the two "sent for approval" tiles
@@ -662,8 +663,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/platform/apps"): OPS_READ, ("GET", "/admin/platform/apps/{app_id}"): OPS_READ,
     ("GET", "/admin/platform/apps/crm/jobs"): OPS_READ,  # AA-936: CRM jobs (crm.ops.v1), staff token relayed
     ("GET", "/admin/platform/audit"): AUDIT_READ, ("GET", "/admin/platform/audit/verify"): AUDIT_READ,
-    ("GET", "/admin/platform/cost"): SPEND_READ,
-    ("GET", "/admin/platform/infra"): OPS_READ,
+    ("GET", "/admin/platform/cost"): SPEND_READ, ("GET", "/admin/platform/infra"): OPS_READ,
     # ── admin_crm_console (AA-941, CRM-13a S-01) — the partner CRM's L1 console, relayed with the staff member's own
     # Cognito token; the CRM re-checks its own groups (cis-admin / crm-platform-admin read, crm-platform-admin writes).
     # AA-1035 R2 close-out (root ADR 0019 d4): the desk roles read the CRM L1 console of their book. CIS scopes the

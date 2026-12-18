@@ -75,3 +75,84 @@ a sentence with AI is not built (a later PR, after both are used on real tours).
 - The AI writer does not read these answers. A new AI run can still cut or reword a kept sentence; the button says so.
 - After a hand edit the card disappears because nothing checked the new sentence. The page says "has not been checked".
 - SEO title, SEO description, mobile card, description and name are never checked against the source (`GROUNDED_FIELDS`).
+
+## PR 2: Remove this sentence, by code only
+
+### Decisions
+
+- **The preview is planned on the server, on the text in the editor.** `POST .../sentences/plan` gets the edited fields and
+  writes nothing. Ticking a place asks again with the ticked ids, so every limit is read with all ticked cuts in place:
+  two cuts that are fine alone cannot empty a day together. One rule set, tested in Python, none in the browser.
+- **"Put into the text" changes the page only.** Every text box is set while it still holds the text the plan was made on,
+  all of them or none. "Save draft" stays the one write, with one audit row.
+- **The whole sentence goes.** The checker's piece can stop at "St."; the cut takes the sentence around it, and a paragraph
+  of one sentence goes with its blank line (`copy_repair._cut` leaves an extra one, so this module has its own cut).
+- **Not cut by code**: fact lines (meals, overnight, distance), elephant riding, names and titles, the only sentence of a
+  field (also of the optional ones), a day's only prose, a highlight when 3 would not stay, an SEO text that would be too
+  short or incomplete. The button is disabled with the reason, next to "Edit by hand".
+- **A second question** for permit, visa, insurance, age, health, safety, "not included", fee and cancellation text. Such a
+  sentence is never ticked elsewhere. The word lists are wide on purpose ("at least 12 years old", "under 10", "isn't
+  included", "pay locally", "heart conditions"): a needless question costs one click, a missed one loses a condition. A
+  number with a unit is no age ("at least 5 km"). "Not provided", "not part of the tour", "extra", "your own", "not
+  allowed", "minimum age: 12", "able to swim" are on the lists too. An unusual wording can still be missed, so a copy with
+  any "not", "no", "only", "must", "minimum" or the like is never ticked beforehand, on a list or not.
+- **Other places**: exact copies are ticked. The same figure with the same noun ("14 stone bridges", "14 bridges") or the
+  same year is listed unticked, **also when the source has it** (changed after the review): the usual "not sure" sentence
+  has nothing the source lacks, so the list was empty and the page said there was nothing. A name is listed when the
+  source lacks it. A name the source has is mostly a town that stands in every day: its places are not listed, the page
+  names it and says why. Numbers in words count ("twenty-five", "a hundred and twenty"), and a name that only opens
+  sentences does when the page and the source never have it as a common word. The search can still miss a place, so the text
+  describes the search and never says that there is none.
+- **The fields to read again open inside the preview** (Summary, Highlights, SEO, mobile card), with the ticked cuts in
+  them. They were links that closed the preview and dropped every tick.
+- **The words are cut where they stand on their own.** A highlight that IS the sentence wins over a longer one with the
+  same words, in the browser (`placeNow`) and on the server (`Page.target`). When the line was edited by hand and no line
+  is the sentence any more, the page does not go to another line that only holds the words: that is another highlight.
+- **A possible half sentence is shown** (`half`). The title list cannot be complete, so a short word with a stop on the
+  edge of a cut gets a warning, unless the page or the source has the same word without the stop ("Hue"). A sentence that keeps one mark of a pair of
+  quotes or brackets is shown the same way. A list number goes with the only sentence of its line; the list is not
+  numbered again.
+- **Several removals before one save** are all remembered: the places still to edit stay listed until their words are
+  gone, and Undo takes back the newest removal whose text nobody typed in since. A day's title is a place of its own: it is
+  read, named and opened as the title. A removal whose texts are all back (the day's own "Undo changes") is forgotten.
+- **The keyboard keeps its place**: closing the preview goes back to its button, the last Undo to the text that is back.
+- **The next sentence** that opens with "It", "There", "From there" is named in the preview and opened after it.
+- **Two people**: a save sends the hash of each field it was edited on (`field_shas`). The API refuses only a field that
+  changed (409 `stale_fields`, nothing saved, the other text and name in the answer). The page then puts the edits on the
+  new text: different days are saved together and the page says so; the same place is shown side by side, and the edits
+  stay in the page until the person chooses. A day is found by its unchanged title and text together,
+  wherever it stands now; the text alone does not show which day it is ("Free day." can be any day). A changed day is
+  found by its place, only while every day stayed at its place: the same number, and its text or its own title. Equal
+  numbers alone prove nothing (one day out and one in leaves 1..N). An edit goes in without a question only on a day whose
+  title and text are still the ones it was made on. Otherwise nothing is put together or saved, and the page shows both
+  texts. The price: "not certain" also when the other person rewrote a day's text and title together, and when one person
+  changed the title and the other the text of the same day.
+- **Removing writes no "not in the source" answer.** People also remove for style, and that would spoil the labels.
+- **Review fixes (18/12).** A sentence that cannot be cut (only sentence, title, fact line, policy ...) takes nothing else
+  with it: the plan ticks nothing unless the page sent `take`, and "Put into the text" stays off. Kept findings carry
+  `cut_problem` too (Undo moves one back from the cache). The second question shows when any ticked sentence is
+  sensitive. More "not included" / fee wordings (self-paid, pay on board, pay half price, settle ... themselves). The plan
+  request is bounded (120k characters of text, 200 list items, 40 fields; 422) and runs in a thread. The stale answer
+  names nobody for my own save or a save older than the draft's last change. A save sends `cuts` (the removed sentences)
+  for its audit row (`details.cuts`); the removals are forgotten once saved.
+
+### Changed
+
+- New `services/quality/sentence_cut.py`, route module `review_sentences.py`, policy and snapshots for the new route.
+- `PUT /tours/{id}/draft` takes `expected`; `tour_draft.field_sha` / `stale_fields`; `GET .../findings` returns `field_shas`
+  and `check.cut_problem`.
+- Frontend: `SentenceCutDialog.tsx`, `useSentenceCut.ts`, `useDraftSave.tsx`, `sentenceCut.messages.ts`, `lib/sentenceCut.ts`;
+  `ChangeBlock.tsx` moved out of `PublishDialog.tsx`.
+
+### Tradeoffs
+
+- The search finds words: "130 years old" is not found from "built in 1893".
+- The word lists (what needs a second question, numbers in words) are English and fixed in code.
+- A figure the source has can stand in many places ("2 hours"): the list gets longer, nothing in it is ticked.
+- `expected` is optional: the draft editor in Master Content does not send it yet and saves as before.
+
+### Should know
+
+- Agencies' adapted copies are not touched. After a publish the normal chain runs (atomize, source fan-out), and the tour
+  sync check is owed as after any tour change.
+- Both lists of `test_aa882_staff_authz` and the route count of `test_aa1097_admin_pipeline_package` grew by the new route.

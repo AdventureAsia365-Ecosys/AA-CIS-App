@@ -26,6 +26,9 @@ export type SourceActions = {
   answer: (keys: string[], body: AnswerBody) => Promise<boolean>;
   /** Opens the whole source, at a passage when there is one. */
   openSource: (at: SourcePassage["at"]) => void;
+  /** May this person edit the text, and the preview of removing the sentence. */
+  canRemove: boolean;
+  onRemove: (f: ReviewFinding) => void;
   /** Goes to the elephant riding finding on the same words. */
   goToRiding: (f: ReviewFinding) => void;
 };
@@ -33,8 +36,9 @@ export type SourceActions = {
 const otherAnswer = (e: unknown): SentenceAnswer | null =>
   e instanceof ApiError && e.code === "other_answer" ? (e.detail as { answer: SentenceAnswer }).answer : null;
 
-export function useSourceAnswers({ ws, queryKey, dirty, confirm, canAnswer, nav }: {
+export function useSourceAnswers({ ws, queryKey, dirty, confirm, canAnswer, canRemove, nav, onRemove }: {
   ws: ReviewWorkspace; queryKey: readonly unknown[]; dirty: boolean; canAnswer: boolean;
+  canRemove: boolean; onRemove: SourceActions["onRemove"];
   confirm: (c: ConfirmContent) => Promise<ConfirmAnswer>; nav: Pick<ReturnType<typeof useFindingNav>, "keyOf" | "select">;
 }) {
   const t = useT(S);
@@ -83,7 +87,7 @@ export function useSourceAnswers({ ws, queryKey, dirty, confirm, canAnswer, nav 
   }
 
   const source: SourceActions = {
-    canAnswer, busy, last, answer, openSource: (at) => setPanel({ at }),
+    canAnswer, busy, last, answer, canRemove, onRemove, openSource: (at) => setPanel({ at }),
     goToRiding: (f) => {
       const key = nav.keyOf.get(ridingOf(ws, f) ?? f);
       if (key) nav.select(key, true);
