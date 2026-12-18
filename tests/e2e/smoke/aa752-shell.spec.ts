@@ -117,11 +117,17 @@ test.describe('AA-752 — admin shell', { tag: '@staff' }, () => {
       await page.goto('/admin/master-content', { waitUntil: 'domcontentloaded' });
       // Read a real tour name from the Master Content table (first non-empty cell with letters). The page uses the
       // split frame (`.aa-admin-split`, #1056), so select by the <main> element, not the frame class.
+      // Only a live tour can be found by the palette: skip rows with the INACTIVE / TRASHED badge and the SYNTHETIC
+      // tours of the owner walks (S315: a walk publishes then retires one, which puts it first in the list).
       const name = await page.waitForFunction(() => {
-        const cells = Array.from(document.querySelectorAll('main table tbody tr td'));
-        for (const c of cells) {
-          const t = (c.textContent ?? '').trim();
-          if (t.length >= 4 && /[A-Za-z]/.test(t)) return t;
+        const rows = Array.from(document.querySelectorAll('main table tbody tr'));
+        for (const r of rows) {
+          const text = (r as HTMLElement).innerText ?? '';
+          if (/\b(INACTIVE|TRASHED)\b|SYNTHETIC/i.test(text)) continue;
+          for (const c of Array.from(r.querySelectorAll('td'))) {
+            const t = (c.textContent ?? '').trim();
+            if (t.length >= 4 && /[A-Za-z]/.test(t)) return t;
+          }
         }
         return null;
       }, undefined, { timeout: 15000 }).then((h) => h.jsonValue() as Promise<string>).catch(() => '');
