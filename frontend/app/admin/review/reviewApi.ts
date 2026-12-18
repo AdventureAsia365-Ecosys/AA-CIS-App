@@ -7,6 +7,7 @@ import { adminHeaders, apiGet, apiSend } from "../../_kit";
 import type { ReasonCode } from "@/lib/writingReasons";
 import type { ReviewWorkspace, SentenceAnswer } from "@/lib/reviewDays";
 import { assignQuery } from "@/lib/reviewPolicy";
+import type { CutNote, CutPlace, CutPlan } from "@/lib/sentenceCut";
 
 export type ReviewRaw = Record<string, unknown> & {
   id: string | number;
@@ -266,11 +267,29 @@ export function saveReviewDraft(
   baseVersionNum: number,
   fields: Record<string, unknown>,
   reason: string,
+  // AA-1428: the hashes of the text the edit was made on; a field someone else changed since is refused (409
+  // stale_fields) instead of overwritten
+  shas: Record<string, string> = {},
+  // AA-1428: the sentences "Remove this sentence" took out; the audit row of the save names them
+  cuts: CutNote[] = [],
 ): Promise<unknown> {
+  const expected = Object.fromEntries(Object.keys(fields).filter((f) => shas[f]).map((f) => [f, shas[f]]));
+  // audit data never blocks a save: the first 100, each sentence shortened (the API keeps the same bounds)
+  cuts = cuts.slice(0, 100).map((c) => ({ ...c, sentence: c.sentence.slice(0, 1000) }));
   return apiSend(`/api/admin/tours/${tourId}/draft`, {
     method: "PUT",
-    body: { fields, reason, base_version_num: baseVersionNum },
+    body: { fields, reason, base_version_num: baseVersionNum, expected, ...(cuts.length ? { cuts } : {}) },
     admin: true,
+  });
+}
+
+/** AA-1428: what removing a sentence from the text in the editor would do (by code, writes nothing). `take`: the ids
+ * ticked; null: the sentence and its plain copies. */
+export function planSentenceCut(reviewId: string, place: CutPlace, sentence: string, fields: Record<string, unknown>,
+  take: string[] | null): Promise<CutPlan> {
+  return apiSend(`/api/admin/review-queue/${reviewId}/sentences/plan`, {
+    method: "POST", admin: true,
+    body: { place: { field: place.field, day_index: place.day_index, item: place.item }, sentence, fields, take },
   });
 }
 

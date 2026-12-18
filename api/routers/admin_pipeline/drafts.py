@@ -7,7 +7,9 @@
   PUT    /tours/{tour_id}/draft          create the draft (a copy of the live version, or of base_version_num) or save
                                          fields into the open one; a reason is required (content.write). AA-1404:
                                          a save whose page text no longer offers elephant riding clears the policy
-                                         marker of the pending review row of its base version (audited)
+                                         marker of the pending review row of its base version (audited).
+                                         AA-1428: with ``expected`` a field another person changed in the meantime
+                                         is refused (409 ``stale_fields`` with their text), nothing is saved
   DELETE /tours/{tour_id}/draft          discard the open draft (status rejected, kept for history) (content.write)
   POST   /tours/{tour_id}/draft/send     AA-1406: send the open draft for approval: mark it (metadata
                                          sent_for_approval, its text hash and last save) and audit it; never
@@ -28,11 +30,11 @@ the fields) and recorded as a writing signal of the field (AA-916 WM-05), like t
 457 is applied every route answers 503 ``versions_not_ready``.
 """
 import json
-from typing import Optional
+from typing import Any, Optional
 
 import asyncpg
 from fastapi import Body, Header, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from api.routers.admin import verify_admin_secret
 from api.routers.admin_pipeline._publish import (enforce_publish_gate, facts_editors, human_attest_gate,
@@ -56,10 +58,53 @@ NOT_READY = {"code": "versions_not_ready",
 RESOURCE = "tour_version"
 
 
+CUTS_MAX = 100              # technical-constant: removals named in one save's audit row
+CUT_CHARS_MAX = 1000        # technical-constant: one removed sentence as the audit row keeps it
+CUTS_CHARS_MAX = 20_000     # technical-constant: every removed sentence of one save together
+
+
+class DraftCut(BaseModel):
+    """AA-1428: one sentence this save removes through "Remove this sentence" (for the audit row only)."""
+    field: str
+    day_index: Optional[int] = None
+    item: Optional[int] = None
+    sentence: str
+
+
+def _cut_or_none(raw: Any) -> Optional[dict]:
+    """One cut as the audit keeps it, shortened; None when it is not one (audit data never refuses a save)."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("field"), str) or not isinstance(raw.get("sentence"), str):
+        return None
+    index = {k: raw.get(k) if isinstance(raw.get(k), int) and raw.get(k) >= 0 else None for k in ("day_index", "item")}
+    return {"field": raw["field"][:40], **index, "sentence": raw["sentence"][:CUT_CHARS_MAX]}
+
+
+def audit_cuts(cuts: list[DraftCut], fields: dict) -> list[dict]:
+    """The cuts the audit row names: only of a draft field this save writes, and at most CUTS_CHARS_MAX characters."""
+    out, left = [], CUTS_CHARS_MAX
+    for c in cuts:
+        if c.field not in td.DRAFT_FIELDS or c.field not in fields or left <= 0:
+            continue
+        out.append({**c.model_dump(), "sentence": c.sentence[:left]})
+        left -= len(out[-1]["sentence"])
+    return out
+
+
 class DraftSave(BaseModel):
     fields: dict = Field(default_factory=dict)
     reason: str = Field(min_length=td.REASON_MIN, max_length=td.REASON_MAX)
     base_version_num: Optional[int] = Field(None, ge=1)
+    # AA-1428: {field: hash of the text this save was made on} (field_shas of GET .../findings); a field left out is
+    # saved as before
+    expected: dict[str, str] = Field(default_factory=dict)
+    # AA-1428: the sentences "Remove this sentence" took out of this save's text, for the audit row (details.cuts)
+    cuts: list[DraftCut] = Field(default_factory=list)
+
+    @field_validator("cuts", mode="before")
+    @classmethod
+    def _lenient_cuts(cls, v: Any) -> list:
+        """Never a 422 for audit data: the first CUTS_MAX well-formed cuts, shortened; anything else is dropped."""
+        return [c for c in map(_cut_or_none, v[:CUTS_MAX] if isinstance(v, list) else []) if c]
 
 
 class AttestBody(BaseModel):
@@ -239,6 +284,42 @@ async def _policy_reword_undone(conn, tour_id: str, base_version_num, actor: str
         logger.warning("policy_reword_after_discard_failed", tour_id=tour_id, error=repr(e)[:200])
 
 
+_LAST_SAVE_SQL = """
+    SELECT actor, created_at FROM acp_shared.audit_log
+     WHERE resource_type = 'tour_version' AND resource_id = $1 AND action = 'tour_version.draft_saved'
+       AND details -> 'after' ?| $2::text[]
+     ORDER BY created_at DESC, chain_seq DESC NULLS LAST LIMIT 1
+"""
+
+
+def _named_saver(last, actor: str, edited_at) -> tuple[str, Any]:
+    """(whose name the stale answer may give, when): the last saver of those fields, but not the caller (another tab of
+    mine is "someone"), and not when that save is older than the draft's last change (the text changed some other way:
+    then the time is that change)."""
+    if last is None:
+        return "", None
+    if edited_at is not None and last["created_at"] is not None and last["created_at"] < edited_at:
+        return "", edited_at
+    return ("" if last["actor"] == actor else str(last["actor"]).partition(":")[2]), last["created_at"]
+
+
+async def _refuse_stale(conn, draft, stored: dict, body: DraftSave, actor: str) -> None:
+    """AA-1428: 409 ``stale_fields`` when a field of this save was changed by someone else since it was loaded: the
+    page names the field, keeps the person's edits and shows the other text beside them. Another field's change is no
+    reason to refuse."""
+    stale = td.stale_fields(stored, body.fields, body.expected)
+    if not stale:
+        return
+    from services.quality.sentence_answers import names_of
+    last = await conn.fetchrow(_LAST_SAVE_SQL, draft["id"], [s["field"] for s in stale])
+    by, at = _named_saver(last, actor, draft["edited_at"])
+    raise HTTPException(status_code=409, headers={"X-Error-Code": "stale_fields"}, detail={
+        "code": "stale_fields", "fields": stale, "by_name": (await names_of(conn, [by])).get(by) if by else None,
+        "at": _iso(at) if at else None,
+        "message": "Another person changed the same text since you opened it: " + ", ".join(
+            s["field"] for s in stale)})
+
+
 @router.put("/tours/{tour_id}/draft")
 async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(...),
                          x_admin_secret: str = Header(None)):
@@ -276,6 +357,7 @@ async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(
                         "message": (f"This tour already has an open draft (v{draft['version_num']}, from "
                                     f"v{draft['parent_version_num']}): publish or discard it first")})
             before = td.fields_of(draft)
+            await _refuse_stale(conn, draft, before, body, actor)
             # AA-1406: a save of the text takes back a sent-for-approval mark (the approver never publishes another
             # text); the writer sends it again
             mark_cleared = bool(fields) and to_publish.is_current(draft)
@@ -302,6 +384,7 @@ async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(
                     "base_version_num": draft["parent_version_num"],
                     **({"sent_mark_cleared": True} if mark_cleared else {}),
                     "before": {f: before[f] for f in fields}, "after": {f: body.fields[f] for f in fields},
+                    **({"cuts": cuts} if (cuts := audit_cuts(body.cuts, body.fields)) else {}),
                     # AA-1376: the before / after text of each itinerary day the save changed
                     **({"days": day_checks.day_diff(before["aa_itineraries"], body.fields["aa_itineraries"])}
                        if "aa_itineraries" in fields else {})})

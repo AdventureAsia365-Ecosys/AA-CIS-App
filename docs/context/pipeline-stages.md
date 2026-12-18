@@ -411,9 +411,16 @@
     moves to `kept`, always listed with who and when, and is asked again when it opens with "It" / "There" and the
     sentence before it changed. A sentence the checker read in two pieces ("St.") is one card; `also` sends its other keys,
     stored together or not at all. No Keep without a stored check row, none for an elephant-riding sentence, another
-    day's copy is asked separately, another person's answer is replaced only on request. A save is the draft
+    day's copy is asked separately, another person's answer is replaced only on request. **Remove this sentence** is by
+    code only (`services/quality/sentence_cut.py`): `POST .../sentences/plan` (content.write) reads the text in the
+    editor and writes nothing; it returns before / after, the next sentence that leans on the one that goes, exact
+    copies (ticked, unless they can be a condition of the trip), the same figure with the same noun / year, the same name
+    when the source lacks it (never ticked; a name the source has is only named, `known`), what may be left as half a
+    sentence or with half a pair of quotes or brackets (`half`) and why a sentence cannot be cut (fact line, riding, the only sentence, a day's only prose, under 3 highlights, the SEO text).
+    It finds words, not meaning, so the page asks the person to read the other fields too. A save is the draft
     save with `base_version_num` = the review's version (409 `draft_other_base` against another version's draft) and
-    its audit row keeps the before / after text of each changed day (and its heading when the title changed). `POST /admin/review-queue/{id}/publish`
+    `expected`, the hash of each field it was edited on (409 `stale_fields` with the other text when someone changed that
+    field since; another day or field is merged by the page, a day only when it is certain which one it is), and its audit row keeps the before / after text of each changed day (and its heading when the title changed). `POST /admin/review-queue/{id}/publish`
     (`content.publish | review.act`) publishes that draft through the **human-attest gate**
     (`api/routers/admin_pipeline/_publish.py human_attest_gate`): 409 `human_attest_off` / `stale_text` /
     `no_human_draft`, 422 `structural_errors` / `confirmation_required` with the findings; no AI judge, brand audit,
