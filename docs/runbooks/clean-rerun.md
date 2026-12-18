@@ -36,6 +36,15 @@ Each wave:
 8. **Jev** — new verdicts on Jev Decisions; calibrate shadow questions from this wave's data.
 9. TripPlanner re-extraction — after the CIS rerun, not per wave (TripPlanner is parked).
 
+### Close the wave (AA-1428)
+The system proves the wave itself; the verify pack below is for what only a person can see.
+1. Wait until the Jobs page shows no tour job (the place jobs end well after the last atomize).
+2. The check runs by itself about 10 minutes later. To run it now: `POST /admin/tour-sync/run`.
+3. `GET /admin/tour-sync`: a failing check names the tours and the repair. Repair, wait for the queue, run it again.
+4. `POST /admin/waves/{id}/close`. It answers 409 `tour_sync_not_clean` while a tour job is at work, or while the newest
+   run did not pass or is older than the last tour job; `jobs` in the answer names what is in the way. What is left on
+   purpose: an administrator closes with `{"reason": "..."}` (at least 20 characters), and the reason stays on the wave.
+
 ### Verify pack per wave
 - Masters: `published_tours` for the country = approved count; 0 masters on superseded sources.
 - Atoms: every master has atoms; 0 atoms on a day the source doesn't have (A3-1 gate).

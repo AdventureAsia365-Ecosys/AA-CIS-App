@@ -746,16 +746,17 @@ async def admin_dismiss_review(
     (auto-replaced by a newer regenerated version, AA-242). Same shape as admin_supersede_review:
     a pure review_status flip, no touch to generated_content, no process_export. Option A
     (AA-626): only hides THIS row — the _enqueue_review guard is scoped to 'pending', so a future
-    rerun that fails the same tour can still enqueue a fresh pending row (a real new signal)."""
+    rerun that fails the same tour can still enqueue a fresh pending row (a real new signal).
+    AA-1428: stores who closed it (``reviewed_by``), so a person's answer never reads as a row nobody answered."""
     verify_admin_secret(x_admin_secret)
     pool = request.app.state.pool
     async with pool.acquire() as conn:
         await refuse_closing_held(conn, request, review_id)   # AA-1393: a held row waits for an approver
         result = await conn.execute("""
             UPDATE silver_aa_internal.review_queue
-            SET review_status = 'dismissed'::review_status_enum, reviewed_at = NOW()
+            SET review_status = 'dismissed'::review_status_enum, reviewed_at = NOW(), reviewed_by = $2
             WHERE id = $1::uuid AND review_status = 'pending'
-        """, review_id)
+        """, review_id, f"admin:{staff_id_of(request) or 'unknown'}")
     if result == "UPDATE 0":
         raise HTTPException(status_code=409, detail="review row not pending or not found")
     await _record_review_reason(pool, review_id, "dismiss", body.reason_code if body else None, x_admin_user_id)

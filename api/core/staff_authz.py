@@ -587,8 +587,7 @@ POLICY: dict[tuple[str, str], Any] = {
     # admin_places — AA-847 content-validity fixes (precision / hide / merge destinations; audit + undo)
     ("POST", "/admin/places/validity/fix"): OPS_WRITE,
     # admin_places — AA-847 line geometry: shapes backfill (Geoapify Place Details credits) and manual GeoJSON
-    ("POST", "/admin/places/shapes/backfill"): OPS_WRITE,
-    ("PUT", "/admin/places/{destination_id}/shape"): OPS_WRITE,
+    ("POST", "/admin/places/shapes/backfill"): OPS_WRITE, ("PUT", "/admin/places/{destination_id}/shape"): OPS_WRITE,
     ("DELETE", "/admin/places/{destination_id}/shape"): OPS_WRITE,
     # admin_places — AA-847 Problem 2: automatic duplicate merge (undo a merge, allow-list / approve a dry run, run)
     ("POST", "/admin/places/merges/{merge_id}/undo"): OPS_WRITE,
@@ -616,6 +615,7 @@ POLICY: dict[tuple[str, str], Any] = {
     **{("POST", "/admin/overview/incidents" + p): OPS_WRITE for p in ("", "/{incident_id}")},  # AA-1142 incidents
     **{("GET", "/admin/overview/" + p): OPS_READ for p in (  # AA-1142: incidents, per-agency drill-down, SLO drill
         "incidents", "incidents/{incident_id}", "status/tenants", "status/slo/drill")},
+    ("GET", "/admin/tour-sync"): OPS_READ, ("POST", "/admin/tour-sync/run"): OPS_WRITE,   # AA-1428
     ("GET", "/admin/data-coverage"): OPS_READ, ("GET", "/admin/my-work/summary"): any_of(REVIEW_ACT, CONTENT_WRITE,
       QUALITY_WRITE, SETTINGS_APPROVE, COMPLIANCE_WRITE, TENANT_WRITE, OPS_WRITE, PHOTOS_WRITE, OPS_READ,
       CONTENT_PUBLISH),  # My work; AA-1406: + the list behind the two "sent for approval" tiles
