@@ -1,0 +1,128 @@
+"""AA-1435 — choosing a tour's cover photo and its undo (services/photos/tour_cover.py) and the route's wiring.
+
+A fake connection answers the module's statements; the real SQL runs in
+tests/integration/test_aa1435_cover_choice_pg.py.
+Invented ids only."""
+import asyncio
+
+import pytest
+
+from services.photos import tour_cover as TC
+
+TOUR = "11111111-1111-1111-1111-111111111111"
+OLD = "22222222-2222-2222-2222-222222222222"
+NEW = "33333333-3333-3333-3333-333333333333"
+
+
+class FakeConn:
+    def __init__(self, *, origin="sheet", current=None, candidate=True, tour=True):
+        self.origin, self.current, self.candidate, self.tour = origin, current, candidate, tour
+        self.calls: list[tuple[str, tuple]] = []
+
+    async def execute(self, sql, *args):
+        self.calls.append((sql, args))
+        return "UPDATE 1"
+
+    async def fetchrow(self, sql, *args):
+        if sql == TC.TOUR_SQL:
+            return {"tour_id": TOUR, "src_name": "Velmora loop", "country": "Vietnam",
+                    "entry_origin": self.origin} if self.tour else None
+        if sql == TC.COVER_SQL:
+            return {"photo_id": NEW, "path": f"/content/photos/{NEW}"}
+        raise AssertionError(sql)
+
+    async def fetchval(self, sql, *args):
+        if sql == TC.CHOSEN_SQL:
+            return self.current
+        if sql == TC.CANDIDATE_SQL:
+            return 1 if self.candidate else None
+        raise AssertionError(sql)
+
+    async def fetch(self, sql, *args):
+        assert sql == TC.PHOTOS_SQL
+        return [{"photo_id": NEW, "file_name": "b.jpg", "place_label": "Corran Ridge", "chosen": True, "served": True,
+                 "has_small": True},
+                {"photo_id": OLD, "file_name": "a.jpg", "place_label": None, "chosen": False, "served": False,
+                 "has_small": False}]
+
+
+@pytest.fixture
+def audit(monkeypatch):
+    rows = []
+
+    async def write(conn, **kw):
+        rows.append(kw)
+
+    import services.acp_shared.audit_log as A
+    monkeypatch.setattr(A, "write_audit_log", write)
+    return rows
+
+
+def _run(coro):
+    return asyncio.run(coro)
+
+
+def _writes(conn):
+    return [(sql, args) for sql, args in conn.calls if sql in (TC.CLEAR_SQL, TC.SET_SQL)]
+
+
+def test_choose_replaces_the_previous_choice_and_audits_last(audit):
+    conn = FakeConn(current=OLD)
+    done = _run(TC.choose(conn, TOUR, NEW, actor="admin:zz"))
+    assert done == {"tour_id": TOUR, "chosen_photo_id": NEW, "previous_photo_id": OLD, "changed": True}
+    assert _writes(conn) == [(TC.CLEAR_SQL, (OLD,)), (TC.SET_SQL, (NEW,))]       # clear first: one cover per tour
+    assert audit == [{"tenant_id": None, "actor": "admin:zz", "action": "photo_tour_cover.chosen",
+                      "resource_type": "tour", "resource_id": TOUR,
+                      "details": {"before": OLD, "after": NEW, "undo": False}}]
+
+
+def test_undo_restores_the_previous_photo_or_the_automatic_cover(audit):
+    conn = FakeConn(current=NEW)
+    done = _run(TC.choose(conn, TOUR, OLD, actor="admin:zz", expect=True, expected_photo_id=NEW))
+    assert done["chosen_photo_id"] == OLD and _writes(conn) == [(TC.CLEAR_SQL, (NEW,)), (TC.SET_SQL, (OLD,))]
+    conn = FakeConn(current=NEW)
+    done = _run(TC.choose(conn, TOUR, None, actor="admin:zz", expect=True, expected_photo_id=NEW))
+    assert done["chosen_photo_id"] is None and _writes(conn) == [(TC.CLEAR_SQL, (NEW,))]
+    assert [a["details"]["undo"] for a in audit] == [True, True]
+
+
+def test_an_undo_over_a_newer_choice_is_refused(audit):
+    with pytest.raises(TC.CoverError) as err:
+        _run(TC.choose(FakeConn(current=NEW), TOUR, OLD, actor="a", expect=True, expected_photo_id=OLD))
+    assert (err.value.status, err.value.code) == (409, "cover_changed") and audit == []
+
+
+def test_the_same_choice_writes_nothing(audit):
+    conn = FakeConn(current=NEW)
+    assert _run(TC.choose(conn, TOUR, NEW, actor="a"))["changed"] is False
+    assert _writes(conn) == [] and audit == []
+
+
+@pytest.mark.parametrize("conn,code,status", [
+    (FakeConn(origin="manual"), "hand_made", 409),
+    (FakeConn(tour=False), "not_found", 404),
+    (FakeConn(candidate=False), "not_a_tour_photo", 422),
+])
+def test_refusals(conn, code, status, audit):
+    with pytest.raises(TC.CoverError) as err:
+        _run(TC.choose(conn, TOUR, NEW, actor="a"))
+    assert (err.value.code, err.value.status) == (code, status)
+    assert _writes(conn) == [] and audit == []
+
+
+def test_describe_lists_the_chosen_photo_and_the_cover_shown():
+    got = _run(TC.describe(FakeConn(), TOUR, base="https://img.example"))
+    assert got["chosen_photo_id"] == NEW and got["hand_made"] is False
+    assert got["cover"] == {"photo_id": NEW, "url": f"https://img.example/content/photos/{NEW}?size=small"}
+    assert [p["url_small"] for p in got["photos"]] == [f"https://img.example/content/photos/{NEW}?size=small", None]
+    assert [p["served"] for p in got["photos"]] == [True, False]
+
+
+def test_the_write_route_needs_photos_write():
+    from api.core.staff_authz import PHOTOS_WRITE, POLICY
+    assert POLICY[("POST", "/admin/photos/tours/{tour_id}/cover")] == PHOTOS_WRITE
+
+
+def test_the_module_is_listed_for_the_tour_sync_check():
+    from services.tour_sync.readers import CHECKED, EXEMPT
+    assert "services/photos/tour_cover.py" in EXEMPT and "services/photos/tour_cover.py" not in CHECKED

@@ -59,14 +59,7 @@ async def tour_sync(request: Request) -> dict:
 
 @router.post("/run", response_model=TourSyncQueued, summary="Queue a tour sync check now")
 async def run_now(request: Request, x_admin_user_id: Optional[str] = Header(None)) -> dict:
-    from shared.jobs.registry import enqueue
-
     actor = f"admin:{x_admin_user_id}" if x_admin_user_id else "admin"
     async with request.app.state.pool.acquire() as conn, conn.transaction():
-        await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", schedule.KIND)
-        job = await schedule.active_job(conn)
-        if job:
-            return {"job_id": job, "created": False}
-        job_id, created = await enqueue(conn, schedule.KIND, {"trigger": schedule.MANUAL, "requested_by": actor[:128]},
-                                        created_by=actor[:128])
+        job_id, created = await schedule.queue_now(conn, schedule.MANUAL, actor)
     return {"job_id": job_id, "created": created}

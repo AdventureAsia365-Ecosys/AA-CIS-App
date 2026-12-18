@@ -38,6 +38,20 @@ async def active_job(conn) -> Optional[str]:
     return await conn.fetchval(ACTIVE_SQL, KIND)
 
 
+async def queue_now(conn, trigger: str, requested_by: str) -> tuple[str, bool]:
+    """Queue one check now unless one is queued or running: (job id, created). Run it in a transaction (the advisory
+    lock makes two callers queue one job). Used by "Run now" (MANUAL) and by a person's change that the check must
+    prove, such as a chosen tour cover (AFTER_CHANGE, AA-1435)."""
+    from shared.jobs.registry import enqueue
+
+    await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", KIND)
+    job = await active_job(conn)
+    if job:
+        return job, False
+    return await enqueue(conn, KIND, {"trigger": trigger, "requested_by": requested_by[:128]},
+                         created_by=requested_by[:128])
+
+
 async def tick_part(pool, kinds: dict, now: datetime, out: dict) -> None:
     """The ops sampler's part: queue the run that is due. Field ``tour_sync_check`` when one was created."""
     from shared.jobs.registry import enqueue
