@@ -14,6 +14,18 @@ export interface SessionHint {
    *  "approval_required" (a role that sends content for approval), "two_person_required" (no content.publish while
    *  two-person publishing is on), "publishes"; null without a publish capability; missing from an older API. */
   content_publish?: "publishes" | "approval_required" | "two_person_required" | null;
+  /** AA-1431: the admin tabs this session's role sees (lib/roleTabs.ts); null = no narrowing; missing from an older
+   *  API (the cis_tabs cookie decides then). */
+  tabs?: string[] | null;
+}
+
+/** AA-1431: the tabs to narrow the menu with: the API's answer when it has one (an owner's view-as session gets the
+ *  view role's), else the cis_tabs cookie of this sign-in (`cookieTabs`; null = no narrowing). */
+export function sessionTabs(
+  hint: SessionHint | undefined | null, cookieTabs: readonly string[] | null,
+): readonly string[] | null {
+  if (hint && "tabs" in hint && hint.tabs !== undefined) return Array.isArray(hint.tabs) ? hint.tabs : null;
+  return cookieTabs;
 }
 
 /** The API's answer when it has one; otherwise (pending, failed) the role cookie's own rule. */

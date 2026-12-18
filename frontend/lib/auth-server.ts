@@ -136,6 +136,8 @@ export interface VerifiedStaff {
   capabilities: string[];
   /** AA-1155: the custom role's name (a cis-custom holder), else null. */
   customLabel: string | null;
+  /** AA-1431: the tabs per narrowed role (lib/roleTabs.ts; verify-admin `role_tabs`), null from an older API. */
+  roleTabs?: Record<string, string[]> | null;
 }
 export const adminVerifyCache = new VerifyCache<VerifiedStaff>(ADMIN_VERIFY_CACHE_TTL_MS);
 
@@ -309,7 +311,18 @@ export function verifiedStaffOf(data: Record<string, unknown>): VerifiedStaff {
     name: String(data.display_name || data.email || data.username || ""),
     capabilities: caps.filter((c): c is string => typeof c === "string"),
     customLabel: typeof data.custom_role_label === "string" ? data.custom_role_label : null,
+    roleTabs: roleTabsOf(data.role_tabs),
   };
+}
+
+/** AA-1431: the verify-admin `role_tabs` object (role -> tab ids), or null when missing or malformed. */
+function roleTabsOf(raw: unknown): Record<string, string[]> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: Record<string, string[]> = {};
+  for (const [role, tabs] of Object.entries(raw as Record<string, unknown>)) {
+    if (Array.isArray(tabs)) out[role] = tabs.filter((t): t is string => typeof t === "string");
+  }
+  return out;
 }
 
 /** The `detail` string of a refused verify-admin answer, or undefined (never throws). */

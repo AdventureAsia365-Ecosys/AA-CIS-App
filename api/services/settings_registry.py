@@ -385,7 +385,9 @@ def shape_problem(key: str, value: Any) -> Optional[str]:
     role (technical, agency, supplier) and copy_roles a list of those roles.
     ``cis.content.review.policy_reword_hint`` (AA-1404, CIS 537): one line per two-letter language, English required.
     ``cis.content.s1.custom_role_auto_publish`` (AA-1410, CIS 538): 'on' is refused while it is locked.
-    ``cis.photos.match_weights`` (AA-1414, CIS 549): the four parts, each 0 to 1, sum 1."""
+    ``cis.photos.match_weights`` (AA-1414, CIS 549): the four parts, each 0 to 1, sum 1.
+    ``cis.platform.role_tabs`` (AA-1431): built-in non-admin roles to lists of known tab ids."""
+    from api.core import role_tabs
     from api.services import aws_budget_settings, cost_statement_settings
     from shared import mail_roles
     from services.acp_content_writing import ai_disclosure_setting
@@ -401,6 +403,7 @@ def shape_problem(key: str, value: Any) -> Optional[str]:
               review_settings.POLICY_REWORD_HINT: policy_reword.hint_problem,
               s1_custom_role_settings.AUTO_PUBLISH: s1_custom_role_auto.shadow_problem,
               photo_policy.MATCH_WEIGHTS_KEY: photo_policy.weights_problem,
+              role_tabs.KEY: role_tabs.value_problem,
               **{k: (lambda v, k=k: aws_budget_settings.value_problem(k, v)) for k in aws_budget_settings.ALL}}
     check = checks.get(key)
     return check(value) if check else None

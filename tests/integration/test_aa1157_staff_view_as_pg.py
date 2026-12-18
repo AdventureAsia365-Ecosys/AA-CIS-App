@@ -127,8 +127,11 @@ async def test_view_as_a_role_end_to_end(world):
 
     view = {**_owner(), "x-staff-view-as": tok}
     hint = await client.get("/admin/session", headers=view)
-    assert hint.json() == {"role": "content", "read_only": True, "reason": "view_as",
-                           "content_publish": "approval_required"}   # AA-1429: the content role, whatever the switch
+    body = hint.json()
+    tabs = body.pop("tabs", None)
+    assert body == {"role": "content", "read_only": True, "reason": "view_as",
+                    "content_publish": "approval_required"}   # AA-1429: the content role, whatever the switch
+    assert isinstance(tabs, list) and "review" in tabs and "platform" not in tabs   # AA-1431: the role's own tabs
     write = await client.post("/admin/platform/roles/cis", headers=view, json={})
     assert write.status_code == 403 and write.json()["detail"] == "view_as_read_only"
     refused = await pool.fetch(

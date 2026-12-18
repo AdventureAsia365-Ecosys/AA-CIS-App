@@ -7,6 +7,7 @@
 // code's) and custom roles, the three CRM staff groups as fixed rows, TripPlanner as "no staff roles". No person, no
 // agent or test identity, no issue id (lib/rolesMatrix.ts visibleRows). Kit components only; pure helpers in
 // lib/rolesMatrix.ts.
+// AA-1431: the tabs each standard role sees (RoleTabsSection.tsx), the one part of this page an administrator edits.
 
 import { useQuery } from "@tanstack/react-query";
 import { Check, ShieldCheck } from "lucide-react";
@@ -20,6 +21,7 @@ import {
   type RolesCatalogue,
 } from "@/lib/rolesMatrix";
 import { ROLES } from "./messages";
+import { RoleTabsSection } from "./RoleTabsSection";
 import { RoleViewStart } from "./RoleViewStart";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5 } as const;
@@ -142,6 +144,7 @@ function Loaded({ data }: { data: RolesCatalogue }) {
         <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("filter")} aria-label={t("filter")}
           data-testid="roles-filter" />
       </div>
+      {!query && <RoleTabsSection />}
       <AppSection app="cis" rows={rowsForApp(shown, "cis")} t={t} title={t("appCis")} note={t("appCisNote")}
         customAvailable={data.cis.custom_available} canViewAs={data.can_view_as === true} />
       {!query && <CisMatrix rows={all} t={t} />}

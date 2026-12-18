@@ -45,6 +45,7 @@ import { NavGroup as KitNavGroup } from "./core/NavGroup";
 import { navGroupId } from "./core/sidebarStore";
 import { useHydrated } from "./core/useHydrated";
 import { useAdminIdentity } from "./useAdminIdentity";
+import { useRoleTabs } from "./useRoleTabs";
 import { landingPage } from "@/lib/rbac";
 import { useReviewPendingCount } from "./useReviewPendingCount";
 import { useNavLabel } from "./adminNav";
@@ -82,7 +83,8 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
   const rail = collapsed && !drawerOpen;
 
   // The role's groups, and the group holding the current page (always open on arrival).
-  const groups = visibleGroups(role);
+  const tabs = useRoleTabs();   // AA-1431: only the role's tabs, never folded elsewhere
+  const groups = visibleGroups(role, tabs);
   const current = activeGroup(pathname);
   const navGroups = useNavGroups("cis-admin", current ? navGroupId(current.label) : null, pathname);
 

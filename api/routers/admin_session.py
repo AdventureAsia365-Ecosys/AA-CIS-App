@@ -1,7 +1,8 @@
 """AA-1127 C3 — the staff session's own access hint for the admin shell.
 
-  GET /admin/session   {role, read_only, reason, content_publish}: may this session change data at all, and does its
-                       tour content publish go through? (UI hint, $0, no DB read since AA-1429)
+  GET /admin/session   {role, read_only, reason, content_publish, tabs}: may this session change data at all, does its
+                       tour content publish go through, and which admin tabs does its role see? (UI hint, $0, no DB
+                       read since AA-1429; the tabs come from the settings reader's 30 s snapshot)
 
 Before this route only the AI gateway page knew that a session is read-only (its own GET /admin/ai-gateway/access),
 so every other page showed run and paid buttons to the Dev E2E admin, whose role cookie says "admin" but whose every
@@ -24,6 +25,10 @@ contract, never returned for a staff session). null for any other session (its p
 ``same_person`` is per item and never decided here: the item payloads carry ``publish_refusal``. A display hint only:
 the routes decide.
 
+AA-1431: ``tabs`` is the tab list of this session's role (api/core/role_tabs.py, setting ``cis.platform.role_tabs``;
+an owner's view-as session gets the view role's list), null when the role is not narrowed (admin, a custom role). The
+admin shell hides every menu entry, bottom-bar item and palette result outside it; the BFF page gate refuses the page.
+
 Every staff role may call it (capability notifications.read, the shell-level read every role holds). The router is
 included without an include prefix (staff_policy reads the route template from scope["route"].path).
 """
@@ -34,7 +39,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from api.core import staff_roles
+from api.core import role_tabs, staff_roles
 from api.core.staff_authz import (CONTENT_PUBLISH, CONTENT_WRITE, READ_ONLY_ROLES, REVIEW_ACT, StaffPrincipal,
                                   staff_policy)
 from api.routers.admin import verify_admin_secret
@@ -52,6 +57,7 @@ class SessionHint(BaseModel):
     read_only: bool
     reason: Optional[Literal["role", "e2e", "view_as"]] = None
     content_publish: Optional[ContentPublish] = None
+    tabs: Optional[list[str]] = None
 
 
 def content_publish_mode(principal: StaffPrincipal) -> Optional[ContentPublish]:
@@ -82,4 +88,5 @@ def session_hint(principal: StaffPrincipal) -> SessionHint:
 @router.get("", response_model=SessionHint,
             summary="This staff session: may it change data at all? (admin shell hint, $0)")
 async def get_session(request: Request, principal: StaffPrincipal = Depends(staff_policy)) -> SessionHint:
-    return session_hint(principal).model_copy(update={"content_publish": content_publish_mode(principal)})
+    tabs = role_tabs.tabs_for(principal.role, await role_tabs.matrix()) if principal.kind != "machine" else None
+    return session_hint(principal).model_copy(update={"content_publish": content_publish_mode(principal), "tabs": tabs})

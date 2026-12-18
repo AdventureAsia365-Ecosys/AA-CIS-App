@@ -25,6 +25,7 @@ import type { NextRequest, NextResponse } from "next/server";
 import {
   ROLE_COOKIE,
   CAPS_COOKIE,
+  TABS_COOKIE,
   ROLE_NAME_COOKIE,
   STAFF_REFRESH_COOKIE,
   STAFF_REFRESH_COOKIE_PATH,
@@ -33,6 +34,7 @@ import {
   decodeJwtPayload,
   type StaffTokenClaims,
 } from "./staffSession";
+import { tabsCookieValue } from "./roleTabs";
 import { KEY_LABELS, deriveKey, seal, signedInRecently, signedInSince, unseal } from "./securitySeal";
 
 // ── Configuration (Dev pool; code constants with an optional env override, like the backend) ──
@@ -506,6 +508,8 @@ export interface StaffDisplay {
   /** AA-1155: the verified capability list and the custom role's name (display hints; absent = left unchanged). */
   capabilities?: readonly string[];
   roleName?: string | null;
+  /** AA-1431: the role's tabs (cis_tabs display cookie, lib/roleTabs.ts); null = no narrowing; absent = left unchanged. */
+  tabs?: readonly string[] | null;
 }
 
 /**
@@ -550,10 +554,12 @@ export function setDisplayCookies(response: NextResponse, display: StaffDisplay,
   response.cookies.set(USER_COOKIE, display.name, opts);
   if (display.capabilities) response.cookies.set(CAPS_COOKIE, display.capabilities.join(","), opts);   // AA-1155
   if (display.roleName !== undefined) response.cookies.set(ROLE_NAME_COOKIE, display.roleName ?? "", opts);
+  if (display.tabs !== undefined) response.cookies.set(TABS_COOKIE, tabsCookieValue(display.tabs), opts);   // AA-1431
 }
 
 export function clearStaffSessionCookies(response: NextResponse): void {
-  for (const name of [STAFF_TOKEN_COOKIE, ROLE_COOKIE, USER_COOKIE, CAPS_COOKIE, ROLE_NAME_COOKIE, "cis_api_token"]) {
+  for (const name of [STAFF_TOKEN_COOKIE, ROLE_COOKIE, USER_COOKIE, CAPS_COOKIE, ROLE_NAME_COOKIE, TABS_COOKIE,
+    "cis_api_token"]) {
     response.cookies.set(name, "", { path: "/", maxAge: 0 });
   }
   response.cookies.set(STAFF_REFRESH_COOKIE, "", { path: STAFF_REFRESH_COOKIE_PATH, maxAge: 0 });

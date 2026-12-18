@@ -228,6 +228,11 @@ class VerifyAdminResponse(BaseModel):
     # (frontend/lib/rbac.ts can(), PAGE_RULES). custom_role_label: the custom role's name, else null.
     capabilities: list[str] = []
     custom_role_label: Optional[str] = None
+    # AA-1431: the tabs of the CIS admin each standard role sees (setting cis.platform.role_tabs: role code -> tab ids;
+    # admin and custom roles are never listed = no narrowing) and this session's own (null = no narrowing). The BFF
+    # page gate picks the effective role's list (an owner's view-as session included); the shell's cis_tabs cookie.
+    role_tabs: Optional[dict[str, list[str]]] = None
+    tabs: Optional[list[str]] = None
 
 
 # A real bcrypt hash (cost 12, like the legacy staff password hashes) of a random value that was thrown

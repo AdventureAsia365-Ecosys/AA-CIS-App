@@ -134,6 +134,7 @@ const UNLISTED = new Set([
   "/admin/content-workspace/skus", // AA-1427: Tour SKUs, from the content workspace list and the tour editor
   "/admin/review/[id]",                      // AA-1376: one review, opened from a Review Queue row
   "/admin/notifications",                    // AA-1254: the bell's "View all" (topbar, every page)
+  "/admin/not-allowed",                      // AA-1431: where the page gate sends a tab the role does not see
   "/admin/today/to-publish",                 // AA-1406: Today's "Sent for your approval" / "Sent for approval" tiles
 ]);
 
@@ -401,7 +402,7 @@ test("13. Trade (AA-1037, ADR 0019 d9): Booking admin pages through the app regi
   // adminNav.tsx: external entries are built through the registry, never active, followed in the same tab.
   const nav = read("app/_kit/adminNav.tsx");
   assert.match(nav, /it\.external \? appPageUrl\(it\.external, it\.href\)/);
-  assert.match(nav, /canSeeNavItem\(role, n\)/);
+  assert.match(nav, /canSeeNavItem\(role, n(, tabs)?\)/);
   assert.match(nav, /if \(entry\.external\) continue;/);
   assert.match(nav, /window\.location\.assign\(entry\.href\)/);
   assert.doesNotMatch(nav, /target="_blank"|window\.open\(/, "same tab");

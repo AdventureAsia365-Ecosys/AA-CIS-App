@@ -9,11 +9,12 @@ import { defineMessages } from "../../../_kit/core/i18n";
 export const BOOKING_ROLE = defineMessages(
   {
     // AA-1150: contracting is shown as "Product & operations"; content_creator is retired (only shown on an old grant).
-    admin: "Booking admin", sales: "Sales", contracting: "Product & operations", content_creator: "Content creator (retired)",
+    // AA-1431: sales is shown as "B2B desk" (the Booking admin names it so).
+    admin: "Booking admin", sales: "B2B desk", contracting: "Product & operations", content_creator: "Content creator (retired)",
     finance: "Finance",
   },
   {
-    admin: "Quản trị Booking", sales: "Kinh doanh", contracting: "Sản phẩm & điều hành",
+    admin: "Quản trị Booking", sales: "Bàn B2B", contracting: "Sản phẩm & điều hành",
     content_creator: "Người tạo nội dung (đã bỏ)", finance: "Tài chính",
   },
 );

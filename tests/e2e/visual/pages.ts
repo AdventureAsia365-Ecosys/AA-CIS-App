@@ -75,6 +75,7 @@ export const PAGES: VisualPage[] = [
   { slug: "today", route: "/admin/today", path: "/admin/today", auth: "staff" },   // AA-1254 (was My work)
   { slug: "today-to-publish", route: "/admin/today/to-publish", path: "/admin/today/to-publish", auth: "staff" },   // AA-1406
   { slug: "notifications", route: "/admin/notifications", path: "/admin/notifications", auth: "staff" },   // AA-1254
+  { slug: "not-allowed", route: "/admin/not-allowed", path: "/admin/not-allowed", auth: "staff" },   // AA-1431: a tab the role does not have
   { slug: "photos", route: "/admin/photos", path: "/admin/photos", auth: "staff" },
   { slug: "places", route: "/admin/places", path: "/admin/places", auth: "staff" },
   { slug: "places-cards", route: "/admin/places/cards", path: "/admin/places/cards", auth: "staff" },

@@ -887,6 +887,10 @@
     "capability": "staff.read",
     "module": "api.routers.admin_platform_roles"
   },
+  "GET /admin/platform/role-tabs": {
+    "capability": "staff.read",
+    "module": "api.routers.admin_role_tabs"
+  },
   "GET /admin/platform/roles": {
     "capability": "staff.read",
     "module": "api.routers.admin_platform"
@@ -2550,6 +2554,10 @@
   "PUT /admin/platform/crm/agencies/{tenant_id}/insights-opt-out": {
     "capability": "tenant.write",
     "module": "api.routers.admin_crm_console"
+  },
+  "PUT /admin/platform/role-tabs": {
+    "capability": "settings.approve",
+    "module": "api.routers.admin_role_tabs"
   },
   "PUT /admin/platform/staff/{staff_id}/business-owner": {
     "capability": "staff.write",
