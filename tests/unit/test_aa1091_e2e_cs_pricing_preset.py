@@ -137,10 +137,11 @@ def test_the_known_e2e_list_is_exactly_the_reviewed_one():
                                        E2E_BK_MAKER, E2E_BK_CHECKER, PRICING_CHECKER,
                                        e2e_staff.E2E_CIS_CONTENT_LEAD_TEST_STAFF_EMAIL,   # AA-1155 A10f
                                        e2e_staff.E2E_CUSTOM_MAKER_TEST_STAFF_EMAIL,       # AA-1155 A10g
-                                       e2e_staff.E2E_OWNER_TEST_STAFF_EMAIL}              # AA-1176 A10h
+                                       e2e_staff.E2E_OWNER_TEST_STAFF_EMAIL,              # AA-1176 A10h
+                                       e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL}   # AA-1429 A10i
     assert {e.clause for e in sr.KNOWN_E2E_STAFF.values()} == {
         "ADR 0006a A10", "ADR 0006a A10a", "ADR 0006a A10b", "ADR 0006a A10c", "ADR 0006a A10d", "ADR 0006a A10e",
-        "ADR 0006a A10e-2", "ADR 0006a A10f", "ADR 0006a A10g", "ADR 0006a A10h"}
+        "ADR 0006a A10e-2", "ADR 0006a A10f", "ADR 0006a A10g", "ADR 0006a A10h", "ADR 0006a A10i"}
     # The pricing checker: booking-contracting only, never in the CIS directory. The A10d account's one other group
     # set is the Pricing team preset's; no other identity has a second group set.
     assert sr.KNOWN_E2E_STAFF[PRICING_CHECKER].groups == {"booking-contracting"}

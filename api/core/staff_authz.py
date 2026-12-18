@@ -851,8 +851,8 @@ class StaffPrincipal:
     is_owner: bool = False
     # AA-816 A10b / AA-1035 A10d: the verified identity is a Dev-only E2E CIS identity (reads only).
     e2e_read_only: bool = False
-    # AA-1035 A10d: the A10b identity only (api/core/e2e_staff.E2E_ALLOWED_WRITES, docs.owner_read "e2e_dev").
-    e2e_allowlisted_writes: bool = False
+    e2e_allowlisted_writes: bool = False   # AA-1035 A10d: A10b only (e2e_staff.E2E_ALLOWED_WRITES, owner_read e2e_dev)
+    e2e_content_team_writes: bool = False   # AA-1429 A10i: e2e_staff.E2E_CONTENT_TEAM_WRITES
     view_as_session: Optional[str] = None   # AA-1157: the open view-as-a-role session (id): every write refused
 
     @property
@@ -887,6 +887,7 @@ def principal_from_role(role_header: Optional[str], identity: Any = None) -> Sta
         e2e_read_only=bool(identity is not None and getattr(identity, "e2e_read_only", False)),
         e2e_allowlisted_writes=bool(identity is not None and getattr(identity, "e2e_read_only", False)
                                     and getattr(identity, "e2e_allowlisted_writes", False)),
+        e2e_content_team_writes=e2e_staff.has_content_team_writes(identity),
         view_as_session=session,
     )
 
@@ -988,8 +989,7 @@ def _write_refusal(principal: StaffPrincipal, method: str, route: str) -> Option
         return READ_ONLY_DENIED.format(role=principal.role)
     if principal.view_as_session:
         return VIEW_AS_READ_ONLY
-    if principal.e2e_read_only and not (principal.e2e_allowlisted_writes
-                                        and e2e_staff.is_allowed_e2e_write_route(method, route)):
+    if principal.e2e_read_only and not e2e_staff.allows_e2e_write_route(principal, method, route):   # A10b / A10i
         return e2e_staff.E2E_READ_ONLY
     return None
 

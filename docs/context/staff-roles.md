@@ -284,6 +284,19 @@ Disable removes it at once (row inactive, Cognito disable, global sign-out): Boo
 groups, so a database-only change leaves it working there. The Infra run-script's REMOVE mode is cleanup after Disable
 (it refuses an active row); full removal with the A10 family (root ADR 0006a A10h).
 
+**Dev-only E2E Content Team (A10i, AA-1429 S315, root ADR 0006a A10i; the CIS migration of AA-1429).** The live proof
+that a person with the built-in `content` role ("Content Team": `review.act`, no `content.publish`) sends a tour for
+approval and an administrator publishes it. `e2e-cis-content@e2e-mail.lumiguides.it.com`, groups exactly `cis-content`,
+directory row `content` without a custom role, not an owner or the business owner, no password, no Booking or CRM role.
+Read-only like A10d (`e2e_read_only`, 403 `e2e_not_allowed_here` outside `ENVIRONMENT` exactly `dev`) with its OWN
+two-route write allow-list (`e2e_staff.E2E_CONTENT_TEAM_WRITES`, flag `e2e_content_team_writes`, set only when the row
+and the token both name the address with role `content`): `PUT /admin/tours/{tour_id}/draft` and
+`POST /admin/tours/{tour_id}/draft/send`. Both routes refuse it (403 `e2e_read_only`, before any write) unless the tour
+is synthetic (`e2e_staff.is_synthetic_tour`: `raw_tours.entry_origin = 'manual'` and `manual_facts.name` starts with
+`SYNTHETIC`). Publish, discard, withdraw, the checks and S1 runs stay refused by the cap; no A10b exception applies.
+Its publish attempt therefore answers 403 `e2e_read_only`; `GET /admin/tours/{id}/draft` shows `publish_refusal`
+`approval_required` for it. Codes in `inbound-admin/`. The reconcile lists it (A10i). Removal with the A10 family.
+
 **Sign-in (ADR 0006 Phase 1, live on Dev).** Staff sign in with an email one-time code on Cognito WORKFORCE
 (pool `us-west-1_bCcFvbSOS`) through managed login on our own domain `https://staff-auth.lumiguides.it.com`
 (AA-branded; the prefix `amazoncognito.com` domain tripped a Safe Browsing false positive). `/login` shows

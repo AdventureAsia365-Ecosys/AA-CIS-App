@@ -14,7 +14,10 @@
   POST   /tours/{tour_id}/draft/send     AA-1406: send the open draft for approval: mark it (metadata
                                          sent_for_approval, its text hash and last save) and audit it; never
                                          publishes. The next save clears the mark. AA-1407 PR 3: only a draft
-                                         whose checks passed (409 ``checks_not_passed``) (content.write)
+                                         whose checks passed (409 ``checks_not_passed``) (content.write).
+                                         AA-1429 A10i: PUT draft and this route are the only writes of the
+                                         Dev-only Content Team E2E session, on a SYNTHETIC tour only (403
+                                         ``e2e_read_only`` before any write: api/core/e2e_staff.py)
   POST   /tours/{tour_id}/draft/withdraw AA-1407 PR 3: take the send back (the mark removed, one audit row
                                          ``tour_version.send_withdrawn``; 409 ``not_sent``) (content.write)
   POST   /tours/{tour_id}/draft/publish  publish it: the re-check gate (a passing re-validation, or AA-1377 the
@@ -36,6 +39,8 @@ import asyncpg
 from fastapi import Body, Header, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
+from api.core import e2e_staff
+from api.core.staff_authz import request_staff_identity
 from api.routers.admin import verify_admin_secret
 from api.routers.admin_pipeline._publish import (enforce_publish_gate, facts_editors, human_attest_gate,
                                                  publish_refusal_of, refusal_fields, request_actor)
@@ -204,6 +209,16 @@ async def _tour_exists(conn, tour_id: str) -> None:
         raise HTTPException(status_code=404, detail=f"Tour {tour_id} not found")
 
 
+async def _refuse_e2e_tour(request: Request, conn, tour_id: str) -> None:
+    """AA-1429 (root ADR 0006a A10i): the Content Team E2E session saves and sends a SYNTHETIC tour's draft only; any
+    other Dev-only E2E session never (defence in depth behind the bearer middleware and the route policy). 403
+    ``e2e_read_only`` before any write or audit row; a no-op without a DB read for every other caller."""
+    reason = await e2e_staff.synthetic_tour_refusal(request_staff_identity(request), conn, tour_id)
+    if reason is not None:
+        logger.warning("tour_draft_e2e_refused", tour_id=tour_id, reason=reason)
+        raise HTTPException(status_code=403, detail=e2e_staff.E2E_READ_ONLY)
+
+
 @router.get("/tours/{tour_id}/draft")
 async def get_tour_draft(tour_id: str, request: Request, x_admin_secret: str = Header(None)):
     verify_admin_secret(x_admin_secret)
@@ -337,6 +352,7 @@ async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(
     pool = request.app.state.pool
     async with pool.acquire() as conn:
         await _tour_exists(conn, tour_id)
+        await _refuse_e2e_tour(request, conn, tour_id)
         async with conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 1146))", tour_id)
             draft, _live = await _read(conn, tour_id)
@@ -409,6 +425,7 @@ async def send_tour_draft(tour_id: str, request: Request, x_admin_secret: str = 
     actor = request_actor(request)
     async with request.app.state.pool.acquire() as conn:
         await _tour_exists(conn, tour_id)
+        await _refuse_e2e_tour(request, conn, tour_id)
         async with conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 1146))", tour_id)
             draft, live = await _read(conn, tour_id)

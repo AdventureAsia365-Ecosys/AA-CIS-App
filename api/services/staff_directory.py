@@ -109,9 +109,8 @@ MAX_DISPLAY_NAME_LEN = 120
 MAX_USERNAME_LEN = 100  # technical-constant: shared.admin_users.username varchar(100)
 _USERNAME_SUFFIX_TRIES = 50
 
-# shared.admin_role minus 'viewer' (AA-878, migration 249: the read-only E2E role is never assigned from here) and minus
-# 'reviewer' (AA-1035 R2: CIS 363 merged it into content, CIS 375 removed the alias and forbids the value; root ADR 0019
-# d3). Group cis-<role>.
+# shared.admin_role minus 'viewer' (AA-878, migration 249: never assigned from here) and minus 'reviewer' (AA-1035 R2:
+# CIS 363 merged it into content, CIS 375 removed the alias and forbids it; root ADR 0019 d3). Group cis-<role>.
 CIS_ROLES: tuple[str, ...] = (
     "admin", "content_lead", "content", "tenant_qa", "customer_success", "support", "finance", "ai_ops",
 )
@@ -159,6 +158,7 @@ _E2E_TEST_STAFF_ROLES = MappingProxyType({
     e2e_staff.E2E_CIS_CONTENT_LEAD_TEST_STAFF_EMAIL: e2e_staff.E2E_CIS_CONTENT_LEAD_TEST_STAFF_ROLE,
     e2e_staff.E2E_CUSTOM_MAKER_TEST_STAFF_EMAIL: scr.E2E_ANY_CUSTOM_ROLE,
     e2e_staff.E2E_OWNER_TEST_STAFF_EMAIL: e2e_staff.E2E_OWNER_TEST_STAFF_ROLE,   # AA-1176 A10h (+ Booking admin)
+    e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL: e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_ROLE,   # AA-1429 A10i
 })
 _DEV_ONLY_E2E_EMAILS = frozenset(e2e_staff.DEV_ONLY_E2E_ADDRESSES)   # the E2E addresses that may exist only on Dev
 # The name each E2E address goes by in the directory's refusals.
@@ -169,6 +169,7 @@ _E2E_ACCOUNT_NAMES = MappingProxyType({
     e2e_staff.E2E_CIS_CONTENT_LEAD_TEST_STAFF_EMAIL: "E2E content lead account",
     e2e_staff.E2E_CUSTOM_MAKER_TEST_STAFF_EMAIL: "E2E custom-role maker account",
     e2e_staff.E2E_OWNER_TEST_STAFF_EMAIL: "E2E owner account",
+    e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL: "E2E content team account",
 })
 
 # The break-glass account (ADR 0006 decision 11; S242 plan D1). Never written from the UI.
@@ -744,10 +745,9 @@ async def create_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, e
 
     def _create_user() -> None:
         if not cognito.create_user(email):
-            # The user already existed in the pool, in an unknown state: make it match the row like an
-            # active-row sync (enable, then drop every staff group the row does not grant; the wanted groups
-            # are added by the steps already listed, so add-before-remove holds). CRM groups only once the
-            # directory can hold them (migration 330).
+            # The user already existed in the pool, in an unknown state: make it match the row like an active-row sync
+            # (enable, then drop every staff group the row does not grant; the wanted groups are added by the steps
+            # already listed, so add-before-remove holds). CRM groups only once the directory can hold them (mig 330).
             steps.extend(_existing_user_steps(cognito, email, wanted, include_crm=crm_ok))
 
     steps.append(("create_user", _create_user))

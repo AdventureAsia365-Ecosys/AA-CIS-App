@@ -216,6 +216,13 @@ KNOWN_E2E_STAFF: "MappingProxyType[str, KnownE2E]" = MappingProxyType({
         reason=("Dev-only E2E owner (agent live checks): an administrator with the owner marker, never the business "
                 "owner; not read-only in CIS or Booking; no CRM administrator group."),
         groups=frozenset({"cis-admin", "booking-admin"}), directory_role=e2e_staff.E2E_OWNER_TEST_STAFF_ROLE),
+    # AA-1429 A10i (S315): the Dev-only Content Team E2E account, exactly cis-content, its directory row the built-in
+    # content role without a custom role; read-only with two writes on synthetic tours (save, send for approval).
+    e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL: KnownE2E(
+        clause="ADR 0006a A10i",
+        reason=("Dev-only CIS Content Team E2E account (sends a synthetic tour for approval, never publishes): "
+                "read-only session apart from saving and sending a synthetic tour's draft, no Booking access."),
+        groups=frozenset({"cis-content"}), directory_role=e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_ROLE),
 })
 
 
