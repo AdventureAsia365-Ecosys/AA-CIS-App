@@ -8,12 +8,12 @@ identity (root ADR 0006a A10i; design in `AA-1429-l6-e2e-identity.md` of the cod
 - One contract file (a replaced CHECK on an existing table, no directive line): the 473 rule byte for byte plus one
   branch, the exact address `e2e-cis-content@e2e-mail.lumiguides.it.com` as `content`, no custom role, never an owner
   or the business owner, no password. No row is written: the E2E owner adds the account on Platform › Staff.
-- The number is the `NEXT_cis` placeholder (tools/github/mig_number.py numbers it at ship); the integration test finds
+- The number is the `554` placeholder (tools/github/mig_number.py numbers it at ship); the integration test finds
   the file by its slug.
 
 ## Changed
 
-- `api/migrations/NEXT_cis_aa1429_admin_users_e2e_content_team_email.sql`.
+- `api/migrations/554_aa1429_admin_users_e2e_content_team_email.sql`.
 - `tests/integration/test_aa1429_e2e_content_team_email_chk.py` (real Postgres: accepted scope, refused scopes,
   look-alike addresses, 473 branches unchanged, re-runnable, comment).
 
