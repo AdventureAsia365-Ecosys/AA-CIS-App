@@ -304,6 +304,10 @@ async def test_reapplying_505_is_a_no_op():
     try:
         if not await c.fetchval("SELECT count(*) FROM shared.schema_versions WHERE version = '505'"):
             pytest.skip("migration 505 is not on this database")
+        if "AA-1435" in (await c.fetchval("SELECT obj_description('shared.v_tour_photos'::regclass)") or ""):
+            # a later file (AA-1435, the chosen tour cover) owns the view now; re-applying 505 would undo it for every
+            # later test, and that file's own re-apply test covers the idempotency
+            pytest.skip("shared.v_tour_photos was replaced by a later migration")
         before = await c.fetchval("SELECT pg_get_viewdef('shared.v_tour_photos'::regclass)")
         await c.execute(open(MIGRATION).read())            # its own BEGIN … COMMIT; the guard runs again
         after = await c.fetchval("SELECT pg_get_viewdef('shared.v_tour_photos'::regclass)")
