@@ -347,6 +347,14 @@
     "capability": null,
     "module": "api.routers.admin_content_workspace"
   },
+  "GET /admin/content-workspace/skus": {
+    "capability": null,
+    "module": "api.routers.admin_content_workspace"
+  },
+  "GET /admin/content-workspace/skus/check": {
+    "capability": null,
+    "module": "api.routers.admin_content_workspace"
+  },
   "GET /admin/content-workspace/supplier-links": {
     "capability": null,
     "module": "api.routers.admin_content_workspace"
@@ -1119,6 +1127,10 @@
     "capability": "tenant.read|tenant.book.account.read|billing.read",
     "module": "api.routers.admin"
   },
+  "GET /admin/tour-sync": {
+    "capability": "ops.read",
+    "module": "api.routers.admin_tour_sync"
+  },
   "GET /admin/tours": {
     "capability": null,
     "module": "api.routers.admin_pipeline"
@@ -1662,6 +1674,10 @@
   "POST /admin/content-quality/tour-versions/{version_id}/sentences/suggest": {
     "capability": "quality.write",
     "module": "api.routers.admin_content_quality"
+  },
+  "POST /admin/content-workspace/skus": {
+    "capability": "content.write",
+    "module": "api.routers.admin_content_workspace"
   },
   "POST /admin/content-workspace/supplier-links": {
     "capability": "content.write",
@@ -2251,6 +2267,10 @@
     "capability": "tenant.view_as",
     "module": "api.routers.admin_view_as"
   },
+  "POST /admin/tour-sync/run": {
+    "capability": "ops.write",
+    "module": "api.routers.admin_tour_sync"
+  },
   "POST /admin/tours/{tour_id}/draft/publish": {
     "capability": "content.publish|review.act",
     "module": "api.routers.admin_pipeline"
@@ -2488,6 +2508,10 @@
     "module": "api.routers.admin_budgets"
   },
   "PUT /admin/content-workspace/tours/{tour_id}/facts": {
+    "capability": "content.write",
+    "module": "api.routers.admin_content_workspace"
+  },
+  "PUT /admin/content-workspace/tours/{tour_id}/sku": {
     "capability": "content.write",
     "module": "api.routers.admin_content_workspace"
   },

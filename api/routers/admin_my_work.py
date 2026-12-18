@@ -79,6 +79,12 @@ custom) they are ``watch`` (shown, never counted, never late) and ``review_assig
 ``sent_for_approval`` watch row lists what she handed over. ``Tile.publish_kind`` / ``writer_group``; the answer's
 ``group`` is the viewer's. Pull only: no bell, e-mail or reminder.
 
+AA-1428 (S314): with ``?items`` the answer of an administrator who is not the business owner adds ``tour_sync`` when the
+newest tour sync check failed (how many checks differ and since when) or when no check has proved anything for longer
+than cis.ops.tour_sync_unproven_alert_hours, linked to the section on Data coverage. The page shows it as a Do row.
+Like ``closed_automatically`` it is a summary field, not a tile (no queue, no allowed time, not in the cross-app
+registry): the items are checks of the platform, not work of an app's queue.
+
 AA-1404 (S311, tech lead scope change): the elephant-riding policy rows are rewording work for the content writer
 (``cis.content.review.policy_assignee``). ``review_assigned_to_me`` leaves them out (the business owner gets no late
 count for them), and with ``?items`` the answer of a reviewer who has such rows assigned adds ``policy_reword`` (Today's
@@ -395,6 +401,17 @@ class ClosedAutomatically(BaseModel):
     href: str = CLOSED_AUTOMATICALLY_HREF
 
 
+# AA-1428: Today's row opens the section Tour sync of Data coverage
+TOUR_SYNC_HREF = "/admin/data-coverage#tour-sync"
+
+
+class TourSyncOpen(BaseModel):
+    count: int                                  # failing checks; 0 when the row is only about unproven_since
+    oldest_at: Optional[datetime] = None
+    unproven_since: Optional[datetime] = None   # the last check that proved something, when that is too long ago
+    href: str = TOUR_SYNC_HREF
+
+
 class MyWorkSummary(BaseModel):
     role: Optional[str]
     tiles: list[MyWorkTile]
@@ -408,6 +425,8 @@ class MyWorkSummary(BaseModel):
     closed_automatically: Optional[ClosedAutomatically] = None
     # AA-1404: "Tours to reword (animal interaction)": the caller's own pending elephant-riding policy rows (Today only)
     policy_reword: Optional[PolicyReword] = None
+    # AA-1428: the tour sync check fails, or proves nothing for too long (administrators who are not the business owner)
+    tour_sync: Optional[TourSyncOpen] = None
 
 
 def effective_group(tile: Tile, publishes: frozenset[str]) -> Optional[str]:
@@ -517,9 +536,11 @@ async def my_work_summary(
         alerts = await _alerts(request, conn, principal) if items else None
         closed = await closed_automatically(conn, viewer) if items else None
         reword = await policy_reword(conn, viewer) if items and REVIEW_ACT in principal.perms else None
+        sync = await tour_sync_open(conn, viewer) if items else None
     hold = await open_items.deploy_hold(pool) if items and OPS_READ in principal.perms else None
     return MyWorkSummary(role=principal.role, tiles=out, generated_at=now, viewer=Viewing(is_business_owner=owner),
-                         deploy_hold=hold, alerts=alerts, closed_automatically=closed, policy_reword=reword)
+                         deploy_hold=hold, alerts=alerts, closed_automatically=closed, policy_reword=reword,
+                         tour_sync=sync)
 
 
 class ToPublishItem(BaseModel):
@@ -584,6 +605,22 @@ async def policy_reword(conn, viewer: Viewer) -> Optional[dict]:
         return None
     return {"count": got["count"], "late": got.get("late", 0), "due_today": got.get("due_today", 0),
             "href": POLICY_REWORD_HREF}
+
+
+async def tour_sync_open(conn, viewer: Viewer) -> Optional[dict]:
+    """AA-1428: what the newest tour sync check found wrong, or since when none has proved anything, for an
+    administrator who is not the business owner; None when it passed lately or never ran. A read error is logged and
+    leaves the row out."""
+    from services.tour_sync import store
+    from services.tour_sync.policy import policy
+
+    if viewer.role != "admin" or viewer.is_business_owner:
+        return None
+    try:
+        return await store.open_summary(conn, (await policy()).unproven_alert_hours)
+    except Exception as exc:  # noqa: BLE001 — one row never fails the Today page
+        logger.warning("my_work_tour_sync_unavailable", error=type(exc).__name__)
+        return None
 
 
 async def closed_automatically(conn, viewer: Viewer) -> Optional[dict]:

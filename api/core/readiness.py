@@ -153,7 +153,10 @@ REQUIRED_CIS_SCHEMA = 322
 # 548 (AA-1414 — every photo_sync writes shared.place_photo.drive_folder_id and reads shared.photo_folder_link, the
 # folder decision, the review list and photo_match read and write it; every sync fails without it). 549 (its six match
 # settings, contract) is not needed: the readers serve the compiled defaults.
-REQUIRED_CIS_ABOVE_GAP = (362, 363, 364, 370, 374, 375, 378, 393, 395, 397, 398, 402, 408, 409, 411, 420, 428, 435, 439, 443, 454, 462, 464, 465, 466, 469, 470, 471, 473, 474, 475, 478, 479, 482, 483, 485, 486, 488, 492, 522, 527, 528, 533, 541, 545, 548)  # noqa: E501
+# 552 (AA-1428 — the tour sync check stores its runs in shared.tour_sync_run and the wave close reads them and writes
+# shared.rerun_wave_close; a wave cannot be closed without it). 553 (its seven settings, contract) is not needed: the
+# readers serve the compiled defaults.
+REQUIRED_CIS_ABOVE_GAP = (362, 363, 364, 370, 374, 375, 378, 393, 395, 397, 398, 402, 408, 409, 411, 420, 428, 435, 439, 443, 454, 462, 464, 465, 466, 469, 470, 471, 473, 474, 475, 478, 479, 482, 483, 485, 486, 488, 492, 522, 527, 528, 533, 541, 545, 548, 552)  # noqa: E501
 # Versions this code needs that were registered after a higher one (reserved numbers): 297 (AA-920 WM-25) was reserved
 # in S255 and applied after 299. max() is already 299 without it, so the version reported is capped below the lowest
 # listed version that is not registered (297 missing -> 296 -> "schema_behind").

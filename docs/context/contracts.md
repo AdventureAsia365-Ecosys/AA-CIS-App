@@ -113,7 +113,7 @@ Platform services other apps may reuse (already used by TripPlanner where noted)
 and `llm_call_log` (TripPlanner, through the shared core and the 323 views; the CRM vendors the core with its own
 ledger), the job table template of `shared.job` (each app has its own table from it: `booking.job`, `crm.job`,
 `tripplanner.job`; ADR 0003a), the cost guard `shared.spend_budget`, the Jev decision layer, and rerun
-waves (`/admin/waves`, AA-727).
+waves (`/admin/waves`, AA-727; closing one needs a passing [tour sync check](tour-sync.md), AA-1428).
 
 LLM operations (AA-900): `docs/llm/prompt-register.md` maps every gateway prompt to its stage, file and symbol, version
 rule and eval baseline (guard `tests/unit/test_aa900_prompt_register.py`); `docs/llm/eval-runbook.md` is the by-hand

@@ -44,8 +44,7 @@ from services.notifications import EventType, NotificationService
 from shared.tour_liveness import SourceState, source_not_live_message
 from shared.repository.raw_tour_repository import source_columns
 
-from . import derivatives as _d, hand_made as _hand_made
-from . import policy as _policy
+from . import derivatives as _d, hand_made as _hand_made, policy as _policy, sku_rules as _sku_rules
 
 logger = structlog.get_logger()
 
@@ -512,22 +511,23 @@ async def supersede(conn, *, decision: str, tenant_id: str, batch_id: str, paylo
                 "SELECT COALESCE(MAX(source_version), 0) + 1 FROM silver_aa_internal.raw_tours "
                 "WHERE source_group_id = $1::uuid", group_id)
         before = await served_state(conn, source_id)
-        old_live: list[str] = []
+        old_live, live_sku = [], None
         if decision in ("replace", "update") and matched_group_id and decision != "create_new":
             rows = await conn.fetch("""
                 UPDATE silver_aa_internal.raw_tours
                    SET source_status = 'superseded'::silver_aa_internal.source_status_enum
                  WHERE source_group_id = $1::uuid AND source_status = 'active'
-                RETURNING tour_id::text AS tour_id
-            """, group_id)
-            old_live = [r["tour_id"] for r in rows]
+                RETURNING tour_id::text AS tour_id, sku""", group_id)
+            old_live, live_sku = [r["tour_id"] for r in rows], _sku_rules.live_sku(rows)
         status = "superseded" if decision == "keep_both" else "active"
+        payload, refused = await _sku_rules.payload_of(conn, payload, status, live_sku, group_id if old_live else None)
         new_tour_id = await _insert_version(conn, tenant_id=tenant_id, batch_id=batch_id, payload=payload,
                                             group_id=group_id, version=version, status=status)
         out = Outcome("supersede", new_tour_id, await key_of(conn, new_tour_id), payload.get("src_name") or "")
         out.before = before
         out.extra.update({"decision": decision, "superseded": old_live, "source_version": version})
         await _cascade(conn, out, actor, superseded=old_live or None, replaced_by=new_tour_id)
+        await _sku_rules.after_supersede(conn, out, actor, payload, live_sku, refused)   # AA-1427, after the cascade
     return out
 
 
@@ -549,9 +549,8 @@ async def set_active(conn, tour_id, *, actor: str = "admin") -> Outcome:
             UPDATE silver_aa_internal.raw_tours
                SET source_status = 'superseded'::silver_aa_internal.source_status_enum
              WHERE source_group_id = $1::uuid AND source_status = 'active' AND tour_id <> $2::uuid
-            RETURNING tour_id::text AS tour_id
-        """, v["source_group_id"], out.tour_id)
-        old_live = [r["tour_id"] for r in rows]
+            RETURNING tour_id::text AS tour_id, sku""", v["source_group_id"], out.tour_id)
+        old_live, sku_change = [r["tour_id"] for r in rows], await _sku_rules.version_switch(conn, v, rows, out)
         await conn.execute("""
             UPDATE silver_aa_internal.raw_tours
                SET source_status = 'active'::silver_aa_internal.source_status_enum
@@ -566,6 +565,7 @@ async def set_active(conn, tour_id, *, actor: str = "admin") -> Outcome:
         out.masters_on = [r["tour_id"] for r in on]
         await _hold_reenabled_for_policy(conn, out)
         await _cascade(conn, out, actor, superseded=old_live or None, replaced_by=out.tour_id)
+        await _sku_rules.audit_switch(conn, actor, out.tour_id, sku_change)    # AA-1427, after the cascade
         out.add_recompute(out.tour_id, "inactive" if out.tour_id in out.extra.get("policy_held", []) else "active")
     return out
 

@@ -119,6 +119,8 @@ SAMPLES = [
     ("admin_platform_delivery", "GET", "/admin/platform/delivery", None),   # AA-1108
     ("web_vitals", "GET", "/admin/platform/web-vitals", None),   # AA-1201
     ("admin_data_coverage", "GET", "/admin/data-coverage", None),      # AA-992
+    ("admin_tour_sync", "GET", "/admin/tour-sync", None),        # AA-1428
+    ("admin_tour_sync", "POST", "/admin/tour-sync/run", None),
     ("admin_aa_content", "PUT", "/admin/aa-content/{content_id}/draft",      # AA-977
      {"title": "t", "expected_updated_at": "2026-10-24T08:00:00Z"}),
     ("admin_aa_content", "POST", "/admin/aa-content/{content_id}/publish",

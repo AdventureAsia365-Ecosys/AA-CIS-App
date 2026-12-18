@@ -8430,6 +8430,16 @@
             "title": "Tiles",
             "type": "array"
           },
+          "tour_sync": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TourSyncOpen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "viewer": {
             "anyOf": [
               {
@@ -13990,6 +14000,86 @@
         "title": "SkuBackfillRow",
         "type": "object"
       },
+      "SkuBulk": {
+        "properties": {
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SkuItem"
+            },
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "reason"
+        ],
+        "title": "SkuBulk",
+        "type": "object"
+      },
+      "SkuItem": {
+        "properties": {
+          "sku": {
+            "maxLength": 200,
+            "title": "Sku",
+            "type": "string"
+          },
+          "tour_id": {
+            "maxLength": 36,
+            "title": "Tour Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tour_id",
+          "sku"
+        ],
+        "title": "SkuItem",
+        "type": "object"
+      },
+      "SkuSave": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku"
+          }
+        },
+        "title": "SkuSave",
+        "type": "object"
+      },
       "SlugBand": {
         "properties": {
           "max": {
@@ -16448,6 +16538,307 @@
         "title": "TourSentenceSuggestBody",
         "type": "object"
       },
+      "TourSyncAnswer": {
+        "properties": {
+          "active_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Job Id"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/TourSyncCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "closed_with_reason": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WaveClosedWithReason"
+            },
+            "title": "Closed With Reason",
+            "type": "array"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TourSyncRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "checks"
+        ],
+        "title": "TourSyncAnswer",
+        "type": "object"
+      },
+      "TourSyncCheck": {
+        "properties": {
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "example_kind": {
+            "title": "Example Kind",
+            "type": "string"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/TourSyncExample"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
+          },
+          "older": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Older"
+          },
+          "repair": {
+            "$ref": "#/components/schemas/TourSyncRepair"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "vi": {
+            "title": "Vi",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "dataset",
+          "severity",
+          "en",
+          "vi",
+          "state",
+          "example_kind",
+          "examples",
+          "repair"
+        ],
+        "title": "TourSyncCheck",
+        "type": "object"
+      },
+      "TourSyncExample": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "TourSyncExample",
+        "type": "object"
+      },
+      "TourSyncOpen": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "href": {
+            "default": "/admin/data-coverage#tour-sync",
+            "title": "Href",
+            "type": "string"
+          },
+          "oldest_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest At"
+          },
+          "unproven_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unproven Since"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "TourSyncOpen",
+        "type": "object"
+      },
+      "TourSyncQueued": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "created"
+        ],
+        "title": "TourSyncQueued",
+        "type": "object"
+      },
+      "TourSyncRepair": {
+        "properties": {
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "how": {
+            "title": "How",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "vi": {
+            "title": "Vi",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "how",
+          "en",
+          "vi"
+        ],
+        "title": "TourSyncRepair",
+        "type": "object"
+      },
+      "TourSyncRun": {
+        "properties": {
+          "failing": {
+            "title": "Failing",
+            "type": "integer"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "queue_open": {
+            "title": "Queue Open",
+            "type": "integer"
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "trigger",
+          "started_at",
+          "finished_at",
+          "status",
+          "queue_open",
+          "failing"
+        ],
+        "title": "TourSyncRun",
+        "type": "object"
+      },
       "TripPlannerModule": {
         "properties": {
           "active": {
@@ -17156,6 +17547,53 @@
           "is_business_owner"
         ],
         "title": "Viewing",
+        "type": "object"
+      },
+      "WaveClose": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "WaveClose",
+        "type": "object"
+      },
+      "WaveClosedWithReason": {
+        "properties": {
+          "closed_at": {
+            "format": "date-time",
+            "title": "Closed At",
+            "type": "string"
+          },
+          "failing": {
+            "title": "Failing",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "closed_at",
+          "reason",
+          "failing"
+        ],
+        "title": "WaveClosedWithReason",
         "type": "object"
       },
       "WaveCreate": {
@@ -29281,6 +29719,293 @@
         ]
       }
     },
+    "/admin/content-workspace/skus": {
+      "get": {
+        "operationId": "sku_report_admin_content_workspace_skus_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "missing",
+              "pattern": "^(missing|conflicts|all)$",
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z]{2}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tours without a SKU and SKUs two tours share",
+        "tags": [
+          "admin-content-workspace"
+        ]
+      },
+      "post": {
+        "operationId": "sku_bulk_admin_content_workspace_skus_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkuBulk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set the SKUs of many tours (DRY RUN first)",
+        "tags": [
+          "admin-content-workspace"
+        ]
+      }
+    },
+    "/admin/content-workspace/skus/check": {
+      "get": {
+        "operationId": "sku_check_admin_content_workspace_skus_check_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sku",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Sku",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tour_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 36,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tour Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "May this tour take this SKU?",
+        "tags": [
+          "admin-content-workspace"
+        ]
+      }
+    },
     "/admin/content-workspace/supplier-links": {
       "get": {
         "operationId": "supplier_links_admin_content_workspace_supplier_links_get",
@@ -30053,6 +30778,88 @@
           }
         },
         "summary": "Who a publish of the tour reaches (agencies, TripPlanner, Booking)",
+        "tags": [
+          "admin-content-workspace"
+        ]
+      }
+    },
+    "/admin/content-workspace/tours/{tour_id}/sku": {
+      "put": {
+        "operationId": "save_sku_admin_content_workspace_tours__tour_id__sku_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tour_id",
+            "required": true,
+            "schema": {
+              "title": "Tour Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkuSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set a tour's SKU (the tour editor's SKU field)",
         "tags": [
           "admin-content-workspace"
         ]
@@ -54335,7 +55142,7 @@
     },
     "/admin/review-queue/{review_id}/dismiss": {
       "post": {
-        "description": "AA-626: drop a stale failed version from the review queue WITHOUT editing content or\npublishing. Used when a tour already has an approved version in the Master Content pool and\nits older HITL version(s) are just noise the reviewer does not want to fix.\n\nDistinct from 'rejected' (reviewer judged content bad → mark_tour_rejected) and 'superseded'\n(auto-replaced by a newer regenerated version, AA-242). Same shape as admin_supersede_review:\na pure review_status flip, no touch to generated_content, no process_export. Option A\n(AA-626): only hides THIS row — the _enqueue_review guard is scoped to 'pending', so a future\nrerun that fails the same tour can still enqueue a fresh pending row (a real new signal).",
+        "description": "AA-626: drop a stale failed version from the review queue WITHOUT editing content or\npublishing. Used when a tour already has an approved version in the Master Content pool and\nits older HITL version(s) are just noise the reviewer does not want to fix.\n\nDistinct from 'rejected' (reviewer judged content bad → mark_tour_rejected) and 'superseded'\n(auto-replaced by a newer regenerated version, AA-242). Same shape as admin_supersede_review:\na pure review_status flip, no touch to generated_content, no process_export. Option A\n(AA-626): only hides THIS row — the _enqueue_review guard is scoped to 'pending', so a future\nrerun that fails the same tour can still enqueue a fresh pending row (a real new signal).\nAA-1428: stores who closed it (``reviewed_by``), so a person's answer never reads as a row nobody answered.",
         "operationId": "admin_dismiss_review_admin_review_queue__review_id__dismiss_post",
         "parameters": [
           {
@@ -62647,6 +63454,152 @@
         ]
       }
     },
+    "/admin/tour-sync": {
+      "get": {
+        "operationId": "tour_sync_admin_tour_sync_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TourSyncAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tour sync: is everything made from the live tours in step?",
+        "tags": [
+          "admin-tour-sync"
+        ]
+      }
+    },
+    "/admin/tour-sync/run": {
+      "post": {
+        "operationId": "run_now_admin_tour_sync_run_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TourSyncQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue a tour sync check now",
+        "tags": [
+          "admin-tour-sync"
+        ]
+      }
+    },
     "/admin/tours": {
       "get": {
         "operationId": "get_all_tours_admin_tours_get",
@@ -67007,6 +67960,15 @@
           },
           {
             "in": "header",
+            "name": "x-admin-user-id",
+            "required": false,
+            "schema": {
+              "title": "X-Admin-User-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
             "name": "x-admin-role",
             "required": false,
             "schema": {
@@ -67022,6 +67984,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/WaveClose"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -67042,7 +68021,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Close a wave (ends its job window)",
+        "summary": "Close a wave (needs a passing tour sync check, or an administrator's reason)",
         "tags": [
           "admin-waves"
         ]

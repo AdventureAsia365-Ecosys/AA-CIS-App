@@ -3,7 +3,8 @@
 //
 // Tabs: Facts (FactsForm), Customer wording (the AA-1146 draft editor: save with a reason, run the checks, publish
 // through the one gate), Preview (facts + the saved wording draft), History (the fact changes). Beside them: the
-// required list (the publish is refused while a required item is missing), the impact box (who a publish reaches,
+// required list (the publish is refused while a required item is missing), the SKU field (AA-1427, SkuPanel), the
+// impact box (who a publish reaches,
 // AA-1181 e), "Preview on TripPlanner" (a short-lived signed link to the tour's page before it is published, b) and the
 // read-only price from Booking. The cover and the day photos come from the photo library (f).
 //
@@ -32,6 +33,7 @@ import { CW } from "../messages";
 import { FactsDraftPanel } from "./FactsDraftPanel";
 import { FactsForm as FactsSections } from "./FactsForm";
 import { ImpactPanel } from "./ImpactPanel";
+import { SkuPanel } from "./SkuPanel";
 import { TripPlannerPreview } from "./TripPlannerPreview";
 import { Checklist, History, PricePanel, Preview } from "./Panels";
 import type { PhotoCtx } from "./ImagePicker";
@@ -226,6 +228,8 @@ function Aside({ view, writer, dirty }: { view: TourView | null; writer: boolean
     <>
       <Checklist items={view.checklist} completeness={view.completeness} />
       <ImpactPanel tourId={view.tour_id} state={view.state} />
+      {/* AA-1427: keyed by the saved SKU, so a save (or another person's) resets the field */}
+      <SkuPanel key={view.sku ?? ""} tourId={view.tour_id} current={view.sku ?? null} active={view.active !== false} />
       {/* keyed by the last save: a new save makes an issued link stale on TripPlanner, so the panel drops it */}
       <TripPlannerPreview key={previewResetKey(view)} view={view} writer={writer} dirty={dirty} />
       <PricePanel price={view.from_price} />
