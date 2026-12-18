@@ -6,7 +6,8 @@
 // required list (the publish is refused while a required item is missing), the SKU field (AA-1427, SkuPanel), the
 // impact box (who a publish reaches,
 // AA-1181 e), "Preview on TripPlanner" (a short-lived signed link to the tour's page before it is published, b) and the
-// read-only price from Booking. The cover and the day photos come from the photo library (f).
+// read-only price from Booking. The cover and the day photos come from the photo library (f); a sheet tour's cover is
+// chosen among its own Drive photos (TourCoverPicker, AA-1435).
 //
 // Saving: a new tour is created with Create (it needs a name). A tour that was never published saves by itself 1.5 s
 // after the last change ("Saving…", "Saved 10:42", "Could not save. Retry"); the save carries the time of the last
@@ -23,6 +24,7 @@ import {
   useCanWrite, useFormat, useIsPhone, useReadOnly, useT, useToast, type Translator, SPACE, TYPE,
 } from "../../../_kit";
 import TourDraftEditor from "../../_components/TourDraftEditor";
+import { TourCoverPicker } from "../../_components/TourCoverPicker";
 import {
   CW_API, CW_PAGE, bodyOf, editorKey, emptyForm, formKey, formOf, mergePhotoInfo, noticeKeys, placeKey, savedTypeLabel,
   stateTone, tourHref, typedFromChecklist, type CheckItem, type FactsForm, type Options, type PhotoInfo,
@@ -233,6 +235,8 @@ function Aside({ view, writer, dirty }: { view: TourView | null; writer: boolean
       {/* keyed by the last save: a new save makes an issued link stale on TripPlanner, so the panel drops it */}
       <TripPlannerPreview key={previewResetKey(view)} view={view} writer={writer} dirty={dirty} />
       <PricePanel price={view.from_price} />
+      {/* AA-1435: a sheet tour's cover is chosen among its Drive photos (a hand-made tour's in the Facts tab) */}
+      {view.entry_origin !== "manual" && <TourCoverPicker tourId={view.tour_id} />}
     </>
   );
 }

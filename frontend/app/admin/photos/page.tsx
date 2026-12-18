@@ -33,6 +33,7 @@ import {
 import { PH } from "./messages";
 import { openItems } from "@/lib/photoReview";
 import { CoveragePanel } from "./CoveragePanel";
+import { CoverDrawer, type CoverTour } from "./CoverDrawer";
 import { NoPhotosYet } from "./NoPhotosYet";
 import { PhotoImportPanel } from "./PhotoImportPanel";
 import { Thumbs } from "./PhotoThumbs";
@@ -198,9 +199,10 @@ function CoverMissingBar({ total, country, onShowAll }: { total: number | null; 
 }
 
 // AA-994 S6b: the tour coverage list is a kit DataTable (was a raw table with the legacy TH / TD styles). Every row
-// shows, as before (no pager).
+// shows, as before (no pager). AA-1435: a click on a row opens the tour's cover picker ("Set as cover", with undo).
 function ToursTable({ tours }: { tours: TourCov[] }) {
   const t = useT(PH);
+  const [cover, setCover] = useState<CoverTour | null>(null);   // AA-1435: a row opens the tour's cover picker
   const columns = useMemo<ColumnDef<TourCov, unknown>[]>(() => [
     { id: "tour", header: t("colTour"), accessorKey: "src_name", cell: ({ row }) => <span style={{ fontWeight: 600, display: "inline-block", maxWidth: 360 }}>{row.original.src_name}</span> },
     { id: "country", header: t("colCountry"), accessorKey: "country" },
@@ -216,10 +218,14 @@ function ToursTable({ tours }: { tours: TourCov[] }) {
     { id: "sample", header: t("colSample"), enableSorting: false, cell: ({ row }) => <Thumbs urls={row.original.sample} h={40} /> },
   ], [t]);
   return (
-    <DataTable<TourCov>
-      data={tours} columns={columns} tableId="photos-tours" getRowId={tc => tc.tour_id}
-      searchable={false} paginate={false} stickyHeader={false} emptyTitle={t("noTours")}
-    />
+    <>
+      <DataTable<TourCov>
+        data={tours} columns={columns} tableId="photos-tours" getRowId={tc => tc.tour_id}
+        searchable={false} paginate={false} stickyHeader={false} emptyTitle={t("noTours")}
+        onRowClick={(tc) => setCover({ id: tc.tour_id, name: tc.src_name })}
+      />
+      <CoverDrawer tour={cover} onClose={() => setCover(null)} />
+    </>
   );
 }
 

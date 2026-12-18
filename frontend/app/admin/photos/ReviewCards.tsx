@@ -84,9 +84,10 @@ function LinkedNow({ item }: { item: FolderItem }) {
   );
 }
 
-export function FolderCard({ item, canWrite, onAnswer, onSearch }: {
+export function FolderCard({ item, canWrite, onAnswer, onSearch, onCover }: {
   item: FolderItem; canWrite: boolean; onSearch: () => void;
   onAnswer: (action: FolderAction, tour?: { id: string; name: string }) => void;
+  onCover?: (tour: { id: string; name: string }) => void;   // AA-1435: the linked tour's cover picker
 }) {
   const t = useT(RV);
   return (
@@ -102,6 +103,10 @@ export function FolderCard({ item, canWrite, onAnswer, onSearch }: {
           <Button size="sm" onClick={onSearch}>{t("otherTour")}</Button>
           <Button size="sm" variant="ghost" onClick={() => onAnswer("library")}>{t("placeFolder")}</Button>
           <Button size="sm" variant="ghost" onClick={() => onAnswer("no_tour")}>{t("noTour")}</Button>
+          {item.tour && onCover && (
+            <Button size="sm" variant="ghost" testId="photo-review-cover"
+              onClick={() => item.tour && onCover({ id: item.tour.id, name: item.tour.name })}>{t("chooseCover")}</Button>
+          )}
         </div>
       )}
     </Card>
