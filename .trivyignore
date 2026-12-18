@@ -12,3 +12,5 @@
 CVE-2026-38753 exp:2027-01-15
 # aa-cis-dev-admin: same packages and cause; the r33 fix is published for x86_64 only. Root register row (S315, tech lead 18/12/2026); remove after the aarch64 rebuild.
 CVE-2026-38754 exp:2027-01-15
+# aa-cis-dev-admin: busybox 1.37.0-r32 wget FTP resume overflow; the r35 fix is published for x86_64 only. Nothing in the image runs wget. Root register row (S315, tech lead 18/12/2026); remove after the aarch64 rebuild.
+CVE-2026-124747 exp:2027-01-15
