@@ -95,14 +95,6 @@ export function toDraft(r: any): Record<string, string> {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function draftToPatchValue(field: string, raw: string): any {
-  if ((LIST_FIELDS as readonly string[]).includes(field)) {
-    return raw.split("\n").map((s) => s.trim()).filter(Boolean);
-  }
-  return raw;
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function failureMap(failures: any[]): Record<string, { code: string; reason: string }[]> {
   const m: Record<string, { code: string; reason: string }[]> = {};
   for (const f of failures || []) {

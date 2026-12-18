@@ -11,6 +11,7 @@ No DB, no I/O.
 from __future__ import annotations
 
 import difflib
+import hashlib
 import json
 import re
 from typing import Any, Iterable, Optional
@@ -51,6 +52,19 @@ def db_value(field: str, value: Any) -> Any:
     if field in JSONB_FIELDS and value is not None and not isinstance(value, str):
         return json.dumps(value, ensure_ascii=False)
     return value
+
+
+def field_sha(value: Any) -> str:
+    """The hash of one field's stored value (AA-1428): what a save sends back to say which text it was made on."""
+    raw = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def stale_fields(stored: dict, sent: dict, expected: Optional[dict]) -> list[dict]:
+    """[{field, current}] of the ``sent`` fields whose stored text is not the one the save was made on (``expected``:
+    {field: field_sha}) and is not the sent text either. A field without an expected hash is not checked."""
+    return [{"field": f, "current": stored[f]} for f in sent if (expected or {}).get(f)
+            and expected[f] != field_sha(stored[f]) and _text(stored[f]) != _text(sent[f])]
 
 
 def _text(value: Any) -> str:
@@ -128,4 +142,4 @@ def with_editor(edit_diff: Any, actor: str, fields: Iterable[str], reason: Optio
 
 
 __all__ = ["DRAFT_FIELDS", "JSONB_FIELDS", "REASON_MAX", "REASON_MIN", "clean_reason", "db_value", "diff_fields",
-           "editors_of", "fields_of", "with_editor", "word_ops"]
+           "editors_of", "field_sha", "fields_of", "stale_fields", "with_editor", "word_ops"]
