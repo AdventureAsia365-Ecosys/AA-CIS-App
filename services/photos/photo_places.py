@@ -91,8 +91,8 @@ PHOTOS_SQL = """
      WHERE p.drive_source_id = ANY($1::uuid[]) AND p.status IN ('matched', 'unmatched')
      ORDER BY p.drive_source_id, p.folder_path, p.file_name, p.id"""
 # The places part of an administrator's photo_match may run on a source: a place library always (it has no tour to know
-# first; the dry run is read before the apply), any other source once a reviewed photo_match apply wrote its folder links
-# (folder_links.source_open). The night photo_sync keeps to source_open alone (sync_source).
+# first; the dry run is read before the apply), any other source once a reviewed photo_match apply wrote its
+# folder links (folder_links.source_open). The night photo_sync keeps to source_open alone (sync_source).
 PLACES_OPEN_SQL = """
     SELECT s.kind = 'place_library'
            OR EXISTS (SELECT 1 FROM shared.photo_folder_link l WHERE l.drive_source_id = s.id) AS open

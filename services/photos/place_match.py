@@ -369,8 +369,8 @@ def folder_place(path: Sequence[str], index: PlaceIndex, policy: PlacePolicy) ->
 # ── another country ───────────────────────────────────────────────────────────────────────────────────────────────
 class WorldIndex:
     """Every usable place by its whole name and its name without kind words, to recognise a label of another country.
-    ``single``: the places whose whole name is one word, the only ones a single word of a longer label may name ("Crystal
-    Lake" is ``crystal`` in ``by_key``, never a word of "Crystal clear water")."""
+    ``single``: the places whose whole name is one word, the only ones a single word of a longer label may name
+    ("Crystal Lake" is ``crystal`` in ``by_key``, never a word of "Crystal clear water")."""
 
     def __init__(self, places: Iterable[CatalogPlace]):
         self.by_key: dict[str, list[CatalogPlace]] = {}
