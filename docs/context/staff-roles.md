@@ -805,6 +805,13 @@ to `{status: "unavailable", reason, message}` instead of failing the call:
   for a business reader; no CE code of its own.
 Cost: ≈ $0.0002 per health refresh, worst case ≈ $0.60/month; CE as AA-884. No new env var (names derive from
 `ENVIRONMENT`).
+**Tour sync (AA-1428).** `GET /admin/tour-sync` (`ops.read`) and `POST /admin/tour-sync/run` (`ops.write`) feed the first
+section of the Data coverage page: is everything made from the live tours in step ([tour sync](tour-sync.md)).
+`data-coverage/TourSync.tsx`, rules in `lib/tourSync.ts`: the verdict, what was found with the tours and the repair, the
+checks that did not run, and the waves an administrator closed with a reason. While the newest run that proves something
+failed, or while no run has proved anything for `cis.ops.tour_sync_unproven_alert_hours`, Today shows one Do row to the
+tech lead (an administrator who is not the business owner) that opens the section. The wave close needs a passing run; only a holder of `ops.write` may close with a written reason instead.
+
 **Data coverage (AA-992).** `GET /admin/data-coverage` (`ops.read`, admin only, not a machine route) feeds
 `/admin/data-coverage` (Platform › Overview): ≈ 140 rows in 9 stages (inputs, raw, S1 / Master, A-series, places,
 T-series, TripPlanner, Booking, CRM), counts only. Package `api/services/data_coverage/`: `defs.py` (the live-tour,

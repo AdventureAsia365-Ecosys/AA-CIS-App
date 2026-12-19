@@ -36,6 +36,9 @@ export interface TodayText {
   open: string;
   /** The name of the unread alerts row. */
   alerts: string;
+  /** AA-1428: the name of the tour sync row while checks fail, and while nothing has been proved for too long. */
+  tourSync: string;
+  tourSyncUnproven: string;
 }
 
 /** The band of a tile (or of an item of that tile). */
@@ -93,6 +96,7 @@ export function todayRows(summary: MyWorkSummary | null | undefined, text: Today
     if (showsItems(tile)) rows.push(...(tile.items ?? []).map((item) => itemRow(tile, item, text)));
     else rows.push(queueRow(tile, def.path, text));
   }
+  rows.push(...tourSyncRows(summary, text));
   if (summary.alerts) rows.push(alertsRow(summary.alerts, text));
   return rows;
 }
@@ -103,6 +107,20 @@ function shownTiles(summary: MyWorkSummary, statusSource: boolean): ReturnType<t
   const hide = hidesEngineering(summary);
   return knownTiles(summary).filter(({ tile }) => !(hide && ENGINEERING_GROUPS.includes(tile.group ?? ""))
     && !(statusSource && tile.key === STATUS_REPLACES_TILE));
+}
+
+/** AA-1428: one Do row while the newest tour sync check fails (counted by its failing checks), or while no check has
+ *  proved anything for too long (one thing to look at); the tech lead's work, never for the business owner. The link
+ *  opens the section Tour sync of Data coverage. */
+function tourSyncRows(summary: MyWorkSummary, text: TodayText): NeedsRow[] {
+  const s = summary.tour_sync;
+  if (!s || hidesEngineering(summary) || !s.href.startsWith("/admin/")) return [];
+  const row = (label: string, count: number, since: string | null | undefined): NeedsRow => ({
+    kind: "queue", id: "tour_sync", source: "cis", band: "do", label, count, oldestAt: since ?? null,
+    countsTowardTotal: true, href: s.href, actionLabel: text.open,
+  });
+  if (s.count > 0) return [row(text.tourSync, s.count, s.oldest_at)];
+  return s.unproven_since ? [row(text.tourSyncUnproven, 1, s.unproven_since)] : [];
 }
 
 function alertsRow(alerts: NonNullable<MyWorkSummary["alerts"]>, text: TodayText): NeedsRow {
