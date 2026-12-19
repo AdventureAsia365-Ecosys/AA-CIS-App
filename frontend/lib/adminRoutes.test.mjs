@@ -142,6 +142,20 @@ test("AA-1198: the status page gets its data fixture (synthetic drill, set-aside
   assert.equal(STUB.answer("POST", "/admin/overview/status")[0], 503, "only the read is stubbed");
 });
 
+test("AA-1428: Data coverage gets its Tour sync fixture (every kind of row, a wave closed with a reason)", () => {
+  const [status, body] = STUB.answer("GET", "/admin/tour-sync");
+  assert.equal(status, 200);
+  const states = body.checks.map((c) => `${c.severity}:${c.state}`);
+  for (const s of ["must_be_zero:differs", "must_be_zero:error", "information:differs", "must_be_zero:ok"]) {
+    assert.ok(states.includes(s), `a ${s} row`);
+  }
+  assert.ok(body.checks.every((c) => c.en.startsWith("SYNTHETIC") && c.vi && c.repair.en && c.repair.vi));
+  assert.equal(body.run.status, "failed");
+  assert.equal(body.closed_with_reason.length, 1);
+  assert.equal(STUB.answer("POST", "/admin/tour-sync/run")[0], 503, "only the read is stubbed");
+  assert.equal(STUB.answer("GET", "/admin/tour-sync/run")[0], 503);
+});
+
 test("the summary names pages, failures, tolerated entries and the stub's answers", () => {
   const md = summarize([
     { path: "/admin/a", adminOnly: true, problems: ["uncaught error: x|y"], known: [], stale: [] },

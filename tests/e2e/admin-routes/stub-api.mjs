@@ -13,6 +13,9 @@
 //   GET  /admin/overview/status -> AA-1198: a data fixture (fixtures/overview-status.json: a SYNTHETIC drill item, a
 //                               set-aside item, the Actions cache forecast rows, push markers on the timeline), so the
 //                               Ecosystem status page also renders its data views, not only its "unavailable" state
+//   GET  /admin/tour-sync    -> AA-1428: a data fixture (fixtures/tour-sync.json: SYNTHETIC checks that differ, did not
+//                               run, list and pass, and a wave closed with a reason), so the section Tour sync of Data
+//                               coverage renders its table and its run button, not only its "unavailable" state
 //   anything else            -> 503 {"detail": "admin_route_check_stub"}: every page renders its "API unavailable"
 //                               state, which must not crash it (the S291 crash was in a control that renders always)
 // Each request is appended to the log file (argv[3]) as "<status> <METHOD> <path>" for the job summary.
@@ -40,12 +43,17 @@ export const ADMIN_SESSION = { role: "admin", read_only: false, reason: null };
 export const OVERVIEW_STATUS = JSON.parse(
   readFileSync(new URL("./fixtures/overview-status.json", import.meta.url), "utf-8"));
 
+// AA-1428: the section Tour sync of Data coverage (shape of GET /admin/tour-sync, api/schemas/tour_sync.py; invented).
+export const TOUR_SYNC = JSON.parse(
+  readFileSync(new URL("./fixtures/tour-sync.json", import.meta.url), "utf-8"));
+
 /** The stub's answer to one request: [status, JSON body]. Pure, so the unit test checks it without a socket. */
 export function answer(method, url) {
   const path = (url || "").split("?")[0];
   if (method === "POST" && path === "/auth/verify-admin") return [200, ADMIN_VERIFY];
   if (method === "GET" && path === "/admin/session") return [200, ADMIN_SESSION];
   if (method === "GET" && path === "/admin/overview/status") return [200, OVERVIEW_STATUS];
+  if (method === "GET" && path === "/admin/tour-sync") return [200, TOUR_SYNC];
   if (path === "/health") return [200, { status: "ok" }];
   return [503, { detail: STUB_DETAIL, message: `The admin route check answers ${path} as unavailable` }];
 }
