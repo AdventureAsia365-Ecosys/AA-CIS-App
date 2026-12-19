@@ -214,11 +214,10 @@ def describe_places(plans: list, countries: dict[str, str]) -> list[dict]:
 
 
 async def _match_places(ctx: JobContext, conn, rows, parts: list[str], dry_run: bool) -> dict:
-    """The ``places`` and ``flags`` parts, for the sources whose folders are linked."""
+    """The ``places`` and ``flags`` parts, for the place libraries and the sources whose folders are linked."""
     from services.photos import photo_places as PP
-    from services.photos.folder_links import source_open
 
-    ready = [r for r in rows if await source_open(conn, r["source_id"])]
+    ready = [r for r in rows if await PP.places_open(conn, r["source_id"])]
     await ctx.progress(phase="places", sources=len(ready))
     plans, world = await PP.plan_sources(conn, [r["source_id"] for r in ready], parts)
     by_source: dict[str, list] = {r["source_id"]: [] for r in ready}

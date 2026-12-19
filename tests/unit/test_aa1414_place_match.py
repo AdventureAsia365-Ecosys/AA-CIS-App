@@ -41,9 +41,9 @@ def test_the_golden_labels_in_any_order():
 
 
 def test_the_golden_labels_of_another_country():
-    world, wrong = M.WorldIndex(PLACES + ABROAD), []
+    world, own, wrong = M.WorldIndex(PLACES + ABROAD), M.PlaceIndex(PLACES), []
     for name, *want in GOLDEN["foreign"]:
-        f = M.foreign(name, HOME, world)
+        f = M.foreign(name, HOME, world, own, POLICY)
         got = [f.country_iso2, f.place.destination_id if f.place else None, f.reason] if f else [None, None, None]
         if got != want:
             wrong.append((name, "expected", want, "got", got))
@@ -104,6 +104,39 @@ def test_every_country_of_a_place_name_counts_not_only_the_places_offered():
     assert M.route_of([], [], "CN").covers(M.Foreign("HK", ""))                    # sold with the tours of China
 
 
+@pytest.mark.parametrize("name,want", [
+    ("Keshgarr Airport.jpg", "kesh"),                       # a one-word place of another country and a kind word
+    ("Brenna_Keshgarr_River_Bridge.jpg", "kesh"),           # inside a longer label, in any place
+    ("Dawn-River-Tolmek-Keshgarr.jpg", "kesh"),             # at the end of a dashed label
+    ("Velmora Keshgarr.jpg", None),                         # a label that names a place at home is not asked abroad
+])
+def test_a_one_word_place_of_another_country_inside_a_longer_label(name, want):
+    world, own = M.WorldIndex(PLACES + ABROAD), M.PlaceIndex(PLACES)
+    f = M.foreign(name, HOME, world, own, POLICY) if M.names_no_place(M.resolve(name, own, POLICY)) else None
+    assert (f.place.destination_id if f else None) == want
+    if want:
+        assert (f.country_iso2, f.reason) == ("CN", M.R_PLACE_ABROAD)
+        assert M.foreign(name, HOME, world) is None              # without the country's places: two words or more only
+
+
+def test_a_one_word_name_abroad_needs_its_letters_and_no_word_of_home():
+    tarv = [M.CatalogPlace("tarv", "Tarvo", "CN"), M.CatalogPlace("grove", "Ilsen", "KH")]
+    world = M.WorldIndex(PLACES + ABROAD + tarv)
+    home = M.PlaceIndex(PLACES + [M.CatalogPlace("ils", "Ilsen Gorge", HOME)])
+    assert M.foreign("misty Tarvo hills.jpg", HOME, world, home, POLICY).place.destination_id == "tarv"
+    assert M.foreign("misty Tarvo hills.jpg", HOME, world, home, M.PlacePolicy(min_chars=6)) is None   # the setting
+    assert M.foreign("misty Ilsen hills.jpg", HOME, world, home, POLICY) is None   # a word of a place name at home
+
+
+def test_a_one_word_name_abroad_is_a_whole_place_name_not_the_core_of_a_longer_one():
+    lake = M.CatalogPlace("lake", "Glassen Lake", "CN")               # core key "glassen", never a whole name
+    world, home = M.WorldIndex(PLACES + ABROAD + [lake]), M.PlaceIndex(PLACES)
+    assert M.foreign("Glassen clear water 2.jpg", HOME, world, home, POLICY) is None
+    assert M.foreign("sunset at the glassen pool.jpg", HOME, world, home, POLICY) is None
+    assert M.foreign("Glassen Lake at dawn.jpg", HOME, world, home, POLICY).place.destination_id == "lake"   # whole
+    assert M.foreign("Keshgarr Airport.jpg", HOME, world, home, POLICY).place.destination_id == "kesh"      # one word
+
+
 def test_label_keys():
     key = M.label_key
     assert key("Velmora (2).jpg", "f1", HOME) == key("velmora_3.JPG", "f2", HOME) == "velmora"
@@ -138,6 +171,25 @@ BOTH = (PP.PLACES, PP.FLAGS)
 def _plan(photo, parts=BOTH, **kw):
     p = PP.plan_photo(photo, _world(**{"routes": ROUTE, **kw}), parts)
     return p.action, p.note or p.kind, p.place.destination_id if p.place else None
+
+
+def test_a_place_library_source_without_folder_links_is_a_folder_of_places():
+    """S316: the photos of a place library source get a place, a question or a flag even with no link row; a photo
+    stored without its Drive folder is answered in its source."""
+    flat = {"tour_id": None, "folder_state": None, "folder_reason": None, "folder_tour": None, "folder_path": "",
+            "status": "unmatched", "source_kind": PP.PLACE_LIBRARY_SOURCE}
+    assert PP.is_library(_photo("x.jpg", **flat))
+    assert not PP.is_library(_photo("x.jpg", **{**flat, "source_kind": "auto"}))
+    assert _plan(_photo("Velmora.jpg", **flat)) == (PP.AUTO, None, "velmora")
+    assert _plan(_photo("Happy guests.jpg", **flat)) == (PP.ASK, PP.NO_PLACE, None)
+    assert _plan(_photo("phon pelh.jpg", **flat)) == (PP.ASK, PP.WRONG_COUNTRY, "phon")
+    assert _plan(_photo("Sunset Maldives 2.jpg", **flat))[:2] == (PP.ASK, PP.WRONG_COUNTRY)
+    assert _plan(_photo("Keshgarr Airport.jpg", **flat)) == (PP.ASK, PP.WRONG_COUNTRY, "kesh")
+    assert _plan(_photo("Happy guests.jpg", **{**flat, "source_kind": "auto"})) == (PP.KEEP, "nothing", None)
+    loose = PP.plan_photo(_photo("Happy guests.jpg", drive_folder_id=None, **flat), _world(), BOTH)
+    assert loose.label_key == "happy guests @ source:s1"
+    linked = {**flat, "folder_state": fs.HAND, "folder_tour": "t1", "tour_id": "t1", "status": "matched"}
+    assert not PP.is_library(_photo("x.jpg", **linked))      # a person made this folder of the library a tour folder
 
 
 def test_the_order_of_the_answers():

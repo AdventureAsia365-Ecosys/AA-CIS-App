@@ -15,7 +15,8 @@ In a folder of places, the folder's own place is the answer for a label that nam
 specific place in the same label ("Stone Garden - Velmora" in the folder "Velmora" is the Stone Garden).
 
 :func:`foreign` looks the label up among the countries' names and the places of every other country. It is asked only
-when the photo's own country has no place for the label; inside a longer label only a name of two words or more counts.
+when the photo's own country has no place for the label. Inside a longer label a name of two words or more counts, and
+(S316) a one-word name of ``min_chars`` letters or more that is no word of a place name of the photo's own country.
 
 The thresholds are settings (services/photos/policy.py place_policy). Measured on 16/12/2026: 148 of 150 sampled
 automatic answers right (docs/implementation-notes/AA-1414.md).
@@ -183,6 +184,7 @@ class PlaceIndex:
         words = _country_names()[1]
         self.keys = sorted((k for k in inside if len(k) >= _MIN_KEY and k not in _KINDS and k not in words
                             and k not in _COUNTRY_WORDS and not is_generic_name(k)), key=lambda k: (-len(k), k))
+        self.words = frozenset(w for k in inside for w in k.split())     # every word of a name of the country
         self._by_letter: dict[str, list[str]] = {}
         self._by_word: dict[str, list[str]] = {}
         for k in self.keys:
@@ -366,22 +368,45 @@ def folder_place(path: Sequence[str], index: PlaceIndex, policy: PlacePolicy) ->
 
 # ── another country ───────────────────────────────────────────────────────────────────────────────────────────────
 class WorldIndex:
-    """Every usable place by its whole name and its name without kind words, to recognise a label of another country."""
+    """Every usable place by its whole name and its name without kind words, to recognise a label of another country.
+    ``single``: the places whose whole name is one word, the only ones a single word of a longer label may name
+    ("Crystal Lake" is ``crystal`` in ``by_key``, never a word of "Crystal clear water")."""
 
     def __init__(self, places: Iterable[CatalogPlace]):
         self.by_key: dict[str, list[CatalogPlace]] = {}
+        self.single: dict[str, list[CatalogPlace]] = {}
         for p in sorted(places, key=lambda p: p.destination_id):
             if is_generic_name(p.name):
                 continue
-            for k in {name_norm(p.name), *name_forms(p.name), core_key(p.name)}:
+            whole = {name_norm(p.name), *name_forms(p.name)}
+            for k in whole | {core_key(p.name)}:
                 if len(k) >= _MIN_KEY and k not in _KINDS and not is_generic_name(k):
                     self.by_key.setdefault(k, []).append(p)
+                    if k in whole and " " not in k:
+                        self.single.setdefault(k, []).append(p)
 
     def abroad(self, key: str, iso2: str) -> list[CatalogPlace]:
         return [p for p in self.by_key.get(key, ()) if _sold_as(p.country_iso2) != _sold_as(iso2)]
 
+    def abroad_single(self, word: str, iso2: str) -> list[CatalogPlace]:
+        return [p for p in self.single.get(word, ()) if _sold_as(p.country_iso2) != _sold_as(iso2)]
 
-def _places_abroad(label: str, iso2: str, world: WorldIndex) -> list[CatalogPlace]:
+
+def _one_word_abroad(label: str, iso2: str, world: WorldIndex, own: PlaceIndex, min_chars: int) -> list[CatalogPlace]:
+    """A one-word place name of another country inside a longer label ("Velmora Airport", "... - Ostrik"): at least
+    ``min_chars`` letters, no kind or generic word, no word of a name of the photo's own country (that word may mean
+    the place at home), and only a place whose whole name is that word (``WorldIndex.single``)."""
+    for w in label.split():
+        if len(w) < min_chars or w in _KINDS or is_generic_name(w) or w in own.words:
+            continue
+        found = world.abroad_single(w, iso2)
+        if found:
+            return found
+    return []
+
+
+def _places_abroad(label: str, iso2: str, world: WorldIndex, own: Optional[PlaceIndex] = None,
+                   policy: Optional[PlacePolicy] = None) -> list[CatalogPlace]:
     if len(label) < _MIN_KEY or label in _KINDS or is_generic_name(label):
         return []
     whole = world.abroad(label, iso2) or world.abroad(core_key(label), iso2)
@@ -392,15 +417,19 @@ def _places_abroad(label: str, iso2: str, world: WorldIndex) -> list[CatalogPlac
         found = [p for w in _windows(label, n) for p in world.abroad(w, iso2)]
         if found:
             return found
+    if own is not None and policy is not None:
+        return _one_word_abroad(label, iso2, world, own, policy.min_chars)
     return []
 
 
-def foreign(file_name: str, iso2: str, world: WorldIndex) -> Optional[Foreign]:
-    """The other country a file name points to, or None. A country's own name beats a place name."""
+def foreign(file_name: str, iso2: str, world: WorldIndex, own: Optional[PlaceIndex] = None,
+            policy: Optional[PlacePolicy] = None) -> Optional[Foreign]:
+    """The other country a file name points to, or None. A country's own name beats a place name. With ``own`` (the
+    places of the photo's country) and ``policy``, a one-word name inside a longer label counts too."""
     named = _named_countries(file_name)
     if _sold_as(iso2) in named:              # "... Laos", "Laos Vietnam border": a photo of Laos can be right here
         return None
-    places = _places_abroad(clean_label(file_name), iso2, world)
+    places = _places_abroad(clean_label(file_name), iso2, world, own, policy)
     countries = frozenset([*named, *(_sold_as(p.country_iso2) for p in places)])
     if named:
         there = [p for p in places if _sold_as(p.country_iso2) == named[0]]

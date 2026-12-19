@@ -45,7 +45,7 @@
   ["Sunset Maldives 2.jpg", "MV", null, "country_name"],
   ["Phon Pelh, Cambodia.jpg", "KH", "phon", "country_name"],
   ["bridge over the yarrow river at dawn.jpg", "CN", "river", "place_abroad"],
-  ["view of keshgarr hills.jpg", null, null, null],
+  ["view of keshgarr hills.jpg", "CN", "kesh", "place_abroad"],
   ["chaul dok uzbekistan.jpg", null, null, null],
   ["Night Market.jpg", null, null, null],
   ["Khmer style gate.jpg", null, null, null],
