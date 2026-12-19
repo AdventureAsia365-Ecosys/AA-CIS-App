@@ -20,6 +20,10 @@
 #                   $TMPDIR and removed after. A pass on a clean tree writes a stamp for this code; the hook (every mode
 #                   but --ci) then blocks a push whose changed integration tests have no stamp. Skip once, visibly:
 #                   AA_PREPUSH_SKIP_INTEGRATION=1 git push (say so in the PR body).
+#   frontend_node   AA-1449 (S316): when frontend/ changed, every `node --test` line of ci.yml and admin-routes.yml
+#                   (read from the workflow files at run time, so the list never drifts), run in frontend/; before, a
+#                   node test only CI ran turned a lane red a queue round later. Needs frontend/node_modules (SKIP
+#                   outside --ci without it, like frontend_tsc).
 #   --self-test     runs the decision logic on fixture diffs; invokes no lint/test tool.
 #   --select-only   AA-1136: print the test files fast mode and --integration would pick for the changes vs the base,
 #                   committed or not ("unit <path>" / "integration <path>" lines, "note <text>" for warnings), and exit
@@ -50,7 +54,7 @@
 set -uo pipefail
 
 SELF=$(realpath "${BASH_SOURCE[0]}")
-CHECK_IDS=(resource_ids text_guard quality_lint code_health flake8 unit integration frontend_kit frontend_tsc frontend_lint)
+CHECK_IDS=(resource_ids text_guard quality_lint code_health flake8 unit integration frontend_kit frontend_node frontend_tsc frontend_lint)
 
 # --- CI command lines, verbatim from .github/workflows/ci.yml (printed when a check fails) -----------------------
 # shellcheck disable=SC2054  # the commas belong to flake8's option values
@@ -75,6 +79,7 @@ GITLEAKS_VERSION=8.30.1 # .github/workflows/secret-scan.yml (gitleaks v8.30.1 in
 GITLEAKS_LOCAL=.tmp-session/gitleaks-8301/gitleaks # where the PR opener and the lanes keep the checked download
 CI_CMD[frontend_tsc]="cd frontend && npx tsc --noEmit -p .   (ci.yml Frontend Build > Type-check; next build stays CI-only)"
 CI_CMD[frontend_kit]="cd frontend && node app/_kit/core/check-kit-copy.mjs --self && node app/_kit/core/check-kit-copy.mjs --css . && node app/_kit/core/check-kit-copy.mjs --copy-text . && node app/_kit/core/check-kit-copy.mjs --suppressions <base eslint-suppressions.json> eslint-suppressions.json --base-files <git ls-tree -r --name-only <base> -- frontend/> [--new-rules <output of node scripts/kit-new-rules.mjs <base>>] && node app/_kit/core/check-kit-copy.mjs --no-kit-disable app --ignore _kit/core   (ci.yml Frontend Build > Kit core self-check; Frontend Lint > Suppressions do not grow, No inline disable of a kit rule)"
+CI_CMD[frontend_node]="cd frontend && <every 'node --test ...' line of .github/workflows/ci.yml and admin-routes.yml>   (ci.yml Frontend Build / Frontend Lint node tests; admin-routes.yml)"
 CI_CMD[frontend_lint]="cd frontend && npx eslint --prune-suppressions && git diff --exit-code eslint-suppressions.json   (ci.yml Frontend Lint; locally only the changed files, or all of frontend/ when the lint config, the kit rules or the suppressions file changed; fix, or after fixing old violations: npx eslint --prune-suppressions <files>)"
 # Checks that CI runs with continue-on-error: a failure is reported, never blocks.
 REPORT_ONLY=" "
@@ -128,7 +133,7 @@ plan_checks() {
     [[ $py == 1 ]] && echo unit
   fi
   [[ $it == 1 ]] && echo integration
-  [[ $fe == 1 ]] && { echo frontend_kit; echo frontend_tsc; echo frontend_lint; }
+  [[ $fe == 1 ]] && { echo frontend_kit; echo frontend_node; echo frontend_tsc; echo frontend_lint; }
   return 0
 }
 
@@ -376,12 +381,12 @@ self_test() {
   expect "Q0 case json: unit"                      fast 0 "resource_ids text_guard quality_lint code_health unit" tests/unit/quality/cases/a1_contract.json
   expect ".trivyignore: unit"                      fast 0 "resource_ids text_guard quality_lint code_health unit" .trivyignore
   expect "yaml registry: quality lint"             fast 0 "resource_ids text_guard quality_lint code_health" services/quality/registry.yaml
-  expect "frontend only: tsc + lint, never build"  fast 0 "resource_ids text_guard quality_lint code_health frontend_kit frontend_tsc frontend_lint" frontend/app/page.tsx
+  expect "frontend only: tsc + lint, never build"  fast 0 "resource_ids text_guard quality_lint code_health frontend_kit frontend_node frontend_tsc frontend_lint" frontend/app/page.tsx
   expect "workflow only: unit (CI gate tests)"     fast 0 "resource_ids text_guard quality_lint code_health unit" .github/workflows/ci.yml
   expect "ratchet config: unit"                    fast 0 "resource_ids text_guard quality_lint code_health unit" .github/coverage-ratchet.json
-  expect "mixed backend + frontend"                fast 0 "resource_ids text_guard quality_lint code_health flake8 unit frontend_kit frontend_tsc frontend_lint" shared/db.py frontend/lib/a.ts
+  expect "mixed backend + frontend"                fast 0 "resource_ids text_guard quality_lint code_health flake8 unit frontend_kit frontend_node frontend_tsc frontend_lint" shared/db.py frontend/lib/a.ts
   expect "full mode, docs only: python checks"     full 0 "resource_ids text_guard quality_lint code_health flake8 unit" docs/a.md
-  expect "full mode + frontend"                    full 0 "resource_ids text_guard quality_lint code_health flake8 unit frontend_kit frontend_tsc frontend_lint" frontend/a.tsx
+  expect "full mode + frontend"                    full 0 "resource_ids text_guard quality_lint code_health flake8 unit frontend_kit frontend_node frontend_tsc frontend_lint" frontend/a.tsx
   expect "--ci, docs only: never skips by diff"    full 1 "$all" docs/a.md
   expect "--ci, empty diff"                        fast 1 "$all"
 
@@ -391,6 +396,19 @@ self_test() {
   r=0; [[ $got == "services/a.py api/b.py " ]] || r=1; verdict "flake8 targets stay in CI scope" "$got" "$r"
   got="$(module_of services/quality/lint.py) $(module_of shared/llm_client/__init__.py)"
   r=0; [[ $got == "services.quality.lint shared.llm_client" ]] || r=1; verdict "module names" "$got" "$r"
+  # AA-1449: the CI node test list is read from the workflows: `run: node --test` and run-block lines, deduplicated,
+  # never a line with an expression or a shell operator; the repo's own workflows yield the kit core tests.
+  local wf; wf=$(mktemp)
+  printf '%s\n' '      - run: node --test --no-warnings lib/a.test.mjs' '        run: |' \
+    '          node --test lib/b.test.mjs lib/c.test.mjs' '          node --test lib/b.test.mjs lib/c.test.mjs' \
+    '          node --test lib/${{ matrix.x }}.mjs' '          node --test lib/d.test.mjs && rm -rf x' \
+    '          echo node --test lib/e.test.mjs' >"$wf"
+  got=$(ci_node_tests "$wf" | tr '\n' '|')
+  r=0; [[ $got == "node --test --no-warnings lib/a.test.mjs|node --test lib/b.test.mjs lib/c.test.mjs|" ]] || r=1
+  verdict "ci node tests: run lines, deduplicated, no expression or operator" "$got" "$r"
+  rm -f "$wf"
+  got=$(ci_node_tests | grep -c 'lib/kitCore.test.mjs')
+  r=0; [[ $got == 1 ]] || r=1; verdict "ci node tests: the repo workflows list the kit core tests once" "$got" "$r"
   # Frontend lint targets: changed lintable files only (relative to frontend/); a config / rule / suppressions change
   # lints everything; non-code and deleted files are dropped.
   got=$(frontend_lint_targets frontend/app/layout.tsx frontend/app/globals.css frontend/app/gone.tsx docs/a.md | tr '\n' ' ')
@@ -801,6 +819,26 @@ run_integration() {
 # outside core/tokens.css, no inline disable of a kit rule in page code, and the ESLint suppressions file does not
 # grow against the diff base (new entries only in files the base did not have) (CI: Frontend Build "Kit core
 # self-check" + Frontend Lint "Suppressions do not grow" and "No inline disable of a kit rule").
+# ci_node_tests [WORKFLOW...]: the distinct `node --test ...` commands of the workflows (default: ci.yml and
+# admin-routes.yml), one per line, `run: ` stripped. Every one runs in frontend/ in CI.
+ci_node_tests() {
+  local files=("$@")
+  (( ${#files[@]} )) || files=(.github/workflows/ci.yml .github/workflows/admin-routes.yml)
+  sed -nE 's/^[[:space:]]*(-[[:space:]]+)?(run:[[:space:]]+)?(node --test [^$`;|&]*[^$`;|&[:space:]])[[:space:]]*$/\3/p' "${files[@]}" 2>/dev/null \
+    | awk '!seen[$0]++'
+}
+
+# do_frontend_node: the CI node test list (ci_node_tests) in frontend/; no command found is a failure (the reader broke).
+do_frontend_node() {
+  local cmds=()
+  mapfile -t cmds < <(ci_node_tests)
+  if (( ${#cmds[@]} == 0 )); then
+    fail_check frontend_node "no 'node --test' line found in the workflows" "fix ci_node_tests in scripts/pre-push.sh"
+    return
+  fi
+  node_check frontend frontend_node bash -c 'for c in "$@"; do echo "\$ $c"; read -ra argv <<<"$c"; "${argv[@]}" || exit $?; done' _ "${cmds[@]}"
+}
+
 do_frontend_kit() {
   if ! command -v node >/dev/null 2>&1; then fail_check frontend_kit "node is not installed" "install Node 22 (CI: setup-node 22)"; return; fi
   local base_file=$LOG_DIR/base-eslint-suppressions.json base_list=$LOG_DIR/base-frontend-files.txt supp=(true)
@@ -1055,6 +1093,7 @@ main() {
       unit) do_unit ;;
       integration) do_integration ;;
       frontend_kit) do_frontend_kit ;;
+      frontend_node) do_frontend_node ;;
       frontend_tsc) node_check frontend "$id" npx tsc --noEmit -p . ;;
       frontend_lint) do_frontend_lint ;;
       lean_guard) run_check "$id" "$PY -B tools/repo/lean_guard.py --base $BASE --head $HEAD_REF (change-guard.yml lean)" \
