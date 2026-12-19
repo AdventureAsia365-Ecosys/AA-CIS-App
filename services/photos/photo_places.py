@@ -27,12 +27,13 @@ from typing import Any, Iterable, Mapping, Optional
 
 from services.photos import folder_score as fs
 from services.photos import place_match as pm
-from services.photos.folder_links import PATH_SEP, source_open
+from services.photos.folder_links import PATH_SEP
 from services.photos.match import MATCHED, place_label, resolve_destination
 
 WRONG_COUNTRY, PLACE, NO_PLACE = "wrong_country", "place", "no_place"
 OPEN, ACCEPTED, SET, DISMISSED = "open", "accepted", "set", "dismissed"
 PLACES, FLAGS = "places", "flags"                       # the parts of a run
+PLACE_LIBRARY_SOURCE = "place_library"                  # shared.drive_source.kind of a flat folder of places
 KINDS_OF = {PLACES: (PLACE, NO_PLACE), FLAGS: (WRONG_COUNTRY,)}
 
 SYSTEM = "system:"
@@ -75,7 +76,8 @@ ROUTES_SQL = """
              WHERE tp.source_id = COALESCE(rt.source_group_id, rt.tour_id)::text)::text AS places
       FROM silver_aa_internal.raw_tours rt WHERE rt.tour_id = ANY($1::uuid[])"""
 PHOTOS_SQL = """
-    SELECT p.id::text AS id, p.drive_source_id::text AS source_id, s.country_iso2 AS iso2, p.drive_folder_id,
+    SELECT p.id::text AS id, p.drive_source_id::text AS source_id, s.country_iso2 AS iso2, s.kind AS source_kind,
+           p.drive_folder_id,
            p.folder_path, p.file_name, p.tour_id::text AS tour_id, p.destination_id::text AS destination_id, p.status,
            p.match_source, p.destination_match_source,
            l.state AS folder_state, l.reason AS folder_reason, l.tour_id::text AS folder_tour,
@@ -88,6 +90,12 @@ PHOTOS_SQL = """
       LEFT JOIN shared.photo_place_review r ON r.photo_id = p.id
      WHERE p.drive_source_id = ANY($1::uuid[]) AND p.status IN ('matched', 'unmatched')
      ORDER BY p.drive_source_id, p.folder_path, p.file_name, p.id"""
+# The places part may run on a source: a place library always (it has no tour to know first), any other source once a
+# reviewed photo_match apply wrote its folder links (folder_links.source_open).
+PLACES_OPEN_SQL = """
+    SELECT s.kind = 'place_library'
+           OR EXISTS (SELECT 1 FROM shared.photo_folder_link l WHERE l.drive_source_id = s.id) AS open
+      FROM shared.drive_source s WHERE s.id = $1::uuid"""
 
 # One question or followed decision per photo. A person's decision on the same label is never overwritten; a photo that
 # changed since it was read (another tour, a tour given by hand, a place, rejected) is left to the next run.
@@ -239,9 +247,17 @@ async def load_world(conn, photos: Iterable[Mapping]) -> World:
 
 # ── planning (pure) ───────────────────────────────────────────────────────────────────────────────────────────────
 def is_library(photo: Mapping) -> bool:
-    """The photo sits in a folder of places (by the matcher or by a person), not in a tour folder."""
+    """The photo sits in a folder of places (by the matcher or by a person), not in a tour folder. A photo of a place
+    library source without a folder link (stored before the links existed, or never linked) is one too."""
+    if photo["folder_state"] is None:
+        return photo.get("source_kind") == PLACE_LIBRARY_SOURCE
     return photo["folder_state"] == fs.LIBRARY or (photo["folder_state"] == fs.HAND
                                                    and photo["folder_reason"] == fs.LIBRARY)
+
+
+def folder_of(photo: Mapping) -> Optional[str]:
+    """The folder a label that names no place is answered in; a photo stored without its Drive folder: its source."""
+    return photo["drive_folder_id"] or (f"source:{photo['source_id']}" if photo.get("source_id") else None)
 
 
 def set_alone(photo: Mapping) -> bool:
@@ -269,7 +285,7 @@ def _judge_abroad(photo: Mapping, found: pm.Foreign, world: World) -> Optional[s
 def _wanted(photo: Mapping, world: World, parts: Iterable[str]) -> PhotoPlan:
     """What the photo should get, whatever was asked before."""
     iso2, name = photo["iso2"].strip(), photo["file_name"]
-    key = pm.label_key(name, photo["drive_folder_id"], iso2)
+    key = pm.label_key(name, folder_of(photo), iso2)
     own = world.tour_places.get(photo["tour_id"] or "", ())
     hit = resolve_destination(place_label(name), own) if own else None
     if hit and hit.outcome == MATCHED:
@@ -279,7 +295,7 @@ def _wanted(photo: Mapping, world: World, parts: Iterable[str]) -> PhotoPlan:
     folder = world.folder(iso2, photo["folder_path"] or "") if is_library(photo) else None
     answer = world.answer(iso2, name, folder)
     if pm.names_no_place(answer):
-        found = pm.foreign(name, iso2, world.abroad)
+        found = pm.foreign(name, iso2, world.abroad, world.country(iso2), world.policy)
         if found:
             why_not = _judge_abroad(photo, found, world) if FLAGS in parts else "abroad"
             if why_not:
@@ -293,7 +309,7 @@ def _wanted(photo: Mapping, world: World, parts: Iterable[str]) -> PhotoPlan:
         return PhotoPlan(photo, ASK, None, PLACE, key, answer.label, answer.place, answer.rule, answer.score,
                          answer.reason, None, answer.candidates)
     if is_library(photo):
-        here = pm.folder_key(answer.label, photo["drive_folder_id"])
+        here = pm.folder_key(answer.label, folder_of(photo))
         return PhotoPlan(photo, ASK, None, NO_PLACE, here, answer.label, reason=answer.reason)
     return PhotoPlan(photo, KEEP, "nothing", label_key=key)       # a tour photo belongs to its tour already
 
@@ -444,6 +460,13 @@ async def apply_plans(conn, plans: Iterable[PhotoPlan], world: World) -> dict:
 
 
 # ── one run ───────────────────────────────────────────────────────────────────────────────────────────────────────
+async def places_open(conn, source_id: Optional[str]) -> bool:
+    """The places part may run on this source (PLACES_OPEN_SQL)."""
+    if not source_id:
+        return False
+    return bool(await conn.fetchval(PLACES_OPEN_SQL, source_id))
+
+
 async def plan_sources(conn, source_ids: Iterable[str], parts: Iterable[str]) -> tuple[list[PhotoPlan], World]:
     photos = [dict(r) for r in await conn.fetch(PHOTOS_SQL, list(source_ids))]
     world = await load_world(conn, photos)
@@ -464,10 +487,11 @@ def count(plans: Iterable[PhotoPlan]) -> dict:
 
 
 async def sync_source(conn, source_id: Optional[str]) -> Optional[dict]:
-    """The place part of one photo_sync: None while the setting is off or the source has no folder links."""
+    """The place part of one photo_sync: None while the setting is off, or the source is not a place library and has no
+    folder links."""
     from services.photos.policy import place_match_on_sync
 
-    if not source_id or not await place_match_on_sync() or not await source_open(conn, source_id):
+    if not source_id or not await place_match_on_sync() or not await places_open(conn, source_id):
         return None
     plans, world = await plan_sources(conn, [source_id], (PLACES, FLAGS))
     return {**count(plans), "written": await apply_plans(conn, plans, world)}

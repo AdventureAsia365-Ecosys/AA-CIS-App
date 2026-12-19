@@ -391,6 +391,37 @@ async def test_a_source_without_folder_links_waits(x):
 
 
 @pytest.mark.asyncio
+async def test_a_place_library_source_is_matched_without_folder_links(x):
+    """S316: a place library has no tour to know first. Its photos get a place, a question or a flag with no link row,
+    also a photo stored without its Drive folder (synced before the links existed)."""
+    w = x.w
+    await x.place(f"{TAG} Velmora")
+    await x.place(f"{TAG} Quillan Bay", NEXT_DOOR)
+    await x.place("Zzqorvath", NEXT_DOOR)                     # a one-word place of the country next door
+    flat = _id("flat")
+    w.add(flat, "", f"{TAG} Velmora 7.jpg", "sunset.jpg", f"{TAG} Quillan Bay 3.jpg", "Zzqorvath Airport 2.jpg",
+          "Sunset Maldives 4.jpg")
+    await w.sync()
+    await w.pool.execute("UPDATE shared.drive_source SET kind = 'place_library' WHERE id = $1::uuid", w.source)
+    await w.pool.execute("UPDATE shared.place_photo SET drive_folder_id = NULL WHERE file_name = 'sunset.jpg' "
+                         "AND drive_source_id = $1::uuid", w.source)
+    async with w.pool.acquire() as conn:
+        assert await PP.places_open(conn, w.source) and not await FL.source_open(conn, w.source)
+
+    res = (await w.match(parts=BOTH, dry_run=False))["places"]
+    assert res["sources"][0]["stopped"] is None and res["photos"] == 5
+    assert res["written"] == {"placed": 1, "asked": 4, "hidden": 0, "closed": 0, "followed": 0}
+    assert _has(await x.photo(f"{TAG} Velmora 7.jpg"), place=f"{TAG} Velmora", on_place=True)
+    assert await x.question("sunset.jpg") == ("no_place", "open", None, "no_place_of_country", None)
+    assert await x.question(f"{TAG} Quillan Bay 3.jpg") == (
+        "wrong_country", "open", f"{TAG} Quillan Bay", "place_abroad", None)
+    assert await x.question("Zzqorvath Airport 2.jpg") == ("wrong_country", "open", "Zzqorvath", "place_abroad", None)
+    assert (await x.question("Sunset Maldives 4.jpg"))[:2] == ("wrong_country", "open")
+    assert await w.pool.fetchval("SELECT count(*) FROM shared.photo_folder_link WHERE drive_source_id = $1::uuid",
+                                 w.source) == 0
+
+
+@pytest.mark.asyncio
 async def test_a_photo_assigned_alone_answers_its_own_question(x):
     w = x.w
     _loop, tour, _pictures = await _ready(x)
