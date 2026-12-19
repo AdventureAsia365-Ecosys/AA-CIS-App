@@ -128,6 +128,15 @@ def test_a_one_word_name_abroad_needs_its_letters_and_no_word_of_home():
     assert M.foreign("misty Ilsen hills.jpg", HOME, world, home, POLICY) is None   # a word of a place name at home
 
 
+def test_a_one_word_name_abroad_is_a_whole_place_name_not_the_core_of_a_longer_one():
+    lake = M.CatalogPlace("lake", "Glassen Lake", "CN")               # core key "glassen", never a whole name
+    world, home = M.WorldIndex(PLACES + ABROAD + [lake]), M.PlaceIndex(PLACES)
+    assert M.foreign("Glassen clear water 2.jpg", HOME, world, home, POLICY) is None
+    assert M.foreign("sunset at the glassen pool.jpg", HOME, world, home, POLICY) is None
+    assert M.foreign("Glassen Lake at dawn.jpg", HOME, world, home, POLICY).place.destination_id == "lake"   # whole
+    assert M.foreign("Keshgarr Airport.jpg", HOME, world, home, POLICY).place.destination_id == "kesh"      # one word
+
+
 def test_label_keys():
     key = M.label_key
     assert key("Velmora (2).jpg", "f1", HOME) == key("velmora_3.JPG", "f2", HOME) == "velmora"

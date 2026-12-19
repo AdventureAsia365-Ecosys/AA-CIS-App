@@ -27,7 +27,7 @@ from typing import Any, Iterable, Mapping, Optional
 
 from services.photos import folder_score as fs
 from services.photos import place_match as pm
-from services.photos.folder_links import PATH_SEP
+from services.photos.folder_links import PATH_SEP, source_open
 from services.photos.match import MATCHED, place_label, resolve_destination
 
 WRONG_COUNTRY, PLACE, NO_PLACE = "wrong_country", "place", "no_place"
@@ -90,8 +90,9 @@ PHOTOS_SQL = """
       LEFT JOIN shared.photo_place_review r ON r.photo_id = p.id
      WHERE p.drive_source_id = ANY($1::uuid[]) AND p.status IN ('matched', 'unmatched')
      ORDER BY p.drive_source_id, p.folder_path, p.file_name, p.id"""
-# The places part may run on a source: a place library always (it has no tour to know first), any other source once a
-# reviewed photo_match apply wrote its folder links (folder_links.source_open).
+# The places part of an administrator's photo_match may run on a source: a place library always (it has no tour to know
+# first; the dry run is read before the apply), any other source once a reviewed photo_match apply wrote its folder links
+# (folder_links.source_open). The night photo_sync keeps to source_open alone (sync_source).
 PLACES_OPEN_SQL = """
     SELECT s.kind = 'place_library'
            OR EXISTS (SELECT 1 FROM shared.photo_folder_link l WHERE l.drive_source_id = s.id) AS open
@@ -487,11 +488,12 @@ def count(plans: Iterable[PhotoPlan]) -> dict:
 
 
 async def sync_source(conn, source_id: Optional[str]) -> Optional[dict]:
-    """The place part of one photo_sync: None while the setting is off, or the source is not a place library and has no
-    folder links."""
+    """The place part of one photo_sync: None while the setting is off or the source has no folder links. A place
+    library without links is left to the administrator's photo_match (dry run, then apply): a night run never writes
+    places or flags nobody read first (the setting's promise, CIS 551)."""
     from services.photos.policy import place_match_on_sync
 
-    if not source_id or not await place_match_on_sync() or not await places_open(conn, source_id):
+    if not source_id or not await place_match_on_sync() or not await source_open(conn, source_id):
         return None
     plans, world = await plan_sources(conn, [source_id], (PLACES, FLAGS))
     return {**count(plans), "written": await apply_plans(conn, plans, world)}

@@ -422,6 +422,28 @@ async def test_a_place_library_source_is_matched_without_folder_links(x):
 
 
 @pytest.mark.asyncio
+async def test_the_night_sync_leaves_a_place_library_nobody_applied_alone(x, monkeypatch):
+    """S316 review: only the administrator's photo_match (dry run read, then apply) opens a place library without folder
+    links; the night photo_sync with the setting on writes no place, question or flag there."""
+    w = x.w
+    await x.place(f"{TAG} Velmora")
+    await x.place("Zzqorvath", NEXT_DOOR)
+    w.add(_id("flat"), "", f"{TAG} Velmora 7.jpg", "Zzqorvath Airport 2.jpg")
+    await w.sync()
+    await w.pool.execute("UPDATE shared.drive_source SET kind = 'place_library' WHERE id = $1::uuid", w.source)
+
+    async def on():
+        return True
+    monkeypatch.setattr("services.photos.policy.place_match_on_sync", on)
+    async with w.pool.acquire() as conn:
+        assert await PP.places_open(conn, w.source) and await PP.sync_source(conn, w.source) is None
+    w.add(_id("flat"), "", "Zzqorvath Airport 3.jpg")
+    assert (await w.sync())["place_match"] is None
+    assert (await x.photo(f"{TAG} Velmora 7.jpg"))["place"] is None
+    assert await x.question("Zzqorvath Airport 2.jpg") is None and await x.question("Zzqorvath Airport 3.jpg") is None
+
+
+@pytest.mark.asyncio
 async def test_a_photo_assigned_alone_answers_its_own_question(x):
     w = x.w
     _loop, tour, _pictures = await _ready(x)

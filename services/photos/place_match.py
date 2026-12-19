@@ -368,29 +368,38 @@ def folder_place(path: Sequence[str], index: PlaceIndex, policy: PlacePolicy) ->
 
 # ── another country ───────────────────────────────────────────────────────────────────────────────────────────────
 class WorldIndex:
-    """Every usable place by its whole name and its name without kind words, to recognise a label of another country."""
+    """Every usable place by its whole name and its name without kind words, to recognise a label of another country.
+    ``single``: the places whose whole name is one word, the only ones a single word of a longer label may name ("Crystal
+    Lake" is ``crystal`` in ``by_key``, never a word of "Crystal clear water")."""
 
     def __init__(self, places: Iterable[CatalogPlace]):
         self.by_key: dict[str, list[CatalogPlace]] = {}
+        self.single: dict[str, list[CatalogPlace]] = {}
         for p in sorted(places, key=lambda p: p.destination_id):
             if is_generic_name(p.name):
                 continue
-            for k in {name_norm(p.name), *name_forms(p.name), core_key(p.name)}:
+            whole = {name_norm(p.name), *name_forms(p.name)}
+            for k in whole | {core_key(p.name)}:
                 if len(k) >= _MIN_KEY and k not in _KINDS and not is_generic_name(k):
                     self.by_key.setdefault(k, []).append(p)
+                    if k in whole and " " not in k:
+                        self.single.setdefault(k, []).append(p)
 
     def abroad(self, key: str, iso2: str) -> list[CatalogPlace]:
         return [p for p in self.by_key.get(key, ()) if _sold_as(p.country_iso2) != _sold_as(iso2)]
 
+    def abroad_single(self, word: str, iso2: str) -> list[CatalogPlace]:
+        return [p for p in self.single.get(word, ()) if _sold_as(p.country_iso2) != _sold_as(iso2)]
+
 
 def _one_word_abroad(label: str, iso2: str, world: WorldIndex, own: PlaceIndex, min_chars: int) -> list[CatalogPlace]:
     """A one-word place name of another country inside a longer label ("Velmora Airport", "... - Ostrik"): at least
-    ``min_chars`` letters, no kind or generic word, and no word of a name of the photo's own country (that word may mean
-    the place at home)."""
+    ``min_chars`` letters, no kind or generic word, no word of a name of the photo's own country (that word may mean
+    the place at home), and only a place whose whole name is that word (``WorldIndex.single``)."""
     for w in label.split():
         if len(w) < min_chars or w in _KINDS or is_generic_name(w) or w in own.words:
             continue
-        found = world.abroad(w, iso2)
+        found = world.abroad_single(w, iso2)
         if found:
             return found
     return []
