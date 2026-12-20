@@ -22,8 +22,13 @@ Rules
   (shared/sentry_init.py: max_request_body_size "never", before_send pops request.data); frame locals, which hold the
   token and the parsed body on an unhandled error, are dropped by fix/sentry-frame-locals (S249, merged with this);
   the staff audit middleware stores no body (api/middleware/staff_audit.py).
-- Timeouts: 2 s for reads, 5 s for the agency list and the data coverage counts (one CRM transaction per agency),
-  10 s for writes (the owner invite sends its SES mail inside the CRM transaction).
+- Timeouts: 2 s for one-row reads, 5 s for the reads that walk a whole registry or every agency (``SLOW_READS``: the
+  agency list and one agency's summary, the data coverage counts, the check registry, the privacy evidence, the
+  settings registry and one setting's history), 10 s for writes (the owner invite sends its SES mail inside the CRM
+  transaction). AA-1454 (Sentry AA-CIS-API-1H): every relay failure from 21/11 to 18/12 was an httpx ReadTimeout on a
+  GET; the settings registry and the agency summary ran at 2 s and move to 5 s. ``/ops-checks`` already had 5 s and
+  still timed out once, so the CRM side was slow at those moments (a cold CRM task): a longer timeout here does not
+  fix that and stays bounded.
 """
 from __future__ import annotations
 
@@ -40,12 +45,21 @@ from api.services.platform_apps import _cognito_bearer
 
 logger = structlog.get_logger()
 
-READ_TIMEOUT_S = 2.0
-LIST_TIMEOUT_S = 5.0
-WRITE_TIMEOUT_S = 10.0
+READ_TIMEOUT_S = 2.0  # technical-constant: transport bound of a one-row CRM read inside a staff page request
+LIST_TIMEOUT_S = 5.0  # technical-constant: transport bound of a CRM read over a whole registry or every agency
+WRITE_TIMEOUT_S = 10.0  # technical-constant: transport bound of a CRM write (the owner invite mails inside its tx)
 
 _ID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 _T = rf"/tenants/{_ID}"
+_SETTING_KEY = r"crm(\.[a-z0-9_]+){2,}"
+
+# The GETs that get LIST_TIMEOUT_S (full match). /tenants and /data-coverage open one CRM transaction per agency and
+# /tenants/{id} gathers one agency's summary; /ops-checks reads every check's settings (S287: 3.8 s once on a cold CRM
+# task); /settings and /settings/{key}/history read the whole registry or a key's every value (AA-1454: 2 s timed out).
+SLOW_READS: tuple[re.Pattern[str], ...] = tuple(re.compile(p) for p in (
+    r"/tenants", _T, r"/data-coverage", r"/ops-checks", r"/privacy-evidence",
+    r"/settings", rf"/settings/{_SETTING_KEY}/history",
+))
 
 # (method, full-match pattern) — the L1 routes of crm.ops.v1 this console uses (AA-941 spec "partner_api").
 ALLOWED: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
@@ -81,8 +95,8 @@ ALLOWED: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         # AA-1174 (crm.ops.v1 1.18): consent capture and campaign sends to opted-in contacts, counts only, read by
         # Platform › Compliance on Refresh evidence (api/services/compliance_crm.py).
         ("GET", r"/privacy-evidence"),
-        ("GET", r"/settings/crm(\.[a-z0-9_]+){2,}/history"),
-        ("POST", r"/settings/crm(\.[a-z0-9_]+){2,}/changes"),
+        ("GET", rf"/settings/{_SETTING_KEY}/history"),
+        ("POST", rf"/settings/{_SETTING_KEY}/changes"),
         ("POST", rf"/settings/changes/{_ID}/(approve|reject)"),
     )
 )
@@ -104,10 +118,7 @@ def _pattern(method: str, path: str) -> str:
 def _timeout(method: str, path: str) -> float:
     if method != "GET":
         return WRITE_TIMEOUT_S
-    # /tenants and /data-coverage open one CRM transaction per agency; /ops-checks reads every check's settings
-    # (S287: 3.8 s once on a cold CRM task, over the 2 s read timeout).
-    slow = ("/tenants", "/data-coverage", "/ops-checks", "/privacy-evidence")
-    return LIST_TIMEOUT_S if path in slow else READ_TIMEOUT_S
+    return LIST_TIMEOUT_S if any(p.fullmatch(path) for p in SLOW_READS) else READ_TIMEOUT_S
 
 
 def _problem(detail: str, message: str) -> dict[str, Any]:

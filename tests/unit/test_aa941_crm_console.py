@@ -343,3 +343,20 @@ def test_verified_workforce_token_reaches_the_aa936_jobs_relay(workforce, monkey
     res = TestClient(app).get("/admin/platform/apps/crm/jobs", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 200, res.text
     assert seen["auth"] == f"Bearer {token}"
+
+
+def test_aa1454_registry_and_agency_reads_get_the_list_timeout():
+    # Sentry AA-CIS-API-1H: the settings registry, a setting's history and an agency summary timed out at 2 s.
+    slow = ["/tenants", f"/tenants/{TID}", "/data-coverage", "/ops-checks", "/privacy-evidence", "/settings",
+            "/settings/crm.alerts.queue_depth/history"]
+    for path in slow:
+        assert crm_console.is_allowed("GET", path), path
+        assert crm_console._timeout("GET", path) == crm_console.LIST_TIMEOUT_S, path
+    for path in ("/console", f"/tenants/{TID}/usage", f"/tenants/{TID}/members", "/llm/connection-shares"):
+        assert crm_console._timeout("GET", path) == crm_console.READ_TIMEOUT_S, path
+    # A write keeps the write bound even on a path a slow read shares; a near miss is not a slow read.
+    assert crm_console._timeout("POST", "/settings/crm.alerts.queue_depth/changes") == crm_console.WRITE_TIMEOUT_S
+    assert crm_console._timeout("POST", "/tenants") == crm_console.WRITE_TIMEOUT_S
+    assert crm_console._timeout("GET", "/settings/crm.alerts/history") == crm_console.READ_TIMEOUT_S
+    assert crm_console._timeout("GET", "/settingsx") == crm_console.READ_TIMEOUT_S
+    assert crm_console.READ_TIMEOUT_S < crm_console.LIST_TIMEOUT_S < crm_console.WRITE_TIMEOUT_S
