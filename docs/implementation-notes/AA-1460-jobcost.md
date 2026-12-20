@@ -10,8 +10,8 @@ CIS parts ship in their own PRs with notes `AA-1460-opsstatus.md` and `AA-1460-b
   `sum(JOB_COST_SQL)`. `JOB_COST_SQL` sums `shared.llm_call_log` per job row, so the statement ran one
   `llm_call_log_job_idx` probe per job plus a heap read per ledger row (~15,000 jobs, ~79,000 buffers, 355 ms mean,
   max 2.9 s in W52; it grows with the job table and every wave's ledger rows).
-- **One ledger pass, same totals.** `queue.JOB_COST_SUMMARY_SQL` groups the ledger by `job_id` once (bounded by the
-  same 30-day cut-off) and hash-joins it to the window's jobs. The bound is exact: both `shared.job.created_at` and
+- **One ledger pass, same totals.** `admin_job_runner.JOB_COST_SUMMARY_SQL` groups the ledger by `job_id` once
+  (bounded by the same 30-day cut-off) and hash-joins it to the window's jobs. The bound is exact: both `shared.job.created_at` and
   `shared.llm_call_log.created_at` default to `now()`, and a job's calls are written only after the job row
   committed and was claimed, so a ledger row of a job in the window is never older than the window start. A ledger
   row of a job created before the window is not joined, as before.
@@ -25,8 +25,8 @@ CIS parts ship in their own PRs with notes `AA-1460-opsstatus.md` and `AA-1460-b
 
 ## Changed
 
-- `shared/jobs/queue.py`: `JOB_COST_SUMMARY_SQL`.
-- `api/routers/admin_job_runner.py`: `summary` reads it.
+- `api/routers/admin_job_runner.py`: `JOB_COST_SUMMARY_SQL` (next to the route; `shared/jobs/queue.py` is at its
+  code-health line budget), `summary` reads it.
 - `tests/integration/test_aa1460_job_cost_summary.py`: new; compares with the per-row statement it replaces.
 
 ## Tradeoffs

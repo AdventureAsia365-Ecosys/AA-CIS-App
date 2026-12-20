@@ -1,4 +1,4 @@
-"""AA-1460 (C4.3 W52) — the Jobs page summary reads the ledger once (queue.JOB_COST_SUMMARY_SQL) instead of summing
+"""AA-1460 (C4.3 W52) — the Jobs page summary reads the ledger once (JOB_COST_SUMMARY_SQL) instead of summing
 JOB_COST_SQL per job row. On a real Postgres it must give exactly the counts and costs of the per-row statement it
 replaces (kept here as the reference): jobs with and without a cost stamp, with several ledger rows, with none, a job
 just inside the 30-day window and one just outside it whose ledger rows fall inside it, and ledger rows of no job."""
@@ -12,6 +12,7 @@ import pytest_asyncio
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
+from api.routers.admin_job_runner import JOB_COST_SUMMARY_SQL  # noqa: E402
 from shared.jobs import queue  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
@@ -74,7 +75,7 @@ def _by_key(rows) -> dict:
 @pytest.mark.asyncio
 async def test_summary_matches_the_per_row_sum(pool):
     await _seed(pool)
-    new = _by_key(await pool.fetch(queue.JOB_COST_SUMMARY_SQL))
+    new = _by_key(await pool.fetch(JOB_COST_SUMMARY_SQL))
     assert new == _by_key(await pool.fetch(REF_SUMMARY_SQL))
     assert new[("aa1460_write", "succeeded")] == (2, round(0.0 + 0.3 + 0.05 + 0.25, 6))
     assert new[("aa1460_write", "failed")] == (1, round(0.43, 6))   # no stamp: the column is the handler part

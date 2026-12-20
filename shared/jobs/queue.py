@@ -659,27 +659,6 @@ LLM_COST_SQL = (
 HANDLER_COST_SQL = "(j.cost_usd - coalesce((j.progress->'cost_stamp'->>'llm_usd')::numeric, 0))"
 JOB_COST_SQL = f"({HANDLER_COST_SQL} + {LLM_COST_SQL})"
 
-# AA-1460 (C4.3 W52): the Jobs page summary (GET /admin/job-runner/summary): jobs created in the last 30 days per kind
-# and status with their live cost (JOB_COST_SQL's handler part + ledger sum). It used to sum JOB_COST_SQL per row, i.e.
-# one llm_call_log index probe plus a heap read per ledger row for each of the ~15,000 jobs (~79,000 buffers, 355 ms
-# mean in W52). Now the ledger is read once and grouped by job (a hash join). Same totals: a job's ledger rows are
-# written after the job row (created_at defaults to now() in both tables and a call runs only once its job was
-# claimed), so the window that bounds the jobs bounds their ledger rows too. shared.llm_call_daily has no job
-# dimension, so the daily roll-up cannot serve this sum.
-JOB_COST_SUMMARY_SQL = f"""
-    WITH w AS (SELECT now() - interval '30 days' AS since),
-    jobs AS (
-        SELECT j.id, j.kind, j.status, {HANDLER_COST_SQL} AS handler FROM shared.job j, w WHERE j.created_at >= w.since
-    ), led AS (
-        SELECT l.job_id, sum(l.cost_usd) AS usd FROM shared.llm_call_log l, w
-         WHERE l.job_id IS NOT NULL AND l.created_at >= w.since GROUP BY l.job_id
-    )
-    SELECT jobs.kind, jobs.status, count(*)::int AS n,
-           coalesce(sum(jobs.handler + coalesce(led.usd, 0)), 0)::float AS cost_usd
-      FROM jobs LEFT JOIN led ON led.job_id = jobs.id
-     GROUP BY jobs.kind, jobs.status
-"""
-
 _LIST_COLUMNS = (
     "j.id::text AS id, kind, status, attempt, max_attempts, payload, progress, result, "
     f"{JOB_COST_SQL}::float AS cost_usd, {LLM_COST_SQL}::float AS llm_cost_usd, "
