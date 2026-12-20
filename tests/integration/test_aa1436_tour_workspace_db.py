@@ -52,7 +52,7 @@ async def test_one_tour_statement_runs_as_cis_app(conn, name):  # noqa: F811 —
 async def _tour(c, name: str, *, seo: bool) -> str:
     tour_id = str(uuid.uuid4())
     await c.execute("INSERT INTO silver_aa_internal.raw_tours (tour_id, tenant_id, batch_id, src_name, country, "
-                    "duration, source_status, src_itineraries) VALUES ($1, $2, $3, $4, 'Testland', '3 days', "
+                    "duration, source_status, src_itineraries) VALUES ($1, $2, $3, $4, 'Vietnam', '3 days', "
                     "'active', 'Day 1 — Velmora\nWalk.')", tour_id, MASTER_TENANT, BATCH_ID, name)
     await c.execute("INSERT INTO gold_aa_internal.published_tours (tour_id, generated_content_id, tenant_id, aa_name, "
                     "aa_summary, aa_highlights, aa_itineraries, master_status, published_at) VALUES ($1, $2, $3, $4, "
