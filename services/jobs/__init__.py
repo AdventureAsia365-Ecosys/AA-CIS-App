@@ -30,6 +30,7 @@ from . import staff_invite_email_job  # noqa: F401  AA-816 (S242 invitation e-ma
 from . import staff_security_notice_email_job  # noqa: F401  AA-1373 (sign-in reset notice e-mail)
 from . import erasure_job  # noqa: F401  AA-839 (data erasure DRY RUN / approved apply)
 from . import tripplanner_purge_job  # noqa: F401  AA-987 (TripPlanner cache purge on a lifecycle event)
+from . import tour_place_read_job  # noqa: F401  AA-1461 (stored places of TripPlanner country browse, per tour)
 from . import tour_retirement_jobs  # noqa: F401  AA-1039 R6 (retired tour fan-out, WordPress draft, tenant e-mail)
 from . import supply_content_draft_job  # noqa: F401  AA-835 (LLM draft of Booking supply content)
 from . import supply_media_purge_job  # noqa: F401  AA-835 (CIS copies of a withdrawn Booking photo)
