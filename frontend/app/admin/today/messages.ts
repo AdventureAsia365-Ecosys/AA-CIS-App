@@ -22,6 +22,8 @@ export const MY_WORK = defineMessages(
     tourSyncUnproven: "Tour data not checked for too long (Tour sync)",
     platformNeedsYou: "Platform: needs you",
     platformSource: "Platform status",
+    ownQueue: "Your queue",
+    everythingElse: "Everything else",
     engineeringHidden: "Engineering rows are hidden on your Today page.",
     nextWatch: (label: string, n: number) => `${label}: ${n} waiting`,
     bandApprove: "Needs your approval",
@@ -97,9 +99,6 @@ export const MY_WORK = defineMessages(
       + "yet). Stale items wait for their automatic redraft and are not counted here.",
     aa_content_drafts: "AA content: drafts",
     aa_content_drafts_info: "AA content items with a draft waiting to be published (status: Draft).",
-    place_cards_to_review: "Place cards to review",
-    place_cards_to_review_info: "Cards the models drafted and checked that no person has verified yet (status: "
-      + "auto_checked). Backlog: not counted in the total.",
     compliance_holds: "Compliance holds",
     compliance_holds_info: "Open flags of agency content: no Adventure Asia subject, or a post about a retired tour.",
     tours_without_cover: "Live tours without a cover photo",
@@ -129,6 +128,8 @@ export const MY_WORK = defineMessages(
     tourSyncUnproven: "Dữ liệu tour đã lâu chưa được kiểm (Đồng bộ tour)",
     platformNeedsYou: "Nền tảng: cần bạn xem",
     platformSource: "Trạng thái nền tảng",
+    ownQueue: "Hàng việc của bạn",
+    everythingElse: "Việc khác",
     engineeringHidden: "Các dòng kỹ thuật được ẩn trên trang Hôm nay của bạn.",
     nextWatch: (label: string, n: number) => `${label}: ${n} đang chờ`,
     bandApprove: "Cần bạn duyệt",
@@ -201,9 +202,6 @@ export const MY_WORK = defineMessages(
       + "yet). Mục đã cũ (stale) đang chờ bản viết lại tự động nên không tính ở đây.",
     aa_content_drafts: "AA content: bản nháp",
     aa_content_drafts_info: "Các mục AA content có bản nháp chờ xuất bản (trạng thái: Draft).",
-    place_cards_to_review: "Place card cần xem",
-    place_cards_to_review_info: "Thẻ do mô hình soạn và tự kiểm, chưa có người xác minh (trạng thái: auto_checked). "
-      + "Tồn đọng: không tính vào tổng.",
     compliance_holds: "Nội dung bị giữ (Compliance)",
     compliance_holds_info: "Cờ đang mở trên nội dung của đại lý: không có chủ đề Adventure Asia, hoặc bài về tour đã "
       + "ngừng bán.",

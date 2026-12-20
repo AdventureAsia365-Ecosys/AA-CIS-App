@@ -23,7 +23,6 @@ says which band it belongs to and whether it counts toward the page's total.
       review_held_by_policy             watch     review.act         /admin/review?policy=elephant_riding
       sent_for_approval                 watch     content.write      /admin/today/to-publish?mine=1 (AA-1406; only
                                                                      for a viewer who may not publish tour content)
-      place_cards_to_review             watch     quality.write      /admin/places/cards?status=auto_checked
       tours_without_cover               watch     photos.write       /admin/photos?tab=tours&cover=missing (S309 UAT
                                                                      D1: the list of those tours, total = the count)
       s1_decided_for_you                watch     review.act         /admin/review?would_publish=1 (AA-1410: held S1
@@ -33,7 +32,7 @@ says which band it belongs to and whether it counts toward the page's total.
       Counted by (each next to its page's list query): settings_registry.open_proposals_summary,
       compliance_exceptions.proposed_summary, tenant_erasure.store.awaiting_approval_summary, review_queue_summary
       (both Review Queue tiles), supply_content.status_summary, aa_content.store.summary,
-      admin_tenant_compliance.summary, ops_status.store.open_problems_summary, place_card_list.summary,
+      admin_tenant_compliance.summary, ops_status.store.open_problems_summary,
       admin_photos.tours_without_cover_summary (AA-1345: also answers ``total``, the live tours the count is a share
       of; it has no ``oldest_at``, a missing photo is backlog, not an item that entered a queue).
 
@@ -43,7 +42,7 @@ says which band it belongs to and whether it counts toward the page's total.
 Bands: ``approve`` (maker-checker: only what the caller may decide; their own proposals are left out exactly when the
 approve route refuses them: for settings, a maker_checker key while two-person approval is on or the content publish
 switch while it is on, ``settings_registry._own_refused``), ``work``, ``platform`` and ``watch``. A ``watch`` tile is
-backlog or a decision of policy (place cards, the elephant-riding policy reviews): shown, never counted in the total
+backlog or a decision of policy (the elephant-riding policy reviews, photo coverage): shown, never counted in the total
 (``counts_toward_total`` false).
 
 Shown by capability, never by person: the route needs one of the tile capabilities or ops.read (a custom role with
@@ -84,6 +83,9 @@ newest tour sync check failed (how many checks differ and since when) or when no
 than cis.ops.tour_sync_unproven_alert_hours, linked to the section on Data coverage. The page shows it as a Do row.
 Like ``closed_automatically`` it is a summary field, not a tile (no queue, no allowed time, not in the cross-app
 registry): the items are checks of the platform, not work of an app's queue.
+
+AA-1434 (S317, AA-1402 part A): the place card review tile is gone from My work, Today and the cross-app registry (a
+backlog of model-drafted cards, nobody's daily work); Places > Cards keeps its own list and filter.
 
 AA-1404 (S311, tech lead scope change): the elephant-riding policy rows are rewording work for the content writer
 (``cis.content.review.policy_assignee``). ``review_assigned_to_me`` leaves them out (the business owner gets no late
@@ -221,11 +223,6 @@ async def _sent_for_approval(conn, viewer: Viewer) -> dict:
     return await to_publish.summary(conn, actor=viewer.actor, mine=True)
 
 
-async def _place_cards(conn, _viewer: Viewer) -> dict:
-    from services.acp_shared import place_card_list
-    return await place_card_list.summary(conn, status=place_card_list.TO_REVIEW)
-
-
 async def _compliance(conn, _viewer: Viewer) -> dict:
     from api.routers import admin_tenant_compliance
     return await admin_tenant_compliance.summary(conn, state="open")
@@ -309,8 +306,6 @@ TILES: tuple[Tile, ...] = (
     # AA-1406: what the viewer sent for approval (only for a viewer who may not publish tour content)
     Tile("sent_for_approval", CONTENT_WRITE, {"mine": "1"}, _sent_for_approval, WATCH, counts_toward_total=False,
          path="/admin/today/to-publish", publish_kind=TOUR, writer_group=WATCH, publisher_hidden=True),
-    Tile("place_cards_to_review", QUALITY_WRITE, {"status": "auto_checked"}, _place_cards, WATCH,
-         counts_toward_total=False, path="/admin/places/cards"),
     # AA-1345 (S300 UI audit P3-T05): photo coverage of the live catalogue, backlog (never in the total). AA-1254 (S309
     # UAT D1): it opens the Tours tab listing exactly those tours (admin_photos.TOURS_WITHOUT_COVER_SQL), not the
     # Overview, where the number appeared nowhere

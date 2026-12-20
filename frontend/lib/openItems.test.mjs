@@ -41,7 +41,7 @@ const SUMMARY = {
     tile("supply_drafts", "work", { count: 40, band: "do", due_at: AT, items: [item("c", "late")] }),
     tile("ops_open_problems", "platform", { count: 1, band: "late", items: [] }),
     tile("aa_content_drafts", "work", { count: 0, band: "do", items: [] }),
-    tile("place_cards_to_review", "watch", { count: 12, band: "watch" }),
+    tile("tours_without_cover", "watch", { count: 12, band: "watch" }),
     tile("not_in_this_build", "work", { count: 9 }),
   ],
 };
@@ -76,7 +76,7 @@ test("2. bands from the backend, the group when the band is unknown", () => {
   assert.equal(bandFor(undefined, "watch"), "watch");
   const rows = todayRows(SUMMARY, TEXT);
   assert.equal(rows.find((r) => r.id === "review_waiting:b").band, "decide");
-  assert.equal(rows.find((r) => r.id === "place_cards_to_review").band, "watch");
+  assert.equal(rows.find((r) => r.id === "tours_without_cover").band, "watch");
 });
 
 test("3. the business owner: no Engineering rows, no deploy chip", () => {

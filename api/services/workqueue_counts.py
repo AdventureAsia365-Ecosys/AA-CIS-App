@@ -81,7 +81,6 @@ QUEUES: dict[str, str] = {
     "ops_open_problems": "do",
     "review_held_by_policy": "watch",
     "sent_for_approval": "watch",
-    "place_cards_to_review": "watch",
     "tours_without_cover": "watch",
     "s1_decided_for_you": "watch",
 }

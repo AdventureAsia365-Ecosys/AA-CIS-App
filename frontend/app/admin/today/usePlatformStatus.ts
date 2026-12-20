@@ -11,6 +11,7 @@ import type { MyWorkSummary } from "@/lib/myWork";
 import { hidesEngineering, STATUS_DEFAULT_QUERY, STATUS_PAGE } from "@/lib/openItems";
 import { STATUS_QUERY_KEY, type StatusResp } from "@/lib/opsStatus";
 import { canSeePage, type StaffSubject } from "@/lib/rbac";
+import type { Tabs } from "@/lib/roleTabs";
 
 export interface PlatformStatus {
   /** True when Today takes its platform rows from the status page (the backend platform tile is then left out). */
@@ -20,8 +21,10 @@ export interface PlatformStatus {
   refresh: () => void;
 }
 
-export function usePlatformStatus(role: StaffSubject, summary: MyWorkSummary | undefined, label: string): PlatformStatus {
-  const on = !!summary && !hidesEngineering(summary) && canSeePage(role, STATUS_PAGE);
+export function usePlatformStatus(role: StaffSubject, tabs: Tabs, summary: MyWorkSummary | undefined,
+  label: string): PlatformStatus {
+  // AA-1434: the role's tabs too (a role whose tabs hide the status page gets no platform rows)
+  const on = !!summary && !hidesEngineering(summary) && canSeePage(role, STATUS_PAGE, tabs);
   const q = useQuery({
     queryKey: [STATUS_QUERY_KEY, STATUS_DEFAULT_QUERY],
     queryFn: () => apiGet<StatusResp>(`/api/admin/overview/status?${STATUS_DEFAULT_QUERY}`, { admin: true }),

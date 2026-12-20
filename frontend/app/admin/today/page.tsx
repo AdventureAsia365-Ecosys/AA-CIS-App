@@ -19,6 +19,10 @@
 // (animal interaction): N" (the summary's policy_reword), linked to the Review Queue on those rows.
 // AA-1409: under the list, an administrator who is not the business owner reads one count line, "Closed automatically
 // yesterday: N" (the summary's closed_automatically), linked to the Review Queue on those rows.
+// AA-1434 (standard roles, tech lead S314): a row is drawn only when its page opens for the viewer (capabilities AND the
+// role's tabs, cis.platform.role_tabs; lib/rbac.ts canSeePage), so a role sees only the tiles of its tabs and an
+// administrator every tile. The writer's own queue (the Review Queue rows assigned to her while she may not publish)
+// is its own list "Your queue" above everything else, and is left out of the main list (lib/openItems.ts part).
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, ExternalLink, RefreshCw } from "lucide-react";
@@ -29,8 +33,10 @@ import {
 } from "../../_kit";
 import { appPageUrl } from "@/lib/apps";
 import { TODAY_API, closedAutomaticallyLine, policyRewordLine, type MyWorkSummary } from "@/lib/myWork";
-import { deployChip, hidesEngineering, platformRows, todayRows } from "@/lib/openItems";
-import { can } from "@/lib/rbac";
+import {
+  deployChip, hasOwnQueue, hidesEngineering, nextWatchTile, platformRows, todayRows, type TodayText,
+} from "@/lib/openItems";
+import { can, canSeePage } from "@/lib/rbac";
 import { ROLE_GUIDE, roleGuideHref, roleGuideSection } from "@/lib/roleGuide";
 import { ROLE_GUIDE_VI } from "@/lib/roleGuide.vi";
 import { MY_WORK } from "./messages";
@@ -43,7 +49,8 @@ export default function TodayPage() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: KEY, queryFn: () => apiGet<MyWorkSummary>(TODAY_API), retry: false });
   const data = q.data;
-  const platform = usePlatformStatus(useAdminIdentity().role, data, t("platformSource"));
+  const { role, tabs } = useAdminIdentity();
+  const platform = usePlatformStatus(role, tabs, data, t("platformSource"));
   const refresh = () => { void qc.invalidateQueries({ queryKey: KEY }); if (platform.on) platform.refresh(); };
 
   return (
@@ -75,39 +82,60 @@ function cisSource(data: MyWorkSummary | undefined, failed: boolean, onRetry: ()
   return { id: "cis", label: "CIS", state, checkedAt: data?.generated_at ?? null, onRetry };
 }
 
-/** The kit NeedsYouNow with the rows of the CIS summary and of the status page (lib/openItems.ts). */
+/** AA-1434: may the signed-in person open this page (capabilities and the role's tabs)? */
+function useCanOpen(): (path: string) => boolean {
+  const { role, tabs } = useAdminIdentity();
+  return (path: string) => canSeePage(role, path, tabs);
+}
+
+/** The kit NeedsYouNow with the rows of the CIS summary and of the status page (lib/openItems.ts); AA-1434: the
+ *  writer's own queue first, in its own list. */
 function TodayList({ data, failed, onRetry, platform }: {
   data: MyWorkSummary | undefined; failed: boolean; onRetry: () => void; platform: PlatformStatus;
 }) {
   const t = useT(MY_WORK);
-  const cis = todayRows(data, {
+  const canOpen = useCanOpen();
+  const text: TodayText = {
     queueLabel: (key) => t(key as Parameters<typeof t>[0]),
     open: t("open"),
     alerts: t("alertsUnread"),
     tourSync: t("tourSync"),
     tourSyncUnproven: t("tourSyncUnproven"),
-  }, { statusSource: platform.on });
+  };
+  const own = hasOwnQueue(data, canOpen);
+  const cis = todayRows(data, text, { statusSource: platform.on, canOpen, part: own ? "rest" : "all" });
   const rows = cis && [...cis, ...platformRows(platform.data?.verdict, { label: t("platformNeedsYou"), open: t("open") })];
   const sources = [cisSource(data, failed, onRetry), ...(platform.source ? [platform.source] : [])];
+  const now = data ? Date.parse(data.generated_at) : 0;
   return (
-    <div data-testid="today-list">
+    <div data-testid="today-list" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
       {/* the smoke's ready marker: only once the summary answered, never on the loading skeleton */}
       {data && <span data-testid="today-ready" hidden />}
+      {own && (
+        <NeedsYouNow
+          testId="today-own-queue"
+          title={t("ownQueue")}
+          rows={todayRows(data, text, { canOpen, part: "own" })}
+          now={now}
+          linkAs={Link}
+        />
+      )}
       <NeedsYouNow
         rows={rows}
         sources={sources}
-        now={data ? Date.parse(data.generated_at) : 0}
+        title={own ? t("everythingElse") : undefined}
+        now={now}
         linkAs={Link}
-        nextJob={nextJob(data, t)}
+        nextJob={nextJob(data, canOpen, t)}
       />
     </div>
   );
 }
 
 /** With nothing counted waiting: the biggest Keep an eye on queue, so an empty page still points at useful work. */
-function nextJob(data: MyWorkSummary | undefined, t: Translator<typeof MY_WORK.en>) {
-  const watch = (data?.tiles ?? []).filter((x) => x.group === "watch" && x.available && (x.count ?? 0) > 0 && x.href)
-    .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))[0];
+function nextJob(data: MyWorkSummary | undefined, canOpen: (path: string) => boolean,
+  t: Translator<typeof MY_WORK.en>) {
+  const watch = nextWatchTile(data, canOpen);
   if (!watch) return undefined;
   return { label: t("nextWatch", t(watch.key as Parameters<typeof t>[0]), watch.count ?? 0), href: watch.href! };
 }

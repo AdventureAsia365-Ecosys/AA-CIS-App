@@ -18,6 +18,12 @@
 //   same query and cache key the page uses), so Today's platform count IS the page's "N things need you" headline
 //   (drill items left out, as the page does by default). The backend's narrower `ops_open_problems` tile (alarms,
 //   services down, failed rollouts only) is then left off Today, so no second platform number is shown.
+// - AA-1434 (standard roles, tech lead S314): a row is drawn only when the viewer may open the page it links to
+//   (`canOpen`: the page rule's capabilities AND the role's tabs, cis.platform.role_tabs; lib/rbac.ts canSeePage), so a
+//   role sees only the tiles of its own tabs and an administrator sees every tile. No role list here.
+// - AA-1434: the writer's own queue comes first. For a viewer who may not publish tour content, the Review Queue rows
+//   assigned to her are in her "work" group (the backend's writer_group); Today draws them as their own list above
+//   everything else (part "own") and leaves them out of the main list (part "rest"), so nothing is counted twice.
 
 import type { NeedsBand, NeedsRow } from "../app/_kit/core/needsYouNow.ts";
 import { knownTiles, tileHref, type MyWorkSummary, type MyWorkTile, type OpenItem } from "./myWork.ts";
@@ -86,27 +92,73 @@ function queueRow(tile: MyWorkTile, path: string, text: TodayText): NeedsRow {
 /** The tile the status page's own answer replaces on Today (see the header). */
 export const STATUS_REPLACES_TILE = "ops_open_problems";
 
-/** The NeedsYouNow rows of the Today page. `statusSource`: the platform rows come from the status page's answer
- *  (platformRows), so the backend's narrower platform tile is left out. */
+/** AA-1434: the tile of the writer's own queue (the Review Queue rows assigned to her). */
+export const OWN_QUEUE_TILE = "review_assigned_to_me";
+
+/** AA-1434: the tile is the viewer's own queue, drawn first: her assigned rows while they are her editing work (group
+ *  "work": a viewer who may not publish tour content). For a publisher the same rows are approval work already counted
+ *  in the Review Queue tiles, so they stay in the main list. */
+export function isOwnQueue(tile: Pick<MyWorkTile, "key" | "group">): boolean {
+  return tile.key === OWN_QUEUE_TILE && tile.group === "work";
+}
+
+/** Which rows of the page: all of them, only the viewer's own queue, or everything but it. */
+export type TodayPart = "all" | "own" | "rest";
+
+export interface TodayOptions {
+  /** The platform rows come from the status page's answer (platformRows): the backend's platform tile is left out. */
+  statusSource?: boolean;
+  /** AA-1434: may the viewer open this admin page (capabilities and tabs, lib/rbac.ts canSeePage)? Default: yes. */
+  canOpen?: (path: string) => boolean;
+  part?: TodayPart;
+}
+
+const openAll = () => true;
+
+/** The admin page of a link, without its query string and fragment. */
+export function pagePath(href: string): string {
+  return href.split(/[?#]/, 1)[0];
+}
+
+/** The NeedsYouNow rows of the Today page (`part`: all, the viewer's own queue, or the rest). */
 export function todayRows(summary: MyWorkSummary | null | undefined, text: TodayText,
-  { statusSource = false }: { statusSource?: boolean } = {}): NeedsRow[] | undefined {
+  { statusSource = false, canOpen = openAll, part = "all" }: TodayOptions = {}): NeedsRow[] | undefined {
   if (!summary) return undefined;
   const rows: NeedsRow[] = [];
-  for (const { tile, def } of shownTiles(summary, statusSource)) {
+  for (const { tile, def } of shownTiles(summary, { statusSource, canOpen })) {
+    if (part !== "all" && isOwnQueue(tile) !== (part === "own")) continue;
     if (showsItems(tile)) rows.push(...(tile.items ?? []).map((item) => itemRow(tile, item, text)));
     else rows.push(queueRow(tile, def.path, text));
   }
-  rows.push(...tourSyncRows(summary, text));
+  if (part === "own") return rows;
+  rows.push(...tourSyncRows(summary, text).filter((r) => r.kind === "queue" && canOpen(pagePath(r.href))));
   if (summary.alerts) rows.push(alertsRow(summary.alerts, text));
   return rows;
 }
 
+/** AA-1434: the viewer has an own queue to draw first (the tile is there and its page opens for her). */
+export function hasOwnQueue(summary: MyWorkSummary | null | undefined,
+  canOpen: (path: string) => boolean = openAll): boolean {
+  return !!summary && shownTiles(summary, { statusSource: false, canOpen }).some(({ tile }) => isOwnQueue(tile));
+}
+
+/** With nothing counted waiting, the biggest Keep an eye on queue the viewer may open (an empty page still points at
+ *  useful work), or undefined. */
+export function nextWatchTile(summary: MyWorkSummary | null | undefined,
+  canOpen: (path: string) => boolean = openAll): MyWorkTile | undefined {
+  if (!summary) return undefined;
+  return shownTiles(summary, { statusSource: false, canOpen }).map(({ tile }) => tile)
+    .filter((x) => x.group === "watch" && x.available && (x.count ?? 0) > 0 && x.href)
+    .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))[0];
+}
+
 /** The tiles Today draws: Engineering left out for the business owner, the platform tile left out when the status
- *  page is the platform source. */
-function shownTiles(summary: MyWorkSummary, statusSource: boolean): ReturnType<typeof knownTiles> {
+ *  page is the platform source, and (AA-1434) a tile whose page the viewer may not open. */
+function shownTiles(summary: MyWorkSummary, { statusSource, canOpen }: Required<Omit<TodayOptions, "part">>):
+  ReturnType<typeof knownTiles> {
   const hide = hidesEngineering(summary);
-  return knownTiles(summary).filter(({ tile }) => !(hide && ENGINEERING_GROUPS.includes(tile.group ?? ""))
-    && !(statusSource && tile.key === STATUS_REPLACES_TILE));
+  return knownTiles(summary).filter(({ tile, def }) => !(hide && ENGINEERING_GROUPS.includes(tile.group ?? ""))
+    && !(statusSource && tile.key === STATUS_REPLACES_TILE) && canOpen(def.path));
 }
 
 /** AA-1428: one Do row while the newest tour sync check fails (counted by its failing checks), or while no check has
