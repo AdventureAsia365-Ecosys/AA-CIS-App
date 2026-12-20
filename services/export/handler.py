@@ -532,13 +532,16 @@ async def mark_tour_rejected(conn, tour_id: str) -> None:
 
 
 async def _purge_trip_pages(conn, reason: str) -> None:
-    """AA-1428: queue the one shared TripPlanner purge after a catalogue change (never raises; none without
-    services/jobs, the legacy export Lambda package)."""
+    """AA-1428: queue the one shared TripPlanner purge after a catalogue change, and (AA-1461) the one shared refresh of
+    the stored browse places (never raises; none without services/jobs, the legacy export Lambda package)."""
     try:
+        from services.jobs.tour_place_read_job import enqueue_refresh
         from services.jobs.tripplanner_purge_job import enqueue_catalog_text
     except ImportError:
         return
     await enqueue_catalog_text(conn, reason=reason)
+    # AA-1461: the stored places of country browse follow the new day text (one shared job; never raises)
+    await enqueue_refresh(conn, reason="master_published", created_by="system:a3_publish")
 
 
 async def _source_fanout_master(conn, tour_id: str, catalog_id: str) -> Optional[dict]:

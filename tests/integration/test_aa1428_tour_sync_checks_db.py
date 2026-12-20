@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 sys.path.insert(0, os.path.dirname(__file__))
 from services.acp_contract import atom_ranking, route_detection, segment_matching  # noqa: E402
 from services.photos import sync as photo_sync  # noqa: E402
-from services.places import pipeline, store as place_store  # noqa: E402
+from services.places import pipeline, read_model, store as place_store  # noqa: E402
 from services.tour_sync import gate, registry, runner, schedule, store as sync_store  # noqa: E402
 from services.tour_sync.defs import MUST  # noqa: E402
 from _tour_sync_live_shape import live_shape  # noqa: E402
@@ -75,6 +75,7 @@ async def _platform(conn) -> None:
         await atom_ranking.run_atom_ranking(market, OnePool(conn), {})
     await route_detection.run_route_detection(OnePool(conn))
     await pipeline.build_tour_graph(OnePool(conn))
+    await read_model.refresh_stale(OnePool(conn))       # AA-1461: the job the new graph queues
 
 
 @pytest.mark.asyncio
@@ -238,6 +239,9 @@ async def _plant(conn, world, check_id: str) -> None:  # noqa: C901 (one branch 
         await run("INSERT INTO acp_shared.debate_brand_fit_cache (tenant_id, segment_id, brand_version, judge_score, "
                   "brand_fit_score, cross_brand_distinct, mission_present, computed_at) SELECT tenant_id, $1, 1, 1, 1, "
                   "1, true, now() - interval '1 day' FROM shared.tenants LIMIT 1", segment)
+    elif check_id == "place_read_model_stale":
+        await run("INSERT INTO gold_aa_internal.tour_place_read (tour_id, ord, destination_id) "
+                  "VALUES (gen_random_uuid(), 1, gen_random_uuid())")
     else:
         raise AssertionError(f"no planted fault for {check_id}: add one")
 

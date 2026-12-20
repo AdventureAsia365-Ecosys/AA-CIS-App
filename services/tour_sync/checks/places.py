@@ -4,6 +4,7 @@ Proven on real Postgres by tests/integration/test_aa1428_tour_sync_checks_db.py.
 from __future__ import annotations
 
 from services.places.days import RULE_VERSION
+from services.places.read_model import KIND as PLACE_READ_KIND, STALE_CTE
 from services.tour_sync.defs import (
     ACTIVE, INFO, LIVE, MUST, PLACE, Check, Repair, examples, since_baseline,
 )
@@ -117,6 +118,16 @@ CHECKS: tuple[Check, ...] = (
           Repair("job", "tour_graph_build", "Any place job queues a new graph ($0, minutes). Retry the last one on the "
                  "Jobs page when it failed.", "Mỗi job địa danh đều xếp hàng dựng lại sơ đồ ($0, vài phút). Nếu lượt "
                  "cuối lỗi thì bấm Retry ở trang Jobs.")),
+    # AA-1461: the stored places of TripPlanner country browse (gold_aa_internal.tour_place_read) are the rows of
+    # catalog.v_tour_place, tour by tour (the job's own statement)
+    Check("place_read_model_stale", "places", MUST,
+          "The places TripPlanner's country pages read for a tour are not the places the tour has today.",
+          "Địa danh mà trang quốc gia của TripPlanner đọc cho một tour không phải là địa danh tour có hôm nay.",
+          f"""WITH {STALE_CTE} SELECT count(*)::int AS n, {examples("tour_id")} FROM stale""",
+          Repair("job", PLACE_READ_KIND, "Queued by itself after every publish and every new tour graph ($0, minutes); "
+                 "when the last one failed, retry it on the Jobs page.",
+                 "Tự xếp hàng sau mỗi lần xuất bản và mỗi lần dựng sơ đồ tuyến ($0, vài phút); nếu lượt cuối lỗi thì "
+                 "bấm Retry ở trang Jobs.")),
     Check("line_places_without_shape", "graph", INFO,
           "A river, road or trail of a tour has no drawn line yet: the map shows a dashed line.",
           "Sông, đường hoặc lối đi bộ của tour chưa có nét vẽ: bản đồ hiện nét đứt.",

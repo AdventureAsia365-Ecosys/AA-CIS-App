@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from services.jobs.tour_place_read_job import enqueue_refresh as enqueue_place_read
 from services.jobs.tripplanner_purge_job import enqueue_catalog_text
 from services.photos.place_recheck import enqueue_after_places
 from services.places.enqueue import GRAPH_KIND
@@ -33,4 +34,6 @@ async def run(ctx: JobContext) -> Optional[dict]:
         # cache. Both are one shared, debounced, $0 job and best effort.
         result["photo_recheck_job"] = await enqueue_after_places(ctx.pool, reason=KIND)
         result["purge_job"] = await enqueue_catalog_text(ctx.pool, reason="graph_built", created_by=KIND)
+        # AA-1461: the places each tour resolves to are final now: the stored browse places follow (one shared job)
+        result["place_read_job"] = await enqueue_place_read(ctx.pool, reason="graph_built", created_by=KIND)
     return result

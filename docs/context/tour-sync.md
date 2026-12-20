@@ -19,6 +19,7 @@ there each step queues the next one.
 | Scores and routes (`atom_ranking`, `route`) | job `recompute` | queued by the atomize, one job for a burst |
 | Places, days and stops (`geo.*`) | jobs `place_extract`, `place_geocode`, `tour_graph_build` | queued by the atomize and by a curated atom |
 | Photo places and place covers (`place_photo`, `destinations.cover_image_url`) | job `photo_match`, part `recheck` | queued by the new graph and by a photo sync |
+| Stored browse places of each tour (`gold_aa_internal.tour_place_read`, TripPlanner country pages) | job `tour_place_read_refresh` | queued by the publish and the new graph; one shared job rewrites only the tours whose rows differ from `catalog.v_tour_place` (AA-1461) |
 | Public trip pages (TripPlanner cache) | job `tripplanner_purge`, `catalog_text` | queued by the publish, the new graph and moved photos |
 | Marks "source changed" on agency copies and articles | job `source_fanout` | queued by the publish; a sentence repair takes the tour's own mark along |
 
