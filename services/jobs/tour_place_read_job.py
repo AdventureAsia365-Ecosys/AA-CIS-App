@@ -34,7 +34,7 @@ from shared.jobs.registry import JobContext, job_kind
 logger = structlog.get_logger()
 
 REASONS = ("master_published", "graph_built", "manual")
-MAX_ATTEMPTS = 3
+MAX_ATTEMPTS = 3  # technical-constant: worker retry count of an idempotent $0 DB refresh (same as tour_graph_build)
 
 
 @job_kind(KIND, concurrency=1, max_attempts=MAX_ATTEMPTS, expected_seconds=300)
