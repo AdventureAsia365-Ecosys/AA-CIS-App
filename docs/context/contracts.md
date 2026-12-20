@@ -149,6 +149,20 @@ minor 1.1 notice `{"tenant_text": [{tenant_id, reason}]}`, `tenant_id` null = th
 drops that agency's cached tour text in seconds. If the notice is lost, TripPlanner never serves an agency tour answer
 older than 30 minutes, so the public site follows within 30 minutes at worst.
 
+### Stored browse places for TripPlanner country pages (AA-1461)
+
+`catalog.v_tour_place_browse_v1` (contract `catalog.tour_place_browse.v1`, SELECT to `tripplanner` only, security_barrier)
+serves, per live tour (`catalog._live_tour`), the rows of `catalog.v_tour_place` that resolved to a destination, with
+exactly the columns country browse reads: `tour_id`, `day_number`, `destination_id`, `destination_name`, `lat`, `lng`,
+`activity_types`, `located_by`, `precision`. CIS stores them in `gold_aa_internal.tour_place_read` (key `tour_id`, `ord` =
+the view's order) instead of resolving every place on each read (`COUNTRY_PLACES_SQL` averaged 278 ms on Dev, C4.3 W52;
+the stored read is about 1 ms). The view stays the one rule: the job `tour_place_read_refresh` (`services/places/
+read_model.py`) copies its rows, tour by tour, only for the tours that differ; it is queued (coalesced) after each Master
+publish and each new tour graph, and when it changed something it queues the shared TripPlanner purge (`catalog_text`
+reason `places_refreshed`). The tour sync check `place_read_model_stale` (must be zero) counts the tours whose stored
+rows differ. The AA-1461 migration gives `cis_app` USAGE on schema `catalog` and SELECT on `v_tour_place` only, for the
+job and the check. Coordinates carry the same attribution duty as the other place views.
+
 ### AA-authored content (AA-977, CRM-B5)
 
 AA staff write "Before you go" prep packs (R38), starter templates (R9) and campaign content blocks (R14) in CIS;

@@ -12,6 +12,12 @@ DDL = """
         status text NOT NULL DEFAULT 'draft', created_at timestamptz NOT NULL DEFAULT now());
     ALTER TABLE gold_aa_internal.tenant_tour_versions ADD COLUMN IF NOT EXISTS version_number integer NOT NULL DEFAULT 1;
     ALTER TABLE gold_aa_internal.tenant_tour_versions ADD COLUMN IF NOT EXISTS qa_status text NOT NULL DEFAULT 'pending';
+    -- AA-1461: the stored browse places (the CIS migration of AA-1461 is a catalog-recipe file the replay skips)
+    CREATE TABLE IF NOT EXISTS gold_aa_internal.tour_place_read (
+        tour_id uuid NOT NULL, ord integer NOT NULL, day_number smallint, destination_id uuid NOT NULL,
+        destination_name text, lat double precision, lng double precision,
+        activity_types text[] NOT NULL DEFAULT ARRAY[]::text[], located_by text, precision text,
+        refreshed_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (tour_id, ord));
 """
 
 
