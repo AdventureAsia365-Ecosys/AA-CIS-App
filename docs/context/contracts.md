@@ -76,7 +76,7 @@ content_lead, customer_success: the customer-service team). AA-Booking reads the
 source text, amount, currency, basis and the same status rule; `v1` (CIS 365, text only) stays until Booking stops
 reading it. A reference price is never a selling price: Booking never quotes it to an agency or a traveller.
 
-**Tour supplier link (AA-1438, contract `catalog.tour_supplier.v1`).** `catalog.v_tour_supplier_v1` (CIS NEXT_cis,
+**Tour supplier link (AA-1438, contract `catalog.tour_supplier.v1`).** `catalog.v_tour_supplier_v1` (CIS 557,
 catalog recipe, SELECT to `booking` only: commercial data, agencies never see a DMC): one row per live tour with
 `source_system`, `source_id` (the catalog key of `v_tour`), `supplier_id` (the `raw_tours.supplier_id` the content
 workspace links on the live source row, an id of `booking.v_supply_suppliers`; NULL = not linked yet) and `updated_at`

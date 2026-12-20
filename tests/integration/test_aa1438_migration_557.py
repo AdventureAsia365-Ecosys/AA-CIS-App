@@ -1,9 +1,9 @@
-"""AA-1438 (S317) — migration NEXT_cis: catalog.v_tour_supplier_v1, AA-Booking's read of the AA supplier CIS links to
+"""AA-1438 (S317) — migration 557: catalog.v_tour_supplier_v1, AA-Booking's read of the AA supplier CIS links to
 each live tour (contract catalog.tour_supplier.v1), for the operating-DMC suggestion.
 
-conftest skips NEXT_cis (catalog recipe over 253's _live_tour). Each test runs in ONE transaction on the RDS-like state
+conftest skips 557 (catalog recipe over 253's _live_tour). Each test runs in ONE transaction on the RDS-like state
 of test_aa860_migration_245 (module fixture), the way test_aa1029_migration_365 builds it: 273's replayed column is
-dropped first, 253 / 256 / 257 / 258 / 273 / 289 and NEXT_cis are applied as cis_owner (DB Migrate's live-owner
+dropped first, 253 / 256 / 257 / 258 / 273 / 289 and 557 are applied as cis_owner (DB Migrate's live-owner
 switch), the checks run, and the transaction is rolled back.
 
 Checks: registered once, re-runnable; catalog_owner's with security_barrier, SELECT to booking only, catalog_owner
@@ -26,7 +26,7 @@ from test_aa860_migration_245 import rds_like_245  # noqa: E402,F401  (module fi
 from test_aa990_migration_289 import migration_255  # noqa: E402,F401  (module autouse fixture)
 
 BEFORE = t289.BEFORE + (t289.MIGRATION,)
-MIGRATION = "NEXT_cis_aa1438_catalog_tour_supplier_view.sql"
+MIGRATION = "557_aa1438_catalog_tour_supplier_view.sql"
 VIEW = "catalog.v_tour_supplier_v1"
 # The read the contract describes for AA-Booking (key, supplier, change marker).
 BK_SUPPLIER_SQL = (f"SELECT source_id, supplier_id::text AS supplier_id, updated_at FROM {VIEW} "
@@ -73,7 +73,7 @@ def _revision(c, tour_id, fields, created_at):
 
 
 def test_registered_once(cur):
-    cur.execute("SELECT count(*) AS n FROM shared.schema_versions WHERE version = 'NEXT_cis'")
+    cur.execute("SELECT count(*) AS n FROM shared.schema_versions WHERE version = '557'")
     assert cur.fetchone()[0] == 1
 
 
