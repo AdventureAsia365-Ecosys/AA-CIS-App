@@ -66,12 +66,30 @@ RANGE_SQL = """
      WHERE checked_at >= $1 AND checked_at < $2 AND source = ANY($3::text[])
      ORDER BY checked_at
 """
+# The newest result per (source, target) since $1 (AA-1460, C4.3 W52): a skip scan of the unique index
+# ops_external_check_source_target_at_key lists each source's targets, then one backward probe per target, instead
+# of sorting every result of the history window (DISTINCT ON). Same rows, ordered by source, target.
 LATEST_SQL = """
-    SELECT DISTINCT ON (source, target) source, checked_at, target, app, host, state, dns_ok, tls_ok, cert_not_after,
-           http_status, latency_ms, error
-      FROM acp_shared.ops_external_check
-     WHERE checked_at >= $1 AND source = ANY($2::text[])
-     ORDER BY source, target, checked_at DESC
+    WITH RECURSIVE sources AS (
+        SELECT DISTINCT x AS source FROM unnest($2::text[]) AS x
+    ), targets AS (
+        SELECT f.source, f.target FROM sources
+          CROSS JOIN LATERAL (SELECT c.source, c.target FROM acp_shared.ops_external_check c
+                               WHERE c.source = sources.source ORDER BY c.target LIMIT 1) f
+        UNION ALL
+        SELECT n.source, n.target FROM targets t
+          CROSS JOIN LATERAL (SELECT c.source, c.target FROM acp_shared.ops_external_check c
+                               WHERE c.source = t.source AND c.target > t.target ORDER BY c.target LIMIT 1) n
+    )
+    SELECT l.source, l.checked_at, l.target, l.app, l.host, l.state, l.dns_ok, l.tls_ok, l.cert_not_after,
+           l.http_status, l.latency_ms, l.error
+      FROM targets t
+     CROSS JOIN LATERAL (SELECT c.source, c.checked_at, c.target, c.app, c.host, c.state, c.dns_ok, c.tls_ok,
+                                c.cert_not_after, c.http_status, c.latency_ms, c.error
+                           FROM acp_shared.ops_external_check c
+                          WHERE c.source = t.source AND c.target = t.target AND c.checked_at >= $1
+                          ORDER BY c.checked_at DESC LIMIT 1) l
+     ORDER BY l.source, l.target
 """
 
 
