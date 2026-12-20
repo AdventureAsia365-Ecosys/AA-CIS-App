@@ -158,10 +158,7 @@ async def list_jobs(request: Request, kind: Optional[str] = None,
 
 @router.get("/summary", summary="Counts per kind/status + registered kinds")
 async def summary(request: Request):
-    rows = await request.app.state.pool.fetch(
-        "SELECT kind, status, count(*)::int AS n, "
-        f"coalesce(sum({queue.JOB_COST_SQL}), 0)::float AS cost_usd "
-        "FROM shared.job j WHERE created_at >= now() - interval '30 days' GROUP BY kind, status")
+    rows = await request.app.state.pool.fetch(queue.JOB_COST_SUMMARY_SQL)  # AA-1460: one ledger pass
     return {
         "counts": [dict(r) for r in rows],
         "kinds": [{"kind": k.name, "concurrency": k.concurrency, "max_attempts": k.max_attempts,
