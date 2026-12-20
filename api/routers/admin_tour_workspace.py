@@ -4,7 +4,8 @@
                                     "missing data" list of one tour; ``key`` is the catalog key (or a source tour
                                     id). Capability: content.read
 
-Role-gated like the tour editor's reads (``content.read``, POLICY in api/core/staff_authz.py). The reference price
+Role-gated like the tour editor's reads: no POLICY entry, so ``staff_policy`` asks ``content.read`` (OPEN_READ,
+api/core/staff_authz.py), as for GET /admin/tours/{tour_id}/detail. The reference price
 is returned only to a caller with ``reference_price.read`` (the Reference prices page's readers); agency names only
 for the tenants the caller's scope reaches (api/core/tenant_scope.py), as in the content workspace impact box.
 Nothing here writes: the page's edit buttons open the existing editors. Assembly: api/services/tour_workspace.py.

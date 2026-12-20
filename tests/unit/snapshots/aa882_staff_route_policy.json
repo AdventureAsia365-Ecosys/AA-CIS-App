@@ -1144,7 +1144,7 @@
     "module": "api.routers.admin_tour_sync"
   },
   "GET /admin/tour-workspace/{key}": {
-    "capability": "content.read",
+    "capability": null,
     "module": "api.routers.admin_tour_workspace"
   },
   "GET /admin/tours": {

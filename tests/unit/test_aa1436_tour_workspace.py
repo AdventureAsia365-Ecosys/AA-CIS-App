@@ -352,8 +352,10 @@ def test_an_unknown_tour_is_404(client):
     assert resp.status_code == 404
 
 
-def test_policy_entry_is_content_read_and_not_a_machine_route():
-    from api.core.staff_authz import CONTENT_READ, MACHINE_ROUTES, POLICY
+def test_gated_like_the_tour_editor_reads():
+    """No POLICY entry, like GET /admin/tours/{tour_id}/detail: an unlisted GET needs content.read (OPEN_READ)."""
+    from api.core.staff_authz import CONTENT_READ, OPEN_READ, POLICY
 
-    assert POLICY[("GET", "/admin/tour-workspace/{key}")] == CONTENT_READ
-    assert ("GET", "/admin/tour-workspace/{key}") not in MACHINE_ROUTES
+    assert ("GET", "/admin/tour-workspace/{key}") not in POLICY
+    assert ("GET", "/admin/tours/{tour_id}/detail") not in POLICY
+    assert OPEN_READ == CONTENT_READ

@@ -559,9 +559,6 @@ POLICY: dict[tuple[str, str], Any] = {
     # AA-814 — platform Facts Entries (every tenant's T9 seed reads them); reads open to every staff role
     ("POST", "/admin/facts"): QUALITY_WRITE, ("PATCH", "/admin/facts/{fact_id}"): QUALITY_WRITE,
     ("DELETE", "/admin/facts/{fact_id}"): QUALITY_WRITE,
-    # AA-1436 — the read-only tour workspace: the tour editor's readers (content.read); the reference price part is
-    # field-gated on reference_price.read inside the route (api/routers/admin_tour_workspace.py)
-    ("GET", "/admin/tour-workspace/{key}"): CONTENT_READ,
     # AA-1091 — AA Catalogue › Reference prices (customer_success has no content.read: every read has an entry)
     ("GET", "/admin/reference-prices"): REFERENCE_PRICE_READ,
     ("GET", "/admin/reference-prices/export"): REFERENCE_PRICE_READ,

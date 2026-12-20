@@ -983,7 +983,7 @@ function MasterContentPageInner() {
           <span style={{ fontWeight: 600, color: K.ink, fontFamily: serif, opacity: row.master_status === "trashed" ? 0.7 : 1 }}>{row.tour_name}</span>
           {/* AA-1436: the tour's one page (the workspace); the row click still opens the drawer */}
           {row.tour_id && (
-            <div><a href={workspaceHref(row.tour_id)} onClick={(e) => e.stopPropagation()}
+            <div><a href={workspaceHref(row.tour_id)} onClick={(e) => e.stopPropagation()} data-testid="tour-workspace-link"
               style={{ fontSize: TYPE.caption, color: K.accentDeep }}>{tr("openWorkspace")}</a></div>
           )}
         </div>
