@@ -1143,6 +1143,10 @@
     "capability": "ops.read",
     "module": "api.routers.admin_tour_sync"
   },
+  "GET /admin/tour-workspace/{key}": {
+    "capability": "content.read",
+    "module": "api.routers.admin_tour_workspace"
+  },
   "GET /admin/tours": {
     "capability": null,
     "module": "api.routers.admin_pipeline"

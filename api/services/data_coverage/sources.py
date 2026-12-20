@@ -378,12 +378,14 @@ FUNCTIONS: dict[str, Callable[[Ctx], Awaitable[dict]]] = {
 }
 
 
-async def run_source(key: str, ctx: Ctx, tier: str) -> dict:
-    """``{status: ok|error|timeout|unavailable, reason, timing_ms, tier, values}``; never raises."""
+async def run_source(key: str, ctx: Ctx, tier: str,
+                     fn: Optional[Callable[[Ctx], Awaitable[dict]]] = None) -> dict:
+    """``{status: ok|error|timeout|unavailable, reason, timing_ms, tier, values}``; never raises. ``fn`` replaces the
+    source's function with another reading of the same statement (AA-1436: the one-tour reading, :mod:`.tour`)."""
     started = time.monotonic()
     status, reason, values = "ok", None, {}
     try:
-        values = await FUNCTIONS[key](ctx)
+        values = await (fn or FUNCTIONS[key])(ctx)
     except Unavailable as e:
         status, reason = "unavailable", str(e)[:80]
     except Transient as e:
