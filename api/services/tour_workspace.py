@@ -86,7 +86,7 @@ SELECT rq.id::text AS id, rq.review_status::text AS review_status, rq.created_at
        rq.tour_id::text AS tour_id
   FROM silver_aa_internal.review_queue rq
   JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id
- WHERE rt.source_key = $1 AND rq.tenant_tour_version_id IS NULL
+ WHERE rt.source_key = $1
  ORDER BY rq.created_at DESC
  LIMIT {HISTORY_CAP}"""
 

@@ -6,7 +6,8 @@
    the per-tour ``missing`` over the live keys, so the workspace list says exactly what the data coverage page says.
 3. The workspace read itself on a seeded tour: the response shape, and 404 for an unknown key.
 
-Harness, stand-ins and the rolled-back transaction: tests/integration/test_aa992_data_coverage_sql.py.
+Harness, stand-ins and the rolled-back transaction: tests/integration/test_aa992_data_coverage_sql.py. The page
+side of 2 runs the page's own source functions (sources.run_source) on the same connection.
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import json
 import os
 import sys
 import uuid
+from contextlib import asynccontextmanager
 
 import asyncpg
 import pytest
@@ -21,7 +23,7 @@ import pytest
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 sys.path.insert(0, os.path.dirname(__file__))
 from test_aa992_data_coverage_sql import (  # noqa: E402,F401 — conn is the fixture
-    _missing_vector_relation, _OneConnPool, _run_as, conn,
+    _missing_vector_relation, _NoTx, _run_as, conn,
 )
 
 import api.services.data_coverage.build as b  # noqa: E402
@@ -33,6 +35,20 @@ from api.services.data_coverage.defs import MASTER_TENANT  # noqa: E402
 BATCH_ID = "00000000-0000-0000-0000-000000000002"
 KEY = "6b0f4c1e-1436-4a00-9000-00000000aa09"
 LIVE_KEYS = f"WITH {T.LIVE} SELECT DISTINCT source_key FROM live"
+
+
+class _Pool:
+    """The test connection as a pool, one savepoint per acquire, as the connecting (owner) role: the replay has no
+    Dev grant set for cis_app (CIS 244 skipped), so seeded rows are read as the owner here; the statements themselves
+    run as cis_app in test_one_tour_statement_runs_as_cis_app."""
+
+    def __init__(self, c):
+        self.c = c
+
+    @asynccontextmanager
+    async def acquire(self, timeout=None):
+        async with self.c.transaction():
+            yield _NoTx(self.c)
 
 
 @pytest.mark.asyncio
@@ -47,6 +63,23 @@ async def test_one_tour_statement_runs_as_cis_app(conn, name):  # noqa: F811 —
             pytest.skip(f"pgvector-only relation absent from this test DB: {missing}")
         raise
     assert len(rows) == 1
+
+
+WORKSPACE_STATEMENTS = [("TOUR", TW.TOUR_SQL, (KEY, MASTER_TENANT)), ("PLACES", TW.PLACES_SQL, (KEY,)),
+                        ("BUILD", TW.BUILD_SQL, (KEY,)), ("VERSIONS", TW.VERSIONS_SQL, (KEY, MASTER_TENANT)),
+                        ("REVIEWS", TW.REVIEWS_SQL, (KEY,)), ("LIFECYCLE", TW.LIFECYCLE_SQL, (KEY,))]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name,sql,args", WORKSPACE_STATEMENTS, ids=[s[0] for s in WORKSPACE_STATEMENTS])
+async def test_workspace_statement_runs_as_cis_app(conn, name, sql, args):  # noqa: F811 — the imported fixture
+    try:
+        await _run_as(conn, "cis_app", sql, args)
+    except asyncpg.exceptions.UndefinedTableError as e:
+        missing = await _missing_vector_relation(conn, e)
+        if missing:
+            pytest.skip(f"pgvector-only relation absent from this test DB: {missing}")
+        raise
 
 
 async def _tour(c, name: str, *, seo: bool) -> str:
@@ -78,7 +111,7 @@ async def _seed_three(c) -> list[str]:
 async def test_page_missing_is_the_sum_of_the_per_tour_missing(conn, monkeypatch):  # noqa: F811 — the imported fixture
     monkeypatch.setattr(src, "CIS_CONCURRENCY", 1)
     await _seed_three(conn)
-    pool = _OneConnPool(conn)
+    pool = _Pool(conn)
     ctx = src.Ctx(pool)
     page = {name: await src.run_source(name, ctx, "fast") for name in T.TOUR_SOURCES}
     keys = [r["source_key"] for r in await conn.fetch(LIVE_KEYS, MASTER_TENANT)]
@@ -101,7 +134,7 @@ async def test_page_missing_is_the_sum_of_the_per_tour_missing(conn, monkeypatch
 async def test_the_seeded_tours_differ_where_seeded(conn, monkeypatch):  # noqa: F811 — the imported fixture
     monkeypatch.setattr(src, "CIS_CONCURRENCY", 1)
     ids = await _seed_three(conn)
-    pool = _OneConnPool(conn)
+    pool = _Pool(conn)
     keys = [await conn.fetchval("SELECT source_key FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid", i)
             for i in ids]
     lists = [{i["id"] for i in T.gaps_of(await T.tour_sources(pool, k))["items"]} for k in keys]
@@ -114,7 +147,7 @@ async def test_workspace_of_a_seeded_tour(conn, monkeypatch):  # noqa: F811 — 
     monkeypatch.setattr(src, "CIS_CONCURRENCY", 1)
     ids = await _seed_three(conn)
     key = await conn.fetchval("SELECT source_key FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid", ids[1])
-    pool = _OneConnPool(conn)
+    pool = _Pool(conn)
     out = await TW.build_workspace(pool, key, reference_price_read=True, visible=frozenset())
     assert out["summary"]["catalog_key"] == key and out["summary"]["state"] == "live"
     assert [d["day"] for d in out["days"]["days"]] == [1, 2]
