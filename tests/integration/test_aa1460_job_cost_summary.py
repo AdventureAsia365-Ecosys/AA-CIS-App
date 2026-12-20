@@ -27,7 +27,7 @@ JOBS = [
     ("aa1460_write", "succeeded", 1, 0.0, 0.3, (0.1, 0.2)),
     ("aa1460_write", "succeeded", 2, 0.05, 0.0, (0.25,)),
     ("aa1460_write", "failed", 3, 0.0, None, (0.4, 0.01, 0.02)),
-    ("aa1460_write", "running", 0, 0.0, 0.0, (0.07,)),
+    ("aa1460_write", "cancelled", 0, 0.0, 0.0, (0.07,)),
     ("aa1460_fetch", "succeeded", 5, 0.12, None, ()),
     ("aa1460_fetch", "queued", 0, 0.0, None, ()),
     ("aa1460_fetch", "succeeded", 29.9, 0.0, 0.5, (0.5,)),
