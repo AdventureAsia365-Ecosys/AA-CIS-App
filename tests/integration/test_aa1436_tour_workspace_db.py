@@ -1,0 +1,126 @@
+"""AA-1436 — the tour workspace on the migrated test DB.
+
+1. Every one-tour statement of the "missing data" list (the data coverage page's statements narrowed to one catalog
+   key, api/services/data_coverage/tour.py) runs as ``cis_app``.
+2. Three seeded synthetic live tours (invented names): for every per-tour row, the page's ``missing`` equals the sum of
+   the per-tour ``missing`` over the live keys, so the workspace list says exactly what the data coverage page says.
+3. The workspace read itself on a seeded tour: the response shape, and 404 for an unknown key.
+
+Harness, stand-ins and the rolled-back transaction: tests/integration/test_aa992_data_coverage_sql.py.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import uuid
+
+import asyncpg
+import pytest
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+sys.path.insert(0, os.path.dirname(__file__))
+from test_aa992_data_coverage_sql import (  # noqa: E402,F401 — conn is the fixture
+    _missing_vector_relation, _OneConnPool, _run_as, conn,
+)
+
+import api.services.data_coverage.build as b  # noqa: E402
+from api.services import tour_workspace as TW  # noqa: E402
+from api.services.data_coverage import sources as src  # noqa: E402
+from api.services.data_coverage import tour as T  # noqa: E402
+from api.services.data_coverage.defs import MASTER_TENANT  # noqa: E402
+
+BATCH_ID = "00000000-0000-0000-0000-000000000002"
+KEY = "6b0f4c1e-1436-4a00-9000-00000000aa09"
+LIVE_KEYS = f"WITH {T.LIVE} SELECT DISTINCT source_key FROM live"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", sorted(T.TOUR_SOURCES))
+async def test_one_tour_statement_runs_as_cis_app(conn, name):  # noqa: F811 — the imported fixture
+    sql, extra = T.TOUR_SOURCES[name]
+    try:
+        rows = await _run_as(conn, "cis_app", T.one_tour(sql, 2 + len(extra)), (MASTER_TENANT, *extra, KEY))
+    except asyncpg.exceptions.UndefinedTableError as e:
+        missing = await _missing_vector_relation(conn, e)
+        if missing:
+            pytest.skip(f"pgvector-only relation absent from this test DB: {missing}")
+        raise
+    assert len(rows) == 1
+
+
+async def _tour(c, name: str, *, seo: bool) -> str:
+    tour_id = str(uuid.uuid4())
+    await c.execute("INSERT INTO silver_aa_internal.raw_tours (tour_id, tenant_id, batch_id, src_name, country, "
+                    "duration, source_status, src_itineraries) VALUES ($1, $2, $3, $4, 'Testland', '3 days', "
+                    "'active', 'Day 1 — Velmora\nWalk.')", tour_id, MASTER_TENANT, BATCH_ID, name)
+    await c.execute("INSERT INTO gold_aa_internal.published_tours (tour_id, generated_content_id, tenant_id, aa_name, "
+                    "aa_summary, aa_highlights, aa_itineraries, master_status, published_at) VALUES ($1, $2, $3, $4, "
+                    "'S', '[]'::jsonb, 'Day 1 — Velmora\nWalk.\n\nDay 2 — Orsk\nBoat.', 'active', now())",
+                    tour_id, uuid.uuid4(), MASTER_TENANT, name)
+    if seo:
+        await c.execute("INSERT INTO silver_aa_internal.seo_context (tour_id, tenant_id, keyword_search, "
+                        "keyword_ideas, people_also_ask, related_keywords, cache_key, provider, fetched_at) "
+                        "VALUES ($1, $2, $3, '[]'::jsonb, $4::jsonb, '[]'::jsonb, $5, 'dataforseo', now())", tour_id, MASTER_TENANT,
+                        name.lower(), json.dumps(["Is the Velmora walk easy?"]), f"seo:{name.lower()}:2840:ideas_v3")
+    return tour_id
+
+
+async def _seed_three(c) -> list[str]:
+    tag = uuid.uuid4().hex[:6]
+    return [await _tour(c, f"AA1436 {tag} Velmora Lakes", seo=True),
+            await _tour(c, f"AA1436 {tag} Orsk Ridge", seo=False),
+            await _tour(c, f"AA1436 {tag} Tamsk Valley", seo=True)]
+
+
+@pytest.mark.asyncio
+async def test_page_missing_is_the_sum_of_the_per_tour_missing(conn, monkeypatch):  # noqa: F811 — the imported fixture
+    monkeypatch.setattr(src, "CIS_CONCURRENCY", 1)
+    await _seed_three(conn)
+    pool = _OneConnPool(conn)
+    ctx = src.Ctx(pool)
+    page = {name: await src.run_source(name, ctx, "fast") for name in T.TOUR_SOURCES}
+    keys = [r["source_key"] for r in await conn.fetch(LIVE_KEYS, MASTER_TENANT)]
+    assert len(keys) >= 3
+    per_tour = [T.gaps_of(await T.tour_sources(pool, k)) for k in keys]
+    as_of = {"fast": "2026-12-20T00:00:00+00:00"}
+    compared = 0
+    for row in T.ROWS:
+        p = b.evaluate(row, page, as_of)
+        if p["status"] == "na":   # a pgvector-only source on this DB: both sides are n/a
+            assert all(next(r for r in g["rows"] if r["id"] == row.id)["status"] == "na" for g in per_tour)
+            continue
+        total = sum(next(r for r in g["rows"] if r["id"] == row.id)["missing"] for g in per_tour)
+        assert total == p["missing"], row.id
+        compared += 1
+    assert compared >= 8   # master, seo, atoms, rank, route rows at least
+
+
+@pytest.mark.asyncio
+async def test_the_seeded_tours_differ_where_seeded(conn, monkeypatch):  # noqa: F811 — the imported fixture
+    monkeypatch.setattr(src, "CIS_CONCURRENCY", 1)
+    ids = await _seed_three(conn)
+    pool = _OneConnPool(conn)
+    keys = [await conn.fetchval("SELECT source_key FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid", i)
+            for i in ids]
+    lists = [{i["id"] for i in T.gaps_of(await T.tour_sources(pool, k))["items"]} for k in keys]
+    assert "seo.with_row" not in lists[0] and "seo.with_row" in lists[1] and "seo.with_row" not in lists[2]
+    assert all("atoms.tours" in s for s in lists)   # no atoms seeded
+
+
+@pytest.mark.asyncio
+async def test_workspace_of_a_seeded_tour(conn, monkeypatch):  # noqa: F811 — the imported fixture
+    monkeypatch.setattr(src, "CIS_CONCURRENCY", 1)
+    ids = await _seed_three(conn)
+    key = await conn.fetchval("SELECT source_key FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid", ids[1])
+    pool = _OneConnPool(conn)
+    out = await TW.build_workspace(pool, key, reference_price_read=True, visible=frozenset())
+    assert out["summary"]["catalog_key"] == key and out["summary"]["state"] == "live"
+    assert [d["day"] for d in out["days"]["days"]] == [1, 2]
+    assert out["history"]["available"] and out["history"]["versions"] == []
+    assert out["missing"]["available"] and out["missing"]["live"] is True
+    assert "seo.with_row" in {i["id"] for i in out["missing"]["items"]}
+    by_id = await TW.build_workspace(pool, ids[1], reference_price_read=True, visible=frozenset())
+    assert by_id["summary"]["catalog_key"] == key
+    with pytest.raises(TW.TourNotFound):
+        await TW.build_workspace(pool, str(uuid.uuid4()), reference_price_read=True)
