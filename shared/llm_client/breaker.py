@@ -16,11 +16,16 @@ asks for:
   that opened by mistake therefore costs one short open period and one probe, never a stuck route.
 
 Transitions are pure functions (``after_failure``, ``after_success``, ``claimed``) on a ``Health`` row. A write locks
-the row (``SELECT … FOR UPDATE``), applies the function and writes the result, so concurrent tasks count failures
-correctly. Reads are a cached snapshot of the whole table (``READ_TTL_S``); a success is written at most once a
-minute per deployment and process unless it closes something. When the table cannot be read or written (migration 309
-not applied yet, DB down) the same transitions run on the in-process copy: the breaker degrades to a per-process
-breaker, never to an error on the call path. Every public function here never raises.
+the row (``SELECT … FOR UPDATE NOWAIT``), applies the function and writes the result, so concurrent tasks count failures
+correctly. AA-1460 (C4.3 W52): the lock never waits. When another task holds the row (lock_not_available), the outcome
+is applied to the in-process copy and queued (``_pending``); the next transition of that deployment in this process, or
+the next snapshot reload (``READ_TTL_S``), applies the queued outcomes in order under the lock, so no failure is lost,
+only written a few seconds later, as the old lock wait wrote it later. A half-open probe claim is never queued: a busy
+row means another task is changing it, so the call does not take the probe (exactly one probe stays true). Reads are
+a cached snapshot of the whole table (``READ_TTL_S``); a success is written at most once a minute per deployment and
+process unless it closes something. When the table cannot be read or written (migration 309 not applied yet, DB down)
+the same transitions run on the in-process copy: the breaker degrades to a per-process breaker, never to an error on
+the call path. Every public function here never raises.
 
 Where it plugs in: ``vendor_route.deployment_plan`` leaves out a deployment whose circuit is open (``is_open``, the S3
 hook ``vendor_route.circuit_open``); ``LLMClient._call_target`` and ``embed`` wrap each provider call in ``guarded``
@@ -320,7 +325,8 @@ _COLUMNS = ("connection_key", "model_key", "last_ok_at", "last_error_at", "last_
 SELECT_SQL = f"SELECT {', '.join(_COLUMNS)} FROM shared.llm_provider_health"
 _ENSURE_SQL = ("INSERT INTO shared.llm_provider_health (connection_key, model_key) VALUES ($1, $2) "
                "ON CONFLICT (connection_key, model_key) DO NOTHING")
-_LOCK_SQL = SELECT_SQL + " WHERE connection_key = $1 AND model_key = $2 FOR UPDATE"
+_LOCK_SQL = SELECT_SQL + " WHERE connection_key = $1 AND model_key = $2 FOR UPDATE NOWAIT"
+LOCK_NOT_AVAILABLE = "55P03"  # technical-constant: PostgreSQL SQLSTATE of a refused NOWAIT lock
 _UPDATE_SQL = ("UPDATE shared.llm_provider_health SET last_ok_at = $3, last_error_at = $4, last_error_class = $5, "
                "last_error = $6, consecutive_failures = $7, circuit_open_until = $8, open_streak = $9, "
                "opened_at = $10, probe_until = $11, updated_at = now() WHERE connection_key = $1 AND model_key = $2")
@@ -333,6 +339,16 @@ _rows: dict[Key, Health] = {}
 _loaded_at = 0.0
 _db_down_until = 0.0
 _ok_written: dict[Key, float] = {}
+# AA-1460: outcomes not written yet because another task held the row (FOR UPDATE NOWAIT refused), in order.
+_pending: dict[Key, list[Callable[[Health], Optional[Health]]]] = {}
+
+
+class RowBusy(RuntimeError):
+    """Another task holds the deployment's health row right now (``FOR UPDATE NOWAIT`` refused)."""
+
+
+def _lock_busy(exc: BaseException) -> bool:
+    return getattr(exc, "sqlstate", None) == LOCK_NOT_AVAILABLE
 
 
 def enabled() -> bool:
@@ -387,6 +403,9 @@ def _db(fn):
     try:
         return connections.run_sync(lambda: _with_conn(fn))
     except Exception as e:
+        if _lock_busy(e):
+            # AA-1460: the row is busy, the DB is fine: no back-off, the caller queues or declines.
+            raise RowBusy("llm_provider_health row locked by another task") from e
         missing = type(e).__name__ == "UndefinedTableError"
         _db_down_until = time.monotonic() + (DB_MISSING_RETRY_S if missing else DB_RETRY_S)
         logger.warning("llm_breaker_db_unavailable", error=str(e)[:200],
@@ -404,6 +423,7 @@ def _ensure_loaded() -> None:
     try:
         if time.monotonic() - _loaded_at < READ_TTL_S:
             return
+        _flush_pending()            # AA-1460: queued outcomes first, so the snapshot holds them
         try:
             rows = _db(fetch_health)
             if not isinstance(rows, list) or not all(isinstance(r, Health) for r in rows):
@@ -422,15 +442,64 @@ def _get(key: Key) -> Optional[Health]:
         return _rows.get(key)
 
 
-def _transition(key: Key, fn: Callable[[Health], Optional[Health]]) -> tuple[Optional[Health], Optional[Health]]:
+def _keep(cur: Health) -> Optional[Health]:
+    return None
+
+
+def _flush_pending() -> None:
+    """Write the queued outcomes of every deployment that has some (a no-op transition applies them). Never raises."""
+    with _lock:
+        keys = [k for k, q in _pending.items() if q]
+    for key in keys:
+        _transition(key, _keep, queue_when_busy=False)
+
+
+def _transition(key: Key, fn: Callable[[Health], Optional[Health]], *, queue_when_busy: bool = True
+                ) -> tuple[Optional[Health], Optional[Health]]:
     """Apply ``fn`` in the DB (row lock) and mirror the result in process; in process only when the DB fails.
-    Returns (before, after-or-None)."""
+    Returns (before, after-or-None).
+
+    AA-1460: the outcomes this process queued while the row was busy are applied first, in order, in the same locked
+    transaction (taken out of ``_pending`` while it runs, so two threads never write one twice). When the row is busy
+    again, ``fn`` is applied to the in-process copy and queued behind them; with ``queue_when_busy=False`` (the probe
+    claim, the flush) nothing is applied and ``(local copy, None)`` is returned."""
+    with _lock:
+        queued = _pending.pop(key, [])
+    seen: dict = {}
+
+    def composed(cur: Health) -> Optional[Health]:
+        h, changed = cur, False
+        for f in queued:
+            nxt = f(h)
+            if nxt is not None:
+                h, changed = nxt, True
+        seen["before"], seen["after"] = h, fn(h)
+        return seen["after"] if seen["after"] is not None else (h if changed else None)
+
+    def put_back() -> None:
+        if queued:
+            _pending[key] = queued + _pending.get(key, [])
+
     try:
-        before, after = _db(lambda conn: apply_transition(conn, key, fn))
+        _db(lambda conn: apply_transition(conn, key, composed))
+        before, after = seen.get("before"), seen.get("after")
         if not isinstance(before, Health):
             raise TypeError("unexpected transition result")
+    except RowBusy:
+        with _lock:
+            put_back()
+            before = _rows.get(key) or Health(*key)
+            if not queue_when_busy:
+                return before, None
+            _pending.setdefault(key, []).append(fn)
+            after = fn(before)
+            if after is not None:
+                _rows[key] = after
+        logger.debug("llm_breaker_row_busy", connection=key[0], model=key[1], queued=len(_pending.get(key, ())))
+        return before, after
     except Exception:  # noqa: BLE001 — the per-process breaker (module docstring)
         with _lock:
+            put_back()
             before = _rows.get(key) or Health(*key)
             after = fn(before)
             if after is not None:
@@ -528,7 +597,7 @@ def admit(connection_key: str, model_key: str) -> bool:
             return True
         if st == OPEN:
             return False
-        before, got = _transition(key, lambda cur: claimed(cur, _now()))
+        before, got = _transition(key, lambda cur: claimed(cur, _now()), queue_when_busy=False)
         if got is not None:
             logger.info("llm_circuit_probe", connection=connection_key, model=model_key)
             return True
@@ -1014,6 +1083,7 @@ def reset() -> None:
     global _rows, _loaded_at, _db_down_until
     with _lock:
         _rows = {}
+        _pending.clear()
     _loaded_at = 0.0
     _db_down_until = 0.0
     _ok_written.clear()

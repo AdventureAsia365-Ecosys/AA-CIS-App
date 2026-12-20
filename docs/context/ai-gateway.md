@@ -122,7 +122,8 @@
 - **Circuit breaker + limiter + Connections tab** (AA-1002 slice S4, migrations 309 expand / 310 contract):
   `shared/llm_client/breaker.py` keeps one circuit per deployment (connection × catalog model) in
   `shared.llm_provider_health`, shared by every api / worker task (10 s snapshot; writes lock the row and apply pure
-  transitions). Class rules (`breaker.RULES`): access_denied / quota_exhausted / `credential` (a key that cannot be
+  transitions; AA-1460: the lock is `FOR UPDATE NOWAIT`, an outcome that finds the row busy is applied in process and
+  queued for the next transition or snapshot reload of that deployment, and a busy row never grants a probe). Class rules (`breaker.RULES`): access_denied / quota_exhausted / `credential` (a key that cannot be
   read) open at once, throttled after 3 in a row, anything else after 5; a refusal of one request's own content
   (input too long, malformed, content filter: breaker-only class `request`) is never counted; open periods are short (30 s – 5 min first,
   doubled on each failed half-open probe, capped). Half-open = exactly one call across tasks takes a probe lease.
