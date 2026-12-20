@@ -50,7 +50,7 @@ TOUR_SQL = """
 SELECT rt.tour_id::text AS tour_id, rt.source_key, rt.src_name, rt.src_subtitle, rt.country, rt.country_iso2,
        rt.duration, rt.group_size, rt.best_time_to_go, rt.period, rt.provider, rt.supplier_id::text AS supplier_id,
        rt.sku, rt.source_status::text AS source_status, rt.lifecycle_stage::text AS lifecycle_stage, rt.entry_origin,
-       rt.src_itineraries, rt.price_raw, rt.ingest_at, rt.source_version,
+       rt.src_itineraries, rt.price_raw, rt.ingest_at, rt.source_version, (rt.deleted_at IS NOT NULL) AS removed,
        pt.published_id, pt.aa_name, pt.aa_subtitle, pt.master_status, pt.published_at, pt.quality_score,
        pt.human_lock_at, pt.aa_itineraries, pt.master_updated_at
   FROM silver_aa_internal.raw_tours rt
@@ -60,13 +60,13 @@ SELECT rt.tour_id::text AS tour_id, rt.source_key, rt.src_name, rt.src_subtitle,
          FROM gold_aa_internal.published_tours p
         WHERE p.tour_id = rt.tour_id AND p.tenant_id = $2::uuid AND p.deleted_at IS NULL
         ORDER BY p.published_at DESC LIMIT 1) pt ON true
- WHERE rt.tenant_id = $2::uuid AND rt.deleted_at IS NULL
+ WHERE rt.tenant_id = $2::uuid
    AND (rt.source_key = $1 OR rt.tour_id::text = $1
         -- the tour_id of an older, deleted source version (Master content can still point at it): its live version
         OR rt.source_key = (SELECT o.source_key FROM silver_aa_internal.raw_tours o
                              WHERE o.tour_id::text = $1 AND o.tenant_id = $2::uuid LIMIT 1))
- ORDER BY (rt.source_key = $1) DESC, (rt.tour_id::text = $1) DESC, (rt.source_status::text = 'active') DESC,
-          rt.source_version DESC
+ ORDER BY (rt.deleted_at IS NULL) DESC, (rt.source_key = $1) DESC, (rt.tour_id::text = $1) DESC,
+          (rt.source_status::text = 'active') DESC, rt.source_version DESC
  LIMIT 1"""
 
 PLACES_SQL = f"""
@@ -128,7 +128,8 @@ async def _soft(label: str, fn: Callable[[], Awaitable[Any]]) -> dict:
 
 def state_of(row: dict) -> str:
     """live | paused | not_published | retired — the tour's state as the workspace header shows it."""
-    if row.get("source_status") != "active" or row.get("lifecycle_stage") == "retired":
+    # A tour taken down whose every source version is deleted still opens read-only (Master content lists it).
+    if row.get("removed") or row.get("source_status") != "active" or row.get("lifecycle_stage") == "retired":
         return "retired"
     if row.get("published_id") is None:
         return "not_published"
