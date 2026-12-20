@@ -124,15 +124,22 @@ export function pagePath(href: string): string {
 export function todayRows(summary: MyWorkSummary | null | undefined, text: TodayText,
   { statusSource = false, canOpen = openAll, part = "all" }: TodayOptions = {}): NeedsRow[] | undefined {
   if (!summary) return undefined;
+  const rows = tileRows(summary, text, { statusSource, canOpen, part });
+  if (part === "own") return rows;
+  rows.push(...tourSyncRows(summary, text).filter((r) => r.kind === "queue" && canOpen(pagePath(r.href))));
+  if (summary.alerts) rows.push(alertsRow(summary.alerts, text));
+  return rows;
+}
+
+/** The rows of the tiles Today draws for one part (own queue, the rest, or all). */
+function tileRows(summary: MyWorkSummary, text: TodayText,
+  { statusSource, canOpen, part }: Required<TodayOptions>): NeedsRow[] {
   const rows: NeedsRow[] = [];
   for (const { tile, def } of shownTiles(summary, { statusSource, canOpen })) {
     if (part !== "all" && isOwnQueue(tile) !== (part === "own")) continue;
     if (showsItems(tile)) rows.push(...(tile.items ?? []).map((item) => itemRow(tile, item, text)));
     else rows.push(queueRow(tile, def.path, text));
   }
-  if (part === "own") return rows;
-  rows.push(...tourSyncRows(summary, text).filter((r) => r.kind === "queue" && canOpen(pagePath(r.href))));
-  if (summary.alerts) rows.push(alertsRow(summary.alerts, text));
   return rows;
 }
 
