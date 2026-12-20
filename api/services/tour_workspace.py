@@ -23,8 +23,10 @@ approval routing.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from functools import partial
 from typing import Any, Awaitable, Callable, Optional
 
 import structlog
@@ -174,27 +176,27 @@ def extra_gaps(prices: dict, supplier: dict, summary: dict) -> list[dict]:
     return items
 
 
-async def build_workspace(pool: Any, key_or_id: str, *, reference_price_read: bool,
-                          visible: Optional[frozenset] = None, photo_base: str = "") -> dict:
-    """The workspace of the tour whose catalog key (or source tour id) is ``key_or_id``. Raises
-    :class:`TourNotFound` when no AA source row has that key or id."""
-    from services.content_workspace import impact as IM
-    from services.content_workspace import store as CW
-    from services.content_workspace import suppliers as S
-    from services.photos import tour_cover as TC
-    from services.reference_price import store as RP
+@dataclass(frozen=True)
+class _Ctx:
+    """What every section reader needs: the pool, the tour's source row and the caller's options."""
+    pool: Any
+    row: dict
+    visible: Optional[frozenset]
+    photo_base: str
 
-    k = (key_or_id or "").strip()
-    if not k or len(k) > MAX_KEY:
-        raise TourNotFound(k)
-    async with pool.acquire() as conn:
-        row = await conn.fetchrow(TOUR_SQL, k, MASTER_TENANT)
-    if row is None:
-        raise TourNotFound(k)
-    row = dict(row)
-    key, tour_id = row["source_key"], row["tour_id"]
-    summary = {
-        "tour_id": tour_id, "catalog_key": key, "state": state_of(row),
+    @property
+    def key(self) -> str:
+        return self.row["source_key"]
+
+    @property
+    def tour_id(self) -> str:
+        return self.row["tour_id"]
+
+
+def summary_of(row: dict) -> dict:
+    """The workspace header: the Master's text where it exists, the source row's otherwise."""
+    return {
+        "tour_id": row["tour_id"], "catalog_key": row["source_key"], "state": state_of(row),
         "name": row["aa_name"] or row["src_name"], "source_name": row["src_name"],
         "subtitle": row["aa_subtitle"] or row["src_subtitle"], "country": row["country"],
         "country_iso2": row["country_iso2"], "duration": row["duration"], "group_size": row["group_size"],
@@ -205,67 +207,107 @@ async def build_workspace(pool: Any, key_or_id: str, *, reference_price_read: bo
         "ingested_at": _jsonable(row["ingest_at"]),
     }
 
-    async def places() -> dict:
-        async with pool.acquire() as conn:
-            rows = await conn.fetch(PLACES_SQL, key)
-            build = await conn.fetchrow(BUILD_SQL, key)
-        return places_of(list(rows), dict(build) if build else None)
 
-    async def photos() -> dict:
-        async with pool.acquire() as conn:
-            d = await TC.describe(conn, tour_id, base=photo_base)
-        return {"count": len(d["photos"]), "chosen_photo_id": d["chosen_photo_id"], "cover": d["cover"],
-                "items": d["photos"]}
+async def _read_places(ctx: _Ctx) -> dict:
+    async with ctx.pool.acquire() as conn:
+        rows = await conn.fetch(PLACES_SQL, ctx.key)
+        build = await conn.fetchrow(BUILD_SQL, ctx.key)
+    return places_of(list(rows), dict(build) if build else None)
 
-    async def reference() -> dict:
-        async with pool.acquire() as conn:
-            item = RP.item_of(await RP.one_row(conn, key))
-        return {"status": item["status"], "saved": item["saved"], "suggestion": item["suggestion"],
-                "price_raw": item["price_raw"], "text_changed": item["text_changed"]}
 
-    async def channels() -> dict:
-        return await IM.impact(pool, tour_id, visible=visible)
+async def _read_photos(ctx: _Ctx) -> dict:
+    from services.photos import tour_cover as TC
 
-    async def supplier() -> dict:
-        sid = row["supplier_id"]
-        if not sid:
-            return {"supplier": None, "provider_text": row["provider"]}
-        found = await S.by_ids(pool, [sid])
-        if found is None:
-            raise RuntimeError("supplier_view_unreadable")
-        return {"supplier": found.get(sid) or {"id": sid, "company_name": None, "status": "missing"},
-                "provider_text": row["provider"]}
+    async with ctx.pool.acquire() as conn:
+        d = await TC.describe(conn, ctx.tour_id, base=ctx.photo_base)
+    return {"count": len(d["photos"]), "chosen_photo_id": d["chosen_photo_id"], "cover": d["cover"],
+            "items": d["photos"]}
 
-    async def history() -> dict:
-        async with pool.acquire() as conn:
-            versions = [_row(r) for r in await conn.fetch(VERSIONS_SQL, key, MASTER_TENANT)]
-            reviews = [_row(r) for r in await conn.fetch(REVIEWS_SQL, key)]
-            events = [_row(r) for r in await conn.fetch(LIFECYCLE_SQL, key)]
-        return {"versions": versions, "reviews": reviews, "lifecycle": events}
 
-    async def gaps() -> dict:
-        g = await coverage_tour.tour_gaps(pool, key)
-        return {"live": g["live"], "as_of": g["as_of"], "items": g["items"]}
+async def _read_reference(ctx: _Ctx) -> dict:
+    from services.reference_price import store as RP
 
-    channel_part = await _soft("channels", channels)
+    async with ctx.pool.acquire() as conn:
+        item = RP.item_of(await RP.one_row(conn, ctx.key))
+    return {"status": item["status"], "saved": item["saved"], "suggestion": item["suggestion"],
+            "price_raw": item["price_raw"], "text_changed": item["text_changed"]}
+
+
+async def _read_channels(ctx: _Ctx) -> dict:
+    from services.content_workspace import impact as IM
+
+    return await IM.impact(ctx.pool, ctx.tour_id, visible=ctx.visible)
+
+
+async def _read_supplier(ctx: _Ctx) -> dict:
+    from services.content_workspace import suppliers as S
+
+    sid, provider = ctx.row["supplier_id"], ctx.row["provider"]
+    if not sid:
+        return {"supplier": None, "provider_text": provider}
+    found = await S.by_ids(ctx.pool, [sid])
+    if found is None:
+        raise RuntimeError("supplier_view_unreadable")
+    return {"supplier": found.get(sid) or {"id": sid, "company_name": None, "status": "missing"},
+            "provider_text": provider}
+
+
+async def _read_history(ctx: _Ctx) -> dict:
+    async with ctx.pool.acquire() as conn:
+        versions = [_row(r) for r in await conn.fetch(VERSIONS_SQL, ctx.key, MASTER_TENANT)]
+        reviews = [_row(r) for r in await conn.fetch(REVIEWS_SQL, ctx.key)]
+        events = [_row(r) for r in await conn.fetch(LIFECYCLE_SQL, ctx.key)]
+    return {"versions": versions, "reviews": reviews, "lifecycle": events}
+
+
+async def _read_gaps(ctx: _Ctx) -> dict:
+    g = await coverage_tour.tour_gaps(ctx.pool, ctx.key)
+    return {"live": g["live"], "as_of": g["as_of"], "items": g["items"]}
+
+
+async def _prices_of(ctx: _Ctx, channel_part: dict, reference_price_read: bool) -> dict:
+    """The reference price (hidden without ``reference_price.read``), the Booking from price and trip plans."""
+    from services.content_workspace import store as CW
+
     if reference_price_read:
-        ref_part = await _soft("reference_price", reference)
+        ref_part = await _soft("reference_price", partial(_read_reference, ctx))
     else:
         ref_part = {"available": False, "reason": "hidden", "needs": "reference_price.read"}
     booking = channel_part.get("booking") if channel_part.get("available") else {"available": False}
-    prices = {"reference": ref_part, "from_price": await CW._from_price(pool, key), "booking": booking}
-    supplier_part = await _soft("supplier", supplier)
-    gap_part = await _soft("gaps", gaps)
+    return {"reference": ref_part, "from_price": await CW._from_price(ctx.pool, ctx.key), "booking": booking}
+
+
+async def _load_row(pool: Any, key_or_id: str) -> dict:
+    k = (key_or_id or "").strip()
+    if not k or len(k) > MAX_KEY:
+        raise TourNotFound(k)
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(TOUR_SQL, k, MASTER_TENANT)
+    if row is None:
+        raise TourNotFound(k)
+    return dict(row)
+
+
+async def build_workspace(pool: Any, key_or_id: str, *, reference_price_read: bool,
+                          visible: Optional[frozenset] = None, photo_base: str = "") -> dict:
+    """The workspace of the tour whose catalog key (or source tour id) is ``key_or_id``. Raises
+    :class:`TourNotFound` when no AA source row has that key or id."""
+    ctx = _Ctx(pool=pool, row=await _load_row(pool, key_or_id), visible=visible, photo_base=photo_base)
+    summary = summary_of(ctx.row)
+    channel_part = await _soft("channels", partial(_read_channels, ctx))
+    prices = await _prices_of(ctx, channel_part, reference_price_read)
+    supplier_part = await _soft("supplier", partial(_read_supplier, ctx))
+    gap_part = await _soft("gaps", partial(_read_gaps, ctx))
     if gap_part["available"]:
         gap_part["items"] = gap_part["items"] + extra_gaps(prices, supplier_part, summary)
     return {
         "summary": summary,
-        "days": days_of(row),
-        "places": await _soft("places", places),
-        "photos": await _soft("photos", photos),
+        "days": days_of(ctx.row),
+        "places": await _soft("places", partial(_read_places, ctx)),
+        "photos": await _soft("photos", partial(_read_photos, ctx)),
         "prices": prices,
         "supplier": supplier_part,
         "channels": channel_part,
-        "history": await _soft("history", history),
+        "history": await _soft("history", partial(_read_history, ctx)),
         "missing": gap_part,
     }

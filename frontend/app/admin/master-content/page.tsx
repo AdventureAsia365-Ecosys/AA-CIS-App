@@ -16,12 +16,12 @@ import {
 } from "../../_kit";
 import { holdsPublishCap, noteRefusal, showPromote } from "@/lib/publishRefusal";
 import { can, staffErrorMessage } from "@/lib/rbac";
-import { workspaceHref } from "@/lib/tourWorkspace";
 import { ApprovalNote } from "../_components/ApprovalNote";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
 import { pageSortProps, phoneCardColumns } from "@/lib/tableSort";
 import { M } from "./messages";
 import { CLEAR_MASTER_FILTERS, MF, MasterFilters } from "./MasterFilters";
+import { TourNameCell } from "./TourNameCell";
 
 type T = Translator<typeof M.en>;
 import { BarChart2, Star, DollarSign } from "lucide-react";
@@ -979,14 +979,7 @@ function MasterContentPageInner() {
     // The sortable columns carry an accessor (TanStack wires a header click only then); the server sorts.
     { id: "tour_name", header: tr("colTourName"), accessorFn: (row) => row.tour_name,
       cell: ({ row: { original: row } }) => (
-        <div style={{ minWidth: 0 }}>
-          <span style={{ fontWeight: 600, color: K.ink, fontFamily: serif, opacity: row.master_status === "trashed" ? 0.7 : 1 }}>{row.tour_name}</span>
-          {/* AA-1436: the tour's one page (the workspace); the row click still opens the drawer */}
-          {row.tour_id && (
-            <div><a href={workspaceHref(row.tour_id)} onClick={(e) => e.stopPropagation()} data-testid="tour-workspace-link"
-              style={{ fontSize: TYPE.caption, color: K.accentDeep }}>{tr("openWorkspace")}</a></div>
-          )}
-        </div>
+        <TourNameCell name={row.tour_name} tourId={row.tour_id} trashed={row.master_status === "trashed"} />
       ) },
     { id: "country", header: tr("colCountry"), accessorFn: (row) => row.country ?? "", cell: ({ row: { original: row } }) => row.country || "—" },
     { id: "quality_score", header: tr("colScore"), accessorFn: (row) => row.quality_score ?? -1, cell: ({ row: { original: row } }) => (

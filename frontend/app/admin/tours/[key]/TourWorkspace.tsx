@@ -215,21 +215,26 @@ function PhotosSection({ w, t }: { w: Workspace; t: T }) {
   );
 }
 
+function ReferencePrice({ w, t }: { w: Workspace; t: T }) {
+  const ref = w.prices.reference;
+  const statusKey = ref.status ? (`refStatus_${ref.status}` as const) : null;
+  return (
+    <PartState part={ref} t={t}>
+      {ref.saved ? <Money amount={ref.saved.amount} currency={ref.saved.currency} /> : null}
+      {statusKey && statusKey in TW.en && (
+        <div><Badge tone={ref.status === "confirmed" ? "success" : "warning"}>
+          {t(statusKey as keyof typeof TW.en & `refStatus_${string}`)}</Badge></div>
+      )}
+    </PartState>
+  );
+}
+
 function PricesSection({ w, t }: { w: Workspace; t: T }) {
   const { reference: ref, from_price: from, booking } = w.prices;
-  const statusKey = ref.status ? (`refStatus_${ref.status}` as const) : null;
   return (
     <Section title={t("pricesTitle")} actions={<EditButton section="prices" w={w} t={t} />} testId="tw-prices">
       <div style={{ ...GRID, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))" }}>
-        <Field label={t("refPrice")}>
-          <PartState part={ref} t={t}>
-            {ref.saved ? <Money amount={ref.saved.amount} currency={ref.saved.currency} /> : null}
-            {statusKey && statusKey in TW.en && (
-              <div><Badge tone={ref.status === "confirmed" ? "success" : "warning"}>
-                {t(statusKey as keyof typeof TW.en & `refStatus_${string}`)}</Badge></div>
-            )}
-          </PartState>
-        </Field>
+        <Field label={t("refPrice")}><ReferencePrice w={w} t={t} /></Field>
         <Field label={t("fromPrice")}>
           {from ? <Money amount={from.amount} currency={from.currency} /> : t("noFromPrice")}
         </Field>
