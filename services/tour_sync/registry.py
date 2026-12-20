@@ -18,7 +18,7 @@ PIPELINE_KINDS: tuple[str, ...] = (
     "s1_rewrite", "s1_batch_ingest", "llm_batch", "revalidate", "a3_atomize", "recompute", "source_fanout",
     "place_extract", "place_geocode", "place_embed_fill", "place_dedupe", "place_shape", "place_relocate",
     "place_cards_build", "tour_graph_build", "photo_sync", "photo_match", "photo_destination_match",
-    "tripplanner_purge", "tour_retirement_fanout")
+    "tripplanner_purge", "tour_retirement_fanout", "tour_place_read_refresh")
 # What an open job means for the proof:
 #   open     queued or running: a derived row may be on its way
 #   parked   a place job that used up the free daily credits put itself off to the next day: it waits for hours and

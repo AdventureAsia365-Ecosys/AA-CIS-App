@@ -102,7 +102,8 @@ _SM_READ_TIMEOUT_S = 3
 TENANT_TEXT_REASONS = ("version_approved", "version_rejected", "version_edited", "approval_setting")
 TENANT_TEXT_KEY_PREFIX = f"{KEY_PREFIX}tenant_text:"
 # AA-1428: why the AA catalogue changed without a lifecycle event (job payload; never sent)
-CATALOG_TEXT_REASONS = ("master_published", "graph_built", "photos_changed", "manual")
+CATALOG_TEXT_REASONS = ("master_published", "graph_built", "photos_changed", "places_refreshed", "manual")
+# places_refreshed (AA-1461): the stored places of country browse changed (services/jobs/tour_place_read_job.py)
 CATALOG_TEXT_WIRE = {"tenant_id": None, "reason": "approval_setting"}   # every page: see the module docstring
 
 # 4xx answers a retry cannot fix (TripPlanner refused the signature, the payload or the route). 408 / 425 / 429 and

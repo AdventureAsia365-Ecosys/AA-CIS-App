@@ -19,7 +19,8 @@ TABLES: tuple[str, ...] = (
     "gold_aa_internal.published_tours", "acp_contract.tour_atoms", "acp_contract.v_active_tour_atoms",
     "acp_contract.atom_segment", "acp_contract.atom_segment_member", "acp_contract.atom_ranking", "acp_contract.route",
     "geo.tour_build", "geo.tour_day", "geo.tour_place", "geo.tour_stop", "geo.graph_build", "shared.destinations",
-    "shared.place_photo", "shared.v_tour_photos", "shared.v_destination_photos")
+    "shared.place_photo", "shared.v_tour_photos", "shared.v_destination_photos",
+    "gold_aa_internal.tour_place_read")
 READ_RE = re.compile(r"\b(?:FROM|JOIN|USING)\s+(?:ONLY\s+)?(" + "|".join(re.escape(t) for t in TABLES) + r")\b", re.I)
 
 # module -> the checks that find what it stores lagging
@@ -53,6 +54,7 @@ CHECKED: dict[str, tuple[str, ...]] = {
     "services/places/validity_fix.py": ("pointer_to_merged_place", "graph_of_todays_places"),
     "services/acp_shared/place_cards.py": ("fact_without_card_link",),
     "services/jobs/place_cards_job.py": ("fact_without_card_link",),
+    "services/places/read_model.py": ("place_read_model_stale",),   # AA-1461: the browse places of each tour
     # photos
     "services/photos/sync.py": ("photo_follows_its_folder", "place_cover_of_its_photo"),
     "services/photos/folder_links.py": ("photo_follows_its_folder",),
