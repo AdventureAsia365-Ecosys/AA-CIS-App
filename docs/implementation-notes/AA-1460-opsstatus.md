@@ -23,6 +23,8 @@ CIS parts ship in their own PRs with notes `AA-1460-jobcost.md` and `AA-1460-bre
 ## Changed
 
 - `api/services/ops_status/store.py`, `api/services/ops_status/external.py`: `LATEST_SQL`.
+- `tests/unit/test_aa1142_external_worker.py`: its fake pool told the latest read apart by the text "DISTINCT ON";
+  it now compares with `external.LATEST_SQL`.
 - `tests/integration/test_aa1460_ops_latest_db.py`: new; compares both statements with the DISTINCT ON reference
   over several kinds / sources / cut-offs and checks the plan has no Unique-over-sort step.
 
