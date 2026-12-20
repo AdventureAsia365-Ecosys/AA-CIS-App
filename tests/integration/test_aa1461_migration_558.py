@@ -1,12 +1,12 @@
-"""AA-1461 (S317) — migration NEXT_cis: gold_aa_internal.tour_place_read (the places of each live tour that resolved to
+"""AA-1461 (S317) — migration 558: gold_aa_internal.tour_place_read (the places of each live tour that resolved to
 a destination, stored by CIS) and catalog.v_tour_place_browse_v1 over it, TripPlanner country browse's read
 (contract catalog.tour_place_browse.v1).
 
-conftest skips NEXT_cis (catalog recipe over 432's catalog.v_tour_place). Each test runs in ONE transaction on the
+conftest skips 558 (catalog recipe over 432's catalog.v_tour_place). Each test runs in ONE transaction on the
 RDS-like state of test_aa860_migration_245 (module fixture), built the way test_aa1107_migration_432 builds it: 253 /
 256 / 257 / 258 / 273 / 289 and 432 are applied as cis_owner (DB Migrate's live-owner switch), its tours are seeded
 (spelling variants, a pipeline link, a card, a legacy name match, a line place, a place without coordinates, a tour
-that is not live, a live tour without placed atoms), NEXT_cis is applied twice, the checks run, and the transaction is
+that is not live, a live tour without placed atoms), 558 is applied twice, the checks run, and the transaction is
 rolled back.
 
 Checks: the view answers exactly the rows TripPlanner's COUNTRY_PLACES_SQL reads from catalog.v_tour_place today
@@ -28,7 +28,7 @@ import test_aa860_migration_245 as t245  # noqa: E402
 from test_aa1107_migration_432 import geo_255_431  # noqa: E402,F401  (module autouse fixture: 255 + 431)
 from test_aa860_migration_245 import rds_like_245  # noqa: E402,F401  (module fixture: Dev after 244 + 245)
 
-MIGRATION = "NEXT_cis_aa1461_tour_place_read_model.sql"
+MIGRATION = "558_aa1461_tour_place_read_model.sql"
 VIEW = "catalog.v_tour_place_browse_v1"
 TABLE = "gold_aa_internal.tour_place_read"
 COLS = ("destination_id::text AS destination_id, destination_name, lat, lng, tour_id::text AS tour_id, "
@@ -118,7 +118,7 @@ def test_a_tour_that_leaves_the_catalogue_leaves_the_view_at_once(cur):
 
 
 def test_registered_once_and_shape(cur):
-    cur.execute("SELECT count(*) FROM shared.schema_versions WHERE version = 'NEXT_cis'")
+    cur.execute("SELECT count(*) FROM shared.schema_versions WHERE version = '558'")
     assert cur.fetchone()[0] == 1
     assert t432._cols(cur, VIEW) == [
         ("tour_id", "uuid"), ("day_number", "smallint"), ("destination_id", "uuid"), ("destination_name", "text"),

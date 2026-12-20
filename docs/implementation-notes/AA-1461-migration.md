@@ -27,8 +27,8 @@ job and its tour sync check are in `AA-1461.md` (CIS code PR); the TripPlanner r
 
 ## Changed
 
-- `api/migrations/NEXT_cis_aa1461_tour_place_read_model.sql` (number given at ship).
-- `tests/integration/test_aa1461_migration_NEXT_cis.py`: on 432's seeded tours, the view answers exactly the rows of
+- `api/migrations/558_aa1461_tour_place_read_model.sql` (number given at ship).
+- `tests/integration/test_aa1461_migration_558.py`: on 432's seeded tours, the view answers exactly the rows of
   `COUNTRY_PLACES_SQL` (listed tours and the whole catalogue), the order key, the live rule, shape / owner / barrier,
   tripplanner-only grants, the table readable only through the view, `cis_app` rewrites a tour.
 - `tests/integration/conftest.py`: the replay skips the file (catalog recipe over 432).
