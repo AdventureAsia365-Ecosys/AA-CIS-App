@@ -155,15 +155,15 @@ test("6. AA-1190 bands: work first by band, empty queues folded, watch tiles out
     tile("supply_drafts", "work", 2),
     tile("aa_content_drafts", "work", 0),
     tile("ops_open_problems", "platform", 0, { available: false, count: null }),
-    tile("place_cards_to_review", "watch", 4859, { counts_toward_total: false }),
+    tile("tours_without_cover", "watch", 4859, { counts_toward_total: false }),
   ] });
   const { bands, empty } = splitBands(rows);
   assert.deepEqual(bands.map((b) => [b.group, b.tiles.map((r) => r.tile.key)]), [
     ["approve", ["review_waiting"]], ["work", ["supply_drafts"]], ["platform", ["ops_open_problems"]],
-    ["watch", ["place_cards_to_review"]],
+    ["watch", ["tours_without_cover"]],
   ]);
   assert.deepEqual(empty.map((r) => r.tile.key), ["settings_to_approve", "aa_content_drafts"]);
-  assert.equal(totalWaiting(rows.map((r) => r.tile)), 6, "place cards are backlog, not in the total");
+  assert.equal(totalWaiting(rows.map((r) => r.tile)), 6, "photo coverage is backlog, not in the total");
   // a tile from an older backend (no group) is drawn in the work band
   const old = splitBands(knownTiles({ role: "content", generated_at: "", tiles: [
     { key: "supply_drafts", capability: "content.write", filter: {}, available: true, count: 1, oldest_at: null }] }));

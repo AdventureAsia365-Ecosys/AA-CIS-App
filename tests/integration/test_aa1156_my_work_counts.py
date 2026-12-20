@@ -2,10 +2,10 @@
 AA-1190: the approval tiles (Settings proposals, compliance exceptions, data erasure), the platform tile, the Review
 Queue split into ready / held by policy.
 
-The fixtures add waiting and not-waiting rows to every queue (Review Queue, supply entities, AA content, place cards,
-compliance flags); the test then asks GET /admin/my-work/summary (as admin, so every tile) and each target page's own
-list route with the tile's filter, and compares the numbers (and that the fixture rows moved them). It also checks the
-oldest time and that a content role gets only its tiles.
+The fixtures add waiting and not-waiting rows to every queue (Review Queue, supply entities, AA content, compliance
+flags; AA-1434: no place card tile); the test then asks GET /admin/my-work/summary (as admin, so every tile) and each
+target page's own list route with the tile's filter, and compares the numbers (and that the fixture rows moved them).
+It also checks the oldest time and that a content role gets only its tiles.
 
 conftest replays every migration. Each test runs in one transaction that is rolled back. Invented names and places only.
 """
@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 
 from api.core.staff_authz import principal_from_role  # noqa: E402
-from api.routers import admin_content_quality, admin_my_work, admin_photos, admin_pipeline  # noqa: E402
+from api.routers import admin_my_work, admin_photos, admin_pipeline  # noqa: E402
 from api.routers import admin_tenant_compliance as atc  # noqa: E402
 from api.services import compliance_exceptions, settings_registry  # noqa: E402
 from services.quality import policy_review  # noqa: E402
@@ -126,14 +126,6 @@ async def _aa_item(conn, *, publish: bool):
         await store.publish(conn, cid, expected_updated_at=row["updated_at"], actor="test:AA-1156")
 
 
-async def _card(conn, status: str, created_at=None):
-    key = f"brannoch-falls-{uuid.uuid4().hex[:8]}|laos"
-    await conn.execute(
-        "INSERT INTO acp_shared.place_card (place_key, display_name, country, facts, status, created_at) "
-        "VALUES ($1, 'Brannoch Falls', 'Laos', $2::jsonb, $3, COALESCE($4, now()))",
-        key, json.dumps([]), status, created_at)
-
-
 async def _flag(conn, state: str):
     resolved = state == "resolved"
     await conn.execute(
@@ -196,7 +188,6 @@ async def _ops_event(conn, kind: str, *, ended: bool = False, severity: str = "s
 async def _page_totals(conn, monkeypatch) -> dict:
     """The total each target page shows for the tile's filter, read through the page's own list route."""
     monkeypatch.setattr(admin_pipeline, "verify_admin_secret", lambda _s: None)
-    monkeypatch.setattr(admin_content_quality, "verify_admin_secret", lambda _s: None)
     req = _req(conn)
     review = await admin_pipeline.admin_review_queue(req, x_admin_secret="x", page_size=1, policy="none")
     held = await admin_pipeline.admin_review_queue(req, x_admin_secret="x", page_size=1, policy="elephant_riding")
@@ -205,8 +196,6 @@ async def _page_totals(conn, monkeypatch) -> dict:
     supply_drafts = await supply.list_entities(conn, has_draft=True, limit=1, offset=0)
     supply_none = await supply.list_entities(conn, status="draft", limit=1, offset=0)
     aa = await store.list_items(conn, kind=None, locale=None, status="draft", country=None, limit=1, offset=0)
-    cards = await admin_content_quality.list_place_cards(req, limit=1, offset=0, status="auto_checked", q=None,
-                                                         x_admin_secret="x")
     # Compliance: list_flags' own total query with the page's default (state open, every kind and tenant). Its row
     # query joins acp_shared.content_piece columns this test DB's replay does not create, so the rows are not read.
     flags = {"total": int(await conn.fetchval(atc.COUNT_SQL, "open", None, None))}
@@ -230,7 +219,7 @@ async def _page_totals(conn, monkeypatch) -> dict:
             "review_assigned_to_me": mine["pagination"]["total"],
             "review_waiting": review["pagination"]["total"], "supply_drafts": supply_drafts["total"],
             "supply_no_description": supply_none["total"], "aa_content_drafts": aa["total"],
-            "place_cards_to_review": cards["total"], "compliance_holds": flags["total"]}
+            "compliance_holds": flags["total"]}
 
 
 async def _summary(conn, role: str) -> dict:
@@ -251,8 +240,6 @@ async def test_every_tile_counts_what_its_target_page_lists(conn, monkeypatch):
         await _supply(conn, status)
     await _aa_item(conn, publish=False)
     await _aa_item(conn, publish=True)
-    for status in ("auto_checked", "auto_checked", "verified", "rejected"):
-        await _card(conn, status)
     for state in ("open", "resolved"):
         await _flag(conn, state)
     await _review_row(conn, "pending", policy=True)
@@ -272,12 +259,11 @@ async def test_every_tile_counts_what_its_target_page_lists(conn, monkeypatch):
     counts = {k: t.count for k, t in tiles.items() if k != "ops_open_problems"}
     assert counts == await _page_totals(conn, monkeypatch)
     added = {"review_waiting": 2, "supply_drafts": 3, "supply_no_description": 2, "aa_content_drafts": 1,
-             "place_cards_to_review": 2, "compliance_holds": 1, "review_held_by_policy": 1,
+             "compliance_holds": 1, "review_held_by_policy": 1,
              "settings_to_approve": 1, "compliance_exceptions_to_approve": 2, "erasure_to_approve": 1,
              "ops_open_problems": 1}
     assert {k: tiles[k].count - before[k] for k in added} == added
     assert tiles["settings_to_approve"].filter == {"pending": "1", "app": "cis"}
-    assert not tiles["place_cards_to_review"].counts_toward_total
     assert not tiles["review_held_by_policy"].counts_toward_total
     assert not tiles["review_assigned_to_me"].counts_toward_total and tiles["review_assigned_to_me"].count == 0
     assert not tiles["tours_without_cover"].counts_toward_total
@@ -327,10 +313,8 @@ async def test_the_oldest_time_is_the_oldest_waiting_item(conn):
     # the drafts tile dates an item by its oldest open draft: a redraft does not move the entity row
     await _supply(conn, "stale", updated_at=LONG_AGO - timedelta(days=30), draft=True, draft_at=LONG_AGO)
     await _supply(conn, "draft", updated_at=LONG_AGO - timedelta(days=60))   # no draft: not in the drafts tile
-    await _card(conn, "auto_checked", created_at=LONG_AGO)
-    await _card(conn, "verified", created_at=LONG_AGO - timedelta(days=30))
     tiles = await _summary(conn, "admin")
-    for key in ("review_waiting", "supply_drafts", "place_cards_to_review"):
+    for key in ("review_waiting", "supply_drafts"):
         assert tiles[key].oldest_at == LONG_AGO, key
 
 
@@ -351,4 +335,4 @@ async def test_a_content_role_gets_only_its_tiles(conn):
         "review_assigned_to_me", "review_waiting", "supply_drafts", "supply_no_description", "aa_content_drafts",
         "review_held_by_policy", "sent_for_approval",   # AA-1429: the built-in content role sends for approval
         "tours_without_cover"]  # AA-1393: content holds photos.write
-    assert list(await _summary(conn, "tenant_qa")) == ["compliance_holds", "place_cards_to_review"]
+    assert list(await _summary(conn, "tenant_qa")) == ["compliance_holds"]   # AA-1434: no place card tile

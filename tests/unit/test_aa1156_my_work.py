@@ -33,18 +33,17 @@ CONTENT_KEYS = ["supply_drafts", "supply_no_description", "aa_content_drafts"]
 # publish tour content (AA-1429: the built-in content role below)
 ALL_KEYS = ["settings_to_approve", "compliance_exceptions_to_approve", "erasure_to_approve", "review_assigned_to_me",
             "review_waiting", "content_to_publish",
-            *CONTENT_KEYS, "compliance_holds", "ops_open_problems", "review_held_by_policy", "place_cards_to_review",
+            *CONTENT_KEYS, "compliance_holds", "ops_open_problems", "review_held_by_policy",
             "tours_without_cover", "s1_decided_for_you"]   # AA-1410: held runs that would have published (watch)
 EXPECTED = {
     "admin": ALL_KEYS,
     "content_lead": ["review_assigned_to_me", "review_waiting", "content_to_publish", *CONTENT_KEYS,
-                     "compliance_holds", "review_held_by_policy", "place_cards_to_review", "tours_without_cover",
-                     "s1_decided_for_you"],
+                     "compliance_holds", "review_held_by_policy", "tours_without_cover", "s1_decided_for_you"],
     "content": ["review_assigned_to_me", "review_waiting", *CONTENT_KEYS, "review_held_by_policy",
                 # AA-1429: the built-in content role sends for approval (her own sent row; the approvers'
                 # s1_decided_for_you is hidden from her, as from the writer)
                 "sent_for_approval", "tours_without_cover"],   # AA-1393: content holds photos.write
-    "tenant_qa": ["compliance_holds", "place_cards_to_review"],
+    "tenant_qa": ["compliance_holds"],   # AA-1434: the place card review tile is gone
 }
 REFUSED = ["viewer", "ai_ops", "finance", "support", "customer_success"]
 
@@ -133,7 +132,6 @@ def test_the_filters_are_the_target_pages_filters(client):
     assert tiles["supply_drafts"]["filter"] == {"has_draft": "1"}    # by open draft, not by entity status
     assert tiles["supply_no_description"]["filter"] == {"status": "draft"}
     assert tiles["aa_content_drafts"]["filter"] == {"status": "draft"}
-    assert tiles["place_cards_to_review"]["filter"] == {"status": "auto_checked"}
     assert tiles["compliance_holds"]["filter"] == {}             # Compliance opens on open flags
     assert tiles["ops_open_problems"]["filter"] == {}            # Overview
     # S309 UAT D1: Photos › Tours listing the live tours without a cover (its total = the count)
@@ -147,14 +145,13 @@ def test_bands_and_the_total_flag(client):
     assert {k for k, g in groups.items() if g == "approve"} == {
         "settings_to_approve", "compliance_exceptions_to_approve", "erasure_to_approve", "review_waiting",
         "review_assigned_to_me", "content_to_publish", "supply_drafts", "aa_content_drafts"}   # AA-1406
-    assert {k for k, g in groups.items() if g == "watch"} == {"review_held_by_policy", "place_cards_to_review",
-                                                              "tours_without_cover", "s1_decided_for_you"}
+    assert {k for k, g in groups.items() if g == "watch"} == {"review_held_by_policy", "tours_without_cover",
+                                                              "s1_decided_for_you"}
     assert groups["ops_open_problems"] == "platform"
     # backlog and policy decisions are shown, never added to the total; AA-1368: the assigned rows are in the two Review
     # Queue tiles already
     assert {k for k, t in tiles.items() if not t["counts_toward_total"]} == {
-        "review_held_by_policy", "place_cards_to_review", "tours_without_cover", "review_assigned_to_me",
-        "s1_decided_for_you"}
+        "review_held_by_policy", "tours_without_cover", "review_assigned_to_me", "s1_decided_for_you"}
     assert set(admin_my_work.GROUPS) == set(groups.values())
 
 
@@ -231,10 +228,10 @@ def test_a_missing_table_marks_only_that_tile_unavailable(client, monkeypatch):
     tiles = tuple(t if t.key != "compliance_holds" else dataclasses.replace(t, count=missing)
                   for t in admin_my_work.TILES)
     monkeypatch.setattr(admin_my_work, "TILES", tiles)
-    body = _get(client, "tenant_qa").json()
+    body = _get(client, "content_lead").json()
     by = {t["key"]: t for t in body["tiles"]}
     assert by["compliance_holds"]["available"] is False and by["compliance_holds"]["count"] is None
-    assert by["place_cards_to_review"]["available"] is True
+    assert by["review_held_by_policy"]["available"] is True
 
 
 def test_the_real_tiles_use_the_target_pages_count_helpers():
@@ -247,8 +244,6 @@ def test_the_real_tiles_use_the_target_pages_count_helpers():
     assert "{OPEN_DRAFT_SQL}" in src.split("LIST_FILTER_SQL = ", 1)[1].split("\n\n", 1)[0]
     assert store._LIST_FROM in store.SUMMARY_SQL and store._LIST_FROM in store.COUNT_SQL
     assert atc.FILTER_SQL in atc.COUNT_SQL and atc.FILTER_SQL in atc.SUMMARY_SQL and atc.FILTER_SQL in atc.LIST_SQL
-    cq = (REPO / "api" / "routers" / "admin_content_quality.py").read_text()
-    assert "place_card_list.list_filter(status, q)" in cq
     rq = (REPO / "api" / "routers" / "admin_pipeline" / "review.py").read_text()
     assert rq.count("_review_queue_where(") == 3   # the definition, the page, the tile
     # AA-1190: the approval tiles count with the WHERE text of their pages' lists

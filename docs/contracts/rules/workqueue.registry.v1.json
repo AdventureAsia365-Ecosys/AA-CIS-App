@@ -136,16 +136,6 @@
           },
           "due": "none"
         },
-        "place_cards_to_review": {
-          "band": "watch",
-          "counts_toward_total": false,
-          "label": "Place cards to review",
-          "path": "/admin/places/cards",
-          "query": {
-            "status": "auto_checked"
-          },
-          "due": "none"
-        },
         "tours_without_cover": {
           "band": "watch",
           "counts_toward_total": false,

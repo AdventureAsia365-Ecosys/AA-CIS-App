@@ -17,7 +17,7 @@ export type MyWorkKey =
   | "settings_to_approve" | "compliance_exceptions_to_approve" | "erasure_to_approve"
   | "review_assigned_to_me" | "review_waiting" | "content_to_publish" | "supply_drafts" | "supply_no_description"
   | "aa_content_drafts" | "compliance_holds" | "ops_open_problems" | "review_held_by_policy" | "sent_for_approval"
-  | "place_cards_to_review" | "tours_without_cover" | "s1_decided_for_you";
+  | "tours_without_cover" | "s1_decided_for_you";
 
 /** AA-1190: the bands of the page, in display order (the backend sends each tile's band). */
 export type MyWorkGroup = "approve" | "work" | "platform" | "watch";
@@ -86,7 +86,6 @@ export const MY_WORK_TILES: readonly MyWorkTileDef[] = [
   { key: "review_held_by_policy", capability: "review.act", path: "/admin/review" },
   // AA-1406: what the writer sent for approval (shown only to a role that may not publish tour content)
   { key: "sent_for_approval", capability: "content.write", path: "/admin/today/to-publish" },
-  { key: "place_cards_to_review", capability: "quality.write", path: "/admin/places/cards" },
   // AA-1345: live tours without a cover photo (Photos › Overview "Tours with photos" counts the same set)
   { key: "tours_without_cover", capability: "photos.write", path: "/admin/photos" },
   // AA-1410: held S1 runs the shadow switch would have published (approvers; batch approve on the Review Queue)

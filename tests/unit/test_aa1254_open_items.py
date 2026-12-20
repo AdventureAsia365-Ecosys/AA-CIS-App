@@ -419,7 +419,7 @@ def test_without_items_the_answer_is_my_work_plus_bands(client):
     tiles = {t["key"]: t for t in body["tiles"]}
     assert all(t["items"] is None and t["late"] is None for t in tiles.values())
     assert tiles["review_waiting"]["band"] == "late" and tiles["review_waiting"]["severity"] == "danger"
-    assert tiles["place_cards_to_review"]["band"] == "watch" and tiles["place_cards_to_review"]["due_at"] is None
+    assert tiles["tours_without_cover"]["band"] == "watch" and tiles["tours_without_cover"]["due_at"] is None
     assert tiles["settings_to_approve"]["href"] == "/admin/platform/settings?pending=1"
     assert tiles["review_held_by_policy"]["href"] == "/admin/review?policy=elephant_riding"
     assert tiles["ops_open_problems"]["sla_hours"] == 4
@@ -429,7 +429,7 @@ def test_with_items_each_queue_lists_its_items_and_the_chip_and_alerts_come(clie
     body = _get(client, "admin", "?items=2").json()
     tiles = {t["key"]: t for t in body["tiles"]}
     assert tiles["review_waiting"]["items"][0]["label"] == "Named item"
-    assert tiles["review_waiting"]["late"] == 1 and tiles["place_cards_to_review"]["late"] is None
+    assert tiles["review_waiting"]["late"] == 1 and tiles["tours_without_cover"]["late"] is None
     assert body["deploy_hold"]["state"] == "hold" and body["alerts"]["count"] == 3
     assert body["alerts"]["href"] == "/admin/notifications?unread=1"     # S309 UAT D1: View all on unread
     assert body["viewer"] == {"is_business_owner": False}
