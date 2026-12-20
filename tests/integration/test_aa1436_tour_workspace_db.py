@@ -175,3 +175,16 @@ async def test_the_tour_id_of_a_deleted_older_version_opens_the_live_version(con
         "RETURNING tour_id::text", ids[1], key)
     out = await TW.build_workspace(_Pool(conn), ids[1], reference_price_read=True, visible=frozenset())
     assert out["summary"]["catalog_key"] == key and out["summary"]["tour_id"] == newer
+
+
+@pytest.mark.asyncio
+async def test_a_taken_down_tour_with_no_live_source_opens_as_retired(conn, monkeypatch):  # noqa: F811
+    """S317 post-deploy Visual: Master content lists a tour taken down (master inactive) whose only source version is
+    soft-deleted; the workspace opens it read-only as retired instead of 404."""
+    monkeypatch.setattr(src, "CIS_CONCURRENCY", 1)
+    ids = await _seed_three(conn)
+    await conn.execute("UPDATE silver_aa_internal.raw_tours SET deleted_at = now() WHERE tour_id = $1::uuid", ids[2])
+    await conn.execute("UPDATE gold_aa_internal.published_tours SET master_status = 'inactive' WHERE tour_id = $1::uuid",
+                       ids[2])
+    out = await TW.build_workspace(_Pool(conn), ids[2], reference_price_read=True, visible=frozenset())
+    assert out["summary"]["tour_id"] == ids[2] and out["summary"]["state"] == "retired"
