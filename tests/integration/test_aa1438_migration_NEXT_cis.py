@@ -130,7 +130,7 @@ def test_one_row_per_live_tour_with_its_live_supplier(cur):
     assert rows[keys[linked]] == SUPPLIER_A
     assert keys[unlinked] in rows and rows[keys[unlinked]] is None
     assert inactive not in keys and SUPPLIER_B not in rows.values()
-    assert set(rows) == set(keys)
+    assert set(rows) == set(keys.values())                              # the same live set as catalog.v_tour
 
 
 def test_updated_at_follows_the_last_supplier_revision(cur):
