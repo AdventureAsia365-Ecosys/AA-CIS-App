@@ -5,6 +5,7 @@ DISTINCT ON. They must return exactly the rows the DISTINCT ON statements return
 subject whose newest sample is older than the cut-off is left out, a later sample wins, a kind or source asked twice
 or with no rows changes nothing, and the order is kind/subject (source/target). Invented subjects and hosts only; the
 rows are removed by the test's own prefix."""
+import json
 import os
 import sys
 from datetime import datetime, timedelta, timezone
@@ -125,5 +126,11 @@ async def test_latest_reads_write_no_temp_files(pool):
     async with pool.acquire() as conn:
         plan = await conn.fetchval("EXPLAIN (FORMAT JSON) " + store.LATEST_SQL, ["ecs_service", "app_health"],
                                    NOW - timedelta(days=14))
-    text = plan if isinstance(plan, str) else str(plan)
-    assert "ops_sample_kind_subject" in text and "Unique" not in text
+    nodes, stack = [], [json.loads(plan)[0]["Plan"]]
+    while stack:
+        node = stack.pop()
+        nodes.append(node)
+        stack.extend(node.get("Plans", []))
+    assert any("ops_sample_kind_subject" in (n.get("Index Name") or "") for n in nodes)
+    # no sort over the samples themselves (the old DISTINCT ON sort key ended in sampled_at DESC)
+    assert not any("sampled_at" in key for n in nodes for key in n.get("Sort Key", []))
