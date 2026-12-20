@@ -61,8 +61,9 @@ async def _tour(c, name: str, *, seo: bool) -> str:
     if seo:
         await c.execute("INSERT INTO silver_aa_internal.seo_context (tour_id, tenant_id, keyword_search, "
                         "keyword_ideas, people_also_ask, related_keywords, cache_key, provider, fetched_at) "
-                        "VALUES ($1, $2, $3, '[]'::jsonb, $4::jsonb, '[]'::jsonb, $5, 'dataforseo', now())", tour_id, MASTER_TENANT,
-                        name.lower(), json.dumps(["Is the Velmora walk easy?"]), f"seo:{name.lower()}:2840:ideas_v3")
+                        "VALUES ($1, $2, $3, '[]'::jsonb, $4::jsonb, '[]'::jsonb, $5, 'dataforseo', now())",
+                        tour_id, MASTER_TENANT, name.lower(), json.dumps(["Is the Velmora walk easy?"]),
+                        f"seo:{name.lower()}:2840:ideas_v3")
     return tour_id
 
 
