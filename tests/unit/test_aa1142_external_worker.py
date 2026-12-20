@@ -190,7 +190,7 @@ def test_each_source_is_stale_on_its_own_interval():
 
 def _pool(in_range, latest):
     pool = MagicMock()
-    pool.fetch = AsyncMock(side_effect=lambda sql, *a: in_range if "DISTINCT ON" not in sql else latest)
+    pool.fetch = AsyncMock(side_effect=lambda sql, *a: latest if sql == external.LATEST_SQL else in_range)
     return pool
 
 

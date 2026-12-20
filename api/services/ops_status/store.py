@@ -24,11 +24,30 @@ SAMPLES_SQL = """
      WHERE kind = ANY($1::text[]) AND sampled_at >= $2 AND sampled_at < $3
      ORDER BY sampled_at
 """
+# The newest sample per (kind, subject) since $2 (AA-1460, C4.3 W52). A skip scan of the unique index
+# ops_sample_kind_subject_at_key lists each kind's subjects (one index probe per subject, a recursive CTE), then one
+# backward probe per subject reads its newest sample. Before, DISTINCT ON sorted every sample of the kinds in the
+# history window (tens of thousands of rows with their jsonb value): ~92 % of the database's temp writes in W52.
+# Same rows: a subject without a sample since $2 is left out, as the DISTINCT ON left it out; ordered by kind, subject.
 LATEST_SQL = """
-    SELECT DISTINCT ON (kind, subject) sampled_at, kind, subject, app, state, value
-      FROM acp_shared.ops_sample
-     WHERE kind = ANY($1::text[]) AND sampled_at >= $2
-     ORDER BY kind, subject, sampled_at DESC
+    WITH RECURSIVE kinds AS (
+        SELECT DISTINCT k AS kind FROM unnest($1::text[]) AS k
+    ), subjects AS (
+        SELECT f.kind, f.subject FROM kinds
+          CROSS JOIN LATERAL (SELECT o.kind, o.subject FROM acp_shared.ops_sample o
+                               WHERE o.kind = kinds.kind ORDER BY o.subject LIMIT 1) f
+        UNION ALL
+        SELECT n.kind, n.subject FROM subjects s
+          CROSS JOIN LATERAL (SELECT o.kind, o.subject FROM acp_shared.ops_sample o
+                               WHERE o.kind = s.kind AND o.subject > s.subject ORDER BY o.subject LIMIT 1) n
+    )
+    SELECT l.sampled_at, l.kind, l.subject, l.app, l.state, l.value
+      FROM subjects s
+     CROSS JOIN LATERAL (SELECT o.sampled_at, o.kind, o.subject, o.app, o.state, o.value
+                           FROM acp_shared.ops_sample o
+                          WHERE o.kind = s.kind AND o.subject = s.subject AND o.sampled_at >= $2
+                          ORDER BY o.sampled_at DESC LIMIT 1) l
+     ORDER BY l.kind, l.subject
 """
 EVENTS_SQL = """
     SELECT event_id, occurred_at, ended_at, kind, severity, app, subject, title, detail, details
