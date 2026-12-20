@@ -9,7 +9,7 @@ from datetime import timedelta
 
 import pytest
 
-from shared.llm_client import breaker, connections
+from shared.llm_client import breaker, breaker_pending, connections
 from shared.llm_client.breaker import Health, after_failure, state_of
 
 pytestmark = pytest.mark.real_breaker
@@ -29,7 +29,7 @@ class Store:
 
     def db(self, fn):
         if self.busy:
-            raise breaker.RowBusy("busy")
+            raise breaker_pending.RowBusy("busy")
         return asyncio.run(fn(_Conn(self)))
 
 
@@ -79,11 +79,11 @@ def test_a_failure_on_a_busy_row_is_queued_and_written_by_the_next_transition(st
     store.busy = True
     breaker.record_failure(*KEY, THROTTLED)          # another task holds the row: in process + queued, no wait
     assert store.rows[KEY].consecutive_failures == 1
-    assert breaker._get(KEY).consecutive_failures == 2 and len(breaker._pending[KEY]) == 1
+    assert breaker._get(KEY).consecutive_failures == 2 and breaker._pending.count(KEY) == 1
     store.busy = False
     breaker.record_failure(*KEY, THROTTLED)          # writes the queued failure, then this one
     assert store.rows[KEY].consecutive_failures == 3
-    assert KEY not in breaker._pending or not breaker._pending[KEY]
+    assert breaker._pending.count(KEY) == 0
     assert breaker._get(KEY).consecutive_failures == 3
 
 
@@ -111,7 +111,7 @@ def test_a_probe_claim_on_a_busy_row_is_declined_and_not_queued(store, monkeypat
     monkeypatch.setattr(breaker, "_ensure_loaded", lambda: None)
     store.busy = True
     assert breaker.admit(*KEY) is False              # someone else is changing the row: no second probe
-    assert not breaker._pending.get(KEY)
+    assert breaker._pending.count(KEY) == 0
     assert breaker._get(KEY).probe_until is None
     store.busy = False
     assert breaker.admit(*KEY) is True               # the one probe
@@ -126,7 +126,7 @@ def test_a_reload_writes_the_queued_outcomes_before_reading(store, monkeypatch):
     monkeypatch.setattr(breaker, "_loaded_at", 0.0)
     breaker._ensure_loaded()
     assert store.rows[KEY].consecutive_failures == 1
-    assert breaker._get(KEY).consecutive_failures == 1 and not breaker._pending.get(KEY)
+    assert breaker._get(KEY).consecutive_failures == 1 and breaker._pending.count(KEY) == 0
 
 
 def test_a_failed_write_keeps_the_queue_in_order(store, monkeypatch):
@@ -139,10 +139,10 @@ def test_a_failed_write_keeps_the_queue_in_order(store, monkeypatch):
         raise ConnectionError("db down")
     monkeypatch.setattr(breaker, "_db", down)
     breaker._flush_pending()                         # DB down: nothing lost
-    assert len(breaker._pending[KEY]) == 2
+    assert breaker._pending.count(KEY) == 2
     monkeypatch.setattr(breaker, "_db", store.db)
     breaker._flush_pending()
-    assert store.rows[KEY].consecutive_failures == 2 and not breaker._pending.get(KEY)
+    assert store.rows[KEY].consecutive_failures == 2 and breaker._pending.count(KEY) == 0
 
 
 def test_a_busy_row_is_not_a_db_failure(monkeypatch):
@@ -150,14 +150,14 @@ def test_a_busy_row_is_not_a_db_failure(monkeypatch):
     monkeypatch.setattr(breaker, "_db", REAL_DB)
 
     class LockNotAvailableError(Exception):
-        sqlstate = breaker.LOCK_NOT_AVAILABLE
+        sqlstate = breaker_pending.LOCK_NOT_AVAILABLE
 
     def busy(fn):
         raise LockNotAvailableError("could not obtain lock on row in relation \"llm_provider_health\"")
     monkeypatch.setattr(connections, "run_sync", busy)
-    with pytest.raises(breaker.RowBusy):
+    with pytest.raises(breaker_pending.RowBusy):
         breaker._db(lambda conn: None)
     assert breaker._db_down_until == 0.0
     before, after = breaker._transition(KEY, lambda cur: after_failure(cur, "throttled", "x", breaker._now()))
-    assert after.consecutive_failures == 1 and len(breaker._pending[KEY]) == 1 and breaker._db_down_until == 0.0
+    assert after.consecutive_failures == 1 and breaker._pending.count(KEY) == 1 and breaker._db_down_until == 0.0
     assert state_of(after, breaker._now()) == breaker.CLOSED

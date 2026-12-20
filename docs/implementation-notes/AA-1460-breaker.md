@@ -30,9 +30,14 @@ CIS parts ship in their own PRs with notes `AA-1460-jobcost.md` and `AA-1460-ops
 
 ## Changed
 
-- `shared/llm_client/breaker.py`: `_LOCK_SQL` NOWAIT, `LOCK_NOT_AVAILABLE`, `RowBusy`, `_lock_busy`, `_pending`,
-  `_keep`, `_flush_pending`, `_transition(queue_when_busy=)`, `_db` maps 55P03, `_ensure_loaded` flushes, `reset`
+- `shared/llm_client/breaker.py`: `_LOCK_SQL` NOWAIT, `_pending`, `_transition(queue_when_busy=)` with
+  `_in_process` (the fallback), `_flush_pending`, `_db` maps 55P03 to `RowBusy`, `_ensure_loaded` flushes, `reset`
   clears the queue, module docstring.
+- `shared/llm_client/breaker_pending.py` (new): `LOCK_NOT_AVAILABLE`, `RowBusy`, `lock_busy`, `compose`, `Pending`.
+- `shared/llm_client/breaker_alert.py` (new): the AA-1018 connection-circuit alert (`circuit_alert_details`,
+  `alert_connection_open`, their SQL), moved out of `breaker.py` unchanged and re-exported there, because
+  `breaker.py` is at its code-health line budget (1,025, may not grow).
+- `tests/unit/test_aa1002_no_behaviour_change.py`: the two new modules are classified on the call path.
 - `docs/context/ai-gateway.md`: the breaker line names the NOWAIT behaviour.
 - `tests/unit/test_aa1460_breaker_row_busy.py`, `tests/integration/test_aa1460_breaker_nowait_db.py`: new.
 
