@@ -518,8 +518,9 @@ def _apply_schema(conn):
         # test_aa1094_migration_404 applies 253 ... 359 + 379 + 404 the DB Migrate way in a rolled-back transaction.
         # S279: 410/415; S281: 429; S282: 432 (test_aa1107_*); 438 / S283 444: test_aa1116_*; S284 452: test_aa1113_*.
         # (S285 456: only its settings row is replayed, see _replay_parts.py.) S297 496/498: test_aa1054_*/test_aa1191_*.
-        # S308 530: test_aa1384_migration_530.
-        and not f.startswith(('404', '410', '415', '429', '432', '438', '444', '452', '496', '498', '530'))
+        # S308 530: test_aa1384_migration_530. S317 NEXT_cis (AA-1438 catalog.v_tour_supplier_v1, catalog recipe over
+        # 253's _live_tour): test_aa1438_migration_NEXT_cis.
+        and not f.startswith(('404', '410', '415', '429', '432', '438', '444', '452', '496', '498', '530', 'NEXT_cis'))
     ])
 
     for mf in migration_files:

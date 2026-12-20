@@ -76,6 +76,14 @@ content_lead, customer_success: the customer-service team). AA-Booking reads the
 source text, amount, currency, basis and the same status rule; `v1` (CIS 365, text only) stays until Booking stops
 reading it. A reference price is never a selling price: Booking never quotes it to an agency or a traveller.
 
+**Tour supplier link (AA-1438, contract `catalog.tour_supplier.v1`).** `catalog.v_tour_supplier_v1` (CIS NEXT_cis,
+catalog recipe, SELECT to `booking` only: commercial data, agencies never see a DMC): one row per live tour with
+`source_system`, `source_id` (the catalog key of `v_tour`), `supplier_id` (the `raw_tours.supplier_id` the content
+workspace links on the live source row, an id of `booking.v_supply_suppliers`; NULL = not linked yet) and `updated_at`
+(the last staff revision that touched `supplier_id`, else the row's ingest time; `catalog_owner` reads only
+`tour_id`, `fields`, `created_at` of `silver_aa_internal.raw_tour_revision` for it). Booking uses it to suggest each
+tour's operating DMC and maps the id to its own supplier list itself.
+
 CIS as a consumer of Booking supply facts (AA-835, root ADR 0004a; contracts `supply.hotel.v1` / `supply.service.v1`,
 Booking bk-023 grants the four `booking.v_supply_*` views to `cis_app`). `services/supply_content/`:
 - `pull.py`, one batch per api ops-sampler tick (`api/core/ops_metrics_sampler.py`, off with `SUPPLY_FEED_PULL=off`):
