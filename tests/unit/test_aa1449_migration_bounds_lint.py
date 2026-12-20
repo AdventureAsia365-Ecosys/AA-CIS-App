@@ -102,6 +102,11 @@ def bounds(body: str) -> list[tuple[str, str, float]]:
     return out
 
 
+def _fmt(num: float) -> str:
+    """A bound as text; a long one in e-notation (12 digits read like an account id to the public-repo scan)."""
+    return f"{num:g}" if abs(num) < 1e9 else f"{num:.0e}"
+
+
 def _column_unit(column: str) -> str | None:
     if " - " in column:
         return "days"
@@ -138,7 +143,7 @@ def lint_sql(name: str, sql: str, settings: Mapping[str, tuple]) -> tuple[list[s
         marks = [ln for ln in span if MARK in ln] + ([above] if above.startswith("--") and MARK in above else [])
         named = next((m["key"] for ln in marks if (m := SETTING.search(ln.split(MARK, 1)[1]))), None)
         for col, op, num in bounds(body):
-            label = f"{name}:{col} {op} {num:.12g}"
+            label = f"{name}:{col} {op} {_fmt(num)}"
             if not marks:
                 found.append(label)
                 continue

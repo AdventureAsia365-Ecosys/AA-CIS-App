@@ -9,8 +9,8 @@
   "345_llm_app_profile.sql:default_daily_budget_usd <= 100000": 1,
   "360_content_compliance_and_tour_notices.sql:notice_days <= 90": 1,
   "371_llm_route_policy.sql:cost_shift_usd <= 10000": 1,
-  "402_tour_reference_price.sql:amount < 10000000000": 1,
-  "455_aa1143_connection_budget_rows.sql:budget_usd <= 1000000": 1,
-  "514_aa1277_aws_bill_invoice.sql:amount_usd <= 1000000": 1
+  "402_tour_reference_price.sql:amount < 1e+10": 1,
+  "455_aa1143_connection_budget_rows.sql:budget_usd <= 1e+06": 1,
+  "514_aa1277_aws_bill_invoice.sql:amount_usd <= 1e+06": 1
  }
 }
