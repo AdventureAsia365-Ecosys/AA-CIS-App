@@ -61,8 +61,12 @@ SELECT rt.tour_id::text AS tour_id, rt.source_key, rt.src_name, rt.src_subtitle,
         WHERE p.tour_id = rt.tour_id AND p.tenant_id = $2::uuid AND p.deleted_at IS NULL
         ORDER BY p.published_at DESC LIMIT 1) pt ON true
  WHERE rt.tenant_id = $2::uuid AND rt.deleted_at IS NULL
-   AND (rt.source_key = $1 OR rt.tour_id::text = $1)
- ORDER BY (rt.source_key = $1) DESC, (rt.source_status::text = 'active') DESC, rt.source_version DESC
+   AND (rt.source_key = $1 OR rt.tour_id::text = $1
+        -- the tour_id of an older, deleted source version (Master content can still point at it): its live version
+        OR rt.source_key = (SELECT o.source_key FROM silver_aa_internal.raw_tours o
+                             WHERE o.tour_id::text = $1 AND o.tenant_id = $2::uuid LIMIT 1))
+ ORDER BY (rt.source_key = $1) DESC, (rt.tour_id::text = $1) DESC, (rt.source_status::text = 'active') DESC,
+          rt.source_version DESC
  LIMIT 1"""
 
 PLACES_SQL = f"""
