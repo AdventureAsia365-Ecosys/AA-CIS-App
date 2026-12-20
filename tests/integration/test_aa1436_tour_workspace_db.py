@@ -158,3 +158,20 @@ async def test_workspace_of_a_seeded_tour(conn, monkeypatch):  # noqa: F811 — 
     assert by_id["summary"]["catalog_key"] == key
     with pytest.raises(TW.TourNotFound):
         await TW.build_workspace(pool, str(uuid.uuid4()), reference_price_read=True)
+
+
+@pytest.mark.asyncio
+async def test_the_tour_id_of_a_deleted_older_version_opens_the_live_version(conn, monkeypatch):  # noqa: F811
+    """S317 post-deploy Visual: Master content linked the tour_id of an older, soft-deleted source version (404)."""
+    monkeypatch.setattr(src, "CIS_CONCURRENCY", 1)
+    ids = await _seed_three(conn)
+    key = await conn.fetchval("SELECT source_key FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid", ids[1])
+    await conn.execute("UPDATE silver_aa_internal.raw_tours SET deleted_at = now() WHERE tour_id = $1::uuid", ids[1])
+    newer = await conn.fetchval(
+        "INSERT INTO silver_aa_internal.raw_tours (tour_id, tenant_id, batch_id, src_name, country, duration, "
+        "source_status, src_itineraries, source_group_id, source_version) "
+        "SELECT gen_random_uuid(), tenant_id, batch_id, src_name, country, duration, 'active', src_itineraries, "
+        "$2::uuid, source_version + 1 FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid "
+        "RETURNING tour_id::text", ids[1], key)
+    out = await TW.build_workspace(_Pool(conn), ids[1], reference_price_read=True, visible=frozenset())
+    assert out["summary"]["catalog_key"] == key and out["summary"]["tour_id"] == newer
