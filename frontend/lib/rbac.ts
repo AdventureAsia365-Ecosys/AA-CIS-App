@@ -235,6 +235,8 @@ export const PAGE_RULES: PageRule[] = [
   { prefix: "/admin/s1-rewrite", caps: ["content.write"], roles: CONTENT_WORKERS },
   // Content reads — every staff role, the viewer included (write controls hidden by can()).
   { prefix: "/admin/master-content", caps: ["content.read"], roles: ALL_STAFF },
+  // AA-1436 — the read-only tour workspace (one page per tour); backend GET /admin/tour-workspace/{key} is content.read
+  { prefix: "/admin/tours", caps: ["content.read"], roles: ALL_STAFF },
   { prefix: "/admin/review", caps: ["content.read"], roles: ALL_STAFF },
   { prefix: "/admin/settings", caps: ["content.read"], roles: ALL_STAFF },
   // AA-977 — AA content for the partner CRM: every staff role reads; drafts need content.write, publish / retire /

@@ -136,6 +136,7 @@ const UNLISTED = new Set([
   "/admin/notifications",                    // AA-1254: the bell's "View all" (topbar, every page)
   "/admin/not-allowed",                      // AA-1431: where the page gate sends a tab the role does not see
   "/admin/today/to-publish",                 // AA-1406: Today's "Sent for your approval" / "Sent for approval" tiles
+  "/admin/tours/[key]",                      // AA-1436: one tour's workspace, from Master Content and Review Queue rows
 ]);
 
 test("5. every admin page is in the nav or reached from another page", () => {

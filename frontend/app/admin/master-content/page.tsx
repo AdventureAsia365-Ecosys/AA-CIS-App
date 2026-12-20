@@ -21,6 +21,7 @@ import { RBAC_MESSAGES } from "@/lib/rbac.messages";
 import { pageSortProps, phoneCardColumns } from "@/lib/tableSort";
 import { M } from "./messages";
 import { CLEAR_MASTER_FILTERS, MF, MasterFilters } from "./MasterFilters";
+import { TourNameCell } from "./TourNameCell";
 
 type T = Translator<typeof M.en>;
 import { BarChart2, Star, DollarSign } from "lucide-react";
@@ -978,7 +979,7 @@ function MasterContentPageInner() {
     // The sortable columns carry an accessor (TanStack wires a header click only then); the server sorts.
     { id: "tour_name", header: tr("colTourName"), accessorFn: (row) => row.tour_name,
       cell: ({ row: { original: row } }) => (
-        <span style={{ fontWeight: 600, color: K.ink, fontFamily: serif, opacity: row.master_status === "trashed" ? 0.7 : 1 }}>{row.tour_name}</span>
+        <TourNameCell name={row.tour_name} tourId={row.tour_id} trashed={row.master_status === "trashed"} />
       ) },
     { id: "country", header: tr("colCountry"), accessorFn: (row) => row.country ?? "", cell: ({ row: { original: row } }) => row.country || "—" },
     { id: "quality_score", header: tr("colScore"), accessorFn: (row) => row.quality_score ?? -1, cell: ({ row: { original: row } }) => (

@@ -110,6 +110,9 @@ export const PAGES: VisualPage[] = [
   // AA-1376: one review as a full-width workspace, from the queue's first row.
   { slug: "review-item", route: "/admin/review/[id]", path: "/admin/review", auth: "staff",
     openFirst: '[data-testid="review-row"]' },
+  // AA-1436: one tour's workspace, from the first Master Content row's "Tour page" link (the keys differ per env).
+  { slug: "tour-workspace", route: "/admin/tours/[key]", path: "/admin/master-content", auth: "staff",
+    openFirst: '[data-testid="tour-workspace-link"]' },
   { slug: "s1-rewrite", route: "/admin/s1-rewrite", path: "/admin/s1-rewrite", auth: "staff" },
   { slug: "seo-intelligence", route: "/admin/seo-intelligence", path: "/admin/seo-intelligence", auth: "staff" },
   { slug: "settings", route: "/admin/settings", path: "/admin/settings", auth: "staff" },

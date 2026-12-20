@@ -41,6 +41,7 @@ import {
 } from "../../_kit";
 import { M } from "./messages";
 import { can } from "@/lib/rbac";
+import { workspaceHref } from "@/lib/tourWorkspace";
 import { RegenerateModal } from "./RegenerateModal";
 import { ReasonActionModal, type ReasonAction } from "./ReasonActionModal";
 import { RowActions } from "./RowActions";
@@ -337,6 +338,11 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               {c.row.original.name}
             </span>
             {c.row.original.human_edited && <Badge tone="neutral">{t("edited")}</Badge>}
+            {/* AA-1436: the tour's one page (the workspace); the row click still opens the review */}
+            {c.row.original.raw?.tour_id && (
+              <a href={workspaceHref(String(c.row.original.raw.tour_id))} onClick={(e) => e.stopPropagation()}
+                style={{ fontSize: TYPE.caption, color: K.accentDeep, whiteSpace: "nowrap" }}>{t("openWorkspace")}</a>
+            )}
           </div>
         ),
       },
