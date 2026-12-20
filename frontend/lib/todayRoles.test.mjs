@@ -7,7 +7,9 @@
 //      an administrator keeps every tile;
 //   3. the writer's own queue (the Review Queue rows assigned to her while she may not publish) is drawn first, in its
 //      own list, and is not in the main list; for a publisher the same tile stays in the main list;
-//   4. the place card review tile is gone (AA-1402 part A).
+//   4. the place card review tile is gone (AA-1402 part A);
+//   5. the tabs come from the shell's source (app/_kit/useRoleTabs.ts, lib/sessionAccess.ts sessionTabs): the API's
+//      answer wins over a null cookie (a view-as session, a role whose tabs changed after sign-in).
 // Run: npm run test:unit.
 
 import assert from "node:assert/strict";
@@ -17,6 +19,7 @@ import { test } from "node:test";
 import { MY_WORK_TILES } from "./myWork.ts";
 import { hasOwnQueue, isOwnQueue, nextWatchTile, OWN_QUEUE_TILE, pagePath, todayRows } from "./openItems.ts";
 import { canSeePage, capabilitiesOf } from "./rbac.ts";
+import { sessionTabs } from "./sessionAccess.ts";
 
 const TEXT = { queueLabel: (k) => `L:${k}`, open: "Open", alerts: "Unread alerts", tourSync: "Sync",
   tourSyncUnproven: "Unproven" };
@@ -126,4 +129,20 @@ test("3. the writer's own queue first, in its own list, not repeated in the main
 
 test("4. the place card review tile is gone (AA-1402 part A)", () => {
   assert.ok(!MY_WORK_TILES.some((t) => t.key === "place_cards_to_review" || t.path === "/admin/places/cards"));
+});
+
+test("5. the API's tabs win over a null cookie, and the page reads the shell's source", () => {
+  // the owner viewing as the writer: the cookie carries no tabs (null = no narrowing), the API answers the writer's tabs
+  const hint = { role: "content", read_only: true, reason: "view_as", tabs: SEED.content.filter((t) => t !== "review") };
+  const tabs = sessionTabs(hint, null);
+  assert.deepEqual(tabs, hint.tabs);
+  const writer = summaryFor("content", { [OWN_QUEUE_TILE]: "work" });
+  const rows = todayRows(writer, TEXT, { canOpen: canOpenFor("content", tabs) });
+  for (const r of rows) assert.ok(canSeePage("content", pagePath(r.href), tabs), `${r.href} opens under the API tabs`);
+  assert.ok(rows.length < todayRows(writer, TEXT, { canOpen: canOpenFor("content", null) }).length,
+    "the API tabs narrow what a null cookie would show");
+  // Today and usePlatformStatus take the tabs from useRoleTabs, never the cookie-only useAdminIdentity().tabs
+  const page = readFileSync(new URL("../app/admin/today/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /useRoleTabs\(\)/);
+  assert.doesNotMatch(page, /\{[^}]*\btabs\b[^}]*\}\s*=\s*useAdminIdentity\(\)/);
 });

@@ -39,6 +39,7 @@ import {
 import { can, canSeePage } from "@/lib/rbac";
 import { ROLE_GUIDE, roleGuideHref, roleGuideSection } from "@/lib/roleGuide";
 import { ROLE_GUIDE_VI } from "@/lib/roleGuide.vi";
+import { useRoleTabs } from "../../_kit/useRoleTabs";
 import { MY_WORK } from "./messages";
 import { usePlatformStatus, type PlatformStatus } from "./usePlatformStatus";
 
@@ -49,7 +50,8 @@ export default function TodayPage() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: KEY, queryFn: () => apiGet<MyWorkSummary>(TODAY_API), retry: false });
   const data = q.data;
-  const { role, tabs } = useAdminIdentity();
+  const { role } = useAdminIdentity();
+  const tabs = useRoleTabs();   // the shell's source: the API's answer (view-as, a changed role) before the cookie
   const platform = usePlatformStatus(role, tabs, data, t("platformSource"));
   const refresh = () => { void qc.invalidateQueries({ queryKey: KEY }); if (platform.on) platform.refresh(); };
 
@@ -82,9 +84,11 @@ function cisSource(data: MyWorkSummary | undefined, failed: boolean, onRetry: ()
   return { id: "cis", label: "CIS", state, checkedAt: data?.generated_at ?? null, onRetry };
 }
 
-/** AA-1434: may the signed-in person open this page (capabilities and the role's tabs)? */
+/** AA-1434: may the signed-in person open this page (capabilities and the role's tabs)? The tabs come from
+ *  useRoleTabs, the same source as the sidebar and the page gate, so a tile never links to a page the shell hides. */
 function useCanOpen(): (path: string) => boolean {
-  const { role, tabs } = useAdminIdentity();
+  const { role } = useAdminIdentity();
+  const tabs = useRoleTabs();
   return (path: string) => canSeePage(role, path, tabs);
 }
 
