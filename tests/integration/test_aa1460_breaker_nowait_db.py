@@ -1,7 +1,7 @@
 """AA-1460 (C4.3 W52) — on a real Postgres, a breaker transition never waits for another task's row lock on
 shared.llm_provider_health: while one connection holds the row (FOR UPDATE), apply_transition on another connection is
-refused at once with SQLSTATE 55P03 (which breaker._lock_busy recognises) and writes nothing; once the lock is released
-the same transition writes. Before, the second task waited (281 ms mean, 6 s max in W52)."""
+refused at once with SQLSTATE 55P03 (which breaker_pending.lock_busy recognises) and writes nothing; once the lock is
+released the same transition writes. Before, the second task waited (281 ms mean, 6 s max in W52)."""
 import asyncio
 import os
 import sys
@@ -50,7 +50,7 @@ def test_a_locked_row_refuses_the_transition_at_once():
             with pytest.raises(asyncpg.exceptions.LockNotAvailableError) as refused:
                 await breaker.apply_transition(other, key, fail)
             assert time.monotonic() - started < 1.0                      # no lock wait
-            assert breaker._lock_busy(refused.value)
+            assert breaker.bp.lock_busy(refused.value)
             await tx.rollback()
             _, after = await breaker.apply_transition(other, key, fail)  # the lock is free: it writes
             row = await holder.fetchrow("SELECT consecutive_failures AS n FROM shared.llm_provider_health "
