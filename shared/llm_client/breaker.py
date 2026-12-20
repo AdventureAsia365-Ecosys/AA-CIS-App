@@ -16,9 +16,10 @@ asks for:
   that opened by mistake therefore costs one short open period and one probe, never a stuck route.
 
 Transitions are pure functions (``after_failure``, ``after_success``, ``claimed``) on a ``Health`` row. A write locks
-the row (``SELECT … FOR UPDATE``), applies the function and writes the result, so concurrent tasks count failures
-correctly. Reads are a cached snapshot of the whole table (``READ_TTL_S``); a success is written at most once a
-minute per deployment and process unless it closes something. When the table cannot be read or written (migration 309
+the row (``SELECT … FOR UPDATE NOWAIT``: a busy row queues the outcome, ``breaker_pending``, AA-1460), applies the
+function and writes the result, so concurrent tasks count failures correctly. Reads are a cached snapshot of the
+whole table (``READ_TTL_S``); a success is written at most once a minute per deployment and process unless it closes
+something. When the table cannot be read or written (migration 309
 not applied yet, DB down) the same transitions run on the in-process copy: the breaker degrades to a per-process
 breaker, never to an error on the call path. Every public function here never raises.
 
@@ -82,7 +83,7 @@ from typing import Callable, Iterable, Iterator, Optional, TypeVar
 
 import structlog
 
-from . import connections
+from . import breaker_pending as bp, connections
 from .errors import (ACCESS_DENIED, OTHER, QUOTA_EXHAUSTED, THROTTLED, TRUNCATED, _chain, account_level_class,
                      classify, redact_ids)
 
@@ -320,7 +321,7 @@ _COLUMNS = ("connection_key", "model_key", "last_ok_at", "last_error_at", "last_
 SELECT_SQL = f"SELECT {', '.join(_COLUMNS)} FROM shared.llm_provider_health"
 _ENSURE_SQL = ("INSERT INTO shared.llm_provider_health (connection_key, model_key) VALUES ($1, $2) "
                "ON CONFLICT (connection_key, model_key) DO NOTHING")
-_LOCK_SQL = SELECT_SQL + " WHERE connection_key = $1 AND model_key = $2 FOR UPDATE"
+_LOCK_SQL = SELECT_SQL + " WHERE connection_key = $1 AND model_key = $2 FOR UPDATE NOWAIT"
 _UPDATE_SQL = ("UPDATE shared.llm_provider_health SET last_ok_at = $3, last_error_at = $4, last_error_class = $5, "
                "last_error = $6, consecutive_failures = $7, circuit_open_until = $8, open_streak = $9, "
                "opened_at = $10, probe_until = $11, updated_at = now() WHERE connection_key = $1 AND model_key = $2")
@@ -333,6 +334,7 @@ _rows: dict[Key, Health] = {}
 _loaded_at = 0.0
 _db_down_until = 0.0
 _ok_written: dict[Key, float] = {}
+_pending = bp.Pending()        # AA-1460: outcomes that found the row busy
 
 
 def enabled() -> bool:
@@ -387,6 +389,8 @@ def _db(fn):
     try:
         return connections.run_sync(lambda: _with_conn(fn))
     except Exception as e:
+        if bp.lock_busy(e):          # AA-1460: the row is busy, the DB is fine (no back-off)
+            raise bp.RowBusy("llm_provider_health row locked by another task") from e
         missing = type(e).__name__ == "UndefinedTableError"
         _db_down_until = time.monotonic() + (DB_MISSING_RETRY_S if missing else DB_RETRY_S)
         logger.warning("llm_breaker_db_unavailable", error=str(e)[:200],
@@ -404,6 +408,7 @@ def _ensure_loaded() -> None:
     try:
         if time.monotonic() - _loaded_at < READ_TTL_S:
             return
+        _flush_pending()            # AA-1460: queued outcomes first, so the snapshot holds them
         try:
             rows = _db(fetch_health)
             if not isinstance(rows, list) or not all(isinstance(r, Health) for r in rows):
@@ -422,23 +427,47 @@ def _get(key: Key) -> Optional[Health]:
         return _rows.get(key)
 
 
-def _transition(key: Key, fn: Callable[[Health], Optional[Health]]) -> tuple[Optional[Health], Optional[Health]]:
-    """Apply ``fn`` in the DB (row lock) and mirror the result in process; in process only when the DB fails.
-    Returns (before, after-or-None)."""
+def _transition(key: Key, fn: Callable[[Health], Optional[Health]], *, queue_when_busy: bool = True
+                ) -> tuple[Optional[Health], Optional[Health]]:
+    """Apply ``fn`` in the DB (row lock; this process's queued outcomes first, ``breaker_pending``) and mirror the
+    result in process; in process only when the DB fails or the row is busy. Returns (before, after-or-None)."""
+    with _lock:
+        queued = _pending.take(key)
+    composed, seen = bp.compose(queued, fn)
     try:
-        before, after = _db(lambda conn: apply_transition(conn, key, fn))
+        _db(lambda conn: apply_transition(conn, key, composed))
+        before, after = seen.get("before"), seen.get("after")
         if not isinstance(before, Health):
             raise TypeError("unexpected transition result")
-    except Exception:  # noqa: BLE001 — the per-process breaker (module docstring)
-        with _lock:
-            before = _rows.get(key) or Health(*key)
-            after = fn(before)
-            if after is not None:
-                _rows[key] = after
-        return before, after
+    except Exception as e:  # noqa: BLE001 — the per-process breaker (module docstring)
+        return _in_process(key, fn, queued, busy=isinstance(e, bp.RowBusy), queue=queue_when_busy)
     with _lock:
         _rows[key] = after if after is not None else before
     return before, after
+
+
+def _in_process(key: Key, fn, queued: list, *, busy: bool, queue: bool) -> tuple[Health, Optional[Health]]:
+    """The fallback: ``fn`` on the in-process copy, queued when the row was busy; a busy probe claim
+    (``queue=False``) changes nothing."""
+    with _lock:
+        _pending.put_back(key, queued)
+        before = _rows.get(key) or Health(*key)
+        if busy and not queue:
+            return before, None
+        if busy:
+            _pending.add(key, fn)
+        after = fn(before)
+        if after is not None:
+            _rows[key] = after
+        return before, after
+
+
+def _flush_pending() -> None:
+    """AA-1460: write every deployment's queued outcomes (a no-op transition applies them). Never raises."""
+    with _lock:
+        keys = _pending.keys()
+    for key in keys:
+        _transition(key, bp.keep, queue_when_busy=False)
 
 
 # ── the breaker's public side ────────────────────────────────────────────────────────────────────────────────────
@@ -528,7 +557,7 @@ def admit(connection_key: str, model_key: str) -> bool:
             return True
         if st == OPEN:
             return False
-        before, got = _transition(key, lambda cur: claimed(cur, _now()))
+        before, got = _transition(key, lambda cur: claimed(cur, _now()), queue_when_busy=False)
         if got is not None:
             logger.info("llm_circuit_probe", connection=connection_key, model=model_key)
             return True
@@ -639,45 +668,8 @@ def _check_connection_opened(connection_key: str, model_key: str, before: Option
 
 # ── AA-1018: the alert when a connection circuit opens (admin bell + ops e-mail) ─────────────────────────────────
 
-CIRCUIT_ALERT_EVENT = "llm_circuit_open"
-_PLATFORM_TENANT_ID = "00000000-0000-0000-0000-000000000001"
-_RECENT_ALERT_SQL = ("SELECT 1 FROM shared.notifications WHERE event_type = $1 AND entity_id = $2 AND is_read = FALSE "
-                     "AND created_at >= now() - interval '24 hours' LIMIT 1")
-_INSERT_ALERT_SQL = ("INSERT INTO shared.notifications (tenant_id, actor_type, event_type, entity_type, entity_id, "
-                     "payload, target_roles) VALUES ($1::uuid, 'system', $2, 'llm_connection', $3, $4::jsonb, "
-                     "ARRAY['admin'])")
-_CLASS_WORDS = {CREDENTIAL: "its key cannot be read", QUOTA_EXHAUSTED: "the provider refuses for lack of credit",
-                ACCESS_DENIED: "the account is refused on several models"}
-
-
-def circuit_alert_details(h: Health, models: list[str]) -> dict:
-    """The bell payload / e-mail details of an opened connection circuit: keys, classes, times and the last provider
-    answer with its ARNs and account IDs masked (``errors.redact_ids``: an IAM / STS refusal names both accounts and
-    their roles; the alert goes to every recipient and stays in shared.notifications)."""
-    words = _CLASS_WORDS.get(h.last_error_class or "", "account-wide refusals")
-    until = h.circuit_open_until.isoformat() if h.circuit_open_until else None
-    return {"connection_key": h.connection_key, "error_class": h.last_error_class, "models": list(models),
-            "open_until": until, "opened_at": h.opened_at.isoformat() if h.opened_at else None,
-            "last_error": redact_ids((h.last_error or "")[:ERROR_CHARS]) or None,
-            "message": (f"LLM connection {h.connection_key} paused: {words} ({h.last_error_class}). Calls skip it "
-                        f"until {until or 'the next probe'}; routes fall back where they can.")}
-
-
-async def alert_connection_open(conn, h: Health, models: list[str]) -> bool:
-    """One admin bell for an opened connection circuit, at most one unread per connection per 24 h, and the ops
-    e-mail when a bell row was written. True when a bell was written. ``conn`` is an asyncpg connection."""
-    entity = f"llm_connection:{h.connection_key}"
-    if await conn.fetchval(_RECENT_ALERT_SQL, CIRCUIT_ALERT_EVENT, entity):
-        return False
-    details = circuit_alert_details(h, models)
-    await conn.execute(_INSERT_ALERT_SQL, _PLATFORM_TENANT_ID, CIRCUIT_ALERT_EVENT, entity, json.dumps(details))
-    try:
-        from shared import ops_alerts  # lazy: keeps the LLM client import-light
-
-        await ops_alerts.enqueue_llm_circuit_email(conn, details=details)
-    except Exception as e:  # noqa: BLE001 — the bell row stays
-        logger.warning("llm_circuit_email_enqueue_failed", connection=h.connection_key, error=str(e)[:200])
-    return True
+# moved to breaker_alert (AA-1460), re-exported here
+from .breaker_alert import CIRCUIT_ALERT_EVENT, alert_connection_open, circuit_alert_details  # noqa: E402,F401
 
 
 def _alert_in_db(h: Health, models: list[str]) -> None:
@@ -1014,6 +1006,7 @@ def reset() -> None:
     global _rows, _loaded_at, _db_down_until
     with _lock:
         _rows = {}
+        _pending.clear()
     _loaded_at = 0.0
     _db_down_until = 0.0
     _ok_written.clear()
