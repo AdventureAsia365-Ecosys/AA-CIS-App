@@ -36,7 +36,6 @@ async def _seed(conn):  # noqa: F811
         await t1156._supply(conn, status, draft=True)
     await t1156._supply(conn, "draft", updated_at=t1156.LONG_AGO)
     await t1156._aa_item(conn, publish=False)
-    await t1156._card(conn, "auto_checked")
     await t1156._flag(conn, "open")
     await t1156._review_row(conn, "pending", policy=True)
     await t1156._proposal(conn)
