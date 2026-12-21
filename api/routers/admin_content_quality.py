@@ -1808,20 +1808,8 @@ async def list_place_cards(
     status: Optional[str] = None, q: Optional[str] = None, x_admin_secret: str = Header(None),
 ):
     verify_admin_secret(x_admin_secret)
-    w, params = place_card_list.list_filter(status, q)   # AA-1156: the My work tile counts with the same filter
-    pool = request.app.state.pool
-    async with pool.acquire() as conn:
-        total = await conn.fetchval(f"SELECT count(*) FROM acp_shared.place_card pc WHERE {w}", *params)
-        rows = await conn.fetch(
-            f"""
-            SELECT pc.card_id, pc.display_name, pc.locality, pc.region, pc.country, pc.naming_note, pc.facts,
-                   pc.status, pc.cost_usd, pc.verified_by, pc.verified_at, pc.created_at,
-                   (SELECT count(*) FROM acp_shared.atom_place_card a WHERE a.card_id = pc.card_id) AS atoms
-            FROM acp_shared.place_card pc
-            WHERE {w}
-            ORDER BY pc.created_at DESC, pc.card_id
-            LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}
-            """, *params, limit, offset)
+    async with request.app.state.pool.acquire() as conn:   # AA-1156: the My work tile counts with the same filter
+        total, rows = await place_card_list.page(conn, status, q, limit, offset)
     return {"data": [_row(r) for r in rows], "total": total, "limit": limit, "offset": offset}
 
 
@@ -1831,11 +1819,9 @@ class PlaceCardVerdict(BaseModel):
     error_kind: Optional[str] = None   # AA-1402: identity | fact, only on a reject of a sampled card
 
 
-@router.get("/place-cards/sample")
-async def get_place_card_sample(request: Request, sample_id: str = Query("latest", max_length=64),
+@router.get("/place-cards/sample")   # AA-1402: the weekly sample to check (newest or by id); its sample_id goes on
+async def get_place_card_sample(request: Request, sample_id: str = Query("latest", max_length=64),   # each verdict
                                 x_admin_secret: str = Header(None)):
-    """AA-1402: the weekly place card sample to check (the newest one, or one by its id). Its ``sample_id`` goes on
-    each verdict (PATCH /place-cards/{card_id}) so the verdict counts for its stratum. Read only."""
     verify_admin_secret(x_admin_secret)
     async with request.app.state.pool.acquire() as conn:
         try:
@@ -1853,17 +1839,8 @@ async def list_place_card_duplicates(request: Request, x_admin_secret: str = Hea
     containment, or an alias), for the admin to merge by hand. Never merged automatically:
     'Punakha' and 'Punakha Dzong' are two places."""
     verify_admin_secret(x_admin_secret)
-    pool = request.app.state.pool
-    async with pool.acquire() as conn:
-        cards = await conn.fetch(
-            """
-            SELECT pc.card_id, pc.display_name, pc.locality, pc.region, pc.country, pc.status, pc.facts,
-                   pc.cost_usd, pc.created_at,
-                   (SELECT count(*) FROM acp_shared.atom_place_card a WHERE a.card_id = pc.card_id) AS atoms
-            FROM acp_shared.place_card pc
-            ORDER BY pc.country, pc.display_name, pc.created_at
-            """)
-        aliases = await conn.fetch("SELECT alias_norm, country_norm, card_id FROM acp_shared.place_card_alias")
+    async with request.app.state.pool.acquire() as conn:
+        cards, aliases = await place_card_list.duplicate_inputs(conn)
     rows = [_row(c) for c in cards]
     for r in rows:
         r["facts"] = len(r.get("facts") or [])

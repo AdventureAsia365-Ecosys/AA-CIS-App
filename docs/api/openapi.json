@@ -28279,7 +28279,6 @@
     },
     "/admin/content-quality/place-cards/sample": {
       "get": {
-        "description": "AA-1402: the weekly place card sample to check (the newest one, or one by its id). Its ``sample_id`` goes on\neach verdict (PATCH /place-cards/{card_id}) so the verdict counts for its stratum. Read only.",
         "operationId": "get_place_card_sample_admin_content_quality_place_cards_sample_get",
         "parameters": [
           {

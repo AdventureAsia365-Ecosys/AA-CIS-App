@@ -169,10 +169,10 @@ async def test_the_sample_read_lists_the_newest_drawn_sample_with_each_cards_ver
     VALUES[ps.SIZE_PER_WEEK] = 3
     drawn_id, skipped_id = str(uuid.uuid4()), str(uuid.uuid4())
     drawn = await pcs.run_sample(_Pool(conn), job_id=drawn_id, mode="weekly", week="2026-W52")
-    for jid, result, age in ((drawn_id, drawn, "2 days"), (skipped_id, {"skipped": "disabled", "cards": []}, "1 day")):
+    for jid, result, days in ((drawn_id, drawn, 2), (skipped_id, {"skipped": "disabled", "cards": []}, 1)):
         await conn.execute("INSERT INTO shared.job (id, kind, payload, status, result, created_at) VALUES ($1::uuid, "
-                           "$2, '{}'::jsonb, 'succeeded', $3::jsonb, now() - $4::interval)",
-                           jid, pcs.KIND, json.dumps(result), age)
+                           "$2, '{}'::jsonb, 'succeeded', $3::jsonb, now() - make_interval(days => $4))",
+                           jid, pcs.KIND, json.dumps(result), days)
     first = drawn["cards"][0]
     await _verdict(conn, first["card_id"], first["stratum"], "verified", drawn_id, minutes_ago=20)
     await _verdict(conn, first["card_id"], first["stratum"], "rejected", drawn_id, "fact", minutes_ago=5)

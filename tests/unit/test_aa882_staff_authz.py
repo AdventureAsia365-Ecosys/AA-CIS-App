@@ -142,6 +142,7 @@ def test_policy_reads_are_admin_only_and_the_s1_reads_stay_open():
         # AA-1393: the Place cards page reads (places.read; tenant_content.read keeps them for Tenant QA)
         ("GET", "/admin/content-quality/place-cards"), ("GET", "/admin/content-quality/place-cards/duplicates"),
         ("GET", "/admin/content-quality/place-cards/{card_id}"),
+        ("GET", "/admin/content-quality/place-cards/sample"),            # AA-1402: the weekly sample to check
     }
     for open_read in ["/admin/llm-config", "/admin/job-runner/jobs/{job_id}", "/admin/review-queue",
                       "/admin/search"]:
@@ -259,6 +260,7 @@ def test_content_work_routes_are_the_every_staff_pages():
         "/admin/photos/tours/{tour_id}/cover",                # AA-1435: choose / undo a tour's cover photo
         "/admin/content-quality/place-cards", "/admin/content-quality/place-cards/duplicates",
         "/admin/content-quality/place-cards/{card_id}",
+        "/admin/content-quality/place-cards/sample",                      # AA-1402: the weekly sample to check
     }
 
 
