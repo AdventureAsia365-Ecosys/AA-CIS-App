@@ -357,6 +357,73 @@ async def member(conn, sample_id: str, card_id: str) -> Optional[dict]:
     return None
 
 
+LATEST_SAMPLE_SQL = """
+SELECT id::text AS id, created_at, result FROM shared.job
+ WHERE kind = $1 AND status = 'succeeded' AND jsonb_array_length(COALESCE(result->'cards', '[]'::jsonb)) > 0
+ ORDER BY created_at DESC LIMIT 1
+"""
+SAMPLE_BY_ID_SQL = "SELECT id::text AS id, created_at, result FROM shared.job WHERE id = $1::uuid AND kind = $2 " \
+                   "AND status = 'succeeded'"
+SAMPLE_CARDS_SQL = """
+SELECT card_id::text AS card_id, display_name, locality, region, country, status, verified_by, verified_at
+  FROM acp_shared.place_card WHERE card_id = ANY($1::uuid[])
+"""
+SAMPLE_VERDICTS_SQL = """
+SELECT DISTINCT ON (resource_id) resource_id, details->>'status' AS status, details->>'error_kind' AS error_kind,
+       actor, created_at
+  FROM acp_shared.audit_log
+ WHERE action = 'place_card.status' AND details->>'source' = $1 AND details->>'sample_id' = $2
+ ORDER BY resource_id, created_at DESC
+"""
+
+
+def _iso(value: Any) -> Any:
+    return value.isoformat() if isinstance(value, datetime) else value
+
+
+async def read_sample(conn, sample_id: str = "latest") -> Optional[dict]:
+    """A weekly sample for review: its id (the ``sample_id`` a verdict sends), week, mode and each card with its
+    stratum, the card's current status and its latest sampled verdict. ``latest`` = the newest succeeded sample that
+    drew cards (a week skipped by the kill switch draws none). None when there is no such sample. Raises
+    :class:`VerdictError` for a malformed id."""
+    if str(sample_id).strip().lower() == "latest":
+        job_row = await conn.fetchrow(LATEST_SAMPLE_SQL, KIND)
+    else:
+        try:
+            sid = str(uuid.UUID(str(sample_id).strip()))
+        except ValueError:
+            raise VerdictError("sample_id must be 'latest' or a weekly sample id (uuid)")
+        job_row = await conn.fetchrow(SAMPLE_BY_ID_SQL, sid, KIND)
+    if job_row is None:
+        return None
+    result = _result_dict(job_row["result"])
+    entries = [c for c in result.get("cards") or () if isinstance(c, dict) and c.get("card_id")]
+    ids = []
+    for c in entries:
+        try:
+            ids.append(str(uuid.UUID(str(c["card_id"]))))
+        except ValueError:
+            continue
+    cards = {r["card_id"]: dict(r) for r in await conn.fetch(SAMPLE_CARDS_SQL, ids)} if ids else {}
+    verdicts = {str(r["resource_id"]): dict(r) for r in await conn.fetch(SAMPLE_VERDICTS_SQL, SOURCE, job_row["id"])}
+    out = []
+    for c in entries:
+        cid = str(c["card_id"])
+        card, verdict = cards.get(cid) or {}, verdicts.get(cid)
+        out.append({
+            "card_id": cid, "stratum": c.get("stratum"), "strata": c.get("strata") or [],
+            "display_name": card.get("display_name"), "locality": card.get("locality"), "region": card.get("region"),
+            "country": card.get("country"), "status": card.get("status"), "verified_by": card.get("verified_by"),
+            "verified_at": _iso(card.get("verified_at")),
+            "sampled_verdict": None if verdict is None else {
+                "status": verdict["status"], "error_kind": verdict["error_kind"], "actor": verdict["actor"],
+                "at": _iso(verdict["created_at"])},
+        })
+    return {"sample_id": job_row["id"], "created_at": _iso(job_row["created_at"]), "mode": result.get("mode"),
+            "week": result.get("week"), "quota": result.get("quota") or {}, "total": len(out),
+            "checked": sum(1 for c in out if c["sampled_verdict"] is not None), "cards": out}
+
+
 class VerdictError(ValueError):
     """A place card verdict the PATCH refuses (422)."""
 

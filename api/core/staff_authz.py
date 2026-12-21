@@ -533,6 +533,8 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/content-quality/pieces/{piece_id}/label"): TENANT_CONTENT_READ,
     **{("GET", "/admin/content-quality/place-cards" + p): any_of(TENANT_CONTENT_READ, PLACES_READ)   # AA-1393
        for p in ("", "/duplicates", "/{card_id}")},
+    # AA-1402: the weekly sample to check, for whoever records place card verdicts (content preset, tech lead)
+    ("GET", "/admin/content-quality/place-cards/sample"): any_of(QUALITY_WRITE, PLACE_CARDS_REVIEW),
     ("GET", "/admin/content-quality/stats"): _TENANT_QA_READ,
     ("GET", "/admin/content-quality/tour-versions"): _TENANT_QA_READ,
     ("GET", "/admin/content-quality/tour-versions/{version_id}"): _TENANT_QA_READ,

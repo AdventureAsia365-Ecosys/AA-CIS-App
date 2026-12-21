@@ -144,7 +144,7 @@ async def test_a_stratum_over_the_threshold_raises_exactly_one_bell_and_no_job(c
         await _verdict(conn, str(uuid.uuid4()), "generic_name", "rejected" if i < 2 else "verified", sample)
     wrong = str(uuid.uuid4())
     await _verdict(conn, wrong, "era_sonnet", "verified", sample, minutes_ago=20)
-    await _verdict(conn, wrong, "era_sonnet", "rejected", sample, "identity", minutes_ago=5)   # the latest verdict counts
+    await _verdict(conn, wrong, "era_sonnet", "rejected", sample, "identity", minutes_ago=5)   # latest counts
     jobs_before = await conn.fetchval("SELECT count(*) AS n FROM shared.job")
     pool = _Pool(conn)
     now = datetime.now(timezone.utc)
@@ -159,3 +159,27 @@ async def test_a_stratum_over_the_threshold_raises_exactly_one_bell_and_no_job(c
     assert await conn.fetchval("SELECT count(*) AS n FROM shared.job") == jobs_before
     (g,) = [r for r in first["strata"] if r["stratum"] == "generic_name"]
     assert (g["n"], g["errors"], g["over"]) == (30, 2, True)
+
+
+@pytest.mark.asyncio
+async def test_the_sample_read_lists_the_newest_drawn_sample_with_each_cards_verdict(conn):
+    tour = await _tour(conn, "Vietnam")
+    for i in range(5):
+        await _link(conn, await _card(conn, f"Vessa Falls {i}"), tour)
+    VALUES[ps.SIZE_PER_WEEK] = 3
+    drawn_id, skipped_id = str(uuid.uuid4()), str(uuid.uuid4())
+    drawn = await pcs.run_sample(_Pool(conn), job_id=drawn_id, mode="weekly", week="2026-W52")
+    for jid, result, age in ((drawn_id, drawn, "2 days"), (skipped_id, {"skipped": "disabled", "cards": []}, "1 day")):
+        await conn.execute("INSERT INTO shared.job (id, kind, payload, status, result, created_at) VALUES ($1::uuid, "
+                           "$2, '{}'::jsonb, 'succeeded', $3::jsonb, now() - $4::interval)",
+                           jid, pcs.KIND, json.dumps(result), age)
+    first = drawn["cards"][0]
+    await _verdict(conn, first["card_id"], first["stratum"], "verified", drawn_id, minutes_ago=20)
+    await _verdict(conn, first["card_id"], first["stratum"], "rejected", drawn_id, "fact", minutes_ago=5)
+    out = await pcs.read_sample(conn, "latest")            # the newer, skipped week drew nothing: not "latest"
+    assert (out["sample_id"], out["total"], out["checked"]) == (drawn_id, 3, 1)
+    by_id = {c["card_id"]: c for c in out["cards"]}
+    assert by_id[first["card_id"]]["sampled_verdict"]["status"] == "rejected"
+    assert by_id[first["card_id"]]["sampled_verdict"]["error_kind"] == "fact"
+    assert all(c["status"] == "auto_checked" and c["display_name"] for c in out["cards"])
+    assert (await pcs.read_sample(conn, skipped_id))["total"] == 0

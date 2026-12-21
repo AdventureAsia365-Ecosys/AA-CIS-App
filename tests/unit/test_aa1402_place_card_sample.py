@@ -369,3 +369,71 @@ def test_content_staff_verify_or_reject_only(who):
     for key in (("POST", CARDS + "/{keep_id}/merge"), ("POST", CARDS + "/build"), ("POST", CARDS + "/rebuild"),
                 ("PATCH", CARDS + "/{card_id}/facts")):
         assert denial_reason(principal, *key) is not None, (who, key)
+
+
+@pytest.mark.parametrize("who", ["content", "custom", "admin"])
+def test_verdict_givers_can_read_the_weekly_sample(who):
+    principal = REVIEW_ONLY if who == "custom" else principal_from_role(who)
+    assert denial_reason(principal, "GET", CARDS + "/sample") is None, who
+
+
+def test_a_reader_without_verdicts_cannot_read_the_weekly_sample():
+    reader = StaffPrincipal(kind="staff", role="custom_zz_reader", auth="cognito", perms=frozenset({"places.read"}))
+    assert denial_reason(reader, "GET", CARDS + "/sample") is not None
+
+
+def test_the_sample_route_is_declared_before_the_card_route():
+    paths = [r.path for r in cq.router.routes if "GET" in getattr(r, "methods", ())]
+    assert paths.index("/admin/content-quality/place-cards/sample") < paths.index(
+        "/admin/content-quality/place-cards/{card_id}")
+
+
+def _sample_conn(job_row, cards=(), verdicts=()):
+    conn = AsyncMock()
+    conn.fetchrow = AsyncMock(return_value=job_row)
+
+    async def fetch(sql, *args):
+        if "acp_shared.place_card " in sql:
+            return list(cards)
+        assert "acp_shared.audit_log" in sql and args == (pcs.SOURCE, SAMPLE_ID)
+        return list(verdicts)
+
+    conn.fetch = AsyncMock(side_effect=fetch)
+    return conn
+
+
+@pytest.mark.asyncio
+async def test_the_weekly_sample_lists_each_card_with_stratum_status_and_sampled_verdict():
+    other = "33333333-3333-4333-8333-333333333333"
+    job_row = {"id": SAMPLE_ID, "created_at": NOW, "result": json.dumps({
+        "mode": "weekly", "week": "2026-W52", "quota": {"generic_name": 1, "thin_facts": 1},
+        "cards": [{"card_id": CARD_ID, "stratum": "generic_name", "strata": ["generic_name"]},
+                  {"card_id": other, "stratum": "thin_facts"}]})}
+    cards = [{"card_id": CARD_ID, "display_name": "Mount Quillon", "locality": "Zorvan", "region": "Kelda Province",
+              "country": "Testland", "status": "rejected", "verified_by": "u1", "verified_at": NOW},
+             {"card_id": other, "display_name": "Vessa Falls", "locality": None, "region": None,
+              "country": "Testland", "status": "auto_checked", "verified_by": None, "verified_at": None}]
+    verdicts = [{"resource_id": CARD_ID, "status": "rejected", "error_kind": "identity", "actor": "admin:u1",
+                 "created_at": NOW}]
+    conn = _sample_conn(job_row, cards, verdicts)
+    out = await cq.get_place_card_sample(_request(conn), sample_id="latest", x_admin_secret=SECRET)
+    assert conn.fetchrow.await_args.args == (pcs.LATEST_SAMPLE_SQL, pcs.KIND)
+    assert (out["sample_id"], out["week"], out["total"], out["checked"]) == (SAMPLE_ID, "2026-W52", 2, 1)
+    first, second = out["cards"]
+    assert (first["stratum"], first["status"], first["sampled_verdict"]["error_kind"]) == (
+        "generic_name", "rejected", "identity")
+    assert (second["stratum"], second["status"], second["sampled_verdict"]) == ("thin_facts", "auto_checked", None)
+
+
+@pytest.mark.asyncio
+async def test_a_sample_by_id_and_the_errors():
+    conn = _sample_conn({"id": SAMPLE_ID, "created_at": NOW, "result": {"mode": "baseline", "cards": []}})
+    out = await cq.get_place_card_sample(_request(conn), sample_id=SAMPLE_ID, x_admin_secret=SECRET)
+    assert conn.fetchrow.await_args.args == (pcs.SAMPLE_BY_ID_SQL, SAMPLE_ID, pcs.KIND)
+    assert (out["mode"], out["total"], out["cards"]) == ("baseline", 0, [])
+    with pytest.raises(HTTPException) as e:
+        await cq.get_place_card_sample(_request(conn), sample_id="not-a-uuid", x_admin_secret=SECRET)
+    assert e.value.status_code == 422
+    with pytest.raises(HTTPException) as e:
+        await cq.get_place_card_sample(_request(_sample_conn(None)), sample_id="latest", x_admin_secret=SECRET)
+    assert e.value.status_code == 404

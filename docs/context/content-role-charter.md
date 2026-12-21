@@ -34,9 +34,11 @@ otherwise. Neither preset ever sets the owner flag.
    withdraws her own submission with a reject, which records her and the reason.
 2. Make the tour complete: assign or reject photos one by one or a folder at a time (Photos page), check places
    (Places page, read only) and mark place cards verified or rejected (Place cards page, the status only). Since
-   AA-1402 the cards to check come as a small weekly sample (job `place_card_sample`, its result lists them): she
-   checks each sampled card's place and every fact, and a reject says whether the place itself is wrong (identity) or
-   a fact; she never rebuilds, the tech lead decides a rebuild from the exception a bad group raises.
+   AA-1402 the cards to check come as a small weekly sample (`GET /admin/content-quality/place-cards/sample`, which
+   her preset may read). Until the Place cards page gets its "Weekly sample" view and TL-10 is decided, the tech lead
+   labels the sampled cards (each verdict carries the sample id, and a reject says whether the place itself is wrong,
+   identity, or a fact) and she keeps the plain verify / reject; she never rebuilds, the tech lead decides a rebuild
+   from the exception a bad group raises.
 3. Look after B2B bookings in Booking: the B2B desk (agency quotes and bookings), trip cases, customers, supplier
    requests and the operational supplier bookings.
 

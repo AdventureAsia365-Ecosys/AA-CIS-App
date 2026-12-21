@@ -28277,6 +28277,81 @@
         ]
       }
     },
+    "/admin/content-quality/place-cards/sample": {
+      "get": {
+        "description": "AA-1402: the weekly place card sample to check (the newest one, or one by its id). Its ``sample_id`` goes on\neach verdict (PATCH /place-cards/{card_id}) so the verdict counts for its stratum. Read only.",
+        "operationId": "get_place_card_sample_admin_content_quality_place_cards_sample_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sample_id",
+            "required": false,
+            "schema": {
+              "default": "latest",
+              "maxLength": 64,
+              "title": "Sample Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Place Card Sample",
+        "tags": [
+          "admin-content-quality"
+        ]
+      }
+    },
     "/admin/content-quality/place-cards/{card_id}": {
       "get": {
         "operationId": "get_place_card_admin_content_quality_place_cards__card_id__get",

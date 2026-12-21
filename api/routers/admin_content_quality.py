@@ -1831,6 +1831,22 @@ class PlaceCardVerdict(BaseModel):
     error_kind: Optional[str] = None   # AA-1402: identity | fact, only on a reject of a sampled card
 
 
+@router.get("/place-cards/sample")
+async def get_place_card_sample(request: Request, sample_id: str = Query("latest", max_length=64),
+                                x_admin_secret: str = Header(None)):
+    """AA-1402: the weekly place card sample to check (the newest one, or one by its id). Its ``sample_id`` goes on
+    each verdict (PATCH /place-cards/{card_id}) so the verdict counts for its stratum. Read only."""
+    verify_admin_secret(x_admin_secret)
+    async with request.app.state.pool.acquire() as conn:
+        try:
+            out = await place_card_sample.read_sample(conn, sample_id)
+        except place_card_sample.VerdictError as e:
+            raise HTTPException(status_code=422, detail=str(e))
+    if out is None:
+        raise HTTPException(status_code=404, detail="No weekly place card sample yet")
+    return out
+
+
 @router.get("/place-cards/duplicates")
 async def list_place_card_duplicates(request: Request, x_admin_secret: str = Header(None)):
     """S234 — candidate duplicate clusters (same country + same core name, whole-word name
