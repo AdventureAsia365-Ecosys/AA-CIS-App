@@ -556,8 +556,7 @@ def llm_rows(connections: list[dict], health: dict[str, dict], by_account: dict[
                                       if m.get("consecutive_failures") and not m.get("expected_refusal")),
                 # AA-900 (S271 l11): models with no access yet on an account that answers (expected, not failing)
                 "known_refused_models": len(h.get("known_refused_models") or [])},
-            "spend": _spend(spend.get("today", 0.0), spend.get("month", 0.0), spend.get("calls", 0),
-                            spend.get("last")),
+            "spend": _spend(spend.get("today", 0.0), spend.get("month", 0.0), spend.get("calls", 0), spend.get("last")),
             "monthly_budget": monthly,
             "daily_cap": daily_cap(BUDGET_PROVIDER_OF_KIND.get(c.get("kind") or ""), budgets, spent_today),
             "balance": None, "credits": None, "error": None,
@@ -688,9 +687,8 @@ async def _read_connections(pool, now: datetime) -> dict:
         everything = await conn_registry.fetch_connections(conn, llm_only=False)
         registry = {k: c for k, c in everything.items() if c.is_llm}
         _, health = await llm_availability.read_connections(conn, now=now)
-        monthly = await cost_guard.connection_budgets(
-            conn, {k: c.monthly_budget_usd for k, c in registry.items()},
-            enabled={k: c.enabled for k, c in registry.items()})          # AA-1464: an off connection reads "off"
+        monthly = await cost_guard.connection_budgets(conn, {k: c.monthly_budget_usd for k, c in registry.items()},
+                                                      enabled={k: c.enabled for k, c in registry.items()})  # AA-1464
     rows = [{"connection_key": c.connection_key, "kind": c.kind, "label": c.label, "enabled": c.enabled,
              "data_scope": c.data_scope,
              "account_id": c.resolved_account_id() if c.kind == "bedrock" else None}
