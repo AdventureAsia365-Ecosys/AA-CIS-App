@@ -70,7 +70,7 @@ async def _tour(conn, country, *, live=True):
     await conn.execute(
         "INSERT INTO gold_aa_internal.published_tours (tour_id, generated_content_id, tenant_id, aa_name, aa_summary, "
         "aa_highlights, master_status) VALUES ($1, $2, $3, 'Invented Ridge Walk', 'S', '[]'::jsonb, $4)",
-        tour, uuid.uuid4(), TENANT, "active" if live else "retired")
+        tour, uuid.uuid4(), TENANT, "active" if live else "inactive")
     return tour
 
 
@@ -93,13 +93,13 @@ async def _link(conn, card, tour):
                        "VALUES ($1, $2::uuid, now())", atom, card)
 
 
-async def _verdict(conn, card, stratum, status, sample, error_kind=None):
+async def _verdict(conn, card, stratum, status, sample, error_kind=None, minutes_ago=10):
     details = {"status": status, "source": pcs.SOURCE, "sample_id": sample, "stratum": stratum}
     if error_kind:
         details["error_kind"] = error_kind
     await conn.execute("INSERT INTO acp_shared.audit_log (id, actor, action, resource_type, resource_id, details, "
-                       "created_at) VALUES ($1, 'admin:zz', 'place_card.status', 'place_card', $2, $3::jsonb, now())",
-                       uuid.uuid4(), card, json.dumps(details))
+                       "created_at) VALUES ($1, 'admin:zz', 'place_card.status', 'place_card', $2, $3::jsonb, "
+                       "now() - make_interval(mins => $4))", uuid.uuid4(), card, json.dumps(details), minutes_ago)
 
 
 @pytest.mark.asyncio
@@ -143,8 +143,8 @@ async def test_a_stratum_over_the_threshold_raises_exactly_one_bell_and_no_job(c
     for i in range(30):
         await _verdict(conn, str(uuid.uuid4()), "generic_name", "rejected" if i < 2 else "verified", sample)
     wrong = str(uuid.uuid4())
-    await _verdict(conn, wrong, "era_sonnet", "verified", sample)
-    await _verdict(conn, wrong, "era_sonnet", "rejected", sample, "identity")   # the latest verdict counts
+    await _verdict(conn, wrong, "era_sonnet", "verified", sample, minutes_ago=20)
+    await _verdict(conn, wrong, "era_sonnet", "rejected", sample, "identity", minutes_ago=5)   # the latest verdict counts
     jobs_before = await conn.fetchval("SELECT count(*) AS n FROM shared.job")
     pool = _Pool(conn)
     now = datetime.now(timezone.utc)
