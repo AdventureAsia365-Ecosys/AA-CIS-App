@@ -1,4 +1,4 @@
-"""AA-1402 part B (S318) — CIS NEXT_cis: the seven settings of the weekly place card sample in
+"""AA-1402 part B (S318) — CIS 559: the seven settings of the weekly place card sample in
 shared.setting_definition (conftest replays every migration). Registered; each row equals the compiled default the
 reader serves; values within their bounds only; platform scope, single approval, no evidence, enforced; a label and a
 complete guide; a re-run changes nothing. Runs in a transaction that is rolled back; invented values only."""
@@ -18,7 +18,7 @@ from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MIG = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
-                   "NEXT_cis_aa1402_place_card_sample_settings.sql")
+                   "559_aa1402_place_card_sample_settings.sql")
 INS = ("INSERT INTO shared.setting_value (key, value, version, proposed_by, reason, evidence_ref) "
        "VALUES ($1, $2::jsonb, 1, 'admin:zz-a', 'zz test: a reason of at least twenty characters', NULL) RETURNING id")
 
@@ -44,7 +44,7 @@ async def _refused(c, *args):
 @pytest.mark.asyncio
 async def test_registered_and_each_row_is_the_compiled_default(conn):
     assert await conn.fetchval(
-        "SELECT version AS ok FROM shared.schema_versions WHERE version = 'NEXT_cis'") == "NEXT_cis"
+        "SELECT version AS ok FROM shared.schema_versions WHERE version = '559'") == "559"
     for key in ps.ALL:
         row = await conn.fetchrow(
             "SELECT default_value::text AS d, min_value::float AS lo, max_value::float AS hi, area, scope_kind, "

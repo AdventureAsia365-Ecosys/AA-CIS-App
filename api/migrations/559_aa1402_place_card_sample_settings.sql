@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1402 part B (S318) — the seven policy values of the weekly stratified sample of place cards
+-- Migration 559: AA-1402 part B (S318) — the seven policy values of the weekly stratified sample of place cards
 -- (job kind place_card_sample) in the platform settings registry (CIS 407; tech lead S279: a threshold, limit, cap or
 -- policy value is a setting on Platform › Settings, never a code literal or an env var alone).
 --
@@ -22,7 +22,7 @@
 --        cis.content.place_card_sample.new_card_days      int 1-60, default 7 a card is in stratum new_card
 --        cis.content.place_card_sample.thin_max_facts     int 0-10, default 2 a card is in stratum thin_facts
 --      Each seed row carries its plain label and its EN + VI operator guide (CIS 416 rule).
---   2. A post-check of the seven rows, and register NEXT_cis.
+--   2. A post-check of the seven rows, and register 559.
 --
 -- The job kind itself needs no row: CIS job kinds are registered in code (shared/jobs/registry.job_kind) and
 -- shared.job.kind only has the name CHECK, which place_card_sample passes.
@@ -34,7 +34,7 @@
 -- Class: CONTRACT (root ADR 0017 decision 3; no migrate directive line): config rows INSERTed into an existing table
 -- and a DO post-check. Applied on Dev by Infra Migration Apply when every job table is idle (root ADR 0017a).
 --
--- Number. NEXT_cis is assigned at ship by tools/github/mig_number.py (root).
+-- Number. 559 is assigned at ship by tools/github/mig_number.py (root).
 --
 -- Locks. One INSERT ... ON CONFLICT of seven rows (the definition guard trigger allows the file's role, cis_owner).
 -- lock_timeout 5s. Idempotent, one transaction, self-registering.
@@ -47,11 +47,11 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
     IF to_regclass('shared.setting_definition') IS NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition missing (apply 407 first)';
+        RAISE EXCEPTION 'migration 559: shared.setting_definition missing (apply 407 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition.guide missing (apply 416 first)';
+        RAISE EXCEPTION 'migration 559: shared.setting_definition.guide missing (apply 416 first)';
     END IF;
 END $$;
 
@@ -91,12 +91,12 @@ BEGIN
                        'cis.content.place_card_sample.thin_max_facts')
            AND app = 'cis' AND area = 'content' AND approval = 'single' AND enforced
            AND shared.setting_guide_complete(guide)) <> 7 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the seven place card sample settings are not the rows of this file';
+        RAISE EXCEPTION 'migration 559: the seven place card sample settings are not the rows of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1402: seven settings of the weekly place card sample (cis.content.place_card_sample.'
+VALUES ('559', now(), 'AA-1402: seven settings of the weekly place card sample (cis.content.place_card_sample.'
                            'enabled, size_per_week, rebuild_error_pct, min_n, window_days, new_card_days, thin_max_facts)')
 ON CONFLICT (version) DO NOTHING;
 

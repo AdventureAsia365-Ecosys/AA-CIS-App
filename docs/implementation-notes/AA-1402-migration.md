@@ -19,10 +19,10 @@ exceptions are in `AA-1402.md` (CIS code PR, after this migration is applied).
 
 ## Changed
 
-- `api/migrations/NEXT_cis_aa1402_place_card_sample_settings.sql` (number given at ship), regenerated
+- `api/migrations/559_aa1402_place_card_sample_settings.sql` (number given at ship), regenerated
   `shared/settings/compiled_defaults.json`.
 - `services/acp_shared/place_card_sample_settings.py` + `tests/unit/test_aa1402_place_card_sample_settings.py`.
-- `tests/integration/test_aa1402_migration_NEXT_cis.py`: registered, rows equal the compiled defaults, bounds refused,
+- `tests/integration/test_aa1402_migration_559.py`: registered, rows equal the compiled defaults, bounds refused,
   re-run changes nothing.
 
 ## Tradeoffs
