@@ -1827,10 +1827,8 @@ async def list_place_cards(
 
 class PlaceCardVerdict(BaseModel):
     status: str  # verified | rejected | auto_checked
-    # AA-1402 part B: a verdict on a card of the weekly sample names the sample (the place_card_sample job id); the
-    # stratum is read from the sample, never sent. error_kind (identity | fact) only on a reject of a sampled card.
-    sample_id: Optional[str] = None
-    error_kind: Optional[str] = None
+    sample_id: Optional[str] = None    # AA-1402: a card of the weekly sample (its job id; the stratum is read there)
+    error_kind: Optional[str] = None   # AA-1402: identity | fact, only on a reject of a sampled card
 
 
 @router.get("/place-cards/duplicates")
@@ -1862,17 +1860,13 @@ async def set_place_card_status(card_id: str, body: PlaceCardVerdict, request: R
                                 x_admin_secret: str = Header(None),
                                 x_admin_user_id: Optional[str] = Header(None)):
     verify_admin_secret(x_admin_secret)
-    if body.status not in ("verified", "rejected", "auto_checked"):
-        raise HTTPException(status_code=422, detail="status must be verified, rejected or auto_checked")
-    sample_id = _sample_verdict_fields(body)
     pool = request.app.state.pool
     actor = x_admin_user_id or "admin"
     async with pool.acquire() as conn, conn.transaction():
-        sampled = None
-        if sample_id is not None:
-            sampled = await place_card_sample.member(conn, sample_id, card_id)
-            if sampled is None:
-                raise HTTPException(status_code=422, detail="This card is not in that weekly sample")
+        try:   # AA-1402: the status, and for a sampled card its sample fields ({} for an ordinary verdict)
+            extra = await place_card_sample.verdict_details(conn, card_id, body.status, body.sample_id, body.error_kind)
+        except place_card_sample.VerdictError as e:
+            raise HTTPException(status_code=422, detail=str(e))
         row = await conn.fetchrow(
             """
             UPDATE acp_shared.place_card
@@ -1882,51 +1876,25 @@ async def set_place_card_status(card_id: str, body: PlaceCardVerdict, request: R
             RETURNING card_id, status, verified_by, verified_at, display_name, country, now() AS changed_at
             """, card_id, body.status, actor)
         if row is not None:
-            details = {"status": body.status, "display_name": row["display_name"], "country": row["country"]}
-            if sampled is not None:   # AA-1402 part B
-                details.update(source=place_card_sample.SOURCE, sample_id=sample_id, stratum=sampled.get("stratum"))
-                if body.error_kind:
-                    details["error_kind"] = body.error_kind
             await write_audit_log(
                 conn, tenant_id=None, actor=f"admin:{actor}", action=PlatformAuditAction.PLACE_CARD_STATUS,
-                resource_type="place_card", resource_id=card_id, details=details)
+                resource_type="place_card", resource_id=card_id,
+                details={"status": body.status, "display_name": row["display_name"], "country": row["country"],
+                         **extra})
     if row is None:
         raise HTTPException(status_code=404, detail="Place card not found")
     await _source_fanout_card(pool, card_id, "place_card_status_changed", dict(row).get("changed_at"))   # AA-1052 W6
-    if sampled is not None:
+    if extra:
         await place_card_sample.evaluate_safe(pool)   # AA-1402: an identity error is reported on its first occurrence
     out = _row(row)
     out.pop("changed_at", None)
     return out
 
 
-def _sample_verdict_fields(body: PlaceCardVerdict) -> Optional[str]:
-    """AA-1402 part B: the checked sample id of a sampled verdict (None for an ordinary verdict). 422 for a malformed
-    id, an error kind without a sample or on a verdict that is not a reject."""
-    if body.error_kind is not None:
-        if body.error_kind not in place_card_sample.ERROR_KINDS:
-            raise HTTPException(status_code=422, detail="error_kind must be identity or fact")
-        if body.sample_id is None or body.status != "rejected":
-            raise HTTPException(status_code=422, detail="error_kind goes only with a reject of a sampled card")
-    if body.sample_id is None:
-        return None
-    try:
-        return str(UUID(body.sample_id.strip()))
-    except ValueError:
-        raise HTTPException(status_code=422, detail="sample_id must be a weekly sample id (uuid)")
-
-
 async def _source_fanout_card(pool, card_id: str, reason: str, changed_at) -> None:
-    """AA-1052 W6: a place card change re-checks the T9 pieces citing an atom linked to the card (job source_fanout,
-    $0; marks only). Best-effort after the commit: never fails the edit."""
-    from datetime import datetime as _dt, timezone as _tz
-
+    """AA-1052 W6: a place card change re-checks the T9 pieces citing the card (source_fanout.enqueue_place_card)."""
     from services.quality import source_fanout
-    if not isinstance(changed_at, _dt):
-        changed_at = _dt.now(_tz.utc)
-    await source_fanout.enqueue_safe(pool, source_fanout.Change(
-        source_kind=source_fanout.PLACE_CARD, reason=reason, changed_at=changed_at, source_ref=str(card_id)),
-        created_by="admin:place_card")
+    await source_fanout.enqueue_place_card(pool, card_id, reason, changed_at)
 
 
 class PlaceCardMerge(BaseModel):

@@ -36,6 +36,7 @@ from __future__ import annotations
 import json
 import math
 import random
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable, Optional
@@ -356,6 +357,39 @@ async def member(conn, sample_id: str, card_id: str) -> Optional[dict]:
     return None
 
 
+class VerdictError(ValueError):
+    """A place card verdict the PATCH refuses (422)."""
+
+
+STATUSES = ("verified", "rejected", "auto_checked")
+
+
+async def verdict_details(conn, card_id: str, status: str, sample_id: Optional[str],
+                          error_kind: Optional[str]) -> dict:
+    """The checks of a place card verdict and, for a card of a weekly sample, the audit fields it adds
+    (``source``, ``sample_id``, ``stratum`` read from the sample, ``error_kind``); {} for an ordinary verdict.
+    Raises :class:`VerdictError` for a bad status, an error kind without a sample or not on a reject, a malformed sample
+    id or a card that is not in that sample."""
+    if status not in STATUSES:
+        raise VerdictError("status must be verified, rejected or auto_checked")
+    if error_kind is not None:
+        if error_kind not in ERROR_KINDS:
+            raise VerdictError("error_kind must be identity or fact")
+        if sample_id is None or status != "rejected":
+            raise VerdictError("error_kind goes only with a reject of a sampled card")
+    if sample_id is None:
+        return {}
+    try:
+        sid = str(uuid.UUID(str(sample_id).strip()))
+    except ValueError:
+        raise VerdictError("sample_id must be a weekly sample id (uuid)")
+    entry = await member(conn, sid, card_id)
+    if entry is None:
+        raise VerdictError("This card is not in that weekly sample")
+    out = {"source": SOURCE, "sample_id": sid, "stratum": entry.get("stratum")}
+    return out | ({"error_kind": error_kind} if error_kind else {})
+
+
 async def run_sample(pool, *, job_id: str, mode: str, week: Optional[str], now: Optional[datetime] = None) -> dict:
     """One sample: the kill switch, the frame, the draw (or the baseline), then the evaluation. Returns the job result
     (the sample record)."""
@@ -462,11 +496,11 @@ async def _main(argv=None) -> int:
         await pool.close()
 
 
-__all__ = ["ERA_STARTS", "ERROR_KINDS", "EVENT_IDENTITY", "EVENT_STRATUM", "FLAG_ORDER", "KIND", "MODES", "ROUTE_ERA",
-           "Rules", "SOURCE", "TRIGGERS", "allocate", "baseline", "country_mismatch", "draw", "due", "era_of", "eras",
-           "evaluate", "evaluate_safe", "identity_errors", "iso_week", "label_frame", "load_frame", "member",
-           "order_of", "route_changed_at", "run_sample", "sampled_ids", "strata_of", "stratum_rates", "week_key",
-           "weighted_pick"]
+__all__ = ["ERA_STARTS", "ERROR_KINDS", "EVENT_IDENTITY", "EVENT_STRATUM", "FLAG_ORDER", "KIND", "MODES",
+           "ROUTE_ERA", "Rules", "SOURCE", "STATUSES", "TRIGGERS", "VerdictError", "allocate", "baseline",
+           "country_mismatch", "draw", "due", "era_of", "eras", "evaluate", "evaluate_safe", "identity_errors",
+           "iso_week", "label_frame", "load_frame", "member", "order_of", "route_changed_at", "run_sample",
+           "sampled_ids", "strata_of", "stratum_rates", "verdict_details", "week_key", "weighted_pick"]
 
 if __name__ == "__main__":
     import asyncio
