@@ -138,6 +138,9 @@ _exempt(_FROZEN, "services/ground_truth/review.py", "services/ground_truth/split
         "services/writing_memory/fact_filter.py")
 _exempt("an agency's saved plan is the plan of its day; the next plan reads today's atoms",
         "services/acp_planning/quarter.py")
+_exempt("the weekly place card sample is a snapshot of the week it was drawn (card ids, strata, weights from the live "
+        "atoms of that day); a later tour change is picked up by the next week's draw (AA-1402)",
+        "services/acp_shared/place_card_sample.py")
 _exempt("stores the address of a trip page and whether it answers; the page is drawn from the tour at request time",
         "api/routers/v1_trip_page.py")
 _exempt("the id of an atom is the hash of its place and action, so a stored vector always fits its atom",
