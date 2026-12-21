@@ -63,6 +63,9 @@ The AA-832 chain (EventBridge -> ops-probe Lambda -> admin POST -> shared.job ->
   weekly cap `cis.spend.golden_weekly_cap_usd`) once per ISO week from Monday 02:00 UTC (idempotency key per week; one
   indexed EXISTS a tick once the week's run exists), while `cis.quality.golden_weekly_enabled` is on. Field
   `golden_weekly_eval` or `golden_weekly_eval_error`.
+- AA-1402: each tick also queues the weekly place card sample (`place_card_sample`, $0) once per ISO week from Monday
+  03:00 UTC (idempotency key per week) while `cis.content.place_card_sample.enabled` is on. Field `place_card_sample`
+  or `place_card_sample_error`.
 - AA-913: each tick also reconciles the platform alert recipients with SNS
   (shared/alert_recipients.periodic_reconcile: one ListSubscriptionsByTopic, throttled like a page view; a no-op
   when ALERTS_TOPIC_ARN / ALERT_BOOTSTRAP_EMAIL are unset). An address removed on the admin page while its
@@ -661,6 +664,8 @@ async def sample_once(pool, client, kinds: Optional[dict] = None,
     await _guarded_part(_t.tick_part(pool, kinds, ts, out), out, "tour_sync_check_error", timeout=5.0)
     await _guarded_part(_g.tick_part(pool, kinds, ts, out), out, "golden_weekly_eval_error", timeout=5.0)
     await _guarded_part(_r.tick_part(pool, kinds, ts, out), out, "review_assignment_tick_error", timeout=5.0)
+    from services.jobs import place_card_sample_job as _p
+    await _guarded_part(_p.tick_part(pool, kinds, ts, out), out, "place_card_sample_error", timeout=5.0)  # AA-1402
 
     try:
         await asyncio.wait_for(_jobs_part(pool, kinds, out), timeout=part_timeout_s)
