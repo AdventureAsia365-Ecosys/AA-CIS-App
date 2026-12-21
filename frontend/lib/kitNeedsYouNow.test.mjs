@@ -292,6 +292,21 @@ test("sources: checked-at chips, a failed source with its last time and a named 
   assert.ok(html.includes(">1+<"), "the header badge marks the floor");
 });
 
+test("clock: one app formatter writes every source chip's checked-at time (AA-1459: the server and browser zones differed)", () => {
+  const seen = [];
+  const clock = (iso, now) => {
+    seen.push([iso, now]);
+    return `T<${iso}>`;
+  };
+  const html = render(h(C.NeedsYouNow, {
+    rows: [item("a", "waiting")], now: NOW, clock,
+    sources: [ok("crm"), ok("studio"), { id: "partner", label: "Partner", state: "loading", checkedAt: "2026-10-09T06:00:00Z" }],
+  }));
+  assert.equal((html.match(/T&lt;2026-10-09T07:04:00Z&gt;/g) ?? []).length, 2, "both answered chips print the formatter's text");
+  assert.deepEqual(seen, [["2026-10-09T07:04:00Z", NOW], ["2026-10-09T07:04:00Z", NOW]], "a loading chip shows no time");
+  assert.ok(!html.includes("T&lt;2026-10-09T06:00:00Z&gt;"));
+});
+
 test("all clear only when every source answered; otherwise 'not an all clear yet'; the next job either way", () => {
   const next = { label: "Content has 25 tasks waiting", href: "/admin/supply-content" };
   const clear = render(h(C.NeedsYouNow, { rows: [], now: NOW, sources: [ok("cis"), ok("booking")], nextJob: next }));
