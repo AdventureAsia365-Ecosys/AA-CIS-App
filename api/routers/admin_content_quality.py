@@ -51,7 +51,7 @@ from services.acp_content_writing.generate import SentenceRepairError, repair_se
 from services.acp_shared.token_budget import T9_REPAIR_MAX_TOKENS
 from services.acp_content_writing.quality_gates import _length_bounds_for_channel
 from services.acp_content_writing.service import grounding_from_writer_input
-from services.acp_shared import atom_replaced, place_card_list, place_cards, route_guard, seed_audit
+from services.acp_shared import atom_replaced, place_card_list, place_card_sample, place_cards, route_guard, seed_audit
 from services.acp_shared.atom_seed import WRITER_FACT_KINDS
 from services.acp_shared.audit_log import AdminAuditAction, PlatformAuditAction, write_audit_log
 from services.acp_shared.brand_pack import fetch_brand_pack_conn
@@ -1808,25 +1808,29 @@ async def list_place_cards(
     status: Optional[str] = None, q: Optional[str] = None, x_admin_secret: str = Header(None),
 ):
     verify_admin_secret(x_admin_secret)
-    w, params = place_card_list.list_filter(status, q)   # AA-1156: the My work tile counts with the same filter
-    pool = request.app.state.pool
-    async with pool.acquire() as conn:
-        total = await conn.fetchval(f"SELECT count(*) FROM acp_shared.place_card pc WHERE {w}", *params)
-        rows = await conn.fetch(
-            f"""
-            SELECT pc.card_id, pc.display_name, pc.locality, pc.region, pc.country, pc.naming_note, pc.facts,
-                   pc.status, pc.cost_usd, pc.verified_by, pc.verified_at, pc.created_at,
-                   (SELECT count(*) FROM acp_shared.atom_place_card a WHERE a.card_id = pc.card_id) AS atoms
-            FROM acp_shared.place_card pc
-            WHERE {w}
-            ORDER BY pc.created_at DESC, pc.card_id
-            LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}
-            """, *params, limit, offset)
+    async with request.app.state.pool.acquire() as conn:   # AA-1156: the My work tile counts with the same filter
+        total, rows = await place_card_list.page(conn, status, q, limit, offset)
     return {"data": [_row(r) for r in rows], "total": total, "limit": limit, "offset": offset}
 
 
 class PlaceCardVerdict(BaseModel):
     status: str  # verified | rejected | auto_checked
+    sample_id: Optional[str] = None    # AA-1402: a card of the weekly sample (its job id; the stratum is read there)
+    error_kind: Optional[str] = None   # AA-1402: identity | fact, only on a reject of a sampled card
+
+
+@router.get("/place-cards/sample")   # AA-1402: the weekly sample to check (newest or by id); its sample_id goes on
+async def get_place_card_sample(request: Request, sample_id: str = Query("latest", max_length=64),   # each verdict
+                                x_admin_secret: str = Header(None)):
+    verify_admin_secret(x_admin_secret)
+    async with request.app.state.pool.acquire() as conn:
+        try:
+            out = await place_card_sample.read_sample(conn, sample_id)
+        except place_card_sample.VerdictError as e:
+            raise HTTPException(status_code=422, detail=str(e))
+    if out is None:
+        raise HTTPException(status_code=404, detail="No weekly place card sample yet")
+    return out
 
 
 @router.get("/place-cards/duplicates")
@@ -1835,17 +1839,8 @@ async def list_place_card_duplicates(request: Request, x_admin_secret: str = Hea
     containment, or an alias), for the admin to merge by hand. Never merged automatically:
     'Punakha' and 'Punakha Dzong' are two places."""
     verify_admin_secret(x_admin_secret)
-    pool = request.app.state.pool
-    async with pool.acquire() as conn:
-        cards = await conn.fetch(
-            """
-            SELECT pc.card_id, pc.display_name, pc.locality, pc.region, pc.country, pc.status, pc.facts,
-                   pc.cost_usd, pc.created_at,
-                   (SELECT count(*) FROM acp_shared.atom_place_card a WHERE a.card_id = pc.card_id) AS atoms
-            FROM acp_shared.place_card pc
-            ORDER BY pc.country, pc.display_name, pc.created_at
-            """)
-        aliases = await conn.fetch("SELECT alias_norm, country_norm, card_id FROM acp_shared.place_card_alias")
+    async with request.app.state.pool.acquire() as conn:
+        cards, aliases = await place_card_list.duplicate_inputs(conn)
     rows = [_row(c) for c in cards]
     for r in rows:
         r["facts"] = len(r.get("facts") or [])
@@ -1858,11 +1853,13 @@ async def set_place_card_status(card_id: str, body: PlaceCardVerdict, request: R
                                 x_admin_secret: str = Header(None),
                                 x_admin_user_id: Optional[str] = Header(None)):
     verify_admin_secret(x_admin_secret)
-    if body.status not in ("verified", "rejected", "auto_checked"):
-        raise HTTPException(status_code=422, detail="status must be verified, rejected or auto_checked")
     pool = request.app.state.pool
     actor = x_admin_user_id or "admin"
     async with pool.acquire() as conn, conn.transaction():
+        try:   # AA-1402: the status, and for a sampled card its sample fields ({} for an ordinary verdict)
+            extra = await place_card_sample.verdict_details(conn, card_id, body.status, body.sample_id, body.error_kind)
+        except place_card_sample.VerdictError as e:
+            raise HTTPException(status_code=422, detail=str(e))
         row = await conn.fetchrow(
             """
             UPDATE acp_shared.place_card
@@ -1875,26 +1872,22 @@ async def set_place_card_status(card_id: str, body: PlaceCardVerdict, request: R
             await write_audit_log(
                 conn, tenant_id=None, actor=f"admin:{actor}", action=PlatformAuditAction.PLACE_CARD_STATUS,
                 resource_type="place_card", resource_id=card_id,
-                details={"status": body.status, "display_name": row["display_name"], "country": row["country"]})
+                details={"status": body.status, "display_name": row["display_name"], "country": row["country"],
+                         **extra})
     if row is None:
         raise HTTPException(status_code=404, detail="Place card not found")
     await _source_fanout_card(pool, card_id, "place_card_status_changed", dict(row).get("changed_at"))   # AA-1052 W6
+    if extra:
+        await place_card_sample.evaluate_safe(pool)   # AA-1402: an identity error is reported on its first occurrence
     out = _row(row)
     out.pop("changed_at", None)
     return out
 
 
 async def _source_fanout_card(pool, card_id: str, reason: str, changed_at) -> None:
-    """AA-1052 W6: a place card change re-checks the T9 pieces citing an atom linked to the card (job source_fanout,
-    $0; marks only). Best-effort after the commit: never fails the edit."""
-    from datetime import datetime as _dt, timezone as _tz
-
+    """AA-1052 W6: a place card change re-checks the T9 pieces citing the card (source_fanout.enqueue_place_card)."""
     from services.quality import source_fanout
-    if not isinstance(changed_at, _dt):
-        changed_at = _dt.now(_tz.utc)
-    await source_fanout.enqueue_safe(pool, source_fanout.Change(
-        source_kind=source_fanout.PLACE_CARD, reason=reason, changed_at=changed_at, source_ref=str(card_id)),
-        created_by="admin:place_card")
+    await source_fanout.enqueue_place_card(pool, card_id, reason, changed_at)
 
 
 class PlaceCardMerge(BaseModel):

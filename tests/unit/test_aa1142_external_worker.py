@@ -285,7 +285,9 @@ def test_the_ops_metrics_sampler_queues_the_worker_checks():
 
     src = inspect.getsource(ops_metrics_sampler.sample_once)
     assert "ops_external_check_job as _x" in src
-    assert '_x.tick_part(pool, kinds, ts, out), out, "ops_external_check_error"' in src
+    # AA-1402 (S318): the worker-check tick parts run in one loop, each under its own guard and error field.
+    assert '(_x, "ops_external_check")' in src
+    assert 'mod.tick_part(pool, kinds, ts, out), out, f"{field_}_error"' in src
 
 
 def test_every_external_and_burn_item_has_a_message_the_page_can_word():

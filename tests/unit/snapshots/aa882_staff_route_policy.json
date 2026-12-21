@@ -315,6 +315,10 @@
     "capability": "tenant_content.read|places.read",
     "module": "api.routers.admin_content_quality"
   },
+  "GET /admin/content-quality/place-cards/sample": {
+    "capability": "quality.write|place_cards.review",
+    "module": "api.routers.admin_content_quality"
+  },
   "GET /admin/content-quality/place-cards/{card_id}": {
     "capability": "tenant_content.read|places.read",
     "module": "api.routers.admin_content_quality"

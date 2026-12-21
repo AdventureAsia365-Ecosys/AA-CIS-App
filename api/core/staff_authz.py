@@ -188,8 +188,7 @@ ROLE_PERMS: dict[str, frozenset[str]] = {
 }
 ROLE_PERMS = {role: perms | {DOCS_READ} for role, perms in ROLE_PERMS.items()}   # AA-1133 B7: the docs, every role
 
-# AA-1035: the capability an unlisted GET needs (deny by default for a role without it).
-OPEN_READ = CONTENT_READ
+OPEN_READ = CONTENT_READ   # AA-1035: the capability an unlisted GET needs (deny by default for a role without it)
 
 # AA-878 — roles that may never write: denial_reason refuses them on every method but GET/HEAD/OPTIONS, even on
 # a write whose capability they hold (the notification bell's PUTs need content.read) and on a write with no
@@ -533,6 +532,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/content-quality/pieces/{piece_id}/label"): TENANT_CONTENT_READ,
     **{("GET", "/admin/content-quality/place-cards" + p): any_of(TENANT_CONTENT_READ, PLACES_READ)   # AA-1393
        for p in ("", "/duplicates", "/{card_id}")},
+    ("GET", "/admin/content-quality/place-cards/sample"): any_of(QUALITY_WRITE, PLACE_CARDS_REVIEW),   # AA-1402
     ("GET", "/admin/content-quality/stats"): _TENANT_QA_READ,
     ("GET", "/admin/content-quality/tour-versions"): _TENANT_QA_READ,
     ("GET", "/admin/content-quality/tour-versions/{version_id}"): _TENANT_QA_READ,

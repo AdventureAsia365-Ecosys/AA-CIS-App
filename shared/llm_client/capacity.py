@@ -125,6 +125,7 @@ KIND_LINES: dict[str, Optional[str]] = {
     "staff_security_notice_email": None,   # AA-1373: the sign-in reset notice (SES only, no LLM call)
     "tenant_account_tick": None, "tenant_billing_tick": None, "tenant_provision": None,
     "tenant_backup": None,       # per-tenant CIS backup and restore drill (database + S3 only, no LLM call)
+    "place_card_sample": None,   # weekly stratified place card sample (AA-1402; database only, no LLM call)
     "tenant_erasure_saga": None,  # the offboarding erasure saga (database reads / writes, queues CIS jobs; no LLM)
     "tour_retirement_fanout": None, "retired_page_draft": None,
     "tour_notice_email": None,

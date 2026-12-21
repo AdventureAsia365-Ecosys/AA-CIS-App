@@ -131,7 +131,9 @@ def test_background_kind_never_claimed_with_two_or_fewer_free_slots(free):
                           # AA-1368: the daily Review Queue auto-assign and reviewer reminders ($0: DB reads, bells)
                           "review_assignment_tick",
                           # AA-1428: the tour sync check ($0: read-only statements, nightly and after a change)
-                          "tour_sync_check"}
+                          "tour_sync_check",
+                          # AA-1402: the weekly place card sample ($0: database reads, admin bells)
+                          "place_card_sample"}
     # AA-1178: the monitoring kinds (background too) have their own slots, so only the long ones depend on `free`
     long_background = background - worker.monitor_kinds()
     assert bool(long_background & set(w.claim_caps(free))) == (free > worker.BACKGROUND_RESERVE)
