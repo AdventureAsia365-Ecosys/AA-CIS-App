@@ -71,7 +71,7 @@ function limitsText(c: Connection, t: T): string {
   return parts.length ? parts.join(" · ") : t("noLimits");
 }
 
-const BUDGET_KEY = { ok: "budgetOk", alert: "budgetAlert", stopped: "budgetStopped" } as const;
+const BUDGET_KEY = { ok: "budgetOk", alert: "budgetAlert", stopped: "budgetStopped", off: "budgetOff" } as const;
 const STATUS_KEY = {
   ok: "stOk", mismatch: "stMismatch", not_configured: "stNotConfigured", unsupported: "stUnsupported",
   no_data: "stNoData", error: "stError",

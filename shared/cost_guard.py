@@ -343,8 +343,7 @@ async def load_run_budget(pool, provider: str, job_kind: str, *, day_scope: str 
         per_run_usd=_min_cap(per_run),
         per_day_usd=_min_cap(job.get("per_day_usd"), glob.get("per_day_usd")),
         hard_stop=hard_stop, hard_stop_day=hard_stop_day,
-        alert_pct=int(job.get("alert_pct") or glob.get("alert_pct") or 80),
-        day_spent_at_start=spent,
+        alert_pct=int(job.get("alert_pct") or glob.get("alert_pct") or 80), day_spent_at_start=spent,
         **global_axis,
     )
 
@@ -371,8 +370,7 @@ async def maybe_alert(pool, budget: RunBudget, reason: Optional[str] = None) -> 
         return False
 
 
-async def _queue_alert_email(conn, budget: RunBudget, message: str, pct: Optional[float], *,
-                             stopped: bool) -> None:
+async def _queue_alert_email(conn, budget: RunBudget, message: str, pct: Optional[float], *, stopped: bool) -> None:
     """AA-828: queue the operator e-mail for the bell row just written (job ops_alert_email, sent by
     the worker; never SES from here). Best-effort: a failure only logs, the bell row stays."""
     try:
@@ -436,6 +434,7 @@ class ConnectionBudget:
     alert_pct: int = DEFAULT_CONNECTION_ALERT_PCT
     hard_stop: bool = True
     month_calls: int = 0
+    enabled: bool = True   # AA-1464: the registry switch; off = never alerting, state "off" (stops is kept)
 
     @property
     def used_pct(self) -> Optional[float]:
@@ -456,13 +455,13 @@ class ConnectionBudget:
     @property
     def alerting(self) -> bool:
         pct = self.used_pct
-        return self.reached or (pct is not None and pct >= self.alert_pct)
+        return self.enabled and (self.reached or (pct is not None and pct >= self.alert_pct))
 
     @property
     def state(self) -> str:
-        """ok | alert (at or above alert_pct, or reached without a hard stop) | stopped (left out of routes)."""
-        if self.stops:
-            return "stopped"
+        """ok | alert (at or above alert_pct, or reached without a hard stop) | stopped (left out of routes) | off."""
+        if not self.enabled or self.stops:
+            return "stopped" if self.enabled else "off"
         return "alert" if self.alerting else "ok"
 
     def summary(self) -> dict:
@@ -507,9 +506,10 @@ async def connection_month_spend(conn, connection_keys: list[str]) -> dict[str, 
 
 
 async def connection_budgets(conn, budgets_usd: dict[str, Optional[float]], policies: Optional[dict] = None, *,
-                             spent: Optional[dict] = None) -> dict[str, ConnectionBudget]:
+                             spent: dict | None = None, enabled: dict | None = None) -> dict[str, ConnectionBudget]:
     """The budget state of each connection of ``budgets_usd`` ({key: budget USD}) with a budget (None: left out). One
-    query for the spend (none with ``spent``, the caller's connection_month_spend: AA-1141), one for the policies."""
+    query for the spend (none with ``spent``, the caller's connection_month_spend: AA-1141), one for the policies.
+    ``enabled``: {key: the registry switch}, a key left out is on (AA-1464)."""
     capped = {k: float(v) for k, v in budgets_usd.items() if v is not None}
     if not capped:
         return {}
@@ -521,7 +521,8 @@ async def connection_budgets(conn, budgets_usd: dict[str, Optional[float]], poli
         p = policy_of(policies, key)
         usd, calls = spent.get(key, (0.0, 0))
         out[key] = ConnectionBudget(connection_key=key, monthly_budget_usd=cap, month_spent_usd=usd,
-                                    alert_pct=p.alert_pct, hard_stop=p.hard_stop, month_calls=calls)
+                                    alert_pct=p.alert_pct, hard_stop=p.hard_stop, month_calls=calls,
+                                    enabled=bool((enabled or {}).get(key, True)))
     return out
 
 
@@ -553,8 +554,7 @@ async def maybe_alert_connection(conn, budget: ConnectionBudget) -> bool:
             from shared import ops_alerts  # lazy: keeps this module import-light for the LLM client
 
             await ops_alerts.enqueue_spend_budget_email(conn, summary=budget.summary(), alert_pct=budget.alert_pct,
-                                                        stopped=budget.stops, message=message,
-                                                        used_pct=budget.used_pct)
+                                                        stopped=budget.stops, message=message, used_pct=budget.used_pct)
         except Exception as exc:  # noqa: BLE001 — the bell row stays
             logger.warning("llm_connection_budget_email_enqueue_failed", connection=budget.connection_key,
                            error=str(exc)[:300])

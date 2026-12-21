@@ -122,6 +122,7 @@ test("S10: tones and money text", () => {
   assert.equal(budgetTone("stopped"), "danger");
   assert.equal(budgetTone("alert"), "warning");
   assert.equal(budgetTone(undefined), "neutral");
+  assert.equal(budgetTone("off"), "neutral");   // AA-1464: a switched-off connection
   assert.equal(reconcileTone("mismatch"), "warning");
   assert.equal(reconcileTone("not_configured"), "neutral");
   // Money text is the kit money rule (AA-1248): cents, "<0.01 USD" below a cent, the sign first.

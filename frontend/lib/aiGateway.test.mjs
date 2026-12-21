@@ -148,6 +148,7 @@ test("budget scopes, labels, tones and the PUT path", () => {
   assert.equal(budgetTone("alert"), "warning");
   assert.equal(budgetTone("no_budget"), "neutral");
   assert.equal(budgetTone(undefined), "neutral");
+  assert.equal(budgetTone("off"), "neutral");   // AA-1464: a switched-off connection
   assert.equal(budgetPutPath("dfs", "job:segment_research"), "/api/admin/budgets/dfs/job%3Asegment_research");
 });
 

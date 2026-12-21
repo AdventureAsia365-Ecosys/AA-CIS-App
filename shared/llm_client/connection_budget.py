@@ -14,6 +14,10 @@ module only caches them for the sync gateway:
   kept ``CACHE_TTL_SECONDS``; a spend that crosses the cap is seen within that window (calls already running finish).
 - Loading also raises the soft warning: ``cost_guard.maybe_alert_connection`` (one admin bell + ops e-mail per
   connection per 24 h) for each connection at or above its ``alert_pct``.
+- AA-1464 (S318): a connection switched off in the registry (``enabled = false``) never alerts and its state reads
+  ``off``, not ``stopped`` (a 0 USD remainder, say after another app took the whole total, counts as reached at once
+  and rang every day). Its stop on the direct paths is kept: an off connection must not spend either. Once it is
+  switched on again the normal rule applies, "0 USD = no spend allowed" included.
 - Never raises. When the state cannot be read (DB down, migration 317 not applied and the spend query failing too) the
   budget is NOT enforced (logged once per failure window): the same DB outage also stops the cost log, and failing
   closed would take every budgeted connection out of service on a database blip. A missing 317 table alone is not a
@@ -61,17 +65,19 @@ def enabled() -> bool:
 
 
 def _capped(rows: dict) -> tuple:
-    """((connection_key, monthly_budget_usd), ...) of the registry rows that have a budget, sorted."""
-    return tuple(sorted((k, float(c.monthly_budget_usd)) for k, c in rows.items()
+    """((connection_key, monthly_budget_usd, enabled), ...) of the registry rows that have a budget, sorted. The switch
+    is part of the cache key, so switching a connection on or off is seen at the next registry refresh (AA-1464)."""
+    return tuple(sorted((k, float(c.monthly_budget_usd), bool(c.enabled)) for k, c in rows.items()
                         if c.monthly_budget_usd is not None))
 
 
 async def _load(capped: tuple) -> dict:
     conn = await connections._connect()
     try:
-        budgets = await cost_guard.connection_budgets(conn, dict(capped))
+        budgets = await cost_guard.connection_budgets(conn, {k: usd for k, usd, _ in capped},
+                                                      enabled={k: on for k, _, on in capped})
         for b in budgets.values():
-            if b.alerting:
+            if b.enabled and b.alerting:       # AA-1464: never a bell or an ops e-mail for a switched-off connection
                 await cost_guard.maybe_alert_connection(conn, b)
         return budgets
     finally:
@@ -95,7 +101,7 @@ def budget_of(connection_key: str) -> Optional[cost_guard.ConnectionBudget]:
     except Exception as e:  # noqa: BLE001 — registry_rows_sync never raises; belt and braces on the call path
         logger.warning("llm_connection_budget_registry_failed", error=str(e)[:200])
         return None
-    if not capped or connection_key not in dict(capped):
+    if not capped or connection_key not in {c[0] for c in capped}:
         return None
     now = time.monotonic()
     if not _fresh(capped, now):
