@@ -70,7 +70,7 @@ export interface ConnectionsResp {
 
 // ── gateway slice S10: GET /api/admin/llm-connections/costs ──────────────────────────────────────────────────────
 
-export type BudgetState = "ok" | "alert" | "stopped";
+export type BudgetState = "ok" | "alert" | "stopped" | "off";   // AA-1464: off = the connection is switched off
 export type ReconcileStatus = "ok" | "mismatch" | "not_configured" | "unsupported" | "no_data" | "error";
 
 export interface BudgetSummary {
@@ -114,8 +114,8 @@ export interface CostsResp {
   window_days?: number;
 }
 
-export const BUDGET_TONE: Record<BudgetState, "success" | "warning" | "danger"> = {
-  ok: "success", alert: "warning", stopped: "danger",
+export const BUDGET_TONE: Record<BudgetState, "success" | "warning" | "danger" | "neutral"> = {
+  ok: "success", alert: "warning", stopped: "danger", off: "neutral",
 };
 
 export const RECONCILE_TONE: Record<ReconcileStatus, "success" | "warning" | "danger" | "neutral"> = {

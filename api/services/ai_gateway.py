@@ -689,7 +689,8 @@ async def _read_connections(pool, now: datetime) -> dict:
         registry = {k: c for k, c in everything.items() if c.is_llm}
         _, health = await llm_availability.read_connections(conn, now=now)
         monthly = await cost_guard.connection_budgets(
-            conn, {k: c.monthly_budget_usd for k, c in registry.items()})
+            conn, {k: c.monthly_budget_usd for k, c in registry.items()},
+            enabled={k: c.enabled for k, c in registry.items()})          # AA-1464: an off connection reads "off"
     rows = [{"connection_key": c.connection_key, "kind": c.kind, "label": c.label, "enabled": c.enabled,
              "data_scope": c.data_scope,
              "account_id": c.resolved_account_id() if c.kind == "bedrock" else None}
@@ -1433,7 +1434,8 @@ async def read_connection_budgets(pool) -> list[dict]:   # also the Ecosystem st
         policies = await cost_guard.read_cost_policies(conn)
         spend = await cost_guard.connection_month_spend(conn, sorted(registry))   # one ledger scan (AA-1141)
         monthly = await cost_guard.connection_budgets(
-            conn, {k: c.monthly_budget_usd for k, c in registry.items()}, policies, spent=spend)
+            conn, {k: c.monthly_budget_usd for k, c in registry.items()}, policies, spent=spend,
+            enabled={k: c.enabled for k, c in registry.items()})          # AA-1464: an off connection reads "off"
     connections = [{"connection_key": c.connection_key, "kind": c.kind, "label": c.label, "enabled": c.enabled,
                     "account_id": c.resolved_account_id() if c.kind == "bedrock" else None}
                    for c in registry.values()]

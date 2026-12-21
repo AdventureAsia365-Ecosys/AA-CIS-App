@@ -436,6 +436,7 @@ class ConnectionBudget:
     alert_pct: int = DEFAULT_CONNECTION_ALERT_PCT
     hard_stop: bool = True
     month_calls: int = 0
+    enabled: bool = True   # AA-1464: the registry row's switch; an off connection never alerts and shows "off"
 
     @property
     def used_pct(self) -> Optional[float]:
@@ -455,12 +456,19 @@ class ConnectionBudget:
 
     @property
     def alerting(self) -> bool:
+        """At or above alert_pct (or reached) on a connection that is switched on. AA-1464: a switched-off connection
+        never alerts (no bell, no ops e-mail): nothing is routed to it, and a 0 USD remainder would ring every day."""
+        if not self.enabled:
+            return False
         pct = self.used_pct
         return self.reached or (pct is not None and pct >= self.alert_pct)
 
     @property
     def state(self) -> str:
-        """ok | alert (at or above alert_pct, or reached without a hard stop) | stopped (left out of routes)."""
+        """ok | alert (at or above alert_pct, or reached without a hard stop) | stopped (left out of routes) | off (the
+        connection is switched off: AA-1464, not counted as near, at or stopped by its budget)."""
+        if not self.enabled:
+            return "off"
         if self.stops:
             return "stopped"
         return "alert" if self.alerting else "ok"
@@ -507,9 +515,12 @@ async def connection_month_spend(conn, connection_keys: list[str]) -> dict[str, 
 
 
 async def connection_budgets(conn, budgets_usd: dict[str, Optional[float]], policies: Optional[dict] = None, *,
-                             spent: Optional[dict] = None) -> dict[str, ConnectionBudget]:
+                             spent: Optional[dict] = None,
+                             enabled: Optional[dict[str, bool]] = None) -> dict[str, ConnectionBudget]:
     """The budget state of each connection of ``budgets_usd`` ({key: budget USD}) with a budget (None: left out). One
-    query for the spend (none with ``spent``, the caller's connection_month_spend: AA-1141), one for the policies."""
+    query for the spend (none with ``spent``, the caller's connection_month_spend: AA-1141), one for the policies.
+    ``enabled`` ({key: the registry row's switch}; a key left out counts as on) marks the switched-off connections
+    (AA-1464: state "off", never alerting)."""
     capped = {k: float(v) for k, v in budgets_usd.items() if v is not None}
     if not capped:
         return {}
@@ -521,7 +532,8 @@ async def connection_budgets(conn, budgets_usd: dict[str, Optional[float]], poli
         p = policy_of(policies, key)
         usd, calls = spent.get(key, (0.0, 0))
         out[key] = ConnectionBudget(connection_key=key, monthly_budget_usd=cap, month_spent_usd=usd,
-                                    alert_pct=p.alert_pct, hard_stop=p.hard_stop, month_calls=calls)
+                                    alert_pct=p.alert_pct, hard_stop=p.hard_stop, month_calls=calls,
+                                    enabled=bool((enabled or {}).get(key, True)))
     return out
 
 

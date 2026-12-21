@@ -582,7 +582,8 @@ async def costs(conn, *, days: int = 14) -> dict:
         return {"schema_ready": False, "connections": [], "tolerance": None}
     policies = await _policies_or_none(conn)
     budgets = await cost_guard.connection_budgets(conn, {k: c.monthly_budget_usd for k, c in connections.items()},
-                                                  policies or {})
+                                                  policies or {},
+                                                  enabled={k: c.enabled for k, c in connections.items()})  # AA-1464
     recent = await cost_reconcile.read_recent(conn, days=days)
     rows = []
     for key in sorted(connections):

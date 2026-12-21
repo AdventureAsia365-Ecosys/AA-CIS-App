@@ -429,7 +429,8 @@ export function accountRouteMatters(rows: readonly { account_route: string | nul
 // ── budgets (GET /api/admin/ai-gateway/budgets; edits through PUT /api/admin/budgets/{provider}/{scope}) ───────────
 
 export type BudgetState = "ok" | "alert" | "cap_reached" | "no_daily_cap";
-export type ConnectionBudgetState = "ok" | "alert" | "stopped" | "no_budget";
+// AA-1464: "off" = the connection is switched off (never alerts, not counted as near or at a cap).
+export type ConnectionBudgetState = "ok" | "alert" | "stopped" | "no_budget" | "off";
 
 /** Who last changed a cap (backend ai_gateway.actor_view): a staff member by name, a migration, an older
  *  "<username>:<reference>" login value (C4 polish N4), other text. */
@@ -561,7 +562,7 @@ export function budgetProviderLabel(provider: string): string {
 
 const BUDGET_TONE: Record<BudgetState | ConnectionBudgetState, Tone> = {
   ok: "success", alert: "warning", cap_reached: "danger", stopped: "danger", no_daily_cap: "neutral",
-  no_budget: "neutral",
+  no_budget: "neutral", off: "neutral",
 };
 
 export function budgetTone(state: string | null | undefined): Tone {
