@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql, 553_aa1428_tour_sync_settings.sql, 556_aa1431_role_tabs_setting.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql, 553_aa1428_tour_sync_settings.sql, 556_aa1431_role_tabs_setting.sql, 559_aa1402_place_card_sample_settings.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -2367,6 +2367,258 @@
      "lower": "Tắt: chỉ thư mục đặt tên theo SKU mới khớp; mọi thư mục chưa đổi tên sẽ mất tour tự động ở lần đồng bộ sau và hiện trong mục 'Khớp theo tên hoặc chưa khớp' cho tới khi được đổi tên hoặc gán tay.",
      "when": "Giữ bật trong lúc nhân viên nội dung đổi tên các thư mục cũ; tắt khi báo cáo đổi tên ở Content > Photos > Import sheet không còn thư mục nào khớp theo tên.",
      "example": "Với mặc định (bật): thư mục 'Best of Bhutan - 9 days' vẫn khớp với tour cùng tên, và báo cáo ghi là khớp theo tên để nhân viên biết cần đổi tên."
+    }
+   }
+  },
+  {
+   "key": "cis.content.place_card_sample.enabled",
+   "app": "cis",
+   "area": "content",
+   "label": "Place card weekly sample: run every week",
+   "description": "Whether the api's ops metrics sampler queues the weekly stratified sample of place cards once per ISO week, from Monday 03:00 UTC, and whether a queued sample job draws at all (off: the job ends as skipped, nothing is drawn, no exception is raised). The sample costs nothing (database reads only); the people who label it are the cost. Read by services/acp_shared/place_card_sample.py (job kind place_card_sample).",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": true,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Switches the weekly place card sample on or off. Once a week the system picks a few place cards, more often the ones many live tours use, for a person to check the place and each fact.",
+     "raise": "On: a new sample appears every Monday, and a group of cards with too many errors is reported to the tech lead.",
+     "lower": "Off: no sample is drawn and nothing is reported; wrong place cards are only found by chance.",
+     "when": "Keep it on; switch it off only for a pause, for example while every place card is being rebuilt.",
+     "example": "With the default (on), a sample is drawn every Monday morning and listed in the job's result."
+    },
+    "vi": {
+     "what": "Bật hoặc tắt mẫu kiểm thẻ địa điểm hằng tuần. Mỗi tuần hệ thống chọn vài thẻ địa điểm, ưu tiên thẻ được nhiều tour đang bán dùng, để một người kiểm địa điểm và từng thông tin.",
+     "raise": "Bật: mỗi thứ Hai có một mẫu mới, và nhóm thẻ có quá nhiều lỗi được báo cho tech lead.",
+     "lower": "Tắt: không chọn mẫu và không báo gì; thẻ sai chỉ được phát hiện tình cờ.",
+     "when": "Giữ bật; chỉ tắt khi cần tạm dừng, ví dụ trong lúc dựng lại toàn bộ thẻ địa điểm.",
+     "example": "Với mặc định (bật), mỗi sáng thứ Hai một mẫu được chọn và liệt kê trong kết quả của job."
+    }
+   }
+  },
+  {
+   "key": "cis.content.place_card_sample.min_n",
+   "app": "cis",
+   "area": "content",
+   "label": "Place card weekly sample: checked cards a group needs before its error share counts",
+   "description": "How many checked sample cards (verified or rejected) one stratum needs within the look-back window before rebuild_error_pct applies to it. A wrong identity (the card names the wrong place) is reported on its first occurrence whatever the count. Also the cards per stratum of a baseline run (python -m services.acp_shared.place_card_sample enqueue --baseline). Read by services/acp_shared/place_card_sample.py (job kind place_card_sample).",
+   "value_type": "int",
+   "unit": "cards",
+   "min_value": 5,
+   "max_value": 200,
+   "allowed_values": null,
+   "default_value": 30,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many cards of one group must have been checked before the group's error share is judged, and how many cards per group a baseline sample takes.",
+     "raise": "Higher: a judgement rests on more cards and is steadier, but a bad group is reported later.",
+     "lower": "Lower: a group is judged after fewer checks, so one unlucky card can raise a report.",
+     "when": "Keep the default while the sample is new; lower it only if a group gets too few cards to ever be judged.",
+     "example": "With the default of 30, a group is judged once 30 of its sampled cards have been checked; a wrong place is reported at once."
+    },
+    "vi": {
+     "what": "Một nhóm cần bao nhiêu thẻ đã kiểm thì mới xét tỷ lệ lỗi, và mẫu nền (baseline) lấy bao nhiêu thẻ mỗi nhóm.",
+     "raise": "Cao hơn: kết luận dựa trên nhiều thẻ hơn nên ổn định hơn, nhưng nhóm xấu bị báo muộn hơn.",
+     "lower": "Thấp hơn: nhóm được xét sau ít lần kiểm hơn, một thẻ xui có thể gây báo.",
+     "when": "Giữ mặc định khi mẫu còn mới; chỉ giảm nếu có nhóm nhận quá ít thẻ để bao giờ được xét.",
+     "example": "Với mặc định 30, một nhóm được xét khi đã kiểm 30 thẻ mẫu của nó; địa điểm sai được báo ngay."
+    }
+   }
+  },
+  {
+   "key": "cis.content.place_card_sample.new_card_days",
+   "app": "cis",
+   "area": "content",
+   "label": "Place card weekly sample: a card counts as new for (days)",
+   "description": "A place card created within this many days before the draw belongs to the stratum new_card, so the newest drafts are always checked. Read by services/acp_shared/place_card_sample.py (job kind place_card_sample).",
+   "value_type": "int",
+   "unit": "days",
+   "min_value": 1,
+   "max_value": 60,
+   "allowed_values": null,
+   "default_value": 7,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many days after it is made a place card counts as new, so the weekly sample keeps an eye on fresh cards.",
+     "raise": "Longer: more cards count as new and the new group is bigger, so its share of the sample is spread thinner.",
+     "lower": "Shorter: only the freshest cards count as new.",
+     "when": "Keep it equal to the sample's rhythm of one week; raise it if few cards are made each week.",
+     "example": "With the default of 7, the cards made in the last week form the new group."
+    },
+    "vi": {
+     "what": "Thẻ địa điểm được coi là mới trong bao nhiêu ngày sau khi tạo, để mẫu hằng tuần luôn để mắt tới thẻ mới.",
+     "raise": "Dài hơn: nhiều thẻ được coi là mới hơn, nhóm mới lớn hơn nên phần mẫu của nó bị chia mỏng hơn.",
+     "lower": "Ngắn hơn: chỉ thẻ mới nhất được coi là mới.",
+     "when": "Giữ bằng nhịp một tuần của mẫu; tăng nếu mỗi tuần tạo ít thẻ.",
+     "example": "Với mặc định 7, các thẻ tạo trong tuần vừa qua là nhóm mới."
+    }
+   }
+  },
+  {
+   "key": "cis.content.place_card_sample.rebuild_error_pct",
+   "app": "cis",
+   "area": "content",
+   "label": "Place card weekly sample: error share that raises an exception (%)",
+   "description": "The per-stratum exception threshold: when the rejected share of the checked sample cards of one stratum (latest verdict per card within the look-back window) is above this percent and the stratum has at least min_n checked cards, the tech lead gets one exception on the admin bell for that stratum and ISO week. It never starts a rebuild: rebuilding stays a click of the tech lead. Read by services/acp_shared/place_card_sample.py (job kind place_card_sample).",
+   "value_type": "numeric",
+   "unit": "%",
+   "min_value": 0.5,
+   "max_value": 50,
+   "allowed_values": null,
+   "default_value": 3,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Which share of wrong cards in one group of checked cards makes the system tell the tech lead that the group may need a rebuild.",
+     "raise": "Higher: fewer reports, but a group with many wrong cards keeps feeding wrong facts to the writers longer.",
+     "lower": "Lower: reports come at smaller error shares, with more reports that turn out to be noise.",
+     "when": "Lower it if readers find wrong places that the sample did not report; raise it if reports keep coming for groups that are fine.",
+     "example": "With the default of 3, a group with 30 checked cards is reported once more than 3 % of them (so 1 card) are wrong."
+    },
+    "vi": {
+     "what": "Tỷ lệ thẻ sai trong một nhóm thẻ đã kiểm bao nhiêu thì hệ thống báo tech lead rằng nhóm đó có thể cần dựng lại.",
+     "raise": "Cao hơn: ít báo hơn, nhưng nhóm có nhiều thẻ sai tiếp tục đưa thông tin sai cho writer lâu hơn.",
+     "lower": "Thấp hơn: báo khi tỷ lệ lỗi nhỏ hơn, có thêm những lần báo hoá ra là nhiễu.",
+     "when": "Giảm nếu người đọc thấy địa điểm sai mà mẫu không báo; tăng nếu cứ có báo cho các nhóm vẫn ổn.",
+     "example": "Với mặc định 3, một nhóm có 30 thẻ đã kiểm được báo khi hơn 3 % (tức 1 thẻ) bị sai."
+    }
+   }
+  },
+  {
+   "key": "cis.content.place_card_sample.size_per_week",
+   "app": "cis",
+   "area": "content",
+   "label": "Place card weekly sample: cards per week",
+   "description": "How many place cards the weekly sample draws (status auto_checked, weighted by the number of live tours using the card), shared between the strata (era of creation, card country other than the tour country, generic name, empty locality or region, few facts, new card). Read by services/acp_shared/place_card_sample.py (job kind place_card_sample).",
+   "value_type": "int",
+   "unit": "cards",
+   "min_value": 1,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 10,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many place cards are picked for checking each week.",
+     "raise": "Higher: errors are found sooner and each group reaches enough checked cards faster, but someone spends more time checking.",
+     "lower": "Lower: less checking time each week, but an error pattern takes longer to show.",
+     "when": "Raise it after a change of the AI that drafts the cards; lower it when every group has been clean for months.",
+     "example": "With the default of 10, about ten cards are listed every Monday."
+    },
+    "vi": {
+     "what": "Mỗi tuần chọn bao nhiêu thẻ địa điểm để kiểm.",
+     "raise": "Cao hơn: lỗi lộ ra sớm hơn và mỗi nhóm nhanh đủ số thẻ đã kiểm, nhưng người kiểm tốn thêm thời gian.",
+     "lower": "Thấp hơn: mỗi tuần kiểm ít hơn, nhưng một kiểu lỗi lâu lộ ra hơn.",
+     "when": "Tăng sau khi đổi AI soạn thẻ; giảm khi mọi nhóm đã sạch nhiều tháng.",
+     "example": "Với mặc định 10, mỗi thứ Hai có khoảng mười thẻ được liệt kê."
+    }
+   }
+  },
+  {
+   "key": "cis.content.place_card_sample.thin_max_facts",
+   "app": "cis",
+   "area": "content",
+   "label": "Place card weekly sample: a card with at most this many facts is thin",
+   "description": "A place card with at most this many stored facts belongs to the stratum thin_facts (a thin card gives the writer little to say and is often a wrong or vague place). Read by services/acp_shared/place_card_sample.py (job kind place_card_sample).",
+   "value_type": "int",
+   "unit": "facts",
+   "min_value": 0,
+   "max_value": 10,
+   "allowed_values": null,
+   "default_value": 2,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How few facts make a place card count as thin, a group the weekly sample always looks at.",
+     "raise": "Higher: more cards count as thin and the thin group is checked more broadly.",
+     "lower": "Lower: only the emptiest cards count as thin.",
+     "when": "Keep the default; change it only if the writer's own rule for thin places changes.",
+     "example": "With the default of 2, a card with two facts or fewer is in the thin group."
+    },
+    "vi": {
+     "what": "Thẻ địa điểm có ít thông tin tới mức nào thì coi là mỏng, một nhóm mà mẫu hằng tuần luôn xem.",
+     "raise": "Cao hơn: nhiều thẻ được coi là mỏng hơn và nhóm mỏng được kiểm rộng hơn.",
+     "lower": "Thấp hơn: chỉ thẻ trống nhất được coi là mỏng.",
+     "when": "Giữ mặc định; chỉ đổi khi quy tắc địa điểm mỏng của writer thay đổi.",
+     "example": "Với mặc định 2, thẻ có hai thông tin trở xuống thuộc nhóm mỏng."
+    }
+   }
+  },
+  {
+   "key": "cis.content.place_card_sample.window_days",
+   "app": "cis",
+   "area": "content",
+   "label": "Place card weekly sample: look-back for the error share (days)",
+   "description": "How many days of weekly-sample verdicts (acp_shared.audit_log, action place_card.status, details.source weekly_sample) count toward a stratum's error share; older verdicts are left out, so a stratum fixed by a rebuild is judged on its new cards. Read by services/acp_shared/place_card_sample.py (job kind place_card_sample).",
+   "value_type": "int",
+   "unit": "days",
+   "min_value": 28,
+   "max_value": 730,
+   "allowed_values": null,
+   "default_value": 182,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How far back the checks of sampled cards count when the system works out a group's error share.",
+     "raise": "Longer: more checked cards count, so judgements are steadier, but an old problem already fixed still weighs.",
+     "lower": "Shorter: only recent checks count, so a fix shows quickly, but groups reach enough checked cards more slowly.",
+     "when": "Shorten it after a rebuild of many cards; lengthen it when groups rarely reach enough checked cards.",
+     "example": "With the default of 182, the checks of about the last six months count."
+    },
+    "vi": {
+     "what": "Khi tính tỷ lệ lỗi của một nhóm, các lần kiểm thẻ mẫu tính lùi lại bao xa.",
+     "raise": "Dài hơn: nhiều thẻ đã kiểm được tính nên kết luận ổn định hơn, nhưng lỗi cũ đã sửa vẫn còn ảnh hưởng.",
+     "lower": "Ngắn hơn: chỉ tính các lần kiểm gần đây nên việc sửa lộ ra nhanh, nhưng nhóm lâu đủ số thẻ đã kiểm hơn.",
+     "when": "Rút ngắn sau khi dựng lại nhiều thẻ; kéo dài khi các nhóm hiếm khi đủ số thẻ đã kiểm.",
+     "example": "Với mặc định 182, các lần kiểm trong khoảng sáu tháng gần nhất được tính."
     }
    }
   },
