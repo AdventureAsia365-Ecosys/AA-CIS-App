@@ -106,8 +106,8 @@ SELECT resource_id, stratum, status, error_kind FROM v WHERE status IN ('verifie
 """
 BELL_SQL = """
 INSERT INTO shared.notifications (tenant_id, actor_type, event_type, entity_type, entity_id, payload, target_roles)
-SELECT $1::uuid, 'system', $2, 'place_card_sample', $3, $4::jsonb, $5::text[]
- WHERE NOT EXISTS (SELECT 1 FROM shared.notifications WHERE event_type = $2 AND entity_id = $3)
+SELECT $1::uuid, 'system', $2::varchar, 'place_card_sample', $3::varchar, $4::jsonb, $5::text[]
+ WHERE NOT EXISTS (SELECT 1 FROM shared.notifications WHERE event_type = $2::varchar AND entity_id = $3::varchar)
 RETURNING id
 """
 

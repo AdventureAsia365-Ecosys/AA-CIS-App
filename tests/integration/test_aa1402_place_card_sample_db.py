@@ -74,7 +74,7 @@ async def _tour(conn, country, *, live=True):
     return tour
 
 
-async def _card(conn, name, *, country="Testland", locality="Zorvan", region="Kelda", created=None):
+async def _card(conn, name, *, country="Vietnam", locality="Zorvan", region="Kelda", created=None):
     card = uuid.uuid4()
     created = created or datetime(2026, 11, 20, tzinfo=timezone.utc)
     await conn.execute(
@@ -104,7 +104,7 @@ async def _verdict(conn, card, stratum, status, sample, error_kind=None):
 
 @pytest.mark.asyncio
 async def test_the_frame_counts_live_tours_and_their_countries(conn):
-    t1, t2, t3 = await _tour(conn, "Testland"), await _tour(conn, "Otherland"), await _tour(conn, "Testland",
+    t1, t2, t3 = await _tour(conn, "Vietnam"), await _tour(conn, "Laos"), await _tour(conn, "Vietnam",
                                                                                             live=False)
     a, b, gone = await _card(conn, "Mount Quillon"), await _card(conn, "Lake Imaginaria"), await _card(conn, "Old Fort")
     await _link(conn, a, t1)
@@ -113,13 +113,13 @@ async def test_the_frame_counts_live_tours_and_their_countries(conn):
     await _link(conn, gone, t3)           # only a retired tour uses it: out of the frame
     frame = {r["card_id"]: r for r in await pcs.load_frame(conn)}
     assert set(frame) == {a, b}
-    assert frame[a]["live_tours"] == 2 and sorted(frame[a]["tour_countries"]) == ["Otherland", "Testland"]
+    assert frame[a]["live_tours"] == 2 and sorted(frame[a]["tour_countries"]) == ["Laos", "Vietnam"]
     assert frame[b]["live_tours"] == 1
 
 
 @pytest.mark.asyncio
 async def test_a_run_draws_the_size_setting_and_a_later_run_leaves_those_cards_out(conn):
-    tour = await _tour(conn, "Testland")
+    tour = await _tour(conn, "Vietnam")
     for i in range(12):
         await _link(conn, await _card(conn, f"Mount Quillon {i}"), tour)
     VALUES[ps.SIZE_PER_WEEK] = 4
