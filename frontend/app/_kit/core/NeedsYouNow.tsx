@@ -137,7 +137,10 @@ function sourceText(s: NeedsSource, t: T): string {
   return s.checkedAt ? t("sourceStale", s.label) : t("sourceFailed", s.label);
 }
 
-function SourceChip({ source: s, now }: { source: NeedsSource; now: number }) {
+/** How an app writes a source's checked-at time (ISO in, text out), e.g. in the agency's zone with the zone named. */
+export type NeedsClock = (iso: string, now: number) => string;
+
+function SourceChip({ source: s, now, clock }: { source: NeedsSource; now: number; clock?: NeedsClock }) {
   const t = useT(NEEDS_MESSAGES);
   const lang = useLang();
   const showAt = !!s.checkedAt && s.state !== "loading";
@@ -146,7 +149,7 @@ function SourceChip({ source: s, now }: { source: NeedsSource; now: number }) {
       style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, maxWidth: "100%", minWidth: 0 }}>
       <Chip tone={SOURCE_TONE[s.state] ?? "neutral"} title={sourceText(s, t)} shrink>
         <span>{sourceText(s, t)}</span>
-        {showAt && <> <time dateTime={s.checkedAt!} suppressHydrationWarning>{clockText(s.checkedAt!, now, lang)}</time></>}
+        {showAt && <> <time dateTime={s.checkedAt!} suppressHydrationWarning>{clock ? clock(s.checkedAt!, now) : clockText(s.checkedAt!, now, lang)}</time></>}
       </Chip>
       {s.state === "error" && s.onRetry && (
         <IconButton label={t("retrySource", s.label)} size="sm" variant="plain" round onClick={s.onRetry}
@@ -159,13 +162,13 @@ function SourceChip({ source: s, now }: { source: NeedsSource; now: number }) {
 }
 
 /** One chip per source: "CIS · checked 08:12", "Booking · checking…", "Partner · did not answer [Retry]". */
-export function NeedsYouNowSources({ sources, now }: { sources: readonly NeedsSource[]; now: number }) {
+export function NeedsYouNowSources({ sources, now, clock }: { sources: readonly NeedsSource[]; now: number; clock?: NeedsClock }) {
   const t = useT(NEEDS_MESSAGES);
   if (!sources.length) return null;
   return (
     <ul aria-label={t("sources")} data-testid="kit-needs-sources"
       style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, margin: 0, padding: 0, listStyle: "none" }}>
-      {sources.map((s) => <SourceChip key={s.id} source={s} now={now} />)}
+      {sources.map((s) => <SourceChip key={s.id} source={s} now={now} clock={clock} />)}
     </ul>
   );
 }
@@ -405,6 +408,10 @@ export type NeedsYouNowProps = {
   now: number;
   /** Where the rows came from; a zero is "All clear" only when every source is "ok". Leave it out for one source. */
   sources?: readonly NeedsSource[];
+  /** AA-1459: how the source chips write their checked-at time. Default: "08:12" in the zone the code runs in, which
+   *  differs between the server render and the browser; an app that knows the reader's zone passes one formatter
+   *  here so every chip prints the same clock. */
+  clock?: NeedsClock;
   /** The heading; default "Needs you now". */
   title?: string;
   /** The level of the block's heading (default 2); the band headings are one level below. Use 3 when the block sits
@@ -516,7 +523,7 @@ function NeedsBody({ split, sum, now, perBand, reserveRows, level, nextJob, link
 }
 
 export function NeedsYouNow(props: NeedsYouNowProps) {
-  const { rows, now, sources = [], title, headingLevel = 2, perBand = 5, reserveRows = 4, nextJob, actions, linkAs, testId,
+  const { rows, now, sources = [], clock, title, headingLevel = 2, perBand = 5, reserveRows = 4, nextJob, actions, linkAs, testId,
     style, className } = props;
   const headingId = useId();
   const loading = rows === undefined;
@@ -537,7 +544,7 @@ export function NeedsYouNow(props: NeedsYouNowProps) {
     >
       <NeedsHeader headingId={headingId} title={title} level={headingLevel} sum={sum} loading={loading}
         shownRows={split.bands.length > 0} actions={actions} />
-      <NeedsYouNowSources sources={sources} now={now} />
+      <NeedsYouNowSources sources={sources} now={now} clock={clock} />
       {loading
         ? <NeedsYouNowSkeleton rows={reserveRows} />
         : <NeedsBody split={split} sum={sum} now={now} perBand={perBand} reserveRows={reserveRows} level={headingLevel}
