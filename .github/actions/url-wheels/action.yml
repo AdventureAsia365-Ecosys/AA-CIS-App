@@ -34,9 +34,10 @@ runs:
       run: |
         set -euo pipefail
         if grep -qiE '^pillow @ git\+' "$REQ"; then
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-retries   # WL11: an apt mirror hiccup retries
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
-            libjpeg-dev zlib1g-dev libwebp-dev libavif-dev libtiff-dev liblcms2-dev
+            pkg-config libjpeg-dev zlib1g-dev libwebp-dev libavif-dev libtiff-dev liblcms2-dev
         fi
 
     - name: URL wheel pins (cache key)

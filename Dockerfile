@@ -7,7 +7,8 @@ WORKDIR /app
 # Also upgrade the Debian packages the base image already has, so a security fix Debian ships before the next base
 # image tag reaches this image too (Trivy fails the build on a fixable HIGH/CRITICAL finding; same as Booking and CRM).
 # The image libraries (libjpeg ... liblcms2) are for Pillow, built from source while requirements.txt pins it by commit
-# (S319). A codec whose library is missing is left out silently, so the pip step checks the ones the app needs.
+# (S319); pkg-config finds them (without it TIFF is not found). A codec whose library is missing is left out
+# silently, so the pip step checks the ones the app needs.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y \
     curl \
     gcc \
@@ -15,6 +16,7 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get inst
     cmake \
     build-essential \
     git \
+    pkg-config \
     libjpeg-dev \
     zlib1g-dev \
     libwebp-dev \
