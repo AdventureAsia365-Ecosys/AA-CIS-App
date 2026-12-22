@@ -23,7 +23,10 @@ pandas==2.2.1
 openpyxl==3.1.2
 python-docx==1.2.0
 xlsxwriter==3.3.4
-Pillow==13.0.0
+# S319: Pillow built from source at the upstream commit that fixes CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9, <= 13.0.0; no
+# release has it yet). Back to `Pillow==13.1.0` once it is on PyPI (planned 02/01/2027; root ops calendar OC-124), and
+# then drop the image libraries from the Dockerfile and .github/actions/url-wheels.
+Pillow @ git+https://github.com/python-pillow/Pillow@f1d7ae17507a9131ee5f7599dd045a6ef4d40e08
 # AA-1413: HEIC / HEIF photos (phones) for the Drive photo sync; Pillow 13 reads AVIF itself. 1.9.0 needs Pillow >= 13.
 # Registered lazily by services/photos/sync.register_heif (a missing package makes a HEIC file a decode_error).
 pillow-heif==1.9.0

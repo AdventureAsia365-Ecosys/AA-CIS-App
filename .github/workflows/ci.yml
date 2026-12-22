@@ -52,7 +52,8 @@ jobs:
       - name: Install lint deps
         # AA-926: PyYAML for the quality registry lint, pinned to the requirements.txt version.
         # AA-1097: ruff measures Python complexity (C901) for the code-health ratchet; same pin as requirements-dev.txt.
-        run: pip install flake8 flake8-bugbear pyyaml==6.0.3 ruff==0.16.9
+        # S319: flake8 and bugbear are pinned: bugbear 26.12.21 started to report B042 on old code and every PR went red.
+        run: pip install flake8==7.5.0 flake8-bugbear==26.12.18 pyyaml==6.0.3 ruff==0.16.9
 
       - name: Run flake8
         run: |
