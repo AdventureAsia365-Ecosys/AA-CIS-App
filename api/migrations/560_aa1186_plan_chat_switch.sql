@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1186 (S319) — the planning chat switch of the TripPlanner planner, per agency, and the pilot
+-- Migration 560: AA-1186 (S319) — the planning chat switch of the TripPlanner planner, per agency, and the pilot
 -- marker TripPlanner needs to apply it.
 --
 -- Why. Tech lead S295 Q13 (confirmed S319): the planning chat stays OFF for a pilot agency until an administrator turns
@@ -17,7 +17,7 @@
 --      marker TripPlanner cannot read = off for an agency.
 --   2. catalog.v_tenant_tripplanner_v1 appends is_pilot (474's statement with one more column; catalog_owner holds
 --      SELECT (is_pilot) on shared.tenants since 357). Contract tenant.entitlements.v1 1.14, additive.
---   3. Register NEXT_cis.
+--   3. Register 560.
 --
 -- Behaviour on apply. No setting_value row is written. TripPlanner names its columns, so the new one changes nothing
 -- until the TripPlanner code PR reads both; from then on a pilot agency has no chat, everyone else keeps it.
@@ -50,10 +50,10 @@ SET LOCAL statement_timeout = '1min';
 DO $$
 BEGIN
     IF (SELECT count(*) FROM shared.schema_versions WHERE version IN ('416', '474')) <> 2 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: apply 416 and 474 first';
+        RAISE EXCEPTION 'migration 560: apply 416 and 474 first';
     END IF;
     IF (SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'catalog') IS DISTINCT FROM 'cis_owner' THEN
-        RAISE EXCEPTION 'migration NEXT_cis: schema catalog is not owned by cis_owner (apply 245 first)';
+        RAISE EXCEPTION 'migration 560: schema catalog is not owned by cis_owner (apply 245 first)';
     END IF;
 END $$;
 
@@ -81,7 +81,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM shared.setting_definition
                     WHERE key IN ('tripplanner.ai.plan_chat_enabled') AND app = 'tripplanner' AND value_type = 'bool'
                       AND scope_kind = 'platform+tenant' AND enforced AND shared.setting_guide_complete(guide)) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: tripplanner.ai.plan_chat_enabled is not the row of this file';
+        RAISE EXCEPTION 'migration 560: tripplanner.ai.plan_chat_enabled is not the row of this file';
     END IF;
 END $$;
 
@@ -117,7 +117,7 @@ SELECT t.tenant_id,
        fallback.channel AS fallback_channel,
        CASE WHEN fallback.channel = 'webhook' THEN site.lead_webhook_url END AS fallback_webhook_url,
        CASE WHEN fallback.channel = 'email' THEN site.lead_email END AS fallback_email,
-       -- NEXT_cis: the pilot marker (the planning chat of a pilot agency is off until its own setting value says on)
+       -- 560: the pilot marker (the planning chat of a pilot agency is off until its own setting value says on)
        t.is_pilot
   FROM shared.tenants t
   LEFT JOIN shared.tenant_tripplanner_site site ON site.tenant_id = t.tenant_id
@@ -138,7 +138,7 @@ SELECT t.tenant_id,
                 WHERE s.tenant_id = t.tenant_id AND s.product = 'tripplanner');
 
 COMMENT ON VIEW catalog.v_tenant_tripplanner_v1 IS
-    'AA-1038 R5 slices 2-3, AA-1090 R8, AA-1116, AA-1160, AA-1186 (379, 390, 429, 438, 474, NEXT_cis; contract '
+    'AA-1038 R5 slices 2-3, AA-1090 R8, AA-1116, AA-1160, AA-1186 (379, 390, 429, 438, 474, 560; contract '
     'tenant.entitlements.v1 1.14, root ADR 0019 d10, d11, b4): one row per tenant with a TripPlanner subscription (kind '
     'internal excluded) for the /{slug} site: the slug, the trading name (brand label), kind, the lifecycle status, '
     'in_service (trial, active, past_due), served (in service and tp.hosted live: answer /{slug} only then), '
@@ -147,14 +147,14 @@ COMMENT ON VIEW catalog.v_tenant_tripplanner_v1 IS
     '(served only when served is true); 438: ai_sessions_monthly (resolved tp.ai_sessions, NULL = no limit); 474: the '
     'fallback route (fallback_channel webhook / email / none with its target: the route without the CRM add-on). '
     'TripPlanner sends a lead to the CRM only while the CRM pulled the tenant lately (its beacon), else to the '
-    'fallback. NEXT_cis: is_pilot (the planning chat is off for a pilot until its own setting value says on). A bound '
+    'fallback. 560: is_pilot (the planning chat is off for a pilot until its own setting value says on). A bound '
     'tenant reads AA master catalogue rows only. TripPlanner only. Contract v1: columns are only appended.';
 
 GRANT SELECT ON catalog.v_tenant_tripplanner_v1 TO tripplanner;
 
 DO $$
 BEGIN
-    RAISE NOTICE 'migration NEXT_cis: as catalog_owner, % TripPlanner tenant(s), % of them a pilot',
+    RAISE NOTICE 'migration 560: as catalog_owner, % TripPlanner tenant(s), % of them a pilot',
         (SELECT count(*) FROM catalog.v_tenant_tripplanner_v1),
         (SELECT count(*) FROM catalog.v_tenant_tripplanner_v1 WHERE is_pilot);
 END $$;
@@ -170,18 +170,18 @@ DECLARE
     cols text;
 BEGIN
     IF (SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = v::regclass) <> 'catalog_owner' THEN
-        RAISE EXCEPTION 'migration NEXT_cis: % is not catalog_owner''s', v;
+        RAISE EXCEPTION 'migration 560: % is not catalog_owner''s', v;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = v::regclass AND 'security_barrier=true' = ANY(reloptions)) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: % is not security_barrier', v;
+        RAISE EXCEPTION 'migration 560: % is not security_barrier', v;
     END IF;
     IF NOT pg_catalog.has_table_privilege('tripplanner', v, 'SELECT') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: tripplanner cannot read %', v;
+        RAISE EXCEPTION 'migration 560: tripplanner cannot read %', v;
     END IF;
     FOREACH r IN ARRAY ARRAY['booking', 'aa_app_user', 'cis_app', 'crm_app'] LOOP
         IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = r)
            AND pg_catalog.has_table_privilege(r, v, 'SELECT') THEN
-            RAISE EXCEPTION 'migration NEXT_cis: % can read % (tripplanner only)', r, v;
+            RAISE EXCEPTION 'migration 560: % can read % (tripplanner only)', r, v;
         END IF;
     END LOOP;
     SELECT string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod), ', ' ORDER BY a.attnum) INTO cols
@@ -192,15 +192,15 @@ BEGIN
                              'lead_webhook_url text, lead_email text, custom_domains text[], '
                              'ai_sessions_monthly integer, fallback_channel text, fallback_webhook_url text, '
                              'fallback_email text, is_pilot boolean' THEN
-        RAISE EXCEPTION 'migration NEXT_cis: % columns are %', v, cols;
+        RAISE EXCEPTION 'migration 560: % columns are %', v, cols;
     END IF;
     IF pg_catalog.has_schema_privilege('catalog_owner', 'catalog', 'CREATE') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: catalog_owner still has CREATE on schema catalog';
+        RAISE EXCEPTION 'migration 560: catalog_owner still has CREATE on schema catalog';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1186: tripplanner.ai.plan_chat_enabled (planning chat per agency) and is_pilot on '
+VALUES ('560', now(), 'AA-1186: tripplanner.ai.plan_chat_enabled (planning chat per agency) and is_pilot on '
                            'catalog.v_tenant_tripplanner_v1')
 ON CONFLICT (version) DO NOTHING;
 

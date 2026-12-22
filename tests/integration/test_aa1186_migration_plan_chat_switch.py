@@ -1,4 +1,4 @@
-"""AA-1186 (S319) — migration NEXT_cis: the setting tripplanner.ai.plan_chat_enabled (the planning chat per agency) and
+"""AA-1186 (S319) — migration 560: the setting tripplanner.ai.plan_chat_enabled (the planning chat per agency) and
 is_pilot appended to catalog.v_tenant_tripplanner_v1 (contract tenant.entitlements.v1 1.14).
 
 The view part is the catalog recipe and needs 379 ... 474, skipped by the replay (which runs this file's settings-seed
@@ -27,7 +27,7 @@ from test_aa860_migration_245 import rds_like_245  # noqa: E402,F401  (module fi
 from test_aa860_migration_246 import db_migrator_login  # noqa: E402,F401  (module fixture: db_migrator, 246)
 from test_aa1160_migration_474 import _as, applied_474, cur  # noqa: E402,F401  (fixtures: 357 ... 474, a cursor)
 
-MFILE = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations", "NEXT_cis_aa1186_plan_chat_switch.sql")
+MFILE = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations", "560_aa1186_plan_chat_switch.sql")
 TP = t474.TP
 KEY = "tripplanner.ai.plan_chat_enabled"
 COLUMNS = t474.COLUMNS + ", is_pilot boolean"
@@ -43,7 +43,7 @@ def applied(applied_474):  # noqa: F811
 
     def undo():
         # The view goes with 379's undo (DROP VIEW); the setting row stays (the replay made it).
-        a.execute("DELETE FROM shared.schema_versions WHERE version = 'NEXT_cis'")
+        a.execute("DELETE FROM shared.schema_versions WHERE version = '560'")
 
     try:
         undo()
@@ -56,7 +56,7 @@ def applied(applied_474):  # noqa: F811
 
 
 def test_registered_once(cur):  # noqa: F811
-    cur.execute("SELECT count(*) AS n FROM shared.schema_versions WHERE version = 'NEXT_cis'")
+    cur.execute("SELECT count(*) AS n FROM shared.schema_versions WHERE version = '560'")
     assert cur.fetchone()[0] == 1
 
 
