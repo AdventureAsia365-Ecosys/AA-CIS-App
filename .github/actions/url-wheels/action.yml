@@ -24,6 +24,21 @@ outputs:
 runs:
   using: composite
   steps:
+    # S319: while requirements.txt pins Pillow by commit, every job that installs it builds it; without these libraries the
+    # build fails (jpeg, zlib) or silently leaves a codec out (webp, avif). The Docker build installs its own.
+    - name: Image libraries for Pillow from source
+      if: inputs.copy-to == ''
+      shell: bash
+      env:
+        REQ: ${{ inputs.requirements }}
+      run: |
+        set -euo pipefail
+        if grep -qiE '^pillow @ git\+' "$REQ"; then
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            libjpeg-dev zlib1g-dev libwebp-dev libavif-dev libtiff-dev liblcms2-dev
+        fi
+
     - name: URL wheel pins (cache key)
       id: key
       shell: bash
