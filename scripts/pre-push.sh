@@ -63,8 +63,8 @@ FLAKE8_ARGS=(--max-line-length=120
   --exclude=__pycache__,.venv,migrations)
 FLAKE8_SCOPE=(api/ services/ shared/)
 declare -A CI_CMD
-CI_CMD[flake8]="flake8 api/ services/ shared/ ${FLAKE8_ARGS[*]}   (ci.yml Lint > Run flake8; CI installs: pip install flake8 flake8-bugbear pyyaml==6.0.3)"
-FLAKE8_INSTALL="pip install flake8 flake8-bugbear pyyaml==6.0.3"
+CI_CMD[flake8]="flake8 api/ services/ shared/ ${FLAKE8_ARGS[*]}   (ci.yml Lint > Run flake8; CI installs: pip install flake8==7.5.0 flake8-bugbear==26.12.18 pyyaml==6.0.3)"
+FLAKE8_INSTALL="pip install flake8==7.5.0 flake8-bugbear==26.12.18 pyyaml==6.0.3"
 CI_CMD[resource_ids]="python3 .github/scripts/check_resource_ids.py   (ci.yml Lint > Resource-ID check)"
 CI_CMD[text_guard]="python3 -m services.golden_set.text_guard scan   (ci.yml Lint > Golden-set text guard; locally markers only unless GOLDEN_GUARD_KEY is set)"
 CI_CMD[code_health]="python3 .github/scripts/code_health.py check --kind python,files --base <base>   (ci.yml Lint > Code health ratchets; the TypeScript part: Frontend Lint > Code health (TypeScript complexity), --kind typescript; CI installs ruff==0.16.9. Improved code: python3 .github/scripts/code_health.py update, commit .github/code-health-baseline.json)"
