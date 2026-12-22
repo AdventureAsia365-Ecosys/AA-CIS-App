@@ -49,8 +49,8 @@ SET LOCAL statement_timeout = '1min';
 -- ── Preconditions (as the file's role: cis_owner on Dev) ─────────────────────────────────────────────────────────
 DO $$
 BEGIN
-    IF (SELECT count(*) FROM shared.schema_versions WHERE version IN ('415', '416', '474')) <> 3 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: apply 415, 416 and 474 first';
+    IF (SELECT count(*) FROM shared.schema_versions WHERE version IN ('416', '474')) <> 2 THEN
+        RAISE EXCEPTION 'migration NEXT_cis: apply 416 and 474 first';
     END IF;
     IF (SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'catalog') IS DISTINCT FROM 'cis_owner' THEN
         RAISE EXCEPTION 'migration NEXT_cis: schema catalog is not owned by cis_owner (apply 245 first)';

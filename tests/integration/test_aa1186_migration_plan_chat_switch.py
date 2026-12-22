@@ -8,9 +8,8 @@ db_migrator), then applies the file twice (idempotent) the same way.
   * the view's exact columns (474's first, then is_pilot), owner catalog_owner, security_barrier, tripplanner only;
   * as tripplanner, with TripPlanner's own statement: a pilot agency WITHOUT an erasure request reads is_pilot true and
     any other agency false (catalog.v_tenant_erasure_v1 has a row only per erasure request, so it cannot say this);
-  * the setting: bool, default on, one value per agency allowed, single approval, enforced, with its EN + VI guide;
-  * catalog.v_app_settings_v1 shows an agency's own value as that tenant's row next to the platform row, which is how
-    TripPlanner tells "its own value" from "the platform value".
+  * the setting: bool, default on, one value per agency allowed, single approval, enforced, with its EN + VI guide
+    (how an agency's own value reaches TripPlanner is catalog.v_app_settings_v1, test_aa1096_migration_415).
 Invented names only.
 """
 import os
