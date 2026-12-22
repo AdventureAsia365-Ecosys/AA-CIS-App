@@ -41,6 +41,7 @@ TP_SEED = {
     "tripplanner.search.min_similarity_vi": 0.3,       # AA-1200 (CIS 511): the Vietnamese planner's floor
     "tripplanner.planner.days_min": 2,                 # AA-1223 (CIS 516): the planner's trip-length range
     "tripplanner.planner.days_max": 30,
+    "tripplanner.ai.plan_chat_enabled": True,          # AA-1186: the planning chat, on (a pilot agency: off, by its marker)
 }
 
 
@@ -61,7 +62,8 @@ def test_seeded_from_todays_effective_value(key, value):
 
 def test_per_tenant_overrides_only_where_the_audit_allows_them():
     tenant = sorted(k for k, r in _tp_rows().items() if r["scope_kind"] == "platform+tenant")
-    assert tenant == ["tripplanner.leads.tenant_daily_cap", "tripplanner.spend.plan_chat_tenant_monthly_cap_usd"]
+    assert tenant == ["tripplanner.ai.plan_chat_enabled", "tripplanner.leads.tenant_daily_cap",
+                      "tripplanner.spend.plan_chat_tenant_monthly_cap_usd"]
 
 
 def test_the_lead_hold_keeps_the_retention_promise():
