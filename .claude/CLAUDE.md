@@ -34,6 +34,9 @@ git, Linear and the session logs (`AA-Ecosys/docs/sessions/`), not here. Rewritt
   copy to `AA-CIS-Infra/db/migrations/cis/`, then Infra Migration Apply (once every job table is idle; DB Migrate
   only for a destructive file, DRY RUN first), and only then the code PR that needs it. Never mix a migration with
   the code that reads it.
+- Exception: a **settings seed** (rows in `shared.setting_definition`) ships in the same PR as the code that reads it. The
+  Settings Lint reads a seeded key without a reader as dead, so a migration-only PR with a seed is refused (root
+  `tools/github/migration_only.py`).
 
 ## LLM, cost, decisions
 - Every model call goes through the Model Gateway (`shared/llm_client`, stages in
