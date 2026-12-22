@@ -41,6 +41,7 @@ Requirements: Python 3.12, Node 20+, PostgreSQL 15/16 (for integration tests), R
 
 ```bash
 python3.12 -m venv .venv && . .venv/bin/activate
+sudo apt-get install -y libjpeg-dev zlib1g-dev libwebp-dev libavif-dev libtiff-dev liblcms2-dev   # Pillow is built from source until 13.1.0 is out
 pip install -r requirements.txt
 cp .env.example .env            # then fill in the values (names below)
 uvicorn api.main:app --reload --port 8000
