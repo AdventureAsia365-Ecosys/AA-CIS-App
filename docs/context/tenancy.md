@@ -206,6 +206,9 @@ CIS `shared` is the master of the tenant account, lifecycle, plans, subscription
   offboarded agency ages out; the agency module's `effective_channel` and Tenant 360's lead route read it. The
   TripPlanner view appends only the fallback route (`fallback_channel` + target): TripPlanner routes each lead on its
   own CRM pull beacon (crm while the CRM lists the tenant, else the fallback).
+  **Pilot marker for the planning chat (AA-1186, contract tenant.entitlements.v1 1.14):** the same view appends
+  `is_pilot`. TripPlanner keeps the planning chat off for a pilot until the agency's own value of the setting
+  `tripplanner.ai.plan_chat_enabled` (platform + tenant, default on) says on; other agencies follow the platform value.
   **R8 own domains (AA-1090, CIS 428 + 429, contract tenant.entitlements.v1 1.8; `docs/implementation-notes/AA-1090.md`):**
   `shared.tenant_tripplanner_domain` (one row per custom host of a tenant site; status pending / validating / attaching
   / active / removing / failed; no RLS, rule a allowlist) is edited on Tenant 360 › Subscription › TripPlanner own
