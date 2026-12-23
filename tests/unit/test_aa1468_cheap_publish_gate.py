@@ -96,7 +96,7 @@ DAY_TOUR = {"name": "Orvel Abbey Day Tour", "duration": "1 day",
             "exclusions": "Entry fees\nMeals or refreshments", "inclusions": "English speaking chauffeur guide"}
 SURVIVED = {"seo_meta": "One-day road trip from Ostley visiting Orvel Abbey, plus lunch and Fenmoor Lake.",
             "itineraries": "Day 1: Visit Orvel Abbey and stop for lunch."}
-FIXED = {"seo_meta": "One-day road trip from Ostley visiting Orvel Abbey, a lunch stop (not included) and Fenmoor Lake.",
+FIXED = {"seo_meta": "Day trip from Ostley to Orvel Abbey, a lunch stop (not included) and Fenmoor Lake.",
          "itineraries": "Day 1: Visit Orvel Abbey and stop for lunch."}
 
 
