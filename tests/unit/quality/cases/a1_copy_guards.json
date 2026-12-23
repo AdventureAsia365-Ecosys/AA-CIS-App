@@ -50,9 +50,9 @@
   "chain": "a1",
   "detector": "INCLUSION_CONTRADICTED",
   "expected": "fire",
-  "note": "AA-1428 S314: the exclusions say 'Meals or refreshments' and the page says 'with lunch'. Recorded in quality_shadow (mode shadow), verdict unchanged.",
+  "note": "AA-1428 S314: the exclusions say 'Meals or refreshments' and the page says 'with lunch'. AA-1468 S320: a meal promise still on the final page after its one redraft holds the tour (manual_check), so it is not publishable.",
   "expect": {
-   "publishable": true
+   "publishable": false
   },
   "input": {
    "base": "a1-bhutan-4d",
