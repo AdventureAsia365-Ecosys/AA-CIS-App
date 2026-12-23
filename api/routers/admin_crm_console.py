@@ -35,6 +35,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Body, Depends, Query, Request
 from fastapi.responses import JSONResponse
 
+from api.core import e2e_tenant_writes
 from api.core.staff_authz import staff_policy
 from api.core.tenant_scope import TENANT_SCOPED, tenant_scope_filter
 from api.routers.admin import verify_admin_secret
@@ -122,6 +123,9 @@ async def get_jobs(request: Request, tenant_id: uuid.UUID):
 
 @router.post("/agencies", summary="Create a CRM agency (201; an existing id is 409 tenant_exists)")
 async def create_agency(request: Request, payload: dict[str, Any] = Body(...)):
+    # AA-1467 (A10h-2): the Dev-only E2E owner creates the CRM agency of a synthetic CIS tenant only.
+    await e2e_tenant_writes.refuse_e2e_owner_real_crm_tenant(request, payload.get("tenant_id"),
+                                                             event="crm_console_e2e_owner_refused")
     return await _relay(request, "POST", "/tenants", json=payload)
 
 
@@ -138,6 +142,8 @@ async def unlock(request: Request, tenant_id: uuid.UUID, payload: dict[str, Any]
 @router.post("/agencies/{tenant_id}/owner-invite", summary="Invite the first owner (empty agency only)",
              dependencies=TENANT_SCOPED)
 async def owner_invite(request: Request, tenant_id: uuid.UUID, payload: dict[str, Any] = Body(...)):
+    # AA-1467 (A10h-2): the Dev-only E2E owner invites the first owner of a synthetic CIS tenant's agency only.
+    await e2e_tenant_writes.refuse_e2e_owner_real_crm_tenant(request, tenant_id, event="crm_console_e2e_owner_refused")
     return await _relay(request, "POST", f"{_t(tenant_id)}/owner-invite", json=payload)
 
 

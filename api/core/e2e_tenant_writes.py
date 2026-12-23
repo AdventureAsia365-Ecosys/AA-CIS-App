@@ -13,10 +13,18 @@ offboard and restore a tenant (api/routers/admin.py), start a drill, run the sag
 - :func:`refuse_any_e2e` — 403 ``e2e_read_only`` for every Dev-only E2E identity: the approve and new-round routes,
   which are never E2E writes (defence in depth behind the middleware and the route policy).
 
+AA-1467 (S320, root ADR 0006a A10h-2): the E2E owner (not read-only) may hold ``crm-platform-admin`` on Dev; the CRM
+takes its agency create and first-owner invite only for a synthetic agency. CIS adds its own marker in front of the
+CRM, because the CRM agency of a NEW pilot is created synthetic on Dev and is marked real only at the CRM's next
+entitlement pull: :func:`e2e_owner_real_crm_tenant` / :func:`refuse_e2e_owner_real_crm_tenant` refuse the E2E owner's
+CRM agency writes (the Platform > Agencies relays, the CRM onboarding route and the provisioning routes' inline
+onboarding) for a CIS tenant that is not synthetic (403 ``e2e_synthetic_only``), before any CRM call.
+
 Removed with the rest of A10b at the end of project code (root ADR 0006a A10b removal list).
 """
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 import structlog
@@ -64,3 +72,25 @@ def refuse_any_e2e(request: Request, *, event: str) -> None:
         path = getattr(getattr(request, "url", None), "path", None)
         logger.warning(event, reason="never_e2e_owner", path=path)
         raise HTTPException(status_code=403, detail=e2e_staff.E2E_OWNER_SCOPE)
+
+
+async def e2e_owner_real_crm_tenant(request: Request, tenant_id: Any) -> bool:
+    """AA-1467 (A10h-2): True when the caller is the E2E owner and ``tenant_id`` is not a synthetic CIS tenant
+    (``is_canary IS TRUE`` and not the pilot; an unknown or malformed id counts as not synthetic). False without a DB
+    read for every other caller."""
+    if not getattr(request_staff_identity(request), "e2e_owner", False):
+        return False
+    try:
+        tid = uuid.UUID(str(tenant_id))
+    except (TypeError, ValueError):
+        return True
+    async with request.app.state.pool.acquire() as conn:
+        return not await e2e_staff.is_synthetic_tenant(conn, tid)
+
+
+async def refuse_e2e_owner_real_crm_tenant(request: Request, tenant_id: Any, *, event: str) -> None:
+    """403 ``e2e_synthetic_only`` (log ``event``) when :func:`e2e_owner_real_crm_tenant`; no-op otherwise."""
+    if await e2e_owner_real_crm_tenant(request, tenant_id):
+        path = getattr(getattr(request, "url", None), "path", None)
+        logger.warning(event, reason="tenant_not_synthetic", path=path, tenant_id=str(tenant_id)[:40])
+        raise HTTPException(status_code=403, detail=e2e_staff.E2E_SYNTHETIC_ONLY)
