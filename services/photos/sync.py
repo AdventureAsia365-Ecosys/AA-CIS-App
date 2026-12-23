@@ -689,8 +689,20 @@ CLEAR_GONE_COVERS_SQL = """
        AND NOT EXISTS (SELECT 1 FROM shared.v_destination_photos p WHERE p.destination_id = d.id)
 """
 
+# $1 public base, $2 the job-owned cover prefix (base + /content/photos/). AA-1452: the position-1 photo is the one
+# staff chose for the place when there is a choice (CIS 562), so the refill writes the choice and never moves it.
+# chose for the place when there is a choice (CIS 562), so the refill writes the choice and never moves it.
+FILL_COVERS_SQL = """
+        UPDATE shared.destinations d SET cover_image_url = $1 || p.path || '?size=large'
+          FROM shared.v_destination_photos p
+         WHERE p.position = 1
+           AND d.id = p.destination_id
+           AND (d.cover_image_url IS NULL OR d.cover_image_url LIKE $2 || '%')
+           AND d.cover_image_url IS DISTINCT FROM $1 || p.path || '?size=large'
+"""
 
-async def fill_destination_covers(conn) -> int:
+
+async def fill_destination_covers(conn, destination_id: Optional[str] = None) -> int:
     """Set shared.destinations.cover_image_url from matched photos. Only empty covers, or covers this
     job set earlier, are written — an image set by anyone else is left alone.
 
@@ -699,17 +711,14 @@ async def fill_destination_covers(conn) -> int:
     earlier on a duplicate copy's id is rewritten to the canonical id, so one picture has one URL everywhere.
 
     AA-1428: a cover this job set on a place whose last photo has left is emptied (TripPlanner and the agency pages
-    read the stored cover). Returns the places whose cover changed, set or emptied."""
+    read the stored cover). AA-1452: ``destination_id`` runs the same rule for one place (a cover choice and its undo,
+    services/photos/place_cover.py). Returns the places whose cover changed, set or emptied."""
     base = public_base()
     prefix = f"{base}/content/photos/"
-    res = await conn.execute(
-        """
-        UPDATE shared.destinations d SET cover_image_url = $1 || p.path || '?size=large'
-          FROM shared.v_destination_photos p
-         WHERE p.position = 1
-           AND d.id = p.destination_id
-           AND (d.cover_image_url IS NULL OR d.cover_image_url LIKE $2 || '%')
-           AND d.cover_image_url IS DISTINCT FROM $1 || p.path || '?size=large'
-        """, base, prefix)
-    gone = await conn.execute(CLEAR_GONE_COVERS_SQL, prefix)
+    if destination_id is None:
+        res = await conn.execute(FILL_COVERS_SQL, base, prefix)
+        gone = await conn.execute(CLEAR_GONE_COVERS_SQL, prefix)
+    else:
+        res = await conn.execute(FILL_COVERS_SQL + "   AND d.id = $3::uuid", base, prefix, destination_id)
+        gone = await conn.execute(CLEAR_GONE_COVERS_SQL + "   AND d.id = $2::uuid", prefix, destination_id)
     return int(res.split()[-1]) + int(gone.split()[-1])

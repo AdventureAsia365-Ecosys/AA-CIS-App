@@ -64,6 +64,7 @@ CHECKED: dict[str, tuple[str, ...]] = {
     "services/jobs/photo_destination_match_job.py": ("photo_place_left_the_tour", "place_cover_of_its_photo"),
     "services/jobs/photo_match_job.py": ("photo_follows_its_folder",),
     "api/routers/admin_photos.py": ("photo_on_replaced_tour", "place_cover_of_its_photo"),
+    "services/photos/place_cover.py": ("place_cover_of_its_photo",),   # AA-1452: a person's place cover choice
     # what agencies hold
     "services/jobs/t2_rewrite_job.py": ("agency_copy_not_marked", "agency_copy_older_than_tour"),
     "api/routers/v1_tours.py": ("agency_copy_not_marked", "agency_copy_older_than_tour"),
@@ -102,6 +103,7 @@ def _exempt(reason: str, *modules: str) -> None:
 
 
 _exempt(_LIVE,
+        "api/routers/admin_place_cover.py",
         "api/routers/admin_a4.py", "api/routers/admin_dashboard.py", "api/routers/admin_photo_folders.py",
         "api/routers/admin_pipeline/tours.py", "api/routers/admin_places.py", "api/routers/admin_search.py",
         "api/routers/admin_seo.py", "api/routers/v1_marketplace.py", "api/services/llm_route_trace.py",

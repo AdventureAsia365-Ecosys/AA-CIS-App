@@ -12,6 +12,8 @@
 //     the shapes backfill (dry run first) and the manual GeoJSON exception path (LinesTab.tsx).
 //   Merges (AA-847 Problem 2) — the automatic duplicate merge: allow-list, dry run approval, merge log with undo
 //     (MergesTab.tsx).
+//   Covers — AA-1452: the places with photos and their cover; staff with photos.write choose a place's cover (with
+//     undo), and the automatic photo refill keeps it (CoversTab.tsx). Outside the ops.write read-only frame.
 // Geocoded points come from Geoapify over OpenStreetMap data: the attribution footer is required (ADR 0007).
 // AA-1393: the content roles read every tab (places.read); every fix, backfill, shape and merge control is wrapped in
 // <WriteOnly> under a read-only provider unless the session holds ops.write (the backend refuses the writes too).
@@ -28,6 +30,7 @@ import {
 import { PL } from "./messages";
 import LinesTab from "./LinesTab";
 import MergesTab from "./MergesTab";
+import CoversTab from "./CoversTab";
 
 type CoverageRow = {
   country: string; live: number; built: number; partial: number; in_graph: number; stop_every_day: number;
@@ -59,7 +62,7 @@ const PAGE_SIZE = 50;
 // Tab labels and check names are message keys (messages.ts).
 const TABS = [{ key: "coverage", label: "tabCoverage" }, { key: "validity", label: "tabValidity" },
               { key: "lines", label: "tabLines" },
-              { key: "merges", label: "tabMerges" }] as const;
+              { key: "merges", label: "tabMerges" }, { key: "covers", label: "tabCovers" }] as const;
 const CHECK_LABEL: Record<string, "checkDuration" | "checkSamePlace" | "checkNotAPin" | "checkDayText"> = {
   duration: "checkDuration", same_place: "checkSamePlace", not_a_pin: "checkNotAPin", day_text: "checkDayText",
 };
@@ -73,6 +76,14 @@ const DEFAULT_ATTRIBUTION: Attribution = {
 };
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+
+/** The tabs with their own component. Covers (AA-1452) sits outside the ops.write read-only frame: photos.write decides. */
+function OtherTab({ tab, countries, onError }: { tab: string; countries: string[]; onError: (m: string) => void }) {
+  if (tab === "lines") return <LinesTab countries={countries} onError={onError} />;
+  if (tab === "merges") return <MergesTab onError={onError} />;
+  if (tab === "covers") return <ReadOnlyProvider readOnly={false}><CoversTab countries={countries} /></ReadOnlyProvider>;
+  return null;
+}
 const selectStyle = { padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8, border: `1px solid ${K.line}`, fontSize: TYPE.small };
 
 function Bar({ value, total, color = K.accent }: { value: number; total: number; color?: string }) {
@@ -327,8 +338,7 @@ export default function PlacesPage() {
         </>
       )}
 
-      {tab === "lines" && <LinesTab countries={countries} onError={setError} />}
-      {tab === "merges" && <MergesTab onError={setError} />}
+      <OtherTab tab={tab} countries={countries} onError={setError} />
 
       <AttributionFooter a={validity?.attribution ?? DEFAULT_ATTRIBUTION} />
     </PageFrame>
