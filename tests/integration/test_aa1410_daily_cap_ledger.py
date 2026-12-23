@@ -82,20 +82,29 @@ async def test_read_usage_separates_people_and_days(conn):
     assert (nobody.tours_used, nobody.usd_used) == (0, 0.0)
 
 
+# AA-1478: the race test runs on its own frozen day (23:59:30 UTC on the last day of a month, so the next start is the
+# next day and month) and its own two people (new ids each run); the wall clock never decides which day counts.
+RACE_CLOCK = datetime(2026, 11, 30, 23, 59, 30, tzinfo=timezone.utc)
+
+
 @pytest.mark.asyncio
 async def test_parallel_reservations_of_one_person_queue_only_what_the_limit_allows(monkeypatch):
     """Negative (check-then-act): 9 of 10 tours used, three parallel starts of the same person on three connections of
     a real pool: the per-person advisory lock serializes them, so exactly one job row is written and two are refused
     (409). Another person's start is not blocked by the lock. Committed rows (the lock is released at commit); the
-    test deletes its own rows."""
+    test deletes its own rows. Its people are new ids of this run and its day is RACE_CLOCK's (AA-1478: the nightly
+    random-order run went red when the module-level day and the service's wall-clock day differed)."""
     import asyncio
+    import uuid
 
     from fastapi import HTTPException
 
     from shared.jobs import queue
 
-    racer, other = "admin:71410000-0000-4000-8000-0000000000d4", "admin:71410000-0000-4000-8000-0000000000e5"
+    racer, other = f"admin:{uuid.uuid4()}", f"admin:{uuid.uuid4()}"
+    key_prefix = f"aa1410-race:{uuid.uuid4().hex}"
     actor_of = {"racer": racer, "other": other}
+    day = cap.day_start(RACE_CLOCK)
     monkeypatch.setattr(cap, "is_capped", lambda _r: True)
     monkeypatch.setattr(cap, "verified_actor", lambda r: actor_of[r])
 
@@ -106,24 +115,28 @@ async def test_parallel_reservations_of_one_person_queue_only_what_the_limit_all
     pool = await asyncpg.create_pool(DSN, min_size=1, max_size=5)
     try:
         async with pool.acquire() as c:
-            await c.execute("DELETE FROM shared.job WHERE created_by = ANY($1::text[])", [racer, other])
             for i in range(9):
-                await _job(c, "s1_rewrite", racer, payload='{"n": %d}' % i)
+                await _job(c, "s1_rewrite", racer, at=day + timedelta(minutes=1), payload='{"n": %d}' % i)
 
         async def start(who, n):
-            async with cap.reserve(pool, who, 1) as (_decision, db):
+            async with cap.reserve(pool, who, 1, now=RACE_CLOCK) as (_decision, db):
                 await asyncio.sleep(0.05)        # the window the check-then-act race used
-                await queue.enqueue(db, "s1_rewrite", {"probe": n}, idempotency_key=f"aa1410-race:{who}:{n}",
+                await queue.enqueue(db, "s1_rewrite", {"probe": n}, idempotency_key=f"{key_prefix}:{who}:{n}",
                                     created_by=actor_of[who])
 
+        # gather awaits every start, the refused ones included, before anything is read
         out = await asyncio.gather(*(start("racer", n) for n in range(3)), start("other", 9),
                                    return_exceptions=True)
+        assert all(o is None or isinstance(o, HTTPException) for o in out), out
         refused = [o for o in out if isinstance(o, HTTPException)]
         assert len(refused) == 2 and {e.status_code for e in refused} == {409}
         assert out[3] is None                    # the other person passed
         async with pool.acquire() as c:
-            assert (await cap.read_usage(c, racer, TODAY)).tours_used == 10
-            assert (await cap.read_usage(c, other, TODAY)).tours_used == 1
+            assert (await cap.read_usage(c, racer, day)).tours_used == 10
+            assert (await cap.read_usage(c, other, day)).tours_used == 1
+            queued = await c.fetch("SELECT created_by AS who FROM shared.job WHERE idempotency_key LIKE $1",
+                                   key_prefix + ":%")
+            assert sorted(r["who"] for r in queued) == sorted([racer, other])
     finally:
         async with pool.acquire() as c:
             await c.execute("DELETE FROM shared.job WHERE created_by = ANY($1::text[])", [racer, other])
