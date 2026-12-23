@@ -81,3 +81,25 @@ def test_select_only_without_a_base_is_a_note_and_exit_0(repo: Path):
     p = _select(repo, "no-such-ref")
     assert p.returncode == 0
     assert p.stdout.strip() == "note cannot diff HEAD against no-such-ref (git fetch origin?): nothing selected"
+
+
+def test_select_only_runs_the_route_policy_tests_for_a_new_router_file(repo: Path):
+    """AA-1467 (S320, #1964): a new api/routers/*.py file runs every test_aa882_* route-policy test, which neither
+    names nor imports it; a change elsewhere does not."""
+    (repo / "api" / "routers").mkdir(parents=True)
+    for name in ("test_aa882_route_policy.py", "test_aa882_gd3_router_samples.py"):
+        (repo / "tests" / "unit" / name).write_text("def test_a():\n    assert True\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "route tests")
+    _git(repo, "tag", "routes")
+    (repo / "api" / "routers" / "admin_lighthouse.py").write_text("router = None\n")
+    (repo / "services" / "meadow.py").write_text("w = 1\n")
+
+    p = _select(repo, "routes")
+
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert p.stdout.splitlines() == [
+        "unit tests/unit/test_aa882_gd3_router_samples.py",
+        "unit tests/unit/test_aa882_route_policy.py",
+        "unit tests/unit/test_meadow.py",
+    ]
