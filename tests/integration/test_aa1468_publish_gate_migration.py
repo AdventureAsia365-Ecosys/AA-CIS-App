@@ -1,4 +1,4 @@
-"""AA-1468 (S320) — CIS NEXT_cis: the three settings of the cheap publish gate in shared.setting_definition (conftest
+"""AA-1468 (S320) — CIS 561: the three settings of the cheap publish gate in shared.setting_definition (conftest
 replays every migration). Registered; each row equals the compiled default the reader serves; values within their
 bounds only; platform scope, maker_checker approval with evidence required, enforced, a complete guide; a re-run changes nothing. Rolled back."""
 import json
@@ -17,7 +17,7 @@ from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MIG = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
-                   "NEXT_cis_aa1468_publish_gate_settings.sql")
+                   "561_aa1468_publish_gate_settings.sql")
 INS = ("INSERT INTO shared.setting_value (key, value, version, proposed_by, reason, evidence_ref) "
        "VALUES ($1, $2::jsonb, 1, 'admin:zz-a', 'zz test: a reason of at least twenty characters', $3) RETURNING id")
 
@@ -43,7 +43,7 @@ async def _refused(c, key, value, evidence="zz-replay-run-1"):
 @pytest.mark.asyncio
 async def test_registered_and_each_row_is_the_compiled_default(conn):
     assert await conn.fetchval(
-        "SELECT version AS ok FROM shared.schema_versions WHERE version = 'NEXT_cis'") == "NEXT_cis"
+        "SELECT version AS ok FROM shared.schema_versions WHERE version = '561'") == "561"
     for key in ps.ALL:
         row = await conn.fetchrow(
             "SELECT default_value::text AS d, min_value::float AS lo, max_value::float AS hi, scope_kind, approval, "

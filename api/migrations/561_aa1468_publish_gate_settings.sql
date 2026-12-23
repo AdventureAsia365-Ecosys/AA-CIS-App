@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1468 (S320) — the three policy values of the cheap publish gate in the platform settings
+-- Migration 561: AA-1468 (S320) — the three policy values of the cheap publish gate in the platform settings
 -- registry (CIS 407; tech lead S279: a threshold, limit, cap or policy value is a setting on Platform › Settings, never
 -- a code literal or an env var alone).
 --
@@ -21,7 +21,7 @@
 --   2. The description and guide of cis.quality_modes.a1_meal_promise (CIS 550) no longer say "it never holds a
 --      tour": in redraft mode a promise still on the page after the one redraft now holds the tour (settings-edit
 --      block; value type, allowed values, default, approval and enforcement stay).
---   3. A post-check of the four rows, and register NEXT_cis.
+--   3. A post-check of the four rows, and register 561.
 --
 -- Behaviour on apply. None for running code: the reader serves publish_gate_settings.SEED until the rows are compiled,
 -- and the compiled defaults ship in this PR. No data changes. DM-6.1: no personal data. DM-7.1: no new table.
@@ -44,11 +44,11 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
     IF to_regclass('shared.setting_definition') IS NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition missing (apply 407 first)';
+        RAISE EXCEPTION 'migration 561: shared.setting_definition missing (apply 407 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition.guide missing (apply 416 first)';
+        RAISE EXCEPTION 'migration 561: shared.setting_definition.guide missing (apply 416 first)';
     END IF;
 END $$;
 
@@ -73,8 +73,8 @@ ON CONFLICT (key) DO NOTHING;
 -- settings-seed:end
 
 -- settings-edit:begin (scripts/settings/gen_compiled_defaults.py reads the JSON array of the dollar-quoted block)
-CREATE TEMP TABLE IF NOT EXISTS mNEXT_cis_edit (key text PRIMARY KEY, doc jsonb NOT NULL) ON COMMIT DROP;
-INSERT INTO mNEXT_cis_edit (key, doc)
+CREATE TEMP TABLE IF NOT EXISTS m561_edit (key text PRIMARY KEY, doc jsonb NOT NULL) ON COMMIT DROP;
+INSERT INTO m561_edit (key, doc)
 SELECT e.doc ->> 'key', e.doc
   FROM jsonb_array_elements($edit$[
 {"key": "cis.quality_modes.a1_meal_promise", "description": "redraft (default): a catalogue tour page that promises a meal the supplier's exclusions leave out for the whole tour ('with lunch' while the exclusions say 'Meals') is sent back once for a paid redraft with the sentences quoted, and recorded on the version. shadow: recorded only, with no redraft. off: the check does not run. In redraft, a promise still on the page after that one redraft holds the tour for a person (it is not published as written). Agency rewrites are never checked. Read by services/quality/copy_guard_modes.py on every check; an unreadable value counts as redraft. Evidence required: an eval or golden-set run id, or a $0 replay of stored tours (scripts/aa1428/copy_guards_report.py) that shows the new verdicts.", "guide": {"en": {"what": "What happens when a catalogue tour page promises a meal that the supplier's price does not include. redraft: the tour is rewritten once (a paid call) and the finding is recorded. shadow: recorded only. off: not checked. With redraft, a page that still promises the meal after the one rewrite is held for a person instead of going live.", "raise": "redraft (the stricter choice): the page is corrected once before it goes on, and held for a person if the promise is still there; one more paid call for each tour found.", "lower": "shadow or off (the looser choices): the page goes on as written, and a traveller may expect a meal that is not paid for. shadow still records it, so you can count it.", "when": "Choose shadow when the rewrites do not help or the check keeps flagging meals that are included. The change form asks for evidence: an evaluation run on a fixed set of reviewed tours, or a free replay of stored tours that shows the new verdicts.", "example": "With the default redraft: exclusions that say 'Meals or refreshments' and a page that says 'plus lunch' give one rewrite, where it becomes 'lunch stop (not included)'."}, "vi": {"what": "Xử lý ra sao khi trang tour của catalogue hứa một bữa ăn mà giá của nhà cung cấp không gồm. redraft: viết lại tour một lần (lượt gọi có phí) và ghi lại phát hiện. shadow: chỉ ghi lại. off: không kiểm. Với redraft, trang vẫn còn hứa bữa ăn sau lần viết lại đó thì bị giữ lại cho một người xem thay vì lên trang.", "raise": "redraft (lựa chọn chặt hơn): trang được sửa một lần trước khi đi tiếp, và bị giữ lại cho một người xem nếu lời hứa vẫn còn; thêm một lượt gọi có phí cho mỗi tour bị phát hiện.", "lower": "shadow hoặc off (các lựa chọn nới hơn): trang đi tiếp nguyên trạng, và khách có thể chờ một bữa ăn chưa được trả tiền. shadow vẫn ghi lại nên đếm được.", "when": "Chọn shadow khi lần viết lại không giúp được gì hoặc bước kiểm hay đánh dấu nhầm bữa ăn đã gồm trong giá. Form đổi giá trị yêu cầu bằng chứng: một lần chạy đánh giá trên một bộ tour đã được duyệt cố định, hoặc một lần replay miễn phí các tour đã lưu cho thấy kết quả mới.", "example": "Với mặc định redraft: phần không gồm ghi 'Meals or refreshments' mà trang viết 'plus lunch' thì được viết lại một lần, thành 'lunch stop (not included)'."}}}
@@ -84,7 +84,7 @@ ON CONFLICT (key) DO NOTHING;
 
 UPDATE shared.setting_definition AS d
    SET description = e.doc ->> 'description', guide = e.doc -> 'guide'
-  FROM mNEXT_cis_edit AS e
+  FROM m561_edit AS e
  WHERE d.key = e.key
    AND (d.description IS DISTINCT FROM e.doc ->> 'description' OR d.guide IS DISTINCT FROM e.doc -> 'guide');
 
@@ -96,17 +96,17 @@ BEGIN
                        'cis.quality.day_oracle_enforce_min_labels')
            AND app = 'cis' AND approval = 'maker_checker' AND evidence_required AND enforced
            AND shared.setting_guide_complete(guide)) <> 3 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the three cheap publish gate settings are not the rows of this file';
+        RAISE EXCEPTION 'migration 561: the three cheap publish gate settings are not the rows of this file';
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM shared.setting_definition AS d JOIN mNEXT_cis_edit AS e ON e.key = d.key
+    IF NOT EXISTS (SELECT 1 FROM shared.setting_definition AS d JOIN m561_edit AS e ON e.key = d.key
                     WHERE d.description = e.doc ->> 'description' AND d.guide = e.doc -> 'guide'
                       AND shared.setting_guide_complete(d.guide)) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: cis.quality_modes.a1_meal_promise lacks the new text (apply 550 first)';
+        RAISE EXCEPTION 'migration 561: cis.quality_modes.a1_meal_promise lacks the new text (apply 550 first)';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1468: three settings of the cheap publish gate (cis.content.s1.auto_publish_sample_pct, '
+VALUES ('561', now(), 'AA-1468: three settings of the cheap publish gate (cis.content.s1.auto_publish_sample_pct, '
                            'cis.quality.day_oracle_enforce_precision_floor, cis.quality.day_oracle_enforce_min_labels)')
 ON CONFLICT (version) DO NOTHING;
 
