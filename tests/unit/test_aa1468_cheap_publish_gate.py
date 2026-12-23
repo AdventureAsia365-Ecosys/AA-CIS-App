@@ -4,10 +4,10 @@
    the approval hold (approved -> 'hitl', Review Queue 'pending' held, one transaction) with its own summary and
    outcome, and never reaches process_export; an undrawn one keeps the auto publish; a run held for approval is as
    before.
-2. ``graph.meal_promise_hold``: a meal promise the brand audit charged that is still on the final itinerary after the
-   one fix pass is held (manual_check, code back on failure_codes), so ``_is_publishable`` refuses it.
+2. ``graph.meal_promise_hold``: a meal promise (the AA-1428 copy guard, redraft mode) still on the final page after
+   the one redraft is held (manual_check, INCLUSION_CONTRADICTED on failure_codes), so ``_is_publishable`` refuses it.
 
-No DB, no model call: fake connections, the Jev support check patched; invented ids and text only."""
+No DB, no model call: fake connections; invented ids, places and text only."""
 from __future__ import annotations
 
 import asyncio
@@ -19,7 +19,7 @@ import pytest
 from api.routers import admin_pipeline
 from api.routers.admin_pipeline import _engine
 from api.routers.admin_pipeline._shared import _is_publishable
-from services.content_generation import brand_audit_node, graph
+from services.content_generation import copy_guards, graph
 from services.quality import publish_sample as ps
 
 TOUR = "71468000-0000-4000-8000-000000000001"
@@ -91,46 +91,54 @@ def test_a_run_held_for_approval_does_not_ask_the_gate(monkeypatch):
 
 # ── 2. the repeated meal promise ────────────────────────────────────────────────────────────────────────────────────
 
-TOUR_SRC = {"itineraries": "Day 1: Walk to the river village of Velmora. Day 2: Boat to the islands.",
-            "duration": "2 days"}
+DAY_TOUR = {"name": "Orvel Abbey Day Tour", "duration": "1 day",
+            "itineraries": "Pick up in Ostley\nVisit Orvel Abbey\nLunch at a recommended restaurant\nDrive back",
+            "exclusions": "Entry fees\nMeals or refreshments", "inclusions": "English speaking chauffeur guide"}
+SURVIVED = {"seo_meta": "One-day road trip from Ostley visiting Orvel Abbey, plus lunch and Fenmoor Lake.",
+            "itineraries": "Day 1: Visit Orvel Abbey and stop for lunch."}
+FIXED = {"seo_meta": "One-day road trip from Ostley visiting Orvel Abbey, a lunch stop (not included) and Fenmoor Lake.",
+         "itineraries": "Day 1: Visit Orvel Abbey and stop for lunch."}
 
 
-def _state(itinerary: str, **over):
-    s = {"generated": {"itineraries": itinerary}, "tour": TOUR_SRC, "fix_pass_applied": True,
-         "brand_audit_codes": [brand_audit_node.MEAL_CODE], "brand_audit_status": "fixed", "failure_codes": [],
-         "quality_score": 9.0, "revalidate_ran": True, "revalidate_passed": True}
+def _state(generated: dict, **over):
+    s = {"generated": generated, "tour": DAY_TOUR, "failure_codes": [], "brand_audit_status": "fixed",
+         "fix_pass_applied": False, "quality_score": 9.0, "revalidate_ran": True, "revalidate_passed": True}
     s.update(over)
     return s
 
 
-SURVIVED = "Day 1: Walk to Velmora. Lunch is included at the riverside farm. Day 2: Boat to the islands."
-FIXED = "Day 1: Walk to Velmora, with a lunch stop by the river. Day 2: Boat to the islands."
+@pytest.fixture
+def mode(monkeypatch):
+    from services.quality import copy_guard_modes as modes
+
+    def set_mode(value):
+        monkeypatch.setattr(modes, "meal_promise_mode", lambda: value)
+    set_mode(modes.REDRAFT)
+    return set_mode
 
 
-def test_a_meal_promise_that_survived_the_fix_is_held(monkeypatch):
-    monkeypatch.setattr(brand_audit_node, "meal_time_claims_supported", lambda *a, **k: False)
+def test_a_meal_promise_that_survived_the_redraft_is_held(mode):
     before = _state(SURVIVED)
-    assert _is_publishable(before)                       # main: "fixed" after one rewrite went live as it was
+    assert _is_publishable(before)                       # main: after the one redraft it went live as it was
     out = graph.meal_promise_hold(before)
     assert out["brand_audit_status"] == "manual_check" and out["revalidate_passed"] is False
-    assert brand_audit_node.MEAL_CODE in out["failure_codes"]
+    assert copy_guards.INCLUSION_CONTRADICTED in out["failure_codes"]
     assert out["generated"] == before["generated"]       # held, never rewritten here
     assert not _is_publishable(out)
 
 
 @pytest.mark.parametrize("state", [
-    _state(FIXED),                                                      # the fix removed the promise
-    _state(SURVIVED, is_tenant_rewrite=True),                           # T2 is never charged
-    _state(SURVIVED, fix_pass_applied=False),                           # no rewrite ran (flagged blocks already)
-    _state(SURVIVED, brand_audit_codes=["NAME_ALL_CAPS"]),              # the audit never charged a meal
+    _state(FIXED),                                       # the redraft wrote it as a stop
+    _state(SURVIVED, is_tenant_rewrite=True),            # T2 is never charged
+    _state(SURVIVED, tour={**DAY_TOUR, "exclusions": "Entry fees"}),   # the price does not leave the meal out
 ])
-def test_other_versions_pass_unchanged(monkeypatch, state):
-    monkeypatch.setattr(brand_audit_node, "meal_time_claims_supported", lambda *a, **k: False)
+def test_other_versions_pass_unchanged(mode, state):
     assert graph.meal_promise_hold(state) is state
 
 
-def test_a_meal_the_source_backs_is_not_held(monkeypatch):
-    monkeypatch.setattr(brand_audit_node, "meal_time_claims_supported", lambda *a, **k: True)
+@pytest.mark.parametrize("value", ["shadow", "off"])
+def test_shadow_and_off_never_hold(mode, value):
+    mode(value)
     st = _state(SURVIVED)
     assert graph.meal_promise_hold(st) is st
 

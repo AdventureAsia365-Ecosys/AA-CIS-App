@@ -14713,7 +14713,7 @@
    "app": "cis",
    "area": "quality_modes",
    "label": "Catalogue tour check: the page promises a meal the price leaves out",
-   "description": "redraft (default): a catalogue tour page that promises a meal the supplier's exclusions leave out for the whole tour ('with lunch' while the exclusions say 'Meals') is sent back once for a paid redraft with the sentences quoted, and recorded on the version. shadow: recorded only, with no redraft. off: the check does not run. It never holds a tour. Agency rewrites are never checked. Read by services/quality/copy_guard_modes.py on every check; an unreadable value counts as redraft. Evidence required: an eval or golden-set run id, or a $0 replay of stored tours (scripts/aa1428/copy_guards_report.py) that shows the new verdicts.",
+   "description": "redraft (default): a catalogue tour page that promises a meal the supplier's exclusions leave out for the whole tour ('with lunch' while the exclusions say 'Meals') is sent back once for a paid redraft with the sentences quoted, and recorded on the version. shadow: recorded only, with no redraft. off: the check does not run. In redraft, a promise still on the page after that one redraft holds the tour for a person (it is not published as written). Agency rewrites are never checked. Read by services/quality/copy_guard_modes.py on every check; an unreadable value counts as redraft. Evidence required: an eval or golden-set run id, or a $0 replay of stored tours (scripts/aa1428/copy_guards_report.py) that shows the new verdicts.",
    "value_type": "enum",
    "unit": null,
    "min_value": null,
@@ -14733,15 +14733,15 @@
    "enforced": true,
    "guide": {
     "en": {
-     "what": "What happens when a catalogue tour page promises a meal that the supplier's price does not include. redraft: the tour is rewritten once (a paid call) and the finding is recorded. shadow: recorded only. off: not checked. The tour is never held for this.",
-     "raise": "redraft (the stricter choice): the page is corrected once before it goes on; one more paid call for each tour found.",
+     "what": "What happens when a catalogue tour page promises a meal that the supplier's price does not include. redraft: the tour is rewritten once (a paid call) and the finding is recorded. shadow: recorded only. off: not checked. With redraft, a page that still promises the meal after the one rewrite is held for a person instead of going live.",
+     "raise": "redraft (the stricter choice): the page is corrected once before it goes on, and held for a person if the promise is still there; one more paid call for each tour found.",
      "lower": "shadow or off (the looser choices): the page goes on as written, and a traveller may expect a meal that is not paid for. shadow still records it, so you can count it.",
      "when": "Choose shadow when the rewrites do not help or the check keeps flagging meals that are included. The change form asks for evidence: an evaluation run on a fixed set of reviewed tours, or a free replay of stored tours that shows the new verdicts.",
      "example": "With the default redraft: exclusions that say 'Meals or refreshments' and a page that says 'plus lunch' give one rewrite, where it becomes 'lunch stop (not included)'."
     },
     "vi": {
-     "what": "Xử lý ra sao khi trang tour của catalogue hứa một bữa ăn mà giá của nhà cung cấp không gồm. redraft: viết lại tour một lần (lượt gọi có phí) và ghi lại phát hiện. shadow: chỉ ghi lại. off: không kiểm. Tour không bao giờ bị giữ vì lỗi này.",
-     "raise": "redraft (lựa chọn chặt hơn): trang được sửa một lần trước khi đi tiếp; thêm một lượt gọi có phí cho mỗi tour bị phát hiện.",
+     "what": "Xử lý ra sao khi trang tour của catalogue hứa một bữa ăn mà giá của nhà cung cấp không gồm. redraft: viết lại tour một lần (lượt gọi có phí) và ghi lại phát hiện. shadow: chỉ ghi lại. off: không kiểm. Với redraft, trang vẫn còn hứa bữa ăn sau lần viết lại đó thì bị giữ lại cho một người xem thay vì lên trang.",
+     "raise": "redraft (lựa chọn chặt hơn): trang được sửa một lần trước khi đi tiếp, và bị giữ lại cho một người xem nếu lời hứa vẫn còn; thêm một lượt gọi có phí cho mỗi tour bị phát hiện.",
      "lower": "shadow hoặc off (các lựa chọn nới hơn): trang đi tiếp nguyên trạng, và khách có thể chờ một bữa ăn chưa được trả tiền. shadow vẫn ghi lại nên đếm được.",
      "when": "Chọn shadow khi lần viết lại không giúp được gì hoặc bước kiểm hay đánh dấu nhầm bữa ăn đã gồm trong giá. Form đổi giá trị yêu cầu bằng chứng: một lần chạy đánh giá trên một bộ tour đã được duyệt cố định, hoặc một lần replay miễn phí các tour đã lưu cho thấy kết quả mới.",
      "example": "Với mặc định redraft: phần không gồm ghi 'Meals or refreshments' mà trang viết 'plus lunch' thì được viết lại một lần, thành 'lunch stop (not included)'."

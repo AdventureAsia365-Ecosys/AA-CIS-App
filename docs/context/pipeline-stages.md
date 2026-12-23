@@ -96,8 +96,9 @@
 - **A1 cheap publish gate** (AA-1468, `services/quality/publish_sample.py`): before an S1 auto publish, a tour the
   pilot agency has a tour text of, and a stratified share of each open rerun wave (`cis.content.s1.auto_publish_sample_pct`,
   default 5 %, per country `ceil(share x tours)`; a run outside a wave drawn alone at the share) take the approval hold
-  (`hitl`, Review Queue `pending`, Ready to approve tab), outcomes `held_pilot` / `held_sample`. A meal promise the
-  brand audit charged that survives the one fix pass is held (`graph.meal_promise_hold`: `manual_check`, no rewrite).
+  (`hitl`, Review Queue `pending`, Ready to approve tab), outcomes `held_pilot` / `held_sample`. A meal promise (the
+  copy guard `meal_promise`, redraft mode) still on the final page after the one redraft is held
+  (`graph.meal_promise_hold`: `INCLUSION_CONTRADICTED`, `manual_check`, no rewrite).
   A day list in the source ("Day 05 & 06", "Day 11, 12 & 13") is a range (S248). A meta ending in a two-word
   capitalised place name ("…and Hoi An.") is not a weak ending (S248).
 - **S1 fact table + code checks** (S248, M2a S1-first step 1, Refs AA-645; offline only, not wired into the graph —

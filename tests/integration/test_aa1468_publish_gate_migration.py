@@ -75,3 +75,14 @@ async def test_a_rerun_changes_nothing(conn):
         sql = f.read()
     await conn.execute(sql.replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0])
     assert await conn.fetchval("SELECT count(*) AS n FROM shared.setting_definition") == before
+
+
+@pytest.mark.asyncio
+async def test_the_meal_promise_setting_no_longer_says_it_never_holds(conn):
+    key = "cis.quality_modes.a1_meal_promise"
+    row = await conn.fetchrow("SELECT description, guide, default_value::text AS d FROM shared.setting_definition "
+                              "WHERE key = $1", key)
+    d = settings.definition(key)
+    assert row["description"] == d.description and "never holds" not in row["description"]
+    assert "held for a person" in json.loads(row["guide"])["en"]["what"]
+    assert json.loads(row["d"]) == "redraft"
