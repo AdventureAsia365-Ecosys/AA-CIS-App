@@ -216,7 +216,9 @@ def test_a_held_run_whose_review_row_fails_fails_the_run():
 
 def test_an_unheld_run_keeps_the_auto_publish():
     export = AsyncMock(return_value={"status": "exported"})
-    with patch("services.export.handler.process_export", export):
+    # AA-1468: not a pilot tour, not drawn for a sample (the gate's pilot read fails closed: _Conn does not model it).
+    with patch("services.export.handler.process_export", export), \
+            patch.object(_engine._sample, "decide", AsyncMock(return_value=_engine._sample.PASS)):
         asyncio.run(_engine._route_approved(_Conn(), _req(False), VERSION, {}))
     assert export.call_args.kwargs["contract_exit"] == "auto_publish"
 

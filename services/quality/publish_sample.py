@@ -3,8 +3,8 @@
 The S1 auto publish (api/routers/admin_pipeline/_engine.py ``_route_approved``) asks :func:`decide` for each approved
 version before it calls process_export. A held version moves approved -> hitl and enters the Review Queue 'pending'
 (even for a live tour), with the summary below. Its tab is the page's Approve rule (services/quality/review_tabs.py):
-Ready to approve when its newest evaluation left no failure code and no brand code (an approved run as a rule), where one
-click publishes it through the publish gate; a run approved with a leftover non-blocking code lands on Needs a fix.
+Ready to approve when its newest evaluation left no failure code and no brand code (an approved run as a rule), where
+one click publishes it through the publish gate; a run approved with a leftover non-blocking code lands on Needs a fix.
 
 Two reasons to hold, checked in this order:
 
@@ -18,7 +18,8 @@ Two reasons to hold, checked in this order:
    A run outside any open wave is drawn alone: its ``sha256(batch id : tour id)`` read as a fraction below the share.
 
 Deterministic: the same wave and share always pick the same tours, so a retried run takes the same way. $0: two
-reads, no model call. A read error holds nothing (logged): the gate never stops a run that passed every check.
+reads, no model call. The pilot read fails closed (an error fails the run, which is retried, like the AA-1393 hold);
+a sample read error holds nothing (logged): a spot check never stops a run that passed every check.
 """
 from __future__ import annotations
 
@@ -29,17 +30,20 @@ from typing import Iterable, Optional
 
 import structlog
 
+from api.services import content_publish_gate as _gate
 from services.quality import publish_gate_settings
 
 logger = structlog.get_logger()
 
 PILOT, WAVE, RUN = "pilot", "wave_sample", "run_sample"
 OUTCOME = {PILOT: "held_pilot", WAVE: "held_sample", RUN: "held_sample"}
-# The Review Queue row's reason (UI text, English, no issue ids).
+# The Review Queue row's reason (UI text, English, no issue ids). Defined next to the staff-role hold summary
+# (content_publish_gate.HELD_SUMMARIES) so every guard of a held row (dismiss, supersede, an upload Replace, the
+# expiry pass, the UI flag) knows these rows too: only an approver closes them.
 SUMMARY = {
-    PILOT: "Pilot tour: a person reads every pilot agency tour before it goes live. All checks passed.",
-    WAVE: "Sample check: picked from this wave for a person to read before it goes live. All checks passed.",
-    RUN: "Sample check: picked for a person to read before it goes live. All checks passed.",
+    PILOT: _gate.PILOT_HELD_SUMMARY,
+    WAVE: _gate.WAVE_SAMPLE_HELD_SUMMARY,
+    RUN: _gate.RUN_SAMPLE_HELD_SUMMARY,
 }
 UNKNOWN_COUNTRY = "(no country)"
 
@@ -116,11 +120,15 @@ def run_drawn(batch_id: Optional[str], tour_id: str, pct: float) -> bool:
 
 
 async def decide(conn, tour_id: str, batch_id: Optional[str] = None) -> Sample:
-    """Whether the approved version of ``tour_id`` (run ``batch_id``) waits for a person (see the module doc)."""
+    """Whether the approved version of ``tour_id`` (run ``batch_id``) waits for a person (see the module doc).
+
+    The pilot read fails closed: an error there propagates, so the run fails and ``_run_tour_safe`` retries it (the
+    AA-1393 hold does the same), and a pilot agency tour never goes live unread. The sample draw fails open (logged):
+    a share is a spot check, and a read error there never stops a run that passed every check."""
+    row = await conn.fetchrow(PILOT_SQL, tour_id)
+    if row is not None and row["pilot"]:
+        return Sample(hold=True, reason=PILOT)
     try:
-        row = await conn.fetchrow(PILOT_SQL, tour_id)
-        if row is not None and row["pilot"]:
-            return Sample(hold=True, reason=PILOT)
         pct = publish_gate_settings.sample_pct()
         if pct <= 0:
             return PASS
@@ -135,7 +143,7 @@ async def decide(conn, tour_id: str, batch_id: Optional[str] = None) -> Sample:
         if run_drawn(batch_id, tour_id, pct):
             return Sample(hold=True, reason=RUN, pct=pct)
         return Sample(hold=False, pct=pct)
-    except Exception as e:  # noqa: BLE001 — the gate never stops a run that passed every check
+    except Exception as e:  # noqa: BLE001 — a sample is a spot check: it never stops a run that passed every check
         logger.warning("publish_sample_unreadable", tour_id=str(tour_id), error=f"{type(e).__name__}: {e}"[:200])
         return PASS
 

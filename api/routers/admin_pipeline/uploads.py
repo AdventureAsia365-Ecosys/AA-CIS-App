@@ -16,6 +16,7 @@ from shared.tour_liveness import SOURCE_NOT_LIVE, source_not_live_message, sourc
 
 from api.routers.admin_pipeline._publish import hold_for_approval_of, refuse_live_change, refuse_replacing
 from api.routers.admin_pipeline._shared import IngestS3Request, UploadUrlRequest, UploadUrlResponse, logger, router
+from api.services import content_publish_gate as _held_gate
 
 
 # ── POST /admin/upload-url ────────────────────────────────────────────────────
@@ -337,9 +338,10 @@ _STAGING_KEY_HAND_MADE_SQL = """
 
 # AA-1401: was some version of the matched key ever published (a gold_aa_internal.published_tours row, the
 # tour_lifecycle key_was_published test), and does one hold a pending Review Queue row waiting for an approver ($2 =
-# content_publish_gate.HELD_SUMMARY, the _publish._KEY_HELD_ROWS_SQL test)? Either one makes Replace an approver's step
-# for a role that sends tour content for approval (_publish.refuse_replacing).
-_STAGING_KEY_APPROVER_SQL = """
+# list(content_publish_gate.HELD_SUMMARIES), the _publish._KEY_HELD_ROWS_SQL test; AA-1468 adds the pilot and sample
+# holds)? Either one makes Replace an approver's step for a role that sends tour content for approval
+# (_publish.refuse_replacing).
+_STAGING_KEY_APPROVER_SQL = f"""
     LEFT JOIN LATERAL (
         SELECT EXISTS (SELECT 1 FROM silver_aa_internal.raw_tours k
                          JOIN gold_aa_internal.published_tours pt ON pt.tour_id = k.tour_id
@@ -350,7 +352,7 @@ _STAGING_KEY_APPROVER_SQL = """
                         WHERE COALESCE(k.source_group_id, k.tour_id)
                               = COALESCE(us.matched_source_group_id, us.matched_tour_id)
                           AND rq.review_status = 'pending'
-                          AND strpos(coalesce(rq.failure_summary, ''), $2) > 0) AS held
+                          AND {_held_gate.HELD_ROW_MATCH.format(col="rq.failure_summary", arr="$2")}) AS held
     ) kp ON true
 """
 
@@ -371,7 +373,6 @@ async def list_upload_staging(
     would be refused (a role that sends tour content for approval, on a published key or one holding a review that
     waits for an approver): the UI then leaves Replace out and explains Merge / Keep both. A display hint only: the
     decide route refuses on its own (_publish.refuse_replacing)."""
-    from api.services.content_publish_gate import HELD_SUMMARY
     from services.ingestion.tour_match import same_provider
     verify_admin_secret(x_admin_secret)
     needs_approver = hold_for_approval_of(request)
@@ -402,7 +403,7 @@ async def list_upload_staging(
             WHERE us.batch_id = $1::uuid
               AND us.decision = 'pending'
             ORDER BY us.created_at
-        """, batch_id, HELD_SUMMARY)
+        """, batch_id, list(_held_gate.HELD_SUMMARIES))
 
     def _incoming(r) -> dict:
         p = r["parsed_payload"]

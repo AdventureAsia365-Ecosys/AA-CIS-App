@@ -13,7 +13,8 @@ A row closes only when ALL of these hold (:func:`eligible_sql`):
 - not an elephant-riding policy review (``policy_review.row_is_policy_sql``): the content writer rewords those
   (AA-1404);
 - not a held staff rewrite (``failure_summary`` without ``content_publish_gate.HELD_SUMMARY``): only an approver
-  closes one (AA-1393);
+  closes one (AA-1393); nor a pilot or sample hold of the cheap publish gate (AA-1468; every summary of
+  ``content_publish_gate.HELD_SUMMARIES``);
 - the tour's Master is ``active`` with no ``master_status_reason`` (inactive, policy_hold and trashed tours are out);
 - the row's ``version_num`` is LOWER than the live Master's (a newer row may carry a fact fix: kept);
 - no open human draft (``status 'draft'``, ``origin 'human'``) is based on that version (``parent_version_num``);
@@ -92,9 +93,10 @@ def note(live_since: datetime) -> str:
 
 
 def eligible_sql() -> str:
-    """The eligible rows with their facts; $1 = the master tenant, $2 = the held summary, $3 = now, $4 = the minimum
-    age in days (0 = any age). Oldest first, at most :data:`MAX_PER_RUN`; ``FOR UPDATE OF rq SKIP LOCKED`` so a person
-    acting on a row at the same moment wins."""
+    """The eligible rows with their facts; $1 = the master tenant, $2 = the held summaries (text[]), $3 = now, $4 = the
+    minimum age in days (0 = any age). Oldest first, at most :data:`MAX_PER_RUN`; ``FOR UPDATE OF rq SKIP LOCKED`` so a
+    person acting on a row at the same moment wins."""
+    from api.services.content_publish_gate import HELD_ROW_MATCH
     from services.quality import policy_review
     from shared.tour_liveness import live_source_sql
 
@@ -113,7 +115,7 @@ def eligible_sql() -> str:
        AND rq.review_status = 'pending'
        AND ({live_source_sql('rt')})
        AND NOT {policy_review.row_is_policy_sql('rq')}
-       AND strpos(coalesce(rq.failure_summary, ''), $2) = 0
+       AND NOT {HELD_ROW_MATCH.format(col="rq.failure_summary", arr="$2")}
        AND pt.master_status::text = 'active' AND pt.master_status_reason IS NULL
        AND gc.version_num < lgc.version_num
        AND NOT EXISTS (SELECT 1 FROM silver_aa_internal.generated_content d
@@ -146,14 +148,14 @@ async def expire_pass(conn, now: Optional[datetime] = None, days: Optional[int] 
     """The step: with ``days`` (the setting) above 0, close every eligible row at least that old, one audit row each,
     in one transaction; at 0, a dry run that changes nothing and answers ``would_close`` (every eligible row, any
     age) and their ages in days. Database only."""
-    from api.services.content_publish_gate import HELD_SUMMARY
+    from api.services.content_publish_gate import HELD_SUMMARIES
     from services.acp_shared.audit_log import write_audit_log
 
     now = now or datetime.now(timezone.utc)
     days = expire_days() if days is None else days
     out: dict[str, Any] = {"expire_days": days, "rule": RULE_VERSION}
     async with conn.transaction():
-        rows = [dict(r) for r in await conn.fetch(eligible_sql(), MASTER_TENANT, HELD_SUMMARY, now, days)]
+        rows = [dict(r) for r in await conn.fetch(eligible_sql(), MASTER_TENANT, list(HELD_SUMMARIES), now, days)]
         if days <= 0:
             out.update(dry_run=True, would_close=len(rows),
                        ages_days=sorted(_age_days(r["age_from"], now) for r in rows))

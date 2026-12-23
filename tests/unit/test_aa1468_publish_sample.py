@@ -43,8 +43,8 @@ def test_a_run_outside_a_wave_is_drawn_at_the_share():
 
 
 class _Conn:
-    def __init__(self, pilot=False, wave_rows=None, fail=False):
-        self.pilot, self.wave_rows, self.fail, self.sql = pilot, wave_rows or [], fail, []
+    def __init__(self, pilot=False, wave_rows=None, fail=False, fail_wave=False):
+        self.pilot, self.wave_rows, self.fail, self.fail_wave, self.sql = pilot, wave_rows or [], fail, fail_wave, []
 
     async def fetchrow(self, sql, *args):
         self.sql.append(sql)
@@ -54,6 +54,8 @@ class _Conn:
 
     async def fetch(self, sql, *args):
         self.sql.append(sql)
+        if self.fail_wave:
+            raise RuntimeError("database down")
         return self.wave_rows
 
 
@@ -89,5 +91,22 @@ def test_a_share_of_zero_reads_no_wave(monkeypatch):
     assert len(conn.sql) == 1                                                 # the pilot read only
 
 
-def test_a_read_error_holds_nothing():
-    assert asyncio.run(ps.decide(_Conn(fail=True), TOURS_A[0], "b-1")) == ps.PASS
+def test_a_pilot_read_error_fails_the_run_so_it_is_retried():
+    """Fail closed: a pilot agency tour never goes live because its pilot read failed (the run fails and retries)."""
+    with pytest.raises(RuntimeError):
+        asyncio.run(ps.decide(_Conn(fail=True), TOURS_A[0], "b-1"))
+
+
+def test_a_sample_read_error_holds_nothing():
+    """Fail open for the spot check only: the pilot read answered, the wave read failed."""
+    assert asyncio.run(ps.decide(_Conn(fail_wave=True), TOURS_A[0], "b-1")) == ps.PASS
+
+
+def test_every_hold_summary_is_one_only_an_approver_closes():
+    """Every guard of a held row (dismiss, supersede, an upload Replace, the expiry pass, the UI flag) knows the
+    pilot and sample summaries too (content_publish_gate.HELD_SUMMARIES)."""
+    from api.services import content_publish_gate as gate
+    assert set(ps.SUMMARY.values()) <= set(gate.HELD_SUMMARIES)
+    for text in ps.SUMMARY.values():
+        assert gate.is_held_summary(text) and gate.is_held_summary(f"POLICY_REVIEW zz: x; {text}")
+    assert not gate.is_held_summary("Ready for review") and not gate.is_held_summary(None)

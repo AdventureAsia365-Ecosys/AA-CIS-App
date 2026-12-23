@@ -17,7 +17,7 @@ from fastapi import HTTPException
 
 from api.routers import admin_my_work
 from api.routers.admin_pipeline import review
-from api.services.content_publish_gate import HELD_SUMMARY
+from api.services.content_publish_gate import HELD_ROW_MATCH, HELD_SUMMARIES
 from services.jobs import review_assignment_tick_job as job
 from services.quality import policy_review, review_expire as rx
 from services.quality import review_assignment as ra
@@ -33,7 +33,8 @@ def test_the_eligibility_sql_carries_every_exclusion():
     assert "rq.review_status = 'pending'" in sql
     assert "rt.source_status = 'active' AND rt.deleted_at IS NULL" in sql                      # the source is live
     assert f"NOT {policy_review.row_is_policy_sql('rq')}" in sql                                # policy reviews stay
-    assert "strpos(coalesce(rq.failure_summary, ''), $2) = 0" in sql                           # held rewrites stay
+    held = HELD_ROW_MATCH.format(col="rq.failure_summary", arr="$2")
+    assert f"NOT {held}" in sql                                       # held rewrites, pilot and sample holds stay
     assert "pt.master_status::text = 'active' AND pt.master_status_reason IS NULL" in sql      # no hold, no trash
     assert "gc.version_num < lgc.version_num" in sql                                           # newer rows stay
     assert "d.status::text = 'draft' AND d.origin = 'human'" in sql and "d.parent_version_num = gc.version_num" in sql
@@ -88,7 +89,7 @@ async def test_zero_is_a_dry_run_that_counts_and_changes_nothing(monkeypatch):
     conn = _Conn([_row(1, 3), _row(2, 30)])
     out = await rx.expire_pass(conn, NOW, days=0)
     assert out == {"expire_days": 0, "rule": "rule@v1", "dry_run": True, "would_close": 2, "ages_days": [3, 30]}
-    assert conn.fetch.await_args.args[1:] == (rx.MASTER_TENANT, HELD_SUMMARY, NOW, 0)
+    assert conn.fetch.await_args.args[1:] == (rx.MASTER_TENANT, list(HELD_SUMMARIES), NOW, 0)
     conn.execute.assert_not_awaited()
     audit.assert_not_awaited()
 

@@ -120,3 +120,27 @@ async def test_a_held_approved_run_lands_on_ready_to_approve(conn):
 @pytest.mark.asyncio
 async def test_a_held_run_with_a_leftover_soft_code_lands_on_needs_a_fix(conn):
     assert await _held_tab(conn, '["SEO_META_TOO_LONG"]') == ("held_pilot", review_tabs.FIX)
+
+
+@pytest.mark.asyncio
+async def test_every_guard_of_a_held_row_knows_the_pilot_and_sample_holds(conn):
+    """A pilot or sample hold waits for an approver like a staff-role hold: the dismiss / supersede read, the key read
+    of an upload Replace and the expiry pass's exclusion all match its summary (a policy review may prefix it)."""
+    from api.routers.admin_pipeline import _publish
+    from api.services import content_publish_gate as gate
+
+    await _held_tab(conn, "[]")
+    rq = await conn.fetchval("SELECT id::text AS id FROM silver_aa_internal.review_queue WHERE tour_id = $1::uuid",
+                             PILOT_TOUR)
+    held = list(gate.HELD_SUMMARIES)
+    for summary in [*ps.SUMMARY.values(), f"POLICY_REVIEW zz: x; {ps.SUMMARY[ps.WAVE]}", gate.HELD_SUMMARY]:
+        await conn.execute("UPDATE silver_aa_internal.review_queue SET failure_summary = $2 WHERE id = $1::uuid",
+                           rq, summary)
+        assert await conn.fetchval(_publish._HELD_ROW_SQL, rq, held) is True, summary
+        assert await conn.fetchval(_publish._KEY_HELD_ROWS_SQL, PILOT_TOUR, held) is True, summary
+        assert await conn.fetchval(f"SELECT NOT {gate.HELD_ROW_MATCH.format(col='$1::text', arr='$2')} AS ok",
+                                   summary, held) is False
+    await conn.execute("UPDATE silver_aa_internal.review_queue SET failure_summary = 'zz plain review' "
+                       "WHERE id = $1::uuid", rq)
+    assert await conn.fetchval(_publish._HELD_ROW_SQL, rq, held) is False
+    assert await conn.fetchval(_publish._KEY_HELD_ROWS_SQL, PILOT_TOUR, held) is False

@@ -56,8 +56,9 @@ def hold_for_approval_of(request: Request) -> bool:
 
 
 # AA-1393: is this Review Queue row one an S1 run held for approval created (a policy review may prefix its summary)?
-_HELD_ROW_SQL = """
-    SELECT strpos(coalesce(failure_summary, ''), $2) > 0 AS held
+# AA-1468: $2 = list(gate.HELD_SUMMARIES): a pilot or sample hold of the cheap publish gate is held the same way.
+_HELD_ROW_SQL = f"""
+    SELECT {gate.HELD_ROW_MATCH.format(col="failure_summary", arr="$2")} AS held
       FROM silver_aa_internal.review_queue WHERE id = $1::uuid
 """
 
@@ -68,7 +69,7 @@ async def refuse_closing_held(conn: Any, request: Request, review_id: str) -> No
     her own submission with a reject (a recorded reason). No read for any other caller."""
     if not hold_for_approval_of(request):
         return
-    if await conn.fetchval(_HELD_ROW_SQL, review_id, gate.HELD_SUMMARY):
+    if await conn.fetchval(_HELD_ROW_SQL, review_id, list(gate.HELD_SUMMARIES)):
         code = gate.HELD_FOR_APPROVAL
         raise HTTPException(status_code=403, detail={"code": code, "message": gate.MESSAGES[code]},
                             headers={"X-Error-Code": code})
@@ -115,7 +116,7 @@ async def refuse_live_change(request: Request, tour_id: Any, conn: Any = None,
 
 # AA-1401: does some version of the tour's key hold a pending Review Queue row an S1 run held for approval created
 # (the _HELD_ROW_SQL test, over the key; services/tour_lifecycle KEY_EXPR)?
-_KEY_HELD_ROWS_SQL = """
+_KEY_HELD_ROWS_SQL = f"""
     SELECT EXISTS (
         SELECT 1 FROM silver_aa_internal.review_queue rq
           JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id
@@ -123,7 +124,7 @@ _KEY_HELD_ROWS_SQL = """
                                                              FROM silver_aa_internal.raw_tours k
                                                             WHERE k.tour_id = $1::uuid)
            AND rq.review_status = 'pending'
-           AND strpos(coalesce(rq.failure_summary, ''), $2) > 0
+           AND {gate.HELD_ROW_MATCH.format(col="rq.failure_summary", arr="$2")}
     ) AS held
 """
 
@@ -135,7 +136,7 @@ async def refuse_replacing(conn: Any, request: Request, tour_id: Any) -> None:
       replace would switch the live Master off and dismiss the key's pending reviews (a policy review
       included). Merge (a fact draft for an approver) and Keep both (an extra version, nothing live changes) stay hers;
     - a key never published whose versions still hold a pending held row (an S1 submission waiting for an approver,
-      ``gate.HELD_SUMMARY``): 403 ``held_for_approval`` (HELD_REPLACE_APPROVAL_MESSAGE), so the replace never
+      ``gate.HELD_SUMMARIES``): 403 ``held_for_approval`` (HELD_REPLACE_APPROVAL_MESSAGE), so the replace never
       dismisses a row only an approver closes (the rule of :func:`refuse_closing_held`, at key level). A policy review
       is not refused here: since AA-1404 the content writer rewords it, and a new version runs the policy check again.
 
@@ -143,7 +144,7 @@ async def refuse_replacing(conn: Any, request: Request, tour_id: Any) -> None:
     if not hold_for_approval_of(request):
         return
     await refuse_live_change(request, tour_id, conn, message=LIVE_REPLACE_APPROVAL_MESSAGE)
-    if await conn.fetchval(_KEY_HELD_ROWS_SQL, str(tour_id), gate.HELD_SUMMARY):
+    if await conn.fetchval(_KEY_HELD_ROWS_SQL, str(tour_id), list(gate.HELD_SUMMARIES)):
         code = gate.HELD_FOR_APPROVAL
         raise HTTPException(status_code=403, detail={"code": code, "message": HELD_REPLACE_APPROVAL_MESSAGE},
                             headers={"X-Error-Code": code})
