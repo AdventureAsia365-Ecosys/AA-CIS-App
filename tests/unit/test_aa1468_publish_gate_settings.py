@@ -18,7 +18,8 @@ def test_the_seed_is_the_migration_row(key):
     d = _compiled(key)
     assert d is not None, "the settings seed ships in the same PR as its reader"
     assert (float(d.default_value), float(d.min_value), float(d.max_value)) == tuple(float(v) for v in s.SEED[key])
-    assert d.app == "cis" and d.enforced and d.approval == "single"
+    # review fix: the day-oracle values carry decision D6 b and a share of 0 turns the sample off
+    assert d.app == "cis" and d.enforced and d.approval == "maker_checker" and d.evidence_required
 
 
 def test_a_failed_read_serves_the_default(monkeypatch):

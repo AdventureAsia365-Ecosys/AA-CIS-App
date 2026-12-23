@@ -1,6 +1,6 @@
 """AA-1468 (S320) — CIS NEXT_cis: the three settings of the cheap publish gate in shared.setting_definition (conftest
 replays every migration). Registered; each row equals the compiled default the reader serves; values within their
-bounds only; platform scope, single approval, enforced, a complete guide; a re-run changes nothing. Rolled back."""
+bounds only; platform scope, maker_checker approval with evidence required, enforced, a complete guide; a re-run changes nothing. Rolled back."""
 import json
 import os
 import sys
@@ -19,7 +19,7 @@ DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MIG = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
                    "NEXT_cis_aa1468_publish_gate_settings.sql")
 INS = ("INSERT INTO shared.setting_value (key, value, version, proposed_by, reason, evidence_ref) "
-       "VALUES ($1, $2::jsonb, 1, 'admin:zz-a', 'zz test: a reason of at least twenty characters', NULL) RETURNING id")
+       "VALUES ($1, $2::jsonb, 1, 'admin:zz-a', 'zz test: a reason of at least twenty characters', $3) RETURNING id")
 
 
 @pytest_asyncio.fixture
@@ -34,10 +34,10 @@ async def conn():
         await c.close()
 
 
-async def _refused(c, *args):
+async def _refused(c, key, value, evidence="zz-replay-run-1"):
     with pytest.raises(asyncpg.exceptions.CheckViolationError):
         async with c.transaction():
-            await c.fetchval(INS, *args)
+            await c.fetchval(INS, key, value, evidence)
 
 
 @pytest.mark.asyncio
@@ -54,8 +54,8 @@ async def test_registered_and_each_row_is_the_compiled_default(conn):
         default, lo, hi = ps.SEED[key]
         assert float(json.loads(row["d"])) == float(d.default_value) == float(default)
         assert (row["lo"], row["hi"]) == (float(lo), float(hi))
-        assert (row["scope_kind"], row["approval"]) == ("platform", "single")
-        assert row["evidence_required"] is False and row["env_override"] is None and row["enforced"] is True
+        assert (row["scope_kind"], row["approval"]) == ("platform", "maker_checker")
+        assert row["evidence_required"] is True and row["env_override"] is None and row["enforced"] is True
         assert row["guided"] is True and row["label"] == d.label
 
 
@@ -64,8 +64,9 @@ async def test_a_value_must_stay_within_its_bounds(conn):
     await _refused(conn, ps.SAMPLE_PCT, "101")
     await _refused(conn, ps.PRECISION_FLOOR, "0.4")
     await _refused(conn, ps.MIN_LABELS, "5")
-    assert await conn.fetchval(INS, ps.SAMPLE_PCT, "0") is not None
-    assert await conn.fetchval(INS, ps.PRECISION_FLOOR, "0.8") is not None
+    await _refused(conn, ps.PRECISION_FLOOR, "0.6", None)   # a change without its evidence reference
+    assert await conn.fetchval(INS, ps.SAMPLE_PCT, "0", "zz-replay-run-1") is not None
+    assert await conn.fetchval(INS, ps.PRECISION_FLOOR, "0.8", "zz-replay-run-1") is not None
 
 
 @pytest.mark.asyncio
