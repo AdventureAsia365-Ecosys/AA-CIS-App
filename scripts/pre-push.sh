@@ -93,6 +93,10 @@ UNIT_ENV=(COVERAGE_CORE=sysmon ENVIRONMENT=test AWS_REGION=us-west-1 AWS_DEFAULT
 # many last-failed files, drop them (+ --full hint). Keeps a fast run small on a low-RAM machine.
 MAX_TEST_FILES=${AA_PREPUSH_MAX_TEST_FILES:-30}
 TEST_DIRS=(tests/unit tests/acp)
+# AA-1467 (S320): repo-wide registry / lint tests that no name or import match finds, as "<changed path glob>|<test
+# glob>": a matching change (added, changed or deleted) always runs every test of the glob, outside the cap. #1964: a
+# new router file did not run the route-policy tests (test_aa882_*: every router's sample row) and CI went red.
+REGISTRY_TESTS=("api/routers/*.py|tests/unit/test_aa882_*.py")
 # --integration: above this many matched integration test files only the changed ones run (each pytest session replays
 # every migration once; the cap keeps a run short on a low-RAM machine).
 MAX_INTEGRATION_FILES=${AA_PREPUSH_MAX_INTEGRATION_FILES:-12}
@@ -188,12 +192,17 @@ import_pattern() {
 #       a data file under tests/unit or tests/acp: the test files in its folder and the folder above
 #         (quality/cases/*.json -> quality/test_*.py), never the whole root;
 #       .github/workflows/*: the test files that read the workflows folder (paths are often built in segments);
-#       api/migrations/*.sql: the test files that glob the migrations.
+#       api/migrations/*.sql: the test files that glob the migrations;
+#   - a file matching a REGISTRY_TESTS path glob (also when deleted): every test file of its test glob.
 # Prints "OVER <n>" first when more than MAX_TEST_FILES grep matches were cut to the name-matched ones.
 unit_targets() {
-  local f name dir parent leaf hits=() named=() direct=()
+  local f name dir parent leaf rule hits=() named=() direct=()
   for f in "$@"; do
     name=${f##*/}; dir=.; [[ $f == */* ]] && dir=${f%/*}
+    for rule in "${REGISTRY_TESTS[@]}"; do
+      # shellcheck disable=SC2053  # the left part of the rule is a glob on purpose
+      [[ $f == ${rule%%|*} ]] && mapfile -t -O "${#direct[@]}" direct < <(compgen -G "${rule#*|}")
+    done
     if [[ $f == tests/unit/* || $f == tests/acp/* ]]; then
       # AA-1111 (S303): a test file the branch deleted is in the diff but cannot be run (pytest: "file not found").
       if [[ $name == test_*.py ]]; then [[ -f $f ]] && direct+=("$f"); continue; fi
@@ -426,6 +435,13 @@ self_test() {
   r=0; [[ -z $got ]] || r=1; verdict "unit targets: a deleted test file is not selected" "$got" "$r"
   got=$(MAX_TEST_FILES=0 unit_targets services/quality/lint.py | head -1)
   r=0; [[ $got == OVER* ]] || r=1; verdict "unit targets over the cap fall back to name matches" "$got" "$r"
+  # AA-1467 (S320): a router file, new, changed or deleted, runs every route-policy test (test_aa882_*), never capped.
+  got=$(MAX_TEST_FILES=0 unit_targets api/routers/aa1467_new_router.py api/routers/admin_pipeline/gone.py | tr '\n' ' ')
+  local want; want=$(compgen -G 'tests/unit/test_aa882_*.py' | sort | tr '\n' ' ')
+  r=0; [[ -n $want && $got == *"$want"* && $got == *test_aa882_gd3_router_samples.py* ]] || r=1
+  verdict "registry tests: a router file runs every test_aa882_* route-policy test" "$got" "$r"
+  got=$(unit_targets services/aa1467_not_a_router.py | tr '\n' ' ')
+  r=0; [[ $got != *test_aa882_* ]] || r=1; verdict "registry tests: a non-router file does not" "$got" "$r"
   got=$(unit_targets tests/unit/conftest.py | tr '\n' ' ')
   r=0; [[ $got == WARN* ]] || r=1; verdict "root conftest: WARN (run --full), not a quiet skip" "$got" "$r"
   got=$(MAX_TEST_FILES=1000 unit_targets tests/unit/quality/conftest.py | tr '\n' ' ')
