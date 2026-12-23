@@ -3,7 +3,6 @@ tour text of the pilot agency always waits; a tour of an open rerun wave is draw
 set (2 of 30 + 1 of 10 at 5 %), the same tours on every read; a closed wave is not read. Rolled back; invented data."""
 import os
 import sys
-import uuid
 
 import asyncpg
 import pytest
@@ -17,9 +16,9 @@ from services.quality import publish_gate_settings, publish_sample as ps  # noqa
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MASTER = "00000000-0000-0000-0000-000000000001"
 PILOT = "00000000-0000-0000-0000-00000a146801"
-TOURS_A = [str(uuid.UUID(int=0x71468000_0000_4000_8000_000000000000 + i)) for i in range(30)]
-TOURS_B = [str(uuid.UUID(int=0x71468000_0000_4000_8000_000000000100 + i)) for i in range(10)]
-PILOT_TOUR = str(uuid.UUID(int=0x71468000_0000_4000_8000_000000000999))
+TOURS_A = [f"71468000-0000-4000-8000-{i:012d}" for i in range(30)]
+TOURS_B = [f"71468000-0000-4000-8000-{i:012d}" for i in range(100, 110)]
+PILOT_TOUR = f"71468000-0000-4000-8000-{999:012d}"
 
 
 @pytest_asyncio.fixture
