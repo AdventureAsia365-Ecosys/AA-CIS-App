@@ -2,8 +2,9 @@
 
 The S1 auto publish (api/routers/admin_pipeline/_engine.py ``_route_approved``) asks :func:`decide` for each approved
 version before it calls process_export. A held version moves approved -> hitl and enters the Review Queue 'pending'
-(even for a live tour), with the summary below; since it passed every check it lands on the Ready to approve tab
-(services/quality/review_tabs.py), where one click publishes it through the publish gate.
+(even for a live tour), with the summary below. Its tab is the page's Approve rule (services/quality/review_tabs.py):
+Ready to approve when its newest evaluation left no failure code and no brand code (an approved run as a rule), where one
+click publishes it through the publish gate; a run approved with a leftover non-blocking code lands on Needs a fix.
 
 Two reasons to hold, checked in this order:
 

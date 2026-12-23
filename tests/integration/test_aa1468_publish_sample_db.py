@@ -1,6 +1,9 @@
 """AA-1468 (S320) — the cheap publish gate's two reads on Postgres (services/quality/publish_sample.py): a tour with a
 tour text of the pilot agency always waits; a tour of an open rerun wave is drawn per country from the wave's expected
-set (2 of 30 + 1 of 10 at 5 %), the same tours on every read; a closed wave is not read. Rolled back; invented data."""
+set (2 of 30 + 1 of 10 at 5 %), the same tours on every read; a closed wave is not read. A version the gate holds
+through ``_route_approved`` lands on the Review Queue tab of the page's Approve rule: Ready to approve for an approved
+run's clean evaluation, Needs a fix for one with a leftover non-blocking code. Rolled back; invented data."""
+import json
 import os
 import sys
 
@@ -11,7 +14,9 @@ import pytest_asyncio
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER, TTV_STANDIN_DDL  # noqa: E402
 
-from services.quality import publish_gate_settings, publish_sample as ps  # noqa: E402
+from api.routers import admin_pipeline  # noqa: E402
+from api.routers.admin_pipeline import _engine  # noqa: E402
+from services.quality import publish_gate_settings, publish_sample as ps, review_tabs  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MASTER = "00000000-0000-0000-0000-000000000001"
@@ -24,6 +29,7 @@ PILOT_TOUR = f"71468000-0000-4000-8000-{999:012d}"
 @pytest_asyncio.fixture
 async def conn(monkeypatch):
     monkeypatch.setattr(publish_gate_settings, "sample_pct", lambda: 5.0)
+    monkeypatch.setattr(review_tabs, "_approve_floor", lambda: 7.0)
     c = await asyncpg.connect(DSN)
     tr = c.transaction()
     await tr.start()
@@ -81,3 +87,36 @@ async def test_an_open_wave_is_drawn_per_country_and_the_same_on_every_read(conn
 async def test_a_closed_wave_is_not_read(conn):
     await _wave(conn, status="closed")
     assert await conn.fetch(ps.WAVE_SQL, TOURS_A[0]) == []
+
+
+async def _held_tab(c, codes: str) -> tuple[str, str]:
+    """Hold an approved version of the pilot tour through the S1 auto publish; return (outcome, its queue tab)."""
+    gc = await c.fetchval(
+        "INSERT INTO silver_aa_internal.generated_content (tour_id, tenant_id, version_num, aa_name, aa_summary, "
+        "aa_highlights, status) VALUES ($1::uuid, $2::uuid, 1, 'zz1468 Velmora', 'Two days by the Velmora lake', "
+        "'[]'::jsonb, 'approved'::content_status_enum) RETURNING id", PILOT_TOUR, MASTER)
+    await c.execute(
+        "INSERT INTO silver_aa_internal.quality_scores (generated_content_id, tour_id, tenant_id, score_overall, "
+        "failure_codes, brand_audit_status, brand_audit_codes, evaluated_at) "
+        "VALUES ($1, $2::uuid, $3::uuid, 8.6, $4::jsonb, 'pass', '[]', now())", gc, PILOT_TOUR, MASTER, codes)
+    req = admin_pipeline.TourRunRequest(tour_id=PILOT_TOUR, batch_id="b-1468", tenant_id="x")
+    result = {"quality_score": 8.6, "failure_codes": json.loads(codes), "brand_audit_status": "pass"}
+    outcome = await _engine._route_approved(c, req, gc, result)
+    row = await c.fetchrow(
+        f"SELECT rq.review_status::text AS status, {review_tabs.tab_sql(review_tabs.READY)} AS ready, "
+        f"{review_tabs.tab_sql(review_tabs.FIX)} AS fix FROM silver_aa_internal.review_queue rq "
+        "WHERE rq.generated_content_id = $1", gc)
+    assert row["status"] == "pending" and row["ready"] != row["fix"]
+    assert await c.fetchval("SELECT status::text AS s FROM silver_aa_internal.generated_content WHERE id = $1",
+                            gc) == "hitl"
+    return outcome, (review_tabs.READY if row["ready"] else review_tabs.FIX)
+
+
+@pytest.mark.asyncio
+async def test_a_held_approved_run_lands_on_ready_to_approve(conn):
+    assert await _held_tab(conn, "[]") == ("held_pilot", review_tabs.READY)
+
+
+@pytest.mark.asyncio
+async def test_a_held_run_with_a_leftover_soft_code_lands_on_needs_a_fix(conn):
+    assert await _held_tab(conn, '["SEO_META_TOO_LONG"]') == ("held_pilot", review_tabs.FIX)
