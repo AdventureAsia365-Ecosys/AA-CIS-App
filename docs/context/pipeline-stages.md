@@ -97,7 +97,9 @@
   pilot agency has a tour text of, and a stratified share of each open rerun wave (`cis.content.s1.auto_publish_sample_pct`,
   default 5 %, per country `ceil(share x tours)`; a run outside a wave drawn alone at the share) take the approval hold
   (`hitl`, Review Queue `pending`; Ready to approve tab when its newest evaluation has no failure or brand code, else
-  Needs a fix), outcomes `held_pilot` / `held_sample`. A meal promise (the
+  Needs a fix), outcomes `held_pilot` / `held_sample`. Such a row is held for every guard (only an approver closes it:
+  `content_publish_gate.HELD_SUMMARIES`); the pilot read fails closed (the run fails and retries), the sample read fails
+  open. A meal promise (the
   copy guard `meal_promise`, redraft mode) still on the final page after the one redraft is held
   (`graph.meal_promise_hold`: `INCLUSION_CONTRADICTED`, `manual_check`, no rewrite).
   A day list in the source ("Day 05 & 06", "Day 11, 12 & 13") is a range (S248). A meta ending in a two-word
