@@ -36,7 +36,7 @@ async def conn(monkeypatch):
             "INSERT INTO shared.tenants (tenant_id, name, slug, plan_tier, posts_per_week, kind, is_pilot, "
             "pilot_ends_at) VALUES ($1::uuid, 'Probe Zemlia Tours', 'aa1468-zemlia', 'starter', 3, 'agency', true, "
             "now() + interval '7 days')", PILOT)
-        for tours, country in ((TOURS_A, "Freedonia"), (TOURS_B, "Sylvania"), ([PILOT_TOUR], "Freedonia")):
+        for tours, country in ((TOURS_A, "Vietnam"), (TOURS_B, "Laos"), ([PILOT_TOUR], "Vietnam")):
             for t in tours:
                 await c.execute(
                     "INSERT INTO silver_aa_internal.raw_tours (tour_id, tenant_id, batch_id, src_name, country, "
@@ -73,7 +73,7 @@ async def test_an_open_wave_is_drawn_per_country_and_the_same_on_every_read(conn
     assert len(held & set(TOURS_A)) == 2 and len(held & set(TOURS_B)) == 1
     assert held == {t for t in TOURS_A + TOURS_B if (await ps.decide(conn, t, "b-other")).hold}
     s = await ps.decide(conn, sorted(held)[0], "b-1468")
-    assert s.reason == ps.WAVE and s.wave_id == wave and s.stratum in {"freedonia", "sylvania"}
+    assert s.reason == ps.WAVE and s.wave_id == wave and s.stratum in {"vietnam", "laos"}
 
 
 @pytest.mark.asyncio
