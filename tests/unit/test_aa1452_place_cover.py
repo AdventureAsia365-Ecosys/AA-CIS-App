@@ -22,7 +22,7 @@ def _run(coro):
 
 
 class FakeConn:
-    def __init__(self, *, current=None, stored=None, candidate=True, place=True, merged=False, prior=None):
+    def __init__(self, *, current=None, stored=None, candidate="auto", place=True, merged=False, prior=None):
         self.current, self.stored, self.candidate, self.place = current, stored, candidate, place
         self.merged, self.prior = merged, prior
         self.calls: list[tuple[str, tuple]] = []
@@ -48,11 +48,11 @@ class FakeConn:
                     "chosen_at": dt.datetime(2026, 12, 1, tzinfo=dt.timezone.utc)}
         if sql == PC.COVER_SQL:
             return {"photo_id": NEW, "path": f"/content/photos/{NEW}"}
+        if sql == PC.CANDIDATE_SQL:
+            return {"source": self.candidate} if self.candidate else None
         raise AssertionError(sql)
 
     async def fetchval(self, sql, *args):
-        if sql == PC.CANDIDATE_SQL:
-            return 1 if self.candidate else None
         if "SELECT cover_image_url" in sql:
             return self.stored
         raise AssertionError(sql)
@@ -98,36 +98,49 @@ def test_a_choice_stores_the_photo_who_and_the_cover_and_audits_last(audit, fill
     conn = FakeConn(stored=FOREIGN)
     done = _run(PC.choose(conn, PLACE, NEW, actor="admin:zz", base=BASE))
     assert done == {"destination_id": PLACE, "chosen_photo_id": NEW, "previous_photo_id": None, "changed": True}
-    assert _sqls(conn) == [PC.SET_SQL, PC.STORE_SQL]
+    assert _sqls(conn) == [PC.SET_SQL, PC.PIN_SQL, PC.STORE_SQL]
     assert conn.calls[0][1] == (PLACE, NEW, "admin:zz")
-    assert conn.calls[1][1] == (PLACE, BASE)
+    assert conn.calls[1][1] == (NEW, PLACE)
+    assert conn.calls[2][1] == (PLACE, BASE)
     assert fills == []
     assert audit == [{"tenant_id": None, "actor": "admin:zz", "action": "photo_place_cover.chosen",
                       "resource_type": "destination", "resource_id": PLACE,
                       "details": {"before": None, "after": NEW, "undo": False, "auto_url": FOREIGN,
-                                  "url_before": FOREIGN, "url_after": f"{BASE}/content/photos/{NEW}?size=large"}}]
+                                  "url_before": FOREIGN, "url_after": f"{BASE}/content/photos/{NEW}?size=large",
+                                  "pinned_from": "auto"}}]
 
 
 def test_back_to_automatic_restores_the_cover_from_before_the_choices_then_refills(audit, fills):
     conn = FakeConn(current=NEW, stored=f"{BASE}/content/photos/{NEW}?size=large",
-                    prior={"photo_id": NEW, "auto_url": FOREIGN})
+                    prior={"photo_id": NEW, "auto_url": FOREIGN, "pinned_from": "auto"})
     done = _run(PC.choose(conn, PLACE, None, actor="admin:zz", base=BASE, expect=True, expected_photo_id=NEW))
     assert done["chosen_photo_id"] is None and done["previous_photo_id"] == NEW
-    assert conn.calls == [(PC.CLEAR_SQL, (PLACE, FOREIGN))]
+    assert conn.calls == [(PC.UNPIN_SQL, (NEW, PLACE)), (PC.CLEAR_SQL, (PLACE, FOREIGN))]
     assert fills == [PLACE]
     assert audit[0]["details"]["undo"] is True and audit[0]["details"]["url_after"] == FOREIGN
 
 
 def test_a_chain_of_choices_carries_the_first_cover(audit, fills):
     conn = FakeConn(current=OLD, stored=f"{BASE}/content/photos/{OLD}?size=large",
-                    prior={"photo_id": OLD, "auto_url": None})
+                    prior={"photo_id": OLD, "auto_url": None, "pinned_from": "auto"})
     _run(PC.choose(conn, PLACE, NEW, actor="admin:zz", base=BASE))
     assert audit[0]["details"]["auto_url"] is None
+    assert _sqls(conn) == [PC.UNPIN_SQL, PC.SET_SQL, PC.PIN_SQL, PC.STORE_SQL]
+    assert conn.calls[0][1] == (OLD, PLACE)
+
+
+@pytest.mark.parametrize("pinned_from", ["manual", None])
+def test_a_photo_that_was_set_by_hand_keeps_its_mark_when_the_choice_leaves(pinned_from, audit, fills):
+    conn = FakeConn(current=OLD, stored=f"{BASE}/content/photos/{OLD}?size=large",
+                    prior={"photo_id": OLD, "auto_url": None, "pinned_from": pinned_from}, candidate="manual")
+    _run(PC.choose(conn, PLACE, NEW, actor="admin:zz", base=BASE))
+    assert PC.UNPIN_SQL not in _sqls(conn)
+    assert audit[0]["details"]["pinned_from"] == "manual"
 
 
 def test_a_prior_row_of_another_choice_is_not_trusted(audit, fills):
     stored = f"{BASE}/content/photos/{OLD}?size=large"
-    conn = FakeConn(current=OLD, stored=stored, prior={"photo_id": NEW, "auto_url": FOREIGN})
+    conn = FakeConn(current=OLD, stored=stored, prior={"photo_id": NEW, "auto_url": FOREIGN, "pinned_from": "auto"})
     _run(PC.choose(conn, PLACE, None, actor="admin:zz", base=BASE))
     assert conn.calls == [(PC.CLEAR_SQL, (PLACE, stored))]
 
@@ -148,7 +161,7 @@ def test_the_same_choice_writes_nothing(audit, fills):
 
 @pytest.mark.parametrize("kw, code, status", [
     ({"place": False}, "not_found", 404), ({"merged": True}, "merged", 409),
-    ({"candidate": False}, "not_a_place_photo", 422)])
+    ({"candidate": None}, "not_a_place_photo", 422)])
 def test_refusals(kw, code, status, audit, fills):
     conn = FakeConn(**kw)
     with pytest.raises(PC.CoverError) as exc:

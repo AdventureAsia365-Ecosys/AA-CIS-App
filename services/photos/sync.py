@@ -691,7 +691,6 @@ CLEAR_GONE_COVERS_SQL = """
 
 # $1 public base, $2 the job-owned cover prefix (base + /content/photos/). AA-1452: the position-1 photo is the one
 # staff chose for the place when there is a choice (CIS 562), so the refill writes the choice and never moves it.
-# chose for the place when there is a choice (CIS 562), so the refill writes the choice and never moves it.
 FILL_COVERS_SQL = """
         UPDATE shared.destinations d SET cover_image_url = $1 || p.path || '?size=large'
           FROM shared.v_destination_photos p

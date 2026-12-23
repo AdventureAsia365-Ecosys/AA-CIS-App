@@ -13,6 +13,13 @@ from before the first choice is kept in the audit row (``auto_url``) and carried
 going back to no choice puts it back and then runs the refill rule for that place, so an undo restores the previous
 cover exactly.
 
+A choice also pins the chosen photo to the place: its ``destination_match_source`` becomes ``'manual'``, the CIS 303
+mark of a place a person set, which every automatic writer leaves alone (the photo sync's re-match and tour-change
+rules, the place recheck's move; the destination match and the photo place matcher only fill an empty place). So only
+a person ends a choice: unlinking, moving or hiding the photo. The source the photo had is kept in the audit row
+(``pinned_from``); when the choice moves to another photo or back to the automatic cover, a photo the choice pinned from
+``'auto'`` gets ``'auto'`` again (only while it is still at the place and still pinned), so the matchers own it again.
+
 Undo is a second choice: the caller sends the previous photo id (or null: the automatic cover again) with the photo
 it expects to replace, so an undo never overwrites someone else's newer choice (409 ``cover_changed``).
 """
@@ -41,12 +48,13 @@ COVER_SQL = """SELECT v.photo_id::text AS photo_id, v.path FROM shared.v_destina
                 WHERE v.destination_id = $1::uuid AND v.position = 1"""
 LOCK_SQL = """SELECT d.cover_photo_id::text AS chosen, d.cover_image_url, d.duplicate_of
                 FROM shared.destinations d WHERE d.id = $1::uuid FOR UPDATE"""
-CANDIDATE_SQL = """SELECT 1 FROM shared.place_photo p
+CANDIDATE_SQL = """SELECT p.destination_match_source AS source FROM shared.place_photo p
                     WHERE p.id = $1::uuid AND p.destination_id = $2::uuid AND p.status = 'matched'
                       AND p.s3_key_large IS NOT NULL"""
 # The place's latest cover choice (chain_seq: the audit trigger's insert order). Its ``auto_url`` is the stored cover
 # from before the first of the choices that followed each other up to now.
-PRIOR_SQL = """SELECT a.details->>'after' AS photo_id, a.details->>'auto_url' AS auto_url
+PRIOR_SQL = """SELECT a.details->>'after' AS photo_id, a.details->>'auto_url' AS auto_url,
+                      a.details->>'pinned_from' AS pinned_from
                  FROM acp_shared.audit_log a
                 WHERE a.action = $1 AND a.resource_type = 'destination' AND a.resource_id = $2
                 ORDER BY a.chain_seq DESC NULLS LAST, a.created_at DESC LIMIT 1"""
@@ -59,6 +67,13 @@ CLEAR_SQL = """UPDATE shared.destinations SET cover_photo_id = NULL, cover_chose
 STORE_SQL = """UPDATE shared.destinations d SET cover_image_url = $2 || v.path || '?size=large'
                  FROM shared.v_destination_photos v
                 WHERE d.id = $1::uuid AND v.destination_id = d.id AND v.position = 1"""
+# A choice pins its photo to the place (the CIS 303 'a person set it' mark), so no automatic writer moves it.
+PIN_SQL = """UPDATE shared.place_photo SET destination_match_source = 'manual', updated_at = now()
+            WHERE id = $1::uuid AND destination_id = $2::uuid AND destination_match_source IS DISTINCT FROM 'manual'"""
+# The choice leaves a photo it pinned from 'auto': the matchers own it again (only while nothing else changed it).
+UNPIN_SQL = """UPDATE shared.place_photo SET destination_match_source = 'auto', updated_at = now()
+              WHERE id = $1::uuid AND destination_id = $2::uuid AND destination_match_source = 'manual'"""
+AUTO = "auto"
 ACTOR_MAX = 64   # technical-constant: the CHECK of destinations.cover_chosen_by (CIS 562) and the audit actor
 
 
@@ -96,17 +111,20 @@ async def describe(conn, destination_id: str, *, base: str) -> dict:
     }
 
 
-async def _auto_url(conn, destination_id: str, current: Optional[str], stored: Optional[str]) -> Optional[str]:
-    """The stored cover from before the running chain of choices: the latest audit row's ``auto_url`` when that row
-    made the current choice, else the cover stored now (no choice yet, or a choice the audit cannot explain)."""
+async def _prior(conn, destination_id: str, current: Optional[str],
+                 stored: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+    """(auto_url, pinned_from) of the current choice. ``auto_url``: the stored cover from before the running chain of
+    choices: the latest audit row's when that row made the current choice, else the cover stored now (no choice yet,
+    or a choice the audit cannot explain). ``pinned_from``: the source the current photo had before the choice pinned
+    it (None: unknown, so the pin stays)."""
     from services.acp_shared.audit_log import PlatformAuditAction
 
     if current is None:
-        return stored
+        return stored, None
     prior = await conn.fetchrow(PRIOR_SQL, PlatformAuditAction.PHOTO_PLACE_COVER_CHOSEN, destination_id)
     if prior is not None and prior["photo_id"] == current:
-        return prior["auto_url"]
-    return stored
+        return prior["auto_url"], prior["pinned_from"]
+    return stored, None
 
 
 async def choose(conn, destination_id: str, photo_id: Optional[str], *, actor: str, base: str, expect: bool = False,
@@ -129,21 +147,28 @@ async def choose(conn, destination_id: str, photo_id: Optional[str], *, actor: s
                 "changed": False}
     if photo_id is not None and locked["duplicate_of"] is not None:
         raise CoverError(409, "merged", "This place was merged into another one: choose the cover there")
-    if photo_id is not None and await conn.fetchval(CANDIDATE_SQL, photo_id, destination_id) is None:
-        raise CoverError(422, "not_a_place_photo", "Choose a matched photo of this place that has its picture file")
-    auto_url = await _auto_url(conn, destination_id, current, stored)
+    pinned_from = None
+    if photo_id is not None:
+        candidate = await conn.fetchrow(CANDIDATE_SQL, photo_id, destination_id)
+        if candidate is None:
+            raise CoverError(422, "not_a_place_photo", "Choose a matched photo of this place that has its picture file")
+        pinned_from = candidate["source"]
+    auto_url, current_pinned_from = await _prior(conn, destination_id, current, stored)
+    if current is not None and current_pinned_from == AUTO:
+        await conn.execute(UNPIN_SQL, current, destination_id)
     if photo_id is None:
         await conn.execute(CLEAR_SQL, destination_id, auto_url)
         await fill_destination_covers(conn, destination_id)
     else:
         await conn.execute(SET_SQL, destination_id, photo_id, actor)
+        await conn.execute(PIN_SQL, photo_id, destination_id)
         await conn.execute(STORE_SQL, destination_id, base)
     after_url = await conn.fetchval("SELECT cover_image_url FROM shared.destinations WHERE id = $1::uuid",
                                     destination_id)
     await write_audit_log(conn, tenant_id=None, actor=actor, action=PlatformAuditAction.PHOTO_PLACE_COVER_CHOSEN,
                           resource_type="destination", resource_id=destination_id,
                           details={"before": current, "after": photo_id, "undo": expect, "auto_url": auto_url,
-                                   "url_before": stored, "url_after": after_url})
+                                   "url_before": stored, "url_after": after_url, "pinned_from": pinned_from})
     return {"destination_id": destination_id, "chosen_photo_id": photo_id, "previous_photo_id": current,
             "changed": True}
 
