@@ -208,6 +208,9 @@ E2E_READ_ONLY = "e2e_read_only"
 E2E_NOT_ALLOWED_HERE = "e2e_not_allowed_here"
 # A10h: the E2E owner outside its exact scope (row / token shape) or acting on an owner, the business owner or itself.
 E2E_OWNER_SCOPE = "e2e_owner_scope"
+# AA-1467 (A10h-2): the E2E owner sending a CRM agency write (create, first-owner invite, onboarding) for a tenant that
+# is not synthetic (the same string the CRM answers; api/core/e2e_tenant_writes.refuse_e2e_owner_real_crm_tenant).
+E2E_SYNTHETIC_ONLY = "e2e_synthetic_only"
 
 READ_METHODS: frozenset[str] = frozenset({"GET", "HEAD", "OPTIONS"})
 
