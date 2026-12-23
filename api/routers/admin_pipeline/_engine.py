@@ -578,9 +578,9 @@ async def _route_approved(conn, req: TourRunRequest, version_id, result: dict) -
     AA-1468: the cheap publish gate (services/quality/publish_sample.py) before every auto publish: a pilot agency
     tour, or a tour drawn for the sample of its wave, takes the same hold (approved -> 'hitl', Review Queue 'pending',
     one transaction) with its own summary and outcome (``held_pilot`` / ``held_sample``). Its tab is the page's Approve
-    rule (services/quality/review_tabs.py): Ready to approve when its newest evaluation left no failure code and no brand
-    code (an approved run as a rule); a run approved with a leftover non-blocking code or a repaired brand flag lands on
-    Needs a fix, as the Approve rule refuses a row with a failure code."""
+    rule (services/quality/review_tabs.py): Ready to approve when its newest evaluation left no failure code and no
+    brand code (an approved run as a rule); a run approved with a leftover non-blocking code or a repaired brand flag
+    lands on Needs a fix, as the Approve rule refuses a row with a failure code."""
     sample = _sample.PASS
     if not req.hold_for_approval:
         sample = await _sample.decide(conn, req.tour_id, req.batch_id)

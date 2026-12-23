@@ -190,7 +190,8 @@ def test_every_publish_names_its_exit():
         for n in ast.walk(ast.parse(src)):
             if isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", None)) == "process_export":
                 kws = {k.arg for k in n.keywords}
-                assert "contract_exit" in kws, f"{path.relative_to(ROOT)}:{n.lineno} process_export without contract_exit"
+                where = f"{path.relative_to(ROOT)}:{n.lineno}"
+                assert "contract_exit" in kws, f"{where} process_export without contract_exit"
 
 
 def test_the_exit_table_names_every_s1_exit_of_the_design():

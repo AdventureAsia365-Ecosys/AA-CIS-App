@@ -1,6 +1,7 @@
 """AA-1468 (S320) — CIS 561: the three settings of the cheap publish gate in shared.setting_definition (conftest
 replays every migration). Registered; each row equals the compiled default the reader serves; values within their
-bounds only; platform scope, maker_checker approval with evidence required, enforced, a complete guide; a re-run changes nothing. Rolled back."""
+bounds only; platform scope, maker_checker approval with evidence required, enforced, a complete guide; a re-run
+changes nothing. Rolled back."""
 import json
 import os
 import sys
