@@ -4,7 +4,8 @@ model, no database.
 * ``source_wording``: the page names the text it was written from ("The source rates the day as moderate"). Fires
   FORBIDDEN_WORD: hard, held for review when a redraft does not clear it.
 * ``meal_promise``: the page promises a meal the price leaves out ("plus lunch"). Recorded in ``quality_shadow`` as
-  INCLUSION_CONTRADICTED (the code and the class the taxonomy has for it, mode shadow); never a hold.
+  INCLUSION_CONTRADICTED (the code and the class the taxonomy has for it, mode shadow). AA-1468: in redraft mode a
+  promise still on the FINAL page after the one redraft holds the version (graph.meal_promise_hold).
 
 Either one sends the first draft back to the writer once, with the sentences quoted (``s1_train.route_after_judge``).
 That is the seeded default of their settings (``services/quality/copy_guard_modes.py``). Set to ``shadow``, a guard only
@@ -60,6 +61,16 @@ def _acting_hits(tour: Optional[dict], page: Optional[dict]) -> tuple[list[dict]
     """(source wording, promised meals) of ``page``, each empty unless its mode acts on a draft."""
     return (source_wording.find(page) if modes.source_wording_mode() == modes.ENFORCE else [],
             meal_promise.promised_meals(tour, page) if modes.meal_promise_mode() == modes.REDRAFT else [])
+
+
+def meal_promise_acts() -> bool:
+    """AA-1468: the meal guard acts on a draft (redraft mode): a promise left on the final page is then held."""
+    return modes.meal_promise_mode() == modes.REDRAFT
+
+
+def promised_meals(tour: Optional[dict], page: Optional[dict]) -> list[dict]:
+    """AA-1468: the meal promises of ``page`` (the pure rule, whatever the mode)."""
+    return meal_promise.promised_meals(tour, page) if page else []
 
 
 def names_source(state: dict) -> bool:

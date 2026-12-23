@@ -88,6 +88,20 @@
   and changes no score or verdict. A code moves to enforce (`DAY_ORACLE_MODES`) only after a precision read on
   stored tours (`scripts/aa925/day_oracle_report.py`, D5: ≥ 0.70 with the Wilson bound); an enforced code is an
   A1 hard code (`_HARD_BLOCK_CODES`, rewrite class) and stays shadow on a tenant rewrite (T2/T3).
+  AA-1468 (D6 b): a code set to enforce acts only on the tech lead's labels (`services/quality/day_oracle_gate.py`:
+  at least `cis.quality.day_oracle_enforce_min_labels` labels, precision at least
+  `cis.quality.day_oracle_enforce_precision_floor`, counts in `services/quality/day_oracle_precision.json`; agent
+  pre-labels never count); without them it stays shadow. The report's `--labels-template` / `--precision` steps run
+  offline on a saved report.
+- **A1 cheap publish gate** (AA-1468, `services/quality/publish_sample.py`): before an S1 auto publish, a tour the
+  pilot agency has a tour text of, and a stratified share of each open rerun wave (`cis.content.s1.auto_publish_sample_pct`,
+  default 5 %, per country `ceil(share x tours)`; a run outside a wave drawn alone at the share) take the approval hold
+  (`hitl`, Review Queue `pending`; Ready to approve tab when its newest evaluation has no failure or brand code, else
+  Needs a fix), outcomes `held_pilot` / `held_sample`. Such a row is held for every guard (only an approver closes it:
+  `content_publish_gate.HELD_SUMMARIES`); the pilot read fails closed (the run fails and retries), the sample read fails
+  open. A meal promise (the
+  copy guard `meal_promise`, redraft mode) still on the final page after the one redraft is held
+  (`graph.meal_promise_hold`: `INCLUSION_CONTRADICTED`, `manual_check`, no rewrite).
   A day list in the source ("Day 05 & 06", "Day 11, 12 & 13") is a range (S248). A meta ending in a two-word
   capitalised place name ("…and Hoi An.") is not a weak ending (S248).
 - **S1 fact table + code checks** (S248, M2a S1-first step 1, Refs AA-645; offline only, not wired into the graph —

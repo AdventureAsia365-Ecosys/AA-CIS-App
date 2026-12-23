@@ -49,7 +49,8 @@ NOT_EXITS = {
         "publish)",
     "api/routers/admin_pipeline/_engine.py::_route_approved":
         "the approval hold (AA-1393): an approved S1 version a custom role without content.publish started moves back "
-        "to 'hitl' for the Review Queue (no text, no publish); otherwise it calls the _auto_publish exit",
+        "to 'hitl' for the Review Queue (no text, no publish), and so does a pilot agency tour or a tour drawn for "
+        "the sample of its wave (AA-1468); otherwise it calls the _auto_publish exit",
     "services/validation/handler.py::process_validation":
         "the legacy Step Functions validation handler (no live caller; ADR 0020 W0 lists legacy paths for removal)",
 }
@@ -189,7 +190,8 @@ def test_every_publish_names_its_exit():
         for n in ast.walk(ast.parse(src)):
             if isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", None)) == "process_export":
                 kws = {k.arg for k in n.keywords}
-                assert "contract_exit" in kws, f"{path.relative_to(ROOT)}:{n.lineno} process_export without contract_exit"
+                where = f"{path.relative_to(ROOT)}:{n.lineno}"
+                assert "contract_exit" in kws, f"{where} process_export without contract_exit"
 
 
 def test_the_exit_table_names_every_s1_exit_of_the_design():

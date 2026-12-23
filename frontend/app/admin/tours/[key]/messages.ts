@@ -43,7 +43,7 @@ export const TW = defineMessages(
     sku: "SKU",
     catalogKey: "Catalog key",
     published: "Last published",
-    quality: "Quality score",
+    quality: "Checks passed (score)",
     lifecycle: "Lifecycle",
     // days
     daysTitle: "Days",
@@ -126,7 +126,7 @@ export const TW = defineMessages(
     sku: "SKU",
     catalogKey: "Mã catalog",
     published: "Publish gần nhất",
-    quality: "Điểm chất lượng",
+    quality: "Điểm đạt các bước kiểm",
     lifecycle: "Vòng đời",
     daysTitle: "Các ngày",
     daysFromSource: "Lấy từ sheet nguồn (chưa có bản Master).",

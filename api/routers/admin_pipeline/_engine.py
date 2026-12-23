@@ -18,6 +18,7 @@ from api.services import content_publish_gate as _gate  # AA-1393: the held row'
 from services.quality.registry import threshold
 from services.quality import final_contract as _fcon  # AA-1047 W1 (REPORT-mode exit contract)
 from services.quality import lineage as _lineage  # AA-1052 W6 (writer-time lineage stamp)
+from services.quality import publish_sample as _sample  # AA-1468: the cheap publish gate
 
 from api.routers.admin_pipeline._shared import (
     TourRunRequest, _CONTENT_INSERT_ERRORS, _MASTER_TENANT_ID, _REWRITE_CLASS_HARD_CODES, _build_generated_metadata,
@@ -572,10 +573,20 @@ async def _route_approved(conn, req: TourRunRequest, version_id, result: dict) -
     AA-1410: the auto-publish switch of such a run (services/content_generation/s1_custom_role_auto.py, shipped as
     shadow; 'on' is locked). Shadow: the hold above, unchanged, plus one audit row of what 'on' would do, written last
     in the same transaction (an evaluation error is recorded, never raised). 'On' (unreachable in AA-1410): the S1 auto
-    publish when every rule passes, else the hold. Returns the run's outcome (s1_custom_role_auto.OUTCOMES key)."""
+    publish when every rule passes, else the hold. Returns the run's outcome (s1_custom_role_auto.OUTCOMES key).
+
+    AA-1468: the cheap publish gate (services/quality/publish_sample.py) before every auto publish: a pilot agency
+    tour, or a tour drawn for the sample of its wave, takes the same hold (approved -> 'hitl', Review Queue 'pending',
+    one transaction) with its own summary and outcome (``held_pilot`` / ``held_sample``). Its tab is the page's Approve
+    rule (services/quality/review_tabs.py): Ready to approve when its newest evaluation left no failure code and no
+    brand code (an approved run as a rule); a run approved with a leftover non-blocking code or a repaired brand flag
+    lands on Needs a fix, as the Approve rule refuses a row with a failure code."""
+    sample = _sample.PASS
     if not req.hold_for_approval:
-        return await _auto_publish(conn, req, version_id, result)
-    mode = await _auto.read_mode(conn)
+        sample = await _sample.decide(conn, req.tour_id, req.batch_id)
+        if not sample.hold:
+            return await _auto_publish(conn, req, version_id, result)
+    mode = await _auto.read_mode(conn) if req.hold_for_approval else "off"
     summary = {**result, "hard_block_codes": sorted(_surviving_hard_codes(result)),
                "publishable": _is_publishable(result)}
     kw = dict(tour_id=req.tour_id, version_id=str(version_id), started_by=req.started_by, result=summary)
@@ -583,16 +594,19 @@ async def _route_approved(conn, req: TourRunRequest, version_id, result: dict) -
     if mode == "on":
         decision = await _auto.evaluate(conn, mode=mode, **kw)
         if decision.publish:
+            sample = await _sample.decide(conn, req.tour_id, req.batch_id)   # AA-1468: the gate holds here too
+        if decision.publish and not sample.hold:
             outcome = await _auto_publish(conn, req, version_id, result)
             async with conn.transaction():
                 await _auto.record(conn, _auto.after_export(decision, outcome))
             return outcome
-    logger.info("s1_export_held_for_approval", tour_id=req.tour_id, version_id=str(version_id), switch=mode)
-    outcome = "held_for_approval"
+    logger.info("s1_export_held_for_approval", tour_id=req.tour_id, version_id=str(version_id), switch=mode,
+                sample=sample.reason, wave_id=sample.wave_id, stratum=sample.stratum)
+    outcome = sample.outcome or "held_for_approval"
     async with conn.transaction():
         await conn.execute(_HOLD_SQL, str(version_id))
-        await _enqueue_review(conn, req.tour_id, version_id, result, failure_summary=HELD_FOR_APPROVAL_SUMMARY,
-                              held=True)
+        await _enqueue_review(conn, req.tour_id, version_id, result,
+                              failure_summary=sample.summary or HELD_FOR_APPROVAL_SUMMARY, held=True)
         if mode != "off":
             decision = decision or await _auto.evaluate(conn, mode=mode, **kw)
             if decision.decision == _auto.WOULD_PUBLISH:

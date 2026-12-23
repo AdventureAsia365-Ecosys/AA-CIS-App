@@ -43,6 +43,26 @@ HELD_FOR_APPROVAL = "held_for_approval"   # AA-1393: that role dismissing or sup
 # this text (a policy review may prefix it), so it is a contract: change it only with a data fix of the pending rows.
 HELD_SUMMARY = ("Waiting for approval: this rewrite passed every check. The staff role that started it "
                 "sends tour content for approval, so an administrator or a content lead publishes it.")
+# AA-1468: the cheap publish gate (services/quality/publish_sample.py) holds a pilot agency tour and a sampled share of
+# each auto-published wave the same way (approved -> hitl, a pending row waiting for an approver). The same contract.
+PILOT_HELD_SUMMARY = "Pilot tour: a person reads every pilot agency tour before it goes live. All checks passed."
+WAVE_SAMPLE_HELD_SUMMARY = ("Sample check: picked from this wave for a person to read before it goes live. "
+                            "All checks passed.")
+RUN_SAMPLE_HELD_SUMMARY = "Sample check: picked for a person to read before it goes live. All checks passed."
+# Every summary of a row only an approver closes. Each guard of a held row tests all of them in one way: SQL through
+# :data:`HELD_ROW_MATCH` with ``list(HELD_SUMMARIES)`` as the text[] parameter, Python through :func:`is_held_summary`.
+HELD_SUMMARIES = (HELD_SUMMARY, PILOT_HELD_SUMMARY, WAVE_SAMPLE_HELD_SUMMARY, RUN_SAMPLE_HELD_SUMMARY)
+# SQL: does the summary column ``{col}`` hold one of the summaries in the text[] parameter ``{arr}`` (anywhere in it:
+# a policy review may prefix it)? ``HELD_ROW_MATCH.format(col="rq.failure_summary", arr="$2")``.
+HELD_ROW_MATCH = ("EXISTS (SELECT 1 FROM unnest({arr}::text[]) AS held_s(s) "
+                  "WHERE strpos(coalesce({col}, ''), held_s.s) > 0)")
+
+
+def is_held_summary(failure_summary: Optional[str]) -> bool:
+    """Does this Review Queue summary name a row only an approver closes (one of :data:`HELD_SUMMARIES` anywhere)?"""
+    text = failure_summary or ""
+    return any(h in text for h in HELD_SUMMARIES)
+
 
 _SWITCH_SQL = """
     SELECT value::text AS value_text FROM shared.setting_value
@@ -119,5 +139,7 @@ def refusal(*, switch: bool, perms: Iterable[str], actor: Optional[str],
     return None
 
 
-__all__ = ["APPROVAL_REQUIRED", "CONTENT_PUBLISH", "HELD_FOR_APPROVAL", "HELD_SUMMARY", "MESSAGES",
-           "PUBLISH_TWO_PERSON_KEY", "SAME_PERSON", "TWO_PERSON_REQUIRED", "needs_approval", "refusal", "switch_on"]
+__all__ = ["APPROVAL_REQUIRED", "CONTENT_PUBLISH", "HELD_FOR_APPROVAL", "HELD_ROW_MATCH", "HELD_SUMMARIES",
+           "HELD_SUMMARY", "MESSAGES", "PILOT_HELD_SUMMARY", "PUBLISH_TWO_PERSON_KEY", "RUN_SAMPLE_HELD_SUMMARY",
+           "SAME_PERSON", "TWO_PERSON_REQUIRED", "WAVE_SAMPLE_HELD_SUMMARY", "is_held_summary", "needs_approval",
+           "refusal", "switch_on"]

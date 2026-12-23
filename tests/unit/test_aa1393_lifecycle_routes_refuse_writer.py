@@ -60,7 +60,7 @@ class _Conn:
         assert self.allow_reads, "no published-key read for a caller that may publish"
         self.reads += 1
         if "review_queue" in sql:
-            assert a[1] == gate.HELD_SUMMARY
+            assert a[1] == list(gate.HELD_SUMMARIES)
             return self.held
         return self.published if "EXISTS" in sql else KEY
 
@@ -291,4 +291,4 @@ def test_the_staging_list_says_when_replace_needs_an_approver(actions, principal
     out = asyncio.run(uploads.list_upload_staging(KEY, _request(conn), x_admin_secret=SECRET))
     assert [i["replace_needs_approver"] for i in out["items"]] == expected
     assert [i["matched_published"] for i in out["items"]] == [True, False, False, False]
-    assert conn.args == (KEY, gate.HELD_SUMMARY)
+    assert conn.args == (KEY, list(gate.HELD_SUMMARIES))

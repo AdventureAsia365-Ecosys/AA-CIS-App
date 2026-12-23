@@ -1293,7 +1293,30 @@ def _apply_grounding_recheck(state: ContentState) -> ContentState:
     AA-990 N3: and where the day structure of the final text is checked (final_day_guard), after the sentence
     re-repair below — the last edit of the graph."""
     # AA-1042 (Quality guard): a writer answered by a fallback model is marked (or held, per the stage's policy)
-    return degraded.apply_a1_hold(route_guard.with_a1_entries(final_day_guard(_grounding_recheck(state))))
+    return degraded.apply_a1_hold(route_guard.with_a1_entries(final_day_guard(
+        meal_promise_hold(_grounding_recheck(state)))))
+
+
+def meal_promise_hold(state: ContentState) -> ContentState:
+    """AA-1468: a meal promise that survived the one redraft is held, never published as it is.
+
+    The copy guard ``meal_promise`` (AA-1428, setting ``cis.quality_modes.a1_meal_promise`` = redraft, the default)
+    sends a first draft that promises a meal the price leaves out ("plus lunch") back to the writer once, and before
+    AA-1468 whatever came back went live. On the FINAL page of an A1 run (after every repair, before the day guard) the
+    same pure rule runs again: a promise still there puts INCLUSION_CONTRADICTED on failure_codes and the version leaves
+    as manual_check (``_is_publishable`` refuses it; the Review Queue gets it, where "lunch stop (not included)" is the
+    one-line fix). No text is changed and no model is called. Shadow / off modes and tenant rewrites are untouched."""
+    if state.get("is_tenant_rewrite") or not copy_guards.meal_promise_acts():
+        return state
+    hits = copy_guards.promised_meals(state.get("tour"), state.get("generated"))
+    if not hits:
+        return state
+    logger.info("meal_promise_survived_redraft", fields=sorted({h.get("field") for h in hits}))
+    codes = list(dict.fromkeys((state.get("failure_codes") or []) + [copy_guards.INCLUSION_CONTRADICTED]))
+    out = {**state, "brand_audit_status": "manual_check", "failure_codes": codes}
+    if state.get("revalidate_ran"):
+        out["revalidate_passed"] = False
+    return out
 
 
 def _grounding_recheck(state: ContentState) -> ContentState:

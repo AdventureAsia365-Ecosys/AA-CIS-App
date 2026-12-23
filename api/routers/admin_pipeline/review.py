@@ -9,7 +9,7 @@ from api.core.tenant_scope import staff_id_of
 from api.routers.admin import verify_admin_secret
 from api.routers.v1_pipeline import ReviewApproveBody
 from api.routers.admin_pipeline._publish import refuse_closing_held
-from api.services.content_publish_gate import HELD_SUMMARY
+from api.services import content_publish_gate as _held_gate
 from shared.tour_liveness import live_source_exists_sql, live_source_sql
 from services.writing_memory.reason_codes import ReasonCode  # AA-916 WM-06
 
@@ -486,9 +486,11 @@ async def admin_review_queue(
 
 
 def is_held_summary(failure_summary: Optional[str]) -> bool:
-    """AA-1407: does this Review Queue summary name an S1 run held for approval (``HELD_SUMMARY`` anywhere in it: a
-    policy review may prefix it; the ``_publish._HELD_ROW_SQL`` test)?"""
-    return HELD_SUMMARY in (failure_summary or "")
+    """AA-1407: does this Review Queue summary name a row held for an approver (an S1 run of a role that sends tour
+    content for approval, or, AA-1468, a pilot or sample hold of the cheap publish gate: one of
+    ``content_publish_gate.HELD_SUMMARIES`` anywhere in it, a policy review may prefix it; the
+    ``_publish._HELD_ROW_SQL`` test)?"""
+    return _held_gate.is_held_summary(failure_summary)
 
 
 def _assignment_view(r) -> Optional[dict]:
