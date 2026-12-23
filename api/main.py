@@ -90,6 +90,7 @@ from api.routers.admin_photo_folders import router as admin_photo_folders_router
 from api.routers.admin_photo_sources import router as admin_photo_sources_router  # AA-1413
 from api.routers.content_tour_preview import public_router as tour_preview_public_router  # AA-1181 b
 from api.routers.admin_places import router as admin_places_router  # AA-712
+from api.routers.admin_place_cover import router as admin_place_cover_router  # AA-1452
 from api.routers.admin_supply_content import router as admin_supply_content_router  # AA-835
 from api.routers.admin_content_workspace import router as admin_content_workspace_router  # AA-1148
 from api.routers.admin_search import router as admin_search_router  # AA-752 — global ⌘K search
@@ -463,6 +464,7 @@ app.include_router(admin_photos_router)  # AA-708 — /admin/photos (Drive photo
 app.include_router(admin_photo_folders_router)  # AA-1414 — /admin/photos/review, /folders/…/decision, /match (CIS 548)
 app.include_router(admin_photo_sources_router)  # AA-1413 — /admin/photos/sources (Drive source registry, CIS 541)
 app.include_router(admin_places_router)  # AA-712 — /admin/places/backfill (place pipeline)
+app.include_router(admin_place_cover_router)  # AA-1452 — /admin/photos/places/{id}/cover (place cover choice)
 app.include_router(admin_supply_content_router)  # AA-835 — /admin/supply-content (Booking supply content review)
 app.include_router(admin_content_workspace_router)  # AA-1148 — /admin/content-workspace (hand-made tours, suppliers)
 app.include_router(admin_search_router)  # AA-752 — GET /admin/search (global ⌘K palette)
