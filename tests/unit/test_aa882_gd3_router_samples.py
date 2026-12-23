@@ -51,6 +51,8 @@ SAMPLES = [
     ("admin_photo_folders", "POST", "/admin/photos/match", {}),                            # AA-1414 photos.bulk
     ("admin_photo_sources", "GET", "/admin/photos/sources", None),                         # AA-1413 (a read)
     ("admin_photo_sources", "POST", "/admin/photos/sources/{source_id}/sync", None),       # AA-1413 photos.bulk
+    ("admin_place_cover", "GET", "/admin/photos/places/covers", None),                  # AA-1452 (a read)
+    ("admin_place_cover", "POST", "/admin/photos/places/{destination_id}/cover", {}),   # AA-1452 photos.write
     ("admin_places", "POST", "/admin/places/backfill", {"limit": 999}),
     ("admin_supply_content", "POST", "/admin/supply-content/{entity_id}/versions/{version_id}/publish", None),
     ("admin_segment_research", "POST", "/admin/segment-research/run", {}),
