@@ -10,7 +10,7 @@ import pytest
 import pytest_asyncio
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
-from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
+from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER, TTV_STANDIN_DDL  # noqa: E402
 
 from services.quality import publish_gate_settings, publish_sample as ps  # noqa: E402
 
@@ -46,6 +46,8 @@ async def conn(monkeypatch):
         pt = await c.fetchval(
             "INSERT INTO gold_aa_internal.published_tours (tour_id, generated_content_id, tenant_id, aa_name) "
             "VALUES ($1::uuid, gen_random_uuid(), $2::uuid, 'zz1468 Velmora pilot') RETURNING id", PILOT_TOUR, MASTER)
+        if await c.fetchval("SELECT to_regclass('gold_aa_internal.tenant_tour_versions') IS NULL AS missing"):
+            await c.execute(TTV_STANDIN_DDL)          # the CI replay has no CIS 001 (rolled back with the rest)
         await c.execute("INSERT INTO gold_aa_internal.tenant_tour_versions (tenant_id, published_tour_id) "
                         "VALUES ($1::uuid, $2)", PILOT, pt)
         yield c
