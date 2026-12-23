@@ -372,6 +372,32 @@ def _jev_clears_meal_claims(claims: list[dict], itin_text: str, tour: dict, *, t
                for i in range(len(units)))
 
 
+MEAL_CODE = "ITINERARY_MEAL_TIME_INVENTED"
+
+
+def meal_promise_survives(state: dict) -> bool:
+    """AA-1468: True when an A1 meal promise the brand audit charged (``ITINERARY_MEAL_TIME_INVENTED``) is still on the
+    FINAL itinerary after the one fix pass (flag_fix) rewrote it.
+
+    The brand audit runs once, before the fix, and revalidate re-runs validate + judge only, so before AA-1468 a meal
+    line the fix left as it was ("Lunch is included at the farm") read "fixed" and went live. Same rule as the audit:
+    the meal pattern still matches and the source does not back every claim (meal_time_claims_supported, the same
+    enforced Jev Question; unchanged sentences are cache hits). Only the meal pattern counts here: a clock time alone is
+    not a meal promise. A tenant rewrite is never charged (T2 writes from the master text)."""
+    if state.get("is_tenant_rewrite") or not state.get("fix_pass_applied"):
+        return False
+    if MEAL_CODE not in (state.get("brand_audit_codes") or []):
+        return False
+    itineraries = (state.get("generated") or {}).get("itineraries") or ""
+    if isinstance(itineraries, (list, dict)):
+        itineraries = json.dumps(itineraries)
+    itin_text = str(itineraries)
+    if not ITIN_MEAL_INVENTED.search(itin_text):
+        return False
+    tour = state.get("tour")
+    return not (tour and meal_time_claims_supported(itin_text, tour, tenant_id=state.get("tenant_id")))
+
+
 def pre_audit_checks(generated: dict, tour: dict | None = None, *, tenant_id: str | None = None,
                      is_tenant_rewrite: bool = False) -> list[str]:
     codes = []

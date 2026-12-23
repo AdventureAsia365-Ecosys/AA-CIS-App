@@ -105,7 +105,7 @@ export const M = defineMessages(
     // AA-1127 C3: accessible names of the three filter selects (S283 UI audit).
     filterStatusAria: "Review status",
     filterCountryAria: "Country",
-    filterScoreAria: "Quality score",
+    filterScoreAria: "Checks passed (score)",
     critical: (low: string) => `Critical (<${low})`,
     low: (low: string, high: string) => `Low (${low}–${high})`,
     ok: (pass: string) => `${pass}+ (held for another reason)`,
@@ -261,7 +261,7 @@ export const M = defineMessages(
     allScores: "Mọi mức điểm",
     filterStatusAria: "Trạng thái duyệt",
     filterCountryAria: "Quốc gia",
-    filterScoreAria: "Điểm chất lượng",
+    filterScoreAria: "Điểm đạt các bước kiểm",
     critical: (low: string) => `Nghiêm trọng (<${low})`,
     low: (low: string, high: string) => `Thấp (${low}–${high})`,
     ok: (pass: string) => `${pass}+ (bị giữ vì lý do khác)`,

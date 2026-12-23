@@ -1293,7 +1293,23 @@ def _apply_grounding_recheck(state: ContentState) -> ContentState:
     AA-990 N3: and where the day structure of the final text is checked (final_day_guard), after the sentence
     re-repair below — the last edit of the graph."""
     # AA-1042 (Quality guard): a writer answered by a fallback model is marked (or held, per the stage's policy)
-    return degraded.apply_a1_hold(route_guard.with_a1_entries(final_day_guard(_grounding_recheck(state))))
+    return degraded.apply_a1_hold(route_guard.with_a1_entries(final_day_guard(
+        meal_promise_hold(_grounding_recheck(state)))))
+
+
+def meal_promise_hold(state: ContentState) -> ContentState:
+    """AA-1468: a meal promise that survived the one fix pass is held, never published as it is: its code goes back on
+    failure_codes and the version leaves as manual_check (_is_publishable refuses it; the Review Queue gets it). No
+    text is changed and no model is called (the support check reuses the audit's cached Jev verdicts)."""
+    from .brand_audit_node import MEAL_CODE, meal_promise_survives
+    if not meal_promise_survives(state):
+        return state
+    logger.info("meal_promise_survived_fix", fix_fields=state.get("fix_pass_fields", []))
+    out = {**state, "brand_audit_status": "manual_check",
+           "failure_codes": list(dict.fromkeys((state.get("failure_codes") or []) + [MEAL_CODE]))}
+    if state.get("revalidate_ran"):
+        out["revalidate_passed"] = False
+    return out
 
 
 def _grounding_recheck(state: ContentState) -> ContentState:

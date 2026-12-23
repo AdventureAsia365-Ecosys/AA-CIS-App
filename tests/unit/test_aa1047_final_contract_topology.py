@@ -49,7 +49,8 @@ NOT_EXITS = {
         "publish)",
     "api/routers/admin_pipeline/_engine.py::_route_approved":
         "the approval hold (AA-1393): an approved S1 version a custom role without content.publish started moves back "
-        "to 'hitl' for the Review Queue (no text, no publish); otherwise it calls the _auto_publish exit",
+        "to 'hitl' for the Review Queue (no text, no publish), and so does a pilot agency tour or a tour drawn for "
+        "the sample of its wave (AA-1468); otherwise it calls the _auto_publish exit",
     "services/validation/handler.py::process_validation":
         "the legacy Step Functions validation handler (no live caller; ADR 0020 W0 lists legacy paths for removal)",
 }
