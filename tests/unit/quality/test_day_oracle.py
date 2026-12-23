@@ -77,6 +77,9 @@ def test_enforced_codes_become_a1_hard_codes():
     code = (
         "from services.quality import day_oracle as do\n"
         "do.DAY_ORACLE_MODES[do.DAY_OUTPUT_DUPLICATE] = 'enforce'\n"
+        # AA-1468 (D6 b): a flipped code acts only with a passing tech-lead record (test_aa1468_day_oracle_gate.py)
+        "from services.quality import day_oracle_gate as gate\n"
+        "gate.records = lambda: {do.DAY_OUTPUT_DUPLICATE: {'tl_right': 28, 'tl_labelled': 30}}\n"
         "from services.content_generation import graph as g\n"
         "assert do.DAY_OUTPUT_DUPLICATE in g._HARD_BLOCK_CODES\n"
         "assert g.HARD_CODE_REPAIR[do.DAY_OUTPUT_DUPLICATE].startswith('llm:')\n"
@@ -94,8 +97,9 @@ def test_quality_module_imports_no_writer_module():
 
     tree = ast.parse(inspect.getsource(do))
     mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
+    # AA-1468: services.quality = the precision gate (day_oracle_gate), imported only when a code is set to enforce
     assert mods <= {"__future__", "re", "typing", "services.content_generation.day_parse",
-                    "services.content_generation.prompts"}, mods
+                    "services.content_generation.prompts", "services.quality"}, mods
 
 
 def test_s248_day_list_marker_is_a_range_not_missing_days():
