@@ -476,11 +476,7 @@ def reconcile(raw_users: list[dict], raw_groups: dict[str, Optional[list[dict]]]
                                 "status": u.status, "groups": _sorted_groups(u.groups), "reason": reason,
                                 "row_username": row.get("username") if row else None})
             continue
-        crm_roles = crm_grant.get(row["id"], set()) if crm_directory else None
-        if crm_roles is not None and spec is not None and spec.allows(u.groups):
-            # AA-1467 (A10h-2): a known E2E identity's CRM group comes from its allowed set (the trigger map and the
-            # AA-CIS-Infra identity tool), never from a directory grant (require_e2e_test_scope refuses CRM roles).
-            crm_roles = set(_crm_roles_from_groups(u.groups))
+        crm_roles = _expected_crm_roles(crm_grant.get(row["id"], set()) if crm_directory else None, spec, u)
         row_drift = _row_drift(row, u, booking_grant.get(row["id"]), crm_roles)
         drift.extend(row_drift)
         if (spec is not None and spec.directory_role is not None and not row_drift
@@ -557,6 +553,15 @@ def reconcile(raw_users: list[dict], raw_groups: dict[str, Optional[list[dict]]]
 def _crm_roles_from_groups(groups: Iterable[str]) -> list[str]:
     held = set(groups)
     return [role for group, role in CRM_GROUP_ROLES if group in held]
+
+
+def _expected_crm_roles(granted: Optional[set[str]], spec: Optional[KnownE2E], u: CognitoUser) -> Optional[set[str]]:
+    """The CRM roles the row should hold: its grants, or (AA-1467, A10h-2) for a known E2E identity in one of its
+    allowed sets the CRM roles of that set (the trigger map and the AA-CIS-Infra identity tool give an E2E identity its
+    CRM group, never a directory grant: require_e2e_test_scope refuses CRM roles). None = not compared."""
+    if granted is not None and spec is not None and spec.allows(u.groups):
+        return set(_crm_roles_from_groups(u.groups))
+    return granted
 
 
 def _row_drift(row: dict, u: CognitoUser, grant_role: Optional[str],
