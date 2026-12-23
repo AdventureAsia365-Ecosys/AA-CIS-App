@@ -63,8 +63,11 @@ administrator the orchestrating agent signs in as for live checks that only an o
 :data:`DEV_ONLY_E2E_STAFF_ROLES`, carries ``e2e_owner`` instead of ``e2e_read_only`` and keeps the directory row's
 ``is_owner``. What holds it:
 
-- exact scope: groups exactly :data:`E2E_OWNER_GROUPS` (cis-admin + booking-admin, the tech lead's set without the CRM
-  platform group), the directory row role ``admin`` without a custom role, never the business owner (CIS 473 CHECK,
+- exact scope: groups exactly one set of :data:`E2E_OWNER_GROUP_SETS`: :data:`E2E_OWNER_GROUPS` (cis-admin +
+  booking-admin, the tech lead's set without the CRM platform group) or, AA-1467 (S320, root ADR 0006a A10h-2),
+  :data:`E2E_OWNER_CRM_ADMIN_GROUPS` (the same plus crm-platform-admin, so the agent can run the pilot onboarding
+  runbook's CRM steps on a synthetic agency; CIS reads nothing from that group, the CRM holds those writes to
+  synthetic agencies), the directory row role ``admin`` without a custom role, never the business owner (CIS 473 CHECK,
   :mod:`api.services.staff_custom_roles`); any other shape of row or token is refused 403 :data:`E2E_OWNER_SCOPE`
   (api/core/staff_identity.resolve_staff);
 - Dev only: refused 403 :data:`E2E_NOT_ALLOWED_HERE` wherever ``ENVIRONMENT`` is not exactly ``"dev"``
@@ -152,6 +155,11 @@ E2E_OWNER_TEST_STAFF_EMAIL = "e2e-owner@e2e-mail.lumiguides.it.com"
 E2E_OWNER_TEST_STAFF_ROLE = "admin"
 E2E_OWNER_BOOKING_ROLE = "admin"
 E2E_OWNER_GROUPS: frozenset[str] = frozenset({"cis-admin", "booking-admin"})
+# AA-1467 (S320, root ADR 0006a A10h-2): the one other set the E2E owner may hold on Dev, with crm-platform-admin (the
+# AA-CIS-Infra trigger's E2E_DEV_ONLY_EXTRA_GROUP_SETS entry). Nothing in CIS maps that group to a CIS role or
+# capability; the CRM decides its writes (synthetic agencies only for this address). Any other set: 403 e2e_owner_scope.
+E2E_OWNER_CRM_ADMIN_GROUPS: frozenset[str] = E2E_OWNER_GROUPS | {"crm-platform-admin"}
+E2E_OWNER_GROUP_SETS: frozenset[frozenset[str]] = frozenset({E2E_OWNER_GROUPS, E2E_OWNER_CRM_ADMIN_GROUPS})
 E2E_OWNER_DISPLAY_NAME = "E2E owner (agent, Dev only)"
 
 # Every Dev-only CIS directory E2E address (the read-only set plus A10h): the environment guards only.

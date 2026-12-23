@@ -69,3 +69,31 @@ WORKFORCE address, `e2e-owner@e2e-mail.lumiguides.it.com`, Dev only, groups exac
   cleanup after Disable, never instead of it (review finding, S288). Full
   removal with the A10 family (AA-1054): constants, guards, MFA exemption, spec, reconcile entry, the row (DRY RUN) and
   the Cognito user, a new migration restoring the 462 CHECK.
+
+## S320 follow-up: the crm-platform-admin set (Refs AA-1467, root ADR 0006a A10h-2)
+
+### Decisions
+- Tech lead decision S320: on Dev the E2E owner may also hold WORKFORCE `crm-platform-admin`, so the agent can run the
+  pilot onboarding runbook's CRM steps (create agency, first-owner invite) on a synthetic agency. CIS accepts exactly
+  two sets (`e2e_staff.E2E_OWNER_GROUP_SETS`): the A10h set and the A10h-2 set (the same plus `crm-platform-admin`).
+  Any other set (another CRM group, a fourth group, a partial set) stays 403 `e2e_owner_scope`; Dev only as before.
+- CIS maps nothing from `crm-platform-admin` (no CIS role, capability or route reads it; the CRM console relays and the
+  CRM decides), so the resolved identity is the same with either set (test pins equal capabilities).
+- Staff reconcile: the known E2E entry lists the A10h-2 set as `other_groups`, and a known E2E identity's CRM role is
+  read from its allowed set (the trigger map and the Infra tool give it, never a directory grant), so the owner with
+  the A10h-2 set is "known", not `crm_role` drift. Another CRM group on it is still drift.
+
+### Changed
+- `api/core/e2e_staff.py` (`E2E_OWNER_CRM_ADMIN_GROUPS`, `E2E_OWNER_GROUP_SETS`), `api/core/staff_identity.py`
+  (`_check_e2e_owner` reads the sets), `services/staff_reconcile.py` (known entry + CRM role of a known E2E identity).
+- Tests: `tests/unit/test_aa1176_e2e_owner.py` (both sets resolve, other sets refused, outside Dev refused, the set on
+  the A10b address refused, reconcile known / drift), `test_aa1091_e2e_cs_pricing_preset.py` (pinned `other_groups`),
+  `test_aa1054_pilot_fence.py` (the fence also refuses the A10h-2 set).
+
+### Tradeoffs
+- The Staff page "Sync" of the E2E owner row would remove `crm-platform-admin` (the directory holds no CRM grant for an
+  E2E address, by design). Re-run the AA-CIS-Infra `crm_dev_identity.py --env dev e2e-owner --apply` after such a Sync.
+
+### Should know
+- Order: this PR, the Booking and Partner PRs deployed first, then the Infra trigger (A10h-2 extra set) and the tool;
+  adding the group before the apps accept it locks the account out of all three.

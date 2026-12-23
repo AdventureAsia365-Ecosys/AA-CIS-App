@@ -543,7 +543,7 @@ def _check_e2e_owner(row: StaffRow, principal: Principal, role: Optional[str], c
         refuse(e2e_staff.E2E_NOT_ALLOWED_HERE, e2e_staff.E2E_NOT_ALLOWED_HERE)
     shape_ok = (
         e2e_staff.is_e2e_owner(row.email) and e2e_staff.is_e2e_owner(principal.email)
-        and frozenset(principal.groups or ()) == e2e_staff.E2E_OWNER_GROUPS
+        and frozenset(principal.groups or ()) in e2e_staff.E2E_OWNER_GROUP_SETS
         and role == e2e_staff.E2E_OWNER_TEST_STAFF_ROLE and not custom
         and row.db_role == e2e_staff.E2E_OWNER_TEST_STAFF_ROLE and row.custom_role is None
         and not e2e_staff.is_dev_only_e2e_staff(row.email) and not e2e_staff.is_dev_only_e2e_staff(principal.email)
