@@ -1,7 +1,8 @@
 """AA-1414 (CIS 548, 551) — the place of every photo of a Drive source, and the photos of another country: the one place
 that plans and writes them (shared.place_photo.destination_id, shared.photo_place_review).
 
-    load_world       the usable places of every country, what people decided per label, the tours' places and routes
+    load_world       the usable places of every country (and, AA-1458, the unlocated place names of the tours' days, to
+                     tell another country only), what people decided per label, the tours' places and routes
     plan_photos      what each photo gets. Pure. In this order: a place set by hand is never touched; the places of the
                      photo's own tour (match.resolve_destination, unchanged); the places of its country
                      (services/photos/place_match.py); another country (a flag); a question; nothing
@@ -29,6 +30,7 @@ from services.photos import folder_score as fs
 from services.photos import place_match as pm
 from services.photos.folder_links import PATH_SEP, source_open
 from services.photos.match import MATCHED, place_label, resolve_destination
+from services.places.names import name_norm
 
 WRONG_COUNTRY, PLACE, NO_PLACE = "wrong_country", "place", "no_place"
 OPEN, ACCEPTED, SET, DISMISSED = "open", "accepted", "set", "dismissed"
@@ -56,6 +58,11 @@ PLACES_SQL = """
     SELECT d.id::text AS id, d.name, d.country_iso2, a.names AS aliases
       FROM shared.destinations d LEFT JOIN aliases a ON a.id = d.id
      WHERE d.duplicate_of IS NULL AND d.geo_status <> 'suspect' AND d.country_iso2 IS NOT NULL"""
+# AA-1458: the place names of the tours' days that have no located place (a region the geocoder refuses, a town never
+# located), with the country the tour source gives each. They only tell another country in a photo name.
+UNLOCATED_SQL = """
+    SELECT DISTINCT tp.name, tp.country FROM geo.tour_place tp
+     WHERE tp.destination_id IS NULL AND btrim(tp.name) <> '' AND btrim(tp.country) <> ''"""
 # The latest decision of each label. Not inherited: what was decided for one photo alone, a rejection, the
 # matcher's own.
 DECIDED_SQL = f"""
@@ -233,6 +240,24 @@ async def load_places(conn) -> dict[str, pm.CatalogPlace]:
             for r in await conn.fetch(PLACES_SQL)}
 
 
+async def load_unlocated(conn, places: Iterable[pm.CatalogPlace]) -> list[pm.CatalogPlace]:
+    """The names of UNLOCATED_SQL that are places (services/places/name_filter.py: no route leg, lodging, activity,
+    region word or description), keeping their source name and country, and that are not already the name of a usable
+    place of that country."""
+    from services.places import name_filter
+    from shared import countries
+
+    known = {(name_norm(p.name), p.country_iso2) for p in places}
+    out: dict[tuple[str, str], pm.CatalogPlace] = {}
+    for r in await conn.fetch(UNLOCATED_SQL):
+        country = countries.resolve(r["country"])
+        key = (name_norm(r["name"]), country.iso2 if country else "")
+        if not country or key in known or key in out or not name_filter.classify(r["name"]).is_place:
+            continue
+        out[key] = pm.CatalogPlace("", r["name"].strip(), country.iso2)
+    return [out[k] for k in sorted(out)]
+
+
 async def load_world(conn, photos: Iterable[Mapping]) -> World:
     from services.photos.destinations import tour_candidates
     from services.photos.policy import place_policy
@@ -242,7 +267,8 @@ async def load_world(conn, photos: Iterable[Mapping]) -> World:
     tours = {p["tour_id"] for p in photos if p["tour_id"]}
     decided = {(r["iso2"].strip(), r["kind"], r["label_key"]): dict(r)
                for r in await conn.fetch(DECIDED_SQL, sorted({p["iso2"].strip() for p in photos}))}
-    return World(await place_policy(), places, pm.WorldIndex(places.values()), decided,
+    named = await load_unlocated(conn, places.values())
+    return World(await place_policy(), places, pm.WorldIndex(places.values(), named), decided,
                  await tour_candidates(conn, tours), await load_routes(conn, tours))
 
 
