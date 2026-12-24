@@ -39,8 +39,8 @@ KINDS = ("NAME", "ADDRESS", "NATIONAL_ID", "PASSPORT")
 LABELS = {"NAME": "[name]", "ADDRESS": "[address]", "NATIONAL_ID": "[national_id]", "PASSPORT": "[passport]"}
 # Highest priority first: an overlap keeps the earlier kind (an address line that holds a name stays one address).
 _PRIORITY = {"PASSPORT": 0, "NATIONAL_ID": 1, "ADDRESS": 2, "NAME": 3}
-# technical-constant: the most words a name match takes (a given name, two middle names, a family name)
-MAX_NAME_WORDS = 4
+# The most words a name match takes: a given name, two middle names, a family name.
+MAX_NAME_WORDS = 4  # technical-constant: the shape of a personal name, not a policy value
 
 
 @dataclass(frozen=True)

@@ -5351,14 +5351,14 @@
      "raise": "Set a stage to refuse: that stage never sends text that still holds personal data, even when the general mode is looser.",
      "lower": "Set a stage to redact or off: that stage keeps running on text the fence would refuse; redact still hides what was found.",
      "when": "Leave it empty. Add one stage when its refusals block real work on harmless text, and remove the entry once the scrub is fixed.",
-     "example": "{\"t2_judge\": \"redact\"} lets the T2 judge run on a note that still holds an id number, with the number replaced by [redacted]; every other judge still refuses."
+     "example": "{\"t2_judge\": \"redact\"} lets that judge stage run on a note that still holds an id number, with the number replaced by [redacted]; every other judge still refuses."
     },
     "vi": {
      "what": "Ngoại lệ của chế độ hàng rào cho từng stage AI có tên.",
      "raise": "Đặt một stage là refuse: stage đó không bao giờ gửi văn bản còn dữ liệu cá nhân, kể cả khi chế độ chung nới hơn.",
      "lower": "Đặt một stage là redact hoặc off: stage đó vẫn chạy trên văn bản mà hàng rào sẽ từ chối; redact vẫn che những gì tìm thấy.",
      "when": "Để trống. Thêm một stage khi việc từ chối của nó chặn việc thật trên văn bản vô hại, và xoá mục đó khi bước xoá đã được sửa.",
-     "example": "{\"t2_judge\": \"redact\"} cho bước chấm T2 chạy trên ghi chú còn số giấy tờ, số đó được thay bằng [redacted]; mọi bước chấm khác vẫn từ chối."
+     "example": "{\"t2_judge\": \"redact\"} cho stage chấm đó chạy trên ghi chú còn số giấy tờ, số đó được thay bằng [redacted]; mọi bước chấm khác vẫn từ chối."
     }
    }
   },
