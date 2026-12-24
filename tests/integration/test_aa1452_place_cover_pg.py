@@ -144,8 +144,18 @@ async def test_one_photo_is_the_choice_of_one_place(conn):
         await _choose(conn, other, b)
 
 
+async def _own_view(c):
+    """This file's view: NEXT_cis (AA-1480) appended the url_* columns, which CREATE OR REPLACE cannot drop again (rolled
+    back with the test's transaction)."""
+    text = open(MIGRATION, encoding="utf-8").read()
+    start = text.index("CREATE OR REPLACE VIEW shared.v_destination_photos")
+    await c.execute("DROP VIEW shared.v_destination_photos CASCADE")
+    await c.execute(text[start:text.index("COMMENT ON VIEW shared.v_destination_photos")])
+
+
 @pytest.mark.asyncio
 async def test_reapplying_the_file_is_a_no_op(conn):
+    await _own_view(conn)
     did = await _place(conn)
     b = await _photo(conn, did, "b-cliff.jpg")
     await _choose(conn, did, b)
@@ -157,6 +167,7 @@ async def test_reapplying_the_file_is_a_no_op(conn):
 
 @pytest.mark.asyncio
 async def test_the_guard_refuses_a_changed_gallery(conn):
+    await _own_view(conn)
     did = await _place(conn)
     await _photo(conn, did, "a-harbour.jpg")
     await _photo(conn, did, "b-cliff.jpg")

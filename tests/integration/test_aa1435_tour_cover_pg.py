@@ -127,14 +127,13 @@ async def test_the_guard_sees_a_changed_gallery_of_a_tour_without_a_choice(conn)
 
 
 @pytest.mark.asyncio
-async def test_reapplying_the_file_is_a_no_op():
-    c = await asyncpg.connect(DSN)       # own connection, no open transaction: the view replacement needs its lock
-    try:
-        if not await c.fetchval("SELECT count(*) FROM shared.schema_versions WHERE version = $1", VERSION):
-            pytest.skip(f"migration {VERSION} is not on this database")
-        before = await c.fetchval("SELECT pg_get_viewdef('shared.v_tour_photos'::regclass)")
-        await c.execute(open(MIGRATION).read())            # its own BEGIN … COMMIT; the guard runs again
-        after = await c.fetchval("SELECT pg_get_viewdef('shared.v_tour_photos'::regclass)")
-    finally:
-        await c.close()
-    assert before == after
+async def test_reapplying_the_file_is_a_no_op(conn):
+    text = open(MIGRATION, encoding="utf-8").read()
+    start = text.index("CREATE OR REPLACE VIEW shared.v_tour_photos")
+    # NEXT_cis (AA-1480) appended the url_* columns, which CREATE OR REPLACE cannot drop again: put this file's view back
+    # first (rolled back with the transaction)
+    await conn.execute("DROP VIEW shared.v_tour_photos CASCADE")
+    await conn.execute(text[start:text.index("COMMENT ON VIEW shared.v_tour_photos")])
+    before = await conn.fetchval("SELECT pg_get_viewdef('shared.v_tour_photos'::regclass)")
+    await conn.execute(text.replace("BEGIN;", "", 1).replace("COMMIT;", ""))           # the guard runs again
+    assert await conn.fetchval("SELECT pg_get_viewdef('shared.v_tour_photos'::regclass)") == before

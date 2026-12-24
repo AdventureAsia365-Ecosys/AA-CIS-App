@@ -81,6 +81,8 @@ def rds_like_225():
         a.execute(f"ALTER TABLE {table} OWNER TO {RUNNER}")
     for view in RUNNER_VIEWS:
         a.execute(f"ALTER VIEW {view} OWNER TO {RUNNER}")
+    # NEXT_cis (AA-1480): the photo views read the photo host as their owner (cis_owner on Dev owns all three)
+    a.execute(f"GRANT SELECT ON shared.v_photo_public_host TO {RUNNER}")
 
     runner = _connect(RUNNER)
     runner.autocommit = True
