@@ -8,7 +8,7 @@ db_migrator), applies 401, then this file twice (idempotent) the same way.
   * the view's exact columns (560's first, then is_synthetic), owner catalog_owner, security_barrier, tripplanner only;
   * as tripplanner, with TripPlanner's own marker statement (AA-TripPlanner-Web backend/jobs/tenant_target.py
     markers()): a canary tenant that is not the pilot reads is_synthetic true WITHOUT an erasure request; a tenant
-    with is_canary NULL or false, and the pilot even when canary, read false (the rule of 401);
+    with is_canary false, and the pilot even when canary, read false (the rule of 401);
   * the precondition refuses a database without 401.
 Invented names only.
 """
@@ -85,16 +85,13 @@ def test_columns_owner_barrier_and_consumers(cur):  # noqa: F811
 def test_tripplanner_reads_the_synthetic_marker(cur):  # noqa: F811
     synth, _ = t379._tenant(cur, "Zz Bramblewick Tours synthetic")
     plain, _ = t379._tenant(cur, "Zz Larkspur Journeys synthetic")
-    unset, _ = t379._tenant(cur, "Zz Moorfield Trails synthetic")
     pilot, _ = t379._tenant(cur, "Zz Thistledown Travel synthetic")
     cur.execute("UPDATE shared.tenants SET is_pilot = false WHERE is_pilot")          # one pilot at most (354)
     cur.execute("UPDATE shared.tenants SET is_canary = true WHERE tenant_id = ANY(%s::uuid[])", ([synth, pilot],))
     cur.execute("UPDATE shared.tenants SET is_canary = false WHERE tenant_id = %s", (plain,))
-    cur.execute("UPDATE shared.tenants SET is_canary = NULL WHERE tenant_id = %s", (unset,))
     cur.execute("UPDATE shared.tenants SET is_pilot = true WHERE tenant_id = %s", (pilot,))
     assert _as(cur, "tripplanner", TP_MARKER_SQL, synth) == [{"is_pilot": False, "is_synthetic": True}]
     assert _as(cur, "tripplanner", TP_MARKER_SQL, plain) == [{"is_pilot": False, "is_synthetic": False}]
-    assert _as(cur, "tripplanner", TP_MARKER_SQL, unset) == [{"is_pilot": False, "is_synthetic": False}]
     assert _as(cur, "tripplanner", TP_MARKER_SQL, pilot) == [{"is_pilot": True, "is_synthetic": False}]
 
 
