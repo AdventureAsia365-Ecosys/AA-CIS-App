@@ -57,6 +57,7 @@ _RENDERERS = {
     ops_alerts.TEMPLATE_PROVIDER_CREDIT_LOW: ops_alerts.render_provider_credit_low,       # AA-1025 B5
     ops_alerts.TEMPLATE_SETTING_SELF_APPROVED: ops_alerts.render_setting_self_approved,   # S279 thresholds L1
     ops_alerts.TEMPLATE_SETTING_OUT_OF_BOUNDS: ops_alerts.render_setting_out_of_bounds,   # S279 thresholds L1
+    ops_alerts.TEMPLATE_T2_RERUN_CAP: ops_alerts.render_t2_rerun_cap,     # AA-1442: agency copy refresh cap
 }
 WORKER_ACTOR = f"job:{ops_alerts.KIND}"
 
