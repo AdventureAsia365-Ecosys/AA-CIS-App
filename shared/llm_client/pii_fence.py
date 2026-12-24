@@ -11,8 +11,11 @@ stage) or a call bound to a customer tenant (``call_log.current_tenant_id``: the
 none). Such a call is scrubbed first even when its stage row is not marked free text.
 
 What it looks for (:func:`traps`): every detector of the scrub whatever ``cis.llm.pii_scrub_types`` switched off, the
-e-mail / ``+`` phone self-check, and a loose trap: an id or passport cue followed in the same clause by any token with
-at least five digits ("passport no. 12-34-567 89"), a spelling no detector takes.
+e-mail / ``+`` phone self-check, and a loose trap: an id or passport cue followed RIGHT AFTER (only filler between:
+``no.``, ``number``, ``#``, ``:``, ``is``, ``on file``, a short parenthesis such as ``(old one)``) by a token with at
+least five digits ("passport no. 12-34-567 89"), a spelling no detector takes. An amount or a measure ("Bring your
+passport and 1.500.000 VND", "passport: 25 USD") and a date are never a loose trap, and a cue followed by other words
+("passport check at 0800", "passport copy, 2 photos") is not either.
 
 What it does with a trap, per stage (``cis.llm.pii_fence_stage_modes``, else ``cis.llm.pii_fence_mode``):
 
@@ -45,14 +48,12 @@ FENCE_MODE = "cis.llm.pii_fence_mode"
 FENCE_STAGE_MODES = "cis.llm.pii_fence_stage_modes"
 ALL = (SCRUB_TYPES, FENCE_ROLES, FENCE_MODE, FENCE_STAGE_MODES)
 
-# The scrub types an administrator may switch off. E-mail, phone and credentials are the floor of root ADR 0009
-# decision 10 and stay on whatever the setting says (not listed, so not switchable).
+# The scrub types an administrator may switch off: only the heuristic AA-1352 detectors, whose false hits on tour
+# text are the reason for a switch. The floor stays on whatever the setting says (not listed, so not switchable):
+# e-mail, phone and credentials (root ADR 0009 decision 10), and the CRM F3 kinds the AA-1113 scrub always redacted
+# (cards, Vietnamese CCCD / national ids, passports, OTPs, signed links) with the AA-1352 passport and national id
+# forms.
 TYPE_KINDS = {
-    "card": ("CARD",),
-    "national_id": ("NATIONAL_ID",),
-    "passport": ("PASSPORT",),
-    "otp": ("OTP",),
-    "link": ("LINK",),
     "name": ("NAME",),
     "address": ("ADDRESS",),
 }
@@ -70,13 +71,14 @@ _LOOSE_CUE = re.compile(
     r"(?i:\b(?:passport|ho chieu|national id|id card|identity card|identity number|id number|id no|ssn"
     r"|social security|nric|aadhaar|aadhar|cccd|cmnd)|\b[Hh]ộ chiếu|\b[Cc]ăn cước)\b"
 )
+# Only filler between the cue and the number: "no.", "number", "#", ":", "is", "on file", "(old one)" ...
+_LOOSE_FILLER = (r"(?:[ \t]*(?:\([^()\d\n]{1,20}\)|(?i:old|new|previous|expired|number|num|is|was|on file|on record)\b"
+                 r"|(?i:no|nr)\b\.?|số\b|[#:=-]))*[ \t]*")
 # A number with an optional short letter prefix, digits joined by single separators ("AB 12-345 67", "12.345.678").
-_LOOSE_TOKEN = re.compile(r"(?<![A-Za-z0-9])(?:[A-Za-z]{1,3}[ -]?)?\d(?:[ ./-]?\d)*")
+_LOOSE = re.compile(_LOOSE_CUE.pattern + _LOOSE_FILLER + r"((?:[A-Za-z]{1,3}[ -]?)?\d(?:[ ./-]?\d)*)(?![A-Za-z0-9])")
 # A date is not a number to hide here (an expiry or a trip date: the scrub leaves dates alone).
 _DATE = re.compile(r"^\d{1,4}[/.-]\d{1,2}[/.-]\d{2,4}$")
-_LOOSE_WINDOW = 32      # technical-constant: the same clause right after the cue
 _LOOSE_MIN_DIGITS = 5   # technical-constant: fewer digits is a count or a day ("passport valid 6 months")
-_CLAUSE_END = re.compile(r"[\n;|]|\.\s")
 
 
 def _get(key: str) -> Any:
@@ -140,15 +142,12 @@ _F3_LABELS = {"LINK": "[link]", "SECRET": "[jwt]", "EMAIL": _EMAIL_LABEL, "CARD"
 
 def _loose(text: str) -> list[tuple[int, int, str]]:
     out = []
-    for m in _LOOSE_CUE.finditer(text):
-        window = text[m.end():m.end() + _LOOSE_WINDOW]
-        cut = _CLAUSE_END.search(window)
-        window = window[:cut.start()] if cut else window
-        for t in _LOOSE_TOKEN.finditer(window):
-            token = t.group(0)
-            if sum(c.isdigit() for c in token) >= _LOOSE_MIN_DIGITS and not _DATE.match(token):
-                out.append((m.end() + t.start(), m.end() + t.end(), LOOSE_LABEL))
-                break
+    for m in _LOOSE.finditer(text):
+        start, end = m.span(1)
+        token = m.group(1)
+        if (sum(c.isdigit() for c in token) >= _LOOSE_MIN_DIGITS and not _DATE.match(token)
+                and not pii_extended.is_amount(text, start, end)):
+            out.append((start, end, LOOSE_LABEL))
     return out
 
 

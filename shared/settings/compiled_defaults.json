@@ -5283,7 +5283,7 @@
    "app": "cis",
    "area": "ai",
    "label": "AI privacy: call roles checked again before they run",
-   "description": "The AI gateway roles (shared.llm_role_config.role) whose calls on tenant content are fenced: after the personal data scrub, the prompt is checked again with every detector, whatever cis.llm.pii_scrub_types says, plus a loose check for an id or passport number in any spelling; what is found is handled by the stage's fence mode (cis.llm.pii_fence_mode, cis.llm.pii_fence_stage_modes). A call carries tenant content when its stage is marked free text, is a T stage, or it runs for an agency (a customer tenant). The default is the roles that only read content: judge, validate and guard. Empty = no fence. Read by shared/llm_client/pii_fence.py on every gateway call.",
+   "description": "The AI gateway roles (shared.llm_role_config.role) whose calls on tenant content are fenced: after the personal data scrub, the prompt is checked again with every detector, whatever cis.llm.pii_scrub_types says, plus a loose check for a number right after an id or passport word (only filler such as no., number or a colon between) in a spelling no detector takes, never an amount, a measure or a date; what is found is handled by the stage's fence mode (cis.llm.pii_fence_mode, cis.llm.pii_fence_stage_modes). A call carries tenant content when its stage is marked free text, is a T stage, or it runs for an agency (a customer tenant). The default is the roles that only read content: judge, validate and guard. Empty = no fence. Read by shared/llm_client/pii_fence.py on every gateway call.",
    "value_type": "list",
    "unit": null,
    "min_value": null,
@@ -5366,27 +5366,17 @@
    "key": "cis.llm.pii_scrub_types",
    "app": "cis",
    "area": "ai",
-   "label": "AI privacy: personal data types removed from tenant text",
-   "description": "The kinds of personal data the AI gateway removes from tenant and traveller text before a model sees it (stages marked free text, every T stage, and the fenced judge and filter calls). card: card numbers. national_id: national id, social security and identity card numbers. passport: passport numbers and passport machine-readable lines. otp: one-time codes after a code word. link: signed or token-bearing links. name: a person's name after a title (Mr, Ms, Dr ...) or a traveller / contact field label. address: home and postal addresses, street addresses with a house number. E-mail addresses, phone numbers and credentials are always removed and cannot be switched off. A removed value becomes a label such as [passport]. Read by shared/llm_client/pii_fence.py on every scrubbed call; an unreadable value counts as every type on.",
+   "label": "AI privacy: name and address removal from tenant text",
+   "description": "Which of the two pattern-based detectors of personal data the AI gateway runs on tenant and traveller text before a model sees it (stages marked free text, every T stage, and the fenced judge and filter calls). name: a person's name after a title (Mr, Ms, Dr ...) or a traveller / contact field label, unless it names a place (a memorial, a statue, a homestay ...). address: home and postal addresses after an address label, and a street address with a house number only when the text marks it as personal (a delivery or 'lives at' phrase, an apartment or flat number, a traveller field on the same line); a hotel or tour stop address is left alone. Card numbers, national id and passport numbers, one-time codes, signed links, e-mail addresses, phone numbers and credentials are always removed and cannot be switched off. A removed value becomes a label such as [name]. Read by shared/llm_client/pii_fence.py on every scrubbed call; an unreadable value counts as both on.",
    "value_type": "list",
    "unit": null,
    "min_value": null,
    "max_value": null,
    "allowed_values": [
-    "card",
-    "national_id",
-    "passport",
-    "otp",
-    "link",
     "name",
     "address"
    ],
    "default_value": [
-    "card",
-    "national_id",
-    "passport",
-    "otp",
-    "link",
     "name",
     "address"
    ],
@@ -5399,18 +5389,18 @@
    "enforced": true,
    "guide": {
     "en": {
-     "what": "Which kinds of personal data are removed from agency and traveller text before any AI model reads it.",
-     "raise": "More types on: less personal data ever leaves the platform; a few words that only look like a name or an address may be replaced by a label, and the AI then writes or judges without them.",
-     "lower": "Fewer types on: the AI sees those values as written. A judge or filter call on tenant text is then refused (or redacted) by the fence when such a value is found, so switching a type off does not let it reach a judge.",
-     "when": "Keep every type on. Switch one off only for a short test when a type keeps removing words that are not personal data, and say which in the change reason.",
-     "example": "With the default, 'Lead guest: Lena Okafor, passport AB1234567' reaches the model as 'Lead guest: [name], passport [passport]'."
+     "what": "Whether personal names and personal addresses are removed from agency and traveller text before any AI model reads it. Passport, id and card numbers, codes, links, e-mails and phones are always removed.",
+     "raise": "Both on: names and home addresses never reach a model; a few words that only look like a name or a personal address may be replaced by a label, and the AI then writes or judges without them.",
+     "lower": "One off: the AI sees those names or addresses as written. A judge or filter call on tenant text is then refused (or redacted) by the fence when such a value is found, so switching a type off does not let it reach a judge.",
+     "when": "Keep both on. Switch one off only for a short test when it keeps removing words that are not personal data, and say which in the change reason.",
+     "example": "With the default, 'Lead guest: Lena Okafor, passport AB1234567' reaches the model as 'Lead guest: [name], passport [passport]'; with name off it reaches a writer as 'Lead guest: Lena Okafor, passport [passport]'."
     },
     "vi": {
-     "what": "Những loại dữ liệu cá nhân được xoá khỏi văn bản của đại lý và khách trước khi bất kỳ model AI nào đọc.",
-     "raise": "Bật nhiều loại hơn: ít dữ liệu cá nhân rời nền tảng hơn; vài từ chỉ trông giống tên hay địa chỉ có thể bị thay bằng nhãn, và AI viết hay chấm mà không có chúng.",
-     "lower": "Bật ít loại hơn: AI thấy nguyên các giá trị đó. Một lượt chấm hay lọc trên văn bản của đại lý khi đó bị hàng rào từ chối (hoặc che) nếu thấy giá trị như vậy, nên tắt một loại không làm nó tới được bước chấm.",
-     "when": "Giữ bật mọi loại. Chỉ tắt một loại trong một lần thử ngắn khi loại đó cứ xoá những từ không phải dữ liệu cá nhân, và ghi rõ loại nào trong lý do thay đổi.",
-     "example": "Với mặc định, 'Lead guest: Lena Okafor, passport AB1234567' tới model thành 'Lead guest: [name], passport [passport]'."
+     "what": "Có xoá tên người và địa chỉ cá nhân khỏi văn bản của đại lý và khách trước khi bất kỳ model AI nào đọc hay không. Số hộ chiếu, số giấy tờ, số thẻ, mã, link, email và số điện thoại luôn bị xoá.",
+     "raise": "Bật cả hai: tên và địa chỉ nhà không bao giờ tới model; vài từ chỉ trông giống tên hay địa chỉ cá nhân có thể bị thay bằng nhãn, và AI viết hay chấm mà không có chúng.",
+     "lower": "Tắt một loại: AI thấy nguyên các tên hay địa chỉ đó. Một lượt chấm hay lọc trên văn bản của đại lý khi đó bị hàng rào từ chối (hoặc che) nếu thấy giá trị như vậy, nên tắt một loại không làm nó tới được bước chấm.",
+     "when": "Giữ bật cả hai. Chỉ tắt một loại trong một lần thử ngắn khi loại đó cứ xoá những từ không phải dữ liệu cá nhân, và ghi rõ loại nào trong lý do thay đổi.",
+     "example": "Với mặc định, 'Lead guest: Lena Okafor, passport AB1234567' tới model thành 'Lead guest: [name], passport [passport]'; tắt name thì tới bước viết thành 'Lead guest: Lena Okafor, passport [passport]'."
     }
    }
   },

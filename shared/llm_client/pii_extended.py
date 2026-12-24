@@ -9,7 +9,9 @@ labels (``[email]`` ...), so a label is never matched again.
 What is found (kind, the scrub's label):
 
 - ``NAME`` (``[name]``): a person's name after an honorific (``Mr``, ``Mrs``, ``Ms``, ``Mx``, ``Dr``, ``Mme``, ``Mlle``,
-  ``Herr``, ``Frau``; upper-case ``MR`` / ``MRS`` / ``MS`` too), after a traveller / contact field label
+  ``Herr``, ``Frau``; upper-case ``MR`` / ``MRS`` too; not upper-case ``MS``, a ship prefix: "MS Nordwind"), unless the
+  name run or the word after it is a place noun ("Dr. Sun Yat-sen Memorial", "Mr. Bean statue", "Ms. Thu's homestay"),
+  after a traveller / contact field label
   (``Traveller name:``, ``Lead guest:``, ``Contact person:``, ``Booked by:``, ``Họ tên:`` ...; a bare ``Name:`` is left
   alone, it names tours and hotels as often as people), the value of a JSON-like name key
   (``"traveller_name": "..."``), and an airline-style ``SURNAME/GIVEN MR`` record. Words are taken while they start
@@ -17,14 +19,18 @@ What is found (kind, the scrub's label):
   ``Miss`` and ``Sir`` are left out on purpose: "Don't Miss Lantern Bay" is a heading, not a person;
 - ``ADDRESS`` (``[address]``): the rest of the field after a personal address label (``Home address:``, ``Postal
   address:``, ``Billing address:``, ``Địa chỉ nhà:`` ...), the value of an address JSON key (``home_address``,
-  ``address_line1`` ...), a street address with a house number (``12 Rosewood Lane``, ``Apt 4, 88 Harbour Road,
-  Easton 2041``), and a Vietnamese one (``số 12 ngõ 34 phố Hoa``, ``45/2 Đường Lúa, phường Ba``). A street name with
-  no house number ("Pub Street", "Old Quarter Road") is a place, never an address, and so is a number that a ``Day`` /
-  ``Night`` / ``Room`` / ``Km`` ... word owns ("Day 5 Harbour Road");
+  ``address_line1`` ...), and a street address with a house number (``Apt 4, 88 Harbour Road, Easton 2041``, ``số 12
+  ngõ 34 phố Hoa``) ONLY in a personal context: an apartment / flat prefix, a delivery or residence lead-in right before
+  it ("ship the vouchers to", "lives at", "her home address is", "giao vé tới", "nhà ở"), or a traveller / contact
+  field label earlier on the same line. A bare street address is a hotel, a restaurant or a tour stop ("La Siesta
+  Hotel, 94 Lantern Street", "Hike the 12 Apostles Way"), never redacted. A street name with no house number ("Pub
+  Street") is a place, and so is a number that a ``Day`` / ``Night`` / ``Room`` ... word owns ("Day 5 Harbour Road") or
+  that counts hours, days, miles ... ("3 Hour Drive"); ``St`` before a capitalised word is Saint ("2 St. Petersburg");
 - ``NATIONAL_ID`` (``[national_id]``): a US SSN shape (``123-45-6789``), a UK NI number, a Singapore NRIC / FIN, and an
   id with letters after an id cue (``ID card no: X1234567Z``, ``NRIC``, ``Aadhaar``, ``căn cước`` ...);
 - ``PASSPORT`` (``[passport]``): a passport number after a cue even when spaced or with ``is`` (``Passport number is
-  AB 123 4567``), and the machine-readable zone of a passport (``P<UTO...``).
+  AB 123 4567``), and the machine-readable zone of a passport (``P<UTO...``). A cue token that is an amount or a
+  measure ("Passport: 1 200 000 VND") is not an id.
 
 Pure: no I/O, no logging of values; :func:`find` returns spans only. The trap set
 (``tests/fixtures/aa1352_pii_traps.json``) holds the cases each detector must catch and the clean tour texts every
@@ -54,7 +60,7 @@ class Span:
 # ── names ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 # Case-sensitive on purpose: "mr" in running text is not an honorific, and "Dr" only before a capital.
-_HONORIFIC = re.compile(r"(?<![\w.])(?:Mr|Mrs|Ms|Mx|Dr|Mme|Mlle|Herr|Frau|MR|MRS|MS|MSTR)\.?[ \t]+(?=\S)")
+_HONORIFIC = re.compile(r"(?<![\w.])(?:Mr|Mrs|Ms|Mx|Dr|Mme|Mlle|Herr|Frau|MR|MRS|MSTR)\.?[ \t]+(?=\S)")
 _NAME_LABEL = re.compile(
     r"(?i:\b(?:full[ _]name|name of (?:the )?(?:guest|traveller|traveler|passenger|client|customer)"
     r"|travell?er(?:'s)?[ _]name|guest(?:'s)?[ _]name|passenger(?:'s)?[ _]name|pax[ _]name|lead[ _](?:guest|passenger"
@@ -72,6 +78,15 @@ _PNR_NAME = re.compile(
     r"\b[A-Z]{2,}(?:[ -][A-Z]{2,})?/[A-Z]{2,}(?:[ -][A-Z]{2,})*[ ]?(?:MR|MRS|MS|MSTR|MISS|CHD|INF)\b"
 )
 _NAME_WORD = re.compile(r"(?:[^\W\d_]\.|[^\W\d_][^\W\d_'’-]*(?:['’-][^\W\d_]+)*)")
+# A name run (or the word right after it) holding one of these names a place after a person, not the person:
+# "Dr. Sun Yat-sen Memorial", "Mr. Bean statue", "Ms. Thu's homestay". Lower case; a possessive 's is dropped first.
+_PLACE_NOUNS = frozenset({
+    "memorial", "hall", "museum", "statue", "temple", "pagoda", "shrine", "church", "cathedral", "mosque", "tomb",
+    "mausoleum", "monument", "palace", "citadel", "fort", "tower", "bridge", "street", "road", "avenue", "lane", "park",
+    "garden", "gardens", "square", "market", "homestay", "house", "guesthouse", "hotel", "resort", "lodge", "inn",
+    "villa", "restaurant", "cafe", "café", "bar", "bistro", "kitchen", "shop", "store", "bakery", "farm", "village",
+    "school", "library", "gallery", "theatre", "theater", "stadium", "station", "pier", "spa", "beach", "island", "bay",
+    "lake", "cave", "falls", "trail", "centre", "center"})
 # Capitalised words that open a field value that is not a name ("Booked by: The agency desk"); first word only.
 _NOT_NAME = frozenset({"The", "A", "An", "Our", "Your", "This", "Tour", "Hotel", "Day", "Trip", "N/A", "None", "Not",
                        "Unknown", "TBA", "TBC", "And", "Or"})
@@ -98,11 +113,31 @@ def _name_words(text: str, pos: int) -> int:
     return end
 
 
+_NEXT_WORD = re.compile(r"[ \t]+([^\W\d_][\w'’-]*)")
+
+
+def _bare(word: str) -> str:
+    word = word.lower()
+    for tail in ("'s", "’s"):
+        if word.endswith(tail):
+            return word[: -len(tail)]
+    return word
+
+
+def _names_a_place(text: str, start: int, end: int) -> bool:
+    """True when the name run ``text[start:end]`` or the word right after it is a place noun."""
+    words = [_bare(w) for w in text[start:end].split()]
+    nxt = _NEXT_WORD.match(text, end)
+    if nxt:
+        words.append(_bare(nxt.group(1)))
+    return any(w in _PLACE_NOUNS for w in words)
+
+
 def _names(text: str) -> list[Span]:
     out: list[Span] = []
     for m in _HONORIFIC.finditer(text):
         end = _name_words(text, m.end())
-        if end > m.end():
+        if end > m.end() and not _names_a_place(text, m.end(), end):
             out.append(Span(m.end(), end, "NAME"))
     for m in _NAME_LABEL.finditer(text):
         sep = _LABEL_SEP.match(text, m.end())
@@ -134,7 +169,7 @@ _ADDRESS_KEY_VALUE = re.compile(
     r"[\"'][ \t]*:[ \t]*[\"']([^\"'\n]{3,160})[\"']"
 )
 _FIELD_END = re.compile(r"[\n;|]|$")
-_STREET_TYPES = (r"Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Boulevard|Blvd|Drive|Court|Ct|Way|Place|Terrace|Crescent"
+_STREET_TYPES = (r"Street|St(?!\.?[ \t]+[^\W\d_a-z])|Road|Rd|Avenue|Ave|Lane|Ln|Boulevard|Blvd|Drive|Court|Ct|Way|Place|Terrace|Crescent"
                  r"|Close|Parade|Highway|Hwy|Strasse|Straße|Rue|Calle|Jalan|Soi|Thanon")
 _CAP = r"[^\W\d_a-z][\w'’-]*"
 # The words that own a number in a tour text ("Day 5 Harbour Road" is a day, not a house number).
@@ -143,13 +178,16 @@ _NUMBER_OWNERS = ("Day", "day", "DAY", "Days", "days", "Night", "night", "Nights
                   "Platform", "Terminal", "Level", "level", "Floor", "floor", "Step", "step", "Option", "Hole", "Top",
                   "top", "Ward", "ward", "District", "district")
 _OWNER_BEFORE = "".join(f"(?<!{w} )" for w in _NUMBER_OWNERS)
+# A number that counts something is not a house number ("3 Hour Drive", "4 Day Road Trip", "12 Apostles Way").
+_COUNTED = (r"(?!(?i:hours?|hrs?|minutes?|mins?|days?|nights?|weeks?|months?|years?|miles?|kms?|meters?|metres?"
+            r"|lakes|apostles|people|persons?|pax|guests?|stars?|islands|rooms)\b)")
 _TAIL = (r"(?:,[ \t]*" + _CAP + r"(?:[ \t]+" + _CAP + r"){0,2}){0,3}"
          r"(?:,?[ \t]+(?:[A-Z]{2,3}[ \t]+)?\d{4,6}(?:-\d{4})?(?!\d)"
          r"|,?[ \t]+[A-Z]{1,2}\d[A-Z\d]?[ \t]?\d[A-Z]{2}\b)?")
 _STREET = re.compile(
-    r"(?:\b(?:Apt|Apartment|Unit|Flat|Suite)\.?[ \t]*\w{1,5},?[ \t]+)?"
+    r"(?:\b(?P<unit>Apt|Apartment|Unit|Flat|Suite)\.?[ \t]*\w{1,5},?[ \t]+)?"
     + _OWNER_BEFORE
-    + r"(?<![\w.,/:#-])\d{1,5}[A-Za-z]?(?:/\d{1,4}[A-Za-z]?)?,?[ \t]+(?:" + _CAP + r"[ \t]+){1,4}"
+    + r"(?<![\w.,/:#-])\d{1,5}[A-Za-z]?(?:/\d{1,4}[A-Za-z]?)?,?[ \t]+" + _COUNTED + r"(?:" + _CAP + r"[ \t]+){1,4}"
     r"(?:" + _STREET_TYPES + r")\b\.?" + _TAIL
 )
 _VN_STREET_WORD = r"(?:đường|Đường|phố|Phố|ngõ|Ngõ|ngách|Ngách|hẻm|Hẻm|kiệt|Kiệt)"
@@ -161,6 +199,28 @@ _VN_STREET = re.compile(
     r"(?:[^\W\d_][\w'’-]*(?:[ \t]+[^\W\d_][\w'’-]*){0,3})?"
     r"(?:,[ \t]*" + _VN_ADMIN + r"[ \t]*[\w'’ \t-]{1,30}?(?=,|\.|\n|$)){0,3}"
 )
+
+
+# What makes a street address personal (see the module docstring): a lead-in right before it, ...
+_PERSONAL_LEADIN = re.compile(
+    r"(?:(?i:\b(?:ship|send|deliver|post|mail|courier|forward)\w*\b[^\n.;:!?]{0,40}?\bto"
+    r"|\b(?:lives?|living|resides?|residing)[ \t]+(?:at|in|on)"
+    r"|\b(?:my|his|her|their|our|the guest's|the client's|the customer's)[ \t]+(?:home[ \t]+|postal[ \t]+"
+    r"|mailing[ \t]+|own[ \t]+)?address(?:[ \t]+is)?)"
+    r"|\b[Gg](?:iao|ửi)(?:[ \t]+[^\W\d_]+){0,3}?[ \t]+(?:tới|đến|về)"
+    r"|\b(?:[Ss]ống|[Cc]ư trú|[Nn]hà(?: riêng)?)[ \t]+(?:ở|tại))[ \t,:]*$"
+)
+_LEADIN_REACH = 80  # technical-constant: how far back on the line a lead-in may start
+_PERSONAL_UNITS = frozenset({"Apt", "Apartment", "Flat"})
+
+
+def _personal(text: str, m: re.Match[str]) -> bool:
+    """... an apartment / flat prefix in the match, or a traveller / contact field label earlier on the line."""
+    if m.groupdict().get("unit") in _PERSONAL_UNITS:
+        return True
+    line_start = text.rfind("\n", 0, m.start()) + 1
+    before = text[line_start:m.start()]
+    return bool(_PERSONAL_LEADIN.search(before[-_LEADIN_REACH:]) or _NAME_LABEL.search(before))
 
 
 def _addresses(text: str) -> list[Span]:
@@ -179,7 +239,7 @@ def _addresses(text: str) -> list[Span]:
     for rx in (_STREET, _VN_STREET):
         for m in rx.finditer(text):
             value = m.group(0).rstrip(" \t,")
-            if any(c.isalpha() for c in value):
+            if any(c.isalpha() for c in value) and _personal(text, m):
                 out.append(Span(m.start(), m.start() + len(value), "ADDRESS"))
     return out
 
@@ -202,13 +262,27 @@ _ID_AFTER_CUE = re.compile(
 _PASSPORT_AFTER_CUE = re.compile(r"(?i:\b(?:passport|ho chieu)|\b[Hh]ộ chiếu)\b" + _CUE_TAIL + _ID_TOKEN)
 _MRZ = re.compile(r"\bP<[A-Z]{3}[A-Z<]{10,}|(?<![A-Z0-9<])[A-Z0-9<]{9}\d[A-Z]{3}\d{6}\d[MFX<]\d{6}\d[A-Z0-9<]*")
 _MIN_ID_DIGITS = 5  # technical-constant: a cue token with fewer digits is a word ("ID card copy"), not a number
+# A number with a currency or a unit next to it is an amount or a measure, never an id ("passport: 1 200 000 VND").
+_UNIT_WORDS = frozenset({"VND", "USD", "EUR", "AUD", "SGD", "THB", "GBP", "JPY", "DONG", "KM", "KG"})
+_UNIT_AFTER = re.compile(r"[ \t]*(?:(?i:vnd|usd|us\$|eur|aud|sgd|thb|gbp|jpy|dong|đồng|km|kg|steps|pages|years|months"
+                         r"|days|people|pax)\b|[đ₫$€£%])")
+_UNIT_BEFORE = re.compile(r"(?:(?i:vnd|usd|eur|aud|sgd|thb|gbp)|[$€£₫])[ \t]*$")
+
+
+def is_amount(text: str, start: int, end: int) -> bool:
+    """True when the number ``text[start:end]`` is an amount or a measure: a currency or unit word inside it, or a
+    currency / unit right before or after it."""
+    if any(w.upper() in _UNIT_WORDS for w in re.split(r"[ \t-]+", text[start:end])):
+        return True
+    return bool(_UNIT_AFTER.match(text, end) or _UNIT_BEFORE.search(text[max(0, start - 6):start]))
 
 
 def _after_cue(rx: re.Pattern[str], kind: str, text: str) -> Iterable[Span]:
     for m in rx.finditer(text):
         token = m.group(1).rstrip(" -")
-        if sum(c.isdigit() for c in token) >= _MIN_ID_DIGITS:
-            yield Span(m.start(1), m.start(1) + len(token), kind)
+        end = m.start(1) + len(token)
+        if sum(c.isdigit() for c in token) >= _MIN_ID_DIGITS and not is_amount(text, m.start(1), end):
+            yield Span(m.start(1), end, kind)
 
 
 def _ids(text: str) -> list[Span]:
@@ -262,4 +336,4 @@ def _resolve(spans: list[Span]) -> list[Span]:
     return sorted(chosen, key=lambda s: s.start)
 
 
-__all__ = ["KINDS", "LABELS", "MAX_NAME_WORDS", "Span", "find"]
+__all__ = ["KINDS", "LABELS", "MAX_NAME_WORDS", "Span", "find", "is_amount"]

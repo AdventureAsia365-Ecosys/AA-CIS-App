@@ -23,7 +23,8 @@ are left alone (a prompt is full of trip dates). A value becomes a bracket label
 the CRM's known-value pass (its own gateway, root ADR 0008a section 5) is not part of this port.
 
 **Which types** (AA-1352): ``cis.llm.pii_scrub_types`` (Platform › Settings, :mod:`shared.llm_client.pii_fence`)
-switches card, national id, passport, OTP, link, name and address; e-mails, phones and credentials are always redacted.
+switches the heuristic name and address detectors only; e-mails, phones, credentials and the F3 kinds (cards,
+national ids, passports, OTPs, signed links, with the AA-1352 passport and national id forms) are always redacted.
 
 **Fence** (AA-1352): a judge / validate / guard call (``cis.llm.pii_fence_roles``) that carries tenant content (a
 free-text stage, or a call bound to a customer tenant) is scrubbed, then checked for traps left
@@ -100,7 +101,7 @@ _F3_KINDS = {
     "OTP": "[otp]",
 }
 _HAS_DIGIT_OR_LINK = re.compile(r"\d|https?://", re.IGNORECASE)
-# The F3 kinds an administrator may switch off (cis.llm.pii_scrub_types); SECRET and PHONE are always on.
+# The kinds an administrator may switch off (cis.llm.pii_scrub_types): NAME and ADDRESS; every F3 kind is always on.
 _SWITCHABLE = pii_fence.kinds_of(pii_fence.SCRUB_TYPE_NAMES)
 FENCE_STATUS_CLEAN = "clean"
 FENCE_STATUS_REDACTED = "redacted"
@@ -162,7 +163,7 @@ def scrub_text(text: str, counts: Optional[Counter] = None, kinds: Optional[froz
     text = _sub(_PG_DETAIL, lambda m: f"({m.group(1)})=({FILTERED})", text, FILTERED, counts)
     text = _sub(_EMAIL, "[email]", text, "[email]", counts)
     text = _sub(_PHONE, "[phone]", text, "[phone]", counts)
-    text = _scrub_f3(text, counts, kinds)
+    text = _scrub_f3(text, counts)
     return _scrub_extended(text, counts, kinds)
 
 
@@ -170,13 +171,13 @@ def _off(kind: str, kinds: Optional[frozenset]) -> bool:
     return kinds is not None and kind in _SWITCHABLE and kind not in kinds
 
 
-def _scrub_f3(text: str, counts: Counter, kinds: Optional[frozenset] = None) -> str:
+def _scrub_f3(text: str, counts: Counter) -> str:
     if not _HAS_DIGIT_OR_LINK.search(text):
         return text
     out, pos = [], 0
     for span in patterns.find(text):
         label = _F3_KINDS.get(span.kind)
-        if label is None or _off(span.kind, kinds):
+        if label is None:
             continue
         out.append(text[pos : span.start])
         out.append(label)

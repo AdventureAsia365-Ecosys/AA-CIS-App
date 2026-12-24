@@ -1,11 +1,13 @@
 """AA-1352: the broadened PII scrub and the PII fence of judge / filter calls.
 
-- The SYNTHETIC trap set (``tests/fixtures/aa1352_pii_traps.json``): every one of 41 traps (names, addresses,
+- The SYNTHETIC trap set (``tests/fixtures/aa1352_pii_traps.json``): every one of 44 traps (names, addresses,
   passports, national ids, e-mails, phones, a card, an OTP, a signed link) loses its value to the scrub and keeps its
   label; the fence finds each of them in the raw text (so a scrub type switched off never reaches a judge); the
   fence-only traps (an id or passport number in a spelling no detector takes) pass the scrub and are found by the
-  fence; 22 clean tour texts come out of the scrub and the fence unchanged.
-- The settings: a type switched off is left by the scrub; the fence applies only to the fenced roles on tenant content;
+  fence; 46 clean tour texts (drive times, street stops, hotel addresses, places named after a person, visa fees next
+  to a passport word) come out of the scrub and the fence unchanged.
+- The settings: only name and address are switchable, the F3 kinds stay redacted with every type off; a type switched
+  off is left by the scrub; the fence applies only to the fenced roles on tenant content;
   a stage's own mode wins over the general one; an unreadable value is the safe default.
 - Through the gateway: a judge call whose scrubbed prompt still holds a trap is refused before any provider attempt
   with one 0 USD ledger row (refused / other, the fence receipt, no value); in redact mode it is sent with labels; a
@@ -39,7 +41,7 @@ TENANT = str(uuid.UUID(int=0x1352))
 
 
 def test_the_trap_set_is_large_enough_and_covers_every_type():
-    assert len(TRAPS) >= 40 and len(CLEAN) >= 20
+    assert len(TRAPS) >= 40 and len(CLEAN) >= 40
     types = {t["type"] for t in TRAPS}
     assert {"name", "address", "passport", "national_id", "email", "phone", "card", "otp", "link"} <= types
     assert all(sum(t["type"] == k for t in TRAPS) >= 6 for k in ("name", "address", "passport", "national_id"))
@@ -104,12 +106,40 @@ def test_the_defaults_switch_every_type_on_and_fence_the_reading_roles():
 
 
 def test_a_type_switched_off_is_left_by_the_scrub(monkeypatch):
-    _settings(monkeypatch, **{pii_fence.SCRUB_TYPES: ["card", "national_id", "otp", "link", "name", "address"]})
+    _settings(monkeypatch, **{pii_fence.SCRUB_TYPES: ["address"]})
     kinds = pii_fence.kinds_of(pii_fence.scrub_types())
-    assert scrub_text("passport C1234567", kinds=kinds) == "passport C1234567"
-    assert scrub_text("Mr Tomas Velde", kinds=kinds) == "Mr [name]"
+    assert scrub_text("Mr Tomas Velde", kinds=kinds) == "Mr Tomas Velde"
+    assert scrub_text("Home address: 14 Quill Row", kinds=kinds) == "Home address: [address]"
     # e-mail and phone are the floor: never switchable
     assert scrub_text("mail lan.tester@example.test", kinds=frozenset()) == "mail [email]"
+
+
+def test_only_the_heuristic_types_are_switchable():
+    assert pii_fence.SCRUB_TYPE_NAMES == ("name", "address")
+    assert pii_fence.kinds_of(["card", "national_id", "passport", "otp", "link"]) == frozenset()
+
+
+@pytest.mark.parametrize("trap", [t for t in TRAPS if t["type"] in ("card", "national_id", "passport", "otp", "link",
+                                                                    "email", "phone")],
+                         ids=[t["id"] for t in TRAPS if t["type"] in ("card", "national_id", "passport", "otp", "link",
+                                                                     "email", "phone")])
+def test_the_floor_stays_redacted_with_every_type_switched_off(monkeypatch, trap):
+    _settings(monkeypatch, **{pii_fence.SCRUB_TYPES: []})
+    out = scrub_text(trap["text"], kinds=pii_fence.kinds_of(pii_fence.scrub_types()))
+    assert trap["value"] not in out and trap["label"] in out, out
+
+
+def test_a_street_address_is_personal_only_in_a_personal_context():
+    assert scrub_text("Lunch at the Jade Lantern Hotel, 22 Rosewood Lane, Easton") == \
+        "Lunch at the Jade Lantern Hotel, 22 Rosewood Lane, Easton"
+    assert scrub_text("Send the vouchers to 22 Rosewood Lane, Easton") == "Send the vouchers to [address]"
+    assert scrub_text("Flat 2, 22 Rosewood Lane") == "[address]"
+
+
+def test_a_person_named_place_keeps_its_name_and_a_person_does_not():
+    assert scrub_text("Visit the Dr. Lantern Ridge Memorial") == "Visit the Dr. Lantern Ridge Memorial"
+    assert scrub_text("Dr. Lena Okafor will meet the group") == "Dr. [name] will meet the group"
+    assert scrub_text("MR KASPAR LINDQVIST and the MS Nordwind") == "MR [name] and the MS Nordwind"
 
 
 def test_unreadable_settings_read_as_the_safe_defaults(monkeypatch):
@@ -247,13 +277,12 @@ def test_a_judge_call_with_a_trap_left_is_refused_with_one_0_usd_row(world, monk
     assert LOOSE["value"] not in json.dumps(row, default=str)
 
 
-def test_a_passport_type_switched_off_never_reaches_a_judge(world, monkeypatch, ledger):
+def test_a_name_type_switched_off_never_reaches_a_judge(world, monkeypatch, ledger):
     _stage(monkeypatch, "t2_judge", "judge")
-    _settings(monkeypatch, **{pii_fence.SCRUB_TYPES: ["card", "national_id", "otp", "link", "name", "address"],
-                              pii_fence.FENCE_MODE: "redact"})
-    world.generate(stage="t2_judge", system_prompt="Judge the note.", user_prompt="Guest passport C1234567.")
+    _settings(monkeypatch, **{pii_fence.SCRUB_TYPES: ["address"], pii_fence.FENCE_MODE: "redact"})
+    world.generate(stage="t2_judge", system_prompt="Judge the note.", user_prompt="Lead guest: Lena Okafor.")
     assert len(world.sent) == 1
-    assert "C1234567" not in world.sent[0] and "[passport]" in world.sent[0]
+    assert "Lena Okafor" not in world.sent[0] and "[name]" in world.sent[0]
 
 
 def test_a_tenant_judge_call_is_scrubbed_even_off_the_free_text_stages(world, monkeypatch, ledger):
