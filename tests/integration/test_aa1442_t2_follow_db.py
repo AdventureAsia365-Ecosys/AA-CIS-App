@@ -23,10 +23,22 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 sys.path.insert(0, os.path.dirname(__file__))
 from services.quality import source_fanout, t2_follow  # noqa: E402
 from services.tour_sync import registry  # noqa: E402
+from _tour_sync_live_shape import live_shape  # noqa: E402
 from test_aa1428_tour_change_follow_db import MASTER, OnePool, _tour  # noqa: E402
 from test_aa1428_tour_change_follow_db import conn  # noqa: E402,F401  (the fixture)
 
 SETTINGS = {t2_follow.CAP_KEY: 10.0, t2_follow.ALERT_KEY: 80.0}
+# gold_aa_internal.tenant_tour_versions comes from migration 001, which the replay skips: the tour sync stand-in plus the
+# columns the follow reads and writes (types as in root docs/architecture/db-schema-reference.md).
+VERSION_COLUMNS = ("parent_version_id uuid", "rewritten_content jsonb NOT NULL DEFAULT '{}'::jsonb",
+                   "edit_source text NOT NULL DEFAULT 'ai_generated'", "rewrite_language text NOT NULL DEFAULT 'EN-US'",
+                   "seo_mode text NOT NULL DEFAULT 'auto'", "job_id uuid", "fs_id uuid")
+
+
+async def _shape(conn) -> None:  # noqa: F811
+    await live_shape(conn)
+    for col in VERSION_COLUMNS:
+        await conn.execute(f"ALTER TABLE gold_aa_internal.tenant_tour_versions ADD COLUMN IF NOT EXISTS {col}")
 
 
 async def _agency(conn, *, active=True) -> str:  # noqa: F811
@@ -63,6 +75,7 @@ async def _follow(conn, tour: str) -> dict:  # noqa: F811
 
 @pytest.mark.asyncio
 async def test_a_fact_change_queues_a_rewrite_keeps_a_hand_edit_and_leaves_the_rest(conn):  # noqa: F811
+    await _shape(conn)
     tour, _version = await _tour(conn)
     current = source_fanout.current_tour_render(await conn.fetchrow(source_fanout.RAW_ROW_SQL, tour))
     assert current
@@ -102,6 +115,7 @@ async def test_a_fact_change_queues_a_rewrite_keeps_a_hand_edit_and_leaves_the_r
 
 @pytest.mark.asyncio
 async def test_the_months_follow_spend_counts_against_the_cap(conn):  # noqa: F811
+    await _shape(conn)
     tour, _version = await _tour(conn)
     a = await _agency(conn)
     waiting = await _copy(conn, tour, a)
@@ -138,6 +152,7 @@ async def _store_follow(conn, tour: str, follow: dict) -> None:  # noqa: F811
 @pytest.mark.asyncio
 async def test_the_tour_sync_check_finds_a_copy_a_follow_left_out(conn):  # noqa: F811
     check = registry.BY_ID["agency_copy_not_followed"]
+    await _shape(conn)
     tour, _version = await _tour(conn)
     a, b = await _agency(conn), await _agency(conn)
     await _copy(conn, tour, a)
