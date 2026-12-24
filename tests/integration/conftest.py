@@ -520,6 +520,8 @@ def _apply_schema(conn):
         # (S285 456: only its settings row is replayed, see _replay_parts.py.) S297 496/498: test_aa1054_*/test_aa1191_*.
         # S308 530: test_aa1384_*. S317 557: test_aa1438_*; 558 (AA-1461, recipe over 432): test_aa1461_*.
         and not f.startswith(('404', '410', '415', '429', '432', '438', '444', '452', '496', '498', '530', '557', '558'))
+        # S321 NEXT_cis (AA-1443): 560's view + is_synthetic (catalog recipe over 379 ... 560): test_aa1443_migration_*.
+        and not f.startswith('NEXT_cis')
     ])
 
     for mf in migration_files:
