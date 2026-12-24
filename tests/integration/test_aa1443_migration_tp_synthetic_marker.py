@@ -1,4 +1,4 @@
-"""AA-1443 (S321, go-live gate GL-28) — migration NEXT_cis: catalog.v_tenant_tripplanner_v1 appends is_synthetic
+"""AA-1443 (S321, go-live gate GL-28) — migration 565: catalog.v_tenant_tripplanner_v1 appends is_synthetic
 (contract tenant.entitlements.v1 1.15), so TripPlanner's erasure jobs can tell a synthetic tenant on Dev.
 
 The view part is the catalog recipe and needs 379 ... 560 and 401 (catalog_owner's SELECT on is_canary), all skipped
@@ -30,8 +30,8 @@ from test_aa860_migration_246 import db_migrator_login  # noqa: E402,F401  (modu
 from test_aa1160_migration_474 import _as, applied_474, cur  # noqa: E402,F401  (fixtures: 357 ... 474, a cursor)
 
 MFILE = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
-                     "NEXT_cis_aa1443_tp_synthetic_marker.sql")
-VERSION = "NEXT_cis"
+                     "565_aa1443_tp_synthetic_marker.sql")
+VERSION = "565"
 TP = t560.TP
 COLUMNS = t560.COLUMNS + ", is_synthetic boolean"
 # The marker SELECT of AA-TripPlanner-Web backend/jobs/tenant_target.py markers() on this view.

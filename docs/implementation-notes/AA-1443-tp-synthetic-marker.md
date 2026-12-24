@@ -13,12 +13,12 @@ job lives in AA-TripPlanner-Web. This note covers the CIS migration only.
   `tripplanner` only and carries `is_pilot` (560); one boolean column, no new grant, the 560 recipe. Never the whole
   account view.
 - Class contract (a view change under the catalog recipe; no migrate directive line). Number at ship
-  (`NEXT_cis`, root `tools/github/mig_number.py`).
+  (`565`, root `tools/github/mig_number.py`).
 - No new setting, threshold or code path in CIS.
 
 ## Changed
 
-- `api/migrations/NEXT_cis_aa1443_tp_synthetic_marker.sql` (560's view statement + `is_synthetic`; preconditions
+- `api/migrations/565_aa1443_tp_synthetic_marker.sql` (560's view statement + `is_synthetic`; preconditions
   401 and 560; closing check of the exact columns, owner, barrier, tripplanner only).
 - `tests/integration/test_aa1443_migration_tp_synthetic_marker.py` (on 474's chain + 560 + 401; columns, consumers,
   the marker as `tripplanner` with TripPlanner's own statement, the 401 precondition), `tests/integration/conftest.py`

@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1443 (S321, go-live gate GL-28) — catalog.v_tenant_tripplanner_v1 appends is_synthetic, so
+-- Migration 565: AA-1443 (S321, go-live gate GL-28) — catalog.v_tenant_tripplanner_v1 appends is_synthetic, so
 -- TripPlanner's erasure jobs can tell a synthetic tenant on Dev.
 --
 -- Why. Live on Dev (S321) an apply of TripPlanner's tp_traveller_erase was refused tenant_markers_unknown: outside prod
@@ -41,13 +41,13 @@ SET LOCAL statement_timeout = '1min';
 DO $$
 BEGIN
     IF (SELECT count(*) FROM shared.schema_versions WHERE version IN ('401', '560')) <> 2 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: apply 401 and 560 first';
+        RAISE EXCEPTION 'migration 565: apply 401 and 560 first';
     END IF;
     IF (SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'catalog') IS DISTINCT FROM 'cis_owner' THEN
-        RAISE EXCEPTION 'migration NEXT_cis: schema catalog is not owned by cis_owner (apply 245 first)';
+        RAISE EXCEPTION 'migration 565: schema catalog is not owned by cis_owner (apply 245 first)';
     END IF;
     IF NOT has_column_privilege('catalog_owner', 'shared.tenants', 'is_canary', 'SELECT') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: catalog_owner cannot read shared.tenants.is_canary (apply 401 first)';
+        RAISE EXCEPTION 'migration 565: catalog_owner cannot read shared.tenants.is_canary (apply 401 first)';
     END IF;
 END $$;
 
@@ -107,7 +107,7 @@ SELECT t.tenant_id,
 
 
 COMMENT ON VIEW catalog.v_tenant_tripplanner_v1 IS
-    'AA-1038 R5 slices 2-3, AA-1090 R8, AA-1116, AA-1160, AA-1186, AA-1443 (379, 390, 429, 438, 474, 560, NEXT_cis; '
+    'AA-1038 R5 slices 2-3, AA-1090 R8, AA-1116, AA-1160, AA-1186, AA-1443 (379, 390, 429, 438, 474, 560, 565; '
     'contract tenant.entitlements.v1 1.15, root ADR 0019 d10, d11, b4): one row per tenant with a TripPlanner '
     'subscription (kind internal excluded) for the /{slug} site: the slug, the trading name (brand label), kind, the '
     'lifecycle status, in_service (trial, active, past_due), served (in service and tp.hosted live: answer /{slug} only '
@@ -125,7 +125,7 @@ GRANT SELECT ON catalog.v_tenant_tripplanner_v1 TO tripplanner;
 
 DO $$
 BEGIN
-    RAISE NOTICE 'migration NEXT_cis: as catalog_owner, % TripPlanner tenant(s), % of them synthetic',
+    RAISE NOTICE 'migration 565: as catalog_owner, % TripPlanner tenant(s), % of them synthetic',
         (SELECT count(*) FROM catalog.v_tenant_tripplanner_v1),
         (SELECT count(*) FROM catalog.v_tenant_tripplanner_v1 WHERE is_synthetic);
 END $$;
@@ -141,18 +141,18 @@ DECLARE
     cols text;
 BEGIN
     IF (SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = v::regclass) <> 'catalog_owner' THEN
-        RAISE EXCEPTION 'migration NEXT_cis: % is not catalog_owner''s', v;
+        RAISE EXCEPTION 'migration 565: % is not catalog_owner''s', v;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = v::regclass AND 'security_barrier=true' = ANY(reloptions)) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: % is not security_barrier', v;
+        RAISE EXCEPTION 'migration 565: % is not security_barrier', v;
     END IF;
     IF NOT pg_catalog.has_table_privilege('tripplanner', v, 'SELECT') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: tripplanner cannot read %', v;
+        RAISE EXCEPTION 'migration 565: tripplanner cannot read %', v;
     END IF;
     FOREACH r IN ARRAY ARRAY['booking', 'aa_app_user', 'cis_app', 'crm_app'] LOOP
         IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = r)
            AND pg_catalog.has_table_privilege(r, v, 'SELECT') THEN
-            RAISE EXCEPTION 'migration NEXT_cis: % can read % (tripplanner only)', r, v;
+            RAISE EXCEPTION 'migration 565: % can read % (tripplanner only)', r, v;
         END IF;
     END LOOP;
     SELECT string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod), ', ' ORDER BY a.attnum) INTO cols
@@ -163,15 +163,15 @@ BEGIN
                              'lead_webhook_url text, lead_email text, custom_domains text[], '
                              'ai_sessions_monthly integer, fallback_channel text, fallback_webhook_url text, '
                              'fallback_email text, is_pilot boolean, is_synthetic boolean' THEN
-        RAISE EXCEPTION 'migration NEXT_cis: % columns are %', v, cols;
+        RAISE EXCEPTION 'migration 565: % columns are %', v, cols;
     END IF;
     IF pg_catalog.has_schema_privilege('catalog_owner', 'catalog', 'CREATE') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: catalog_owner still has CREATE on schema catalog';
+        RAISE EXCEPTION 'migration 565: catalog_owner still has CREATE on schema catalog';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1443: is_synthetic on catalog.v_tenant_tripplanner_v1 (TripPlanner erasure marker)')
+VALUES ('565', now(), 'AA-1443: is_synthetic on catalog.v_tenant_tripplanner_v1 (TripPlanner erasure marker)')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;
