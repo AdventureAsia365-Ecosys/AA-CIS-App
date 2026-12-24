@@ -135,15 +135,15 @@ STAMP_JOB_SQL = "UPDATE gold_aa_internal.tenant_tour_versions SET job_id = $2::u
 # One tenant notice per (event, copy): a later publish of the same tour does not ring the bell again for that copy.
 NOTICE_SQL = """
     INSERT INTO shared.notifications (tenant_id, actor_type, event_type, entity_type, entity_id, payload, target_roles)
-    SELECT $1::uuid, 'system', $2, 'tour', $3, $4::jsonb, ARRAY['tenant']
-     WHERE NOT EXISTS (SELECT 1 FROM shared.notifications n WHERE n.tenant_id = $1::uuid AND n.event_type = $2
-                          AND n.entity_id = $3 AND n.payload ->> 'version_id' = $5)
+    SELECT $1::uuid, 'system', $2::text, 'tour', $3::text, $4::jsonb, ARRAY['tenant']
+     WHERE NOT EXISTS (SELECT 1 FROM shared.notifications n WHERE n.tenant_id = $1::uuid AND n.event_type = $2::text
+                          AND n.entity_id = $3::text AND n.payload ->> 'version_id' = $5::text)
     RETURNING id"""
 # One admin bell per month and threshold (entity ``t2_rerun:<YYYY-MM>:<alert|cap>``).
 ALERT_SQL = """
     INSERT INTO shared.notifications (tenant_id, actor_type, event_type, entity_type, entity_id, payload, target_roles)
-    SELECT $1::uuid, 'system', $2, 'spend_budget', $3, $4::jsonb, ARRAY['admin']
-     WHERE NOT EXISTS (SELECT 1 FROM shared.notifications n WHERE n.event_type = $2 AND n.entity_id = $3)
+    SELECT $1::uuid, 'system', $2::text, 'spend_budget', $3::text, $4::jsonb, ARRAY['admin']
+     WHERE NOT EXISTS (SELECT 1 FROM shared.notifications n WHERE n.event_type = $2::text AND n.entity_id = $3::text)
     RETURNING id"""
 PLATFORM_TENANT_ID = "00000000-0000-0000-0000-000000000001"
 
@@ -306,7 +306,7 @@ async def _notice(conn, d: Decision, event: str, *, tour_id: str, tour_name: Opt
         return await conn.fetchval(NOTICE_SQL, d.tenant_id, event, tour_id, json.dumps(payload), d.version_id) \
             is not None
     except Exception as exc:  # noqa: BLE001 — a notice never fails the follow
-        logger.warning("t2_follow_notice_failed", event=event, tenant_id=d.tenant_id, error=str(exc)[:200])
+        logger.warning("t2_follow_notice_failed", event_type=event, tenant_id=d.tenant_id, error=str(exc)[:200])
         return False
 
 
