@@ -6,6 +6,7 @@ when they differ (fix: run the script and commit the file). The seed rows also o
 row fails in unit CI before the migration replay. No DB."""
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -95,11 +96,11 @@ TP_DOMAIN_KEYS = ("cis.tripplanner.custom_domain_max_per_tenant", "cis.tripplann
                   "cis.tripplanner.custom_domain_validation_timeout_hours", "cis.tripplanner.custom_domain_poll_seconds",
                   "cis.tripplanner.custom_domain_edge_pending_hours", "cis.tripplanner.custom_domain_renewal_grace_days")
 
-# AA-1146 (CIS 458): the agency-copy refresh cap and its alert, until the refresh job of AA-1146 part 2 ships.
+# AA-1146 (CIS 458) seeded the agency-copy refresh cap and its alert not enforced; AA-1442 ships their reader
+# (services/quality/t2_follow.py) and enforces them.
 T2_RERUN_KEYS = ("cis.content.t2_rerun_monthly_cap_usd", "cis.content.t2_rerun_alert_pct")
 
-NOT_ENFORCED = ("cis.content.trash_retention_days", "cis.learn.learner_retention_days", *TP_DOMAIN_KEYS,
-                *T2_RERUN_KEYS)
+NOT_ENFORCED = ("cis.content.trash_retention_days", "cis.learn.learner_retention_days", *TP_DOMAIN_KEYS)
 
 
 TWO_STEP_KEYS = ("cis.quality.claim_two_step_route_tp_min_pct", "cis.quality.claim_two_step_judge_tp_keep_min_pct",
@@ -185,3 +186,13 @@ def test_a_guide_of_an_unknown_key_or_without_label_fails_the_generator(tmp_path
                                         encoding="utf-8")
     with pytest.raises(SystemExit):
         gen.seed_rows(tmp_path)
+
+
+def test_the_agency_copy_refresh_keys_are_enforced_and_read():
+    """AA-1442: the cap and its alert are enforced, and services/quality/t2_follow.py names both."""
+    by_key = {r["key"]: r for r in _rows()}
+    source = (Path(__file__).resolve().parents[2] / "services" / "quality" / "t2_follow.py").read_text(encoding="utf-8")
+    for key in T2_RERUN_KEYS:
+        assert by_key[key]["enforced"] is True, key
+        assert "Not used yet" not in by_key[key]["guide"]["en"]["what"], key
+        assert f'"{key}"' in source, key

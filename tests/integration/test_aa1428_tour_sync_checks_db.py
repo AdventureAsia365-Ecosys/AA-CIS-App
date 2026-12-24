@@ -225,6 +225,11 @@ async def _plant(conn, world, check_id: str) -> None:  # noqa: C901 (one branch 
                   '{"segment_score_route": "ok", "place_extract_job": "p"}', 0)
     elif check_id == "agency_copy_not_marked":
         await _copy(conn, tour)
+    elif check_id == "agency_copy_not_followed":      # AA-1442: a follow of the tour that decided no copy
+        await _copy(conn, tour)
+        await run(JOB, "source_fanout", json.dumps({"source_kind": "master", "reason": "master_published",
+                                                    "tour_id": tour}), "succeeded",
+                  json.dumps({"t2_follow": {"decided": [], "queued": []}}), 60)
     elif check_id == "agency_review_closed_by_publish":
         copy = await _copy(conn, tour, status="needs_review", when="now() + interval '1 day'")
         tenant = await _scalar(conn, "SELECT tenant_id FROM shared.tenants LIMIT 1")
