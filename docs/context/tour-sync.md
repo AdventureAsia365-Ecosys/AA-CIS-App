@@ -25,9 +25,10 @@ there each step queues the next one.
 | Agency copies whose facts changed (`tenant_tour_versions`, a new `re_rewrite` version) | job `t2_rewrite` with `trigger: fact_change` (AA-1442, `services/quality/t2_follow.py`) | queued by the `source_fanout` job of a Master publish, within the monthly cap `cis.content.t2_rerun_monthly_cap_usd` |
 
 An agency's own words are never rewritten for it. After a Master publish each agency copy written before it is decided
-once (AA-1442): a copy that is the agency's hand edit is kept and the agency told (`locked`, the wave report's
-`agency_copies` layer lists it); a copy whose stored FactSheet equals the tour's facts now is left (a wording-only change
-costs nothing); past the month's cap a copy stays marked and the agency is told; the others get a new version written by
+once (AA-1442), for every agency in service (trial, active, past_due; `tenant_account.reader.IN_SERVICE`): a copy
+that is the agency's hand edit, approved or still awaiting the agency's approval, is kept and the agency told
+(`locked`, the wave report's `agency_copies` layer lists it); a copy whose stored FactSheet equals the tour's facts now
+is left (a wording-only change costs nothing); past the month's cap a copy stays marked and the agency is told; the others get a new version written by
 the normal T2 path, which the agency's approval rule then treats like any rewrite. The agency's rewrite quota is not
 charged. One admin bell and e-mail per month at `cis.content.t2_rerun_alert_pct` of the cap and at the cap.
 The check `agency_copy_not_followed` (must be zero) proves no copy of a followed tour was left out;

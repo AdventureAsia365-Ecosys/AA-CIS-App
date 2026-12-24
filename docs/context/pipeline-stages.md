@@ -676,7 +676,8 @@
 - **T2 follow (AA-1442)**: when a tour's Master is published, the `source_fanout` job also follows the agency copies
   (`services/quality/t2_follow.py`): a copy whose facts changed gets a new `pending` version (`edit_source`
   `re_rewrite`) and a `t2_rewrite` job with `trigger: fact_change`, within `cis.content.t2_rerun_monthly_cap_usd`
-  (alert at `cis.content.t2_rerun_alert_pct`); an agency's hand edit is never overwritten (kept, notice
+  (alert at `cis.content.t2_rerun_alert_pct`), for agencies in service (trial, active, past_due); an agency's hand
+  edit, approved or still pending its approval, is never overwritten (kept, notice
   `tour.copy_kept`); past the cap the copy waits (notice `tour.copy_refresh_waits`). See [tour sync](tour-sync.md).
 - **T3 — QA Gate**: an automatic validate→repair loop (max 2 repairs) on T2's output. There is no
   manual tenant approval step: `status='approved'` is T3's own automatic result, not a button.
