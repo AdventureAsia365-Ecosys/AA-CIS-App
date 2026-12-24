@@ -9,10 +9,13 @@ so no new job kind and nothing else to deploy):
 ==============  ======================================================================================================
 decision        when (first match wins)
 ==============  ======================================================================================================
-inactive        the agency's account is not active (suspended, offboarded): nothing, no notice
-in_flight       the agency's newest version is ``pending``: a rewrite is already running and reads the new Master
-locked          the agency's newest version is its own hand edit (``edit_source 'tenant_edit'``): its words are never
-                overwritten; the agency gets one bell notice and the wave report shows the copy as ``locked``
+inactive        the agency is not in service (``tenant_account.reader.IN_SERVICE``: trial, active, past_due; plus
+                ``is_active`` and not cancelled): suspended, offboarding, closed get nothing, no notice
+locked          the agency's newest version is its own hand edit (``edit_source 'tenant_edit'``), approved or still
+                ``pending`` its approval: its words are never overwritten; the agency gets one bell notice and the
+                wave report shows the copy as ``locked``
+in_flight       the agency's newest version is another ``pending`` one (a model rewrite): it is already running and
+                reads the new Master
 unchanged       the copy's stored FactSheet text (CIS 386) equals the tour FactSheet built from the raw tour now: the
                 facts it read did not change (a wording-only edit never triggers a paid rewrite)
 over_cap        the month's cap is used: the copy stays marked "source changed" and the agency gets one notice
@@ -51,6 +54,8 @@ from typing import Optional
 
 import structlog
 
+from services.tenant_account.reader import IN_SERVICE
+
 logger = structlog.get_logger()
 
 CAP_KEY = "cis.content.t2_rerun_monthly_cap_usd"
@@ -80,7 +85,8 @@ COPIES_SQL = """
                v.id::text AS version_id, v.tenant_id::text AS tenant_id, v.published_tour_id::text AS published_tour_id,
                v.version_number, v.status, v.edit_source, v.rewrite_language, v.seo_mode, v.created_at,
                fs.render_text AS fs_render,
-               (tn.is_active AND tn.account_status = 'active') AS tenant_active
+               (tn.is_active IS TRUE AND tn.cancelled_at IS NULL
+                AND tn.account_status = ANY($3::text[])) AS tenant_active
           FROM gold_aa_internal.tenant_tour_versions v
           JOIN gold_aa_internal.published_tours pt ON pt.id = v.published_tour_id
           JOIN shared.tenants tn ON tn.tenant_id = v.tenant_id
@@ -197,10 +203,10 @@ def classify(copy: dict, current_render: Optional[str]) -> Optional[str]:
     (a candidate for a rewrite)."""
     if not copy.get("tenant_active"):
         return INACTIVE
+    if copy.get("edit_source") == HAND_EDIT:       # before pending: an agency edit waits as ``pending`` for approval
+        return LOCKED
     if copy.get("status") == "pending":
         return IN_FLIGHT
-    if copy.get("edit_source") == HAND_EDIT:
-        return LOCKED
     if copy.get("fs_render") is not None and current_render is not None and copy["fs_render"] == current_render:
         return UNCHANGED
     return None
@@ -350,7 +356,8 @@ async def follow(pool, tour_id: str, changed_at: datetime, *, source_job_id: Opt
     month = now.astimezone(timezone.utc).strftime("%Y-%m")
     async with pool.acquire() as conn:
         served = await conn.fetchrow(SERVED_SQL, str(tour_id))
-        copies = [_row(r) for r in await conn.fetch(COPIES_SQL, str(tour_id), changed_at)]
+        copies = [_row(r) for r in await conn.fetch(COPIES_SQL, str(tour_id), changed_at,
+                                                         sorted(IN_SERVICE))]
         budget = await read_budget(conn, now)
         current = current_tour_render(await conn.fetchrow(RAW_ROW_SQL, str(tour_id))) if copies else None
     served = _row(served) if served is not None else None

@@ -40,6 +40,8 @@ def _budget(cap=10.0, spent=0.0, open_jobs=0, per_copy=0.2, alert=80.0):
     ({"status": "pending"}, tf.IN_FLIGHT),
     ({"edit_source": "tenant_edit"}, tf.LOCKED),
     ({"edit_source": "tenant_edit", "status": "approved"}, tf.LOCKED),
+    ({"edit_source": "tenant_edit", "status": "pending"}, tf.LOCKED),   # an agency edit awaiting its approval
+    ({"edit_source": "re_rewrite", "status": "pending"}, tf.IN_FLIGHT),
     ({"fs_render": "NEW FACTS"}, tf.UNCHANGED),
     ({"fs_render": "OLD FACTS"}, None),
     ({"fs_render": None}, None),            # no stored sheet: cannot prove it read the new facts
@@ -49,9 +51,19 @@ def test_classify_before_the_cap(kw, expected):
     assert tf.classify(_copy(1, **kw), "NEW FACTS") == expected
 
 
-def test_a_hand_edit_wins_over_unchanged_facts_and_in_flight_wins_over_a_hand_edit():
+def test_a_hand_edit_wins_over_unchanged_facts_and_over_its_own_pending_status():
+    # the agency's hand edit is saved as ``pending`` until the agency approves it: no rewrite runs for it, so it is
+    # locked (kept + notice), never in flight
     assert tf.classify(_copy(1, edit_source="tenant_edit", fs_render="NEW FACTS"), "NEW FACTS") == tf.LOCKED
-    assert tf.classify(_copy(1, edit_source="tenant_edit", status="pending"), "NEW FACTS") == tf.IN_FLIGHT
+    assert tf.classify(_copy(1, edit_source="tenant_edit", status="pending"), "NEW FACTS") == tf.LOCKED
+
+
+def test_the_copies_query_binds_the_shared_in_service_statuses():
+    from services.tenant_account.reader import IN_SERVICE
+
+    assert {"trial", "active", "past_due"} <= set(IN_SERVICE)
+    assert "ANY($3::text[])" in tf.COPIES_SQL and "cancelled_at IS NULL" in tf.COPIES_SQL
+    assert "account_status = 'active'" not in tf.COPIES_SQL
 
 
 def test_no_current_sheet_means_changed():
@@ -133,6 +145,7 @@ class FakeConn:
     async def fetch(self, sql, *args):
         self.calls.append((sql, args))
         assert sql == tf.COPIES_SQL
+        assert args[2] == sorted(tf.IN_SERVICE)     # the shared in-service statuses, bound, never a literal
         return list(self.w["copies"])
 
     async def fetchrow(self, sql, *args):

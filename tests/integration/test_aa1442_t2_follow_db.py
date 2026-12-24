@@ -41,12 +41,12 @@ async def _shape(conn) -> None:  # noqa: F811
         await conn.execute(f"ALTER TABLE gold_aa_internal.tenant_tour_versions ADD COLUMN IF NOT EXISTS {col}")
 
 
-async def _agency(conn, *, active=True) -> str:  # noqa: F811
+async def _agency(conn, *, active=True, status=None) -> str:  # noqa: F811
     tid = str(uuid.uuid4())
     await conn.execute(
         "INSERT INTO shared.tenants (tenant_id, name, slug, is_active, account_status, posts_per_week) "
         "VALUES ($1::uuid, $2, $3, $4, $5, 3)", tid, f"Invented Agency {tid[:6]}", f"zz1442-{tid[:8]}", active,
-        "active" if active else "suspended")
+        status or ("active" if active else "suspended"))
     return tid
 
 
@@ -57,13 +57,14 @@ async def _sheet(conn, tour: str, tenant: str, render: str) -> str:  # noqa: F81
         "'[]'::jsonb, $4) RETURNING fs_id", tenant, uuid.uuid4().hex * 2, tour, render))
 
 
-async def _copy(conn, tour: str, tenant: str, *, edit_source="ai_generated", fs=None) -> str:  # noqa: F811
+async def _copy(conn, tour: str, tenant: str, *, edit_source="ai_generated", fs=None,  # noqa: F811
+                status="ai_generated") -> str:
     published = await conn.fetchval("SELECT id FROM gold_aa_internal.published_tours WHERE tour_id = $1::uuid", tour)
     return str(await conn.fetchval(
         "INSERT INTO gold_aa_internal.tenant_tour_versions (tenant_id, published_tour_id, version_number, "
         "rewritten_content, status, edit_source, rewrite_language, seo_mode, created_at, qa_status, fs_id) "
-        "VALUES ($1::uuid, $2, 1, '{}'::jsonb, 'ai_generated', $3, 'EN-US', 'auto', now() - interval '2 days', "
-        "'passed', $4::uuid) RETURNING id", tenant, published, edit_source, fs))
+        "VALUES ($1::uuid, $2, 1, '{}'::jsonb, $5, $3, 'EN-US', 'auto', now() - interval '2 days', "
+        "'passed', $4::uuid) RETURNING id", tenant, published, edit_source, fs, status))
 
 
 async def _follow(conn, tour: str) -> dict:  # noqa: F811
@@ -111,6 +112,29 @@ async def test_a_fact_change_queues_a_rewrite_keeps_a_hand_edit_and_leaves_the_r
     assert await conn.fetchval(notices, b, t2_follow.NOTICE_LOCKED) == 1
     # nothing for the inactive agency, nothing billed to an agency's rewrite quota
     assert await conn.fetchval("SELECT count(*) FROM shared.notifications WHERE tenant_id = $1::uuid", d) == 0
+
+
+@pytest.mark.asyncio
+async def test_trial_and_past_due_agencies_follow_and_a_pending_hand_edit_is_locked(conn):  # noqa: F811
+    await _shape(conn)
+    tour, _version = await _tour(conn)
+    trial, late, closed = (await _agency(conn, status="trial"), await _agency(conn, status="past_due"),
+                           await _agency(conn, active=False, status="closed"))
+    editor = await _agency(conn)
+    on_trial = await _copy(conn, tour, trial)
+    behind = await _copy(conn, tour, late)
+    gone = await _copy(conn, tour, closed)
+    draft = await _copy(conn, tour, editor, edit_source="tenant_edit", status="pending")
+
+    out = await _follow(conn, tour)
+    assert out["counts"] == {"inactive": 1, "in_flight": 0, "locked": 1, "unchanged": 0, "over_cap": 0, "queued": 2}
+    assert sorted(out["decided"]) == sorted([on_trial, behind, gone, draft])
+    assert sorted(q["version_id"] for q in out["queued"]) == sorted([on_trial, behind])
+    # the agency's own edit awaiting approval is kept as it is and the agency is told once
+    assert await conn.fetchval("SELECT count(*) FROM gold_aa_internal.tenant_tour_versions WHERE tenant_id = $1::uuid",
+                               editor) == 1
+    assert await conn.fetchval("SELECT count(*) FROM shared.notifications WHERE tenant_id = $1::uuid "
+                               "AND event_type = $2", editor, t2_follow.NOTICE_LOCKED) == 1
 
 
 @pytest.mark.asyncio
