@@ -673,6 +673,11 @@
     values the switch knows). Honoured for an audit tenant only (`shared.tenants.kind = 'demo'`, not the pilot);
     anything else runs main's path. Scoped to the job's task (a ContextVar), never the worker env; the job result
     records `trial_flags` (requested / applied / refused). No router sets it: paid trials enqueue it by script.
+- **T2 follow (AA-1442)**: when a tour's Master is published, the `source_fanout` job also follows the agency copies
+  (`services/quality/t2_follow.py`): a copy whose facts changed gets a new `pending` version (`edit_source`
+  `re_rewrite`) and a `t2_rewrite` job with `trigger: fact_change`, within `cis.content.t2_rerun_monthly_cap_usd`
+  (alert at `cis.content.t2_rerun_alert_pct`); an agency's hand edit is never overwritten (kept, notice
+  `tour.copy_kept`); past the cap the copy waits (notice `tour.copy_refresh_waits`). See [tour sync](tour-sync.md).
 - **T3 — QA Gate**: an automatic validate→repair loop (max 2 repairs) on T2's output. There is no
   manual tenant approval step: `status='approved'` is T3's own automatic result, not a button.
   - **Blocking and repair (AA-639).** T3 blocks only on `_HARD_BLOCK_CODES` and passes the specific
