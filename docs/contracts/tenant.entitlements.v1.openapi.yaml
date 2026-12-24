@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: tenant.entitlements.v1 (AA-CIS-App → AA-Partner CRM, AA-Booking, TripPlanner; tenant account and entitlements)
-  version: "1.14"
+  version: "1.15"
   description: >-
     CIS shared is the master of the tenant account: lifecycle status, data region, product subscriptions and the
     entitlements they give (root ADR 0019 d1, d2). This contract tells the other apps, per tenant, which feature keys
@@ -157,10 +157,16 @@ info:
     snapshot's is_pilot carries). TripPlanner's planning chat is off for a pilot until the tenant's own value of the
     setting tripplanner.ai.plan_chat_enabled says on. Readers name their columns; a reader that knows only the 1.11
     columns keeps its rows. No personal data.
+    1.15 (AA-1443, additive; no HTTP shape change; CIS migration aa1443_tp_synthetic_marker):
+    catalog.v_tenant_tripplanner_v1 appends is_synthetic (boolean, not null: is_canary true and not the pilot, the
+    1.6 rule of catalog.v_tenant_account_v1). Outside prod TripPlanner's erasure jobs erase only rows of a synthetic
+    tenant and refuse when no view says so; this view is the one TripPlanner is granted, so an ordinary synthetic
+    tenant without an erasure request now has the marker. Readers name their columns; a reader that knows only the
+    1.14 columns keeps its rows. No personal data.
   x-aa-contract: tenant.entitlements.v1
   x-aa-producer: AA-CIS-App
   x-aa-consumers: [AA-Partner, AA-Booking, AA-TripPlanner-Web]
-  x-aa-issues: [AA-1028, AA-1037, AA-1038, AA-1093, AA-1116, AA-1160, AA-1186, AA-1191, AA-1370]
+  x-aa-issues: [AA-1028, AA-1037, AA-1038, AA-1093, AA-1116, AA-1160, AA-1186, AA-1191, AA-1370, AA-1443]
 servers:
   - url: /tenant/v1
 security:
