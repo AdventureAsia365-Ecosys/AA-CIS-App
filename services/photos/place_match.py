@@ -17,6 +17,9 @@ specific place in the same label ("Stone Garden - Velmora" in the folder "Velmor
 :func:`foreign` looks the label up among the countries' names and the places of every other country. It is asked only
 when the photo's own country has no place for the label. Inside a longer label a name of two words or more counts, and
 (S316) a one-word name of ``min_chars`` letters or more that is no word of a place name of the photo's own country.
+AA-1458: it also knows the place names of the tours' days that have no located place yet (``WorldIndex(named=...)``,
+a region the geocoder refuses, a town never located), with the country the tour source gives them; such a name says
+only which country the photo belongs to, never which place (no suggestion, no candidate).
 
 The thresholds are settings (services/photos/policy.py place_policy). Measured on 16/12/2026: 148 of 150 sampled
 automatic answers right (docs/implementation-notes/AA-1414.md).
@@ -75,7 +78,8 @@ class PlacePolicy:
 @dataclass(frozen=True)
 class CatalogPlace:
     """A usable place. ``aliases``: other names of it (itinerary spellings, places merged into it); they only match a
-    whole label."""
+    whole label. ``destination_id`` empty: a place name of a tour's days with no located place (AA-1458), known to
+    :class:`WorldIndex` only."""
     destination_id: str
     name: str
     country_iso2: str
@@ -370,12 +374,17 @@ def folder_place(path: Sequence[str], index: PlaceIndex, policy: PlacePolicy) ->
 class WorldIndex:
     """Every usable place by its whole name and its name without kind words, to recognise a label of another country.
     ``single``: the places whose whole name is one word, the only ones a single word of a longer label may name
-    ("Crystal Lake" is ``crystal`` in ``by_key``, never a word of "Crystal clear water")."""
+    ("Crystal Lake" is ``crystal`` in ``by_key``, never a word of "Crystal clear water").
+    ``named`` (AA-1458): the place names of the tours' days that have no located place, as places without a
+    destination id; a located place of the same key comes first."""
 
-    def __init__(self, places: Iterable[CatalogPlace]):
+    def __init__(self, places: Iterable[CatalogPlace], named: Iterable[CatalogPlace] = ()):
         self.by_key: dict[str, list[CatalogPlace]] = {}
         self.single: dict[str, list[CatalogPlace]] = {}
-        for p in sorted(places, key=lambda p: p.destination_id):
+        located = sorted(places, key=lambda p: p.destination_id)
+        unlocated = sorted((CatalogPlace("", p.name, p.country_iso2) for p in named),
+                           key=lambda p: (p.name, p.country_iso2))
+        for p in located + unlocated:
             if is_generic_name(p.name):
                 continue
             whole = {name_norm(p.name), *name_forms(p.name)}
@@ -431,13 +440,15 @@ def foreign(file_name: str, iso2: str, world: WorldIndex, own: Optional[PlaceInd
         return None
     places = _places_abroad(clean_label(file_name), iso2, world, own, policy)
     countries = frozenset([*named, *(_sold_as(p.country_iso2) for p in places)])
+    located = [p for p in places if p.destination_id]          # AA-1458: a name of a tour's day is never suggested
     if named:
-        there = [p for p in places if _sold_as(p.country_iso2) == named[0]]
+        there = [p for p in located if _sold_as(p.country_iso2) == named[0]]
         return Foreign(named[0], R_COUNTRY, there[0] if there else None, tuple(there[:MAX_CANDIDATES]), countries)
     if not places:
         return None
-    return Foreign(_sold_as(places[0].country_iso2), R_PLACE_ABROAD, places[0], tuple(places[:MAX_CANDIDATES]),
-                   countries)
+    head = located[0] if located else places[0]
+    return Foreign(_sold_as(head.country_iso2), R_PLACE_ABROAD, located[0] if located else None,
+                   tuple(located[:MAX_CANDIDATES]), countries)
 
 
 @dataclass(frozen=True)
