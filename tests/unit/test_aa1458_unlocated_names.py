@@ -46,6 +46,29 @@ def test_a_name_of_home_or_of_a_home_place_is_not_asked_abroad():
     assert _foreign("Shore_of_Draskhan.jpg", named=home) is None
 
 
+def test_a_name_unlocated_both_at_home_and_abroad_is_known_at_home():
+    both = [M.CatalogPlace("", "Draskhan", HOME), M.CatalogPlace("", "Draskhan", "IN")]
+    assert _foreign("Shore_of_Draskhan.jpg", named=both) is None
+    assert _foreign("Shore_of_Draskhan.jpg", named=both[::-1]) is None             # the order does not matter
+    assert _foreign("Ostrik Bridge.jpg", named=[M.CatalogPlace("", "Ostrik Bridge", HOME)]) is None
+
+
+def test_a_located_place_at_home_keeps_only_located_places_abroad():
+    world = M.WorldIndex([M.CatalogPlace("d1", "Draskhan", HOME), M.CatalogPlace("d2", "Draskhan", "NP")],
+                         [M.CatalogPlace("", "Draskhan", "IN")])
+    assert [p.destination_id for p in world.abroad("draskhan", HOME)] == ["d2"]      # as without the names
+    assert [p.destination_id for p in M.WorldIndex([M.CatalogPlace("d1", "Draskhan", HOME)],
+                                                    [M.CatalogPlace("", "Draskhan", "IN")]).abroad("draskhan", HOME)] == []
+
+
+def test_the_own_tour_visiting_an_unlocated_name_covers_the_photo():
+    f = _foreign("Shore_of_Draskhan.jpg")
+    assert f.names == ("draskhan",) and f.place is None
+    day = M.route_of([{"destination_id": None, "name": "Draskhan", "country_iso2": None}], ["A tour"], HOME)
+    assert day.covers(f)
+    assert not M.route_of([{"destination_id": None, "name": "Zarn", "country_iso2": None}], ["A tour"], HOME).covers(f)
+
+
 def test_the_order_of_the_unlocated_names_does_not_matter():
     a = _foreign("Shore_of_Draskhan.jpg", named=UNLOCATED + [M.CatalogPlace("", "Draskhan", "NP")])
     b = _foreign("Shore_of_Draskhan.jpg", named=[M.CatalogPlace("", "Draskhan", "NP")] + UNLOCATED[::-1])
