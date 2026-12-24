@@ -31,6 +31,7 @@ import {
   type Tone, SPACE, TYPE, useCanWrite,
 } from "../../_kit";
 import { PH } from "./messages";
+import { DailySyncPanel, type LastScheduled } from "./DailySyncPanel";
 import { openItems } from "@/lib/photoReview";
 import { CoveragePanel } from "./CoveragePanel";
 import { CoverDrawer, type CoverTour } from "./CoverDrawer";
@@ -50,19 +51,6 @@ type CountryRow = {
 type Totals = Record<"photos" | "with_file" | "with_tour" | "unmatched" | "rejected" | "errors" | "tours_covered" |
   "active_tours" | "source_bytes" | "destinations" | "destinations_with_cover" | "manual" | "tour_folders", number>;
 type LastJob = { id: string; status: string; error: string | null; created_at: string | null; finished_at: string | null };
-// AA-844: the daily scheduled sync, latest UTC day it ran. AA-1413: one entry per Drive source (label + country).
-type ScheduledCountry = {
-  source_id?: string; label?: string; country: string; status: string | null; errors: number | null;
-  job_id: string | null; finished_at: string | null;
-  // AA-1458: the counts of that source's job (null for a job older than the counts)
-  started_at?: string | null; folders_seen?: number | null; folders_matched?: number | null;
-};
-// AA-1458: the marker of the night's run (time and counts over that day's scheduled jobs)
-type ScheduledRun = {
-  started_at: string | null; finished_at: string | null; sources: number; folders_seen: number | null;
-  folders_matched: number | null; images: number | null; downloaded: number | null;
-};
-type LastScheduled = { day: string; countries: ScheduledCountry[]; all_ok: boolean; run?: ScheduledRun };
 type Photo = {
   id: string; country: string; folder_path: string; tour_folder: string | null; file_name: string;
   place_label: string | null; tour_id: string | null; tour_name: string | null; destination_name: string | null;
@@ -102,7 +90,6 @@ const hasNoPhotos = (countries: CountryRow[], country: string) =>
 const isRunning = (job: LastJob | null) => !!job && ["queued", "running"].includes(job.status);
 const fmtMB = (b: number) => b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`;
 const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : 0;
-const countOrDash = (n: number | null | undefined) => (n == null ? "—" : String(n));
 
 function Bar({ value, total, color = K.accent }: { value: number; total: number; color?: string }) {
   const p = pct(value, total);
@@ -472,43 +459,7 @@ function PhotosPage() {
                         hint={t("sizeSub")} />
             </div>
 
-            <Section style={{ marginBottom: SPACE.lg }}>
-              <Eyebrow>{t("dailySync")}</Eyebrow>
-              {lastScheduled ? (
-                <div style={{ fontSize: TYPE.small, color: K.body }}>
-                  <div style={{ marginBottom: SPACE.sm }}>
-                    {lastScheduled.day} {t("utc")} ·{" "}
-                    <Badge tone={lastScheduled.all_ok ? "success" : "warning"}>{lastScheduled.all_ok ? t("allClean") : t("needsLook")}</Badge>
-                  </div>
-                  {lastScheduled.run && (
-                    <div data-testid="photo-sync-run" style={{ marginBottom: SPACE.sm }}>
-                      <div>{t("runTimes", fmtTime(lastScheduled.run.started_at),
-                                lastScheduled.run.finished_at ? fmtTime(lastScheduled.run.finished_at) : t("runRunning"))}</div>
-                      <div style={{ fontFamily: mono, fontSize: TYPE.caption }}>
-                        {t("runCounts", countOrDash(lastScheduled.run.folders_seen), countOrDash(lastScheduled.run.folders_matched),
-                           countOrDash(lastScheduled.run.images), countOrDash(lastScheduled.run.downloaded))}
-                      </div>
-                    </div>
-                  )}
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
-                    {lastScheduled.countries.map(c => (
-                      <span key={c.source_id ?? c.country} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, padding: `${SPACE.xs} ${SPACE.sm}`,
-                                                     border: `1px solid ${K.line}`, borderRadius: 8, maxWidth: "100%" }}>
-                        {c.label ?? c.country}
-                        <Badge tone={c.status === "succeeded" ? (c.errors ? "warning" : "success") : c.status === "failed" ? "danger" : c.status ? "warning" : "neutral"}>
-                          {c.status ?? t("notRun")}
-                        </Badge>
-                        {c.errors != null && <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{t("errShort", c.errors)}</span>}
-                        {c.folders_seen != null && c.folders_matched != null && (
-                          <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{t("folderShort", c.folders_matched, c.folders_seen)}</span>
-                        )}
-                        {c.job_id && <a href={`/admin/jobs?job=${c.job_id}`} style={{ ...inTextLink, fontSize: TYPE.caption }}>{t("job")}</a>}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ) : <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("noScheduled")}</div>}
-            </Section>
+            <DailySyncPanel lastScheduled={lastScheduled} />
 
             <Section style={{ marginBottom: SPACE.lg }}>
               <Eyebrow>{t("lastJob")}</Eyebrow>
