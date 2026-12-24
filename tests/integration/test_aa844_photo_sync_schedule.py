@@ -122,7 +122,9 @@ async def test_last_scheduled_shape_and_all_ok(pool):
     await _finish_all(pool)
     async with pool.acquire() as conn:
         got = await photo_sync_job.last_scheduled(conn)
-    assert set(got) == {"day", "countries", "all_ok"}
+    assert set(got) == {"day", "countries", "all_ok", "run"}
+    assert got["run"]["sources"] == len(got["countries"]) and got["run"]["finished_at"]
+    assert got["run"]["images"] == 3 * len(got["countries"]) and got["run"]["folders_seen"] is None
     assert [c["source_id"] for c in got["countries"]] == [s["id"] for s in await _sources(pool)]
     assert all(c["status"] == "succeeded" and c["errors"] == 0 and c["job_id"] for c in got["countries"])
     assert got["all_ok"] is True
