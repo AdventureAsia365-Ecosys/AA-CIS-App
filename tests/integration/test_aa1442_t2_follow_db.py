@@ -32,8 +32,8 @@ SETTINGS = {t2_follow.CAP_KEY: 10.0, t2_follow.ALERT_KEY: 80.0}
 async def _agency(conn, *, active=True) -> str:  # noqa: F811
     tid = str(uuid.uuid4())
     await conn.execute(
-        "INSERT INTO shared.tenants (tenant_id, name, slug, is_active, account_status) "
-        "VALUES ($1::uuid, $2, $3, $4, $5)", tid, f"Invented Agency {tid[:6]}", f"zz1442-{tid[:8]}", active,
+        "INSERT INTO shared.tenants (tenant_id, name, slug, is_active, account_status, posts_per_week) "
+        "VALUES ($1::uuid, $2, $3, $4, $5, 3)", tid, f"Invented Agency {tid[:6]}", f"zz1442-{tid[:8]}", active,
         "active" if active else "suspended")
     return tid
 
