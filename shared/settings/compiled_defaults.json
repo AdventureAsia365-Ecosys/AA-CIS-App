@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql, 553_aa1428_tour_sync_settings.sql, 556_aa1431_role_tabs_setting.sql, 559_aa1402_place_card_sample_settings.sql, 560_aa1186_plan_chat_switch.sql, 561_aa1468_publish_gate_settings.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql, 553_aa1428_tour_sync_settings.sql, 556_aa1431_role_tabs_setting.sql, 559_aa1402_place_card_sample_settings.sql, 560_aa1186_plan_chat_switch.sql, 561_aa1468_publish_gate_settings.sql, NEXT_cis_aa1352_pii_scrub_fence_settings.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -5235,6 +5235,182 @@
      "lower": "Trang báo sớm hơn rằng một kết nối chưa được dùng; kết nối ít dùng hiện No recent calls thường hơn.",
      "when": "Tăng khi các kết nối chỉ dùng vài lần mỗi ngày cứ hiện No recent calls; giảm khi muốn biết sớm hơn một kết nối không được dùng.",
      "example": "Với mặc định 6 giờ, kết nối có lần gọi trả lời gần nhất cách đây 7 giờ hiện No recent calls và ô Need a look không tính nó."
+    }
+   }
+  },
+  {
+   "key": "cis.llm.pii_fence_mode",
+   "app": "cis",
+   "area": "ai",
+   "label": "AI privacy: what the fence does with personal data left in a call",
+   "description": "What the AI gateway does when a fenced call (cis.llm.pii_fence_roles, on tenant content) still holds personal data after the scrub. refuse (default): the call is not sent; one ledger row is written with status refused and cost 0, naming the kinds found (never the values); the job's normal error handling follows. redact: the values found are replaced by labels and the call goes on. off: no fence (the scrub still runs). A stage's own entry in cis.llm.pii_fence_stage_modes wins over this value. Read by shared/llm_client/pii_fence.py on every fenced call; an unreadable value counts as refuse.",
+   "value_type": "enum",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "refuse",
+    "redact",
+    "off"
+   ],
+   "default_value": "refuse",
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether a judge or filter call that still holds personal data after the scrub is stopped, cleaned and sent, or sent as is.",
+     "raise": "refuse (the strictest): nothing with personal data is sent; that judge or filter step fails for the text and the AI Ledger shows why, at no cost.",
+     "lower": "redact or off: the step always runs; redact replaces what was found with labels, off sends it as is.",
+     "when": "Keep refuse while agencies onboard. Use redact for a stage whose refusals keep blocking real work on harmless text (set it for that stage only, in the per-stage modes).",
+     "example": "With the default refuse, a judge call that still holds 'passport (old) 12/345/678' is not sent and the ledger row reads refused, cost 0, traps [redacted] x1."
+    },
+    "vi": {
+     "what": "Một lượt chấm hay lọc vẫn còn dữ liệu cá nhân sau bước xoá thì bị dừng, được làm sạch rồi gửi, hay gửi nguyên trạng.",
+     "raise": "refuse (chặt nhất): không gì có dữ liệu cá nhân được gửi đi; bước chấm hay lọc đó thất bại với văn bản này và AI Ledger ghi lý do, không tốn tiền.",
+     "lower": "redact hoặc off: bước đó luôn chạy; redact thay những gì tìm thấy bằng nhãn, off gửi nguyên trạng.",
+     "when": "Giữ refuse trong lúc đại lý vào hệ thống. Dùng redact cho một stage mà việc từ chối cứ chặn việc thật trên văn bản vô hại (chỉ đặt cho stage đó, trong chế độ theo stage).",
+     "example": "Với mặc định refuse, một lượt chấm còn 'passport (old) 12/345/678' không được gửi và dòng ledger ghi refused, chi phí 0, traps [redacted] x1."
+    }
+   }
+  },
+  {
+   "key": "cis.llm.pii_fence_roles",
+   "app": "cis",
+   "area": "ai",
+   "label": "AI privacy: call roles checked again before they run",
+   "description": "The AI gateway roles (shared.llm_role_config.role) whose calls on tenant content are fenced: after the personal data scrub, the prompt is checked again with every detector, whatever cis.llm.pii_scrub_types says, plus a loose check for an id or passport number in any spelling; what is found is handled by the stage's fence mode (cis.llm.pii_fence_mode, cis.llm.pii_fence_stage_modes). A call carries tenant content when its stage is marked free text, is a T stage, or it runs for an agency (a customer tenant). The default is the roles that only read content: judge, validate and guard. Empty = no fence. Read by shared/llm_client/pii_fence.py on every gateway call.",
+   "value_type": "list",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "writer",
+    "judge",
+    "validate",
+    "embed",
+    "decide",
+    "data",
+    "guard"
+   ],
+   "default_value": [
+    "judge",
+    "validate",
+    "guard"
+   ],
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Which kinds of AI calls get a second personal data check before they run on agency text.",
+     "raise": "More roles: more calls are checked again and may be refused when a passport or id number is still in the text; fewer values slip through, a few more calls stop.",
+     "lower": "Fewer roles: those calls run after the normal scrub only; anything the scrub missed reaches the model.",
+     "when": "Keep judge, validate and guard. Add writer only when agency texts keep carrying numbers the scrub misses; remove a role only for a short test.",
+     "example": "With the default, a judge call on a booking note that still holds 'passport (old) 12/345/678' is refused with a 0 USD row; a writer call on the same text is scrubbed only."
+    },
+    "vi": {
+     "what": "Những loại lượt gọi AI được kiểm dữ liệu cá nhân lần hai trước khi chạy trên văn bản của đại lý.",
+     "raise": "Nhiều vai trò hơn: nhiều lượt gọi được kiểm lại và có thể bị từ chối khi văn bản còn số hộ chiếu hay số giấy tờ; ít giá trị lọt hơn, thêm vài lượt gọi bị dừng.",
+     "lower": "Ít vai trò hơn: các lượt gọi đó chỉ qua bước xoá thông thường; những gì bước xoá bỏ sót tới được model.",
+     "when": "Giữ judge, validate và guard. Chỉ thêm writer khi văn bản đại lý cứ mang những số mà bước xoá bỏ sót; chỉ bỏ một vai trò trong lần thử ngắn.",
+     "example": "Với mặc định, một lượt chấm trên ghi chú đặt tour còn 'passport (old) 12/345/678' bị từ chối với một dòng 0 USD; lượt viết trên cùng văn bản chỉ bị xoá dữ liệu."
+    }
+   }
+  },
+  {
+   "key": "cis.llm.pii_fence_stage_modes",
+   "app": "cis",
+   "area": "ai",
+   "label": "AI privacy: fence mode of single stages",
+   "description": "A stage's own fence mode, over cis.llm.pii_fence_mode: a JSON object of stage name (shared.llm_role_config.stage) to refuse, redact or off, for example {\"t2_judge\": \"redact\"}. A stage not listed, or listed with any other value, uses cis.llm.pii_fence_mode. Empty (default) = every stage uses the general mode. Read by shared/llm_client/pii_fence.py on every fenced call.",
+   "value_type": "json",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": {},
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Exceptions to the fence mode for named AI stages.",
+     "raise": "Set a stage to refuse: that stage never sends text that still holds personal data, even when the general mode is looser.",
+     "lower": "Set a stage to redact or off: that stage keeps running on text the fence would refuse; redact still hides what was found.",
+     "when": "Leave it empty. Add one stage when its refusals block real work on harmless text, and remove the entry once the scrub is fixed.",
+     "example": "{\"t2_judge\": \"redact\"} lets the T2 judge run on a note that still holds an id number, with the number replaced by [redacted]; every other judge still refuses."
+    },
+    "vi": {
+     "what": "Ngoại lệ của chế độ hàng rào cho từng stage AI có tên.",
+     "raise": "Đặt một stage là refuse: stage đó không bao giờ gửi văn bản còn dữ liệu cá nhân, kể cả khi chế độ chung nới hơn.",
+     "lower": "Đặt một stage là redact hoặc off: stage đó vẫn chạy trên văn bản mà hàng rào sẽ từ chối; redact vẫn che những gì tìm thấy.",
+     "when": "Để trống. Thêm một stage khi việc từ chối của nó chặn việc thật trên văn bản vô hại, và xoá mục đó khi bước xoá đã được sửa.",
+     "example": "{\"t2_judge\": \"redact\"} cho bước chấm T2 chạy trên ghi chú còn số giấy tờ, số đó được thay bằng [redacted]; mọi bước chấm khác vẫn từ chối."
+    }
+   }
+  },
+  {
+   "key": "cis.llm.pii_scrub_types",
+   "app": "cis",
+   "area": "ai",
+   "label": "AI privacy: personal data types removed from tenant text",
+   "description": "The kinds of personal data the AI gateway removes from tenant and traveller text before a model sees it (stages marked free text, every T stage, and the fenced judge and filter calls). card: card numbers. national_id: national id, social security and identity card numbers. passport: passport numbers and passport machine-readable lines. otp: one-time codes after a code word. link: signed or token-bearing links. name: a person's name after a title (Mr, Ms, Dr ...) or a traveller / contact field label. address: home and postal addresses, street addresses with a house number. E-mail addresses, phone numbers and credentials are always removed and cannot be switched off. A removed value becomes a label such as [passport]. Read by shared/llm_client/pii_fence.py on every scrubbed call; an unreadable value counts as every type on.",
+   "value_type": "list",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "card",
+    "national_id",
+    "passport",
+    "otp",
+    "link",
+    "name",
+    "address"
+   ],
+   "default_value": [
+    "card",
+    "national_id",
+    "passport",
+    "otp",
+    "link",
+    "name",
+    "address"
+   ],
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Which kinds of personal data are removed from agency and traveller text before any AI model reads it.",
+     "raise": "More types on: less personal data ever leaves the platform; a few words that only look like a name or an address may be replaced by a label, and the AI then writes or judges without them.",
+     "lower": "Fewer types on: the AI sees those values as written. A judge or filter call on tenant text is then refused (or redacted) by the fence when such a value is found, so switching a type off does not let it reach a judge.",
+     "when": "Keep every type on. Switch one off only for a short test when a type keeps removing words that are not personal data, and say which in the change reason.",
+     "example": "With the default, 'Lead guest: Lena Okafor, passport AB1234567' reaches the model as 'Lead guest: [name], passport [passport]'."
+    },
+    "vi": {
+     "what": "Những loại dữ liệu cá nhân được xoá khỏi văn bản của đại lý và khách trước khi bất kỳ model AI nào đọc.",
+     "raise": "Bật nhiều loại hơn: ít dữ liệu cá nhân rời nền tảng hơn; vài từ chỉ trông giống tên hay địa chỉ có thể bị thay bằng nhãn, và AI viết hay chấm mà không có chúng.",
+     "lower": "Bật ít loại hơn: AI thấy nguyên các giá trị đó. Một lượt chấm hay lọc trên văn bản của đại lý khi đó bị hàng rào từ chối (hoặc che) nếu thấy giá trị như vậy, nên tắt một loại không làm nó tới được bước chấm.",
+     "when": "Giữ bật mọi loại. Chỉ tắt một loại trong một lần thử ngắn khi loại đó cứ xoá những từ không phải dữ liệu cá nhân, và ghi rõ loại nào trong lý do thay đổi.",
+     "example": "Với mặc định, 'Lead guest: Lena Okafor, passport AB1234567' tới model thành 'Lead guest: [name], passport [passport]'."
     }
    }
   },

@@ -142,7 +142,7 @@ def test_a_scrub_that_raises_is_refused_and_says_no_value(monkeypatch):
 
 
 def test_a_scrub_that_leaves_an_email_is_refused(monkeypatch):
-    monkeypatch.setattr(free_text_scrub, "scrub_text", lambda text, counts=None: text)
+    monkeypatch.setattr(free_text_scrub, "scrub_text", lambda text, counts=None, kinds=None: text)
     req = LLMRequest(system_prompt="s", user_prompt=f"mail {PLANTED_EMAIL}", stage="t2_generate")
     with pytest.raises(FreeTextScrubFailed, match="ValueError"):
         scrub_for_stage(req)
@@ -278,7 +278,7 @@ def test_a_catalogue_stage_reaches_the_model_unchanged(world, monkeypatch, ledge
 def test_a_scrub_failure_refuses_the_call_with_a_0_usd_row(world, monkeypatch, ledger):
     _stage(monkeypatch, "t9_write")
 
-    def boom(request):
+    def boom(request, kinds=None):
         raise MemoryError("scrub could not run")
     monkeypatch.setattr(free_text_scrub, "scrub_request", boom)
     with pytest.raises(FreeTextScrubFailed):
@@ -329,5 +329,6 @@ def test_static_prompts_of_the_free_text_stages_scrub_to_themselves(module):
     mod = importlib.import_module(module)
     texts = {n: v for n, v in vars(mod).items() if isinstance(v, str) and len(v) > 200}
     assert texts
-    changed = [n for n, v in texts.items() if scrub_text(v) != v]
+    # AA-1352: a module docstring is never sent to a model (and may credit a person by name, which the scrub redacts)
+    changed = [n for n, v in texts.items() if not n.startswith("__") and scrub_text(v) != v]
     assert changed == [], f"{module}: these prompt texts lose words to the PII scrub: {changed}"

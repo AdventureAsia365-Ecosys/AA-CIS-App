@@ -1496,7 +1496,7 @@ class LLMClient:
             # AA-1126 G4: the hard cap of the call's batch run (S1 rewrite job, eval run, ad-hoc run).
             self._refuse(request, chain[0], run_cap.refusal_of(request.stage))
             # AA-1113 (ADR 0009 d10): a free-text stage sends only its scrubbed request (fail closed, no attempt).
-            request = self._free_text_gate(request, chain[0], stage_cfg)
+            request = self._free_text_gate(request, chain[0], stage_cfg, role=role)
             if len(chain) == 1:
                 try:
                     resp = self._call_key_logged(request, chain[0], primary_acct, role=role, position=0)
@@ -1578,10 +1578,15 @@ class LLMClient:
         except central_budget.CentralBudgetExceeded as e:
             self._refuse(request, first_key, e)
 
-    def _free_text_gate(self, request: LLMRequest, first_key: str, stage_cfg=None) -> LLMRequest:
-        """AA-1113 (ADR 0009 d10): a free-text stage's scrubbed copy, else the request; failed scrub: 0 USD refusal."""
+    def _free_text_gate(self, request: LLMRequest, first_key: str, stage_cfg=None,
+                        role: Optional[str] = None) -> LLMRequest:
+        """AA-1113 (ADR 0009 d10): a free-text stage's scrubbed copy, else the request; failed scrub: 0 USD refusal.
+        AA-1352: a judge / filter call on tenant content (a free-text stage or a customer tenant bound to the call) is
+        scrubbed and fenced too; a fence refusal is the same 0 USD refused row."""
+        from .call_log import current_tenant_id
         try:
-            return free_text_scrub.scrub_for_stage(request, _ATTEMPT_SCOPE.get(), stage_cfg)
+            return free_text_scrub.scrub_for_stage(request, _ATTEMPT_SCOPE.get(), stage_cfg, role=role,
+                                                   tenant_bound=bool(current_tenant_id()))
         except free_text_scrub.FreeTextScrubFailed as e:
             self._refuse(request, first_key, e)
 
