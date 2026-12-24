@@ -1578,15 +1578,10 @@ class LLMClient:
         except central_budget.CentralBudgetExceeded as e:
             self._refuse(request, first_key, e)
 
-    def _free_text_gate(self, request: LLMRequest, first_key: str, stage_cfg=None,
-                        role: Optional[str] = None) -> LLMRequest:
-        """AA-1113 (ADR 0009 d10): a free-text stage's scrubbed copy, else the request; failed scrub: 0 USD refusal.
-        AA-1352: a judge / filter call on tenant content (a free-text stage or a customer tenant bound to the call) is
-        scrubbed and fenced too; a fence refusal is the same 0 USD refused row."""
-        from .call_log import current_tenant_id
+    def _free_text_gate(self, request: LLMRequest, first_key: str, stage_cfg=None, role=None) -> LLMRequest:
+        """AA-1113 / AA-1352: a free-text or fenced call's scrubbed copy, else the request; failed / refused: 0 USD."""
         try:
-            return free_text_scrub.scrub_for_stage(request, _ATTEMPT_SCOPE.get(), stage_cfg, role=role,
-                                                   tenant_bound=bool(current_tenant_id()))
+            return free_text_scrub.scrub_for_stage(request, _ATTEMPT_SCOPE.get(), stage_cfg, role=role)
         except free_text_scrub.FreeTextScrubFailed as e:
             self._refuse(request, first_key, e)
 

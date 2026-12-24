@@ -11,8 +11,9 @@ What is found (kind, the scrub's label):
 - ``NAME`` (``[name]``): a person's name after an honorific (``Mr``, ``Mrs``, ``Ms``, ``Mx``, ``Dr``, ``Mme``, ``Mlle``,
   ``Herr``, ``Frau``; upper-case ``MR`` / ``MRS`` / ``MS`` too), after a traveller / contact field label
   (``Traveller name:``, ``Lead guest:``, ``Contact person:``, ``Booked by:``, ``Họ tên:`` ...; a bare ``Name:`` is left
-  alone, it names tours and hotels as often as people), the value of a JSON-like name key (``"traveller_name": "..."``), and an airline-style
-  ``SURNAME/GIVEN MR`` record. Words are taken while they start with a capital (or are an initial), at most four.
+  alone, it names tours and hotels as often as people), the value of a JSON-like name key
+  (``"traveller_name": "..."``), and an airline-style ``SURNAME/GIVEN MR`` record. Words are taken while they start
+  with a capital (or are an initial), at most four.
   ``Miss`` and ``Sir`` are left out on purpose: "Don't Miss Lantern Bay" is a heading, not a person;
 - ``ADDRESS`` (``[address]``): the rest of the field after a personal address label (``Home address:``, ``Postal
   address:``, ``Billing address:``, ``Địa chỉ nhà:`` ...), the value of an address JSON key (``home_address``,

@@ -292,14 +292,19 @@ def _apply_fence(scrubbed, mode: Optional[str]):
     return scrubbed, {"mode": mode, "status": FENCE_STATUS_REFUSED, "traps": dict(sorted(found.items()))}, found
 
 
-def scrub_for_stage(request, scope=None, stage_cfg=None, role: Optional[str] = None, tenant_bound: bool = False):
+def scrub_for_stage(request, scope=None, stage_cfg=None, role: Optional[str] = None,
+                    tenant_bound: Optional[bool] = None):
     """The request a free-text stage may send (:func:`is_free_text_stage`, ``stage_cfg`` = the stage's registry row): a
     scrubbed copy, or ``request`` itself (same object) for any other stage. AA-1352: a fenced call (``role`` in the
-    fence roles, tenant content: a free-text stage or ``tenant_bound``) is scrubbed too, then fenced. Raises
+    fence roles, tenant content: a free-text stage or ``tenant_bound``, default: a customer tenant is bound to the call,
+    ``call_log.current_tenant_id``) is scrubbed too, then fenced. Raises
     :class:`FreeTextScrubFailed` (fail closed) when the scrub or the fence cannot run, :class:`PiiFenceRefused` when
     the fence refuses; the receipt goes on ``scope`` either way. Never logs a value."""
     stage = getattr(request, "stage", None)
     free_text = is_free_text_stage(stage, stage_cfg)
+    if tenant_bound is None:
+        from .call_log import current_tenant_id
+        tenant_bound = bool(current_tenant_id())
     try:
         mode = pii_fence.fence_mode(stage, role, free_text or bool(tenant_bound))
         if not free_text and mode is None:
