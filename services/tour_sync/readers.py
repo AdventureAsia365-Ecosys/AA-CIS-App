@@ -69,6 +69,7 @@ CHECKED: dict[str, tuple[str, ...]] = {
     "services/jobs/t2_rewrite_job.py": ("agency_copy_not_marked", "agency_copy_older_than_tour"),
     "api/routers/v1_tours.py": ("agency_copy_not_marked", "agency_copy_older_than_tour"),
     "services/quality/source_fanout.py": ("agency_copy_not_marked", "article_not_marked"),
+    "services/quality/t2_follow.py": ("agency_copy_not_followed", "agency_copy_refresh_failed"),
     "services/acp_content_writing/service.py": ("article_not_marked",),
     "services/acp_angle_gate/service.py": ("topic_without_moment",),
     "services/acp_shared/slate.py": ("topic_without_moment",),

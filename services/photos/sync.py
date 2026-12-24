@@ -301,7 +301,9 @@ def folder_report(plan) -> dict:
     rules = [e["rule"] for e in folders.values()]
     todo = sorted((e for e in folders.values() if e["rule"] not in (SKU, FL.HAND_RULE)),
                   key=lambda e: (e["rule"], e["path"]))
-    return {"folders_by_sku": rules.count(SKU), "folders_by_name": rules.count(NAME),
+    # AA-1458: the run marker the photo page shows (folders seen in the walk, folders with a tour)
+    return {"folders_seen": len(folders), "folders_matched": sum(1 for e in folders.values() if e["tour_id"]),
+            "folders_by_sku": rules.count(SKU), "folders_by_name": rules.count(NAME),
             "folders_unmatched": rules.count(UNMATCHED), "folders_sku_duplicate": rules.count(SKU_DUPLICATE),
             "folders_sku_conflict": rules.count(SKU_CONFLICT), "folders_by_hand": rules.count(FL.HAND_RULE),
             "matched_by_sku": sum(e["photos"] for e in folders.values() if e["rule"] == SKU),

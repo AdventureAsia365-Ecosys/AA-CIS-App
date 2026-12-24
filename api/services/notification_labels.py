@@ -35,6 +35,9 @@ LABELS: dict[str, tuple[str, Optional[str]]] = {
     "tour.reinstated": ("A tour is sold to agencies again", "/admin/master-content"),
     "tour.pages_to_put_back": ("Agency pages of a returning tour can be put back", "/admin/tenants"),
     "tour.pages_to_review": ("Agency pages of a changed tour need a review", "/admin/tenants"),
+    # AA-1442: a tour's facts changed and an agency's copy was not rewritten (its own edit, or the month's cap)
+    "tour.copy_kept": ("An agency kept its own edited copy of a changed tour", "/admin/tenants"),
+    "tour.copy_refresh_waits": ("An agency copy of a changed tour waits for a refresh", "/admin/tenants"),
     # tenants
     "tenant.cta.review_claim": ("An agency call to action mentions reviews or ratings", "/admin/tenant-qa/compliance"),
     "tenant.addon.requested": ("An agency asked for an add-on", "/admin/tenants"),

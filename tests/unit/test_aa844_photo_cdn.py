@@ -150,12 +150,42 @@ def test_scheduled_status_all_ok_only_when_every_source_ran_clean():
         [_row("A", "succeeded", 0, day), _row("B", "succeeded", 0, day - timedelta(days=1))], SOURCES)
     assert stale["all_ok"] is False
     assert stale["countries"][1] == {"source_id": "B", "label": "Zz B", "country": "Aland", "status": None,
-                                     "errors": None, "job_id": None, "finished_at": None}
+                                     "errors": None, "job_id": None, "finished_at": None, "started_at": None,
+                                     "folders_seen": None, "folders_matched": None, "images": None,
+                                     "downloaded": None}
 
     # A job queued before CIS 541 (folders payload) counts for the source of its folder.
     legacy = photo_sync_job.scheduled_status(
         [_row("A", "succeeded", 0, day, legacy=True), _row("B", "succeeded", 0, day)], SOURCES)
     assert legacy["all_ok"] is True
+
+
+def test_the_run_marker_of_the_night():
+    """AA-1458: the night's run with its time and counts, from the results of that day's scheduled jobs."""
+    day = datetime(2026, 10, 21, 21, 0, tzinfo=timezone.utc)
+    a = {**_row("A", "succeeded", 0, day), "folders_seen": 12, "folders_matched": 9, "images": 40, "downloaded": 3}
+    b = {**_row("B", "succeeded", 0, day + timedelta(minutes=2)), "folders_seen": 5, "folders_matched": 5,
+         "images": 10, "downloaded": 0}
+    old = {**_row("B", "succeeded", 0, day - timedelta(days=1)), "folders_seen": 99, "folders_matched": 99}
+    got = photo_sync_job.scheduled_status([a, b, old], SOURCES)
+    assert got["run"] == {"started_at": day.isoformat(), "finished_at": (day + timedelta(minutes=7)).isoformat(),
+                          "sources": 2, "folders_seen": 17, "folders_matched": 14, "images": 50, "downloaded": 3}
+    assert (got["countries"][0]["folders_seen"], got["countries"][0]["started_at"]) == (12, day.isoformat())
+
+    running = photo_sync_job.scheduled_status([a, _row("B", "running", None, day, finished=False)], SOURCES)
+    assert running["run"]["finished_at"] is None and running["run"]["folders_seen"] == 12
+    before = photo_sync_job.scheduled_status([_row("A", "succeeded", 0, day)], SOURCES)   # a job without the counts
+    assert before["run"]["sources"] == 1 and before["run"]["folders_seen"] is None
+
+
+def test_the_folder_report_counts_the_folders_seen_and_matched():
+    hit, miss = S.FolderMatch(S.NAME, "t1"), S.FolderMatch(S.UNMATCHED, None)
+    plan = [(("Root", "A - 3 days"), None, "A - 3 days", "t1", "t1", False, hit),
+            (("Root", "A - 3 days"), None, "A - 3 days", "t1", "t1", False, hit),
+            (("Root", "Nobody knows"), None, "Nobody knows", None, None, False, miss)]
+    out = S.folder_report(plan)
+    assert (out["folders_seen"], out["folders_matched"]) == (2, 1)
+    assert {"folders_seen", "folders_matched"} <= set(photo_sync_job.TOTAL_KEYS)
 
 
 def test_scheduled_payload_is_one_incremental_source_per_job():

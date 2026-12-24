@@ -38,6 +38,9 @@ NOT_EXITS = {
         "contract in",
     "api/routers/v1_tours.py::trigger_rewrite":
         "the empty 'pending' T2 version a rewrite starts with (no text yet)",
+    "services/quality/t2_follow.py::_queue_copy":
+        "the 'generating' placeholder T2 version the published-copy follow queues (AA-1442; the served name and "
+        "summary are copied unchanged, no new AI text); the t2_rewrite job it enqueues is the exit",
     "services/export/handler.py::_refuse_not_live":
         "a publish refusal: moves an approved version back to 'hitl' (no text, no publish)",
     "services/content_generation/human_lock.py::guard_export":

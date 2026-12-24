@@ -29,6 +29,11 @@ class EventType(str, Enum):
     # pages about it; nothing is changed on its site by default, the bell lists them with "Move to draft" (written by
     # the retire fan-out).
     TOUR_PAGES_TO_REVIEW = "tour.pages_to_review"
+    # AA-1442 — tenant-facing: a tour's facts changed and the agency's copy was not rewritten for it, because the copy
+    # is the agency's own hand edit (kept as it is) or the month's automatic refresh budget is used (written by
+    # services/quality/t2_follow.py; one row per copy).
+    TOUR_COPY_KEPT = "tour.copy_kept"
+    TOUR_COPY_REFRESH_WAITS = "tour.copy_refresh_waits"
     MASTER_ACTIVATED = "tour.master.activated"
     MASTER_DEACTIVATED = "tour.master.deactivated"
     MASTER_TRASHED = "tour.master.trashed"
@@ -60,6 +65,8 @@ _DEFAULT_ROLES: dict[EventType, list[str]] = {
     EventType.TOUR_REINSTATED:     ["tenant"],   # AA-716 — tenant-facing
     EventType.TOUR_PAGES_TO_PUT_BACK: ["tenant"],  # AA-1039 — tenant-facing
     EventType.TOUR_PAGES_TO_REVIEW: ["tenant"],  # AA-1039 (S276) — tenant-facing
+    EventType.TOUR_COPY_KEPT: ["tenant"],        # AA-1442 — tenant-facing
+    EventType.TOUR_COPY_REFRESH_WAITS: ["tenant"],  # AA-1442 — tenant-facing
     EventType.MASTER_ACTIVATED:    ["admin"],
     EventType.MASTER_DEACTIVATED:  ["admin"],
     EventType.MASTER_TRASHED:      ["admin", "content"],

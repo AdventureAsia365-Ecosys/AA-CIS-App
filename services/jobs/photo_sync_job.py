@@ -69,7 +69,8 @@ SOURCE_FAILED_SQL = """
 TOTAL_KEYS = ("images", "downloaded", "reused", "unchanged", "deferred", "too_large", "gone", "matched_tour",
               "matched_destination", "destination_ambiguous", "destination_weak", "unmatched", "errors",
               "matched_by_sku", "matched_by_name", "folders_by_sku", "folders_by_name", "folders_unmatched",
-              "folders_sku_duplicate", "folders_sku_conflict", "folders_by_hand", "tours_without_sku")
+              "folders_sku_duplicate", "folders_sku_conflict", "folders_by_hand", "tours_without_sku",
+              "folders_seen", "folders_matched")
 
 
 def _parallel_ceiling() -> int:
@@ -282,19 +283,31 @@ async def enqueue_scheduled(pool, *, day: str, created_by: str = SCHEDULE_CREATE
 LAST_SCHEDULED_SQL = f"""
     SELECT DISTINCT ON (coalesce(payload ->> 'source_id', payload -> 'folders' -> 0 ->> 'folder_id'))
            payload ->> 'source_id' AS source_id, payload -> 'folders' -> 0 ->> 'folder_id' AS folder_id,
-           id::text AS id, status, created_at, finished_at, (result -> 'totals' ->> 'errors')::int AS errors
+           id::text AS id, status, created_at, finished_at, (result -> 'totals' ->> 'errors')::int AS errors,
+           (result -> 'totals' ->> 'folders_seen')::int AS folders_seen,
+           (result -> 'totals' ->> 'folders_matched')::int AS folders_matched,
+           (result -> 'totals' ->> 'images')::int AS images, (result -> 'totals' ->> 'downloaded')::int AS downloaded
       FROM shared.job
      WHERE kind = '{KIND}' AND created_by = ANY($1::text[]) AND created_at > now() - interval '8 days'
      ORDER BY coalesce(payload ->> 'source_id', payload -> 'folders' -> 0 ->> 'folder_id'), created_at DESC
 """
 
 
+RUN_COUNTS = ("folders_seen", "folders_matched", "images", "downloaded")
+
+
 def scheduled_status(rows, sources: list[dict]) -> Optional[dict]:
-    """{day, countries: [{source_id, label, country, status, errors, job_id, finished_at}], all_ok} for the latest
-    UTC day the schedule ran, or None when it has not run in the last 8 days. ``sources``: {id, label, country,
-    drive_id} of every active source, in display order. A source whose latest scheduled job is older than that day
-    is listed with status None (not run that day). all_ok only when every active source has a job that day that
-    succeeded with 0 errors. (The key stays "countries" for the page that reads it; each entry is one source.)"""
+    """{day, countries: [{source_id, label, country, status, errors, job_id, finished_at, started_at, folders_seen,
+    folders_matched, images, downloaded}], all_ok, run} for the latest UTC day the schedule ran, or None when it has
+    not run in the last 8 days. ``sources``: {id, label, country, drive_id} of every active source, in display order.
+    A source whose latest scheduled job is older than that day is listed with status None (not run that day). all_ok
+    only when every active source has a job that day that succeeded with 0 errors. (The key stays "countries" for the
+    page that reads it; each entry is one source.)
+
+    AA-1458: ``run`` is the marker of that night's run, read from the result each scheduled job writes (no table of
+    its own): {started_at (first job queued), finished_at (last job done; None while one is not), sources (jobs that
+    day), folders_seen, folders_matched, images, downloaded (sums over the jobs that report them; None when none
+    does, e.g. jobs older than the counts)}."""
     rows = [dict(r) for r in rows]
     if not rows:
         return None
@@ -315,9 +328,21 @@ def scheduled_status(rows, sources: list[dict]) -> Optional[dict]:
         out.append({"source_id": s["id"], "label": s["label"], "country": s["country"],
                     "status": r["status"] if r else None, "errors": r["errors"] if r else None,
                     "job_id": r["id"] if r else None,
-                    "finished_at": r["finished_at"].isoformat() if r and r["finished_at"] else None})
+                    "finished_at": r["finished_at"].isoformat() if r and r["finished_at"] else None,
+                    "started_at": r["created_at"].isoformat() if r else None,
+                    **{k: r.get(k) if r else None for k in RUN_COUNTS}})
     all_ok = bool(out) and all(d["status"] == "succeeded" and d["errors"] == 0 for d in out)
-    return {"day": day.isoformat(), "countries": out, "all_ok": all_ok}
+    return {"day": day.isoformat(), "countries": out, "all_ok": all_ok, "run": _run_marker(list(by_source.values()))}
+
+
+def _run_marker(rows: list[dict]) -> dict:
+    """The night's run over its scheduled jobs (scheduled_status ``run``)."""
+    finished = [r["finished_at"] for r in rows]
+    counts = {k: (sum(r[k] for r in rows if r.get(k) is not None)
+                  if any(r.get(k) is not None for r in rows) else None) for k in RUN_COUNTS}
+    return {"started_at": min(r["created_at"] for r in rows).isoformat() if rows else None,
+            "finished_at": max(finished).isoformat() if rows and all(finished) else None,
+            "sources": len(rows), **counts}
 
 
 async def last_scheduled(conn) -> Optional[dict]:

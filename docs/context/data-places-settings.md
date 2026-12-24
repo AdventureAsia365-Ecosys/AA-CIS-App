@@ -44,7 +44,8 @@
   21:00 UTC = 04:00 ICT) calls `POST /admin/photos/sync/schedule`: one incremental `photo_sync` job
   per active Drive source, key `photo_sync:<source_id>:<day>`, a source skipped while its own job is queued or
   running (not skipped during a rerun wave: no LLM work); `/admin/photos/summary` reports it as
-  `last_scheduled` (one entry per source).
+  `last_scheduled` (one entry per source; AA-1458: with `run`, the night's start, end, folders seen, folders linked
+  to a tour and photos, summed from the scheduled jobs' results, shown on Content › Photos).
   **AA-1413 (CIS 541): the Drive source registry.** The folders are rows of `shared.drive_source` (country ISO-2 FK to
   `shared.countries`, Drive id, label, kind `auto | tour_folders | place_library | sheets | root`, supplier hint,
   active, last walk / OK / error, counts), added in Content › Photos › Sources by pasting a link (Preview = a
@@ -133,7 +134,8 @@
   pure: whole name, name without kind words, name inside the file name, near spelling; limits in the settings
   `cis.photos.match_place_auto_min`, `match_place_review_min`, `match_place_min_chars`), and in a folder of places the
   folder's own place. An unsure answer, and a photo of a folder of places without one, becomes a question in
-  `shared.photo_place_review` (kinds `place`, `no_place`). A file name that names another country or a place of one is
+  `shared.photo_place_review` (kinds `place`, `no_place`). A file name that names another country or a place of one (AA-1458: or an unlocated place name of a tour's
+  days, `geo.tour_place` without a destination, with its source country; it gives the country, never a place) is
   flagged (`wrong_country`) unless the photo's tour goes there: the photo turns `unmatched` (its tour is kept), so it
   leaves `shared.v_tour_photos`, `v_destination_photos`, the picker and the covers until a person decides; every
   statement that writes `place_photo.status` keeps it hidden (`folder_links.open_flag`). `GET
