@@ -16,9 +16,21 @@ change: the catalogue stages ``s1_*``, ``a3_*`` and ``tp_compose`` carry no tena
 AA-938, ported, never imported): JWTs, Bearer / Basic credentials, key-like ``name=value`` parameters, Postgres key
 details, e-mail addresses and ``+``-prefixed phone numbers, then the F3 detectors of
 :mod:`shared.llm_client.pii_patterns` (signed links, cards, Vietnamese CCCD numbers, passports, phones without a
-``+``, OTPs after a code cue). Dates are left alone (a prompt is full of trip dates). A value becomes a bracket label
-(``[email]``, ``[phone]``, ...); nothing is restored in the reply. Free-text names cannot be found by a pattern: the
-CRM's known-value and detector passes (its own gateway, root ADR 0008a section 5) are not part of this port.
+``+``, OTPs after a code cue), then (AA-1352) the CIS-only detectors of :mod:`shared.llm_client.pii_extended`: names
+after an honorific or a traveller / contact field label, postal addresses, more passport and national id forms. Dates
+are left alone (a prompt is full of trip dates). A value becomes a bracket label (``[email]``, ``[phone]``, ``[name]``,
+``[address]`` ...); nothing is restored in the reply. A name with no cue ("Lena said ...") is not found by a pattern:
+the CRM's known-value pass (its own gateway, root ADR 0008a section 5) is not part of this port.
+
+**Which types** (AA-1352): ``cis.llm.pii_scrub_types`` (Platform › Settings, :mod:`shared.llm_client.pii_fence`)
+switches the heuristic name and address detectors only; e-mails, phones, credentials and the F3 kinds (cards,
+national ids, passports, OTPs, signed links, with the AA-1352 passport and national id forms) are always redacted.
+
+**Fence** (AA-1352): a judge / validate / guard call (``cis.llm.pii_fence_roles``) that carries tenant content (a
+free-text stage, or a call bound to a customer tenant) is scrubbed, then checked for traps left
+(:func:`shared.llm_client.pii_fence.traps`); by the stage's fence mode a trap refuses the call
+(:class:`PiiFenceRefused`, a 0 USD ``refused`` row) or is redacted. The receipt's ``fence`` names the mode, the status
+and the trap labels with counts.
 
 **Receipt.** Counts per label only (``{"version": ..., "redacted": {"[email]": 1}, "scrubbed_hash": ...}``), set on the
 request's attempt scope (``quality_signal.pii_scrub`` of the gateway's own rows) and logged as
@@ -49,13 +61,14 @@ from typing import Any, Optional
 
 import structlog
 
+from . import pii_extended, pii_fence
 from . import pii_patterns as patterns
 from .errors import OTHER
 
 logger = structlog.get_logger()
 
 # The rules of the scrub: bumped whenever the same prompt can scrub to a different text.
-VERSION = "aa1113-2"
+VERSION = "aa1352-1"
 # The fail-safe floor under the registry (shared.llm_role_config.free_text, CIS 451): every tenant stage is "t<n>_..."
 # (batch_lane.TENANT_STAGE_RE, the same rule; S283 measure: tenant rows on the writers and on every repair / FAQ / judge
 # stage, root docs/audits/2026-11-17-S283-session/aa1113-provider-stage-30d.psv, tech lead decision s283-d10).
@@ -88,6 +101,11 @@ _F3_KINDS = {
     "OTP": "[otp]",
 }
 _HAS_DIGIT_OR_LINK = re.compile(r"\d|https?://", re.IGNORECASE)
+# The kinds an administrator may switch off (cis.llm.pii_scrub_types): NAME and ADDRESS; every F3 kind is always on.
+_SWITCHABLE = pii_fence.kinds_of(pii_fence.SCRUB_TYPE_NAMES)
+FENCE_STATUS_CLEAN = "clean"
+FENCE_STATUS_REDACTED = "redacted"
+FENCE_STATUS_REFUSED = "refused"
 
 
 class FreeTextScrubFailed(RuntimeError):
@@ -107,6 +125,16 @@ class FreeTextScrubFailed(RuntimeError):
                 "nothing was sent")
 
 
+class PiiFenceRefused(FreeTextScrubFailed):
+    """AA-1352: a judge / filter call whose scrubbed prompt still held personal data (a trap), in fence mode
+    ``refuse``. The same 0 USD ``refused`` / ``other`` ledger row as a failed scrub; ``reason`` lists the trap labels,
+    never a value. A retry sends the same text, so it is refused again (0 USD each time)."""
+
+    def __str__(self) -> str:
+        return (f"PII fence refused stage {self.stage!r}: personal data left after the scrub ({self.reason}); "
+                "nothing was sent")
+
+
 def is_free_text_stage(stage: Optional[str], stage_cfg: Any = None) -> bool:
     """True when the stage's row in the registry says free_text (``stage_cfg.free_text``), or the stage is a tenant
     stage (``t<n>_...``, the fail-safe floor a row cannot lower). A stage with no name is never free text."""
@@ -122,9 +150,10 @@ def _sub(rx: re.Pattern[str], repl, text: str, label: str, counts: Counter) -> s
     return text
 
 
-def scrub_text(text: str, counts: Optional[Counter] = None) -> str:
-    """Redact personal data and credentials inside one string (the CRM log scrub's ``scrub_text``, same order).
-    ``counts`` (optional) gains one per redaction, keyed by label."""
+def scrub_text(text: str, counts: Optional[Counter] = None, kinds: Optional[frozenset] = None) -> str:
+    """Redact personal data and credentials inside one string (the CRM log scrub's ``scrub_text``, same order, then
+    the AA-1352 detectors). ``counts`` (optional) gains one per redaction, keyed by label. ``kinds``: the switchable
+    detector kinds that are on (``pii_fence.kinds_of(pii_fence.scrub_types())``); None = every kind."""
     counts = counts if counts is not None else Counter()
     if not text:
         return text
@@ -134,7 +163,12 @@ def scrub_text(text: str, counts: Optional[Counter] = None) -> str:
     text = _sub(_PG_DETAIL, lambda m: f"({m.group(1)})=({FILTERED})", text, FILTERED, counts)
     text = _sub(_EMAIL, "[email]", text, "[email]", counts)
     text = _sub(_PHONE, "[phone]", text, "[phone]", counts)
-    return _scrub_f3(text, counts)
+    text = _scrub_f3(text, counts)
+    return _scrub_extended(text, counts, kinds)
+
+
+def _off(kind: str, kinds: Optional[frozenset]) -> bool:
+    return kinds is not None and kind in _SWITCHABLE and kind not in kinds
 
 
 def _scrub_f3(text: str, counts: Counter) -> str:
@@ -153,17 +187,39 @@ def _scrub_f3(text: str, counts: Counter) -> str:
     return "".join(out)
 
 
-def _scrub_value(value: Any, counts: Counter, depth: int = 0) -> Any:
-    """Strings inside a few-shot message (dicts, lists, tuples) scrubbed; other types unchanged."""
+def _scrub_extended(text: str, counts: Counter, kinds: Optional[frozenset] = None) -> str:
+    """AA-1352: names, addresses, more passport / national id forms (:mod:`pii_extended`), on the kinds that are on."""
+    want = [k for k in pii_extended.KINDS if not _off(k, kinds)]
+    spans = pii_extended.find(text, want) if want else []
+    if not spans:
+        return text
+    out, pos = [], 0
+    for span in spans:
+        label = pii_extended.LABELS[span.kind]
+        out.append(text[pos : span.start])
+        out.append(label)
+        counts[label] += 1
+        pos = span.end
+    out.append(text[pos:])
+    return "".join(out)
+
+
+def _map_strings(value: Any, fn, depth: int = 0) -> Any:
+    """``fn`` on every string inside a few-shot message (dicts, lists, tuples); other types unchanged."""
     if depth > 12:
         raise ValueError("few-shot structure nested too deep to scrub")
     if isinstance(value, str):
-        return scrub_text(value, counts)
+        return fn(value)
     if isinstance(value, dict):
-        return {k: _scrub_value(v, counts, depth + 1) for k, v in value.items()}
+        return {k: _map_strings(v, fn, depth + 1) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
-        return type(value)(_scrub_value(v, counts, depth + 1) for v in value)
+        return type(value)(_map_strings(v, fn, depth + 1) for v in value)
     return value
+
+
+def _scrub_value(value: Any, counts: Counter, depth: int = 0, kinds: Optional[frozenset] = None) -> Any:
+    """Strings inside a few-shot message (dicts, lists, tuples) scrubbed; other types unchanged."""
+    return _map_strings(value, lambda s: scrub_text(s, counts, kinds), depth)
 
 
 def _residual(texts: list[str]) -> bool:
@@ -171,13 +227,14 @@ def _residual(texts: list[str]) -> bool:
     return any(_EMAIL.search(t) or _PHONE.search(t) for t in texts if t)
 
 
-def scrub_request(request):
+def scrub_request(request, kinds: Optional[frozenset] = None):
     """``(scrubbed copy of request, counts per label)``: system prompt, user prompt and few-shot strings. Raises
-    whatever the scrub raises (the caller turns it into :class:`FreeTextScrubFailed`)."""
+    whatever the scrub raises (the caller turns it into :class:`FreeTextScrubFailed`). ``kinds``: as
+    :func:`scrub_text`."""
     counts: Counter = Counter()
-    system = scrub_text(request.system_prompt, counts)
-    user = scrub_text(request.user_prompt, counts)
-    shots = [_scrub_value(s, counts) for s in (request.few_shots or [])]
+    system = scrub_text(request.system_prompt, counts, kinds)
+    user = scrub_text(request.user_prompt, counts, kinds)
+    shots = [_scrub_value(s, counts, kinds=kinds) for s in (request.few_shots or [])]
     if _residual([system, user, *(str(s) for s in shots)]):
         raise ValueError("residual e-mail or phone after the scrub")
     return request.model_copy(update={"system_prompt": system, "user_prompt": user, "few_shots": shots}), counts
@@ -198,15 +255,64 @@ def _note(scope, receipt: dict) -> None:
         extra["pii_scrub"] = receipt
 
 
-def scrub_for_stage(request, scope=None, stage_cfg=None):
+def _request_traps(request) -> Counter:
+    """Trap labels left in a (scrubbed) request, counted (:func:`pii_fence.traps` on every string it sends)."""
+    found: Counter = Counter()
+
+    def look(text: str) -> str:
+        found.update(label for _, _, label in pii_fence.traps(text))
+        return text
+    look(request.system_prompt or "")
+    look(request.user_prompt or "")
+    for shot in request.few_shots or []:
+        _map_strings(shot, look)
+    return found
+
+
+def _fence_redact(request, counts: Counter):
+    def fix(text: str) -> str:
+        return pii_fence.redact(text, counts)
+    return request.model_copy(update={
+        "system_prompt": fix(request.system_prompt or "") if request.system_prompt else request.system_prompt,
+        "user_prompt": fix(request.user_prompt or ""),
+        "few_shots": [_map_strings(s, fix) for s in (request.few_shots or [])],
+    })
+
+
+def _apply_fence(scrubbed, mode: Optional[str]):
+    """``(request to send, fence receipt or None, trap counts)`` for the fence ``mode`` (None = no fence)."""
+    if mode is None:
+        return scrubbed, None, Counter()
+    found = _request_traps(scrubbed)
+    if not found:
+        return scrubbed, {"mode": mode, "status": FENCE_STATUS_CLEAN}, found
+    if mode == pii_fence.REDACT:
+        fixed: Counter = Counter()
+        scrubbed = _fence_redact(scrubbed, fixed)
+        return scrubbed, {"mode": mode, "status": FENCE_STATUS_REDACTED, "traps": dict(sorted(fixed.items()))}, found
+    return scrubbed, {"mode": mode, "status": FENCE_STATUS_REFUSED, "traps": dict(sorted(found.items()))}, found
+
+
+def scrub_for_stage(request, scope=None, stage_cfg=None, role: Optional[str] = None,
+                    tenant_bound: Optional[bool] = None):
     """The request a free-text stage may send (:func:`is_free_text_stage`, ``stage_cfg`` = the stage's registry row): a
-    scrubbed copy, or ``request`` itself (same object) for any other stage. Raises :class:`FreeTextScrubFailed` (fail
-    closed) when the scrub cannot run; the receipt goes on ``scope`` either way. Never logs a value."""
+    scrubbed copy, or ``request`` itself (same object) for any other stage. AA-1352: a fenced call (``role`` in the
+    fence roles, tenant content: a free-text stage or ``tenant_bound``, default: a customer tenant is bound to the call,
+    ``call_log.current_tenant_id``) is scrubbed too, then fenced. Raises
+    :class:`FreeTextScrubFailed` (fail closed) when the scrub or the fence cannot run, :class:`PiiFenceRefused` when
+    the fence refuses; the receipt goes on ``scope`` either way. Never logs a value."""
     stage = getattr(request, "stage", None)
-    if not is_free_text_stage(stage, stage_cfg):
-        return request
+    free_text = is_free_text_stage(stage, stage_cfg)
+    if tenant_bound is None:
+        from .call_log import current_tenant_id
+        tenant_bound = bool(current_tenant_id())
     try:
-        scrubbed, counts = scrub_request(request)
+        mode = pii_fence.fence_mode(stage, role, free_text or bool(tenant_bound))
+        if not free_text and mode is None:
+            return request
+        kinds = pii_fence.kinds_of(pii_fence.scrub_types())
+        scrubbed, counts = scrub_request(request, kinds)
+        scrubbed, fence, found = _apply_fence(scrubbed, mode)
         digest = scrubbed_hash(scrubbed)
     except Exception as e:  # noqa: BLE001 — any failure refuses the call (fail closed)
         _note(scope, {"version": VERSION, "status": SCRUB_STATUS_FAILED, "error_type": type(e).__name__})
@@ -214,7 +320,13 @@ def scrub_for_stage(request, scope=None, stage_cfg=None):
         raise FreeTextScrubFailed(stage, type(e).__name__) from e
     receipt = {"version": VERSION, "status": SCRUB_STATUS_OK, "redacted": dict(sorted(counts.items())),
                "scrubbed_hash": digest}
+    if fence is not None:
+        receipt["fence"] = fence
     _note(scope, receipt)
-    if counts:
-        logger.info("llm_free_text_scrubbed", stage=stage, version=VERSION, redacted=receipt["redacted"])
+    if fence is not None and fence["status"] == FENCE_STATUS_REFUSED:
+        logger.warning("llm_pii_fence_refused", stage=stage, role=role, version=VERSION, traps=fence["traps"])
+        raise PiiFenceRefused(stage, ", ".join(f"{k} x{v}" for k, v in sorted(found.items())))
+    if counts or (fence is not None and fence["status"] == FENCE_STATUS_REDACTED):
+        logger.info("llm_free_text_scrubbed", stage=stage, version=VERSION, redacted=receipt["redacted"],
+                    fence=fence)
     return scrubbed
