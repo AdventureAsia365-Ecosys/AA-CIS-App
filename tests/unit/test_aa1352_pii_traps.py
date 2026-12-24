@@ -142,6 +142,17 @@ def test_a_person_named_place_keeps_its_name_and_a_person_does_not():
     assert scrub_text("MR KASPAR LINDQVIST and the MS Nordwind") == "MR [name] and the MS Nordwind"
 
 
+def test_the_street_type_dr_is_not_the_title_doctor():
+    assert scrub_text("Stay at the hotel on 88 Marine Dr Lanterncove.") == \
+        "Stay at the hotel on 88 Marine Dr Lanterncove."
+    assert scrub_text("The hotel on East Coast Dr Easton is near.") == "The hotel on East Coast Dr Easton is near."
+    assert scrub_text("Meet Dr Lena Okafor at the lobby.") == "Meet Dr [name] at the lobby."
+    assert scrub_text("Please call Dr Lena Okafor.") == "Please call Dr [name]."
+    assert scrub_text("Thanks, Dr Lena Okafor") == "Thanks, Dr [name]"
+    assert scrub_text("Our guide Prof Dr Lena Okafor") == "Our guide Prof Dr [name]"
+    assert scrub_text("Send the vouchers to 12 Ocean Dr, Easton") == "Send the vouchers to [address]"
+
+
 def test_unreadable_settings_read_as_the_safe_defaults(monkeypatch):
     def broken(key):
         raise RuntimeError("settings down")

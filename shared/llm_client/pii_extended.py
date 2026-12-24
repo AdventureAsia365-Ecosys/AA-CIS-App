@@ -133,9 +133,37 @@ def _names_a_place(text: str, start: int, end: int) -> bool:
     return any(w in _PLACE_NOUNS for w in words)
 
 
+# "Dr" is also the street type Drive: "88 Marine Dr Singapore", "the hotel on East Coast Dr Sydney". A "Dr" right after
+# a house number and capitalised words, or after capitalised words that follow a lower-case word mid-sentence, ends a
+# street name, so the capitalised word after it is a city, not a doctor's name. A sentence-initial word ("Meet Dr Lena")
+# or a title ("Prof Dr Lena") before it keeps the title reading.
+_CAP_WORD = r"[^\W\d_a-z][\w'’-]*"
+_DRIVE_AFTER_HOUSE = re.compile(r"(?<![\w.,/:#-])\d{1,5}[A-Za-z]?(?:/\d{1,4}[A-Za-z]?)?,?[ \t]+(?:" + _CAP_WORD
+                                + r"[ \t]+){1,4}$")
+_DRIVE_MID_SENTENCE = re.compile(r"\b[a-z][\w'’-]*,?[ \t]+(?:" + _CAP_WORD + r"[ \t]+){0,2}(" + _CAP_WORD
+                                 + r")[ \t]+$")
+_TITLES_BEFORE_DR = frozenset({"Prof", "Professor", "Assoc", "Associate", "Sir", "Lady", "Rev", "Reverend", "Captain",
+                               "Capt", "Hon", "Mr", "Mrs", "Ms", "Mx"})
+_DRIVE_REACH = 80  # technical-constant: how far back on the line the street words before "Dr" are read
+
+
+def _street_drive(text: str, m: re.Match[str]) -> bool:
+    """True when the honorific match ``m`` is the street type "Dr" (Drive), not the title Doctor."""
+    if not text.startswith("Dr", m.start()):
+        return False
+    line_start = text.rfind("\n", 0, m.start()) + 1
+    before = text[max(line_start, m.start() - _DRIVE_REACH):m.start()]
+    if _DRIVE_AFTER_HOUSE.search(before):
+        return True
+    mid = _DRIVE_MID_SENTENCE.search(before)
+    return bool(mid and mid.group(1).rstrip(".") not in _TITLES_BEFORE_DR)
+
+
 def _names(text: str) -> list[Span]:
     out: list[Span] = []
     for m in _HONORIFIC.finditer(text):
+        if _street_drive(text, m):
+            continue
         end = _name_words(text, m.end())
         if end > m.end() and not _names_a_place(text, m.end(), end):
             out.append(Span(m.end(), end, "NAME"))
@@ -169,7 +197,8 @@ _ADDRESS_KEY_VALUE = re.compile(
     r"[\"'][ \t]*:[ \t]*[\"']([^\"'\n]{3,160})[\"']"
 )
 _FIELD_END = re.compile(r"[\n;|]|$")
-_STREET_TYPES = (r"Street|St(?!\.?[ \t]+[^\W\d_a-z])|Road|Rd|Avenue|Ave|Lane|Ln|Boulevard|Blvd|Drive|Court|Ct|Way|Place|Terrace|Crescent"
+_STREET_TYPES = (r"Street|St(?!\.?[ \t]+[^\W\d_a-z])|Road|Rd|Avenue|Ave|Lane|Ln|Boulevard|Blvd|Drive|Dr"
+                 r"|Court|Ct|Way|Place|Terrace|Crescent"
                  r"|Close|Parade|Highway|Hwy|Strasse|Straße|Rue|Calle|Jalan|Soi|Thanon")
 _CAP = r"[^\W\d_a-z][\w'’-]*"
 # The words that own a number in a tour text ("Day 5 Harbour Road" is a day, not a house number).
