@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1352 (S321) — the settings of the broadened PII scrub and of the PII fence of judge and filter
+-- Migration 564: AA-1352 (S321) — the settings of the broadened PII scrub and of the PII fence of judge and filter
 -- calls in the platform settings registry (CIS 407; tech lead S279: a policy value is a setting on Platform › Settings,
 -- never a code literal or an env var alone).
 --
@@ -19,7 +19,7 @@
 --        cis.llm.pii_fence_mode         enum refuse | redact | off, default refuse   the fence mode of every stage
 --        cis.llm.pii_fence_stage_modes  json object, default {}    a stage's own mode ({"t2_judge": "redact"})
 --      Each seed row carries its plain label and its EN + VI operator guide (CIS 416 rule).
---   2. A post-check of the four rows, and register NEXT_cis.
+--   2. A post-check of the four rows, and register 564.
 --
 -- Behaviour on apply. None for running code: the code reads every key as its safe default until the rows are
 -- compiled, and the compiled defaults ship in this PR. No data changes. DM-6.1: no personal data. DM-7.1: no new table.
@@ -41,11 +41,11 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
     IF to_regclass('shared.setting_definition') IS NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition missing (apply 407 first)';
+        RAISE EXCEPTION 'migration 564: shared.setting_definition missing (apply 407 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition.guide missing (apply 416 first)';
+        RAISE EXCEPTION 'migration 564: shared.setting_definition.guide missing (apply 416 first)';
     END IF;
 END $$;
 
@@ -77,12 +77,12 @@ BEGIN
                        'cis.llm.pii_fence_stage_modes')
            AND app = 'cis' AND area = 'ai' AND approval = 'maker_checker' AND enforced
            AND shared.setting_guide_complete(guide)) <> 4 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the four PII scrub and fence settings are not the rows of this file';
+        RAISE EXCEPTION 'migration 564: the four PII scrub and fence settings are not the rows of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1352: settings of the PII scrub types and of the judge / filter PII fence '
+VALUES ('564', now(), 'AA-1352: settings of the PII scrub types and of the judge / filter PII fence '
                            '(cis.llm.pii_scrub_types, cis.llm.pii_fence_roles, cis.llm.pii_fence_mode, '
                            'cis.llm.pii_fence_stage_modes)')
 ON CONFLICT (version) DO NOTHING;
