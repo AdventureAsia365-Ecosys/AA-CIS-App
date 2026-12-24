@@ -4,7 +4,7 @@
   passports, national ids, e-mails, phones, a card, an OTP, a signed link) loses its value to the scrub and keeps its
   label; the fence finds each of them in the raw text (so a scrub type switched off never reaches a judge); the
   fence-only traps (an id or passport number in a spelling no detector takes) pass the scrub and are found by the
-  fence; 46 clean tour texts (drive times, street stops, hotel addresses, places named after a person, visa fees next
+  fence; 48 clean tour texts (drive times, street stops, hotel addresses, places named after a person, visa fees next
   to a passport word) come out of the scrub and the fence unchanged.
 - The settings: only name and address are switchable, the F3 kinds stay redacted with every type off; a type switched
   off is left by the scrub; the fence applies only to the fenced roles on tenant content;
