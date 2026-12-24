@@ -372,3 +372,34 @@ def test_no_email_without_a_sender():
 
     with patch.object(ops_alerts, "sender_config", return_value=None):
         assert asyncio.run(ops_alerts.enqueue_t2_rerun_cap_email(None, details={"month": "2026-12"})) is None
+
+
+def test_the_repair_script_lists_first_then_queues_the_follow_with_the_pin():
+    from scripts.aa1428.pins import pin_of
+    from scripts.aa1442 import follow_copies as script
+
+    rows = [{"tour_id": TOUR, "copies": 1, "version_ids": [_copy(1)["version_id"]]}]
+
+    class Conn:
+        async def fetch(self, sql, *a):
+            assert sql == script.ROWS_SQL
+            return rows
+
+        async def fetchval(self, sql, *a):
+            return NOW
+
+    pool = FakePool(Conn())
+    lines = []
+    assert asyncio.run(script.run(pool, {}, out=lines.append)) == 0
+    pin = pin_of(f"{TOUR} {_copy(1)['version_id']}" for _ in rows)
+    assert lines[-1] == f"DRY RUN: nothing queued. PIN={pin}"
+    assert asyncio.run(script.run(pool, {"APPLY": "1"}, out=lines.append)) == 2
+    assert asyncio.run(script.run(pool, {"APPLY": "1", "PIN": "other"}, out=lines.append)) == 3
+    enq = AsyncMock(return_value=("job-1", True))
+    with patch("shared.jobs.queue.enqueue", enq):
+        assert asyncio.run(script.run(pool, {"APPLY": "1", "PIN": pin}, out=lines.append)) == 0
+    (call,) = enq.call_args_list
+    payload = call.args[2]
+    assert call.args[1] == "source_fanout" and payload["follow_copies"] is True and payload["dry_run"] is False
+    assert payload["source_kind"] == "master" and payload["reason"] == "manual_recheck" and payload["tour_id"] == TOUR
+    assert tf.follows(payload["source_kind"], payload["reason"], payload["dry_run"], payload["follow_copies"])
