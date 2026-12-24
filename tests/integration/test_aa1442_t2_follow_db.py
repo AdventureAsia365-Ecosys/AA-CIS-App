@@ -68,7 +68,7 @@ async def _copy(conn, tour: str, tenant: str, *, edit_source="ai_generated", fs=
 
 async def _follow(conn, tour: str) -> dict:  # noqa: F811
     with patch("shared.settings.aget", AsyncMock(side_effect=lambda key, tenant_id=None: SETTINGS[key])), \
-            patch("shared.ops_alerts.sender_config", return_value=None):
+            patch("shared.t2_rerun_alerts.sender_config", return_value=None):
         changed_at = await conn.fetchval("SELECT now() AS ok")
         return await t2_follow.follow(OnePool(conn), tour, changed_at)
 

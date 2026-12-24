@@ -190,7 +190,7 @@ def _run_follow(world, *, cap=10.0, alert=80.0):
             patch("shared.jobs.registry.enqueue", enq), \
             patch("services.acp_shared.audit_log.write_audit_log", AsyncMock()) as audit, \
             patch("services.quality.source_fanout.current_tour_render", return_value="NEW FACTS"), \
-            patch("shared.ops_alerts.enqueue_t2_rerun_cap_email", AsyncMock(return_value="mail")) as mail:
+            patch("shared.t2_rerun_alerts.enqueue_t2_rerun_cap_email", AsyncMock(return_value="mail")) as mail:
         out = asyncio.run(tf.follow(pool, TOUR, NOW, source_job_id="job-src", now=NOW))
     return out, enq, audit, mail, world
 
@@ -352,7 +352,7 @@ def test_the_agency_reads_a_plain_notice(event, needle):
 
 def test_the_operator_email_of_the_cap():
     from services.jobs import ops_alert_email_job
-    from shared import ops_alerts
+    from shared import t2_rerun_alerts as ops_alerts
 
     assert ops_alert_email_job._RENDERERS[ops_alerts.TEMPLATE_T2_RERUN_CAP] is ops_alerts.render_t2_rerun_cap
     payload = {"template": "t2_rerun_cap", "period": "2026-12", "threshold": "cap", "cap_usd": 10.0, "alert_pct": 80,
@@ -368,7 +368,7 @@ def test_the_operator_email_of_the_cap():
 
 
 def test_no_email_without_a_sender():
-    from shared import ops_alerts
+    from shared import t2_rerun_alerts as ops_alerts
 
     with patch.object(ops_alerts, "sender_config", return_value=None):
         assert asyncio.run(ops_alerts.enqueue_t2_rerun_cap_email(None, details={"month": "2026-12"})) is None

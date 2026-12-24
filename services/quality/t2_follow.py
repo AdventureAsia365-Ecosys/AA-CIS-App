@@ -331,8 +331,8 @@ async def _alert(conn, budget: Budget, *, threshold: str, month: str, queued: in
                                       json.dumps(details))
         if written is None:
             return False
-        from shared import ops_alerts
-        await ops_alerts.enqueue_t2_rerun_cap_email(conn, details=details)
+        from shared import t2_rerun_alerts
+        await t2_rerun_alerts.enqueue_t2_rerun_cap_email(conn, details=details)
         logger.warning("t2_follow_budget_alert", threshold=threshold, month=month, used_pct=round(used, 1))
         return True
     except Exception as exc:  # noqa: BLE001

@@ -166,43 +166,47 @@ AGENCY_DECISIONS = ("inactive", "in_flight", "locked", "unchanged", "over_cap", 
 AGENCY_LISTED = ("locked", "over_cap")
 
 
+def _follow_of(row: dict) -> Optional[dict]:
+    """The ``t2_follow`` summary of one follow row (jsonb as text or dict), or None."""
+    follow = row.get("follow")
+    if isinstance(follow, str):
+        try:
+            follow = json.loads(follow)
+        except ValueError:
+            return None
+    return follow if isinstance(follow, dict) else None
+
+
+def _decided(follow: dict, tour_id: Optional[str]) -> list[tuple[str, dict]]:
+    """(decision, item) of every copy one follow decided."""
+    return [(decision, {**item, "tour_id": tour_id}) for decision in AGENCY_DECISIONS
+            for item in (follow.get(decision) or []) if isinstance(item, dict) and item.get("version_id")]
+
+
+def _listed(item: dict, names: dict) -> dict:
+    return {"tour_id": item.get("tour_id"), "name": names.get(item.get("tour_id")),
+            "version_id": item.get("version_id"), "tenant_id": item.get("tenant_id"),
+            "notified": bool(item.get("notified"))}
+
+
 def agency_copies(rows: list[dict], names: dict) -> dict:
     """The ``agency_copies`` layer from AGENCY_COPIES_SQL rows (pure). A copy decided by several follows of one wave is
     counted once, by its last decision in row order."""
+    job_rows = [r for r in rows if r.get("what") == "job"]
+    follows = [f for f in (_follow_of(r) for r in rows if r.get("what") != "job") if f is not None]
+    tours = [r.get("tour_id") for r in rows if r.get("what") != "job" and _follow_of(r) is not None]
     last: dict[str, tuple[str, dict]] = {}
+    for follow, tour_id in zip(follows, tours):
+        for decision, item in _decided(follow, tour_id):
+            last[str(item["version_id"])] = (decision, item)
     jobs: dict[str, int] = {}
-    cost = 0.0
-    follows = 0
-    for r in rows:
-        if r.get("what") == "job":
-            jobs[r.get("status") or "unknown"] = jobs.get(r.get("status") or "unknown", 0) + 1
-            cost += float(r.get("cost_usd") or 0.0)
-            continue
-        follow = r.get("follow")
-        if isinstance(follow, str):
-            try:
-                follow = json.loads(follow)
-            except ValueError:
-                follow = None
-        if not isinstance(follow, dict):
-            continue
-        follows += 1
-        for decision in AGENCY_DECISIONS:
-            for item in follow.get(decision) or []:
-                if isinstance(item, dict) and item.get("version_id"):
-                    last[str(item["version_id"])] = (decision, {**item, "tour_id": r.get("tour_id")})
-    counts = {d: 0 for d in AGENCY_DECISIONS}
-    listed: dict[str, list] = {d: [] for d in AGENCY_LISTED}
-    for decision, item in last.values():
-        counts[decision] += 1
-        if decision in AGENCY_LISTED:
-            listed[decision].append({"tour_id": item.get("tour_id"), "name": names.get(item.get("tour_id")),
-                                     "version_id": item.get("version_id"), "tenant_id": item.get("tenant_id"),
-                                     "notified": bool(item.get("notified"))})
-    for d in AGENCY_LISTED:
-        listed[d].sort(key=lambda x: (x["name"] or "", x["version_id"] or ""))
-    return {"follows": follows, "copies": len(last), "counts": counts, "jobs": dict(sorted(jobs.items())),
-            "cost_usd": round(cost, 4), **listed}
+    for r in job_rows:
+        jobs[r.get("status") or "unknown"] = jobs.get(r.get("status") or "unknown", 0) + 1
+    counts = {d: sum(1 for dec, _ in last.values() if dec == d) for d in AGENCY_DECISIONS}
+    listed = {d: sorted((_listed(item, names) for dec, item in last.values() if dec == d),
+                        key=lambda x: (x["name"] or "", x["version_id"] or "")) for d in AGENCY_LISTED}
+    return {"follows": len(follows), "copies": len(last), "counts": counts, "jobs": dict(sorted(jobs.items())),
+            "cost_usd": round(sum(float(r.get("cost_usd") or 0.0) for r in job_rows), 4), **listed}
 
 
 def classify(t: dict) -> str:

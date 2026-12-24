@@ -57,6 +57,14 @@ _TITLES = {
     "tour.copy_kept": "Tour facts changed: your edited copy was kept",
     "tour.copy_refresh_waits": "Tour facts changed: your copy waits for a refresh",
 }
+# AA-1442: rows whose message only names the tour (services/quality/t2_follow.py)
+_NAME_MESSAGES = {
+    "tour.copy_kept": ("The facts of {name} changed. Your copy is your own edit, so it was kept as it is and not "
+                       "rewritten. Check it against the tour, or ask for a new version in your catalogue."),
+    "tour.copy_refresh_waits": ("The facts of {name} changed. Your copy is marked out of date; the automatic refresh "
+                                "for this month is used up, so ask for a new version in your catalogue to update it "
+                                "now."),
+}
 # AA-1126: rows whose bell entry links to the plan page (the studio's Add-ons) so the agency can upgrade.
 _UPGRADE_ROWS = ("ai.allowance_used", "tripplanner.ai_allowance_used")
 # Rows that carry a page list with a one-click action per page (put back online / move to draft).
@@ -102,12 +110,8 @@ def _message(event_type: str, p: dict) -> str:
         if dated:
             msg += " Pages with a date go to draft on that date, as set in your Content studio Settings."
         return msg
-    if event_type == "tour.copy_kept":
-        return (f"The facts of {name} changed. Your copy is your own edit, so it was kept as it is and not rewritten. "
-                "Check it against the tour, or ask for a new version in your catalogue.")
-    if event_type == "tour.copy_refresh_waits":
-        return (f"The facts of {name} changed. Your copy is marked out of date; the automatic refresh for this month "
-                "is used up, so ask for a new version in your catalogue to update it now.")
+    if event_type in _NAME_MESSAGES:
+        return _NAME_MESSAGES[event_type].format(name=name)
     if event_type == "ai.allowance_used":
         return ("Your plan's AI writing allowance for this month is used up. New rewrites and posts wait until it "
                 f"resets on {_day(p.get('resets_at'))}; what is already queued is written then. Upgrade your plan to "
