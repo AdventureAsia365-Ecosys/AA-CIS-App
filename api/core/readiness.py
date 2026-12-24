@@ -156,7 +156,10 @@ REQUIRED_CIS_SCHEMA = 322
 # 552 (AA-1428 — the tour sync check stores its runs in shared.tour_sync_run and the wave close reads them and writes
 # shared.rerun_wave_close; a wave cannot be closed without it). 553 (its seven settings, contract) is not needed: the
 # readers serve the compiled defaults.
-REQUIRED_CIS_ABOVE_GAP = (362, 363, 364, 370, 374, 375, 378, 393, 395, 397, 398, 402, 408, 409, 411, 420, 428, 435, 439, 443, 454, 462, 464, 465, 466, 469, 470, 471, 473, 474, 475, 478, 479, 482, 483, 485, 486, 488, 492, 522, 527, 528, 533, 541, 545, 548, 552)  # noqa: E501
+# 567 (AA-1482 — every read of the tour SKUs also reads the old ones from silver_aa_internal.tour_sku_alias: the SKU
+# field and list, the Upload, the photo sync and match; all of them fail without it). Its three settings (the next file,
+# contract) are not needed: the readers serve the compiled defaults.
+REQUIRED_CIS_ABOVE_GAP = (362, 363, 364, 370, 374, 375, 378, 393, 395, 397, 398, 402, 408, 409, 411, 420, 428, 435, 439, 443, 454, 462, 464, 465, 466, 469, 470, 471, 473, 474, 475, 478, 479, 482, 483, 485, 486, 488, 492, 522, 527, 528, 533, 541, 545, 548, 552, 567)  # noqa: E501
 # Versions this code needs that were registered after a higher one (reserved numbers): 297 (AA-920 WM-25) was reserved
 # in S255 and applied after 299. max() is already 299 without it, so the version reported is capped below the lowest
 # listed version that is not registered (297 missing -> 296 -> "schema_behind").

@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Optional, Sequence
 
 from services.photos import folder_score as fs
+from services.content_workspace.sku_alias import alias_rows
 from services.photos.match import (NAME, SKU, SKU_CONFLICT, SKU_DUPLICATE, UNMATCHED, FolderMatch, SkuIndex,
                                    build_sku_index, find_folder_sku)
 from services.photos.tour_length import tour_days
@@ -243,7 +244,8 @@ async def load_context(conn, *, name_match: Optional[bool] = None) -> Context:
     rows = await _catalog_fetch(conn, TOURS_SQL)
     places = {r["source_id"]: r["places"] for r in await conn.fetch(PLACES_SQL, [r["source_key"] for r in rows])}
     index = fs.TourIndex(_tour(r, places) for r in rows)
-    return Context(index, build_sku_index((t.tour_id, t.sku) for t in index.tours.values()), await match_policy(),
+    skus = build_sku_index([*((t.tour_id, t.sku) for t in index.tours.values()), *await alias_rows(conn)])
+    return Context(index, skus, await match_policy(),
                    await name_fallback() if name_match is None else bool(name_match),
                    [dict(r) for r in await conn.fetch(HELD_SQL)])
 

@@ -61,5 +61,6 @@ from . import ops_external_check_job  # noqa: F401  AA-1142 (external checks of 
 from . import golden_weekly_job  # noqa: F401  AA-1281 (weekly golden-subset eval of the writers, paid, weekly cap)
 from . import review_assignment_tick_job  # noqa: F401  AA-1368 (daily Review Queue auto-assign + reminders, $0)
 from . import tour_sync_check_job  # noqa: F401  AA-1428 (is everything made from the live tours in step, $0)
+from . import tour_sku_proposal_job  # noqa: F401  AA-1482 (dry run of the new tour SKUs, $0)
 from . import place_card_sample_job  # noqa: F401  AA-1402 (weekly stratified place card sample, $0)
 from . import noop_sleep_job  # noqa: F401  AA-993 G1 (test-only kind, registered only when JOB_TEST_KINDS=1)

@@ -359,6 +359,10 @@
     "capability": null,
     "module": "api.routers.admin_content_workspace"
   },
+  "GET /admin/content-workspace/skus/proposal": {
+    "capability": null,
+    "module": "api.routers.admin_content_workspace"
+  },
   "GET /admin/content-workspace/supplier-links": {
     "capability": null,
     "module": "api.routers.admin_content_workspace"
@@ -1704,6 +1708,10 @@
     "module": "api.routers.admin_content_quality"
   },
   "POST /admin/content-workspace/skus": {
+    "capability": "content.write",
+    "module": "api.routers.admin_content_workspace"
+  },
+  "POST /admin/content-workspace/skus/proposal": {
     "capability": "content.write",
     "module": "api.routers.admin_content_workspace"
   },
