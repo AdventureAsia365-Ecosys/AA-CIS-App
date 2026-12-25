@@ -28,7 +28,7 @@ from api.routers._job_status import (_JOB_JOIN, _JOB_STATUS_SQL, _JOB_STOP_COL, 
                                      _with_allowance, _with_job_status)
 from shared.llm_client import tenant_budget
 from services.photos import covers as _covers
-from services.photos.sync import public_base
+from services.photos import urls as photo_urls
 from services.quality import final_contract  # AA-1047 W1 (REPORT-mode exit contract)
 from services.content_generation import t2_fact_lock  # AA-1144 D8: an agency edit keeps the tour facts
 from api.routers import _agency_approval as _aa  # AA-1372: site state, 409 on an unfinished version, decision audit
@@ -192,10 +192,20 @@ def _pool_facets(row: dict) -> dict:
     path = row.pop("cover_photo_path", None)
     row["activities"] = [c for c in codes if c in POOL_ACTIVITIES]
     row["intensity"] = POOL_INTENSITIES[rank - 1] if isinstance(rank, int) and 1 <= rank <= 4 else None
-    base = public_base() + path if isinstance(path, str) and path.startswith("/") else None
-    row["cover_image_url"] = f"{base}?size=small" if base else None
-    row["cover_image_large_url"] = f"{base}?size=large" if base else None
+    # the cover's path, turned into the two URLs by _with_cover_urls after the tenant block
+    row["cover_image_url"] = row["cover_image_large_url"] = (
+        path if isinstance(path, str) and path.startswith("/") else None)
     return row
+
+
+async def _with_cover_urls(pool, rows: list) -> list:
+    """AA-1480: the public URLs of each pool row's cover. On MAIN: the tenant pool may not read the photo rows."""
+    paths = [row["cover_image_url"] for row in rows]
+    built = await photo_urls.load(pool, paths)
+    for row, path in zip(rows, paths):
+        if path:
+            row["cover_image_url"], row["cover_image_large_url"] = built.of_path(path), built.of_path(path, "large")
+    return rows
 
 
 # AA-1029 R4 (root ADR 0005 d1 / d6 as amended by ADR 0019 b15) — the public "from" price of each pool tour comes only
@@ -360,6 +370,7 @@ async def browse_pool(
         countries = await conn.fetch(*_assortment.with_offered(_POOL_COUNTRIES_SQL, offer))
         data = await _annotate_served(conn, [_pool_facets(project_tour(r)) for r in rows])   # AA-986 L3
     _log_t2_read("pool", tenant_id, used_tenant_pool, count=len(rows))
+    data = await _with_cover_urls(request.app.state.pool, data)
     data = await _with_from_prices(request.app.state.pool, data)   # AA-1029: on MAIN, after the tenant block
 
     return {

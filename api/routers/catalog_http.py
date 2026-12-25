@@ -65,6 +65,7 @@ from services.aa_content import validate as aa_validate
 from services.catalog_http import reader
 from services.catalog_http.mapping import HIDDEN_GEO_STATUS, destination_body, tour_summary
 from services.photos.sync import public_base
+from services.photos.urls import host_in_force
 from services.tenant_account import currency as enabled_currency
 
 logger = structlog.get_logger()
@@ -185,7 +186,7 @@ async def list_tours(request: Request, updated_since: Optional[str] = None, coun
     try:
         async with reader.catalog_connection(_pool(request)) as conn:
             page = await reader.list_tours(conn, after=after, updated_since=since, country=country,
-                                           limit=page_size, photo_base=public_base())
+                                           limit=page_size, photo_base=public_base(), photo_host=await host_in_force())
     except reader.CatalogUnavailable as exc:
         raise _unavailable(exc) from exc
     body = {
@@ -204,7 +205,7 @@ async def get_tour(source_system: str, source_id: str, request: Request,
         raise CatalogProblem(404, "not_found", "No published tour has this key.")
     try:
         async with reader.catalog_connection(_pool(request)) as conn:
-            found = await reader.get_tour(conn, source_id, photo_base=public_base())
+            found = await reader.get_tour(conn, source_id, photo_base=public_base(), photo_host=await host_in_force())
     except reader.CatalogUnavailable as exc:
         raise _unavailable(exc) from exc
     logger.info("catalog_http_served", op="getTour", client_id=caller.client_id, source_id=source_id,

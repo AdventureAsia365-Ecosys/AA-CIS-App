@@ -33,7 +33,8 @@ the TripPlanner (`cover_image_url`, `og:image`) and the Booking admin use (API G
 has no auth). AA-844: it answers a 302 to the photos CDN (`https://img.lumiguides.it.com/<slug>/<file>
 ?v=<sha256[:12]>`, CloudFront in front of the bucket's photos/ prefix), cacheable for a day; with
 PHOTO_CDN_BASE=off it falls back to a 1-hour presigned S3 URL (cacheable 50 min). A rejected photo is
-404 here, but a CDN URL handed out before the reject keeps working (the object stays in S3).
+404 here and its CDN copies are invalidated (AA-1480, services/photos/cdn_invalidation.py), but the object stays in
+S3, so a CDN URL handed out before the reject still works.
 AA-995: `medium` is the 960 w file (phone heroes); a photo stored before it exists falls back to the large file until
 photo_medium_backfill has rendered it (sync.SIZE_FALLBACK).
 """
@@ -48,12 +49,14 @@ from typing import Literal, Optional
 import asyncpg
 import boto3
 import structlog
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
 from api.core.staff_authz import staff_policy
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.routers.admin import verify_admin_secret
+from services.photos import cdn_invalidation
+from services.photos import urls as photo_urls
 from services.photos.folder_links import open_flag
 from services.places.names import name_norm
 from services.places.store import MASTER_TENANT_ID
@@ -89,7 +92,7 @@ def _uuid(value: Optional[str], field: str) -> Optional[str]:
         raise HTTPException(status_code=422, detail=f"{field} is not a UUID")
 
 
-def _photo(row) -> dict:
+def _photo(row, urls: photo_urls.PhotoUrls) -> dict:
     d = dict(row)
     if d.get("error"):   # rows written before the key moved to a header carried `?key=...`
         import re
@@ -99,10 +102,8 @@ def _photo(row) -> dict:
     for k in ("synced_at", "drive_modified_at", "updated_at"):
         if d.get(k):
             d[k] = d[k].isoformat()
-    from services.photos.sync import public_base
-    base = f"{public_base()}/content/photos/{d['id']}"
-    d["url_small"] = f"{base}?size=small" if d.get("has_file") else None
-    d["url_large"] = f"{base}?size=large" if d.get("has_file") else None
+    d["url_small"] = urls.url(d["id"], "small") if d.get("has_file") else None
+    d["url_large"] = urls.url(d["id"], "large") if d.get("has_file") else None
     return d
 
 
@@ -246,13 +247,9 @@ async def list_photos(request: Request, country: Optional[str] = None, status: O
                AND ($3::text IS NULL OR p.folder_path = $3)
              ORDER BY p.country, p.tour_folder NULLS FIRST, p.file_name
              LIMIT $4 OFFSET $5""", country, status, folder_path, limit, offset)
+        urls = await photo_urls.load(conn, [r["id"] for r in rows])
     total = rows[0]["total"] if rows else 0
-    return {"total": total, "photos": [_photo(r) for r in rows]}
-
-
-def _url(photo_id, size: str = "small") -> str:
-    from services.photos.sync import public_base
-    return f"{public_base()}/content/photos/{photo_id}?size={size}"
+    return {"total": total, "photos": [_photo(r, urls) for r in rows]}
 
 
 @router.get("/folders", summary="Drive folders with their match and sample photos")
@@ -273,12 +270,7 @@ async def folders(request: Request, country: Optional[str] = None):
              LEFT JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = p.tour_id
             WHERE ($1::text IS NULL OR p.country = $1)
             GROUP BY p.country, p.folder_path ORDER BY p.country, unmatched DESC, p.folder_path""", country)
-    out = []
-    for r in rows:
-        d = dict(r)
-        d["sample"] = [_url(i) for i in (d["sample"] or [])]
-        out.append(d)
-    return {"folders": out}
+    return {"folders": await photo_urls.with_samples(request.app.state.pool, rows)}
 
 
 @router.get("/tour-coverage", summary="Photos per active tour (gaps first)")
@@ -289,7 +281,7 @@ async def tour_coverage(request: Request, country: Optional[str] = None, only_mi
     apply then: the list's total is the tile's number)."""
     if cover == "missing":
         rows = await request.app.state.pool.fetch(TOURS_WITHOUT_COVER_SQL, MASTER_TENANT_ID, country or None)
-        out = [{**dict(r), "sample": [_url(i) for i in (r["sample"] or [])]} for r in rows]
+        out = await photo_urls.with_samples(request.app.state.pool, rows)
         return {"tours": out, "with_photos": sum(1 for d in out if d["photos"]), "total": len(out), "cover": "missing"}
     rows = await request.app.state.pool.fetch(
         """SELECT rt.tour_id::text AS tour_id, rt.src_name, rt.country, rt.duration,
@@ -305,11 +297,7 @@ async def tour_coverage(request: Request, country: Optional[str] = None, only_mi
             GROUP BY rt.tour_id, rt.src_name, rt.country, rt.duration
            HAVING NOT $2 OR count(p.id) = 0
             ORDER BY rt.country, count(p.id), rt.src_name""", country, only_missing)
-    out = []
-    for r in rows:
-        d = dict(r)
-        d["sample"] = [_url(i) for i in (d["sample"] or [])]
-        out.append(d)
+    out = await photo_urls.with_samples(request.app.state.pool, rows)
     return {"tours": out, "with_photos": sum(1 for d in out if d["photos"]), "total": len(out)}
 
 
@@ -568,7 +556,7 @@ async def _check_country(conn, country: str, tour_id: Optional[str], dest_id: Op
 
 @router.post("/{photo_id}/assign", summary="Manual tour/destination assignment or reject")
 async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_secret: str = Header(None),
-                 x_admin_user_id: Optional[str] = Header(None)):
+                 x_admin_user_id: Optional[str] = Header(None), background: BackgroundTasks = None):
     verify_admin_secret(x_admin_secret)
     from services.photos.folder_links import lock_folder
     from services.photos.place_decisions import answer_for_photo
@@ -609,6 +597,8 @@ async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_s
         if decision:
             from services.photos.folder_links import audit_decision
             await audit_decision(conn, photo["drive_folder_id"], "link", decision, actor)
+    if body.reject and background is not None:   # AA-1480: after the commit and the answer; never fails the reject
+        background.add_task(cdn_invalidation.after_reject, pool, [pid])
     return {"id": pid, "status": status, "tour_id": tour_id, "destination_id": dest_id,
             "photos_updated": folder_count if not body.reject else 1, "covers_set": covers}
 
@@ -624,10 +614,9 @@ class CoverChoiceRequest(BaseModel):
 @router.get("/tours/{tour_id}/cover", summary="A tour's matched photos, its chosen cover and the cover shown now")
 async def tour_cover(tour_id: str, request: Request):
     from services.photos import tour_cover as TC
-    from services.photos.sync import public_base
     async with request.app.state.pool.acquire() as conn:
         try:
-            return await TC.describe(conn, _uuid(tour_id, "tour_id"), base=public_base())
+            return await TC.describe(conn, _uuid(tour_id, "tour_id"))
         except TC.CoverError as exc:
             raise HTTPException(status_code=exc.status, detail=exc.detail()) from None
 
@@ -638,7 +627,6 @@ async def choose_tour_cover(tour_id: str, body: CoverChoiceRequest, request: Req
     """Writes place_photo.photo_kind 'tour_cover'; shared.v_tour_photos serves it as the cover (TripPlanner, the
     agency pool, Booking). After the commit, best effort: one catalogue purge and one tour sync check (AA-1428)."""
     from services.photos import tour_cover as TC
-    from services.photos.sync import public_base
     tid, pid = _uuid(tour_id, "tour_id"), _uuid(body.photo_id, "photo_id")
     expect = "expected_photo_id" in body.model_fields_set
     expected = _uuid(body.expected_photo_id, "expected_photo_id")
@@ -650,7 +638,7 @@ async def choose_tour_cover(tour_id: str, body: CoverChoiceRequest, request: Req
         except TC.CoverError as exc:
             raise HTTPException(status_code=exc.status, detail=exc.detail()) from None
         jobs = await TC.after_change(conn, actor=actor, tour_id=tid) if done["changed"] else (None, None)
-        view = await TC.describe(conn, tid, base=public_base())
+        view = await TC.describe(conn, tid)
     logger.info("admin_tour_cover_chosen", tour_id=tid, before=done["previous_photo_id"],
                 after=done["chosen_photo_id"], undo=expect, actor=actor)
     return {**done, "purge_job_id": jobs[0], "sync_check_job_id": jobs[1], "tour": view}

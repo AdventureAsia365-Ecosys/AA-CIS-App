@@ -29,6 +29,8 @@ from typing import Optional
 
 import structlog
 
+from services.photos import urls as photo_urls
+
 logger = structlog.get_logger()
 
 PLACE_SQL = """SELECT d.id::text AS destination_id, d.name, d.country, d.duplicate_of::text AS duplicate_of,
@@ -86,17 +88,15 @@ class CoverError(Exception):
         return {"code": self.code, "message": self.message}
 
 
-def _url(base: str, photo_id: str, size: str = "small") -> str:
-    return f"{base}/content/photos/{photo_id}?size={size}"
-
-
-async def describe(conn, destination_id: str, *, base: str) -> dict:
+async def describe(conn, destination_id: str, *, base: Optional[str] = None) -> dict:
     """The place, its matched photos (chosen first), the choice (who, when) and the cover travellers see now."""
     place = await conn.fetchrow(PLACE_SQL, destination_id)
     if place is None:
         raise CoverError(404, "not_found", "Place not found")
     rows = await conn.fetch(PHOTOS_SQL, destination_id)
     cover = await conn.fetchrow(COVER_SQL, destination_id)
+    urls = await photo_urls.load(conn, [*(r["photo_id"] for r in rows if r["has_small"]), cover and cover["path"]],
+                                 base=base)
     at = place["chosen_at"]
     return {
         "destination_id": place["destination_id"], "name": place["name"], "country": place["country"],
@@ -104,10 +104,10 @@ async def describe(conn, destination_id: str, *, base: str) -> dict:
         "chosen_photo_id": place["chosen_photo_id"], "chosen_by": place["chosen_by"],
         "chosen_at": at.isoformat() if at is not None else None,
         "stored_cover_url": place["cover_image_url"],
-        "cover": None if cover is None else {"photo_id": cover["photo_id"], "url": f"{base}{cover['path']}?size=small"},
+        "cover": None if cover is None else {"photo_id": cover["photo_id"], "url": urls.of_path(cover["path"])},
         "photos": [{"photo_id": r["photo_id"], "file_name": r["file_name"], "place_label": r["place_label"],
                     "chosen": bool(r["chosen"]), "served": bool(r["served"]),
-                    "url_small": _url(base, r["photo_id"]) if r["has_small"] else None} for r in rows],
+                    "url_small": urls.url(r["photo_id"]) if r["has_small"] else None} for r in rows],
     }
 
 
