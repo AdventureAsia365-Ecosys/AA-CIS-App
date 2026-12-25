@@ -7,8 +7,9 @@
 -- for some tours: the rest need a person, with the reason written down.
 --
 -- What:
---   1. silver_aa_internal.tour_sku_alias, one row per old SKU:
---        sku_key     the old SKU as it is compared (spaces collapsed, upper case); primary key: one tour per old SKU
+--   1. silver_aa_internal.tour_sku_alias, one row per old SKU and tour:
+--        sku_key     the old SKU as it is compared (spaces collapsed, upper case); primary key with group_key: two tours
+--                    that shared one SKU each keep it, so it stays ambiguous and no reader gives it to one of them
 --        group_key   the tour: COALESCE(source_group_id, tour_id) of raw_tours, so it survives a new version
 --        created_by, created_at
 --   2. silver_aa_internal.tour_sku_proposal, one row per live tour, replaced whole by each run of the job kind
@@ -52,7 +53,7 @@ CREATE TABLE IF NOT EXISTS silver_aa_internal.tour_sku_alias (
     group_key   uuid         NOT NULL,
     created_by  text         NOT NULL,
     created_at  timestamptz  NOT NULL DEFAULT now(),
-    CONSTRAINT tour_sku_alias_pkey PRIMARY KEY (sku_key),
+    CONSTRAINT tour_sku_alias_pkey PRIMARY KEY (sku_key, group_key),
     CONSTRAINT tour_sku_alias_key_chk CHECK (sku_key = upper(btrim(sku_key)) AND char_length(sku_key) BETWEEN 3 AND 200),
     CONSTRAINT tour_sku_alias_created_by_chk CHECK (char_length(created_by) BETWEEN 1 AND 128)
 );
@@ -61,7 +62,7 @@ CREATE INDEX IF NOT EXISTS tour_sku_alias_group_idx ON silver_aa_internal.tour_s
 
 COMMENT ON TABLE silver_aa_internal.tour_sku_alias IS
     'AA-1482 (CIS NEXT_cis): the old SKUs a tour still answers to after it took a new-format SKU, so photo folders and '
-    'sheets with the old code keep matching. One tour per old SKU. Kept while the tour exists (DM-7.1).';
+    'sheets with the old code keep matching. An old SKU of two tours names neither. Kept while the tour exists (DM-7.1).';
 COMMENT ON COLUMN silver_aa_internal.tour_sku_alias.group_key IS
     'AA-1482 (NEXT_cis): COALESCE(source_group_id, tour_id) of silver_aa_internal.raw_tours: the tour, not one version.';
 

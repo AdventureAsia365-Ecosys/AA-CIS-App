@@ -6,7 +6,10 @@
   `tour_sku_proposal` (the newest dry run, one row per live tour).
 - Both key a tour by `COALESCE(source_group_id, tour_id)`, the key the SKU rules already use, so a new version of a tour
   keeps its aliases. No foreign key: a source group is not a unique column of `raw_tours`.
-- One old SKU belongs to one tour (primary key), and one new SKU is proposed for one tour (partial unique index).
+- The aliases are keyed by old SKU **and** tour. Two live tours can share an old SKU today (the Conflicts view); with one
+  tour per old SKU, the first of them to move would own the code and take the other's photos. With one row for each, the
+  code stays ambiguous and goes to a person.
+- One new SKU is proposed for one tour (partial unique index).
 
 ## Changed
 
