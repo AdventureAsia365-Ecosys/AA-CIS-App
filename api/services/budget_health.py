@@ -9,7 +9,9 @@ rings the budget's bell (``shared.notifications``), so the strip and a bell of t
   central          ``central_budget.read_spend`` + the row's ``alert_pct`` (one line per capped period);
   connection       ``cost_guard.connection_budgets`` (registry budget, cost policy, the CIS share's month spend);
   tenant           ``cost_guard.tenant_budget_check`` (the budget the gateway enforces for the tenant);
-  app              ``ops_checks.APP_SPEND_SQL`` (TripPlanner's daily cap), setting ``cis.ops.app_spend_near_pct``;
+  app              ``ops_checks.APP_SPEND_SQL`` (TripPlanner's daily cap), setting ``cis.ops.app_spend_near_pct``; the
+                   partner CRM's daily budget: the spend and the alert level the CRM answers (:func:`_read_crm`);
+  app_stage        TripPlanner's daily cap per stage when set, at ``tripplanner.spend.near_cap_pct``;
   copy_refresh     ``t2_follow.read_budget`` and its cap / alert settings.
 
 Why a bell of 84 % met a page that said 0 %: both were right, for two periods. A budget starts again at 00:00 UTC (a
@@ -40,6 +42,8 @@ DAY, MONTH = "day", "month"
 TIME_ZONE = "UTC"
 PAGE = "/admin/ai-gateway"
 APP_PROVIDER = "app"
+CRM = "crm"
+CRM_SOURCE = "crm_budget"
 COPY_REFRESH_KEY = "t2_follow/t2_rerun"
 _APP_CHECK = ops_checks.EVENT_TYPE_PREFIX + "llm_spend_alert."
 SEVERITY = {"reached": 0, "warning": 1, "ok": 2, "no_spend": 3, "off": 4}
@@ -272,6 +276,25 @@ async def _apps(conn, now: datetime) -> list[dict]:
                  label=ops_checks.APP_SPEND_NAMES.get(r["app"], r["app"])) for r in rows]
 
 
+async def _app_stages(conn, now: datetime) -> list[dict]:
+    """TripPlanner's daily cap per online stage (0 = none, no line), with the spend its card shows."""
+    from api.services import platform_apps, spend_rules_view
+
+    near = spend_rules_view.tp_near_ratio()
+    if near is None:
+        raise ValueError("the TripPlanner cap settings cannot be read")
+    caps = {stage: cap for stage, cap in spend_rules_view.tp_stage_caps().items() if cap is not None}
+    if not caps:
+        return []
+    app = platform_apps.APPS["tripplanner"]
+    rows = await conn.fetch(platform_apps.TP_SPEND_TODAY_SQL, list(caps), app.llm_app)
+    spent = {r["stage"]: float(r["cost_usd"]) for r in rows}
+    stops = spend_rules_view.environment(spend_rules_view.TP_ENV_KEY) != spend_rules_view.PROD
+    return [line(provider=APP_PROVIDER, scope=f"{app.id}:{stage}", tier="app_stage", period=DAY, now=now, cap=cap,
+                 spent=spent.get(stage, 0.0), alert_pct=100.0 * near, stops=stops, label=app.label)
+            for stage, cap in caps.items()]
+
+
 async def _copy_refresh(conn, now: datetime) -> list[dict]:
     from services.quality import t2_follow
 
@@ -282,7 +305,8 @@ async def _copy_refresh(conn, now: datetime) -> list[dict]:
 
 
 SOURCES = {"spend_budgets": _spend_budgets, "central_budgets": _central, "llm_connections": _connections,
-           "tenant_budgets": _tenants, "app_budgets": _apps, "copy_refresh": _copy_refresh}
+           "tenant_budgets": _tenants, "app_budgets": _apps, "app_stage_caps": _app_stages,
+           "copy_refresh": _copy_refresh}
 
 
 async def _read_source(pool, name: str, now: datetime) -> tuple[list[dict], Optional[dict]]:
@@ -292,6 +316,31 @@ async def _read_source(pool, name: str, now: datetime) -> tuple[list[dict], Opti
     except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError, KeyError, ValueError) as e:
         logger.warning("budget_health_source_failed", source=name, error=str(e)[:200])
         return [], {"source": name, "error": type(e).__name__}
+
+
+async def _read_crm(pool, now: datetime, authorization: Optional[str]) -> tuple[list[dict], Optional[dict]]:
+    """The partner CRM's daily budget (every agency together). Its calls are in its own ledger and its alert level in
+    its own registry, so both are asked of the CRM with the caller's token; no DB connection is held meanwhile."""
+    from api.services import platform_apps, spend_rules_view
+
+    try:
+        cap = await pool.fetchval(platform_apps.TP_PROFILE_CAP_SQL, CRM)
+    except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError) as e:
+        logger.warning("budget_health_source_failed", source=CRM_SOURCE, error=str(e)[:200])
+        return [], {"source": CRM_SOURCE, "error": type(e).__name__}
+    if cap is None:
+        return [], None
+    today = now.astimezone(timezone.utc).date()
+    usage = await platform_apps.crm_llm_usage(authorization, today, today + timedelta(days=1))
+    if usage.get("status") != "ok":
+        return [], {"source": CRM_SOURCE, "error": str(usage.get("reason") or usage.get("status"))}
+    near, env = await asyncio.gather(spend_rules_view.crm_near_pct(authorization),
+                                     spend_rules_view.crm_environment(authorization))
+    if near is None:
+        return [], {"source": CRM_SOURCE, "error": "alert_level_unreadable"}
+    return [line(provider=APP_PROVIDER, scope=CRM, tier="app", period=DAY, now=now, cap=float(cap),
+                 spent=float(usage["cost_usd"]), alert_pct=near, stops=env != spend_rules_view.PROD,
+                 label=platform_apps.APPS[CRM].label)], None
 
 
 async def _read_warnings(pool, now: datetime, notice: Optional[int]) -> list[dict]:
@@ -304,11 +353,13 @@ async def _read_warnings(pool, now: datetime, notice: Optional[int]) -> list[dic
 
 
 async def read(pool, *, budget: Optional[str] = None, notice: Optional[int] = None,
-               now: Optional[datetime] = None) -> dict:
-    """The strip (module docstring). ``budget`` / ``notice``: the line and the bell a link asked for (``focus``). A
-    source that cannot be read is named in ``errors``: its budgets are missing, never shown as fine."""
+               now: Optional[datetime] = None, authorization: Optional[str] = None) -> dict:
+    """The strip (module docstring). ``budget`` / ``notice``: the line and the bell a link asked for (``focus``).
+    ``authorization``: the caller's own token, for the CRM. A source that cannot be read is named in ``errors``: its
+    budgets are missing, never shown as fine."""
     now = now or datetime.now(timezone.utc)
-    results = await asyncio.gather(*(_read_source(pool, name, now) for name in SOURCES))
+    results = await asyncio.gather(*(_read_source(pool, name, now) for name in SOURCES),
+                                   _read_crm(pool, now, authorization))
     lines = [x for got, _ in results for x in got]
     errors = [e for _, e in results if e]
     focus = None

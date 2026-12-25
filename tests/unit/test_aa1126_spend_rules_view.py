@@ -53,3 +53,16 @@ def test_the_crm_environment_is_unknown_when_the_crm_does_not_say(monkeypatch, a
         return answer
     monkeypatch.setattr(crm_console, "crm_ops_call", ops)
     assert asyncio.run(v.crm_environment("Bearer zz")) is None
+
+
+@pytest.mark.parametrize("status, rows, expected", [
+    (200, [{"key": "crm.ops.app_spend_near_pct", "value": 75}], 75.0), (200, [], None), (503, [], None)])
+def test_the_crm_alert_level_comes_from_its_registry(monkeypatch, status, rows, expected):
+    calls = []
+
+    async def ops(method, path, authorization, *, json=None, params=None):
+        calls.append((method, path, authorization, params))
+        return status, {"settings": rows}
+    monkeypatch.setattr(crm_console, "crm_ops_call", ops)
+    assert asyncio.run(v.crm_near_pct("Bearer t")) == expected
+    assert calls == [("GET", "/settings", "Bearer t", {"area": "ops"})]

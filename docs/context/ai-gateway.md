@@ -339,9 +339,10 @@
   share is sent before the CIS rows are written, a higher one after) and falls back to its old setting for one
   release. The split read above and its two settings stay until the contract step.
 - **Budget strip (AA-1310):** `GET /admin/ai-gateway/budget-health` (spend.read, `api/services/budget_health.py`) is the one
-  source of "how full is each budget" on Spend and AI providers: every budget with its period (UTC), spent, cap, percent,
+  source of "how full is each budget" on Spend and AI providers: the day and month budgets with their period (UTC), spent, cap, percent,
   state and its last warning, read through the same readers as the bells. A `spend_budget_alert` bell links to its line
   (`?tab=budgets&budget=<provider/scope>&notice=<id>`). A new budget adds a reader to `SOURCES` there, or it has no line.
+  The CRM's daily budget is read from the CRM with the caller's token (`_read_crm`); no answer = an entry in `errors`.
   The page has five tabs (`TAB_GROUPS` in `frontend/lib/aiGatewayTabs.ts`); `?tab=` values are the sections and never change.
 - **Budget per connection + nightly cost reconciliation** (AA-1002 slice S10, migration 317 expand):
   `llm_provider_connection.monthly_budget_usd` is enforced per connection, independent of the job budgets

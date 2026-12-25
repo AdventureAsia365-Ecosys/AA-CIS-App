@@ -12,7 +12,7 @@ import pytest
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 from api.services import budget_health as bh  # noqa: E402
-from api.services import notification_labels  # noqa: E402
+from api.services import notification_labels, platform_apps, spend_rules_view  # noqa: E402
 from shared import cost_guard, ops_checks  # noqa: E402
 from shared.llm_client import central_budget  # noqa: E402
 
@@ -120,8 +120,102 @@ def test_a_source_that_cannot_be_read_is_named_never_shown_as_fine(monkeypatch):
 
         async def fetch(self, *a):
             return []
+
+        async def fetchval(self, *a):
+            return None
     monkeypatch.setattr(bh, "SOURCES", {"spend_budgets": broken, "llm_connections": fine})
     out = asyncio.run(bh.read(Pool(), budget="llm_connection/connection:other", now=NOW))
     assert out["errors"] == [{"source": "spend_budgets", "error": "OSError"}]
     assert [x["state"] for x in out["lines"]] == ["warning", "ok"] and out["counts"]["warning"] == 1
     assert out["focus"] == "llm_connection/connection:other" and out["time_zone"] == "UTC"
+
+
+class _CrmPool:
+    def __init__(self, cap):
+        self.cap = cap
+
+    async def fetchval(self, sql, app):
+        assert app == "crm"
+        return self.cap
+
+
+def _crm(monkeypatch, *, usage, near=80.0, env="dev"):
+    asked = []
+
+    async def crm_usage(authorization, start, end_exclusive):
+        asked.append((authorization, start.isoformat(), end_exclusive.isoformat()))
+        return usage
+
+    async def near_pct(authorization):
+        return near
+
+    async def environment(authorization):
+        return env
+    monkeypatch.setattr(platform_apps, "crm_llm_usage", crm_usage)
+    monkeypatch.setattr(spend_rules_view, "crm_near_pct", near_pct)
+    monkeypatch.setattr(spend_rules_view, "crm_environment", environment)
+    return asked
+
+
+@pytest.mark.parametrize("spent,near,env,state,stops", [
+    (5.0, 80.0, "dev", "reached", True), (3.5, 70.0, "prod", "warning", False), (3.4, 70.0, "dev", "ok", True)])
+def test_the_crm_daily_budget_is_a_line_with_the_crms_own_figures(monkeypatch, spent, near, env, state, stops):
+    asked = _crm(monkeypatch, usage={"status": "ok", "cost_usd": spent}, near=near, env=env)
+    [x], error = asyncio.run(bh._read_crm(_CrmPool(5.0), NOW, "Bearer t"))
+    assert error is None and asked == [("Bearer t", "2026-12-01", "2026-12-02")]
+    assert (x["key"], x["tier"], x["period"], x["state"], x["stops"]) == ("app/crm", "app", "day", state, stops)
+    assert (x["cap_usd"], x["alert_pct"], x["label"]) == (5.0, near, "Partner CRM")
+
+
+def test_a_crm_that_does_not_answer_is_named_and_no_budget_asks_nothing(monkeypatch):
+    down = {"status": "unavailable", "reason": "cognito_session_required", "cost_usd": 0.0}
+    asked = _crm(monkeypatch, usage=down)
+    assert asyncio.run(bh._read_crm(_CrmPool(5.0), NOW, None)) == (
+        [], {"source": "crm_budget", "error": "cognito_session_required"})
+    assert asyncio.run(bh._read_crm(_CrmPool(None), NOW, None)) == ([], None) and len(asked) == 1
+    _crm(monkeypatch, usage={"status": "ok", "cost_usd": 1.0}, near=None)
+    assert asyncio.run(bh._read_crm(_CrmPool(5.0), NOW, "Bearer t")) == (
+        [], {"source": "crm_budget", "error": "alert_level_unreadable"})
+
+
+class _StageConn:
+    async def fetch(self, sql, stages, app):
+        assert stages == ["tp_search_embed"] and app == "tripplanner"
+        return [{"stage": "tp_search_embed", "calls": 3, "cost_usd": 0.9}]
+
+
+def test_a_tripplanner_stage_cap_is_a_line_only_when_set(monkeypatch):
+    caps = {"tp_compose": None, "tp_search_embed": 1.0}
+    monkeypatch.setattr(spend_rules_view, "tp_stage_caps", lambda: caps)
+    monkeypatch.setattr(spend_rules_view, "tp_near_ratio", lambda: 0.8)
+    monkeypatch.setattr(spend_rules_view, "environment", lambda key: "dev")
+    [x] = asyncio.run(bh._app_stages(_StageConn(), NOW))
+    assert (x["key"], x["tier"], x["state"], x["alert_pct"], x["stops"]) == (
+        "app/tripplanner:tp_search_embed", "app_stage", "warning", 80.0, True)
+    caps["tp_search_embed"] = None
+    assert asyncio.run(bh._app_stages(_StageConn(), NOW)) == []
+    monkeypatch.setattr(spend_rules_view, "tp_near_ratio", lambda: None)
+    with pytest.raises(ValueError):
+        asyncio.run(bh._app_stages(_StageConn(), NOW))
+
+
+def test_the_strip_carries_the_crm_line_and_its_error(monkeypatch):
+    class Pool(_CrmPool):
+        def acquire(self):
+            return self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def fetch(self, *a):
+            return []
+    monkeypatch.setattr(bh, "SOURCES", {})
+    _crm(monkeypatch, usage={"status": "ok", "cost_usd": 6.0})
+    out = asyncio.run(bh.read(Pool(5.0), now=NOW, authorization="Bearer t"))
+    assert out["counts"]["reached"] == 1 and out["errors"] == []
+    _crm(monkeypatch, usage={"status": "error", "reason": None, "cost_usd": 0.0})
+    out = asyncio.run(bh.read(Pool(5.0), now=NOW, authorization="Bearer t"))
+    assert out["lines"] == [] and out["errors"] == [{"source": "crm_budget", "error": "error"}]

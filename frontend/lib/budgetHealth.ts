@@ -5,7 +5,8 @@
 
 export type BudgetPeriod = "day" | "month";
 export type HealthState = "ok" | "warning" | "reached" | "no_spend" | "off";
-export type HealthTier = "provider" | "job" | "central" | "connection" | "tenant" | "app" | "copy_refresh";
+export type HealthTier = "provider" | "job" | "central" | "connection" | "tenant" | "app" | "app_stage"
+  | "copy_refresh";
 
 /** The last bell of a budget, with the figures it rang with and the period they belong to. */
 export interface BudgetWarning {

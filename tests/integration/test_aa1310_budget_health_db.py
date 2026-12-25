@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 from api.services import budget_health as bh  # noqa: E402
+from api.services import platform_apps, spend_rules_view  # noqa: E402
 from shared import cost_guard, ops_checks  # noqa: E402
 from shared.llm_client import central_budget as cb  # noqa: E402
 
@@ -122,3 +123,32 @@ async def test_tripplanner_cap_and_its_ops_check_agree(pool):
     assert (await ops_checks.raise_alert(pool, finding, now=now))["bell"]
     _, x = await _strip_line(pool, now=now)
     assert x["key"] == "app/tripplanner" and x["used_pct"] == 90.0 and "90.0 %" in finding.summary
+
+
+async def test_the_crm_and_stage_caps_are_lines_and_a_silent_crm_is_an_error(pool, monkeypatch):
+    before = await pool.fetchval("SELECT default_daily_budget_usd FROM shared.llm_app_profile WHERE app = 'crm'")
+    monkeypatch.setattr(spend_rules_view, "tp_stage_caps", lambda: {"tp_compose": 2.0, "tp_search_embed": None})
+    monkeypatch.setattr(spend_rules_view, "tp_near_ratio", lambda: 0.8)
+
+    async def near(authorization):
+        return 80.0
+
+    async def environment(authorization):
+        return "dev"
+
+    async def usage(authorization, start, end_exclusive):
+        return {"status": "ok", "cost_usd": 5.0} if authorization else {"status": "unavailable", "reason": "no_session"}
+    monkeypatch.setattr(platform_apps, "crm_llm_usage", usage)
+    monkeypatch.setattr(spend_rules_view, "crm_near_pct", near)
+    monkeypatch.setattr(spend_rules_view, "crm_environment", environment)
+    try:
+        await pool.execute("UPDATE shared.llm_app_profile SET default_daily_budget_usd = 5 WHERE app = 'crm'")
+        out = await bh.read(pool, authorization="Bearer t")
+        states = {x["key"]: x["state"] for x in out["lines"]}
+        assert out["errors"] == [] and states["app/crm"] == "reached"
+        assert "app/tripplanner:tp_compose" in states and "app/tripplanner:tp_search_embed" not in states
+        silent = await bh.read(pool)
+        assert silent["errors"] == [{"source": "crm_budget", "error": "no_session"}]
+        assert "app/crm" not in {x["key"] for x in silent["lines"]}
+    finally:
+        await pool.execute("UPDATE shared.llm_app_profile SET default_daily_budget_usd = $1 WHERE app = 'crm'", before)

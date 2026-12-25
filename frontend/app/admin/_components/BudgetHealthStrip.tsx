@@ -31,6 +31,7 @@ const BAR = { success: K.success, warning: K.amber, danger: K.danger, neutral: K
 const CENTRAL = {
   app: "central_app", stage: "central_stage", job: "central_job", eval: "central_eval", adhoc: "central_adhoc",
 } as const;
+const STAGE = { tp_compose: "stage_tp_compose", tp_search_embed: "stage_tp_search_embed" } as const;
 
 /** What a line is a budget of, in words. */
 type Tm = ReturnType<typeof useT<typeof HEALTH.en>>;
@@ -42,6 +43,10 @@ const LINE_NAME: Record<Exclude<BudgetLine["tier"], "connection">, (x: BudgetLin
   provider: (x, t) => t("tier_provider", budgetProviderLabel(x.provider)),
   job: (x, t) => t("tier_job", budgetProviderLabel(x.provider), targetOf(x)),
   app: (x, t) => t("tier_app_cap", x.label ?? x.scope),
+  app_stage: (x, t) => {
+    const stage = targetOf(x);
+    return t("tier_app_stage", x.label ?? x.scope, stage in STAGE ? t(STAGE[stage as keyof typeof STAGE]) : stage);
+  },
   tenant: (x, t) => t("tier_tenant", x.label ?? targetOf(x)),
   copy_refresh: (_x, t) => t("tier_copy_refresh"),
   central: (x, t) => {
@@ -198,7 +203,7 @@ function StripBody({ data, asked }: { data: BudgetHealthResp; asked: boolean }) 
         </ul>
       )}
       {all && <AllLines lines={data.lines} />}
-      <div style={small}>{t("zone")}</div>
+      <div style={small}>{t("zone")} {t("notListed")}</div>
     </>
   );
 }

@@ -20,7 +20,7 @@ export const AI_GATEWAY_GUIDE_VI: GuideContent = {
           + "tất cả cạnh nhau." },
         { kind: "paragraph", text: "Mọi con số lấy từ sổ ghi của mình và các lần kiểm số dư đã lưu; mở trang không gọi "
           + "nhà cung cấp nào và không tốn tiền. "
-          + "Phía trên các tab, dải ngân sách liệt kê mọi ngân sách với kỳ, đã chi, mức trần, phần trăm và trạng thái; "
+          + "Phía trên các tab, dải ngân sách liệt kê các ngân sách ngày và tháng với kỳ, đã chi, mức trần, phần trăm và trạng thái; "
           + "cảnh báo ở chuông mở đúng dòng của nó. Trang có năm tab: Nhà cung cấp (sức khoẻ, chi tiêu, số dư, kèm cài "
           + "đặt kết nối và sổ nạp Jev), Tuyến model (Điều hướng: mỗi bước dùng model nào; Điều khiển route: thứ tự "
           + "model và nhà cung cấp, preset và phiên bản; Lộ trình: mọi lần thử của một yêu cầu, tỉ lệ mỗi bậc dự phòng "

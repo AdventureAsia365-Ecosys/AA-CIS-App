@@ -28,7 +28,7 @@ export const AI_GATEWAY_GUIDE: GuideContent = {
           + "too, and so are TripPlanner's maps (Mapbox), which run on a free tier. This page shows all of them side "
           + "by side." },
         { kind: "paragraph", text: "Every number comes from our own logs and stored balance checks; opening the page "
-          + "calls no provider and costs nothing. Above the tabs, the budget strip lists every budget with its period, "
+          + "calls no provider and costs nothing. Above the tabs, the budget strip lists the day and month budgets with their period, "
           + "spent, cap, percent and state; a bell warning opens the line it is about. The page has five tabs: Providers "
           + "(health, spend and balance, plus the connection settings and the Jev credit ledger), Routes (Routing: which "
           + "model each stage uses; Route control: the order of models and providers, presets and versions; Trace: every "

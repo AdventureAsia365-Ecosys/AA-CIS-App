@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Requ
 from api.core.cognito_session import require_cognito_session as cognito_only   # AA-1155 T11
 from api.core.staff_authz import staff_policy
 from api.routers.admin import verify_admin_secret
-from api.services import ai_gateway_spend_controls, budget_health, settings_registry
+from api.services import ai_gateway_spend_controls, budget_health, platform_apps, settings_registry
 from shared.llm_client import app_profile
 
 router = APIRouter(prefix="/admin/ai-gateway", tags=["admin-ai-gateway"],
@@ -47,7 +47,8 @@ async def get_spend_controls(request: Request) -> dict:
                                       "the rule of the budget bell, and each budget's last warning ($0)")
 async def get_budget_health(request: Request, budget: Optional[str] = Query(None, max_length=200),
                             notice: Optional[int] = Query(None, ge=1)) -> dict:
-    return await budget_health.read(request.app.state.pool, budget=budget, notice=notice)
+    return await budget_health.read(request.app.state.pool, budget=budget, notice=notice,
+                                    authorization=platform_apps.relay_authorization(request))
 
 
 @router.post("/anomaly-breaker/{app}/reset", summary="Reset one app's AI anomaly breaker: its spend is counted from "

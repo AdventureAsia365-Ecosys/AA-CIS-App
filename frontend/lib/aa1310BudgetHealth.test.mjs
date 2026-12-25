@@ -41,6 +41,16 @@ test("the answer is never 'fine' when a source could not be read", () => {
   assert.equal(headline({ counts: { ...counts, warning: 1 }, errors: [{ source: "x", error: "y" }] }), "warning");
 });
 
+test("every budget source that can fail is worded, and the strip says which budgets it does not list", () => {
+  const messages = read("../app/admin/_components/budgetHealth.messages.ts");
+  for (const source of ["spend_budgets", "central_budgets", "llm_connections", "tenant_budgets", "app_budgets",
+    "app_stage_caps", "crm_budget", "copy_refresh", "warnings"]) {
+    assert.equal(messages.split(`source_${source}:`).length, 3, source);         // English and Vietnamese
+  }
+  assert.equal(messages.split("notListed:").length, 3);
+  assert.match(read("../app/admin/_components/BudgetHealthStrip.tsx"), /t\("notListed"\)/);
+});
+
 test("percent as the bell writes it, and a run stopped by its own cap shows its message", () => {
   assert.equal(wholePct(83.7), "84 %");
   assert.equal(wholePct(null), "—");
