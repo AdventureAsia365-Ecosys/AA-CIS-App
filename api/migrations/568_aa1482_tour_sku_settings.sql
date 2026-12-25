@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1482 (S322) — the tour SKU format, its year and the place codes staff confirmed, as settings (CIS
+-- Migration 568: AA-1482 (S322) — the tour SKU format, its year and the place codes staff confirmed, as settings (CIS
 -- 407; tech lead S279: a policy value is a setting on Platform › Settings, never a code literal or an env var alone).
 --
 -- Why. The business owner set a new tour SKU rule on 24/12/2026: CC-AAA-YYNNN from 12/2026. The code of this PR works out
@@ -12,7 +12,7 @@
 --        cis.content.sku.year         int 20-99, default 26
 --        cis.content.sku.place_codes  json [{country, place, code}], default Bangkok (the business owner's own example)
 --      Each row carries its plain label and its EN + VI operator guide (CIS 416 rule).
---   2. A post-check of the three rows, and register NEXT_cis.
+--   2. A post-check of the three rows, and register 568.
 --
 -- Behaviour on apply. None for running code: the compiled defaults ship in this PR. No data changes. DM-6.1: no personal
 -- data. DM-7.1: no new table.
@@ -33,11 +33,11 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
     IF to_regclass('shared.setting_definition') IS NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition missing (apply 407 first)';
+        RAISE EXCEPTION 'migration 568: shared.setting_definition missing (apply 407 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition.guide missing (apply 416 first)';
+        RAISE EXCEPTION 'migration 568: shared.setting_definition.guide missing (apply 416 first)';
     END IF;
 END $$;
 
@@ -67,12 +67,12 @@ BEGIN
          WHERE key IN ('cis.content.sku.format', 'cis.content.sku.year', 'cis.content.sku.place_codes')
            AND app = 'cis' AND approval = 'maker_checker' AND enforced
            AND shared.setting_guide_complete(guide)) <> 3 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the three tour SKU settings are not the rows of this file';
+        RAISE EXCEPTION 'migration 568: the three tour SKU settings are not the rows of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1482: three settings of the tour SKU format (cis.content.sku.format, cis.content.sku.year, '
+VALUES ('568', now(), 'AA-1482: three settings of the tour SKU format (cis.content.sku.format, cis.content.sku.year, '
                            'cis.content.sku.place_codes)')
 ON CONFLICT (version) DO NOTHING;
 
