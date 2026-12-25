@@ -53,8 +53,9 @@ export function defaultStatementMonth(now: Date = new Date()): string {
 }
 
 /** AA-1310: does the statement of `month` still move? The running month, or a month with an estimated AWS bill. */
-export function isProvisional(st: Pick<Statement, "month" | "rows">, thisMonth: string): boolean {
-  return st.month >= thisMonth || st.rows.some((r) => r.status === "estimated");
+export function isProvisional(st: Pick<Statement, "month" | "rows" | "missing_accounts">, thisMonth: string): boolean {
+  return st.month >= thisMonth || st.rows.some((r) => r.status === "estimated")
+    || st.missing_accounts.some((m) => m.reason === "no_bill");
 }
 
 /** May `month` be asked for? A real YYYY-MM month that is not after `thisMonth`. */

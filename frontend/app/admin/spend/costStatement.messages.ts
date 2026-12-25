@@ -11,9 +11,9 @@ export const STATEMENT = defineMessages(
     month: "Month",
     monthAria: "Statement month",
     provisional: (month: string) => `${month} is provisional`,
-    provisionalBody: "At least one AWS bill of this month is still an estimate, or the month is not over, so these "
+    provisionalBody: "At least one AWS bill of this month is missing or still an estimate, or the month is not over, so these "
       + "figures can change.",
-    openClosed: (month: string) => `Open ${month}, the last closed month`,
+    openClosed: (month: string) => `Open ${month}, the last month with final bills`,
     downloadCsv: "Download CSV",
     downloadPdf: "Download PDF",
     downloading: "Downloading…",
@@ -44,9 +44,9 @@ export const STATEMENT = defineMessages(
     month: "Tháng",
     monthAria: "Tháng của bảng kê",
     provisional: (month: string) => `Số liệu ${month} còn tạm tính`,
-    provisionalBody: "Ít nhất một hoá đơn AWS của tháng này còn là ước tính, hoặc tháng chưa hết, nên các số này còn có "
+    provisionalBody: "Ít nhất một hoá đơn AWS của tháng này còn thiếu hoặc còn là ước tính, hoặc tháng chưa hết, nên các số này còn có "
       + "thể đổi.",
-    openClosed: (month: string) => `Mở ${month}, tháng đã đóng gần nhất`,
+    openClosed: (month: string) => `Mở ${month}, tháng gần nhất đã chốt hoá đơn`,
     downloadCsv: "Tải CSV",
     downloadPdf: "Tải PDF",
     downloading: "Đang tải…",

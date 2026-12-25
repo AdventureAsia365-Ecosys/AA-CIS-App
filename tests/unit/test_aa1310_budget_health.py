@@ -219,3 +219,30 @@ def test_the_strip_carries_the_crm_line_and_its_error(monkeypatch):
     _crm(monkeypatch, usage={"status": "error", "reason": None, "cost_usd": 0.0})
     out = asyncio.run(bh.read(Pool(5.0), now=NOW, authorization="Bearer t"))
     assert out["lines"] == [] and out["errors"] == [{"source": "crm_budget", "error": "error"}]
+
+
+def test_the_strip_holds_two_pool_connections_at_most(monkeypatch):
+    held = {"now": 0, "most": 0}
+
+    class Pool(_CrmPool):
+        def acquire(self):
+            return self
+
+        async def __aenter__(self):
+            held["now"] += 1
+            held["most"] = max(held["most"], held["now"])
+            return self
+
+        async def __aexit__(self, *a):
+            held["now"] -= 1
+            return False
+
+        async def fetch(self, *a):
+            return []
+
+    async def slow(conn, now):
+        await asyncio.sleep(0)
+        return []
+    monkeypatch.setattr(bh, "SOURCES", {str(i): slow for i in range(7)})
+    asyncio.run(bh.read(Pool(None), now=NOW))
+    assert held["most"] == bh.MAX_CONNECTIONS == 2

@@ -92,9 +92,12 @@ test("a statement opens on the last closed month of the bills and says when it i
   assert.equal(lastClosedMonth(bills), "2026-10");          // one account of November is still an estimate
   assert.equal(lastClosedMonth({ accounts: [months(["2026-12", "estimated"])] }), null);
   assert.equal(lastClosedMonth(undefined), null);
-  assert.equal(isProvisional({ month: "2026-11", rows: [{ status: "final" }, { status: "estimated" }] }, "2026-12"), true);
-  assert.equal(isProvisional({ month: "2026-12", rows: [] }, "2026-12"), true);
-  assert.equal(isProvisional({ month: "2026-10", rows: [{ status: "closed" }, { status: null }] }, "2026-12"), false);
+  assert.equal(isProvisional({ month: "2026-11", rows: [{ status: "final" }, { status: "estimated" }], missing_accounts: [] }, "2026-12"), true);
+  assert.equal(isProvisional({ month: "2026-12", rows: [], missing_accounts: [] }, "2026-12"), true);
+  assert.equal(isProvisional({ month: "2026-10", rows: [{ status: "closed" }, { status: null }], missing_accounts: [] }, "2026-12"), false);
+  const missing = (reason) => ({ month: "2026-10", rows: [{ status: "final" }], missing_accounts: [{ reason }] });
+  assert.equal(isProvisional(missing("no_bill"), "2026-12"), true);            // a whole account is not in the total
+  assert.equal(isProvisional(missing("not_configured"), "2026-12"), false);
   assert.match(read("../app/admin/spend/CostStatement.tsx"), /lastClosedMonth\(bills\.data\)/);
   assert.match(read("../app/admin/spend/AwsBills.tsx"), /lastClosedMonth\(data\)/);
 });

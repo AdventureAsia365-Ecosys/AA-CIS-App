@@ -45,6 +45,7 @@ APP_PROVIDER = "app"
 CRM = "crm"
 CRM_SOURCE = "crm_budget"
 COPY_REFRESH_KEY = "t2_follow/t2_rerun"
+MAX_CONNECTIONS = 2                 # of the API pool, per request: two open pages must not hold the whole pool
 _APP_CHECK = ops_checks.EVENT_TYPE_PREFIX + "llm_spend_alert."
 SEVERITY = {"reached": 0, "warning": 1, "ok": 2, "no_spend": 3, "off": 4}
 EVENTS = [cost_guard.BUDGET_ALERT_EVENT,
@@ -309,9 +310,9 @@ SOURCES = {"spend_budgets": _spend_budgets, "central_budgets": _central, "llm_co
            "copy_refresh": _copy_refresh}
 
 
-async def _read_source(pool, name: str, now: datetime) -> tuple[list[dict], Optional[dict]]:
+async def _read_source(pool, name: str, now: datetime, slots: asyncio.Semaphore) -> tuple[list[dict], Optional[dict]]:
     try:
-        async with pool.acquire() as conn:
+        async with slots, pool.acquire() as conn:
             return await SOURCES[name](conn, now), None
     except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError, KeyError, ValueError) as e:
         logger.warning("budget_health_source_failed", source=name, error=str(e)[:200])
@@ -358,7 +359,8 @@ async def read(pool, *, budget: Optional[str] = None, notice: Optional[int] = No
     ``authorization``: the caller's own token, for the CRM. A source that cannot be read is named in ``errors``: its
     budgets are missing, never shown as fine."""
     now = now or datetime.now(timezone.utc)
-    results = await asyncio.gather(*(_read_source(pool, name, now) for name in SOURCES),
+    slots = asyncio.Semaphore(MAX_CONNECTIONS)
+    results = await asyncio.gather(*(_read_source(pool, name, now, slots) for name in SOURCES),
                                    _read_crm(pool, now, authorization))
     lines = [x for got, _ in results for x in got]
     errors = [e for _, e in results if e]

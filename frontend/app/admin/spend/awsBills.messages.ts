@@ -8,7 +8,7 @@ export const BILLS = defineMessages(
   {
     intro:
       "Each account's AWS bill per month as Cost Explorer reports it. A month stays estimated while AWS may still revise it, becomes final from the close day of the next month, and an administrator can then close it: a closed month never changes (a later correction is a new revision).",
-    closedMonth: (month: string) => `Last closed month: ${month}. The Statement tab opens on it.`,
+    closedMonth: (month: string) => `Last month with final bills: ${month}. The Statement tab opens on it.`,
     settingsLine: (closeDay: number, on: boolean) =>
       `Close day: ${closeDay} of the next month · daily refresh ${on ? "on" : "off"} (Platform › Settings, area spend).`,
     refresh: "Refresh from AWS",
@@ -71,7 +71,7 @@ export const BILLS = defineMessages(
   {
     intro:
       "Hoá đơn AWS từng tháng của mỗi tài khoản theo Cost Explorer. Một tháng là ước tính khi AWS còn có thể điều chỉnh, thành đã chốt từ ngày chốt của tháng sau, rồi quản trị viên có thể đóng: tháng đã đóng không bao giờ đổi (bản sửa sau đó là một revision mới).",
-    closedMonth: (month: string) => `Tháng đã đóng gần nhất: ${month}. Tab Bảng kê mở ở tháng này.`,
+    closedMonth: (month: string) => `Tháng gần nhất đã chốt hoá đơn: ${month}. Tab Bảng kê mở ở tháng này.`,
     settingsLine: (closeDay: number, on: boolean) =>
       `Ngày chốt: ngày ${closeDay} tháng sau · làm mới hằng ngày ${on ? "bật" : "tắt"} (Platform › Settings, nhóm spend).`,
     refresh: "Lấy lại từ AWS",

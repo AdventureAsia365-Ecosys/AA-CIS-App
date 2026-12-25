@@ -130,6 +130,7 @@ export default function AiGateway() {
     const next = parseTab(k);
     setTabState(next);
     setParam("tab", next === "providers" ? null : next);
+    setParam("notice", null);           // so the same bell, opened again, moves back to its tab
     if (next !== "providers") setParam("view", null);
     else setParam("view", view === "overview" ? null : view);
   };
