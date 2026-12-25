@@ -193,3 +193,20 @@ def test_scheduled_payload_is_one_incremental_source_per_job():
     assert photo_sync_job.SCHEDULE_CREATED_BY == "scheduler:photo-sync"
     assert photo_sync_job.schedule_key("s-1", "2026-12-12") == "photo_sync:s-1:2026-12-12"
     assert not hasattr(S, "CON_FOLDERS")                     # AA-1413: no folder list in the code
+
+
+# ── AA-1480: the host the photo URLs handed to the other apps point at ─────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_public_host_is_the_cis_api_until_an_admin_changes_it(monkeypatch):
+    from services.photos import policy
+    from shared import settings
+
+    d = settings.definition(policy.PUBLIC_HOST_KEY)
+    assert d.default_value == "cis_api" and list(d.allowed_values) == ["cis_api", "cdn"]
+
+    async def admin(key, tenant_id=None):
+        assert key == "cis.photos.public_host"
+        return "cdn"
+    monkeypatch.setattr(settings, "aget", admin)
+    assert await policy.public_host() == "cdn"
