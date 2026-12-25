@@ -883,8 +883,7 @@ async def read_providers(pool, *, now: Optional[datetime] = None, crm_usage_rows
     for r in ledger:
         if budget_provider(r.get("provider")) != "jev" and r.get("account") not in known:
             _add(other, r)
-    unattributed = None if conns is None or ledger_err else _spend(other["today"], other["month"], other["calls"],
-                                                                   other["last"])
+    unattributed = None if conns is None or ledger_err else _spend(*other.values())   # today, month, calls, last
     spends = [p["spend"] for p in providers if p.get("spend")] + ([unattributed] if unattributed else [])
     return {
         "generated_at": now.isoformat(), "day_start": day.isoformat(), "month_start": month.isoformat(),

@@ -25,7 +25,8 @@ import { Tenant360Members } from "./Tenant360Members";
 import { Tenant360Subscription } from "./Tenant360Subscription";
 import { Tenant360BookingBilling } from "./Tenant360BookingBilling";
 import { ViewAsStart } from "./ViewAsStart";
-import { dailyPublishDefault, fmtDailyPublishLimit, quotaTone, type QuotaLevels } from "./tenant360";
+import { dailyPublishDefault, fmtDailyPublishLimit, quotaTone } from "./tenant360";
+import type { ColourLevels } from "@/lib/pageLimits";
 import { T360_WORDS_MESSAGES } from "./tenant360.messages";
 import type { Tenant } from "./tenantRow";
 import { scoreTone, type ScoreBands } from "@/lib/qualityThresholds";
@@ -58,7 +59,7 @@ interface TenantDetails {
   rewritten_tours: RewrittenTour[];
   pipeline_runs: PipelineRun[];
   api_usage: { total_calls: number; quota_used: number; quota_total: number; rate_limit_per_min: number;
-    quota_levels?: QuotaLevels };
+    quota_levels?: ColourLevels };
   brand_rules: {
     system_prompt: string | null; style_guide: string | null; forbidden_words: string[];
     version_count: number; last_updated: string | null;

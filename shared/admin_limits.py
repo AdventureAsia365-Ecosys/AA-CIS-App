@@ -122,6 +122,15 @@ def batch_cap_max_usd() -> float:
     return float(settings.get(BATCH_CAP_MAX_USD_KEY))
 
 
+def _check_batch_cap(cap: float) -> float:
+    if cap > (most := batch_cap_max_usd()):
+        raise ValueError(f"The cost cap of one batch is at most {most:g} USD: send two batches")
+    return cap
+
+
+BatchCapUsd = Annotated[float, AfterValidator(_check_batch_cap)]
+
+
 def connection_alert_pct_default() -> int:
     """The share of its monthly budget at which an LLM connection without a policy row of its own alerts."""
     return int(settings.get(CONNECTION_ALERT_PCT_KEY))

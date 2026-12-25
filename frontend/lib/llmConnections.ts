@@ -289,6 +289,13 @@ const SECRET_NAME_RE = /^aa-llm\/[a-z0-9-]+\/[a-z0-9][a-z0-9-]*$/;
 
 export type FieldError = "secretPrefix" | "wholeNumber" | "range" | "scopeId";
 
+/** What a field sends: an emptied alert percent means the default in force (an older API sends none: unchanged). */
+function typedValue(c: Connection, f: EditField, form: EditForm, before: EditForm): string {
+  const typed = form[f].trim();
+  if (f !== "budget_alert_pct" || typed !== "") return typed;
+  return str(c.cost_policy?.default_alert_pct ?? before[f]);
+}
+
 /** The PATCH body (only the fields that changed; an emptied field is null) and the client-side errors per field.
  *  The API checks everything again (secret prefix, ranges): this only saves a round trip. Never carries
  *  `secret_name` or `base_url` (AA-1017: change by migration only).
@@ -304,8 +311,7 @@ export function patchBody(c: Connection, form: EditForm): {
   for (const f of Object.keys(before) as EditField[]) {     // the editable fields only, never an extra key
     if (USAGE_FIELDS.includes(f) && !takesUsageKey(c)) continue;
     if (POLICY_FIELDS.includes(f) && !c.cost_policy) continue;   // an older API without the policy fields
-    const typed = form[f].trim();
-    const raw = f === "budget_alert_pct" && typed === "" ? str(c.cost_policy?.default_alert_pct ?? before[f]) : typed;
+    const raw = typedValue(c, f, form, before);
     if (raw === before[f].trim()) continue;
     if (f === "budget_hard_stop") {
       body[f] = raw === "true";

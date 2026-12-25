@@ -91,7 +91,7 @@ from datetime import datetime
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from api.core.cognito_session import require_cognito_session as cognito_only   # AA-1155 T11
 from api.core.staff_authz import StaffPrincipal, denial_reason, staff_policy
@@ -718,19 +718,12 @@ class BatchSendBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     consumer: Literal["s1_attempt1", "a3_atomize"]
     tour_ids: list[str] = Field(..., min_length=1, max_length=consumers.MAX_TOURS)
-    cap_usd: float = Field(..., gt=0)   # at most the setting cis.spend.batch_cap_max_usd (AA-1255)
+    cap_usd: admin_limits.BatchCapUsd = Field(..., gt=0)
     dry_run: bool = False           # prepare + estimate only ($0, nothing sent)
     batch_id: Optional[str] = Field(None, max_length=64)   # the run's batch (S1: TourRunRequest.batch_id, the job key)
     seo_mode: Literal["standard", "aggressive", "minimal"] = "standard"
     cache_system: Optional[bool] = None   # None = the deployment's own prompt-caching setting
     drill_withhold: int = Field(0, ge=0, le=1)   # live fallback drill: one tour's reply withheld (runs on demand)
-
-    @field_validator("cap_usd")
-    @classmethod
-    def _cap(cls, v: float) -> float:
-        if v > (most := admin_limits.batch_cap_max_usd()):
-            raise ValueError(f"cap_usd must be at most {most:g} USD: send two batches")
-        return v
 
     @model_validator(mode="after")
     def _uuids(self):

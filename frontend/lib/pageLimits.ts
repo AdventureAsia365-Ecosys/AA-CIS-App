@@ -17,6 +17,9 @@ export interface PageLimits {
   ai_batch: { max_tours: number; max_cap_usd: number };
 }
 
+/** The percentages at which a figure turns amber and red. They come with the data they colour, never from a page. */
+export interface ColourLevels { warn_pct: number; red_pct: number }
+
 export type ReasonKind = "ordinary" | "high_impact";
 
 /** The storage length of a reason column (the API's own upper bound, not a policy value). */

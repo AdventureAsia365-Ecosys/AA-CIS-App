@@ -41,7 +41,7 @@ import {
   errorRateTone,
   groupRows, heldGroups, isAccessState, isReadOnlyRefusal, latencyText, needsLook, nextRequeueSince, pct,
   providerSwitch, registryFacts, requeueBody, statusTone, statusWordKey, warmPathOf,
-  type ErrorLevels, type HeldGroup, type ProviderRow, type ProviderView, type ProvidersResp, type RegistryFacts,
+  type HeldGroup, type ProviderRow, type ProviderView, type ProvidersResp, type RegistryFacts,
   type RetryLlmDeniedResp,
 } from "@/lib/aiGateway";
 import { accountName } from "@/lib/awsAccounts";
@@ -70,7 +70,7 @@ function Lines({ children }: { children: React.ReactNode }) {
 }
 
 /** A provider row with the registry facts the overview found for it (C4). */
-type Row = ProviderRow & { facts: RegistryFacts; levels?: ErrorLevels };
+type Row = ProviderRow & { facts: RegistryFacts; levels?: ProvidersResp["error_levels"] };
 
 function ProviderCell({ row }: { row: Row }) {
   const t = useT(M);

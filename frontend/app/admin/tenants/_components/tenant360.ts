@@ -5,6 +5,8 @@
 // AA-994: the validation and limit texts are T360_WORDS (English); a component passes the UI language's words
 // (tenant360.messages.ts T360_WORDS_MESSAGES) as the last argument.
 
+import type { ColourLevels } from "@/lib/pageLimits";
+
 /** The words the helpers below return (English; Vietnamese in tenant360.messages.ts). */
 export const T360_WORDS = {
   marketsRequired: "At least one market is required.",
@@ -178,9 +180,7 @@ export interface TenantMarkets {
 
 /** The shares of its monthly API calls, in percent, above which a partner's quota is amber and red (AA-1255: Platform
  *  settings, sent with the usage; absent from an older API: no colour). */
-export interface QuotaLevels { warn_pct: number; red_pct: number }
-
-export function quotaTone(usedPct: number, levels: QuotaLevels | undefined): "ok" | "warning" | "danger" {
+export function quotaTone(usedPct: number, levels: ColourLevels | undefined): "ok" | "warning" | "danger" {
   if (!levels || usedPct <= levels.warn_pct) return "ok";
   return usedPct > levels.red_pct ? "danger" : "warning";
 }

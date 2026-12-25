@@ -7,7 +7,7 @@
 // account directory (useAwsAccounts); the only key used is the LLM account constant of lib/awsAccounts.
 
 import { LLM_ACCOUNT, VENDOR_CONNECTION_LABELS } from "./awsAccounts.ts";
-import type { PageLimits, ReasonRule } from "./pageLimits";
+import type { ColourLevels, PageLimits, ReasonRule } from "./pageLimits";
 
 export type ProviderStatus =
   | "ok" | "degraded" | "open" | "low" | "cap_reached" | "disabled" | "unknown"
@@ -176,11 +176,8 @@ export interface ProvidersResp {
   unattributed_llm: Spend | null;
   totals: { today_usd: number; month_usd: number; llm_month_usd?: number | null };   // llm: the Overview AI month
   errors: { source: string; error: string }[];
-  error_levels?: ErrorLevels;
+  error_levels?: ColourLevels;   // AA-1255: Platform settings; absent from an older API
 }
-
-/** AA-1255: the error rates, in percent, that turn amber and red (Platform settings; absent from an older API) */
-export interface ErrorLevels { warn_pct: number; red_pct: number }
 
 export type TraceSource = "llm" | "jev" | "dfs" | "geocoder";
 /** A Calls row's ledger: the four CIS ledgers plus the CRM's own (crm.ops.v1 GET /llm/calls). */
@@ -283,7 +280,7 @@ export function latencyText(ms: number | null | undefined): string {
 }
 
 /** Tone of an error rate under the levels of the answer: from `warn_pct` a warning, from `red_pct` danger. */
-export function errorRateTone(pct: number | null | undefined, levels: ErrorLevels | undefined): Tone {
+export function errorRateTone(pct: number | null | undefined, levels: ColourLevels | undefined): Tone {
   if (!pct || !levels || pct < levels.warn_pct) return "neutral";
   return pct < levels.red_pct ? "warning" : "danger";
 }
