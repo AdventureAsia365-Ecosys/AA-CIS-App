@@ -1,7 +1,7 @@
 """AA-1035 R2 slice 2 (root ADR 0019 d5) — start, read and end a read-only "view as tenant" session.
 
-* ``POST /admin/tenants/{tenant_id}/view-as``            — open a session (a reason, its least length is a setting, optional ticket,
-  5-60 minutes, default 30). Capability ``tenant.view_as`` (admin, customer_success, support) and
+* ``POST /admin/tenants/{tenant_id}/view-as``            — open a session (a reason, an optional ticket, a length;
+  the limits are settings, shared/admin_limits.py). Capability ``tenant.view_as`` (admin, customer_success, support) and
   ``require_tenant_scope`` (a customer_success member only for its book, support also the pool). Needs a staff identity
   (the verified Cognito one, or ``x-admin-user-id`` under the main secret). Ends the caller's other open sessions
   first (one view at a time). The caller's directory role must be its sign-in role (the verified group role the

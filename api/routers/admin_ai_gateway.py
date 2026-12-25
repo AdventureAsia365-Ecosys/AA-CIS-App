@@ -702,8 +702,7 @@ async def delete_capacity(request: Request, connection_key: str = _CONNECTION_KE
     if settings_registry.tighten_only(x_admin_role):       # S279: removing a limit loosens it
         raise HTTPException(status_code=403, detail=f"{settings_registry.TIGHTEN_ONLY}: removing the limit")
     try:
-        gone = await capacity.delete(request.app.state.pool, connection_key, model_key,
-                                     actor=_actor(x_admin_user_id))
+        gone = await capacity.delete(request.app.state.pool, connection_key, model_key, actor=_actor(x_admin_user_id))
     except capacity.CapacityUnavailable:
         raise HTTPException(status_code=503, detail=_CAPACITY_MISSING)
     if not gone:

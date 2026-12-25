@@ -217,7 +217,7 @@ function ItemCard({ item, canAdmin, lang, onAnswered }: {
 
 function ReviewView({ canAdmin }: { canAdmin: boolean }) {
   const t = useT(CL);
-  const perCall = usePageLimits()?.review.claim_accept_max;
+  const limits = usePageLimits();
   const lang = useLang();
   const toast = useToast();
   const qc = useQueryClient();
@@ -290,7 +290,7 @@ function ReviewView({ canAdmin }: { canAdmin: boolean }) {
     }
     let saved = 0;
     let refused = 0;
-    for (const part of chunks(ids, perCall ?? ids.length)) {
+    for (const part of chunks(ids, limits?.review.claim_accept_max)) {
       setBulk(t("acceptSaving", saved, ids.length));
       const r = await wm.send<AcceptResult>("/claim-labels/review/accept-proposals", "POST", { item_ids: part });
       if (!r.ok) {

@@ -1,5 +1,5 @@
-"""AA-1255 (S322) — CIS NEXT_cis: the ten limits of the CIS admin pages in shared.setting_definition (conftest replays every
-migration). Each row equals the compiled default the API falls back to; a value stays within its bounds, so the floors
+"""AA-1255 (S322) — CIS NEXT_cis: the ten limits of the CIS admin pages in shared.setting_definition (conftest replays
+every migration). Each row equals the compiled default the API falls back to; a value stays within its bounds, so the floors
 of the reasons and the ceiling of a view-as session hold in the database too; a re-run changes nothing. Runs in a
 transaction that is rolled back; invented values only."""
 import json
@@ -17,7 +17,8 @@ from shared import admin_limits as L  # noqa: E402
 from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-MIGRATION = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations", "NEXT_cis_aa1255_admin_page_limit_settings.sql")
+MIGRATION = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
+                         "NEXT_cis_aa1255_admin_page_limit_settings.sql")
 EXPECTED = {   # key: (default, min, max, value_type, area)
     L.REASON_MIN_KEY: (3, 3, 100, "int", "platform"),
     L.REASON_HIGH_IMPACT_MIN_KEY: (20, 20, 200, "int", "platform"),

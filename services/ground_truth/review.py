@@ -47,8 +47,7 @@ from typing import Any, Iterable, Optional
 
 from services.ai_safety import fact_guard
 from services.ground_truth import claims as cl
-from services.ground_truth import panel as pn
-from services.ground_truth import policy, store
+from services.ground_truth import panel as pn, policy, store
 from services.ground_truth.set_list import list_sets  # S282: moved; re-exported (the router calls rv.list_sets)
 from shared import admin_limits
 
@@ -1080,8 +1079,7 @@ async def relabel(conn, set_id: str, set_version: str, claim_hash: str, *, label
         raise ReviewError(422, "invalid", f"label must be one of {list(cl.LABELS)}")
     why = _clean(reason, REASON_MAX)
     if admin_limits.reason_too_short(why):
-        raise ReviewError(422, "invalid",
-                          f"a reason of at least {admin_limits.reason_min()} characters is required")
+        raise ReviewError(422, "invalid", f"a reason of at least {admin_limits.reason_min()} characters is required")
     async with conn.transaction():
         await lock_claim_items(conn, set_id, set_version, claim_hash)
         rows = [r for r in await claim_rows(conn, [(set_id, set_version, claim_hash)])]

@@ -143,7 +143,8 @@ async def require(role: Optional[str], *, eval_run_id: Optional[str], break_glas
     if not evidence:
         raise EvidenceRefused(
             f"a {label} needs evidence: eval_run_id (a finished eval run of the change) or, when no eval "
-            f"can run, break_glass_reason (at least {admin_limits.high_impact_reason_min()} characters; it raises an admin alert)")
+            f"can run, break_glass_reason (at least {admin_limits.high_impact_reason_min()} characters; it raises an "
+            "admin alert)")
     return evidence
 
 

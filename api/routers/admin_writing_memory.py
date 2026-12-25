@@ -120,8 +120,7 @@ from services.writing_memory import config as cfg
 from services.writing_memory import fact_filter as ff
 from services.writing_memory import l0 as l0_mod
 from services.writing_memory import lint as lint_mod
-from services.writing_memory import mining
-from services.writing_memory import rules as rules_mod
+from services.writing_memory import mining, rules as rules_mod
 from services.writing_memory import signals as wm
 from services.writing_memory.masking import excerpt
 from services.writing_memory.replay import rule_sha

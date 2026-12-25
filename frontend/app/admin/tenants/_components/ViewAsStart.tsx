@@ -8,19 +8,19 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Eye } from "lucide-react";
-import { Button, Field, Input, K, Modal, Select, Textarea, useT, SPACE, TYPE } from "../../../_kit";
+import { Button, Field, Input, K, Modal, Textarea, useT, SPACE, TYPE } from "../../../_kit";
 import {
   TICKET_MAX, VIEW_AS_API, VIEW_AS_PAGE, VIEW_AS_QUERY_KEY, startProblem,
 } from "@/lib/viewAs";
-import { minuteChoices } from "@/lib/pageLimits";
 import { staffErrorMessage } from "@/lib/rbac";
+import { ViewMinutesField } from "../../_components/ViewMinutesField";
 import { VIEW_AS } from "../view-as/messages";
-import { usePageLimits, useReasonRule } from "../../_components/usePageLimits";
+import { useReasonRule, useViewLimits } from "../../_components/usePageLimits";
 
 export function ViewAsStart({ tenantId, tenantName }: { tenantId: string; tenantName: string }) {
   const t = useT(VIEW_AS);
   const rule = useReasonRule();
-  const view = usePageLimits()?.view_as;
+  const { view, maxMinutes } = useViewLimits();
   const router = useRouter();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -31,7 +31,6 @@ export function ViewAsStart({ tenantId, tenantName }: { tenantId: string; tenant
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const problem = startProblem({ reason, ticket, minutes }, rule, view);
-  const chosen = minutes ?? view?.default_minutes;
 
   const start = async () => {
     setTouched(true);
@@ -41,8 +40,7 @@ export function ViewAsStart({ tenantId, tenantName }: { tenantId: string; tenant
     try {
       const r = await fetch(VIEW_AS_API, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tenant_id: tenantId, reason: reason.trim(), ticket_ref: ticket.trim() || null,
-          minutes: chosen }),
+        body: JSON.stringify({ tenant_id: tenantId, reason: reason.trim(), ticket_ref: ticket.trim() || null, minutes }),
       });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) {
@@ -78,7 +76,7 @@ export function ViewAsStart({ tenantId, tenantName }: { tenantId: string; tenant
           </>
         }>
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
-          <p style={{ margin: 0, fontSize: TYPE.small }}>{t("startIntro", view?.max_minutes ?? null)}</p>
+          <p style={{ margin: 0, fontSize: TYPE.small }}>{t("startIntro", maxMinutes)}</p>
           <Field label={t("reasonLabel")} required hint={t("reasonHint", rule.range)}
             error={touched && problem === "reason" ? t("err_reason", rule.range) : undefined}>
             <Textarea value={reason} maxLength={rule.max} rows={3} onChange={(e) => setReason(e.target.value)} />
@@ -87,11 +85,9 @@ export function ViewAsStart({ tenantId, tenantName }: { tenantId: string; tenant
             error={touched && problem === "ticket" ? t("err_ticket") : undefined}>
             <Input value={ticket} maxLength={TICKET_MAX} onChange={(e) => setTicket(e.target.value)} />
           </Field>
-          <Field label={t("minutesLabel")} error={touched && problem === "minutes" ? t("err_minutes", view?.min_minutes ?? 0, view?.max_minutes ?? 0) : undefined}>
-            <Select value={chosen === undefined ? "" : String(chosen)} disabled={!view}
-              onChange={(e) => setMinutes(Number(e.target.value))}
-              options={minuteChoices(view).map((n) => ({ value: String(n), label: t("minutesOption", n) }))} />
-          </Field>
+          <ViewMinutesField view={view} value={minutes} onChange={setMinutes} label={t("minutesLabel")}
+            option={(n) => t("minutesOption", n)}
+            error={touched && problem === "minutes" ? t("err_minutes") : undefined} />
           {error && <p role="alert" style={{ margin: 0, fontSize: TYPE.small, color: K.danger }}>{error}</p>}
         </div>
       </Modal>

@@ -42,7 +42,8 @@ export const M = defineMessages(
     kpiCost: "Cost",
     kpiLatency: "Latency avg / p95",
     kpiErrors: "Error rate",
-    kpiErrorsInfo: (pct: number) => `Red above ${pct}% (Platform settings).`,
+    kpiErrorsInfo: (l?: { error_rate_red_pct: number }) =>
+      `Failed requests.${l ? ` Red above ${l.error_rate_red_pct}% (Platform settings).` : ""}`,
     kpiFallback: "Fallback rate",
     kpiFallbackInfo: "Answered LLM requests served by a fallback model or a later attempt.",
     chartTitle: "Over time",
@@ -119,7 +120,8 @@ export const M = defineMessages(
     kpiCost: "Chi phí",
     kpiLatency: "Độ trễ TB / p95",
     kpiErrors: "Tỉ lệ lỗi",
-    kpiErrorsInfo: (pct: number) => `Màu đỏ khi vượt ${pct}% (Cài đặt nền tảng).`,
+    kpiErrorsInfo: (l?: { error_rate_red_pct: number }) =>
+      `Yêu cầu bị lỗi.${l ? ` Màu đỏ khi vượt ${l.error_rate_red_pct}% (Cài đặt nền tảng).` : ""}`,
     kpiFallback: "Tỉ lệ dự phòng",
     kpiFallbackInfo: "Các yêu cầu LLM đã trả lời bằng model dự phòng hoặc ở lần thử sau.",
     chartTitle: "Theo thời gian",

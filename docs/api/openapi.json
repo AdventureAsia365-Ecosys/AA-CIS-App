@@ -12580,7 +12580,7 @@
       },
       "ResetSignInBody": {
         "additionalProperties": false,
-        "description": "AA-1373: why (at least cis.platform.reason_high_impact_min_chars characters after cleaning; the service checks it).",
+        "description": "AA-1373: why (at least cis.platform.reason_high_impact_min_chars characters once cleaned; the service checks).",
         "properties": {
           "reason": {
             "maxLength": 2000,

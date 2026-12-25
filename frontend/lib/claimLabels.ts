@@ -195,8 +195,8 @@ export function acceptable(items: Pick<ReviewItem, "item_id" | "status" | "propo
   return items.filter((i) => i.status === "open" && i.proposal).map((i) => i.item_id);
 }
 
-/** Item ids in chunks the accept endpoint takes (`size` per call: the API's limit, lib/pageLimits.ts). */
-export function chunks<T>(xs: T[], size: number): T[][] {
+/** Item ids in chunks the accept endpoint takes (`size` per call: the API's limit, lib/pageLimits.ts; not loaded: one call, the API decides). */
+export function chunks<T>(xs: T[], size: number = xs.length || 1): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < xs.length; i += size) out.push(xs.slice(i, i + size));
   return out;

@@ -1627,15 +1627,20 @@ export function parseTourIds(text: string): { ids: string[]; bad: string[] } {
   return { ids, bad };
 }
 
+const capOk = (cap: number, max: number): boolean => Number.isFinite(cap) && cap > 0 && cap <= max;
+
+/** Before the limits load: none here, the API decides. */
+const NO_BATCH_LIMITS = { max_tours: Infinity, max_cap_usd: Infinity };
+
 /** The POST body, or the reason it cannot be sent, under the API's batch limits (tours | tour_ids_bad | too_many | cap | run_batch). Pure. */
-export function batchSendBody(d: BatchDraft, limits?: PageLimits["ai_batch"]): Record<string, unknown> | "tours" | "tour_ids_bad" | "too_many" | "cap"
+export function batchSendBody(d: BatchDraft, limits: PageLimits["ai_batch"] = NO_BATCH_LIMITS): Record<string, unknown> | "tours" | "tour_ids_bad" | "too_many" | "cap"
   | "run_batch" {
   const { ids, bad } = parseTourIds(d.tours);
   if (bad.length) return "tour_ids_bad";
   if (!ids.length) return "tours";
-  if (limits && ids.length > limits.max_tours) return "too_many";
+  if (ids.length > limits.max_tours) return "too_many";
   const cap = Number(d.cap);
-  if (!Number.isFinite(cap) || cap <= 0 || (limits && cap > limits.max_cap_usd)) return "cap";
+  if (!capOk(cap, limits.max_cap_usd)) return "cap";
   const run = d.runBatchId.trim().toLowerCase();
   if (run && !UUID_RE.test(run)) return "run_batch";
   const body: Record<string, unknown> = { consumer: d.consumer, tour_ids: ids, cap_usd: cap, dry_run: d.dryRun };

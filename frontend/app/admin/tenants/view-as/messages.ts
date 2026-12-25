@@ -21,7 +21,7 @@ export const VIEW_AS = defineMessages(
     cancel: "Cancel",
     err_reason: (range: string) => `Give a reason of ${range}.`,
     err_ticket: "At most 120 characters.",
-    err_minutes: (min: number, max: number) => `Pick ${min} to ${max} minutes.`,
+    err_minutes: "Pick a length from the list.",
     startFailed: "The view could not be started",
     // banner
     bannerTitle: (name: string) => `Viewing ${name} as the partner`,
@@ -83,7 +83,7 @@ export const VIEW_AS = defineMessages(
     cancel: "Huỷ",
     err_reason: (range: string) => `Nhập lý do dài ${range}.`,
     err_ticket: "Tối đa 120 ký tự.",
-    err_minutes: (min: number, max: number) => `Chọn từ ${min} đến ${max} phút.`,
+    err_minutes: "Chọn một thời lượng trong danh sách.",
     startFailed: "Không bắt đầu được phiên xem",
     bannerTitle: (name: string) => `Đang xem ${name} như đối tác`,
     bannerReadOnly: "Chỉ đọc. Không thao tác nào ở đây thay đổi tài khoản đối tác. Mọi trang bạn mở đều được ghi lại.",

@@ -425,8 +425,8 @@ def llm_access_denied(s: dict, limits: dict, ctx: dict) -> tuple[list[dict], lis
             precondition=f"The live route version is still {version} when saving (the API refuses a stale "
                          "version). When the preview's needs_evidence names a writer or judge stage, the save also "
                          "needs eval_run_id (an eval run of the new order) or break_glass_reason (why now, at least "
-                         f"{high_impact_reason_min()} characters; it raises an admin alert). The way back holds while no "
-                         f"other version was saved after it (expected version {version + 1})."))
+                         f"{high_impact_reason_min()} characters; it raises an admin alert). The way back holds while "
+                         f"no other version was saved after it (expected version {version + 1})."))
 
     denied = sum(d["n"] for d in (s.get("jobs") or {}).get("denied") or [])
     if denied:

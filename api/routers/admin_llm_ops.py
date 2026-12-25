@@ -55,12 +55,7 @@ from shared.llm_client import data_scope
 from shared.llm_client import deployments as llm_deployments
 from shared.llm_client import family_rule, invariant, route_evidence
 from shared.llm_client.client import legacy_acc2_native_enabled
-from shared.llm_client.role_config import (
-    list_stage_configs,
-    set_stage_config,
-    set_stage_enabled,
-    set_stage_route,
-)
+from shared.llm_client.role_config import list_stage_configs, set_stage_config, set_stage_enabled, set_stage_route
 from shared import admin_limits
 
 # AA-627 — DFS low-balance alert threshold (USD). Env-driven to match the repo's config

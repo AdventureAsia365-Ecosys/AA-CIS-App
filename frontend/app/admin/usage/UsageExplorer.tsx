@@ -311,8 +311,7 @@ function Explorer() {
               <KpiTile size="sm" label={t("kpiLatency")} value={resp
                 ? `${fmtMs(resp.totals.avg_latency_ms)} / ${fmtMs(resp.totals.p95_latency_ms)}` : undefined} />
               <KpiTile size="sm" label={t("kpiErrors")} value={resp ? fmtPct(resp.totals.error_rate) : undefined}
-                info={resp?.limits ? t("kpiErrorsInfo", resp.limits.error_rate_red_pct) : undefined}
-                valueTone={resp && errorRateRed(resp) ? "danger" : undefined} />
+                info={t("kpiErrorsInfo", resp?.limits)} valueTone={errorRateRed(resp) ? "danger" : undefined} />
               <KpiTile size="sm" label={t("kpiFallback")} info={t("kpiFallbackInfo")}
                 value={resp ? fmtPct(resp.totals.fallback_rate) : undefined} />
             </div>

@@ -6,22 +6,21 @@
 
 import { useState } from "react";
 import { Eye } from "lucide-react";
-import { Button, Field, K, Modal, Select, Textarea, useT, SPACE, TYPE } from "../../../_kit";
+import { Button, Field, K, Modal, Textarea, useT, SPACE, TYPE } from "../../../_kit";
 import { STAFF_VIEW_AS } from "../../../_kit/staffViewAs.messages";
-import { minuteChoices } from "@/lib/pageLimits";
+import { ViewMinutesField } from "../../_components/ViewMinutesField";
 import { DEFAULT_ROLE_VIEW_REASON, STAFF_VIEW_AS_API } from "@/lib/staffViewAs";
-import { usePageLimits, useReasonRule } from "../../_components/usePageLimits";
+import { useReasonRule, useViewLimits } from "../../_components/usePageLimits";
 
 export function RoleViewStart({ role, label }: { role: string; label: string }) {
   const t = useT(STAFF_VIEW_AS);
   const rule = useReasonRule();
-  const view = usePageLimits()?.view_as;
+  const { view, maxMinutes } = useViewLimits();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState(DEFAULT_ROLE_VIEW_REASON);
   const [minutes, setMinutes] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const chosen = minutes ?? view?.default_minutes;
 
   const start = async () => {
     if (!rule.ok(reason)) { setError(t("errReason", rule.range)); return; }
@@ -30,7 +29,7 @@ export function RoleViewStart({ role, label }: { role: string; label: string }) 
     try {
       const r = await fetch(STAFF_VIEW_AS_API, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role, reason: reason.trim(), minutes: chosen }),
+        body: JSON.stringify({ role, reason: reason.trim(), minutes }),
       });
       const body = (await r.json().catch(() => ({}))) as { detail?: unknown; landing?: unknown };
       if (!r.ok) {
@@ -65,15 +64,12 @@ export function RoleViewStart({ role, label }: { role: string; label: string }) 
           </>
         }>
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
-          <p style={{ margin: 0, fontSize: TYPE.small }}>{t("startIntro", view?.max_minutes ?? null)}</p>
+          <p style={{ margin: 0, fontSize: TYPE.small }}>{t("startIntro", maxMinutes)}</p>
           <Field label={t("reasonLabel")} required hint={t("reasonHint", rule.range)}>
             <Textarea value={reason} maxLength={rule.max} rows={2} onChange={(e) => setReason(e.target.value)} />
           </Field>
-          <Field label={t("minutesLabel")}>
-            <Select value={chosen === undefined ? "" : String(chosen)} disabled={!view}
-              onChange={(e) => setMinutes(Number(e.target.value))}
-              options={minuteChoices(view).map((n) => ({ value: String(n), label: t("minutesOption", n) }))} />
-          </Field>
+          <ViewMinutesField view={view} value={minutes} onChange={setMinutes} label={t("minutesLabel")}
+            option={(n) => t("minutesOption", n)} />
           {error && <p role="alert" style={{ margin: 0, fontSize: TYPE.small, color: K.danger }}>{error}</p>}
         </div>
       </Modal>

@@ -18,6 +18,17 @@ export function usePageLimits(): PageLimits | undefined {
   return q.data;
 }
 
+/** The limits of one AI batch (undefined: not loaded). */
+export function useBatchLimits(): PageLimits["ai_batch"] | undefined {
+  return usePageLimits()?.ai_batch;
+}
+
+/** The "view as" limits, and the longest session as a number for a text (null: not loaded). */
+export function useViewLimits(): { view: PageLimits["view_as"] | undefined; maxMinutes: number | null } {
+  const view = usePageLimits()?.view_as;
+  return { view, maxMinutes: view ? view.max_minutes : null };
+}
+
 /** A reason rule with the words of its length, in the page's language ("20 to 500 characters"). */
 export interface ReasonText extends ReasonRule { range: string }
 
