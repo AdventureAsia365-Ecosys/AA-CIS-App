@@ -6,6 +6,15 @@ export function linkedTour<T extends { tour_id: string }>(search: string, tours:
   return tours.find((x) => x.tour_id === id) ?? null;
 }
 
+/** Opens the page's deep link: selects its tour, or says that the list no longer holds it. Nothing without a link. */
+export function openTourLink<T extends { tour_id: string }>(
+  search: string, tours: T[], act: { pick: (tour: T) => void; gone: () => void },
+): void {
+  const tour = linkedTour(search, tours);
+  if (tour) act.pick(tour);
+  else if (new URLSearchParams(search).get("tour_id")) act.gone();
+}
+
 /** "Rewrite" in the ready list. True when the page dealt with it: the tour is selected here, or a run is in progress and
  * the person is told (leaving the page would stop following the run). False when the run list does not hold the tour (it
  * did not load, or it is older): the link then opens the page on that tour. */

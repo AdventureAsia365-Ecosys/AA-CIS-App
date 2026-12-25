@@ -32,6 +32,23 @@ test("Rewrite in the ready list selects the tour, says why during a run, or lets
   assert.equal(read("../app/admin/s1-rewrite/toursReady.messages.ts").match(/^\s+busy: "/gm)?.length, 2, "EN and VI");
 });
 
+test("a link to a tour selects it, and says so when the tour is gone", () => {
+  const open = (search) => {
+    const did = [];
+    tourLink.openTourLink(search, tours, { pick: (x) => did.push(x.tour_id), gone: () => did.push("gone") });
+    return did;
+  };
+  assert.deepEqual(open("?tour_id=t2"), ["t2"]);
+  assert.deepEqual(open("?tour_id=trashed"), ["gone"]);
+  assert.deepEqual(open("?ready_country=VN"), []);
+  assert.equal(read("../app/admin/s1-rewrite/toursReady.messages.ts").match(/^\s+gone: "/gm)?.length, 2, "EN and VI");
+});
+
+test("a refused preview of chosen tabs reads the limits again", () => {
+  assert.match(read("../app/admin/upload/WorkbookTabsPanel.tsx"), /catch \(err\) \{[^}]*\}\);\s*onFailed\(\);/);
+  assert.match(read("../app/admin/upload/FileCard.tsx"), /onFailed=\{\(\) => void flow\.retryLimits\(\)\}/);
+});
+
 /** The parts of `window` the scroll uses, and a section that counts its scrolls. */
 function page(hash) {
   const listeners = new Map();

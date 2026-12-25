@@ -118,7 +118,7 @@ function Details({ file, flow, t }: { file: ImportFile; flow: ImportState; t: Up
   const tours = file.parseResult?.tours ?? [];
   return (
     <div id={`import-details-${file.id}`} style={{ borderTop: `1px solid ${K.line}` }}>
-      <WorkbookTabsPanel file={file} maxTours={flow.maxTours} tenantId={TENANT_ID} onUpdate={flow.update} />
+      <WorkbookTabsPanel file={file} maxTours={flow.maxTours} tenantId={TENANT_ID} onUpdate={flow.update} onFailed={() => void flow.retryLimits()} />
       {tours.length > 0 && (
         <div>
           <div style={{ padding: `${SPACE.sm} ${space(5)} ${SPACE.xs}`, fontSize: TYPE.caption, fontWeight: 700,

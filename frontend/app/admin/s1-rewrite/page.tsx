@@ -22,7 +22,7 @@ import AdminLiveWriter from "../_components/AdminLiveWriter";  // AA-667
 import { DailyLimitLine } from "./DailyLimitLine";  // AA-1410: today's AI limit left, before Submit
 import { M } from "./messages";
 import { StageProgressBar } from "./StageProgressBar";
-import { linkedTour, rewriteHere } from "./tourLink";
+import { openTourLink, rewriteHere } from "./tourLink";
 import { ToursReady } from "./ToursReady";
 import { TR } from "./toursReady.messages";
 
@@ -250,11 +250,10 @@ function S1RewritePageInner() {
         const list: Tour[] = data.tours || [];
         setTours(list);
         // AA-1307: ?tour_id= selects its tour once, on the first answer.
-        const linked = linkRead.current ? null : linkedTour(window.location.search, list);
+        if (!linkRead.current) openTourLink(window.location.search, list, { pick: pickTour, gone: () => toast.info(readyText("gone")) });
         linkRead.current = true;
-        if (linked) pickTour(linked);
       })
-      .finally(() => setLoading(false)), [pickTour]);
+      .finally(() => setLoading(false)), [pickTour, toast, readyText]);
   const loadTours = useCallback(async () => {
     setLoading(true);
     await fetchTours();
