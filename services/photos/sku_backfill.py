@@ -21,6 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Optional
 
+from services.content_workspace.sku_alias import alias_rows  # noqa: F401  (the route reads it with load_tours)
 from services.photos.match import (TOUR_AMBIGUOUS, TOUR_EXACT, TOUR_SIMILAR, build_sku_index, resolve_tour_name,
                                    sku_key)
 

@@ -54,8 +54,8 @@ class SkuFormat:
     def matches(self, key: Optional[str]) -> bool:
         """Is this (normalised) SKU in the new format? Any two-digit year counts."""
         a, b, c, digits = self._parts
-        return bool(re.fullmatch(rf"[A-Z]{{2}}{re.escape(a)}[A-Z]{{3}}{re.escape(b)}\d{{2}}{re.escape(c)}\d{{{digits}}}",
-                                 key or ""))
+        a, b, c = map(re.escape, (a, b, c))
+        return bool(re.fullmatch(rf"[A-Z]{{2}}{a}[A-Z]{{3}}{b}\d{{2}}{c}\d{{{digits}}}", key or ""))
 
     def old_order(self, key: Optional[str]) -> Optional[int]:
         """The trip order of an older SKU: the number that ends it after a separator ("LA-ABC-028" -> 28). None when it

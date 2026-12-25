@@ -16,7 +16,7 @@ import {
 } from "../../../_kit";
 import { CW_API, CW_PAGE, tourHref, type Options } from "@/lib/contentWorkspace";
 import {
-  REASON_MIN, SKU_VIEWS, bulkItems, skuFormatProblem, skuReportUrl, type BulkResult, type BulkRowResult,
+  REASON_MIN, SKU_VIEWS, bulkItems, listError, skuFormatProblem, skuReportUrl, type BulkResult, type BulkRowResult,
   type SkuReport, type SkuRow, type SkuView,
 } from "@/lib/tourSku";
 import { SKU_MSG } from "../sku.messages";
@@ -165,13 +165,26 @@ function BulkBar({ count, reason, setReason, bulk, t }: {
   );
 }
 
+function Head({ tab, onTab, data, t }: { tab: string; onTab: (v: string) => void; data: SkuReport | undefined; t: Tr }) {
+  const n = useT(NEW_FORMAT_MSG);
+  const newFormat = tab === NEW_FORMAT;
+  return (
+    <>
+      <PageHeader breadcrumbs={[{ label: t("back"), href: CW_PAGE }]} title={t("listTitle")}
+        description={newFormat ? n("description") : t("listDescription")} />
+      {!newFormat && <Kpis data={data} t={t} />}
+      <Tabs active={tab} onChange={onTab} variant="underline" ariaLabel={t("listTitle")} testId="sku-views"
+        tabs={[...SKU_VIEWS.map((v) => ({ key: v, label: t(VIEW_LABEL[v]) })), { key: NEW_FORMAT, label: n("tab") }]} />
+    </>
+  );
+}
+
 function TourSkus() {
   const t = useT(SKU_MSG);
   const qc = useQueryClient();
   const toast = useToast();
   const writer = useCanWrite("content.write");   // and not a read-only session (AA-1215)
   const [filters, setFilters] = useState<Filters>({ view: "missing", country: "", q: "" });
-  const n = useT(NEW_FORMAT_MSG);
   const [newFormat, setNewFormat] = useState(false);   // its own list and API; what was typed here stays
   const [page, setPage] = useState({ index: 0, size: 50 });
   const [typed, setTyped] = useState<Record<string, string>>({});
@@ -197,20 +210,14 @@ function TourSkus() {
     setNewFormat(v === NEW_FORMAT);
     if (v !== NEW_FORMAT) setFilter({ view: v as SkuView });
   };
-  const error = d.report.isError ? ((d.report.error as Error)?.message || t("loadError")) : null;
   return (
     <PageFrame>
-      <PageHeader breadcrumbs={[{ label: t("back"), href: CW_PAGE }]} title={t("listTitle")}
-        description={newFormat ? n("description") : t("listDescription")} />
-      {!newFormat && <Kpis data={d.report.data} t={t} />}
-      <Tabs active={newFormat ? NEW_FORMAT : filters.view} onChange={onTab} variant="underline"
-        ariaLabel={t("listTitle")} testId="sku-views"
-        tabs={[...SKU_VIEWS.map((v) => ({ key: v, label: t(VIEW_LABEL[v]) })), { key: NEW_FORMAT, label: n("tab") }]} />
+      <Head tab={newFormat ? NEW_FORMAT : filters.view} onTab={onTab} data={d.report.data} t={t} />
       {newFormat ? <NewFormat /> : <>
       {writer && <BulkBar count={bulk.items.length} reason={reason} setReason={setReason} bulk={bulk} t={t} />}
       <DataTable<SkuRow>
         tableId="content-workspace-skus" data={rows} columns={columns} getRowId={(r) => r.tour_id}
-        loading={d.report.isLoading} onRetry={refresh} error={error} emptyTitle={t("empty")}
+        loading={d.report.isLoading} onRetry={refresh} error={listError(d.report, t("loadError"))} emptyTitle={t("empty")}
         emptyDescription={t("emptyDesc")} tableMinWidth={900}
         serverPagination={{ pageIndex: page.index, pageSize: page.size, total: d.report.data?.total ?? 0,
           onChange: (index, size) => setPage({ index, size }) }}

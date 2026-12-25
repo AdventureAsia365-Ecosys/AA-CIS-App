@@ -124,6 +124,10 @@ export function proposalUrl(p: ProposalFilters & { limit: number; offset: number
   return `${PROPOSAL_API}?${s.toString()}`;
 }
 
+/** The text of a failed list read, or null. */
+export const listError = (q: { isError: boolean; error: Error | null }, fallback: string): string | null =>
+  (q.isError ? q.error?.message || fallback : null);
+
 /** What the dry run read about a tour, on one line: its day-1 places, the codes found, the SKU it would share. */
 export function proposalFacts(d: ProposalDetail): string {
   return [d.places?.join(", "), d.codes?.join(" / "), d.wanted].filter(Boolean).join(" · ");

@@ -15,7 +15,7 @@ import {
 } from "../../../_kit";
 import { CW_API, tourHref, type Options } from "@/lib/contentWorkspace";
 import {
-  PROPOSAL_API, PROPOSAL_REASONS, PROPOSAL_STATES, proposalFacts, proposalUrl, type Proposal, type ProposalFilters,
+  PROPOSAL_API, PROPOSAL_REASONS, PROPOSAL_STATES, listError, proposalFacts, proposalUrl, type Proposal, type ProposalFilters,
   type ProposalRow, type ProposalState,
 } from "@/lib/tourSku";
 import { NEW_FORMAT_MSG } from "./newFormat.messages";
@@ -123,7 +123,7 @@ export function NewFormat() {
       <DataTable<ProposalRow>
         tableId="content-workspace-sku-proposal" data={list.data?.items ?? []} columns={columns}
         getRowId={(r) => r.tour_id} loading={list.isLoading} onRetry={reload}
-        error={list.isError ? ((list.error as Error)?.message || t("loadError")) : null} emptyTitle={t("empty")}
+        error={listError(list, t("loadError"))} emptyTitle={t("empty")}
         emptyDescription={t("emptyDesc")} tableMinWidth={900}
         serverPagination={{ pageIndex: page.index, pageSize: page.size, total: list.data?.total ?? 0,
           onChange: (index, size) => setPage({ index, size }) }}
