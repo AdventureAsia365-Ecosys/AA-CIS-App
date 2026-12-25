@@ -136,7 +136,7 @@ export const RT = defineMessages(
     // AA-1052 W6: the hold switch of a writing-path stage (or of the defaults) changes what a writer stores
     holdEvidenceHint: "This changes the hold switch of a writing-path stage, so the change needs evidence. It is "
       + "refused while a rerun wave is open.",
-    evidenceMissing: (min: number) => `Give an eval run id, or a break-glass reason of at least ${min} characters.`,
+    evidenceMissing: (range: string) => `Give an eval run id, or a break-glass reason of ${range}.`,
     resetTitle: (stage: string) => `Reset ${stage} to the defaults`,
     resetConfirm: "Reset",
     runCheck: "Run check now",
@@ -271,7 +271,7 @@ export const RT = defineMessages(
     readOnly: "Phiên này chỉ được xem.",
     holdEvidenceHint: "Thay đổi này đổi công tắc giữ lại của một bước trên đường viết nội dung, nên cần bằng chứng. "
       + "Khi đang có một đợt chạy lại (wave), thay đổi bị từ chối.",
-    evidenceMissing: (min: number) => `Nhập mã lượt đánh giá, hoặc lý do khẩn cấp dài ít nhất ${min} ký tự.`,
+    evidenceMissing: (range: string) => `Nhập mã lượt đánh giá, hoặc lý do khẩn cấp dài ${range}.`,
     resetTitle: (stage: string) => `Đưa ${stage} về mặc định`,
     resetConfirm: "Đưa về mặc định",
     runCheck: "Kiểm ngay",

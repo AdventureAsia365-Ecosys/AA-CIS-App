@@ -28,8 +28,8 @@ Rules (checked on rows locked ``FOR UPDATE``, in one transaction, before any Cog
   session cannot strip its own second factor;
 - the break-glass account is never reset here (403 ``breakglass``, ``staff_directory._load_target``);
 - the target needs a work e-mail (409 ``no_email``) and an active account (409 ``inactive``);
-- a written reason of at least :data:`REASON_MIN` characters (422 ``reason_too_short``; the platform-wide minimum of
-  every audited change, ``settings_registry.REASON_MIN``).
+- a written reason of at least ``cis.platform.reason_high_impact_min_chars`` characters (422 ``reason_too_short``; the
+  platform-wide minimum of every high-impact change, shared/admin_limits.py).
 
 The E2E read-only admin and every other read-only or view-as session are refused earlier, by the staff bearer
 middleware and ``staff_authz._write_refusal`` (``e2e_read_only``, ``view_as_read_only``); the route is not in the E2E
@@ -68,7 +68,7 @@ from botocore.exceptions import ClientError
 from api.core import e2e_staff, view_as
 from api.services import staff_directory as sd
 from api.services import staff_e2e_owner, staff_invite
-from api.services.settings_registry import REASON_MIN
+from shared import admin_limits
 from services.acp_shared.audit_log import write_audit_log
 
 logger = structlog.get_logger()
@@ -125,8 +125,9 @@ class ResetResult:
 def require_reason(reason: Any) -> str:
     """The reason as one clean line (control and invisible characters out, whitespace collapsed), or 422."""
     text = staff_invite.clean_name(reason, REASON_MAX) if isinstance(reason, str) else ""
-    if len(text) < REASON_MIN:
-        raise ResetRefused(422, f"Give a reason of at least {REASON_MIN} characters", "reason_too_short")
+    least = admin_limits.high_impact_reason_min()
+    if len(text) < least:
+        raise ResetRefused(422, f"Give a reason of at least {least} characters", "reason_too_short")
     return text
 
 

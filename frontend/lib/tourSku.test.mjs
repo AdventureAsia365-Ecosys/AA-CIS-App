@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import {
   bulkItems, canSaveSku, normalSku, proposalFacts, proposalUrl, reasonNeeded, skuCheckUrl, skuFormatProblem, skuReportUrl, skuSaveUrl,
 } from "./tourSku.ts";
+import { reasonRule } from "./pageLimits.ts";
+
+const RULE = reasonRule(3);
 
 test("the SKU is normalised like the API stores it", () => {
   assert.equal(normalSku("  zq-01 "), "ZQ-01");
@@ -30,14 +33,14 @@ test("a change of an existing SKU needs a reason, a first fill does not", () => 
 test("Save waits for a change, a good format, a free SKU and the reason", () => {
   const free = { sku: "ZQ-02", ok: true, problem: null, message: null, holders: [] };
   const taken = { sku: "ZQ-02", ok: false, problem: "sku_taken", message: "taken", holders: [] };
-  assert.equal(canSaveSku({ current: null, typed: "zq-02", reason: "", check: free }), true);
-  assert.equal(canSaveSku({ current: null, typed: "zq-02", reason: "", check: taken }), false);
-  assert.equal(canSaveSku({ current: null, typed: "zq", reason: "", check: null }), false);
-  assert.equal(canSaveSku({ current: "ZQ-01", typed: "ZQ-01", reason: "abc", check: null }), false);
-  assert.equal(canSaveSku({ current: "ZQ-01", typed: "ZQ-02", reason: "ab", check: free }), false);
-  assert.equal(canSaveSku({ current: "ZQ-01", typed: "ZQ-02", reason: "abc", check: free }), true);
+  assert.equal(canSaveSku({ current: null, typed: "zq-02", reason: "", check: free, rule: RULE }), true);
+  assert.equal(canSaveSku({ current: null, typed: "zq-02", reason: "", check: taken, rule: RULE }), false);
+  assert.equal(canSaveSku({ current: null, typed: "zq", reason: "", check: null, rule: RULE }), false);
+  assert.equal(canSaveSku({ current: "ZQ-01", typed: "ZQ-01", reason: "abc", check: null, rule: RULE }), false);
+  assert.equal(canSaveSku({ current: "ZQ-01", typed: "ZQ-02", reason: "ab", check: free, rule: RULE }), false);
+  assert.equal(canSaveSku({ current: "ZQ-01", typed: "ZQ-02", reason: "abc", check: free, rule: RULE }), true);
   // the answer of an older check (another SKU) does not refuse the one typed now
-  assert.equal(canSaveSku({ current: null, typed: "ZQ-03", reason: "", check: taken }), true);
+  assert.equal(canSaveSku({ current: null, typed: "ZQ-03", reason: "", check: taken, rule: RULE }), true);
 });
 
 test("the URLs carry the normalised SKU and the filters", () => {

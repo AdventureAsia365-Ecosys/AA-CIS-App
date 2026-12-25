@@ -55,12 +55,8 @@ from shared.llm_client import data_scope
 from shared.llm_client import deployments as llm_deployments
 from shared.llm_client import family_rule, invariant, route_evidence
 from shared.llm_client.client import legacy_acc2_native_enabled
-from shared.llm_client.role_config import (
-    list_stage_configs,
-    set_stage_config,
-    set_stage_enabled,
-    set_stage_route,
-)
+from shared.llm_client.role_config import list_stage_configs, set_stage_config, set_stage_enabled, set_stage_route
+from shared import admin_limits
 
 # AA-627 — DFS low-balance alert threshold (USD). Env-driven to match the repo's config
 # convention (ADMIN_SECRET, DATAFORSEO_*, SECRET_* are all env). Default $10 per the issue.
@@ -653,8 +649,9 @@ class LlmStageSwitch(BaseModel):
     @model_validator(mode="after")
     def _reason_when_off(self):
         self.reason = (self.reason or "").strip() or None
-        if not self.enabled and (self.reason is None or len(self.reason) < 3):
-            raise ValueError("say why the stage is switched off (reason, at least 3 characters)")
+        if not self.enabled and admin_limits.reason_too_short(self.reason):
+            raise ValueError("say why the stage is switched off (reason, at least "
+                             f"{admin_limits.reason_min()} characters)")
         return self
 
 

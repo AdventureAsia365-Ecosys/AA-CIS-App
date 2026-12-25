@@ -25,7 +25,8 @@ import { Tenant360Members } from "./Tenant360Members";
 import { Tenant360Subscription } from "./Tenant360Subscription";
 import { Tenant360BookingBilling } from "./Tenant360BookingBilling";
 import { ViewAsStart } from "./ViewAsStart";
-import { dailyPublishDefault, fmtDailyPublishLimit } from "./tenant360";
+import { dailyPublishDefault, fmtDailyPublishLimit, quotaTone } from "./tenant360";
+import type { ColourLevels } from "@/lib/pageLimits";
 import { T360_WORDS_MESSAGES } from "./tenant360.messages";
 import type { Tenant } from "./tenantRow";
 import { scoreTone, type ScoreBands } from "@/lib/qualityThresholds";
@@ -57,7 +58,8 @@ interface TenantDetails {
   pagination?: { page: number; page_size: number; total: number };
   rewritten_tours: RewrittenTour[];
   pipeline_runs: PipelineRun[];
-  api_usage: { total_calls: number; quota_used: number; quota_total: number; rate_limit_per_min: number };
+  api_usage: { total_calls: number; quota_used: number; quota_total: number; rate_limit_per_min: number;
+    quota_levels?: ColourLevels };
   brand_rules: {
     system_prompt: string | null; style_guide: string | null; forbidden_words: string[];
     version_count: number; last_updated: string | null;
@@ -172,7 +174,7 @@ function PipelineTabContent({ runs, pipelineNote }: { runs: PipelineRun[]; pipel
 function ApiTabContent({ usage }: { usage: TenantDetails["api_usage"] }) {
   const t = useT(TEN);
   const pct      = usage.quota_total > 0 ? Math.min(100, Math.round((usage.quota_used / usage.quota_total) * 100)) : 0;
-  const barColor = pct > 90 ? K.danger : pct > 70 ? K.amber : K.success;
+  const barColor = { danger: K.danger, warning: K.amber, ok: K.success }[quotaTone(pct, usage.quota_levels)];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
       <div>
@@ -550,6 +552,7 @@ export function TenantDetail({ tenant, onChanged }: {
   if (!data)   return <div style={{ padding: `${SPACE.md} 0`, fontSize: TYPE.caption, color: K.danger }}>{tr("detailsLoadError")}</div>;
 
   const s = data.summary;
+  const quotaColor = { danger: K.danger, warning: K.amber, ok: K.body }[quotaTone(s.quota_pct, data.api_usage.quota_levels)];
   const pipelineRuns = pipelineCount(data);
   // AA-557 I.17 — "Planning" tab removed entirely (the tech lead confirmed: tenants no longer self-
   // serve Quarter-Plan, replaced by Slate since AA-511/519 — the tab had no meaning left).
@@ -587,7 +590,7 @@ export function TenantDetail({ tenant, onChanged }: {
           [tr("llmCostAllTime"), formatUsd(s.total_llm_cost_usd, { lang }), K.body],
           [tr("apiCallsMo"), s.api_calls_this_month.toLocaleString(), K.body],
           // AA-702: this is the API-call quota; the list row shows the tour quota — label both.
-          [tr("apiQuotaShort"), `${s.quota_pct}%`,                     s.quota_pct > 80 ? K.danger : K.body],
+          [tr("apiQuotaShort"), `${s.quota_pct}%`,                     quotaColor],
           // AA-557 I.19 — real data, already fetched (`shared.tenants.rate_limit_rpm` via
           // `api_usage.rate_limit_per_min`, same value the API Usage tab below already showed) —
           // just also surfaced at header level so an admin doesn't need to open that tab for it.

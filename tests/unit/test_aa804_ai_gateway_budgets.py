@@ -239,7 +239,7 @@ def test_connection_budget_rows_keep_connections_without_a_budget():
     assert [r["connection_key"] for r in rows] == ["main", "spare"]        # enabled first, then by kind
     assert rows[0]["monthly_budget_usd"] == 50.0 and rows[0]["month_calls"] == 7 and rows[0]["state"] == "ok"
     assert rows[1]["monthly_budget_usd"] is None and rows[1]["state"] == "no_budget"
-    assert rows[1]["alert_pct"] == cost_guard.DEFAULT_CONNECTION_ALERT_PCT and rows[1]["hard_stop"] is True
+    assert rows[1]["alert_pct"] == cost_guard.connection_alert_pct_default() and rows[1]["hard_stop"] is True
 
 
 def test_coverage_lists_every_provider_and_enabled_connection():

@@ -9,9 +9,11 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
-  BATCHES_API, BATCH_DRAFT, BATCH_MAX_TOURS, TAB_KEYS, batchCancelPath, batchPhaseTone, batchSendBody, parseTab,
+  BATCHES_API, BATCH_DRAFT, TAB_KEYS, batchCancelPath, batchPhaseTone, batchSendBody, parseTab,
   parseTourIds,
 } from "./aiGateway.ts";
+
+const LIMITS = { max_tours: 200, max_cap_usd: 100 };
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 const A = "6f1c5f8e-1b9e-4c55-9f5e-1a2b3c4d5e6f";
@@ -29,17 +31,17 @@ test("tour ids: one per line or comma separated, deduplicated, bad ones named", 
 });
 
 test("the send body, or why it cannot be sent", () => {
-  assert.equal(batchSendBody({ ...BATCH_DRAFT, tours: "" }), "tours");
-  assert.equal(batchSendBody({ ...BATCH_DRAFT, tours: "nope" }), "tour_ids_bad");
-  assert.equal(batchSendBody({ ...BATCH_DRAFT, tours: A, cap: "0" }), "cap");
-  assert.equal(batchSendBody({ ...BATCH_DRAFT, tours: A, cap: "101" }), "cap");
-  assert.equal(batchSendBody({ ...BATCH_DRAFT, tours: A, runBatchId: "x" }), "run_batch");
-  const many = Array.from({ length: BATCH_MAX_TOURS + 1 },
+  assert.equal(batchSendBody({ ...BATCH_DRAFT, tours: "" }, LIMITS), "tours");
+  assert.equal(batchSendBody({ ...BATCH_DRAFT, tours: "nope" }, LIMITS), "tour_ids_bad");
+  assert.equal(batchSendBody({ ...BATCH_DRAFT, tours: A, cap: "0" }, LIMITS), "cap");
+  assert.equal(batchSendBody({ ...BATCH_DRAFT, tours: A, cap: "101" }, LIMITS), "cap");
+  assert.equal(batchSendBody({ ...BATCH_DRAFT, tours: A, runBatchId: "x" }, LIMITS), "run_batch");
+  const many = Array.from({ length: LIMITS.max_tours + 1 },
     (_, i) => `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`).join("\n");
-  assert.equal(batchSendBody({ ...BATCH_DRAFT, tours: many }), "too_many");
-  assert.deepEqual(batchSendBody({ ...BATCH_DRAFT, tours: `${A}\n${B}`, cap: "0.20" }),
+  assert.equal(batchSendBody({ ...BATCH_DRAFT, tours: many }, LIMITS), "too_many");
+  assert.deepEqual(batchSendBody({ ...BATCH_DRAFT, tours: `${A}\n${B}`, cap: "0.20" }, LIMITS),
     { consumer: "s1_attempt1", tour_ids: [A, B], cap_usd: 0.2, dry_run: true });
-  assert.deepEqual(batchSendBody({ ...BATCH_DRAFT, tours: A, dryRun: false, drill: true, runBatchId: B }),
+  assert.deepEqual(batchSendBody({ ...BATCH_DRAFT, tours: A, dryRun: false, drill: true, runBatchId: B }, LIMITS),
     { consumer: "s1_attempt1", tour_ids: [A], cap_usd: 0.2, dry_run: false, batch_id: B, drill_withhold: 1 });
 });
 

@@ -61,6 +61,8 @@ from services.quality import final_contract  # AA-1047 W1 (REPORT-mode exit cont
 from services.writing_memory import signals as wm  # AA-916
 from services.writing_memory.reason_codes import FACT_NOT_IN_SOURCE, ReasonCode, suggested_reason
 from shared.repository.jsonb_sql import FLAGS as _FLAGS, GATE_LEDGER as _LEDGER  # S282/AA-922: arrays only
+from shared.admin_limits import OrdinaryReason
+from shared import admin_limits
 
 logger = structlog.get_logger()
 
@@ -1975,7 +1977,7 @@ class FactEdit(BaseModel):
 
 class PlaceCardFactsEdit(BaseModel):
     edits: list[FactEdit] = Field(min_length=1, max_length=place_cards.MAX_FACTS * 2)
-    reason: str = Field(min_length=3, max_length=500)
+    reason: OrdinaryReason = Field(min_length=3, max_length=500)
 
 
 @router.patch("/place-cards/{card_id}/facts")
@@ -1991,8 +1993,9 @@ async def edit_place_card_facts(card_id: str, body: PlaceCardFactsEdit, request:
         raise HTTPException(status_code=403, detail="Your staff role can not edit place-card facts")
     cid = _card_uuid(card_id)
     reason = " ".join(body.reason.split())
-    if len(reason) < 3:
-        raise HTTPException(status_code=422, detail="reason is required")
+    if admin_limits.reason_too_short(reason):
+        raise HTTPException(status_code=422,
+                            detail=f"Give a reason of at least {admin_limits.reason_min()} characters")
     actor = x_admin_user_id or "admin"
     async with request.app.state.pool.acquire() as conn, conn.transaction():
         cur = await conn.fetchrow(

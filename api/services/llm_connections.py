@@ -62,6 +62,7 @@ import asyncpg
 
 from services.llm_cost import reconcile as cost_reconcile
 from shared import cost_guard
+from shared.admin_limits import connection_alert_pct_default
 from shared.llm_client import breaker
 from shared.llm_client import connections as conn_registry
 from shared.llm_client import deployments as dep_registry
@@ -109,7 +110,8 @@ def policy_view(c: conn_registry.ProviderConnection, p: cost_guard.ConnectionCos
     return {
         "cost_policy": {"alert_pct": p.alert_pct, "hard_stop": p.hard_stop, "usage_secret_name": p.usage_secret_name,
                         "usage_scope_id": p.usage_scope_id, "stored": p.stored, "updated_at": p.updated_at,
-                        "updated_by": p.updated_by},
+                        "updated_by": p.updated_by,
+                        "default_alert_pct": connection_alert_pct_default()},   # AA-1255: what an emptied field means
         "reconcile_source": source,
         # bedrock: the stored Cost Explorer snapshot (no key); a vendor API: only with a usage key; others: none
         "reconcile_configured": (c.kind == "bedrock") or (needs_key and bool(p.usage_secret_name)),
@@ -254,8 +256,12 @@ def _json_value(value):
 
 _POLICY_FOR_UPDATE_SQL = ("SELECT alert_pct, hard_stop, usage_secret_name, usage_scope_id "
                           "FROM shared.llm_connection_cost_policy WHERE connection_key = $1 FOR UPDATE")
-_POLICY_DEFAULTS = {"budget_alert_pct": cost_guard.DEFAULT_CONNECTION_ALERT_PCT, "budget_hard_stop": True,
-                    "usage_secret_name": None, "usage_scope_id": None}
+
+
+def _policy_defaults() -> dict:
+    """The policy of a connection without a row (AA-1255: the alert percent in force is a setting)."""
+    return {"budget_alert_pct": connection_alert_pct_default(), "budget_hard_stop": True,
+            "usage_secret_name": None, "usage_scope_id": None}
 
 
 def _validate_policy(c: conn_registry.ProviderConnection, changes: dict) -> None:
@@ -295,7 +301,7 @@ async def _apply_policy(db, connection_key: str, changes: dict, actor: str) -> t
         row = await db.fetchrow(_POLICY_FOR_UPDATE_SQL, connection_key)
     except asyncpg.exceptions.UndefinedTableError as e:
         raise ConnectionEditUnavailable("budget policy fields need database migration 317") from e
-    before = ({f: row[col] for f, col in POLICY_EDITABLE.items()} if row is not None else dict(_POLICY_DEFAULTS))
+    before = ({f: row[col] for f, col in POLICY_EDITABLE.items()} if row is not None else _policy_defaults())
     diff = [f for f in POLICY_EDITABLE if f in changes and not _same(before[f], changes[f])]
     if not diff:
         return [], {}, {}
@@ -325,7 +331,7 @@ async def _refuse_loosening(db, c, connection_key: str, changes: dict, policy_ch
 
     if not settings_registry.tighten_only(role):
         return
-    policy = dict(_POLICY_DEFAULTS)
+    policy = _policy_defaults()
     if policy_changes:
         try:
             prow = await db.fetchrow("SELECT alert_pct, hard_stop FROM shared.llm_connection_cost_policy "

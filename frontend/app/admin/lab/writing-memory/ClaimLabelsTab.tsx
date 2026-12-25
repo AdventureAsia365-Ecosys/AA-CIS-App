@@ -30,6 +30,7 @@ import {
 import { CL } from "./claimLabels.messages";
 import { useWmAdmin } from "./useWmAdmin";
 import { useWmText } from "./useWmText";
+import { usePageLimits, useReasonRule } from "../../_components/usePageLimits";
 
 type T = Translator<typeof CL.en>;
 const LABEL_KEY = { ok: "label_ok", violation: "label_violation", unsure: "label_unsure" } as const;
@@ -216,6 +217,7 @@ function ItemCard({ item, canAdmin, lang, onAnswered }: {
 
 function ReviewView({ canAdmin }: { canAdmin: boolean }) {
   const t = useT(CL);
+  const limits = usePageLimits();
   const lang = useLang();
   const toast = useToast();
   const qc = useQueryClient();
@@ -288,7 +290,7 @@ function ReviewView({ canAdmin }: { canAdmin: boolean }) {
     }
     let saved = 0;
     let refused = 0;
-    for (const part of chunks(ids)) {
+    for (const part of chunks(ids, limits?.review.claim_accept_max)) {
       setBulk(t("acceptSaving", saved, ids.length));
       const r = await wm.send<AcceptResult>("/claim-labels/review/accept-proposals", "POST", { item_ids: part });
       if (!r.ok) {
@@ -378,6 +380,7 @@ function ClaimDrawer({ entry, set, classes, canAdmin, onClose }: {
   entry: ClaimEntry | null; set: SetSummary; classes: string[]; canAdmin: boolean; onClose: () => void;
 }) {
   const t = useT(CL);
+  const rule = useReasonRule("ordinary", 600);
   const toast = useToast();
   const qc = useQueryClient();
   const wm = useWmText();
@@ -409,7 +412,7 @@ function ClaimDrawer({ entry, set, classes, canAdmin, onClose }: {
   return (
     <Drawer open={!!entry} onClose={onClose} title={t("drawerTitle")} width={560}
       footer={entry && canAdmin && entry.source !== "none" ? (
-        <Button variant="primary" onClick={save} disabled={busy || reason.trim().length < 3}>
+        <Button variant="primary" onClick={save} disabled={busy || !rule.ok(reason)}>
           {t("saveRelabel")}</Button>) : undefined}>
       {entry && (
         <div style={{ display: "grid", gap: SPACE.md, fontSize: TYPE.small }}>

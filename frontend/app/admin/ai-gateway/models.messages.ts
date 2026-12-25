@@ -210,7 +210,7 @@ export const MODELS = defineMessages(
     evalRunPick: (n: number) => `or pick one of the ${n} recent qualifying runs offered in the box.`,
     breakGlass: "Break-glass reason",
     breakGlassPlaceholder: "Why this change cannot wait for an eval run",
-    evidenceMissing: (min: number) => `Give an eval run id, or a break-glass reason of at least ${min} characters.`,
+    evidenceMissing: (range: string) => `Give an eval run id, or a break-glass reason of ${range}.`,
     savedWithWarning: (warning: string) => `Saved. ${warning}`,
     // CatalogTable — a switch of a model that serves a writing-path stage (AA-1052 W6)
     catalogSwitchTitle: (key: string, on: boolean) => `${on ? "Switch on" : "Switch off"} ${key}`,
@@ -433,7 +433,7 @@ export const MODELS = defineMessages(
     evalRunPick: (n: number) => `hoặc chọn một trong ${n} lượt đạt gần đây được gợi ý trong ô.`,
     breakGlass: "Lý do khẩn cấp",
     breakGlassPlaceholder: "Vì sao thay đổi này không chờ được lượt đánh giá",
-    evidenceMissing: (min: number) => `Nhập mã lượt đánh giá, hoặc lý do khẩn cấp dài ít nhất ${min} ký tự.`,
+    evidenceMissing: (range: string) => `Nhập mã lượt đánh giá, hoặc lý do khẩn cấp dài ${range}.`,
     savedWithWarning: (warning: string) => `Đã lưu. ${warning}`,
     catalogSwitchTitle: (key: string, on: boolean) => `${on ? "Bật" : "Tắt"} ${key}`,
     catalogSwitchBody: (stages: string) =>

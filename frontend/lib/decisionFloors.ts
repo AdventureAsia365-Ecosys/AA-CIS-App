@@ -12,8 +12,8 @@ export type FloorProblem = "accept" | "reject" | "order" | "enforceCalibration" 
 
 /** The API's limits (QuestionUpdate): floors 0..1, calibration_ref at most 300 characters. */
 export const FLOOR_MIN = 0;
-export const FLOOR_MAX = 1;
-export const CALIBRATION_REF_MAX = 300;
+export const FLOOR_MAX = 1;   // technical-constant: a floor is a share from 0 to 1
+export const CALIBRATION_REF_MAX = 300;   // technical-constant: storage length
 
 /** A floor's text as a number: "" → null (no floor), "0,95" → 0.95; "bad" for anything else or outside 0..1. */
 export function parseFloor(text: string): number | null | "bad" {

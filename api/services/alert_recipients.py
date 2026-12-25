@@ -4,7 +4,8 @@ The router (api/routers/admin_alert_recipients.py) checks who may call; this mod
 (SNS calls, reconcile, e-mail rule, constants) are in shared/alert_recipients.py.
 
 - **Add**: the address is validated (422), must not be the bootstrap or already active (409), the list must have
-  room (MAX_ACTIVE, 409) and the day's adds must be under MAX_ADDS_PER_DAY (429). The topic's subscriptions are
+  room (cis.ops.alert_recipients_max, 409) and the day's adds must be under
+  cis.ops.alert_recipient_adds_per_day (429). The topic's subscriptions are
   listed first, outside any lock, to know whether SNS already has the address confirmed. Then one transaction:
   ``pg_advisory_xact_lock`` (serializes adds), re-check count + duplicate, ``Subscribe`` (the only AWS call under
   the lock), INSERT, audit ``added`` (+ ``confirmation_sent`` when pending). An SNS error rolls everything back:
@@ -40,7 +41,7 @@ from typing import Any, Optional
 import structlog
 
 from services.acp_shared.audit_log import write_audit_log
-from shared import alert_recipients as ar
+from shared import admin_limits, alert_recipients as ar
 from shared import ops_alerts
 from shared.aws_client.ses_mailer import sender_config
 
@@ -216,9 +217,9 @@ async def page(pool: Any, client: Any, *, redis: Any = None, refresh: bool = Fal
         "leaving": (reconciled.leaving if reconciled is not None else []),
         "history": history,
         "limits": {
-            "max_active": ar.MAX_ACTIVE,
+            "max_active": admin_limits.alert_recipients_max(),
             "active": len(active),
-            "adds_left_today": max(ar.MAX_ADDS_PER_DAY - added_today, 0),
+            "adds_left_today": max(admin_limits.alert_adds_per_day() - added_today, 0),
             "max_note": ar.MAX_NOTE_LEN,
         },
         "reconciled_at": reconciled.reconciled_at if reconciled is not None else None,
@@ -269,12 +270,13 @@ async def add(pool: Any, client: Any, *, actor: str, email: Any, note: Any, redi
             await conn.execute(SQL_LOCK)
             if await conn.fetchval(SQL_ACTIVE_BY_EMAIL, address, topic) is not None:
                 raise AlertRecipientError(409, f"{address} is already on the list", "duplicate")
-            if int(await conn.fetchval(SQL_COUNT_ACTIVE) or 0) >= ar.MAX_ACTIVE:
-                raise AlertRecipientError(409, f"The list is full ({ar.MAX_ACTIVE} recipients). Remove one first.",
+            most = admin_limits.alert_recipients_max()
+            if int(await conn.fetchval(SQL_COUNT_ACTIVE) or 0) >= most:
+                raise AlertRecipientError(409, f"The list is full ({most} recipients). Remove one first.",
                                           "full")
             n, first_at, last_at, now = await _recent(conn, ar.AlertAudit.ADDED)
             limited = rate_limit(n, first_at, last_at, now, min_interval_s=None,
-                                 max_per_day=ar.MAX_ADDS_PER_DAY, what="Adding recipients")
+                                 max_per_day=admin_limits.alert_adds_per_day(), what="Adding recipients")
             if limited is not None:
                 raise _too_many(limited, "rate_limited")
             try:

@@ -27,13 +27,15 @@ import {
   type RoutePreview, type RouteVersion, type RouteVersionsResp,
 } from "@/lib/routeControl";
 import {
-  BREAK_GLASS_MIN_CHARS, ChangeEvidenceFields, EMPTY_EVIDENCE, evidenceBody, evidenceReady, type ChangeEvidence,
+  ChangeEvidenceFields, EMPTY_EVIDENCE, evidenceBody, evidenceReady, type ChangeEvidence,
 } from "./ChangeEvidenceFields";
 import { actorLabel } from "@/lib/aiGateway";
 import { STAGE_GROUPS, STAGE_LABELS } from "./llmShared";
 import { STAGE_GROUP_LABELS_VI, STAGE_LABELS_VI } from "./llmShared.vi";
 import { RC } from "./routeControl.messages";
 import { usePageAccess } from "./usePageAccess";
+import { useReasonRule } from "../_components/usePageLimits";
+import type { ReasonRule } from "@/lib/pageLimits";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5 } as const;
 const STAGE_GROUP_LABELS: Record<string, string> = Object.fromEntries(STAGE_GROUPS.map((g) => [g.key, g.label]));
@@ -342,12 +344,13 @@ type Pending =
   | { kind: "revert"; version: number };
 
 /** S280: the evidence block's message while Confirm stays off (the evidence is not enough yet), else none. */
-function missingEvidence(evidence: ChangeEvidence, text: string): string | null {
-  return evidenceReady(evidence) ? null : text;
+function missingEvidence(evidence: ChangeEvidence, rule: ReasonRule, text: string): string | null {
+  return evidenceReady(evidence, rule) ? null : text;
 }
 
 export default function RouteControlTab() {
   const t = useRc();
+  const rule = useReasonRule("high_impact");
   const toast = useToast();
   const qc = useQueryClient();
   const canEdit = usePageAccess().can("route_control");
@@ -445,7 +448,7 @@ export default function RouteControlTab() {
   const blocked = !p || preview.isFetching || !p.valid || p.unchanged;
   const needsEv = !!shown?.needs_evidence;
   const confirmBlocked = !shown || (pending?.kind !== "save" && pendingPreview.isFetching) || !shown.valid
-    || shown.unchanged || (needsEv && !evidenceReady(evidence)) || write.isPending;
+    || shown.unchanged || (needsEv && !evidenceReady(evidence, rule)) || write.isPending;
   const providerRows = state.provider_order.filter((r) => r.deployments.length > 1);
   const groups = groupStages(state.stages, STAGE_GROUPS);
   const setRoute = (stage: string, chain: string[]) => setDraft((d) => d && { ...d, routes: { ...d.routes, [stage]: chain } });
@@ -576,7 +579,7 @@ export default function RouteControlTab() {
                   <div style={{ fontSize: TYPE.small, color: K.ink }}>{t("evidenceNeeded", shown.evidence_stages.join(", "))}</div>
                   {/* S280: Confirm stays off until the evidence is enough; say what is missing meanwhile. */}
                   <ChangeEvidenceFields stage="route-control" value={evidence} onChange={setEvidence}
-                    error={missingEvidence(evidence, t("evidenceMissing", BREAK_GLASS_MIN_CHARS))} />
+                    error={missingEvidence(evidence, rule, t("evidenceMissing", rule.range))} />
                 </>
               )}
             </>

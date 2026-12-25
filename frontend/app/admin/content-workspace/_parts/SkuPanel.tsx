@@ -18,6 +18,7 @@ import {
   type SkuSaved,
 } from "@/lib/tourSku";
 import { SKU_MSG } from "../sku.messages";
+import { useReasonRule } from "../../_components/usePageLimits";
 
 const CHECK_PAUSE_MS = 400;   // UI pacing of the check while typing (not a policy value)
 
@@ -76,15 +77,15 @@ function useSkuSave(tourId: string) {
   return { busy, save };
 }
 
-function SkuActions({ needReason, reason, onReason, ready, busy, onSave }: {
-  needReason: boolean; reason: string; onReason: (v: string) => void; ready: boolean; busy: boolean;
+function SkuActions({ needReason, range, reason, onReason, ready, busy, onSave }: {
+  needReason: boolean; range: string; reason: string; onReason: (v: string) => void; ready: boolean; busy: boolean;
   onSave: () => void;
 }) {
   const t = useT(SKU_MSG);
   return (
     <>
       {needReason && (
-        <Field label={t("reason")} hint={t("reasonHint")}>
+        <Field label={t("reason")} hint={`${t("reasonHint")} ${range}`}>
           <Input value={reason} maxLength={500} onChange={(e) => onReason(e.target.value)}
             data-testid="cw-sku-reason" style={{ width: "100%" }} />
         </Field>
@@ -99,12 +100,13 @@ function SkuActions({ needReason, reason, onReason, ready, busy, onSave }: {
 
 export function SkuPanel({ tourId, current, active }: { tourId: string; current: string | null; active: boolean }) {
   const t = useT(SKU_MSG);
+  const rule = useReasonRule();
   const writer = useCanWrite("content.write");
   const [typed, setTyped] = useState(current ?? "");
   const [reason, setReason] = useState("");
   const { busy, save } = useSkuSave(tourId);
   const check = useSkuCheck(typed, current, tourId);
-  const ready = canSaveSku({ current, typed, reason, check: check.data });
+  const ready = canSaveSku({ current, typed, reason, check: check.data, rule });
   const editable = writer && active;
   return (
     <Section title={t("panelTitle")} testId="cw-sku">
@@ -119,7 +121,7 @@ export function SkuPanel({ tourId, current, active }: { tourId: string; current:
         {!current && !typed && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("none")}</span>}
         <CheckLine typed={typed} current={current} check={check.data} loading={check.isFetching} />
         {editable && (
-          <SkuActions needReason={reasonNeeded(current, typed)} reason={reason} onReason={setReason} ready={ready}
+          <SkuActions needReason={reasonNeeded(current, typed)} range={rule.range} reason={reason} onReason={setReason} ready={ready}
             busy={busy} onSave={() => void save(typed, reason, () => setReason(""))} />
         )}
         {!writer && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("readOnly")}</span>}

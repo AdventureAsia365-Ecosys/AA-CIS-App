@@ -29,10 +29,11 @@ import {
   type RouteTestResp, type StagePolicy,
 } from "@/lib/routeTrace";
 import {
-  BREAK_GLASS_MIN_CHARS, ChangeEvidenceFields, EMPTY_EVIDENCE, evidenceBody, evidenceReady, type ChangeEvidence,
+  ChangeEvidenceFields, EMPTY_EVIDENCE, evidenceBody, evidenceReady, type ChangeEvidence,
 } from "./ChangeEvidenceFields";
 import { RT } from "./routeTrace.messages";
 import { usePageAccess } from "./usePageAccess";
+import { useReasonRule } from "../_components/usePageLimits";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const POLICY_KEY = [...ROUTE_KEY, "policy"] as const;
@@ -41,6 +42,7 @@ type Row = StagePolicy & { isDefault: boolean };
 
 function PolicyEditor({ row, onClose }: { row: Row; onClose: () => void }) {
   const t = useT(RT);
+  const rule = useReasonRule("high_impact");
   const toast = useToast();
   const qc = useQueryClient();
   const [draft, setDraft] = useState<PolicyDraft>(() => policyDraft(row.row));
@@ -75,8 +77,8 @@ function PolicyEditor({ row, onClose }: { row: Row; onClose: () => void }) {
           <Button variant="ghost" onClick={onClose} disabled={mut.isPending}>{t("cancel")}</Button>
           <Button variant="primary" disabled={bad != null || mut.isPending} testId="route-policy-save"
             onClick={() => {
-              if (askEvidence && !evidenceReady(evidence)) {
-                setApiError(t("evidenceMissing", BREAK_GLASS_MIN_CHARS));
+              if (askEvidence && !evidenceReady(evidence, rule)) {
+                setApiError(t("evidenceMissing", rule.range));
                 return;
               }
               mut.mutate();
@@ -229,12 +231,13 @@ function ResetConfirm({ row, onClose, onReset }: {
   row: Row; onClose: () => void; onReset: (stage: string, proof?: ChangeEvidence) => void;
 }) {
   const t = useT(RT);
+  const rule = useReasonRule("high_impact");
   const needsEvidence = holdChangeNeedsEvidence(row.stage, row.row?.hold_fallback_writes, null);
   const [evidence, setEvidence] = useState<ChangeEvidence>(EMPTY_EVIDENCE);
   const [error, setError] = useState<string | null>(null);
   const confirm = () => {
     if (!needsEvidence) { onReset(row.stage); onClose(); return; }
-    if (!evidenceReady(evidence)) { setError(t("evidenceMissing", BREAK_GLASS_MIN_CHARS)); return; }
+    if (!evidenceReady(evidence, rule)) { setError(t("evidenceMissing", rule.range)); return; }
     onReset(row.stage, evidence);
     onClose();
   };

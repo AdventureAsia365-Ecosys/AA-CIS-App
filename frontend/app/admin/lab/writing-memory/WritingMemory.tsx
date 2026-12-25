@@ -59,6 +59,7 @@ import { MX } from "./metrics.messages";
 import MetricsTab from "./MetricsTab";
 import ReleasesTab from "./ReleasesTab";
 import { useWmText } from "./useWmText";
+import { useReasonRule } from "../../_components/usePageLimits";
 
 const FACT_STATUSES: FactStatus[] = ["pending", "grey", "pass", "fail"];
 const RULE_STATUSES: RuleStatus[] = ["candidate", "rejected", "approved", "active", "expired"];
@@ -273,6 +274,7 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
   const toast = useToast();
   const qc = useQueryClient();
   const t = useT(M);
+  const why = useReasonRule();
   const ruleStatus = useT(RULE_STATUS);
   const factLabel = useT(FACT_STATUS);
   const wm = useWmText();
@@ -368,9 +370,9 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
                 <Button onClick={() => setDraft({ text: rule.rule_text, replacement: rule.replacement ?? "",
                   phrases: rule.match_phrases.join("\n") })}>{t("edit")}</Button>
                 <div style={{ display: "flex", gap: SPACE.sm }}>
-                  <Input placeholder={t("whyReject")} value={reason} onChange={(e) => setReason(e.target.value)}
+                  <Input placeholder={`${t("whyReject")} (${why.range})`} value={reason} onChange={(e) => setReason(e.target.value)}
                     style={{ flex: 1, fontSize: TYPE.small }} aria-label={t("rejectAria")} />
-                  <Button variant="danger" disabled={reason.trim().length < 3} onClick={reject}>{t("reject")}</Button>
+                  <Button variant="danger" disabled={!why.ok(reason)} onClick={reject}>{t("reject")}</Button>
                 </div>
               </div>
             )}
@@ -394,9 +396,9 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
             {rule.status === "active" && (
               <WriteOnly>
                 <div style={{ display: "flex", gap: SPACE.sm }}>
-                  <Input placeholder={t("whyRollback")} value={reason} onChange={(e) => setReason(e.target.value)}
+                  <Input placeholder={`${t("whyRollback")} (${why.range})`} value={reason} onChange={(e) => setReason(e.target.value)}
                     style={{ flex: 1, fontSize: TYPE.small }} aria-label={t("rollbackAria")} />
-                  <Button variant="danger" disabled={reason.trim().length < 3}
+                  <Button variant="danger" disabled={!why.ok(reason)}
                     onClick={() => act("rollback", { reason })}>{t("rollBack")}</Button>
                 </div>
               </WriteOnly>

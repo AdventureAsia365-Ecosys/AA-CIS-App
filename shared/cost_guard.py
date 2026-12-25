@@ -19,12 +19,13 @@ falls back to SAFE_DEFAULTS instead of failing open.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 import structlog
 
 from shared import connection_pool_spend, settings as _settings
+from shared.admin_limits import connection_alert_pct_default
 from shared.ai_budget_defaults import plan_budget_defaults
 from shared.budget_messages import connection_budget_message
 
@@ -396,15 +397,15 @@ async def _queue_alert_email(conn, budget: RunBudget, message: str, pct: Optiona
 #
 # shared.llm_provider_connection.monthly_budget_usd (304) is the cap; shared.llm_connection_cost_policy (317) says how
 # it acts: alert_pct (soft warning, one bell + e-mail per 24 h) and hard_stop (at 100 % the gateway leaves the
-# connection out of every route; false = alert only). No policy row = DEFAULT_CONNECTION_ALERT_PCT / hard stop. The
-# month-to-date spend is the connection's own llm_call_log rows (account = connection_key, UTC calendar month).
+# connection out of every route; false = alert only). No policy row = the setting
+# cis.spend.connection_alert_pct_default (AA-1255) / hard stop. The month-to-date spend is the connection's own
+# llm_call_log rows (account = connection_key, UTC calendar month).
 #
 # This axis is independent of the job budgets above (shared.spend_budget, load_run_budget) and of the wave caps,
 # which are job budgets too: a job still stops on its own per-run / per-day cap whatever the connection's state, and
 # a connection over its budget is left out for every job. The gateway reads the state through
 # shared/llm_client/connection_budget.py (cached, never raises); the admin reads it through connection_budgets().
 
-DEFAULT_CONNECTION_ALERT_PCT = 80
 # Same bell type as the job budgets; entity "llm_connection:<key>".
 CONNECTION_BUDGET_ALERT_EVENT = BUDGET_ALERT_EVENT
 
@@ -425,7 +426,7 @@ _COST_POLICY_SQL = """
 class ConnectionCostPolicy:
     """The 317 policy row of a connection (or the defaults when it has none)."""
     connection_key: str
-    alert_pct: int = DEFAULT_CONNECTION_ALERT_PCT
+    alert_pct: int = field(default_factory=connection_alert_pct_default)
     hard_stop: bool = True
     usage_secret_name: Optional[str] = None
     usage_scope_id: Optional[str] = None
@@ -440,7 +441,7 @@ class ConnectionBudget:
     connection_key: str
     monthly_budget_usd: float
     month_spent_usd: float
-    alert_pct: int = DEFAULT_CONNECTION_ALERT_PCT
+    alert_pct: int = field(default_factory=connection_alert_pct_default)
     hard_stop: bool = True
     month_calls: int = 0
     enabled: bool = True   # AA-1464: the registry switch; off = never alerting, state "off" (stops is kept)

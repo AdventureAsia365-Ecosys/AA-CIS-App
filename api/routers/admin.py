@@ -33,6 +33,7 @@ from services.acp_shared.audit_log import AdminTenantAuditAction, write_audit_lo
 from services.tenant_account import dev_guard
 from services.tenant_account import plans as tenant_plans
 from services.tenant_erasure import store as erasure_store  # AA-1093 L2: the erasure saga's offboard / restore hooks
+from shared import admin_limits
 from shared.validators.prompt_sanitize import (
     sanitize_text, sanitize_list, MAX_LONG_FIELD_LEN, MAX_SHORT_FIELD_LEN, MAX_SYSTEM_PROMPT_LEN,
     MAX_BRAND_LONG_LEN, MAX_BRAND_MEDIUM_LEN, brand_length_errors,
@@ -1212,6 +1213,7 @@ async def get_tenant_details(
             "quota_used":         api_calls,
             "quota_total":        quota_total,
             "rate_limit_per_min": tenant["rate_limit_rpm"],
+            "quota_levels":       admin_limits.api_quota_levels(),   # AA-1255: the colours
         },
         "brand_rules": {
             "system_prompt":    brand["system_prompt"]               if brand else None,

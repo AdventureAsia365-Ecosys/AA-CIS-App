@@ -114,15 +114,15 @@ export const CONNECTION_KINDS = {
   upIsLooser: ["max_retries", "budget_alert_pct"], downIsLooser: ["low_balance_usd"],
 } as const;
 
-/** The limits of a connection form as llm_connections._refuse_loosening reads them (no policy row: the default alert
- *  percent, the stop on), with a PATCH body over them. Only the fields the settings form edits; timeout and notes are not limits. */
+/** The limits of a connection form as llm_connections._refuse_loosening reads them (no policy row: the API
+ *  sends the default alert percent, the stop is on), with a PATCH body over them. Only the fields the settings form edits; timeout and notes are not limits. */
 export function connectionLimits(c: {
   max_retries: number | null; max_concurrency: number | null; rpm_limit: number | null;
   monthly_budget_usd: number | null; cost_policy?: { alert_pct: number; hard_stop: boolean } | null;
-}, defaultAlertPct: number, body: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
+}, body: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
   const before: Record<string, unknown> = {
     max_retries: c.max_retries, max_concurrency: c.max_concurrency, rpm_limit: c.rpm_limit,
-    monthly_budget_usd: c.monthly_budget_usd, budget_alert_pct: c.cost_policy?.alert_pct ?? defaultAlertPct,
+    monthly_budget_usd: c.monthly_budget_usd, budget_alert_pct: c.cost_policy?.alert_pct ?? null,
     budget_hard_stop: c.cost_policy?.hard_stop ?? true,
   };
   for (const f of Object.keys(before)) if (f in body) before[f] = body[f];

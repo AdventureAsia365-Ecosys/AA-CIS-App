@@ -5,6 +5,8 @@
 // AA-994: the validation and limit texts are T360_WORDS (English); a component passes the UI language's words
 // (tenant360.messages.ts T360_WORDS_MESSAGES) as the last argument.
 
+import type { ColourLevels } from "@/lib/pageLimits";
+
 /** The words the helpers below return (English; Vietnamese in tenant360.messages.ts). */
 export const T360_WORDS = {
   marketsRequired: "At least one market is required.",
@@ -33,7 +35,7 @@ export const PLANNING_CHANNELS = [
 export const SEO_SUPPORTED_MARKETS = ["US", "UK", "AU", "DE", "FR", "NL"];
 
 /** Mirrors api/routers/admin.py RATE_LIMIT_RPM_MAX (a typo guard, not a commercial limit). */
-export const RATE_LIMIT_RPM_MAX = 10000;
+export const RATE_LIMIT_RPM_MAX = 10000;   // technical-constant: typo guard, the limit is per plan
 
 export interface TenantConfig {
   tenant_id: string;
@@ -88,7 +90,7 @@ export function dailyPublishDefault(row: {
   return null;
 }
 /** AA-819 — a typo guard for the override, not a commercial limit. */
-export const DAILY_PUBLISH_LIMIT_MAX = 1000;
+export const DAILY_PUBLISH_LIMIT_MAX = 1000;   // technical-constant: typo guard, the limit is per plan
 
 /** "" means "no override" (send null → the code default applies). */
 export function validateDailyPublishLimit(value: string, w: T360Words = T360_WORDS): string | null {
@@ -172,4 +174,13 @@ export interface TenantMarkets {
     fresh_pct: number | null; last_researched: string | null;
   }[];
   unmapped_requests: { country_code: string; first_seen_at: string | null; requested_at: string | null; resolved_at: string | null }[];
+}
+
+// ── API quota ─────────────────────────────────────────────────────────────────
+
+/** The shares of its monthly API calls, in percent, above which a partner's quota is amber and red (AA-1255: Platform
+ *  settings, sent with the usage; absent from an older API: no colour). */
+export function quotaTone(usedPct: number, levels: ColourLevels | undefined): "ok" | "warning" | "danger" {
+  if (!levels || usedPct <= levels.warn_pct) return "ok";
+  return usedPct > levels.red_pct ? "danger" : "warning";
 }

@@ -1,27 +1,29 @@
 "use client";
 // app/admin/platform/roles/RoleViewStart.tsx — AA-1157: Roles & permissions › "View as" on a CIS role, owners only.
-// A kit Modal asks a reason (prefilled, 3-500 characters) and the length (15 / 30 / 60 minutes), then POST
+// A kit Modal asks a reason (prefilled) and the length (both limits are Platform settings), then POST
 // /api/view-as/roles (the BFF keeps the signed token in an httpOnly cookie) and opens the role's first page with a full
 // reload, so the shell, the nav and every poller start again as that role. The API re-checks owner and downward.
 
 import { useState } from "react";
 import { Eye } from "lucide-react";
-import { Button, Field, K, Modal, Select, Textarea, useT, SPACE, TYPE } from "../../../_kit";
+import { Button, Field, K, Modal, Textarea, useT, SPACE, TYPE } from "../../../_kit";
 import { STAFF_VIEW_AS } from "../../../_kit/staffViewAs.messages";
-import { DEFAULT_MINUTES, MINUTE_CHOICES, REASON_MAX, REASON_MIN } from "@/lib/viewAs";
+import { ViewMinutesField } from "../../_components/ViewMinutesField";
 import { DEFAULT_ROLE_VIEW_REASON, STAFF_VIEW_AS_API } from "@/lib/staffViewAs";
+import { useReasonRule, useViewLimits } from "../../_components/usePageLimits";
 
 export function RoleViewStart({ role, label }: { role: string; label: string }) {
   const t = useT(STAFF_VIEW_AS);
+  const rule = useReasonRule();
+  const { view, maxMinutes } = useViewLimits();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState(DEFAULT_ROLE_VIEW_REASON);
-  const [minutes, setMinutes] = useState<number>(DEFAULT_MINUTES);
+  const [minutes, setMinutes] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const reasonOk = reason.trim().length >= REASON_MIN && reason.trim().length <= REASON_MAX;
 
   const start = async () => {
-    if (!reasonOk) { setError(t("errReason")); return; }
+    if (!rule.ok(reason)) { setError(t("errReason", rule.range)); return; }
     setBusy(true);
     setError(null);
     try {
@@ -62,14 +64,12 @@ export function RoleViewStart({ role, label }: { role: string; label: string }) 
           </>
         }>
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
-          <p style={{ margin: 0, fontSize: TYPE.small }}>{t("startIntro")}</p>
-          <Field label={t("reasonLabel")} required hint={t("reasonHint")}>
-            <Textarea value={reason} maxLength={REASON_MAX} rows={2} onChange={(e) => setReason(e.target.value)} />
+          <p style={{ margin: 0, fontSize: TYPE.small }}>{t("startIntro", maxMinutes)}</p>
+          <Field label={t("reasonLabel")} required hint={t("reasonHint", rule.range)}>
+            <Textarea value={reason} maxLength={rule.max} rows={2} onChange={(e) => setReason(e.target.value)} />
           </Field>
-          <Field label={t("minutesLabel")}>
-            <Select value={String(minutes)} onChange={(e) => setMinutes(Number(e.target.value))}
-              options={MINUTE_CHOICES.map((n) => ({ value: String(n), label: t("minutesOption", n) }))} />
-          </Field>
+          <ViewMinutesField view={view} value={minutes} onChange={setMinutes} label={t("minutesLabel")}
+            option={(n) => t("minutesOption", n)} />
           {error && <p role="alert" style={{ margin: 0, fontSize: TYPE.small, color: K.danger }}>{error}</p>}
         </div>
       </Modal>

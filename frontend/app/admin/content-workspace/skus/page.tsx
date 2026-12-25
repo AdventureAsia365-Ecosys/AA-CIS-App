@@ -16,12 +16,13 @@ import {
 } from "../../../_kit";
 import { CW_API, CW_PAGE, tourHref, type Options } from "@/lib/contentWorkspace";
 import {
-  REASON_MIN, SKU_VIEWS, bulkItems, listError, skuFormatProblem, skuReportUrl, type BulkResult, type BulkRowResult,
+  SKU_VIEWS, bulkItems, listError, skuFormatProblem, skuReportUrl, type BulkResult, type BulkRowResult,
   type SkuReport, type SkuRow, type SkuView,
 } from "@/lib/tourSku";
 import { SKU_MSG } from "../sku.messages";
 import { NewFormat } from "./NewFormat";
 import { NEW_FORMAT_MSG } from "./newFormat.messages";
+import { useReasonRule } from "../../_components/usePageLimits";
 
 type Tr = ReturnType<typeof useT<typeof SKU_MSG.en>>;
 const NEW_FORMAT = "new_format";
@@ -150,12 +151,13 @@ function useBulk(rows: SkuRow[], typed: Record<string, string>, reason: string, 
 function BulkBar({ count, reason, setReason, bulk, t }: {
   count: number; reason: string; setReason: (r: string) => void; bulk: ReturnType<typeof useBulk>; t: Tr;
 }) {
-  const ok = count > 0 && reason.trim().length >= REASON_MIN && !bulk.busy;
+  const rule = useReasonRule();
+  const ok = count > 0 && rule.ok(reason) && !bulk.busy;
   return (
     <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", margin: `${SPACE.md} 0` }}
       data-testid="sku-bulk">
       <span style={{ fontWeight: 600, fontSize: TYPE.small }}>{t("typedCount", count)}</span>
-      <Input size="sm" value={reason} maxLength={500} aria-label={t("bulkReason")} placeholder={t("bulkReason")}
+      <Input size="sm" value={reason} maxLength={500} aria-label={t("bulkReason")} placeholder={`${t("bulkReason")} (${rule.range})`}
         onChange={(e) => { setReason(e.target.value); bulk.reset(); }} style={{ minWidth: 240 }} />
       <Button size="sm" variant="secondary" disabled={!ok} onClick={() => void bulk.run(true)}>{t("dryRun")}</Button>
       <Button size="sm" variant="primary" disabled={!ok || !bulk.checked} onClick={() => void bulk.run(false)}>

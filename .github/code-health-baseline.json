@@ -585,7 +585,6 @@
   "frontend/lib/aaContent.ts::aaErrorText": 13,
   "frontend/lib/aiGateway.ts::actorLabel": 12,
   "frontend/lib/aiGateway.ts::appProfileBody": 19,
-  "frontend/lib/aiGateway.ts::batchSendBody": 11,
   "frontend/lib/aiGateway.ts::callTone": 13,
   "frontend/lib/aiGateway.ts::centralBody": 13,
   "frontend/lib/aiGateway.ts::domainAccountText": 12,

@@ -4,6 +4,8 @@
 // (api/services/llm_connection_budgets.py; the rows shared.llm_connection_budget, CIS 455 / 456). The CRM gets its
 // copy over crm.ops.v1; TripPlanner reads catalog.v_llm_connection_cap_v2.
 
+import type { ReasonRule } from "./pageLimits";
+
 export const CONNECTION_BUDGETS_API = "/api/admin/ai-gateway/connection-budgets";
 export const BUDGETS_TAB_HREF = "/admin/ai-gateway?tab=budgets";
 
@@ -61,8 +63,6 @@ export interface BudgetDraft {
   reason: string;
 }
 
-export const REASON_MIN = 20;
-export const REASON_MAX = 500;
 const AMOUNT_RE = /^\d{1,7}(\.\d{1,2})?$/;
 
 export function draftOf(row: ConnectionBudgetRow, apps: string[]): BudgetDraft {
@@ -122,31 +122,28 @@ function totalError(total: number | null | "bad", remainder: number | null): Dra
   return remainder != null && remainder < 0 ? "overAllocated" : undefined;
 }
 
-function reasonOk(reason: string): boolean {
-  return reason.length >= REASON_MIN && reason.length <= REASON_MAX;
-}
-
 function totalChange(row: ConnectionBudgetRow, total: number | null | "bad"): number | null {
   return typeof total === "number" && !sameCents(total, row.total?.usd ?? null) ? total : null;
 }
 
-function errorsOf(scan: ShareScan, tErr: DraftError | undefined, changed: boolean, reason: string) {
+function errorsOf(scan: ShareScan, tErr: DraftError | undefined, changed: boolean, reasonOk: boolean) {
   const errors: Partial<Record<string, DraftError>> = { ...scan.errors };
   if (tErr) errors.total = tErr;
-  if (changed && !reasonOk(reason)) errors.reason = "reason";
+  if (changed && !reasonOk) errors.reason = "reason";
   return errors;
 }
 
 /** Check a draft against the row the way the API does (amounts 0..1000000 with cents, a total first, shares never
- * above the total, a reason of 20..500 characters) and build the PUT body with only what changed. Pure. */
-export function checkDraft(row: ConnectionBudgetRow, apps: string[], d: BudgetDraft): DraftCheck {
+ * above the total, a reason as long as `rule` asks) and build the PUT body with only what changed. Pure. */
+export function checkDraft(row: ConnectionBudgetRow, apps: string[], d: BudgetDraft,
+  rule: ReasonRule): DraftCheck {
   const total = amount(d.total);
   const scan = scanShares(row, apps, d);
   const remainder = typeof total === "number" ? (cents(total) - cents(scan.sum)) / 100 : null;
   const newTotal = totalChange(row, total);
   const changed = newTotal != null || scan.typed || total === "bad" || Object.keys(scan.shares).length > 0;
   const reason = d.reason.trim();
-  const errors = errorsOf(scan, totalError(total, remainder), changed, reason);
+  const errors = errorsOf(scan, totalError(total, remainder), changed, rule.ok(reason));
   const ok = changed && Object.keys(errors).length === 0;
   const totalPart = newTotal != null ? { total_usd: newTotal } : {};
   return { body: ok ? { ...totalPart, shares: scan.shares, reason } : null, errors, remainder, changed };

@@ -8,6 +8,7 @@ import { PREAMBLE, editedHeading, type ReviewWorkspace } from "@/lib/reviewDays"
 import { PLAIN_FIELD_ORDER } from "@/lib/reviewWorkspace";
 import type { Edits as CutEdits } from "@/lib/sentenceCut";
 import { toDraft } from "./reviewModel";
+import { useReasonRule } from "../_components/usePageLimits";
 
 type Edits = Record<number, string>;
 
@@ -37,6 +38,7 @@ function without(e: Edits, i: number): Edits {
 }
 
 export function useWorkspaceEdits(ws: ReviewWorkspace, defaultReason: string) {
+  const rule = useReasonRule();
   const original = useMemo(() => toDraft(ws.fields), [ws.fields]);
   const [plain, setPlain] = useState<Record<string, string>>(() => toDraft(ws.fields));
   const [edits, setEdits] = useState<Edits>({});
@@ -46,11 +48,10 @@ export function useWorkspaceEdits(ws: ReviewWorkspace, defaultReason: string) {
   const changedPlain = PLAIN_FIELD_ORDER.filter((f) => (plain[f] ?? "") !== (original[f] ?? ""));
   const editedDays = new Set([...Object.keys(bodies), ...Object.keys(heads)].map(Number));
   const dirtyCount = editedDays.size + changedPlain.length;
-  const trimmed = reason.trim().length;
   return {
     plain, edits, titles, all: { plain, edits, titles }, reason, bodies, heads, changedPlain, editedDays, dirtyCount,
     dirty: dirtyCount > 0,
-    reasonOk: trimmed >= 3 && trimmed <= 500,
+    reasonOk: rule.ok(reason),
     setReason,
     /** AA-1428: every edit at once (a removed sentence put into the text, or taken back). */
     replaceAll: (e: CutEdits) => {

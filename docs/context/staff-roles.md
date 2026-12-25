@@ -154,7 +154,7 @@ support): `GET /admin/tenant-assignments` (every partner tenant of the caller's 
 the pool flag) and `GET /admin/tenant-assignments/staff` (the assignable staff, `tenant.assign`); writes stay the
 per-tenant routes (admin only). *View as tenant* (root ADR 0019 d5, capability `tenant.view_as`: admin,
 customer_success own book, support own book + pool): `POST /admin/tenants/{tenant_id}/view-as` (scoped; reason 3-500,
-optional ticket, 5-60 minutes; one open session per staff member; refused 409 for the AA internal tenant, an
+optional ticket, 5 minutes up to `cis.tenant.view_as_max_minutes` (60 by default, the table's bound); one open session per staff member; refused 409 for the AA internal tenant, an
 offboarded one or one that is not live, `view_as.tenant_refusal`; refused 409 when the caller's `shared.admin_users`
 row differs from its sign-in role) writes `shared.staff_view_as_session` + audit
 `tenant.view_as_started` and returns a short-lived tenant JWT (`api/core/view_as.py`: `csr` viewer, `client` portal,
@@ -371,8 +371,8 @@ AA-Booking) + `api/core/identity_config.py` (CIS surface) + `api/core/staff_iden
   rules (`failedRules`), a wrong current password, a reused password and too many attempts are said in place.
 - **Reset sign-in (AA-1373, root ADR 0006e; `api/services/staff_sign_in_reset.py`, `frontend/app/admin/platform/staff/ResetSignIn.tsx`).**
   For a person who lost the phone with their authenticator app: on Platform › Staff (manage panel) a platform owner
-  (`staff.write`: owner + admin on a Cognito session) presses **Reset sign-in**, gives a reason (at least 20
-  characters, `settings_registry.REASON_MIN`), and `POST /admin/platform/staff/{id}/reset-sign-in` calls
+  (`staff.write`: owner + admin on a Cognito session) presses **Reset sign-in**, gives a reason (as long as
+  `cis.platform.reason_high_impact_min_chars` asks, 20 by default), and `POST /admin/platform/staff/{id}/reset-sign-in` calls
   `AdminSetUserMFAPreference` (TOTP off, not preferred) then `AdminUserGlobalSignOut` with the CIS task role (the
   only admin MFA call it may make; the Deny on `AdminSetUserPassword` stays) and ends the person's view-as sessions.
   The password is not touched (Cognito cannot remove one; a random one would block re-enrolment on Security,

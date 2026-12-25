@@ -10,11 +10,13 @@
 //   PUT  /content-workspace/tours/{id}/sku                     the editor's save (409 sku_taken, 422 reason_required)
 
 import { CW_API, CW_PAGE } from "./contentWorkspace.ts";
+import type { ReasonRule } from "./pageLimits";
 
 export const SKU_PAGE = `${CW_PAGE}/skus`;
+// technical-constant: the SKU format of the photo matcher and of the column
 export const SKU_MIN = 3;                // = services/photos/match.py MIN_SKU_LEN (format, not a policy value)
+// technical-constant: the SKU column and format
 export const SKU_MAX = 40;               // = services/content_workspace/sku.py SKU_MAX_LEN
-export const REASON_MIN = 3;
 export type SkuView = "missing" | "conflicts" | "all";
 export const SKU_VIEWS: readonly SkuView[] = ["missing", "conflicts", "all"];
 
@@ -60,12 +62,12 @@ export const reasonNeeded = (current: string | null | undefined, typed: string):
 
 /** Whether Save may be pressed: something changed, the format is fine, the check did not refuse it, the reason given. */
 export function canSaveSku(p: { current: string | null | undefined; typed: string; reason: string;
-  check: SkuCheck | null | undefined }): boolean {
+  check: SkuCheck | null | undefined; rule: ReasonRule }): boolean {
   const key = normalSku(p.typed);
   if (key === normalSku(p.current)) return false;
   if (skuFormatProblem(key)) return false;
   if (key && p.check && p.check.sku === key && !p.check.ok) return false;
-  return !reasonNeeded(p.current, key) || p.reason.trim().length >= REASON_MIN;
+  return !reasonNeeded(p.current, key) || p.rule.ok(p.reason);
 }
 
 export const skuCheckUrl = (sku: string, tourId: string | null): string => {

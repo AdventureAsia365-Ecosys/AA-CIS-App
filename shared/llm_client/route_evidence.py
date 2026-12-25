@@ -27,11 +27,11 @@ import uuid
 from typing import Optional
 
 import structlog
+from shared import admin_limits
 
 logger = structlog.get_logger()
 
 EVIDENCE_ROLES = ("writer", "judge")
-BREAK_GLASS_MIN_CHARS = 20
 BREAK_GLASS_MAX_CHARS = 500
 BREAK_GLASS_EVENT = "platform.llm_route.break_glass"
 _FAILED_VERDICTS = ("fail", "invalid")      # a legacy regression row (verdict NULL today) with one of these
@@ -136,13 +136,15 @@ async def require(role: Optional[str], *, eval_run_id: Optional[str], break_glas
         evidence["eval_run_id"] = run_id
         evidence["eval_run"] = {k: row.get(k) for k in ("pipeline", "run_kind", "writer", "verdict")}
     if reason:
-        if len(reason) < BREAK_GLASS_MIN_CHARS:
-            raise EvidenceRefused(f"break_glass_reason must say why in at least {BREAK_GLASS_MIN_CHARS} characters")
+        least = admin_limits.high_impact_reason_min()
+        if len(reason) < least:
+            raise EvidenceRefused(f"break_glass_reason must say why in at least {least} characters")
         evidence["break_glass_reason"] = reason[:BREAK_GLASS_MAX_CHARS]
     if not evidence:
         raise EvidenceRefused(
             f"a {label} needs evidence: eval_run_id (a finished eval run of the change) or, when no eval "
-            f"can run, break_glass_reason (at least {BREAK_GLASS_MIN_CHARS} characters; it raises an admin alert)")
+            f"can run, break_glass_reason (at least {admin_limits.high_impact_reason_min()} characters; it raises an "
+            "admin alert)")
     return evidence
 
 
@@ -164,5 +166,5 @@ async def record_break_glass(conn, *, stage: str, actor: str, evidence: Optional
     return True
 
 
-__all__ = ["BREAK_GLASS_EVENT", "BREAK_GLASS_MIN_CHARS", "EVIDENCE_ROLES", "EvidenceRefused", "eval_run_problem",
+__all__ = ["BREAK_GLASS_EVENT", "EVIDENCE_ROLES", "EvidenceRefused", "eval_run_problem",
            "needs_evidence", "read_eval_run", "record_break_glass", "require"]

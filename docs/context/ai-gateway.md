@@ -348,7 +348,7 @@
 - **Budget per connection + nightly cost reconciliation** (AA-1002 slice S10, migration 317 expand):
   `llm_provider_connection.monthly_budget_usd` is enforced per connection, independent of the job budgets
   (`shared.spend_budget`) and wave caps, which still apply. The policy is `shared.llm_connection_cost_policy` (no row =
-  alert at 80 %, hard stop at 100 %): `shared/cost_guard.py` (`ConnectionBudget`, month-to-date spend = the
+  alert at the setting `cis.spend.connection_alert_pct_default`, 80 %, and a hard stop at 100 %): `shared/cost_guard.py` (`ConnectionBudget`, month-to-date spend = the
   connection's `llm_call_log` rows, UTC month) and, on the call path, `shared/llm_client/connection_budget.py` (60 s
   cache; a connection without a budget is never read; unreadable state fails open; `LLM_CONNECTION_BUDGETS=off`).
   `deployment_plan` leaves a connection over its hard budget out (`DeploymentPlan.budget_skips`, after the circuit

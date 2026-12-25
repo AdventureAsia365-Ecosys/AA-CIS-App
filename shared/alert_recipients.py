@@ -54,8 +54,7 @@ logger = structlog.get_logger()
 
 # ── Constants ────────────────────────────────────────────────────────────────────────────────────
 
-MAX_ACTIVE = 10                 # pending + confirmed rows managed from the page
-MAX_ADDS_PER_DAY = 10           # adds per rolling 24 h, all addresses together
+# AA-1255: the most active rows and the adds per rolling 24 h are settings (shared/admin_limits.py).
 RESEND_MIN_INTERVAL_S = 10 * 60
 RESEND_MAX_PER_DAY = 3          # per row, the confirmation sent by the add included
 TEST_MIN_INTERVAL_S = 5 * 60

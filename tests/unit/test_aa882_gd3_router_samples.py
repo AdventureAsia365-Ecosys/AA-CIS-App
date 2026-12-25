@@ -93,6 +93,7 @@ SAMPLES = [
     ("admin_llm_route", "GET", "/admin/ai-gateway/route-policy", None),                  # AA-1042 Trace tab
     ("admin_llm_route", "PUT", "/admin/ai-gateway/route-policy/{stage}", {"fallback_alert_pct": 20}),
     ("admin_dashboard", "GET", "/admin/dashboard/summary", None),
+    ("admin_page_limits", "GET", "/admin/page-limits", None),
     ("admin_search", "GET", "/admin/search", None),
     ("admin_seo", "GET", "/admin/seo-intelligence", None),
     ("admin_platform", "GET", "/admin/platform/staff", None),

@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 import { ApiError, Button, K, Modal, RADIUS, SPACE, TYPE, sans, useT, useToast } from "../../_kit";
+import { useReasonRule } from "../_components/usePageLimits";
 import { D } from "./days.messages";
 import { useBoxName } from "./SentenceCutDialog";
 import { fetchReviewFindings } from "./reviewApi";
@@ -25,6 +26,7 @@ export function useDraftSave(ws: ReviewWorkspace, ed: WorkspaceEdits, act: Retur
   cut: { cuts: CutNote[]; saved: () => void } = { cuts: [], saved: () => {} }) {
   const t = useT(C);
   const td = useT(D);
+  const rule = useReasonRule();
   const toast = useToast();
   const [stale, setStale] = useState<Stale | null>(null);
   const plain = () => Object.fromEntries(ed.changedPlain.map((f) => [f, columnValue(f, ed.plain[f])]));
@@ -47,7 +49,7 @@ export function useDraftSave(ws: ReviewWorkspace, ed: WorkspaceEdits, act: Retur
 
   async function save() {
     if (!ed.reasonOk) {
-      toast.error(td("reasonShort"));
+      toast.error(td("reasonShort", rule.range));
       return;
     }
     done(await act.save(draftFields(ws, ed.bodies, plain(), ed.heads), ed.reason.trim(), ws.field_shas, meet, cut.cuts));

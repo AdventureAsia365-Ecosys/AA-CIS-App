@@ -78,6 +78,8 @@ export interface ExplorerResp {
   series: SeriesPoint[];
   totals: MetricsRow;
   labels: { tenant: Record<string, string> };
+  /** AA-1255: the error rate, in percent, above which the tile is red (Platform settings; absent from an older API) */
+  limits?: { error_rate_red_pct: number };
   crm: { status: string; reason?: string | null; rows?: number };
   rollup: { job_id: string; started_at: string | null; finished_at: string | null; from?: string; to?: string } | null;
   notes: string[];
@@ -104,6 +106,13 @@ export interface InvoiceRow {
 }
 
 export interface InvoicesResp { month: string; from: string; to: string; rows: InvoiceRow[]; missing: string }
+
+/** Is this error rate (0..1) above the red level of the answer? Never without a level or a rate. */
+export function errorRateRed(resp: Pick<ExplorerResp, "limits" | "totals"> | undefined): boolean {
+  const level = resp?.limits?.error_rate_red_pct;
+  const rate = resp?.totals.error_rate;
+  return level !== undefined && rate != null && rate * 100 > level;
+}
 
 /** The explorer's query from the address (`get` returns "" for a missing key): only the keys that are set. */
 export function readQuery(get: (key: string) => string): Record<string, string> {

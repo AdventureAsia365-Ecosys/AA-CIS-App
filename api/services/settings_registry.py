@@ -42,7 +42,7 @@ import structlog
 
 from services.acp_shared.audit_log import PlatformAuditAction, write_audit_log
 from services.tenant_account.agency_approval_settings import T2_REQUIRES_AGENCY_APPROVAL
-from shared import settings
+from shared import admin_limits, settings
 from shared.settings.reader import Definition
 
 logger = structlog.get_logger()
@@ -53,7 +53,6 @@ TWO_PERSON_KEY = "cis.settings.two_person_approval"
 PAGE_APPS = ("cis", "tripplanner")
 APPS = ("cis", "tripplanner", "booking", "crm")
 NOT_MIGRATED = "The settings registry is not available yet: the database update (CIS 407) is not applied"
-REASON_MIN = 20  # technical-constant: mirrors the CHECK of CIS 407 (one break-glass minimum for the platform)
 PAST_GRACE_S = 300  # technical-constant: clock skew and the form's minute picker; an older time is refused
 
 
@@ -518,12 +517,15 @@ def _check_evidence(d: Definition, value: Any, evidence_ref: Optional[str]) -> O
 
 async def propose(pool: Any, key: str, *, value: Any, reason: str, actor: str, base_version: Optional[int],
                   evidence_ref: Optional[str] = None, effective_from: Optional[datetime] = None,
-                  tenant_id: Optional[str] = None, apply: bool = False, can_approve: bool = False) -> dict:
+                  tenant_id: Optional[str] = None, apply: bool = False, can_approve: bool = False,
+                  system_reason: bool = False) -> dict:
+    """``system_reason``: the code wrote the reason, not a person, so the reason-length setting does not apply to it."""
     d = _definition(key)
     _check_value(d, value)
     reason = (reason or "").strip()
-    if len(reason) < REASON_MIN:
-        raise SettingsError(422, f"Give a reason of at least {REASON_MIN} characters", "reason_too_short")
+    least = admin_limits.setting_reason_min(system_reason)
+    if len(reason) < least:
+        raise SettingsError(422, f"Give a reason of at least {least} characters", "reason_too_short")
     evidence_ref = _check_evidence(d, value, evidence_ref)
     _check_tenant_scope(d, tenant_id)
     effective_from = effective_start(effective_from)
@@ -660,8 +662,9 @@ async def _decide(conn: Any, d: Definition, proposal: dict, *, actor: str, appro
     """Decide ``proposal`` inside the caller's transaction; returns the row and the audit row (action, details) the
     caller writes last."""
     note = (note or "").strip() or None
-    if not approve and (note is None or len(note) < 3):
-        raise SettingsError(422, "Say why the proposal is rejected", "note_required")
+    if not approve and admin_limits.reason_too_short(note):
+        raise SettingsError(422, f"Say why the proposal is rejected (at least {admin_limits.reason_min()} characters)",
+                            "note_required")
     if approve:
         await _recheck_on_approval(conn, d, proposal)
     self_approved = False

@@ -96,7 +96,13 @@ TEST_DIRS=(tests/unit tests/acp)
 # AA-1467 (S320): repo-wide registry / lint tests that no name or import match finds, as "<changed path glob>|<test
 # glob>": a matching change (added, changed or deleted) always runs every test of the glob, outside the cap. #1964: a
 # new router file did not run the route-policy tests (test_aa882_*: every router's sample row) and CI went red.
+# AA-1255 (S322): the settings lints read every Python file of api/, services/ and shared/ and name none of them.
 REGISTRY_TESTS=("api/routers/*.py|tests/unit/test_aa882_*.py")
+for _dir in api services shared; do
+  REGISTRY_TESTS+=("$_dir/*.py|tests/unit/test_s279_settings_lint.py"
+    "$_dir/*.py|tests/unit/test_aa1449_inline_policy_literals.py")
+done
+unset _dir
 # --integration: above this many matched integration test files only the changed ones run (each pytest session replays
 # every migration once; the cap keeps a run short on a low-RAM machine).
 MAX_INTEGRATION_FILES=${AA_PREPUSH_MAX_INTEGRATION_FILES:-12}
@@ -442,6 +448,15 @@ self_test() {
   verdict "registry tests: a router file runs every test_aa882_* route-policy test" "$got" "$r"
   got=$(unit_targets services/aa1467_not_a_router.py | tr '\n' ' ')
   r=0; [[ $got != *test_aa882_* ]] || r=1; verdict "registry tests: a non-router file does not" "$got" "$r"
+  # AA-1255 (S322): a Python file of api/, services/ or shared/ runs the settings lints, outside the cap; others do not.
+  local lints="tests/unit/test_aa1449_inline_policy_literals.py tests/unit/test_s279_settings_lint.py"
+  for want in api/services/zz_new.py services/zz/zz_new.py shared/zz_new.py; do
+    got=$(MAX_TEST_FILES=0 unit_targets "$want" | sort | tr '\n' ' ')
+    r=0; [[ $got == *"$lints"* ]] || r=1; verdict "registry tests: $want runs the settings lints" "$got" "$r"
+  done
+  got=$(unit_targets worker/zz_new.py scripts/zz_new.py | tr '\n' ' ')
+  r=0; [[ $got != *settings_lint* && $got != *inline_policy* ]] || r=1
+  verdict "registry tests: a file outside api/, services/, shared/ does not" "$got" "$r"
   got=$(unit_targets tests/unit/conftest.py | tr '\n' ' ')
   r=0; [[ $got == WARN* ]] || r=1; verdict "root conftest: WARN (run --full), not a quiet skip" "$got" "$r"
   got=$(MAX_TEST_FILES=1000 unit_targets tests/unit/quality/conftest.py | tr '\n' ' ')

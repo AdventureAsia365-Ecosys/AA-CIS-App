@@ -23,11 +23,12 @@ import { blockedReasonText, priceSourceText } from "@/lib/aiGateway";
 import { accountName } from "@/lib/awsAccounts";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
 import {
-  BREAK_GLASS_MIN_CHARS, ChangeEvidenceFields, EMPTY_EVIDENCE, evidenceBody, evidenceReady, type ChangeEvidence,
+  ChangeEvidenceFields, EMPTY_EVIDENCE, evidenceBody, evidenceReady, type ChangeEvidence,
 } from "./ChangeEvidenceFields";
 import { type CatalogRow } from "./llmShared";
 import { MODELS } from "./models.messages";
 import { usePageAccess } from "./usePageAccess";
+import { useReasonRule } from "../_components/usePageLimits";
 
 interface CatalogResp {
   models: CatalogRow[];
@@ -39,6 +40,7 @@ const accountsOf = (r: CatalogRow) => Object.keys(r.bedrock_profile_ids || {});
 
 export function CatalogTable() {
   const t = useT(MODELS);
+  const rule = useReasonRule("high_impact");
   // AA-1025 C1 follow-up: the on / off switch is locked when the API says this session may not change the catalog.
   const mayToggle = usePageAccess().can("catalog");
   const { formatDateTime } = useFormat();
@@ -187,8 +189,8 @@ export function CatalogTable() {
 
   function confirmSwitch() {
     if (!pending) return;
-    if (!evidenceReady(evidence)) {
-      setEvidenceError(t("evidenceMissing", BREAK_GLASS_MIN_CHARS));
+    if (!evidenceReady(evidence, rule)) {
+      setEvidenceError(t("evidenceMissing", rule.range));
       return;
     }
     toggleMut.mutate({ model_key: pending.row.model_key, enabled: pending.enabled, proof: evidence });

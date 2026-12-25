@@ -19,7 +19,7 @@ export const D = defineMessages(
     draftConflict: (v: number, base: number) =>
       `This tour has another open edit (v${v}, from v${base}). Publish or discard it in Master Content before editing here.`,
     reasonDefault: "Review Queue: fixed the flagged days",
-    reasonShort: "Say why you edit (3 to 500 characters).",
+    reasonShort: (range: string) => `Say why you edit (${range}).`,
     saved: "Saved as an edited copy. The AI text is kept.",
     saveFailed: "Could not save the edits.",
     publish: "Publish to Master",
@@ -59,7 +59,7 @@ export const D = defineMessages(
     draftConflict: (v: number, base: number) =>
       `Tour này đang có một bản sửa khác (v${v}, từ v${base}). Hãy xuất bản hoặc bỏ bản đó ở Master Content trước khi sửa ở đây.`,
     reasonDefault: "Review Queue: sửa các ngày bị đánh dấu",
-    reasonShort: "Ghi lý do sửa (3 đến 500 ký tự).",
+    reasonShort: (range: string) => `Ghi lý do sửa (${range}).`,
     saved: "Đã lưu thành bản sửa. Bản AI viết vẫn được giữ.",
     saveFailed: "Không lưu được bản sửa.",
     publish: "Đưa lên Master",

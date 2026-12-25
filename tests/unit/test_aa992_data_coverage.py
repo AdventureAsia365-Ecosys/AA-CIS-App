@@ -66,7 +66,7 @@ def test_every_row_is_complete_and_unique():
         assert r.polarity in ("coverage", "defect", "threshold", "equal"), r.id
         assert set(r.sources) <= set(reg.SOURCE_BY_KEY), r.id
         if r.polarity == "threshold":
-            assert r.limit is not None, r.id
+            assert r.terms()["limit"] > 0, r.id
         if r.polarity in ("coverage", "equal") and r.kind != "info":
             assert r.denominator is not None, f"{r.id}: a coverage target needs a denominator"
         if r.kind == "backlog":
@@ -132,7 +132,7 @@ def test_coverage_ok_gap_and_expected_gap():
 def test_defect_threshold_equal_and_info():
     defect = _row(value=reg.f("raw", "v"), polarity="defect", denominator=reg.f("raw", "d"))
     assert (_eval(defect, raw=_ok(v=3, d=50))["missing"], _eval(defect, raw=_ok(v=0, d=50))["status"]) == (3, "ok")
-    thr = _row(value=reg.f("raw", "v"), polarity="threshold", limit=30, kind="backlog", issue="x")
+    thr = _row(value=reg.f("raw", "v"), polarity="threshold", terms=lambda: {"limit": 30}, kind="backlog", issue="x")
     assert (_eval(thr, raw=_ok(v=28))["status"], _eval(thr, raw=_ok(v=31))["missing"]) == ("ok", 1)
     eq = _row(value=reg.f("raw", "v"), polarity="equal", denominator=reg.f("raw", "d"))
     assert _eval(eq, raw=_ok(v=12, d=10))["missing"] == 2 and _eval(eq, raw=_ok(v=10, d=10))["status"] == "ok"

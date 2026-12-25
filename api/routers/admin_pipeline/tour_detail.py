@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import Header, HTTPException, Request
 from typing import Optional
 from api.routers.admin import verify_admin_secret
+from services.content_generation import tour_draft as td
 from services.quality import final_contract_store as _fc_store  # AA-1047 W1
 
 from api.routers.admin_pipeline._shared import CountryUpdateRequest, _as_list, _extract_judge_score, router
@@ -483,14 +484,14 @@ _DRAWER_FIELDS_OF_HAND_MADE = _PRICE_RAW_FIELDS
 
 
 def _raw_edit_reason(body: dict):
-    """The optional reason of a raw edit, popped from the body and stripped (422 outside 3..500 characters)."""
+    """The optional reason of a raw edit, popped from the body and stripped (422 when too short or too long)."""
     reason = body.pop("reason", None)
     if reason is None:
         return None
-    reason = reason.strip() if isinstance(reason, str) else ""
-    if not 3 <= len(reason) <= 500:
-        raise HTTPException(status_code=422, detail="The reason must be 3 to 500 characters")
-    return reason
+    clean = td.clean_reason(reason)
+    if clean is None:
+        raise HTTPException(status_code=422, detail=f"The reason must be {td.reason_range()}")
+    return clean
 
 
 def _refuse_hand_made(old, fields: list) -> None:

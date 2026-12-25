@@ -127,7 +127,9 @@ export interface DeliveryResp {
   apps: DeliveryApp[];
   thresholds: Record<Exclude<MetricKey, "main">, Band> & { main_red_hours: number; min_sample: number;
     /** AA-1273 (CIS 539): the non-code red rate target in percent; absent from an older API */
-    non_code_red_target_pct?: number };
+    non_code_red_target_pct?: number;
+    /** AA-1255: a workflow's failure rate is red above this, in percent (Platform settings; absent from an older API) */
+    workflow_failure_red_pct?: number };
   /** AA-1135: the range served and what the date picker may offer */
   range?: RangeMeta;
   cache_ttl_s: number;
@@ -161,6 +163,11 @@ export function fmtSeconds(s: number | null | undefined): string {
 export function fmtRatio(r: number | null | undefined): string {
   if (r === null || r === undefined || !Number.isFinite(r)) return "—";
   return `${Math.round(r * 100)} %`;
+}
+
+/** Is a workflow's failure rate (0..1) above the red level (percent)? Never without a level or a rate. */
+export function workflowRed(rate: number | null | undefined, redPct: number | undefined): boolean {
+  return redPct !== undefined && rate != null && rate * 100 > redPct;
 }
 
 /** A 0..1 ratio as a percent with one decimal (the non-code red rate: 0.02 -> "2.0 %"). */

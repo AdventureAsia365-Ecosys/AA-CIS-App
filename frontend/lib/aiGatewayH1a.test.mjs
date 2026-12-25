@@ -14,6 +14,9 @@ import {
   ACTION_CAPABILITY, APP_PROFILES_API, DEGRADE_MODES, PAGE_ACTIONS, PROFILE_APPS, appProfileBody, appProfileDraft,
   appProfilePath,
 } from "./aiGateway.ts";
+import { reasonRule } from "./pageLimits.ts";
+
+const RULE = reasonRule(3);
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 
@@ -23,38 +26,38 @@ const CIS = {
 };
 
 test("appProfileBody: nothing changed is refused", () => {
-  assert.equal(appProfileBody(CIS, appProfileDraft(CIS)), "unchanged");
+  assert.equal(appProfileBody(CIS, appProfileDraft(CIS), RULE), "unchanged");
 });
 
 test("appProfileBody: switching AI off needs a reason of 3 to 500 characters", () => {
   const d = appProfileDraft(CIS);
-  assert.equal(appProfileBody(CIS, { ...d, ai_enabled: false }), "reason");
-  assert.equal(appProfileBody(CIS, { ...d, ai_enabled: false, reason: " ab " }), "reason");
-  assert.equal(appProfileBody(CIS, { ...d, ai_enabled: false, reason: "x".repeat(501) }), "reason");
-  assert.deepEqual(appProfileBody(CIS, { ...d, ai_enabled: false, reason: "  provider drill " }),
+  assert.equal(appProfileBody(CIS, { ...d, ai_enabled: false }, RULE), "reason");
+  assert.equal(appProfileBody(CIS, { ...d, ai_enabled: false, reason: " ab " }, RULE), "reason");
+  assert.equal(appProfileBody(CIS, { ...d, ai_enabled: false, reason: "x".repeat(501) }, RULE), "reason");
+  assert.deepEqual(appProfileBody(CIS, { ...d, ai_enabled: false, reason: "  provider drill " }, RULE),
     { ai_enabled: false, reason: "provider drill" });
 });
 
 test("appProfileBody: switching back on sends only the switch", () => {
   const off = { ...CIS, ai_enabled: false, disabled_reason: "provider drill" };
-  assert.deepEqual(appProfileBody(off, { ...appProfileDraft(off), ai_enabled: true }), { ai_enabled: true });
+  assert.deepEqual(appProfileBody(off, { ...appProfileDraft(off), ai_enabled: true }, RULE), { ai_enabled: true });
   // a new reason for an app already off goes with the switch (the API takes no reason alone)
-  assert.deepEqual(appProfileBody(off, { ...appProfileDraft(off), reason: "longer drill" }),
+  assert.deepEqual(appProfileBody(off, { ...appProfileDraft(off), reason: "longer drill" }, RULE),
     { reason: "longer drill", ai_enabled: false });
 });
 
 test("appProfileBody: the budget is empty (cleared) or a number from 0 to 100000", () => {
   const d = appProfileDraft(CIS);
-  for (const bad of ["-1", "abc", "100000.01", "1e9"]) assert.equal(appProfileBody(CIS, { ...d, budget: bad }), "budget");
-  assert.deepEqual(appProfileBody(CIS, { ...d, budget: " 2.5 " }), { default_daily_budget_usd: 2.5 });
+  for (const bad of ["-1", "abc", "100000.01", "1e9"]) assert.equal(appProfileBody(CIS, { ...d, budget: bad }, RULE), "budget");
+  assert.deepEqual(appProfileBody(CIS, { ...d, budget: " 2.5 " }, RULE), { default_daily_budget_usd: 2.5 });
   const set = { ...CIS, default_daily_budget_usd: 2.5 };
-  assert.deepEqual(appProfileBody(set, { ...appProfileDraft(set), budget: "" }), { default_daily_budget_usd: null });
+  assert.deepEqual(appProfileBody(set, { ...appProfileDraft(set), budget: "" }, RULE), { default_daily_budget_usd: null });
   assert.equal(appProfileDraft(set).budget, "2.5");
 });
 
 test("appProfileBody: bulk pause and degrade mode", () => {
   const d = appProfileDraft(CIS);
-  assert.deepEqual(appProfileBody(CIS, { ...d, bulk_paused: true, degrade_mode: "last_saved_text" }),
+  assert.deepEqual(appProfileBody(CIS, { ...d, bulk_paused: true, degrade_mode: "last_saved_text" }, RULE),
     { bulk_paused: true, degrade_mode: "last_saved_text" });
 });
 

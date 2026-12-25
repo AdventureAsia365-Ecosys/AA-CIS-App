@@ -135,13 +135,18 @@ def _getter(sources: dict) -> Any:
     return g
 
 
-def _missing(row: reg.Row, value: int, den: Optional[int]) -> Optional[int]:
+def _worded(text: Optional[str], terms: dict) -> Optional[str]:
+    """A label or note with the settings it names filled in (AA-1255)."""
+    return text.format(**terms) if text and terms else text
+
+
+def _missing(row: reg.Row, value: int, den: Optional[int], limit: Optional[int]) -> Optional[int]:
     if row.polarity == "coverage":
         return None if den is None else max(0, den - value)
     if row.polarity == "equal":
         return None if den is None else abs(den - value)
     if row.polarity == "threshold":
-        return max(0, value - (row.limit or 0))
+        return max(0, value - (limit or 0))
     return value
 
 
@@ -161,10 +166,12 @@ def evaluate(row: reg.Row, sources: dict, tier_as_of: dict) -> dict:
     when a source the row reads failed, or ``expected gap unavailable`` when only the expected gap's source did."""
     g = _getter(sources)
     srcs = [reg.SOURCE_BY_KEY[k] for k in row.sources if k in reg.SOURCE_BY_KEY]
+    terms = row.terms() if row.terms is not None else {}
+    limit = terms.get("limit") if row.polarity == "threshold" else None
     out: dict[str, Any] = {
-        "id": row.id, "label": row.label, "unit": row.unit, "kind": row.kind, "polarity": row.polarity,
+        "id": row.id, "label": _worded(row.label, terms), "unit": row.unit, "kind": row.kind, "polarity": row.polarity,
         "value": None, "denominator": None, "denominator_label": row.denominator_label, "pct": None,
-        "missing": None, "expected_gap": None, "expected_note": row.expected_note, "limit": row.limit,
+        "missing": None, "expected_gap": None, "expected_note": _worded(row.expected_note, terms), "limit": limit,
         "status": "na", "reason": None, "issue": row.issue, "drill": row.drill,
         "source": "; ".join(s.reads for s in srcs),
         "timing_ms": max((int((sources.get(s.key) or {}).get("timing_ms") or 0) for s in srcs), default=0),
@@ -175,7 +182,7 @@ def evaluate(row: reg.Row, sources: dict, tier_as_of: dict) -> dict:
     if any(k == "gc" for k in row.sources):
         out["as_of"] = (sources.get("gc") or {}).get("values", {}).get("finished_at") or out["as_of"]
     if any((sources.get(k) or {}).get("values", {}).get("capped") for k in row.sources):
-        out["expected_note"] = f"{row.expected_note + '; ' if row.expected_note else ''}listing capped: at least"
+        out["expected_note"] = f"{out['expected_note'] + '; ' if out['expected_note'] else ''}listing capped: at least"
     try:
         value = int(row.value(g))
         den = int(row.denominator(g)) if row.denominator else None
@@ -185,7 +192,7 @@ def evaluate(row: reg.Row, sources: dict, tier_as_of: dict) -> dict:
     out["value"], out["denominator"] = value, den
     if den:
         out["pct"] = round(100.0 * value / den, 1)
-    missing = _missing(row, value, den)
+    missing = _missing(row, value, den, limit)
     out["missing"] = missing
     expected = 0
     if row.expected is not None:

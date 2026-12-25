@@ -36,6 +36,7 @@ from api.core.staff_authz import request_staff_identity, staff_policy
 from services.acp_shared import subject_gate
 from services.acp_shared.audit_log import write_audit_log
 from services.tour_lifecycle.fanout import MIGRATION
+from shared.admin_limits import OrdinaryReason
 
 logger = structlog.get_logger()
 
@@ -129,7 +130,7 @@ async def summary(conn, *, state: str = "open") -> dict:
 
 class ReleaseBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    reason: str = Field(..., min_length=3, max_length=500)
+    reason: OrdinaryReason = Field(..., min_length=3, max_length=500)
     # the hash of the text the gate read (the flag's detail.content_sha256, which the page shows the links of)
     content_sha256: str = Field(..., pattern=r"^[0-9a-f]{64}$")
 

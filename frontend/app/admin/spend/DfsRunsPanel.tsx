@@ -102,7 +102,7 @@ function when(first: string | null, last: string | null, formatDateTime: (d: str
 }
 
 // The backend matches calls without a job only over windows of at most this many days (422 beyond).
-const INFER_MAX_DAYS = 31;
+const INFER_MAX_DAYS = 31;   // technical-constant: query bound, same as cost_ops.INFER_MAX_DAYS
 
 export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
   rangeQs: string; rangeLabel: string; windowDays: number;

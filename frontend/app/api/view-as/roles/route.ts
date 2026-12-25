@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
       headers: { "x-admin-user-id": auth.adminId, "x-admin-role": auth.role, ...credential,
         "Content-Type": "application/json", [VIEW_AS_BFF_HEADER]: "bff" },
       body: JSON.stringify({ role: body.role, reason: body.reason ?? DEFAULT_ROLE_VIEW_REASON,
-        minutes: body.minutes ?? 30 }),
+        minutes: body.minutes }),
     });
   } catch {
     return NextResponse.json({ detail: "Upstream connection error" }, { status: 502 });
