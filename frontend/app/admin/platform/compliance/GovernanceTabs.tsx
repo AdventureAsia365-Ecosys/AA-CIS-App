@@ -22,8 +22,10 @@ import {
   type ExceptionRow, type ExceptionsResp, type ReviewRow, type ReviewsResp, type RiskLevel, type SubjectKind,
 } from "@/lib/compliance";
 import { GOVERNANCE } from "./governance.messages";
+import { useReasonRule } from "../../_components/usePageLimits";
 
 const KEY = ["platform-compliance"];
+const TITLE_MIN = 3;   // technical-constant: a title that can be read, same as the API model
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md } as const;
 
@@ -47,6 +49,7 @@ type Decision = { row: ExceptionRow; action: "approve" | "reject" | "revoke" } |
 
 function ProposeModal({ open, onClose, maxDays, t }: { open: boolean; onClose: () => void; maxDays: number; t: GT }) {
   const qc = useQueryClient();
+  const rule = useReasonRule("high_impact", 2000);
   const toast = useToast();
   const { formatDate } = useFormat();
   const latest = maxExpiry(todayIso(), maxDays);
@@ -68,7 +71,7 @@ function ProposeModal({ open, onClose, maxDays, t }: { open: boolean; onClose: (
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
-  const ready = ref.trim() && title.trim().length >= 3 && reason.trim().length >= 20 && expires && !send.isPending;
+  const ready = ref.trim() && title.trim().length >= TITLE_MIN && rule.ok(reason) && expires && !send.isPending;
   return (
     <Modal open={open} onClose={send.isPending ? () => undefined : onClose} title={t("proposeTitle")} width={560}
       pinFooter testId="compliance-exception-form"
@@ -89,8 +92,8 @@ function ProposeModal({ open, onClose, maxDays, t }: { open: boolean; onClose: (
         <Field label={t("titleLabel")} required>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} />
         </Field>
-        <Field label={t("reason")} required hint={t("reasonHint")}>
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} rows={4} />
+        <Field label={t("reason")} required hint={t("reasonHint", rule.range)}>
+          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={rule.max} rows={4} />
         </Field>
         <Field label={t("compensating")}>
           <Textarea value={compensating} onChange={(e) => setCompensating(e.target.value)} maxLength={2000} rows={2} />
@@ -252,6 +255,7 @@ function reviewColumns(t: GT, fmt: Fmt): ColumnDef<ReviewRow, unknown>[] {
 
 function RecordReviewModal({ period, onClose, t }: { period: string; onClose: () => void; t: GT }) {
   const qc = useQueryClient();
+  const rule = useReasonRule("high_impact", 4000);
   const toast = useToast();
   const { formatDate } = useFormat();
   const [notes, setNotes] = useState("");
@@ -268,13 +272,13 @@ function RecordReviewModal({ period, onClose, t }: { period: string; onClose: ()
       footer={<span style={{ display: "inline-flex", gap: SPACE.sm }}>
         <Button variant="ghost" onClick={onClose} disabled={record.isPending}>{t("cancel")}</Button>
         <Button variant="primary" onClick={() => record.mutate()} testId="compliance-review-submit"
-          disabled={notes.trim().length < 20 || record.isPending}>{t("recordReview")}</Button>
+          disabled={!rule.ok(notes) || record.isPending}>{t("recordReview")}</Button>
       </span>}>
       <div style={grid}>
         {record.error && <ErrorState message={(record.error as Error).message} />}
         <p style={{ ...small, margin: 0 }}>{t("snapshotNote")} {formatDate(period)}</p>
-        <Field label={t("notes")} required hint={t("notesHint")}>
-          <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} rows={5} />
+        <Field label={t("notes")} required hint={t("notesHint", rule.range)}>
+          <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={rule.max} rows={5} />
         </Field>
         <Field label={t("actions")} hint={t("actionsHint")}>
           <Textarea value={actions} onChange={(e) => setActions(e.target.value)} maxLength={4000} rows={3} />

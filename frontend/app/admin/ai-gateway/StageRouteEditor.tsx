@@ -19,7 +19,7 @@ import {
 } from "../../_kit";
 import { MODELS } from "./models.messages";
 import {
-  BREAK_GLASS_MIN_CHARS, ChangeEvidenceFields, EMPTY_EVIDENCE, evidenceBody, evidenceReady, needsEvidence,
+  ChangeEvidenceFields, EMPTY_EVIDENCE, evidenceBody, evidenceReady, needsEvidence,
   type ChangeEvidence,
 } from "./ChangeEvidenceFields";
 import {
@@ -28,8 +28,9 @@ import {
   modelLabelIn,
   withVia,
 } from "./llmShared";
+import { useReasonRule } from "../_components/usePageLimits";
 
-const DEFAULT_SAMPLE_PCT = 10;
+const DEFAULT_SAMPLE_PCT = 10;   // technical-constant: what the form starts with; a person sets the saved value
 // Same key as RoutingTab LLM_CONFIG_KEY (not imported: RoutingTab imports this file).
 const LLM_CONFIG_QUERY = ["llm-config"] as const;
 const SAMPLE_QUICK = [0, 10, 20, 50, 100];
@@ -57,6 +58,7 @@ function shadowOptions(row: StageConfigRow): ModelOption[] {
  *  wrapping fieldset and the Save / Cancel row is hidden; the state line stays readable. */
 export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRow; readOnly?: boolean }) {
   const t = useT(MODELS);
+  const rule = useReasonRule("high_impact");
   const toast = useToast();
   const qc = useQueryClient();
 
@@ -144,8 +146,8 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
   }
 
   function confirmSave() {
-    if (askEvidence && !evidenceReady(evidence)) {
-      setEvidenceError(t("evidenceMissing", BREAK_GLASS_MIN_CHARS));
+    if (askEvidence && !evidenceReady(evidence, rule)) {
+      setEvidenceError(t("evidenceMissing", rule.range));
       return;
     }
     setConfirming(false);

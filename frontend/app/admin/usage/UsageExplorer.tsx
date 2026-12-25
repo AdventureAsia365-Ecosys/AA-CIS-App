@@ -24,7 +24,7 @@ import {
 } from "../../_kit";
 import { useChartColors } from "../../_kit/useTheme";
 import {
-  DEFAULTS, DIMENSIONS, GRANULARITIES, METRICS, NONE, RANGES, VIEWS_API, csvColumns, csvName, drillHref,
+  DEFAULTS, DIMENSIONS, GRANULARITIES, METRICS, NONE, RANGES, VIEWS_API, csvColumns, csvName, drillHref, errorRateRed,
   filterValues, fmtIct, fmtInt, fmtMetric, fmtMs, fmtPct, groupOf, invoicesPath, lastMonths, optionsPath,
   queryPath, readQuery, toggleValue, viewHref, type Dimension, type ExplorerResp, type ExplorerRow, type GroupKey,
   type InvoiceRow, type InvoicesResp, type Metric, type OptionsResp, type SavedView,
@@ -311,7 +311,8 @@ function Explorer() {
               <KpiTile size="sm" label={t("kpiLatency")} value={resp
                 ? `${fmtMs(resp.totals.avg_latency_ms)} / ${fmtMs(resp.totals.p95_latency_ms)}` : undefined} />
               <KpiTile size="sm" label={t("kpiErrors")} value={resp ? fmtPct(resp.totals.error_rate) : undefined}
-                valueTone={resp && (resp.totals.error_rate ?? 0) > 0.05 ? "danger" : undefined} />
+                info={resp?.limits ? t("kpiErrorsInfo", resp.limits.error_rate_red_pct) : undefined}
+                valueTone={resp && errorRateRed(resp) ? "danger" : undefined} />
               <KpiTile size="sm" label={t("kpiFallback")} info={t("kpiFallbackInfo")}
                 value={resp ? fmtPct(resp.totals.fallback_rate) : undefined} />
             </div>

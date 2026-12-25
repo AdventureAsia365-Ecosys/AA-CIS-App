@@ -21,7 +21,7 @@ export const TENANTS_API = "/api/admin/tenant-names";
 export const TENANTS_QUERY_KEY = ["admin-tenants", "include-inactive"] as const;
 
 /** Above this many choices the picker shows a search box over name, slug and id. */
-export const TENANT_SEARCH_MIN = 10;
+export const TENANT_SEARCH_MIN = 10;   // technical-constant: when a picker shows its search box
 
 export function shortId(id: string | null | undefined, n = 8): string {
   return id ? id.slice(0, n) : "—";

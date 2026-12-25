@@ -95,7 +95,7 @@ export function featuresFor(product: Product, catalogue: Feature[]): Feature[] {
 // Bounds the API applies (services/tenant_account/plans.py bound_limit): whole numbers up to int4 for counts, seats,
 // days and the RPM; the RPM at most RATE_LIMIT_RPM_MAX.
 export const INT4_MAX = 2 ** 31 - 1;
-export const RATE_LIMIT_RPM_MAX = 10000;
+export const RATE_LIMIT_RPM_MAX = 10000;   // technical-constant: typo guard, the limit is per plan
 const WHOLE_UNITS = new Set(["count_month", "seats", "days", "rpm"]);
 
 /** True when ``v`` (a valid decimal) is out of the bounds of its key's unit. */
@@ -305,7 +305,7 @@ export interface SubscriptionResp {
 
 // ── Leave pilot mode (AA-1086 G2): POST /admin/tenants/{id}/pilot/end, admin only, reason required ─────────────
 
-export const END_PILOT_REASON_MAX = 500;
+export const END_PILOT_REASON_MAX = 500;   // technical-constant: storage length
 export const endPilotPath = (tenantId: string) => `/api/admin/tenants/${tenantId}/pilot/end`;
 export interface EndPilotResp {
   tenant_id: string; is_pilot: boolean; changed: boolean; previous_pilot_ends_at: string | null;

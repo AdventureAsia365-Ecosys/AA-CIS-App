@@ -30,7 +30,7 @@ import { useChartColors } from "../../../_kit/useTheme";
 import {
   DELIVERY_PATH, DORA_KEYS, GUIDE_PATH, SEGMENTS, SETTINGS_HREF, commitUrl, docHref, doraN, doraValue, fmtHours,
   fmtNum, fmtRatio, fmtSeconds, prUrl, repoUrl, safeGithubUrl, segmentRows, shortSha, slowestSegment, sparkSeries,
-  statusTone, worstStatus,
+  statusTone, workflowRed, worstStatus,
   type ChangeRow, type DeliveryApp, type DeliveryResp, type DeployRow, type FlakyRow, type MetricKey, type MetricStatus,
   type WorkflowRow,
 } from "@/lib/deliveryMetrics";
@@ -265,7 +265,7 @@ function SegmentsSection({ app, t }: { app: DeliveryApp; t: DT }) {
   );
 }
 
-function useCiColumns(t: DT): ColumnDef<WorkflowRow, unknown>[] {
+function useCiColumns(t: DT, redPct: number | undefined): ColumnDef<WorkflowRow, unknown>[] {
   return useMemo(() => [
     { id: "name", header: t("colWorkflow"), accessorKey: "name",
       cell: ({ row: { original: w } }) => <span style={{ fontSize: TYPE.small }}>{w.name}</span> },
@@ -273,7 +273,7 @@ function useCiColumns(t: DT): ColumnDef<WorkflowRow, unknown>[] {
       cell: ({ row: { original: w } }) => <span style={small}>{t(`kind${w.kind}` as Parameters<DT>[0])}</span> },
     { id: "runs", header: t("colRunsN"), accessorKey: "runs" },
     { id: "fail", header: t("colFailRate"), accessorKey: "failure_rate",
-      cell: ({ row: { original: w } }) => <span style={{ color: (w.failure_rate ?? 0) > 0 ? K.danger : K.ink2 }}>
+      cell: ({ row: { original: w } }) => <span style={{ color: workflowRed(w.failure_rate, redPct) ? K.danger : K.ink2 }}>
         {fmtRatio(w.failure_rate)} ({w.failures})</span> },
     { id: "p50", header: t("colP50"), accessorKey: "p50_s", cell: ({ row: { original: w } }) => fmtSeconds(w.p50_s) },
     { id: "p95", header: t("colP95"), accessorKey: "p95_s", cell: ({ row: { original: w } }) => fmtSeconds(w.p95_s) },
@@ -281,14 +281,13 @@ function useCiColumns(t: DT): ColumnDef<WorkflowRow, unknown>[] {
     { id: "minutes", header: t("colMinutes"), accessorKey: "minutes" },
     { id: "last", header: t("colLast"), cell: ({ row: { original: w } }) => (
       <Ext href={safeGithubUrl(w.last_url)}>{w.last_result ?? "—"}</Ext>) },
-  ], [t]);
-}
+  ], [t, redPct]);}
 
-function CiSection({ app, t }: { app: DeliveryApp; t: DT }) {
-  const columns = useCiColumns(t);
+function CiSection({ app, redPct, t }: { app: DeliveryApp; redPct: number | undefined; t: DT }) {
+  const columns = useCiColumns(t, redPct);
   const when = useRangeWhen();
   return (
-    <Section title={t("secCi")} description={t("secCiDesc", when)} testId="delivery-ci">
+    <Section title={t("secCi")} description={t("secCiDesc", when, redPct ?? null)} testId="delivery-ci">
       <DataTable<WorkflowRow> tableId={`delivery-ci-${app.id}`} data={app.ci.workflows} columns={columns}
         getRowId={(w) => w.name} paginate={false} searchable={false} tableMinWidth={820} enableCsv
         csvFilename={`ci-health-${app.id}.csv`} emptyTitle={t("noValue")} />
@@ -362,7 +361,7 @@ function QueueSection({ app, t }: { app: DeliveryApp; t: DT }) {
   );
 }
 
-function AppTab({ app, t }: { app: DeliveryApp; t: DT }) {
+function AppTab({ app, redPct, t }: { app: DeliveryApp; redPct: number | undefined; t: DT }) {
   return (
     <div style={grid} data-testid={`delivery-app-${app.id}`}>
       <div style={{ ...small, display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
@@ -375,7 +374,7 @@ function AppTab({ app, t }: { app: DeliveryApp; t: DT }) {
       <AppTrend app={app} />
       <DeploysSection app={app} t={t} />
       <SegmentsSection app={app} t={t} />
-      <CiSection app={app} t={t} />
+      <CiSection app={app} redPct={redPct} t={t} />
       <FailedSection app={app} t={t} />
       <FlakySection app={app} t={t} />
       <QueueSection app={app} t={t} />
@@ -476,7 +475,7 @@ function Content({ data, t }: { data: DeliveryResp; t: DT }) {
         ...data.apps.map((a) => ({ key: a.id, label: a.name })),
       ]} />
       {active === QUEUE_TAB ? <MergeQueueTab /> : active === GIT_TAB ? <GitMapTab />
-        : app ? <AppTab app={app} t={t} /> : <Overview data={data} t={t} open={open} />}
+        : app ? <AppTab app={app} redPct={data.thresholds?.workflow_failure_red_pct} t={t} /> : <Overview data={data} t={t} open={open} />}
     </div>
   );
 }

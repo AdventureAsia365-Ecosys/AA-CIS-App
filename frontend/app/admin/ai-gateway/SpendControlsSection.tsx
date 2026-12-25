@@ -34,7 +34,7 @@ import { usePageAccess } from "./usePageAccess";
 import { useRefusalText } from "./useRefusalText";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
-const TABLE_MIN_WIDTH = 760;
+const TABLE_MIN_WIDTH = 760;   // technical-constant: layout width, the card scrolls
 
 function useSpendControls() {
   return useQuery({

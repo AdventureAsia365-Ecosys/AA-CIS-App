@@ -63,7 +63,7 @@ import { DM } from "./messages";
 const DATA_PATH = "/api/admin/data-model";
 const DATA_KEY = ["admin", "data-model"] as const;
 const ALL = "__all__";
-const LIST_LIMIT = 400; // rows rendered at once; the search narrows the rest
+const LIST_LIMIT = 400;   // technical-constant: rows rendered at once; the search narrows the rest
 
 const CHANGE_TONE: Record<ChangeKind, Tone> = { added: "success", changed: "warning" };
 const CHANGE_KEY = { added: "changeAdded", changed: "changeChanged" } as const satisfies Record<ChangeKind, string>;

@@ -8,7 +8,6 @@ import { WM_API } from "./writingMemory.ts";
 export const CLAIM_API = `${WM_API}/claim-labels`;
 export const REVIEW_PAGE = 25;
 export const CLAIMS_PAGE = 50;
-export const BULK_MAX = 500;
 
 export type ClaimLabel = "ok" | "violation" | "unsure";
 export type Answer = "correct" | "wrong" | "unsure";
@@ -196,8 +195,8 @@ export function acceptable(items: Pick<ReviewItem, "item_id" | "status" | "propo
   return items.filter((i) => i.status === "open" && i.proposal).map((i) => i.item_id);
 }
 
-/** Item ids in chunks the accept endpoint takes (at most BULK_MAX per call). */
-export function chunks<T>(xs: T[], size = BULK_MAX): T[][] {
+/** Item ids in chunks the accept endpoint takes (`size` per call: the API's limit, lib/pageLimits.ts). */
+export function chunks<T>(xs: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < xs.length; i += size) out.push(xs.slice(i, i + size));
   return out;

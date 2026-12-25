@@ -23,22 +23,24 @@ import { BATCHES } from "./batches.messages";
 import { usePageAccess } from "./usePageAccess";
 import { useAccountIds } from "../_components/useAwsAccounts";
 import { stageShown } from "@/lib/issueIds";
+import { usePageLimits } from "../_components/usePageLimits";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
-const TABLE_MIN_WIDTH = 1080;
+const TABLE_MIN_WIDTH = 1080;   // technical-constant: layout width, the card scrolls
 
 function SendDrawer({ onClose }: { onClose: () => void }) {
   const t = useT(BATCHES);
+  const limits = usePageLimits()?.ai_batch;
   const toast = useToast();
   const qc = useQueryClient();
   const [draft, setDraft] = useState<BatchDraft>(BATCH_DRAFT);
   const [confirming, setConfirming] = useState(false);
   const [apiError, setApiError] = useState("");
   const set = (p: Partial<BatchDraft>) => setDraft((d) => ({ ...d, ...p }));
-  const body = batchSendBody(draft);
+  const body = batchSendBody(draft, limits);
   const tourCount = parseTourIds(draft.tours).ids.length;
   const toursError = body === "tours" && draft.tours.trim() !== "" ? t("errTours")
-    : body === "tour_ids_bad" ? t("errToursBad") : body === "too_many" ? t("errTooMany") : undefined;
+    : body === "tour_ids_bad" ? t("errToursBad") : body === "too_many" ? t("errTooMany", limits?.max_tours ?? 0) : undefined;
 
   const mut = useMutation({
     mutationFn: () => apiSend(BATCHES_API, { method: "POST", body, admin: true }),
@@ -77,7 +79,7 @@ function SendDrawer({ onClose }: { onClose: () => void }) {
             onChange={(e) => set({ tours: e.target.value })} data-testid="batch-send-tours" />
         </Field>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: SPACE.md }}>
-          <Field label={t("fieldCap")} hint={t("capHint")} error={body === "cap" ? t("errCap") : undefined} required>
+          <Field label={t("fieldCap")} hint={t("capHint")} error={body === "cap" ? t("errCap", limits?.max_cap_usd ?? null) : undefined} required>
             <Input inputMode="decimal" value={draft.cap} disabled={mut.isPending} style={{ fontFamily: mono }}
               onChange={(e) => set({ cap: e.target.value })} data-testid="batch-send-cap" />
           </Field>

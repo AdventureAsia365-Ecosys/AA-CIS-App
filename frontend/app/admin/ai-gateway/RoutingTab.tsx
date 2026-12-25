@@ -39,12 +39,13 @@ import { LlmAvailabilityCard } from "./LlmAvailabilityCard";
 import { StageCoverageCard } from "./StageCoverageCard";
 import { MODELS } from "./models.messages";
 import {
-  BREAK_GLASS_MIN_CHARS, ChangeEvidenceFields, EMPTY_EVIDENCE, evidenceBody, evidenceReady, needsEvidence,
+  ChangeEvidenceFields, EMPTY_EVIDENCE, evidenceBody, evidenceReady, needsEvidence,
   type ChangeEvidence,
 } from "./ChangeEvidenceFields";
 import { StageRouteEditor } from "./StageRouteEditor";
 import { usePageAccess } from "./usePageAccess";
 import { useDomainText } from "./useDomainText";
+import { useReasonRule } from "../_components/usePageLimits";
 
 const STAGE_GROUP_LABELS: Record<string, string> = Object.fromEntries(STAGE_GROUPS.map((g) => [g.key, g.label]));
 
@@ -125,6 +126,7 @@ function ModelRow({ row, showAccount, domain }: {
   row: StageConfigRow; showAccount: boolean; domain?: InvariantStage;
 }) {
   const t = useT(MODELS);
+  const rule = useReasonRule("high_impact");
   const { formatDateTime } = useFormat();
   const stageLabels = useLocalized({ en: STAGE_LABELS, vi: STAGE_LABELS_VI });
   const toast = useToast();
@@ -174,8 +176,8 @@ function ModelRow({ row, showAccount, domain }: {
   });
 
   function confirmSave() {
-    if (askEvidence && !evidenceReady(evidence)) {
-      setEvidenceError(t("evidenceMissing", BREAK_GLASS_MIN_CHARS));
+    if (askEvidence && !evidenceReady(evidence, rule)) {
+      setEvidenceError(t("evidenceMissing", rule.range));
       return;
     }
     setConfirming(false);

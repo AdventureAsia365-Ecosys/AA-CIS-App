@@ -38,6 +38,7 @@ type Preview = {
 };
 
 const BASE = "/api/admin/photos";
+const LINK_MIN = 10;   // technical-constant: shorter text cannot be a link; the API reads the link itself
 const KINDS = ["auto", "tour_folders", "place_library", "sheets", "root"] as const;
 const KIND_LABEL: Record<string, "kindAuto" | "kindTourFolders" | "kindPlaceLibrary" | "kindSheets" | "kindRoot"> = {
   auto: "kindAuto", tour_folders: "kindTourFolders", place_library: "kindPlaceLibrary", sheets: "kindSheets",
@@ -344,7 +345,7 @@ function LinkField({ link, busy, inputRef, onChange, onPreview }: {
       <div style={{ display: "flex", gap: SPACE.sm }}>
         <Input ref={inputRef} value={link} onChange={(e) => onChange(e.target.value)}
                placeholder="https://drive.google.com/drive/folders/…" style={{ flex: 1 }} />
-        <Button onClick={onPreview} disabled={busy !== null || link.trim().length < 10}>
+        <Button onClick={onPreview} disabled={busy !== null || link.trim().length < LINK_MIN}>
           {busy === "preview" ? t("previewing") : t("preview")}
         </Button>
       </div>

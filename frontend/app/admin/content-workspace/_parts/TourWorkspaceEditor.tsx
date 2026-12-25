@@ -41,6 +41,7 @@ import { Checklist, History, PricePanel, Preview } from "./Panels";
 import type { PhotoCtx } from "./ImagePicker";
 import type { PlaceCtx } from "./PlacePicker";
 import { stack } from "./stack";
+import { useReasonRule } from "../../_components/usePageLimits";
 
 type Status = "idle" | "saving" | "saved" | "error" | "stale";
 type T = Translator<typeof CW.en>;
@@ -332,6 +333,7 @@ function SaveBar({ tourId, view, readOnly, form, dirty, status, reason, setReaso
   reason: string; setReason: (r: string) => void; onCreate: () => void; onSave: (reason: string) => void;
 }) {
   const t = useT(CW);
+  const rule = useReasonRule();
   if (readOnly) return null;
   if (!tourId) {
     return (
@@ -348,11 +350,11 @@ function SaveBar({ tourId, view, readOnly, form, dirty, status, reason, setReaso
   if (!view?.reason_required) return null;
   return (
     <div style={stack(8)}>
-      <Field label={t("reason")} hint={t("reasonHint")}>
+      <Field label={t("reason")} hint={`${t("reasonHint")}. ${rule.range}`}>
         <Input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} style={{ width: "100%" }} />
       </Field>
       <div>
-        <Button variant="primary" disabled={!dirty || reason.trim().length < 3 || status === "saving"}
+        <Button variant="primary" disabled={!dirty || !rule.ok(reason) || status === "saving"}
           onClick={() => onSave(reason.trim())}>{t("saveDraft")}</Button>
       </div>
     </div>

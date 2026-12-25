@@ -55,8 +55,8 @@ import {
 } from "@/lib/platform";
 import { AUDIT } from "./messages";
 
-const PAGE_LIMIT = 50;
-const PHONE_PAGE_LIMIT = 25;
+const PAGE_LIMIT = 50;   // technical-constant: page size
+const PHONE_PAGE_LIMIT = 25;   // technical-constant: page size on a phone
 
 // Read when a page is fetched, not from the query key: crossing the 768 px breakpoint (rotation, or the first
 // render before useIsPhone settles after hydration) must not drop the older pages already loaded.

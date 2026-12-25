@@ -19,8 +19,8 @@ export const FILTERS = ["no_price", "suggested", "needs_review", "parsed", "conf
 export type RefFilter = (typeof FILTERS)[number];
 export const BASES = ["per_person", "per_group", "from"] as const;
 export type Basis = (typeof BASES)[number];
-export const MAX_NOTE = 500;
-export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+export const MAX_NOTE = 500;   // technical-constant: storage length
+export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;   // technical-constant: the API Gateway request size
 
 export interface SavedPrice {
   amount: string;

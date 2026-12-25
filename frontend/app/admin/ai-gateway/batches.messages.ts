@@ -58,8 +58,9 @@ export const BATCHES = defineMessages(
     drillLabel: "Fallback drill: run one tour the normal way even if its batch reply is fine",
     errTours: "Add at least one tour id.",
     errToursBad: "Every line must be a tour id (a UUID).",
-    errTooMany: "At most 200 tours in one batch.",
-    errCap: "The cap must be above 0 and at most 100.",
+    errTooMany: (max: number) => `At most ${max} tours in one batch.`,
+    errCap: (max: number | null) => (max === null ? "The cap must be above 0."
+      : `The cap must be above 0 and at most ${max}.`),
     errRunBatch: "The run batch id must be a UUID.",
     cancel: "Close",
     sending: "Sending",
@@ -129,8 +130,9 @@ export const BATCHES = defineMessages(
     drillLabel: "Diễn tập dự phòng: chạy một tour theo cách thường dù câu trả lời của lô vẫn tốt",
     errTours: "Thêm ít nhất một mã tour.",
     errToursBad: "Mỗi dòng phải là một mã tour (UUID).",
-    errTooMany: "Tối đa 200 tour một lô.",
-    errCap: "Trần phải lớn hơn 0 và tối đa 100.",
+    errTooMany: (max: number) => `Tối đa ${max} tour một lô.`,
+    errCap: (max: number | null) => (max === null ? "Trần phải lớn hơn 0."
+      : `Trần phải lớn hơn 0 và tối đa ${max}.`),
     errRunBatch: "Mã batch của lượt chạy phải là UUID.",
     cancel: "Đóng",
     sending: "Đang gửi",

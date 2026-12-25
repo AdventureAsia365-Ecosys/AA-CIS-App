@@ -12,6 +12,7 @@ import { S } from "./sourceCheck.messages";
 import { W } from "./workspace.messages";
 import type { Busy } from "./useReviewActions";
 import type { PublishBlock, StepState } from "@/lib/reviewWorkspace";
+import { useReasonRule } from "../_components/usePageLimits";
 
 type T = Translator<typeof W.en>;
 
@@ -107,11 +108,12 @@ function StatusLine({ phone, reasonOk, status, dirty, reason }: {
   phone: boolean; reasonOk: boolean; status: string; dirty: boolean; reason: string | null;
 }) {
   const t = useT(W);
+  const rule = useReasonRule();
   // On a phone the help is read by screen readers only (the bar keeps to three short rows), unless it is wrong.
   const helpStyle = phone && reasonOk ? SR_ONLY : { color: reasonOk ? K.muted : K.danger };
   return (
     <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", fontSize: TYPE.caption }}>
-      <span id="rv-why-help" style={helpStyle}>{t("whyHelp")}</span>
+      <span id="rv-why-help" style={helpStyle}>{t("whyHelp", rule.range)}</span>
       <span style={{ color: dirty ? K.ink : K.muted, fontWeight: dirty ? 600 : 400 }}>{status}</span>
       {reason != null && <span id="rv-bar-why" role="status" style={{ color: K.ink }}>{reason}</span>}
     </div>

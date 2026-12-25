@@ -23,6 +23,7 @@ import { DraftNow, GuideDetails } from "./SettingGuide";
 import { ScopeCurrent, ScopeFields } from "./SettingScope";
 import { post } from "./settingsApi";
 import { useSettingWords } from "./useSettingWords";
+import { useReasonRule } from "../../_components/usePageLimits";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
@@ -96,6 +97,7 @@ function ApplyChoice({ item, twoPerson, loosening, apply, onApply }: {
 
 /** The change form's state and what follows from it: the problem, the scope's target, whether it can be sent. */
 function useProposeForm(item: SettingItem, twoPerson: boolean, canWrite: boolean) {
+  const rule = useReasonRule("high_impact", 2000);
   // AA-963 / AA-970 (S282): an agency feature switch off by default opens on One agency (lib initialScope).
   const [scope, setScope] = useState<ScopeChoice>(() => initialScope(item));
   const [draft, setDraft] = useState<ProposalDraft>({
@@ -103,7 +105,7 @@ function useProposeForm(item: SettingItem, twoPerson: boolean, canWrite: boolean
     apply: canApplyAtOnce(item, twoPerson),
   });
   const [busy, setBusy] = useState(false);
-  const problem = draftProblem(item, draft);
+  const problem = draftProblem(item, draft, rule);
   const tenant = scopeTenant(scope);
   const target = scopeTarget(item, tenant);
   const blocked = !!problem || busy || !canWrite || !scopeReady(scope) || !!openProposal(item, tenant);
@@ -117,7 +119,7 @@ function useProposeForm(item: SettingItem, twoPerson: boolean, canWrite: boolean
     setScope(c);
     set({ text: draftText(item, scopeTarget(item, scopeTenant(c)).value) });
   };
-  return { draft: sent, set, scope, pickScope, busy, setBusy, problem, tenant, target, blocked, touched, loosening };
+  return { rule, draft: sent, set, scope, pickScope, busy, setBusy, problem, tenant, target, blocked, touched, loosening };
 }
 
 export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDone }: {
@@ -126,7 +128,7 @@ export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDo
   const t = useT(SETTINGS);
   const toast = useToast();
   const { problem: problemText } = useSettingWords();
-  const { draft, set, scope, pickScope, busy, setBusy, problem, tenant, target, blocked, touched, loosening } =
+  const { rule, draft, set, scope, pickScope, busy, setBusy, problem, tenant, target, blocked, touched, loosening } =
     useProposeForm(item, twoPerson, canWrite);
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
@@ -160,7 +162,7 @@ export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDo
         <ScopeNotes item={item} tenant={tenant} effectiveFrom={draft.effectiveFrom} />
         <ValueInput item={item} text={draft.text} onText={(text) => set({ text })} />
         <DraftNow item={item} text={draft.text} valueOf={valueOf} />
-        <Field label={t("reason")} required hint={t("reasonHint")}>
+        <Field label={t("reason")} required hint={t("reasonHint", rule.range)}>
           <Textarea rows={3} value={draft.reason} onChange={(e) => set({ reason: e.target.value })}
             data-testid="settings-propose-reason" />
         </Field>

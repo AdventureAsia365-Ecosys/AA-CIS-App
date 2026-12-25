@@ -8,10 +8,10 @@ export const VIEW_AS = defineMessages(
     // start dialog (Tenant 360)
     startButton: "View as partner",
     startTitle: (name: string) => `View ${name} as the partner sees it`,
-    startIntro: "You see the partner's own pages, read only: nothing can be changed. The session lasts at most 60 "
-      + "minutes, needs a reason and is recorded with every page you open.",
+    startIntro: (max: number | null) => "You see the partner's own pages, read only: nothing can be changed. The session "
+      + `${max === null ? "" : `lasts at most ${max} minutes, `}needs a reason and is recorded with every page you open.`,
     reasonLabel: "Reason",
-    reasonHint: "Why you need to look (3 to 500 characters). Stored with the session.",
+    reasonHint: (range: string) => `Why you need to look (${range}). Stored with the session.`,
     ticketLabel: "Ticket (optional)",
     ticketHint: "A support ticket reference, at most 120 characters.",
     minutesLabel: "Length",
@@ -19,9 +19,9 @@ export const VIEW_AS = defineMessages(
     start: "Start view",
     starting: "Starting…",
     cancel: "Cancel",
-    err_reason: "Give a reason of 3 to 500 characters.",
+    err_reason: (range: string) => `Give a reason of ${range}.`,
     err_ticket: "At most 120 characters.",
-    err_minutes: "Pick 5 to 60 minutes.",
+    err_minutes: (min: number, max: number) => `Pick ${min} to ${max} minutes.`,
     startFailed: "The view could not be started",
     // banner
     bannerTitle: (name: string) => `Viewing ${name} as the partner`,
@@ -70,10 +70,10 @@ export const VIEW_AS = defineMessages(
   {
     startButton: "Xem như đối tác",
     startTitle: (name: string) => `Xem ${name} như đối tác thấy`,
-    startIntro: "Bạn xem các trang của chính đối tác, chỉ đọc: không thay đổi được gì. Phiên kéo dài tối đa 60 phút, "
-      + "cần lý do và được ghi lại cùng mọi trang bạn mở.",
+    startIntro: (max: number | null) => "Bạn xem các trang của chính đối tác, chỉ đọc: không thay đổi được gì. Phiên "
+      + `${max === null ? "" : `kéo dài tối đa ${max} phút, `}cần lý do và được ghi lại cùng mọi trang bạn mở.`,
     reasonLabel: "Lý do",
-    reasonHint: "Vì sao cần xem (3 đến 500 ký tự). Lưu cùng phiên.",
+    reasonHint: (range: string) => `Vì sao cần xem (${range}). Lưu cùng phiên.`,
     ticketLabel: "Phiếu hỗ trợ (không bắt buộc)",
     ticketHint: "Mã phiếu hỗ trợ, tối đa 120 ký tự.",
     minutesLabel: "Thời lượng",
@@ -81,9 +81,9 @@ export const VIEW_AS = defineMessages(
     start: "Bắt đầu xem",
     starting: "Đang bắt đầu…",
     cancel: "Huỷ",
-    err_reason: "Nhập lý do từ 3 đến 500 ký tự.",
+    err_reason: (range: string) => `Nhập lý do dài ${range}.`,
     err_ticket: "Tối đa 120 ký tự.",
-    err_minutes: "Chọn từ 5 đến 60 phút.",
+    err_minutes: (min: number, max: number) => `Chọn từ ${min} đến ${max} phút.`,
     startFailed: "Không bắt đầu được phiên xem",
     bannerTitle: (name: string) => `Đang xem ${name} như đối tác`,
     bannerReadOnly: "Chỉ đọc. Không thao tác nào ở đây thay đổi tài khoản đối tác. Mọi trang bạn mở đều được ghi lại.",

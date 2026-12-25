@@ -17,9 +17,11 @@ import {
   agencyNames, effectiveShown, agencyFeatureSwitch, hasScopeChoice, initialScope, platformSwitchWarning, agencyOptions,
   agenciesPath, allAgencies, AGENCIES_API, loosens,
 } from "./settingsRegistry.ts";
+import { reasonRule } from "./pageLimits.ts";
 import { canReadAdminPath, canWriteAdminPath } from "./rbac.ts";
 import { ADMIN_IA } from "./adminIa.ts";
 
+const RULE = reasonRule(20);
 const INT = { key: "cis.publish.daily_limit_default", app: "cis", area: "publish", label: "Daily publish limit",
   description: "Posts per day.", value_type: "int", unit: "posts/day", min_value: 1, max_value: 1000,
   allowed_values: null, default_value: 20, scope_kind: "platform", impact: "high", approval: "maker_checker",
@@ -82,11 +84,11 @@ test("parseDraft follows the definition (the reader's rules)", () => {
 
 test("the form needs a 20-character reason and, where required, evidence", () => {
   const draft = { text: "25", reason: "short", evidence: "", effectiveFrom: "", apply: true };
-  assert.deepEqual(draftProblem(INT, draft), { id: "reasonShort", arg: "20" });
+  assert.deepEqual(draftProblem(INT, draft, RULE), { id: "reasonShort", arg: "20" });
   const ok = { ...draft, reason: "lower the default for the trial period" };
-  assert.equal(draftProblem(INT, ok), null);
-  assert.deepEqual(draftProblem(RATIO, { ...ok, text: "3.364" }), { id: "evidence" });
-  assert.equal(draftProblem(RATIO, { ...ok, text: "3.364", evidence: "replay:zz-1" }), null);
+  assert.equal(draftProblem(INT, ok, RULE), null);
+  assert.deepEqual(draftProblem(RATIO, { ...ok, text: "3.364" }, RULE), { id: "evidence" });
+  assert.equal(draftProblem(RATIO, { ...ok, text: "3.364", evidence: "replay:zz-1" }, RULE), null);
   const body = proposalBody(INT, { version: 2 }, { ...ok, evidence: " ", effectiveFrom: "" });
   assert.deepEqual(body, { value: 25, reason: "lower the default for the trial period", evidence_ref: null,
     effective_from: null, base_version: 2, apply: true });
@@ -181,7 +183,7 @@ test("a decimal key takes a decimal comma or point; a whole-number key takes dig
   assert.deepEqual(parseNumber("", false), { error: { id: "number" } });
   const ok = { text: "3,364", reason: "the replay of stored blogs measured it", evidence: "replay:zz-1",
     effectiveFrom: "", apply: true };
-  assert.equal(draftProblem(RATIO, ok), null);
+  assert.equal(draftProblem(RATIO, ok, RULE), null);
   assert.equal(proposalBody(RATIO, { version: 0 }, ok).value, 3.364);
 });
 
@@ -354,8 +356,8 @@ test("a change may not be dated in the past; the input's min is now, to the minu
   assert.equal(effectiveInPast("2026-11-14T09:00:00Z", NOW), true);
   assert.equal(effectiveInPast("2026-11-14T09:58:00Z", NOW), false);           // inside the grace: counts as now
   assert.equal(effectiveInPast("2026-11-15T09:00:00Z", NOW), false);
-  assert.deepEqual(draftProblem(INT, { ...ok, effectiveFrom: "2026-11-13T09:00:00Z" }, NOW), { id: "effectivePast" });
-  assert.equal(draftProblem(INT, { ...ok, effectiveFrom: "2026-11-20T09:00:00Z" }, NOW), null);
+  assert.deepEqual(draftProblem(INT, { ...ok, effectiveFrom: "2026-11-13T09:00:00Z" }, RULE, NOW), { id: "effectivePast" });
+  assert.equal(draftProblem(INT, { ...ok, effectiveFrom: "2026-11-20T09:00:00Z" }, RULE, NOW), null);
   assert.match(localMinute(new Date(2026, 10, 4, 9, 5, 30)), /^2026-11-04T09:05$/);
 });
 

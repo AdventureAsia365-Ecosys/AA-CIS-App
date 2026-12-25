@@ -340,6 +340,15 @@ retired env name, and any new override without its window in `tests/unit/snapsho
 (at most 14 days; red once `remove_by` passes, until a `settings-edit` migration retires it). A migration changes
 fields of existing keys through a `settings-edit` block (`scripts/settings/gen_compiled_defaults.py`).
 
+**Limits of the admin pages (AA-1255).** A page never writes a policy number: `GET /admin/page-limits`
+(`api/routers/admin_page_limits.py`, every staff role) answers the least reason lengths, the view-as minutes and the
+call sizes in force; forms read it through `useReasonRule()` / `usePageLimits()`
+(`frontend/app/admin/_components/usePageLimits.ts`). The API enforces the same settings (`shared/admin_limits.py`:
+request models use `OrdinaryReason` or `HighImpactReason` instead of a length of their own). Two reason lengths exist:
+ordinary (`cis.platform.reason_min_chars`, 3) and high impact (`cis.platform.reason_high_impact_min_chars`, 20: money,
+sign-in, settings, governance, break glass). `tests/unit/test_aa1449_frontend_constants_lint.py` fails on a new
+policy number in `frontend/app/admin` or `frontend/lib`; a true technical one carries `technical-constant: <why>`.
+
 **Change rules (AA-1096 S280 UX fix round).** A change may not be dated in the past (`settings_registry.effective_start`:
 422 `effective_in_past`, five minutes of grace count as now; the CRM relay applies it before relaying), and the newest
 decision wins: an approval in force supersedes every other approved row of its scope, scheduled ones included (the

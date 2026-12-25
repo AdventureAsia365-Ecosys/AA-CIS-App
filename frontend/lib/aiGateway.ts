@@ -7,6 +7,7 @@
 // account directory (useAwsAccounts); the only key used is the LLM account constant of lib/awsAccounts.
 
 import { LLM_ACCOUNT, VENDOR_CONNECTION_LABELS } from "./awsAccounts.ts";
+import type { PageLimits, ReasonRule } from "./pageLimits";
 
 export type ProviderStatus =
   | "ok" | "degraded" | "open" | "low" | "cap_reached" | "disabled" | "unknown"
@@ -1428,8 +1429,8 @@ export const DEGRADE_MODES = ["queue_retry", "basic_narration", "last_saved_text
   "none"] as const;
 export type DegradeMode = (typeof DEGRADE_MODES)[number];
 /** The table's limits (migration 345 CHECKs). */
-export const PROFILE_REASON_MAX = 500;
-export const PROFILE_BUDGET_MAX = 100000;
+export const PROFILE_REASON_MAX = 500;   // technical-constant: table CHECK (migration 345)
+export const PROFILE_BUDGET_MAX = 100000;   // technical-constant: table CHECK (migration 345)
 
 export interface AppProfile {
   app: ProfileApp;
@@ -1470,10 +1471,11 @@ export type AppProfileError = "budget" | "reason" | "unchanged";
 
 /**
  * The PATCH body from the editor: only the fields that changed (the API keeps the rest). Switching AI off needs a
- * reason of 3 to 500 characters (sent as `reason`); a budget is "" (cleared) or a number from 0 to 100000. A string
+ * reason as long as `rule` asks (sent as `reason`); a budget is "" (cleared) or a number from 0 to 100000. A string
  * is the error key of the first wrong field. Pure.
  */
-export function appProfileBody(before: AppProfile, d: AppProfileDraft): Record<string, unknown> | AppProfileError {
+export function appProfileBody(before: AppProfile, d: AppProfileDraft,
+  rule: ReasonRule): Record<string, unknown> | AppProfileError {
   const body: Record<string, unknown> = {};
   const text = d.budget.trim();
   let budget: number | null = null;
@@ -1483,7 +1485,7 @@ export function appProfileBody(before: AppProfile, d: AppProfileDraft): Record<s
     budget = Math.round(v * 10000) / 10000;
   }
   const reason = d.reason.trim();
-  if (!d.ai_enabled && (reason.length < 3 || reason.length > PROFILE_REASON_MAX)) return "reason";
+  if (!d.ai_enabled && !rule.ok(reason)) return "reason";
   if (d.ai_enabled !== before.ai_enabled) body.ai_enabled = d.ai_enabled;
   if (!d.ai_enabled && reason !== (before.disabled_reason ?? "")) body.reason = reason;
   if (d.bulk_paused !== before.bulk_paused) body.bulk_paused = d.bulk_paused;
@@ -1541,8 +1543,6 @@ export const BATCHES_API = "/api/admin/ai-gateway/batches";
 export const BATCHES_KEY = ["ai-gateway", "batches"] as const;
 export const BATCH_CONSUMERS = ["s1_attempt1", "a3_atomize"] as const;
 export type BatchConsumer = (typeof BATCH_CONSUMERS)[number];
-export const BATCH_MAX_TOURS = 200;
-export const BATCH_MAX_CAP_USD = 100;
 
 export interface BatchRow {
   job_id: string;
@@ -1627,15 +1627,15 @@ export function parseTourIds(text: string): { ids: string[]; bad: string[] } {
   return { ids, bad };
 }
 
-/** The POST body, or the reason it cannot be sent (tours | tour_ids_bad | too_many | cap | run_batch). Pure. */
-export function batchSendBody(d: BatchDraft): Record<string, unknown> | "tours" | "tour_ids_bad" | "too_many" | "cap"
+/** The POST body, or the reason it cannot be sent, under the API's batch limits (tours | tour_ids_bad | too_many | cap | run_batch). Pure. */
+export function batchSendBody(d: BatchDraft, limits?: PageLimits["ai_batch"]): Record<string, unknown> | "tours" | "tour_ids_bad" | "too_many" | "cap"
   | "run_batch" {
   const { ids, bad } = parseTourIds(d.tours);
   if (bad.length) return "tour_ids_bad";
   if (!ids.length) return "tours";
-  if (ids.length > BATCH_MAX_TOURS) return "too_many";
+  if (limits && ids.length > limits.max_tours) return "too_many";
   const cap = Number(d.cap);
-  if (!Number.isFinite(cap) || cap <= 0 || cap > BATCH_MAX_CAP_USD) return "cap";
+  if (!Number.isFinite(cap) || cap <= 0 || (limits && cap > limits.max_cap_usd)) return "cap";
   const run = d.runBatchId.trim().toLowerCase();
   if (run && !UUID_RE.test(run)) return "run_batch";
   const body: Record<string, unknown> = { consumer: d.consumer, tour_ids: ids, cap_usd: cap, dry_run: d.dryRun };

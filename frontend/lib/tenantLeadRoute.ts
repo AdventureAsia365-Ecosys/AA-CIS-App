@@ -28,8 +28,8 @@ export interface LeadRouteDraft { channel: LeadChannel; url: string; email: stri
 export interface LeadRouteBody { lead_channel: LeadChannel; lead_webhook_url: string | null; lead_email: string | null }
 export interface LeadRouteProblem { field: LeadRouteField; code: string }
 
-export const WEBHOOK_URL_MAX = 500;
-export const EMAIL_MAX = 254;
+export const WEBHOOK_URL_MAX = 500;   // technical-constant: storage length
+export const EMAIL_MAX = 254;   // technical-constant: the longest e-mail address (RFC 5321)
 
 export const leadRoutePath = (tenantId: string) =>
   `/api/admin/tenants/${encodeURIComponent(tenantId)}/tripplanner-site/lead-route`;

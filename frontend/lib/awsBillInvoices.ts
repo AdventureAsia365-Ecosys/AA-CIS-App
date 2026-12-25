@@ -51,7 +51,7 @@ export interface LinkedInvoice {
 }
 
 /** The largest PDF the API takes (the CIS 514 CHECK; its base64 fits the API Gateway payload). */
-export const MAX_INVOICE_PDF_BYTES = 5 * 1024 * 1024;
+export const MAX_INVOICE_PDF_BYTES = 5 * 1024 * 1024;   // technical-constant: table CHECK (CIS 514)
 
 /** The BFF path of a month's invoices, one invoice's action, or its PDF (JSON + base64). */
 export function invoicePath(accountKey: string, month: string,

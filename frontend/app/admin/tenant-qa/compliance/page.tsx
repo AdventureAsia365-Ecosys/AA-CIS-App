@@ -17,6 +17,7 @@ import {
 import SocialContentSubNav, { SocialContentSplit } from "../../_components/SocialContentSubNav";
 import { TenantSelect } from "../../_components/TenantSelect";
 import { COMPLIANCE } from "./messages";
+import { useReasonRule } from "../../_components/usePageLimits";
 
 type FlagKind = "subject_gate" | "tour_retired";
 type Resolution = "passed" | "released" | "restored" | "unpublished" | "drafted" | "superseded";
@@ -61,6 +62,7 @@ type StateTab = "open" | "resolved" | "all";
 
 export default function TenantQaCompliancePage() {
   const t = useT(COMPLIANCE);
+  const rule = useReasonRule();
   const { formatDateTime, formatDate } = useFormat();
   const qc = useQueryClient();
   const [state, setState] = useState<StateTab>("open");
@@ -178,7 +180,7 @@ export default function TenantQaCompliancePage() {
       <Drawer open={open != null} onClose={() => { setOpen(null); setReason(""); }}
               title={open ? (open.piece_title || t("noTitle")) : undefined}
               footer={open && open.kind === "subject_gate" && open.state === "open" ? (
-                <Button variant="primary" disabled={reason.trim().length < 3 || release.isPending}
+                <Button variant="primary" disabled={!rule.ok(reason) || release.isPending}
                         onClick={() => release.mutate(open)}>
                   {release.isPending ? t("releasing") : t("releaseButton")}
                 </Button>
@@ -209,7 +211,7 @@ export default function TenantQaCompliancePage() {
             {open.detail.draft_error && <div style={{ color: K.danger }}>{t("draftError", String(open.detail.draft_error))}</div>}
             <div style={{ background: K.bg, borderRadius: 8, padding: SPACE.md }}>{open.tenant_message}</div>
             {open.kind === "subject_gate" && open.state === "open" && (
-              <Field label={t("releaseReason")} hint={t("releaseHelp")}>
+              <Field label={t("releaseReason")} hint={`${t("releaseHelp")} ${rule.range}`}>
                 <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={500} />
               </Field>
             )}

@@ -33,7 +33,7 @@ export const PLANNING_CHANNELS = [
 export const SEO_SUPPORTED_MARKETS = ["US", "UK", "AU", "DE", "FR", "NL"];
 
 /** Mirrors api/routers/admin.py RATE_LIMIT_RPM_MAX (a typo guard, not a commercial limit). */
-export const RATE_LIMIT_RPM_MAX = 10000;
+export const RATE_LIMIT_RPM_MAX = 10000;   // technical-constant: typo guard, the limit is per plan
 
 export interface TenantConfig {
   tenant_id: string;
@@ -88,7 +88,7 @@ export function dailyPublishDefault(row: {
   return null;
 }
 /** AA-819 — a typo guard for the override, not a commercial limit. */
-export const DAILY_PUBLISH_LIMIT_MAX = 1000;
+export const DAILY_PUBLISH_LIMIT_MAX = 1000;   // technical-constant: typo guard, the limit is per plan
 
 /** "" means "no override" (send null → the code default applies). */
 export function validateDailyPublishLimit(value: string, w: T360Words = T360_WORDS): string | null {

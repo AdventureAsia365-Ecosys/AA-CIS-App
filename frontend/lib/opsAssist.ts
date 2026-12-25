@@ -100,7 +100,7 @@ export function assistRange(range: string): string {
 /** technical-constant: API Gateway ends every request at 30 s; a BFF call still open after this is stuck (S292: a
  * GET hung for more than 5 minutes during a deploy). The API itself answers 503 "try again" before that
  * (cis.ops.assist_build_timeout_s). */
-export const FETCH_TIMEOUT_MS = 35_000;
+export const FETCH_TIMEOUT_MS = 35_000;   // technical-constant: request timeout, above the API's own (a setting)
 
 /** ``p``, or a rejection with ``message`` once ``ms`` have passed (the page then offers Retry instead of waiting). */
 export function withTimeout<T>(p: Promise<T>, ms: number, message: string): Promise<T> {

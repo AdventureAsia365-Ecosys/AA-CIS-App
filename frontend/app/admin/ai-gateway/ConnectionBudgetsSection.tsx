@@ -2,7 +2,7 @@
 // app/admin/ai-gateway/ConnectionBudgetsSection.tsx — AA-1143 (tech lead decision G3): AI gateway › Budgets,
 // "Connection budgets". One budget per LLM connection: its total, a fixed share per app, CIS takes what is left (the
 // remainder the CIS gateway enforces). Read GET /api/admin/ai-gateway/connection-budgets; edit one connection in a kit
-// Drawer (PUT …/connection-budgets/{key}: reason 20..500 characters, confirm first, audited); its versions in a
+// Drawer (PUT …/connection-budgets/{key}: a reason as long as Platform settings asks, confirm first, audited); its versions in a
 // second Drawer (GET …/{key}/history); "Send to CRM" sends the CRM its copy again (POST …/crm-sync). Replaces the
 // AA-1113 "Connection budget split" table (three values kept in sum by hand). Kit only (Section, DataTable, Drawer,
 // Field / Input / Textarea, ConfirmModal, Badge, Button, Toast). ConnectionBudgetSummary is the Connections drawer's
@@ -23,6 +23,7 @@ import {
   BUDGETS_TAB_HREF, CONNECTION_BUDGETS_API, appLabel, budgetOrder, checkDraft, draftOf, rowState,
   type BudgetDraft, type ConnectionBudgetRow, type ConnectionBudgetsResp, type DraftError, type HistoryResp,
 } from "@/lib/connectionBudgets";
+import { useReasonRule } from "../_components/usePageLimits";
 
 export const CONNECTION_BUDGETS_KEY = ["ai-gateway", "connection-budgets"] as const;
 
@@ -117,23 +118,24 @@ function useColumns(apps: string[], onEdit: ((r: ConnectionBudgetRow) => void) |
   ], [apps, onEdit, onHistory, t, ts, ids]);
 }
 
-function errorText(t: Translator<typeof M.en>, e: DraftError | undefined): string | undefined {
+function errorText(t: Translator<typeof M.en>, e: DraftError | undefined, range: string): string | undefined {
   if (!e) return undefined;
   return { amount: t("errAmount"), totalRequired: t("errTotalRequired"), overAllocated: t("errOverAllocated"),
-    reason: t("errReason") }[e];
+    reason: t("errReason", range) }[e];
 }
 
 function BudgetEditor({ row, apps, tightenOnly, onClose }: {
   row: ConnectionBudgetRow; apps: string[]; tightenOnly: boolean; onClose: () => void;
 }) {
   const t = useT(M);
+  const rule = useReasonRule("high_impact");
   const toast = useToast();
   const qc = useQueryClient();
   const refusal = useRefusalText();
   const [draft, setDraft] = useState<BudgetDraft>(() => draftOf(row, apps));
   const [confirming, setConfirming] = useState(false);
   const [apiError, setApiError] = useState("");
-  const check = checkDraft(row, apps, draft);
+  const check = checkDraft(row, apps, draft, rule);
   const mut = useMutation({
     mutationFn: () => apiSend<{ crm_sync: { sent: boolean } | null }>(
       `${CONNECTION_BUDGETS_API}/${encodeURIComponent(row.connection_key)}`,
@@ -161,13 +163,13 @@ function BudgetEditor({ row, apps, tightenOnly, onClose }: {
       }>
       <div data-testid="conn-budget-editor" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         {tightenOnly && <p role="note" style={{ ...small, margin: 0 }}>{t("tightenOnly")}</p>}
-        <Field label={t("fieldTotal")} hint={t("fieldTotalHint")} error={errorText(t, check.errors.total)}>
+        <Field label={t("fieldTotal")} hint={t("fieldTotalHint")} error={errorText(t, check.errors.total, rule.range)}>
           <Input inputMode="decimal" value={draft.total} disabled={busy} onChange={(e) => set({ total: e.target.value })}
             data-testid="conn-budget-total" />
         </Field>
         {apps.map((app) => (
           <Field key={app} label={t("fieldShare", appLabel(app))} hint={t("fieldShareHint")}
-            error={errorText(t, check.errors[app])}>
+            error={errorText(t, check.errors[app], rule.range)}>
             <Input inputMode="decimal" value={draft.shares[app] ?? ""} disabled={busy}
               onChange={(e) => set({ shares: { ...draft.shares, [app]: e.target.value } })}
               data-testid={`conn-budget-share-${app}`} />
@@ -176,7 +178,7 @@ function BudgetEditor({ row, apps, tightenOnly, onClose }: {
         <span role="status" data-testid="conn-budget-remainder" style={{ fontWeight: 600, color: K.ink }}>
           {check.remainder == null ? "—" : t("remainder", formatUsd(check.remainder))}
         </span>
-        <Field label={t("fieldReason")} hint={t("fieldReasonHint")} error={errorText(t, check.errors.reason)}>
+        <Field label={t("fieldReason")} hint={t("fieldReasonHint", rule.range)} error={errorText(t, check.errors.reason, rule.range)}>
           <Textarea value={draft.reason} rows={2} disabled={busy} onChange={(e) => set({ reason: e.target.value })}
             data-testid="conn-budget-reason" />
         </Field>

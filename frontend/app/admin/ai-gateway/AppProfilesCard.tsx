@@ -32,10 +32,11 @@ import { DEGRADE, PROFILE_APP, PROFILES } from "./appProfiles.messages";
 import { usePageAccess } from "./usePageAccess";
 import { useRefusalText } from "./useRefusalText";
 import { AlertLine, NoteLine, useProfileTighten } from "./tightenHints";
+import { useReasonRule } from "../_components/usePageLimits";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 // The table's own minimum width: below it the kit DataTable scrolls inside its card (never the page).
-const PROFILE_TABLE_MIN_WIDTH = 900;
+const PROFILE_TABLE_MIN_WIDTH = 900;   // technical-constant: layout width, the card scrolls
 
 function useAppName(): (app: string) => string {
   const ta = useT(PROFILE_APP);
@@ -49,6 +50,7 @@ function useDegradeText(): (mode: string) => string {
 
 function ProfileEditor({ profile, onClose }: { profile: AppProfile; onClose: () => void }) {
   const t = useT(PROFILES);
+  const rule = useReasonRule("ordinary", PROFILE_REASON_MAX);
   const refusal = useRefusalText();
   const toast = useToast();
   const qc = useQueryClient();
@@ -58,7 +60,7 @@ function ProfileEditor({ profile, onClose }: { profile: AppProfile; onClose: () 
   const [draft, setDraft] = useState<AppProfileDraft>(() => appProfileDraft(profile));
   const [confirming, setConfirming] = useState(false);
   const [apiError, setApiError] = useState("");
-  const body = appProfileBody(profile, draft);
+  const body = appProfileBody(profile, draft, rule);
   const set = (p: Partial<AppProfileDraft>) => setDraft((d) => ({ ...d, ...p }));
 
   const mut = useMutation({
@@ -101,8 +103,8 @@ function ProfileEditor({ profile, onClose }: { profile: AppProfile; onClose: () 
             options={[{ value: "on", label: t("aiOnOption") }, { value: "off", label: t("aiOffOption") }]} />
         </Field>
         {!draft.ai_enabled && (
-          <Field label={t("fieldReason")} hint={t("reasonHint")} required
-            error={body === "reason" && draft.reason.trim() !== "" ? t("reasonBad") : undefined}>
+          <Field label={t("fieldReason")} hint={t("reasonHint", rule.range)} required
+            error={body === "reason" && draft.reason.trim() !== "" ? t("reasonBad", rule.range) : undefined}>
             <Textarea value={draft.reason} rows={3} maxLength={PROFILE_REASON_MAX} disabled={mut.isPending}
               onChange={(e) => set({ reason: e.target.value })} data-testid="app-profile-reason" />
           </Field>

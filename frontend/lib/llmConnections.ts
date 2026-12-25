@@ -263,7 +263,7 @@ const NUMERIC: Record<Exclude<EditField, TextField>, [number, number, boolean]> 
 };
 
 /** Same defaults as shared/cost_guard.py (no policy row). */
-export const DEFAULT_ALERT_PCT = 80;
+export const DEFAULT_ALERT_PCT = 80;   // technical-constant: shown until a budget row exists
 const POLICY_FIELDS: readonly EditField[] = ["budget_alert_pct", "budget_hard_stop", "usage_secret_name", "usage_scope_id"];
 const USAGE_FIELDS: readonly EditField[] = ["usage_secret_name", "usage_scope_id"];
 const SCOPE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;

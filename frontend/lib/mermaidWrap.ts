@@ -12,7 +12,7 @@
 export const BASE_WRAP_WIDTH = 200;
 
 /** Upper bound (px), so one pathological token can not make every box of the diagram that wide. */
-export const MAX_WRAP_WIDTH = 480;
+export const MAX_WRAP_WIDTH = 480;   // technical-constant: layout width
 
 /** Mermaid's label font size (themeVariables.fontSize default). */
 export const LABEL_FONT_PX = 16;

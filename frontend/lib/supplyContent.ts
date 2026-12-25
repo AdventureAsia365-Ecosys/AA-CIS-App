@@ -76,10 +76,10 @@ export const VERSION_TONE: Record<VersionStatus, Tone> = {
 };
 
 // writer.py / review.py limits (the backend stays the authority and answers 422)
-export const MAX_DESCRIPTION_CHARS = 2000;
-export const MAX_HIGHLIGHTS = 5;
-export const MAX_GOOD_TO_KNOW = 3;
-export const MAX_ITEM_CHARS = 160;
+export const MAX_DESCRIPTION_CHARS = 2000;   // technical-constant: field length, same as the API's
+export const MAX_HIGHLIGHTS = 5;   // technical-constant: content format, same as the writer's
+export const MAX_GOOD_TO_KNOW = 3;   // technical-constant: content format, same as the writer's
+export const MAX_ITEM_CHARS = 160;   // technical-constant: content format, same as the writer's
 
 // ── API shapes ────────────────────────────────────────────────────────────────────────────────────────────────────
 

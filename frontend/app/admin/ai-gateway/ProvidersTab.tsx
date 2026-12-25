@@ -61,7 +61,7 @@ export const PROVIDERS_KEY = ["ai-gateway", "providers"] as const;
 /** The provider tables' least width. At 1440 px the column is 1440 - 236 (sidebar) - 72 (page padding) - 6 (scrollbar)
  *  - 2 (card border) = 1124 px; 1080 leaves 44 px (lessons: Frontend, keep >= 20 px between a table's least width and
  *  its frame). 1160 cut the last column (Balance) by about 32 px. Narrower screens scroll inside the card. */
-export const PROVIDER_TABLE_MIN_WIDTH = 1080;
+export const PROVIDER_TABLE_MIN_WIDTH = 1080;   // technical-constant: layout width, the card scrolls
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 

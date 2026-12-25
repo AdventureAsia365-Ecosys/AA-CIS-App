@@ -260,7 +260,7 @@ export function wordDiff(before: string, after: string): WordPiece[] {
   ]);
 }
 
-const MAX_CELLS = 400_000;
+const MAX_CELLS = 400_000;   // technical-constant: memory bound of the text comparison
 
 function tokens(s: string): string[] {
   return s.split(/(\s+)/).filter((x) => x !== "");

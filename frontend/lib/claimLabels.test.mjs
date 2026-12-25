@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
-  ANSWERS, ANSWER_OF_LABEL, BULK_MAX, CLAIM_API, LABEL_OF_ANSWER, acceptable, acceptableCount, chunks, claimsUrl,
+  ANSWERS, ANSWER_OF_LABEL, CLAIM_API, LABEL_OF_ANSWER, acceptable, acceptableCount, chunks, claimsUrl,
   deciderLabel, facetCounts, labelTone, note, parseSetKey, proposalReason, reviewPageOffset, reviewUrl, setKey,
   sourceFamily, splitMark,
 } from "./claimLabels.ts";
@@ -18,7 +18,6 @@ test("answers map to the labels the API writes (correct = ok, wrong = violation)
   assert.deepEqual([...ANSWERS], ["correct", "wrong", "unsure"]);
   for (const a of ANSWERS) assert.equal(ANSWER_OF_LABEL[LABEL_OF_ANSWER[a]], a);
   assert.equal(LABEL_OF_ANSWER.wrong, "violation");
-  assert.equal(BULK_MAX, 500);    // review.MAX_BULK
 });
 
 test("set keys round-trip; a set id may hold an @ (t2@2)", () => {
@@ -80,7 +79,7 @@ test("accept every remaining proposal: open items with a proposal under the filt
     { item_id: "b", status: "open", proposal: null }, { item_id: "c", status: "resolved", proposal: { label: "ok" } }]),
   ["a"]);
   assert.deepEqual(chunks([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
-  assert.deepEqual(chunks([]), []);
+  assert.deepEqual(chunks([], 2), []);
 });
 
 test("reasons and notes fall back to the other language", () => {

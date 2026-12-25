@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
     res = await fetch(`${API_URL}/admin/tenants/${tenantId}/view-as`, {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json", [VIEW_AS_BFF_HEADER]: "bff" },
-      body: JSON.stringify({ reason: body.reason, ticket_ref: body.ticket_ref ?? null, minutes: body.minutes ?? 30 }),
+      body: JSON.stringify({ reason: body.reason, ticket_ref: body.ticket_ref ?? null, minutes: body.minutes }),
     });
   } catch {
     return NextResponse.json({ detail: "Upstream connection error" }, { status: 502 });
