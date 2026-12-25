@@ -92,6 +92,11 @@ test("a statement opens on the last closed month of the bills and says when it i
   assert.equal(lastClosedMonth(bills), "2026-10");          // one account of November is still an estimate
   assert.equal(lastClosedMonth({ accounts: [months(["2026-12", "estimated"])] }), null);
   assert.equal(lastClosedMonth(undefined), null);
+  const gap = months(["2026-10", "final"]);                 // no bill stored for November yet
+  assert.equal(lastClosedMonth({ accounts: [months(["2026-11", "final"], ["2026-10", "closed"]), gap] }), "2026-10");
+  const young = months(["2026-11", "final"]);               // an account that did not exist in October
+  assert.equal(lastClosedMonth({ accounts: [young, months(["2026-10", "closed"])] }), "2026-10");
+  assert.match(read("../app/admin/ai-gateway/AiGateway.tsx"), /replaceState\(null,/);   // else ?notice= never clears
   assert.equal(isProvisional({ month: "2026-11", rows: [{ status: "final" }, { status: "estimated" }], missing_accounts: [] }, "2026-12"), true);
   assert.equal(isProvisional({ month: "2026-12", rows: [], missing_accounts: [] }, "2026-12"), true);
   assert.equal(isProvisional({ month: "2026-10", rows: [{ status: "closed" }, { status: null }], missing_accounts: [] }, "2026-12"), false);

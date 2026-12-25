@@ -142,27 +142,28 @@ class _CrmPool:
 def _crm(monkeypatch, *, usage, near=80.0, env="dev"):
     asked = []
 
-    async def crm_usage(authorization, start, end_exclusive):
-        asked.append((authorization, start.isoformat(), end_exclusive.isoformat()))
-        return usage
+    async def crm_usage(authorization, start, end):
+        asked.append((authorization, start.isoformat(), end.isoformat()))
+        return (usage, {}) if "rows" in usage else (None, usage)
 
     async def near_pct(authorization):
         return near
 
     async def environment(authorization):
         return env
-    monkeypatch.setattr(platform_apps, "crm_llm_usage", crm_usage)
+    monkeypatch.setattr(platform_apps, "crm_llm_usage_rows", crm_usage)
     monkeypatch.setattr(spend_rules_view, "crm_near_pct", near_pct)
     monkeypatch.setattr(spend_rules_view, "crm_environment", environment)
     return asked
 
 
 @pytest.mark.parametrize("spent,near,env,state,stops", [
-    (5.0, 80.0, "dev", "reached", True), (3.5, 70.0, "prod", "warning", False), (3.4, 70.0, "dev", "ok", True)])
+    (5.0, 80.0, "dev", "reached", True), (3.5, 70.0, "prod", "warning", False), (3.4, 70.0, "dev", "ok", True),
+    (3.4, 70.0, None, "ok", None)])
 def test_the_crm_daily_budget_is_a_line_with_the_crms_own_figures(monkeypatch, spent, near, env, state, stops):
-    asked = _crm(monkeypatch, usage={"status": "ok", "cost_usd": spent}, near=near, env=env)
-    [x], error = asyncio.run(bh._read_crm(_CrmPool(5.0), NOW, "Bearer t"))
-    assert error is None and asked == [("Bearer t", "2026-12-01", "2026-12-02")]
+    asked = _crm(monkeypatch, usage={"rows": [{"cost_usd": spent - 1}, {"cost_usd": 1}]}, near=near, env=env)
+    [x], error = asyncio.run(bh._read_crm(_CrmPool(5.0), NOW, "Bearer t", asyncio.Semaphore(1)))
+    assert error is None and asked == [("Bearer t", "2026-12-01", "2026-12-01")]
     assert (x["key"], x["tier"], x["period"], x["state"], x["stops"]) == ("app/crm", "app", "day", state, stops)
     assert (x["cap_usd"], x["alert_pct"], x["label"]) == (5.0, near, "Partner CRM")
 
@@ -170,11 +171,11 @@ def test_the_crm_daily_budget_is_a_line_with_the_crms_own_figures(monkeypatch, s
 def test_a_crm_that_does_not_answer_is_named_and_no_budget_asks_nothing(monkeypatch):
     down = {"status": "unavailable", "reason": "cognito_session_required", "cost_usd": 0.0}
     asked = _crm(monkeypatch, usage=down)
-    assert asyncio.run(bh._read_crm(_CrmPool(5.0), NOW, None)) == (
+    assert asyncio.run(bh._read_crm(_CrmPool(5.0), NOW, None, asyncio.Semaphore(1))) == (
         [], {"source": "crm_budget", "error": "cognito_session_required"})
-    assert asyncio.run(bh._read_crm(_CrmPool(None), NOW, None)) == ([], None) and len(asked) == 1
-    _crm(monkeypatch, usage={"status": "ok", "cost_usd": 1.0}, near=None)
-    assert asyncio.run(bh._read_crm(_CrmPool(5.0), NOW, "Bearer t")) == (
+    assert asyncio.run(bh._read_crm(_CrmPool(None), NOW, None, asyncio.Semaphore(1))) == ([], None) and len(asked) == 1
+    _crm(monkeypatch, usage={"rows": [{"cost_usd": 1.0}]}, near=None)
+    assert asyncio.run(bh._read_crm(_CrmPool(5.0), NOW, "Bearer t", asyncio.Semaphore(1))) == (
         [], {"source": "crm_budget", "error": "alert_level_unreadable"})
 
 
@@ -213,7 +214,7 @@ def test_the_strip_carries_the_crm_line_and_its_error(monkeypatch):
         async def fetch(self, *a):
             return []
     monkeypatch.setattr(bh, "SOURCES", {})
-    _crm(monkeypatch, usage={"status": "ok", "cost_usd": 6.0})
+    _crm(monkeypatch, usage={"rows": [{"cost_usd": 6.0}]})
     out = asyncio.run(bh.read(Pool(5.0), now=NOW, authorization="Bearer t"))
     assert out["counts"]["reached"] == 1 and out["errors"] == []
     _crm(monkeypatch, usage={"status": "error", "reason": None, "cost_usd": 0.0})
@@ -246,3 +247,11 @@ def test_the_strip_holds_two_pool_connections_at_most(monkeypatch):
     monkeypatch.setattr(bh, "SOURCES", {str(i): slow for i in range(7)})
     asyncio.run(bh.read(Pool(None), now=NOW))
     assert held["most"] == bh.MAX_CONNECTIONS == 2
+
+
+@pytest.mark.parametrize("usage,near", [
+    ({"rows": None}, 80.0), ({"rows": [{"cost_usd": None}]}, 80.0), ({"rows": [{}]}, 80.0)])
+def test_a_crm_answer_without_its_figures_is_an_error_not_zero(monkeypatch, usage, near):
+    _crm(monkeypatch, usage=usage, near=near)
+    lines, error = asyncio.run(bh._read_crm(_CrmPool(5.0), NOW, "Bearer t", asyncio.Semaphore(1)))
+    assert lines == [] and error["source"] == "crm_budget"

@@ -35,7 +35,7 @@ export interface BudgetLine {
   cap_usd: number;
   used_pct: number;
   alert_pct: number;
-  stops: boolean;
+  stops: boolean | null;                 // null = the app did not say
   state: HealthState;
   warning: BudgetWarning | null;
   label?: string | null;

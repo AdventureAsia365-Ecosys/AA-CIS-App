@@ -136,9 +136,9 @@ async def test_the_crm_and_stage_caps_are_lines_and_a_silent_crm_is_an_error(poo
     async def environment(authorization):
         return "dev"
 
-    async def usage(authorization, start, end_exclusive):
-        return {"status": "ok", "cost_usd": 5.0} if authorization else {"status": "unavailable", "reason": "no_session"}
-    monkeypatch.setattr(platform_apps, "crm_llm_usage", usage)
+    async def usage(authorization, start, end):
+        return ({"rows": [{"cost_usd": 5.0}]}, {}) if authorization else (None, {"reason": "no_session"})
+    monkeypatch.setattr(platform_apps, "crm_llm_usage_rows", usage)
     monkeypatch.setattr(spend_rules_view, "crm_near_pct", near)
     monkeypatch.setattr(spend_rules_view, "crm_environment", environment)
     try:

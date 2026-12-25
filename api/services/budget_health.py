@@ -31,7 +31,6 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable, Optional
 from urllib.parse import urlencode
 
-import asyncpg
 import structlog
 
 from shared import cost_guard, ops_checks, ops_thresholds
@@ -89,7 +88,7 @@ def percent(cap: float, spent: float) -> float:
 
 
 def line(*, provider: str, scope: str, tier: str, period: str, now: datetime, cap: float, spent: float,
-         alert_pct: float, stops: bool, off: bool = False, **extra: Any) -> dict:
+         alert_pct: float, stops: Optional[bool], off: bool = False, **extra: Any) -> dict:
     """One line of the strip. ``key`` = the provider and scope a bell of this budget carries. Pure."""
     pct = percent(cap, spent)
     if off:
@@ -266,12 +265,19 @@ async def _tenants(conn, now: datetime) -> list[dict]:
     return out
 
 
+def _stops(env: Optional[str]) -> Optional[bool]:
+    """Whether an app's daily budget stops its AI in this spend environment; None when the environment is not known."""
+    from api.services import spend_rules_view
+
+    return None if env is None else env != spend_rules_view.PROD
+
+
 async def _apps(conn, now: datetime) -> list[dict]:
     from api.services import spend_rules_view
 
     near = 100.0 * ops_thresholds.app_spend_near_ratio()
     rows = await conn.fetch(ops_checks.APP_SPEND_SQL, now, list(ops_checks.APP_SPEND_APPS))
-    stops = spend_rules_view.environment(spend_rules_view.TP_ENV_KEY) != spend_rules_view.PROD
+    stops = _stops(spend_rules_view.environment(spend_rules_view.TP_ENV_KEY))
     return [line(provider=APP_PROVIDER, scope=r["app"], tier="app", period=DAY, now=now, cap=float(r["cap_usd"]),
                  spent=float(r["spent_usd"] or 0), alert_pct=near, stops=stops,
                  label=ops_checks.APP_SPEND_NAMES.get(r["app"], r["app"])) for r in rows]
@@ -290,7 +296,7 @@ async def _app_stages(conn, now: datetime) -> list[dict]:
     app = platform_apps.APPS["tripplanner"]
     rows = await conn.fetch(platform_apps.TP_SPEND_TODAY_SQL, list(caps), app.llm_app)
     spent = {r["stage"]: float(r["cost_usd"]) for r in rows}
-    stops = spend_rules_view.environment(spend_rules_view.TP_ENV_KEY) != spend_rules_view.PROD
+    stops = _stops(spend_rules_view.environment(spend_rules_view.TP_ENV_KEY))
     return [line(provider=APP_PROVIDER, scope=f"{app.id}:{stage}", tier="app_stage", period=DAY, now=now, cap=cap,
                  spent=spent.get(stage, 0.0), alert_pct=100.0 * near, stops=stops, label=app.label)
             for stage, cap in caps.items()]
@@ -310,38 +316,51 @@ SOURCES = {"spend_budgets": _spend_budgets, "central_budgets": _central, "llm_co
            "copy_refresh": _copy_refresh}
 
 
+def _failed(source: str, e: Exception) -> dict:
+    """The ``errors`` entry of a source that could not be read (its class only; the log has the text)."""
+    logger.warning("budget_health_source_failed", source=source, error=str(e)[:200])
+    return {"source": source, "error": type(e).__name__}
+
+
 async def _read_source(pool, name: str, now: datetime, slots: asyncio.Semaphore) -> tuple[list[dict], Optional[dict]]:
     try:
         async with slots, pool.acquire() as conn:
             return await SOURCES[name](conn, now), None
-    except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError, KeyError, ValueError) as e:
-        logger.warning("budget_health_source_failed", source=name, error=str(e)[:200])
-        return [], {"source": name, "error": type(e).__name__}
+    except Exception as e:  # noqa: BLE001 — one unreadable source is named, the others still answer
+        return [], _failed(name, e)
 
 
-async def _read_crm(pool, now: datetime, authorization: Optional[str]) -> tuple[list[dict], Optional[dict]]:
+def crm_spent(body: dict) -> float:
+    """The CRM's spend of the asked day. An answer without its rows, or a row without a cost, raises: it is not $0."""
+    if not isinstance(body.get("rows"), list):
+        raise ValueError("the CRM answer has no rows")
+    return sum(float(row["cost_usd"]) for row in body["rows"])
+
+
+async def _read_crm(pool, now: datetime, authorization: Optional[str],
+                    slots: asyncio.Semaphore) -> tuple[list[dict], Optional[dict]]:
     """The partner CRM's daily budget (every agency together). Its calls are in its own ledger and its alert level in
     its own registry, so both are asked of the CRM with the caller's token; no DB connection is held meanwhile."""
     from api.services import platform_apps, spend_rules_view
 
     try:
-        cap = await pool.fetchval(platform_apps.TP_PROFILE_CAP_SQL, CRM)
-    except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError) as e:
-        logger.warning("budget_health_source_failed", source=CRM_SOURCE, error=str(e)[:200])
-        return [], {"source": CRM_SOURCE, "error": type(e).__name__}
-    if cap is None:
-        return [], None
-    today = now.astimezone(timezone.utc).date()
-    usage = await platform_apps.crm_llm_usage(authorization, today, today + timedelta(days=1))
-    if usage.get("status") != "ok":
-        return [], {"source": CRM_SOURCE, "error": str(usage.get("reason") or usage.get("status"))}
-    near, env = await asyncio.gather(spend_rules_view.crm_near_pct(authorization),
-                                     spend_rules_view.crm_environment(authorization))
-    if near is None:
-        return [], {"source": CRM_SOURCE, "error": "alert_level_unreadable"}
-    return [line(provider=APP_PROVIDER, scope=CRM, tier="app", period=DAY, now=now, cap=float(cap),
-                 spent=float(usage["cost_usd"]), alert_pct=near, stops=env != spend_rules_view.PROD,
-                 label=platform_apps.APPS[CRM].label)], None
+        async with slots:
+            cap = await pool.fetchval(platform_apps.TP_PROFILE_CAP_SQL, CRM)
+        if cap is None:
+            return [], None
+        today = now.astimezone(timezone.utc).date()
+        (body, problem), near, env = await asyncio.gather(
+            platform_apps.crm_llm_usage_rows(authorization, today, today),
+            spend_rules_view.crm_near_pct(authorization), spend_rules_view.crm_environment(authorization))
+        if body is None:
+            return [], {"source": CRM_SOURCE, "error": str(problem.get("reason") or problem.get("status"))}
+        if near is None:
+            return [], {"source": CRM_SOURCE, "error": "alert_level_unreadable"}
+        return [line(provider=APP_PROVIDER, scope=CRM, tier="app", period=DAY, now=now, cap=float(cap),
+                     spent=crm_spent(body), alert_pct=near, stops=_stops(env),
+                     label=platform_apps.APPS[CRM].label)], None
+    except Exception as e:  # noqa: BLE001 — see _read_source
+        return [], _failed(CRM_SOURCE, e)
 
 
 async def _read_warnings(pool, now: datetime, notice: Optional[int]) -> list[dict]:
@@ -361,15 +380,14 @@ async def read(pool, *, budget: Optional[str] = None, notice: Optional[int] = No
     now = now or datetime.now(timezone.utc)
     slots = asyncio.Semaphore(MAX_CONNECTIONS)
     results = await asyncio.gather(*(_read_source(pool, name, now, slots) for name in SOURCES),
-                                   _read_crm(pool, now, authorization))
+                                   _read_crm(pool, now, authorization, slots))
     lines = [x for got, _ in results for x in got]
     errors = [e for _, e in results if e]
     focus = None
     try:
         focus = attach_warnings(lines, await _read_warnings(pool, now, notice), now=now, notice=notice)
-    except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError, ValueError) as e:
-        logger.warning("budget_health_warnings_failed", error=str(e)[:200])
-        errors.append({"source": "warnings", "error": type(e).__name__})
+    except Exception as e:  # noqa: BLE001 — see _read_source
+        errors.append(_failed("warnings", e))
     lines.sort(key=lambda x: (SEVERITY[x["state"]], -x["used_pct"], x["key"], x["period"]))
     counts = {s: sum(1 for x in lines if x["state"] == s) for s in SEVERITY}
     return {"generated_at": now.isoformat(), "time_zone": TIME_ZONE, "lines": lines, "counts": counts,

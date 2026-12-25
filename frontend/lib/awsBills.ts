@@ -86,14 +86,16 @@ export function statusTone(status: BillStatus): BadgeTone {
 export const BILLS_LIST_API = "/api/admin/aws-bills";
 export const BILLS_LIST_KEY = ["aws-bills"] as const;
 
-/** AA-1310: the last closed month: the newest one in which every stored bill is final or closed, so its figures no
- *  longer move. Bills names it and Statement opens on it. Null when no month is closed yet. */
+/** AA-1310: the newest month whose bills no longer move: every account that has a bill by then (that month or an earlier
+ *  one) has a final or closed bill for it. Bills names it and Statement opens on it. Null when there is none yet. */
 export function lastClosedMonth(resp: BillsResp | undefined): string | null {
-  const settled = new Map<string, boolean>();
-  for (const m of (resp?.accounts ?? []).flatMap((a) => a.months)) {
-    settled.set(m.month, (settled.get(m.month) ?? true) && m.status !== "estimated");
-  }
-  return [...settled].filter(([, ok]) => ok).map(([month]) => month).sort().at(-1) ?? null;
+  const accounts = resp?.accounts ?? [];
+  const settled = (month: string) => accounts.every(({ months }) => {
+    const bill = months.find((m) => m.month === month);
+    return bill ? bill.status !== "estimated" : months.every((m) => m.month > month);
+  });
+  const all = new Set(accounts.flatMap((a) => a.months.map((m) => m.month)));
+  return [...all].filter(settled).sort().at(-1) ?? null;
 }
 
 /** One table row per (account, month), newest month first, then the account order of the API. */

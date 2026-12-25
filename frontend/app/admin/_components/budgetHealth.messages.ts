@@ -38,7 +38,8 @@ export const HEALTH = defineMessages(
     spentOf: (spent: string, cap: string) => `${spent} of ${cap}`,
     dayUtc: (day: string) => `${day} (UTC day)`,
     monthUtc: (month: string) => `${month} (UTC month)`,
-    alertAt: (pct: string, stops: boolean) => `alert at ${pct}, ${stops ? "stops at the cap" : "alert only"}`,
+    alertAt: (pct: string, stops: boolean | null) =>
+      `alert at ${pct}, ${stops === null ? "not known if it stops" : stops ? "stops at the cap" : "alert only"}`,
     warnedPast: (period: string, pct: string, spent: string, cap: string) =>
       `Warned in ${period}: ${pct}, ${spent} of ${cap}. That period is over; this one started again at 0.`,
     warnedNow: (period: string, pct: string, spent: string, cap: string) =>
@@ -98,7 +99,8 @@ export const HEALTH = defineMessages(
     spentOf: (spent: string, cap: string) => `${spent} trên ${cap}`,
     dayUtc: (day: string) => `${day} (ngày UTC)`,
     monthUtc: (month: string) => `${month} (tháng UTC)`,
-    alertAt: (pct: string, stops: boolean) => `cảnh báo từ ${pct}, ${stops ? "chạm trần thì dừng" : "chỉ cảnh báo"}`,
+    alertAt: (pct: string, stops: boolean | null) =>
+      `cảnh báo từ ${pct}, ${stops === null ? "chưa rõ có dừng không" : stops ? "chạm trần thì dừng" : "chỉ cảnh báo"}`,
     warnedPast: (period: string, pct: string, spent: string, cap: string) =>
       `Đã cảnh báo trong ${period}: ${pct}, ${spent} trên ${cap}. Kỳ đó đã hết; kỳ này tính lại từ 0.`,
     warnedNow: (period: string, pct: string, spent: string, cap: string) =>

@@ -57,12 +57,13 @@ import RoutingTab from "./RoutingTab";
 import TraceDrawer from "./TraceDrawer";
 
 /** Rewrite one query parameter in the address bar without a navigation (no re-render, no history entry). */
+/** State null: Next then keeps its own history state and useSearchParams follows (with the current state it does not). */
 function setParam(name: string, value: string | null): void {
   try {
     const url = new URL(window.location.href);
     if (value == null) url.searchParams.delete(name);
     else url.searchParams.set(name, value);
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   } catch {
     /* the address bar is a convenience: the page works without it */
   }
