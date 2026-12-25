@@ -18,28 +18,12 @@
     "/admin/photos": [],
     "/admin/places/cards": [],
     "/admin/review": [],
-    "/admin/s1-rewrite": [
-      {
-        "rule": "select-name",
-        "hash": "126fc772ae99d4f9",
-        "selector": "section:nth-child(n) > div > div > select:nth-child(n)"
-      },
-      {
-        "rule": "select-name",
-        "hash": "4bafab4428fd1828",
-        "selector": ".aa-admin-pane-head > div > div:nth-child(n) > select"
-      }
-    ],
+    "/admin/s1-rewrite": [],
     "/admin/settings": [],
     "/admin/supply-content": [],
     "/admin/supply-content/:id": [],
     "/admin/today": [],
     "/admin/upload": [
-      {
-        "rule": "color-contrast",
-        "hash": "4aa45ff417a1a3a3",
-        "selector": "li[aria-current=\"step\"] > div:nth-child(n) > span"
-      },
       {
         "rule": "label-content-name-mismatch",
         "hash": "88ec9992bf3a4657",

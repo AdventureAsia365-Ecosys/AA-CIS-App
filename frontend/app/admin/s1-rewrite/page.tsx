@@ -653,7 +653,7 @@ function S1RewritePageInner() {
             <div style={{ flex: "1 1 200px", minWidth: 0 }}>
               <label style={{ fontSize: TYPE.caption, color: K.muted, display: "block", marginBottom: SPACE.xs }}>{t("brandIdentity")}</label>
               <Select
-                value={brandId ?? ""}
+                aria-label={t("brandIdentity")} value={brandId ?? ""}
                 onChange={e => {
                   const id = e.target.value || null;
                   setBrandId(id);
@@ -674,7 +674,7 @@ function S1RewritePageInner() {
             <div style={{ flex: "1 1 200px", minWidth: 0 }}>
               <label style={{ fontSize: TYPE.caption, color: K.muted, display: "block", marginBottom: SPACE.xs }}>{t("seoMode")}</label>
               <Select
-                value={seoMode}
+                aria-label={t("seoMode")} value={seoMode}
                 onChange={e => setSeoMode(e.target.value)}
                 disabled={running}
                 style={{ width: "100%", padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card }}
@@ -752,7 +752,7 @@ function S1RewritePageInner() {
           <Section testId="s1-run-list" style={{ marginBottom: SPACE.lg }} bodyStyle={{ padding: `${SPACE.md} ${SPACE.lg}` }}>
             <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
               <Select
-                value={filterCountry}
+                aria-label={t("colCountry")} value={filterCountry}
                 onChange={e => handleFilterChange(setFilterCountry, e.target.value)}
                 style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card, minWidth: 140 }}
               >
@@ -761,7 +761,7 @@ function S1RewritePageInner() {
               </Select>
 
               <Select
-                value={filterFile}
+                aria-label={t("colSourceFile")} value={filterFile}
                 onChange={e => handleFilterChange(setFilterFile, e.target.value)}
                 style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card, minWidth: 180 }}
               >
@@ -770,7 +770,7 @@ function S1RewritePageInner() {
               </Select>
 
               <Select
-                value={filterStatus}
+                aria-label={t("colStatus")} value={filterStatus}
                 onChange={e => handleFilterChange(setFilterStatus, e.target.value)}
                 style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card, minWidth: 130 }}
               >
@@ -783,7 +783,7 @@ function S1RewritePageInner() {
               <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, border: `1px solid ${K.line}`, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, background: K.card, flex: 1, minWidth: 200 }}>
                 <Search size={13} style={{ color: K.muted2, flexShrink: 0 }} />
                 <Input
-                  placeholder={t("searchTour")}
+                  aria-label={t("searchTour")} placeholder={t("searchTour")}
                   value={filterSearch}
                   onChange={e => handleFilterChange(setFilterSearch, e.target.value)}
                   style={{ border: "none", outline: "none", fontSize: TYPE.small, fontFamily: sans, width: "100%", background: "transparent" }}

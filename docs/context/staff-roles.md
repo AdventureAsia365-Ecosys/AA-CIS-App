@@ -519,7 +519,7 @@ NavGroup, S264; no sections, no footer Settings entry):
   replaced in the browser by the route), CRM agencies
   (`/admin/tenants/agencies`), Data erasure (`/admin/tenants/data-erasure`), Plans & add-ons
   (`/admin/tenants/plans`, AA-1028 R1 slice 3: the plan catalogue, see "Tenant control plane");
-- **AA Catalogue** — Upload (S0), Rewrite (S1), Review Queue, Master Content, Atoms & routes (`/admin/atom-curation`),
+- **AA Catalogue** — Import tours (`/admin/upload`), Rewrite (S1), Review Queue, Master Content, Atoms & routes (`/admin/atom-curation`),
   Places, Place cards (`/admin/places/cards`, R6 rest option A: was Content quality's Cards tab; its own page rule =
   admin, content_lead, tenant_qa, before the admin-only `/admin/places` rule; API `/admin/content-quality/place-cards*`
   unchanged), Photos, Facts, Supply copy, AA content, SEO Intelligence (no Spend tab since R6 rest: DataForSEO spend is
@@ -863,7 +863,7 @@ crash in the page's data views fails CI, not only one in its "unavailable" state
 
 | Area | admin | reviewer | content | viewer | tenant |
 |---|---|---|---|---|---|
-| Content work pages: Upload, Rewrite (S1) | ✓ | ✓ | ✓ | — | — |
+| Content work pages: Import tours, Rewrite (S1) | ✓ | ✓ | ✓ | — | — |
 | Content pages: Review Queue, Master Content, Settings (viewer: read only, write controls hidden by `can()`) | ✓ | ✓ | ✓ | read | — |
 | Overview, Photos, Atoms & routes (atom curation), Tenant content QA (`/admin/tenant-qa/*`: Content quality, Content Trace, Review log, Slate), SEO Intelligence, Tenants (`/admin/tenants/*`), Cost Operations, Jobs, Jev Decisions, API Docs | ✓ | — | — | — | — |
 | Platform pages `/admin/platform/*` (AA-883 Staff directory; writes need `staff.write`, owners only; AA-913 Alert recipients, changes need `alerts.write` + Cognito) | ✓ | — | — | — | — |
