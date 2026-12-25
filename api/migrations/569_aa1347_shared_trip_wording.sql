@@ -1,4 +1,4 @@
--- Migration 570: AA-1347 (S322) — the wording of TripPlanner's shared trip page as a setting (CIS 407; tech lead S279:
+-- Migration 569: AA-1347 (S322) — the wording of TripPlanner's shared trip page as a setting (CIS 407; tech lead S279:
 -- customer-visible sales wording is edited on Platform > Settings, never only in code).
 --
 -- Why. AA-TripPlanner-Web reads tripplanner.shared_trip.wording through catalog.v_app_settings_v1 (CIS 415) and serves its
@@ -10,7 +10,7 @@
 --      no env override, enforced, with its EN + VI guide:
 --        tripplanner.shared_trip.wording   json, eight lines; default = SHARED_TRIP_WORDING of TripPlanner's
 --                                          backend/config.py
---   2. A post-check of the row, and register 570.
+--   2. A post-check of the row, and register 569.
 --
 -- Behaviour on apply. None: the default equals the words TripPlanner already serves. The shape is checked by
 -- api/services/tp_shared_trip_setting.py on every proposal and approval, and again by TripPlanner when it reads.
@@ -33,11 +33,11 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
     IF to_regclass('shared.setting_definition') IS NULL THEN
-        RAISE EXCEPTION 'migration 570: shared.setting_definition missing (apply 407 first)';
+        RAISE EXCEPTION 'migration 569: shared.setting_definition missing (apply 407 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration 570: shared.setting_definition.guide missing (apply 416 first)';
+        RAISE EXCEPTION 'migration 569: shared.setting_definition.guide missing (apply 416 first)';
     END IF;
 END $$;
 
@@ -65,12 +65,12 @@ BEGIN
                     WHERE key = 'tripplanner.shared_trip.wording' AND app = 'tripplanner' AND value_type = 'json'
                       AND scope_kind = 'platform' AND approval = 'maker_checker' AND enforced
                       AND shared.setting_guide_complete(guide)) THEN
-        RAISE EXCEPTION 'migration 570: tripplanner.shared_trip.wording is not the row of this file';
+        RAISE EXCEPTION 'migration 569: tripplanner.shared_trip.wording is not the row of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('570', now(), 'AA-1347: tripplanner.shared_trip.wording (the wording of the shared trip page)')
+VALUES ('569', now(), 'AA-1347: tripplanner.shared_trip.wording (the wording of the shared trip page)')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;
