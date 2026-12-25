@@ -106,6 +106,14 @@
   or `cdn` (the photos CDN file, which loads while the CIS API is down). Consumers use the URL as is.
   In Python `services/photos/urls.py` is the only builder (same rule; `PHOTO_CDN_BASE=off` forces `cis_api`; a unit test
   fails on a photo URL built elsewhere). Stored covers (`destinations.cover_image_url`) keep the CIS route form.
+  **Tour SKU format (AA-1482, S322).** From 12/2026 a new tour SKU is `CC-AAA-YYNNN` (country, Amadeus code of the day-1
+  place, year, trip order; settings `cis.content.sku.format` / `.year` / `.place_codes`). Older SKUs stay valid. When a
+  tour moves to the new format its old SKU stays an alias (`silver_aa_internal.tour_sku_alias`): every SKU reader (editor,
+  Upload, folder match, import sheet) reads it, and no other tour can take it. An old SKU two tours shared is kept for
+  each and names neither. The job `tour_sku_proposal` is a dry run:
+  it stores each live tour's new SKU, or the reason a person must decide, in `silver_aa_internal.tour_sku_proposal`
+  (Content workspace › Tour SKUs › New format). A place code comes from the setting or from the public airport list
+  (`services/content_workspace/airport_codes.csv`), never from a nearest airport or a similar name.
   AA-1367 (CIS 528, business owner D6 / D7 / D13): **folder → tour by the tour SKU.** A Drive folder whose name starts
   with the SKU of exactly one active tour (`raw_tours.sku`, compared trimmed and upper case; the SKU must end at a
   separator, so `BT-1` never matches `BT-12 …`) belongs to that tour, exactly; a SKU two active tours share is refused

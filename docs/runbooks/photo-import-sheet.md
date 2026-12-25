@@ -11,7 +11,8 @@ Photos still come from the Google Drive folders of each country, as before. What
   match `BT-09`; `BT-091` does not.
 - The match is exact: a folder that starts with a tour SKU belongs to that tour, nothing is guessed.
 - A SKU that two active tours share is never matched. The report lists it as "shared SKU": correct the SKU in the
-  source sheet first.
+  source sheet first. When one of the two tours moves to a new-format SKU (`TH-BKK-26001`), the old SKU stays shared:
+  rename its folders to the new SKU of the right tour, or assign them by hand on the Folders tab.
 - Then run the photo sync (Content › Photos › Sync) or wait for the daily sync (04:00 Vietnam time).
 
 While the old folders are renamed, a folder that still carries the trip name can match its tour by name (the setting

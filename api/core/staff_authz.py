@@ -800,7 +800,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/supply-content/{entity_id}/versions/{version_id}/reject"): REVIEW_ACT,
     ("POST", "/admin/supply-content/{entity_id}/unpublish"): REVIEW_ACT,
     # ── admin_content_workspace (AA-1148): hand-made tours, supplier links; link every suggestion is publish-level
-    ("POST", "/admin/content-workspace/tours"): CONTENT_WRITE, ("POST", "/admin/content-workspace/skus"): CONTENT_WRITE,
+    **{("POST", "/admin/content-workspace/" + p): CONTENT_WRITE for p in ("tours", "skus", "skus/proposal")},
     ("POST", "/admin/content-workspace/supplier-links"): CONTENT_WRITE,
     **{("PUT", "/admin/content-workspace/tours/{tour_id}/" + p): CONTENT_WRITE for p in ("facts", "sku")},  # AA-1427
     ("POST", "/admin/content-workspace/tours/{tour_id}/tripplanner-preview"): CONTENT_WRITE,

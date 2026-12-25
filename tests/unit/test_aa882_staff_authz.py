@@ -248,6 +248,7 @@ def test_content_work_routes_are_the_every_staff_pages():
         "/admin/content-workspace/tours/{tour_id}/tripplanner-preview",   # AA-1181 b: a preview link is content work
         "/admin/content-workspace/supplier-links",
         "/admin/content-workspace/tours/{tour_id}/sku", "/admin/content-workspace/skus",   # AA-1427: the tour SKU
+        "/admin/content-workspace/skus/proposal",   # AA-1482: queues a dry run
         # AA-1035 R2: AA Catalogue R (catalog.read) and the aa_internal catalog of Master Content (scoped)
         "/admin/atoms", "/admin/atoms/summary", "/admin/atoms/unatomized-tours", "/admin/tenants/{tenant_id}/details",
         # AA-1091: content reads the Reference prices page (reference_price.read; writes stay with the writers)

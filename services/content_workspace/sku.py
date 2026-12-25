@@ -11,6 +11,9 @@ A SKU is compared as services/photos/match.py ``sku_key`` does (spaces collapsed
 tours never share one: the photo sync refuses a shared SKU (no folder matches it), so a second holder would take the
 photos away from the first. The versions of one tour (one source group) count as one tour.
 
+AA-1482: a tour that moves to the new format (CC-AAA-YYNNN, sku_format.py) keeps its old SKU as an alias
+(sku_alias.py). An alias counts as held: no other tour can take it, and a sheet row with it keeps the tour's new SKU.
+
 After a save that changed a SKU, the photo match runs again for the tour's country (job kind ``photo_match``, parts
 ``folders``, trigger ``sku_edit``): a folder whose name carries the new SKU moves to the tour, one that carried the old
 one is scored again. The run is queued by the system with a short debounce (one run per country for a burst of
@@ -25,6 +28,7 @@ from typing import Iterable, Mapping, Optional
 
 import structlog
 
+from services.content_workspace import sku_alias
 from services.photos.match import MIN_SKU_LEN
 
 logger = structlog.get_logger()
@@ -47,7 +51,13 @@ ACTIVE_SQL = f"""
            rt.entry_origin, rt.sku, {_KEY_SQL} AS sku_key, COALESCE(rt.source_group_id, rt.tour_id)::text AS group_key
       FROM silver_aa_internal.raw_tours rt
      WHERE rt.source_status = 'active' AND rt.deleted_at IS NULL"""
-HOLDERS_SQL = ACTIVE_SQL + f" AND {_KEY_SQL} = ANY($1::text[]) ORDER BY rt.src_name, rt.tour_id"
+# Every SKU an active tour answers to: the one it has and its old ones (AA-1482).
+CARRIERS_SQL = f"""
+    SELECT c.* FROM ({ACTIVE_SQL}) c
+    UNION ALL
+    SELECT c.tour_id, c.src_name, c.country, c.country_iso2, c.entry_origin, c.sku, a.sku_key, c.group_key
+      FROM ({ACTIVE_SQL}) c JOIN silver_aa_internal.tour_sku_alias a ON a.group_key::text = c.group_key"""
+HOLDERS_SQL = f"SELECT * FROM ({CARRIERS_SQL}) h WHERE h.sku_key = ANY($1::text[]) ORDER BY h.src_name, h.tour_id"
 TOURS_FOR_UPDATE_SQL = ACTIVE_SQL + " AND rt.tour_id = ANY($1::uuid[]) ORDER BY rt.tour_id FOR UPDATE OF rt"
 TOUR_SQL = f"""
     SELECT rt.tour_id::text AS tour_id, rt.src_name, rt.country, btrim(rt.country_iso2::text) AS country_iso2,
@@ -291,6 +301,7 @@ async def set_one(pool, tour_id: str, raw: Optional[str], *, reason: Optional[st
             if held:
                 raise SkuError(409, SKU_TAKEN, taken_message(key, held), {"holders": held})
             await conn.execute(UPDATE_SQL, tour_id, key or None)
+            await sku_alias.keep_old(conn, tour_id, old=tour["sku_key"], new=key, actor=actor)
             await _audit(conn, actor=actor, tour_id=tour_id, sku=key or None, previous=tour["sku_key"] or None,
                          reason=reason, source="tour_editor", country=tour["country"], name=tour["src_name"])
         rematch = await enqueue_rematch(conn, [tour["country_iso2"]])
@@ -330,6 +341,7 @@ async def bulk(pool, items: list[Mapping], *, reason: str, dry_run: bool, actor:
             written = [r for r in rows if r.outcome == SET]
             for r in written:
                 await conn.execute(UPDATE_SQL, r.tour_id, r.sku)
+                await sku_alias.keep_old(conn, r.tour_id, old=r.previous_sku, new=r.sku, actor=actor)
             for r in written:   # audit rows last: the audit chain trigger takes a transaction lock (QRY-4)
                 await _audit(conn, actor=actor, tour_id=r.tour_id, sku=r.sku, previous=r.previous_sku, reason=reason,
                              source="sku_list", country=r.country, name=r.name)
@@ -409,6 +421,8 @@ async def version_sku(conn, row: Mapping, *, live_key: Optional[str],
     key = normal(row.get("sku"))
     if not key or key == live_key:
         return live_key, None
+    if live_key and await sku_alias.is_alias_of(conn, key, group_key):
+        return live_key, None             # AA-1482: the sheet still has the tour's old SKU
     await conn.fetchval(LOCK_SQL, key)    # a save of the same SKU on another tour waits for this transaction
     refused = await upload_refusal(conn, row, {}, group_key=group_key, kept=live_key)
     if refused:
@@ -420,5 +434,6 @@ async def audit_version_change(conn, *, actor: str, tour_id: str, sku: Optional[
                                source: str, country: Optional[str], name: Optional[str]) -> None:
     """The ``tour.sku_changed`` row of a SKU that a sheet re-upload or a version switch changed (no reason asked:
     the person chose the sheet or the version, not the SKU)."""
+    await sku_alias.keep_old(conn, tour_id, old=normal(previous), new=normal(sku), actor=actor)
     await _audit(conn, actor=actor, tour_id=tour_id, sku=sku, previous=previous, reason=None, source=source,
                  country=country, name=name)

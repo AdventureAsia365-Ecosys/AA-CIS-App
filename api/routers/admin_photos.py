@@ -754,7 +754,7 @@ async def sku_backfill(body: SkuBackfillBody, request: Request, x_admin_user_id:
     rows = [r.model_dump() for r in body.rows]
     applied = 0
     async with request.app.state.pool.acquire() as conn, conn.transaction():
-        plan = SB.plan_rows(rows, await SB.load_tours(conn))
+        plan = SB.plan_rows(rows, await SB.load_tours(conn), await SB.alias_rows(conn))
         if not body.dry_run:
             applied = await SB.apply_plan(conn, plan, include_similar=body.include_similar,
                                           actor=x_admin_user_id or "admin", source=body.source)

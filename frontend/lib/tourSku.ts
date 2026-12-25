@@ -91,3 +91,44 @@ export function bulkItems(rows: SkuRow[], typed: Record<string, string>): { tour
   return rows.filter((r) => normalSku(typed[r.tour_id]) && normalSku(typed[r.tour_id]) !== normalSku(r.sku))
     .map((r) => ({ tour_id: r.tour_id, sku: normalSku(typed[r.tour_id]) }));
 }
+
+// ── AA-1482: the new format CC-AAA-YYNNN (dry run) ──────────────────────────────────────────────────────────────────
+//   GET  /content-workspace/skus/proposal   the newest dry run: per live tour a proposed SKU, or why a person decides
+//   POST /content-workspace/skus/proposal   queue that dry run; it never changes a SKU
+export const PROPOSAL_API = `${CW_API}/skus/proposal`;
+export type ProposalState = "undecided" | "proposed" | "current";
+export const PROPOSAL_STATES: readonly ProposalState[] = ["undecided", "proposed", "current"];
+export const PROPOSAL_REASONS = ["no_day1_place", "no_country", "no_place_code", "several_place_codes", "code_differs",
+  "no_old_number", "order_clash"] as const;       // = services/content_workspace/sku_proposal.py REASONS
+export type ProposalReason = (typeof PROPOSAL_REASONS)[number];
+export interface ProposalDetail { places?: string[]; codes?: string[]; old_code?: string | null; wanted?: string }
+export interface ProposalRow {
+  tour_id: string; name: string | null; country: string | null; country_iso2: string | null;
+  current_sku: string | null; proposed_sku: string | null; state: ProposalState; reason: ProposalReason | null;
+  detail: ProposalDetail;
+}
+export interface Proposal {
+  computed_at: string | null; pattern: string; year: number; undecided: number; proposed: number; current: number;
+  reasons: Partial<Record<ProposalReason, number>>; total: number; items: ProposalRow[];
+}
+export interface ProposalFilters { state: ProposalState; reason: string; country: string; q: string }
+
+/** The dry run's API URL with its filters; a reason only narrows the undecided tours. */
+export function proposalUrl(p: ProposalFilters & { limit: number; offset: number }): string {
+  const s = new URLSearchParams({ state: p.state });
+  if (p.reason && p.state === "undecided") s.set("reason", p.reason);
+  if (p.country) s.set("country", p.country);
+  if (p.q.trim()) s.set("q", p.q.trim());
+  s.set("limit", String(p.limit));
+  s.set("offset", String(p.offset));
+  return `${PROPOSAL_API}?${s.toString()}`;
+}
+
+/** The text of a failed list read, or null. */
+export const listError = (q: { isError: boolean; error: Error | null }, fallback: string): string | null =>
+  (q.isError ? q.error?.message || fallback : null);
+
+/** What the dry run read about a tour, on one line: its day-1 places, the codes found, the SKU it would share. */
+export function proposalFacts(d: ProposalDetail): string {
+  return [d.places?.join(", "), d.codes?.join(" / "), d.wanted].filter(Boolean).join(" · ");
+}

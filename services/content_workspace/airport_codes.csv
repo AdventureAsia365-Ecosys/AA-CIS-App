@@ -1,0 +1,1228 @@
+code,country,city,name
+AAN,AE,Al Ain,Al Ain International Airport
+AUH,AE,Abu Dhabi,Zayed International Airport
+DWC,AE,Dubai(Jebel Ali),Al Maktoum International Airport
+DXB,AE,Dubai,Dubai International Airport
+FJR,AE,Fujairah,Fujairah International Airport
+RKT,AE,Ras Al Khaimah,Ras Al Khaimah International Airport
+SHJ,AE,Sharjah,Sharjah International Airport
+ZDY,AE,Delma Island,Delma Airport
+FBD,AF,Fayzabad,Fayzabad Airport
+HEA,AF,Guzara,Herat - Khwaja Abdullah Ansari International Airport
+KBL,AF,Kabul,Kabul International Airport
+KDH,AF,Kandahar,Ahmad Shah Baba International Airport
+KHT,AF,Khost,Khost International Airport
+MZR,AF,Mazar-i-Sharif,Mazar-i-Sharif International Airport
+EVN,AM,Yerevan,Zvartnots International Airport
+LWN,AM,Gyumri,Shirak International Airport
+GBB,AZ,Gabala,Gabala International Airport
+GNJ,AZ,Ganja,Ganja International Airport
+GYD,AZ,Baku,Heydar Aliyev International Airport
+LHL,AZ,Lachin,Lachin International Airport
+LLK,AZ,Lankaran,Lankaran International Airport
+NAJ,AZ,Nakhchivan,Nakhchivan International Airport
+BZL,BD,Barisal,Barisal Airport
+CGP,BD,Chattogram (Chittagong),Shah Amanat International Airport
+CXB,BD,Cox's Bazar,Cox's Bazar Airport
+DAC,BD,Dhaka,Hazrat Shahjalal International Airport
+JSR,BD,Jashore (Jessore),Jessore Airport
+RJH,BD,Rajshahi,Shah Makhdum Airport
+SPD,BD,Saidpur,Saidpur Airport
+ZYL,BD,Sylhet,Osmany International Airport
+BAH,BH,Manama,Bahrain International Airport
+BWN,BN,Bandar Seri Begawan,Brunei International Airport
+BUT,BT,Jakar,Bathpalathang Airport
+PBH,BT,Paro,Paro International Airport
+YON,BT,Yongphulla,Yongphulla Airport
+CCK,CC,West Island,Cocos (Keeling) Islands Airport
+AAT,CN,Altay,Altay Xuedu Airport
+ACF,CN,Aral,Aral Tarim Airport
+ACX,CN,Xingyi,Xingyi Wanfenglin Airport
+AEB,CN,Baise (Tianyang),Baise (Bose) Bama Airport
+AKA,CN,Ankang (Hanbin),Ankang Fuqiang Airport
+AKU,CN,Aksu (Onsu),Aksu Hongqipo Airport
+AOG,CN,Anshan,Anshan Teng'ao Airport / Anshan Air Base
+AQG,CN,Anqing,Anqing Tianzhushan Airport / Anqing North Air Base
+AVA,CN,Anshun (Xixiu),Anshun Huangguoshu Airport
+AXF,CN,Bayanhot,Alxa Left Banner Bayanhot Airport
+BAR,CN,Qionghai (Basuo),Qionghai Bo'ao Airport
+BAV,CN,Baotou,Baotou Donghe International Airport
+BFJ,CN,Bijie,Bijie Feixiong Airport
+BFY,CN,Bengbu,Bengbu Tenghu Airport
+BHY,CN,Beihai,Beihai Fucheng Airport
+BPE,CN,Qinhuangdao (Changli),Qinhuangdao Beidaihe Airport
+BPL,CN,Bole,Bole Alashankou Airport
+BPX,CN,Bangda,Qamdo Bangda Airport
+BSD,CN,Baoshan (Longyang),Baoshan Yunrui Airport
+BZX,CN,Bazhong,Bazhong Enyang Airport
+CAN,CN,Guangzhou (Huadu),Guangzhou Baiyun International Airport
+CDE,CN,Chengde,Chengde Puning Airport
+CGD,CN,Changde (Dingcheng),Changde Taohuayuan Airport
+CGO,CN,Zhengzhou,Zhengzhou Xinzheng International Airport
+CGQ,CN,Changchun,Changchun Longjia International Airport
+CHG,CN,"Shuangta, Chaoyang",Chaoyang Airport
+CIF,CN,Chifeng,Chifeng Yulong Airport
+CIH,CN,Changzhi,Changzhi Wangcun Airport
+CKG,CN,Chongqing,Chongqing Jiangbei International Airport
+CNI,CN,Dalian (Changhai),Changhai Dachangshandao Airport
+CQW,CN,Wulong,Chongqing Xiannüshan Airport
+CSX,CN,Changsha (Changsha),Changsha Huanghua International Airport
+CTU,CN,Chengdu (Shuangliu),Chengdu Shuangliu International Airport
+CWJ,CN,Lincang (Cangyuan),Cangyuan Washan Airport
+CZX,CN,Changzhou,Changzhou Benniu International Airport
+DAT,CN,Datong,Datong Yungang International Airport
+DAX,CN,Dazhou (Daxian),Dachuan Airport
+DBC,CN,Baicheng,Baicheng Chang'an Airport
+DCY,CN,Garzê (Daocheng),Daocheng Yading Airport
+DDG,CN,Dandong (Zhenxing),Dandong Langtou International Airport
+DDR,CN,Xigazê (Dingri),Shigatse Tingri Airport
+DIG,CN,Diqing (Shangri-La),Diqing Shangri-La Airport
+DLC,CN,Dalian (Ganjingzi),Dalian Zhoushuizi International Airport
+DLU,CN,Dali (Xiaguan),Dali Fengyi Airport
+DNH,CN,Dunhuang,Dunhuang Mogao International Airport
+DOY,CN,Dongying (Kenli),Dongying Shengli Airport
+DQA,CN,Daqing,Daqing Sartu Airport
+DSN,CN,Ordos,Ordos Ejin Horo International Airport
+DTU,CN,Heihe,Wudalianchi Dedu Airport
+DXJ,CN,Xiangxi,Xiangxi Biancheng Airport
+DYG,CN,Zhangjiajie (Yongding),Zhangjiajie Hehua International Airport
+DZH,CN,Dazhou (Dachuan),Dazhou Jinya Airport
+EHU,CN,Ezhou,Ezhou Huahu International Airport
+ENH,CN,Enshi (Enshi),Enshi Xujiaping Airport
+ENY,CN,Yan'an (Baota),Yan'an Nanniwan Airport
+ERL,CN,Erenhot,Erenhot Saiwusu International Airport
+FOC,CN,Fuzhou (Changle),Fuzhou Changle International Airport
+FUG,CN,"Yingzhou, Fuyang",Fuyang Xiguan Airport
+FUO,CN,Foshan (Nanhai),Foshan Shadi Airport
+FYJ,CN,Fuyuan,Fuyuan Dongji Airport
+FYN,CN,Fuyun,Fuyun Koktokay Airport
+GMQ,CN,Golog (Maqên),Golog Maqên Airport
+GOQ,CN,Golmud,Golmud Airport
+GXH,CN,Gannan (Xiahe),Gannan Xiahe Airport
+GYS,CN,Guangyuan (Lizhou),Guangyuan Panlong Airport
+GYU,CN,Guyuan (Yuanzhou),Guyuan Liupanshan Airport
+GZG,CN,Garzê (Garzê),Garze Gesar Airport
+HAK,CN,Haikou (Meilan),Haikou Meilan International Airport
+HBQ,CN,Haibei (Qilian),Haibei Qilian Airport
+HCJ,CN,Hechi (Jinchengjiang),Hechi Jinchengjiang Airport
+HCZ,CN,Chenzhou,Chenzhou Beihu Airport
+HDG,CN,Handan,Handan Airport
+HEK,CN,Heihe,Heihe Aihui Airport
+HET,CN,Hohhot,Hohhot Shengle International Airport
+HFE,CN,Hefei,Hefei Xinqiao International Airport
+HGH,CN,Hangzhou,Hangzhou Xiaoshan International Airport
+HIA,CN,Huai'an,Huai'an Lianshui Airport
+HJB,CN,Hejing,Hejing Bayinbuluke Airport
+HJJ,CN,Huaihua,Huaihua Zhijiang Airport
+HLD,CN,Hailar,Hulunbuir Hailar Airport
+HLH,CN,Ulanhot,Ulanhot Yilelite Airport
+HMI,CN,Hami,Hami Airport
+HNY,CN,Hengyang,Hengyang Nanyue Airport
+HPG,CN,Shennongjia (Hongping),Shennongjia Hongping Airport
+HQL,CN,Tashikuergan,Tashikuergan Hongqilafu Airport
+HQQ,CN,Anyang,Anyang Hongqiqu Airport
+HRB,CN,Harbin,Harbin Taiping International Airport
+HSC,CN,Shaoguan,Shaoguan Danxia Airport
+HSN,CN,Zhoushan,Zhoushan Putuoshan International Airport
+HTN,CN,Hotan,Hotan Airport
+HTT,CN,Mengnai,Huatugou Airport
+HUO,CN,Holingol,Holingol Huolinhe Airport
+HUZ,CN,Huizhou (Pingtan),Huizhou Pingtan Airport
+HXD,CN,Delingha,Haixi Delingha Airport
+HYN,CN,Taizhou (Luqiao),Taizhou Luqiao Airport
+HZA,CN,Heze (Dingtao),Heze Mudan Airport
+HZG,CN,Hanzhong (Chenggu),Hanzhong Chenggu Airport
+HZH,CN,Liping,Liping Airport
+INC,CN,Yinchuan,Yinchuan Hedong International Airport
+IQM,CN,Qiemo,Qiemo Yudu Airport
+IQN,CN,Qingyang (Xifeng),Qingyang Xifeng Airport
+JBK,CN,Qitai,Qitai Jiangbulake Airport
+JDZ,CN,Jingdezhen,Jingdezhen Luojia Airport
+JGD,CN,Jiagedaqi,Daxing'anling Elunchun Airport
+JGN,CN,Jiayuguan,Jiayuguan International Airport
+JGS,CN,Ji'an,Jinggangshan Airport
+JHG,CN,Jinghong (Gasa),Xishuangbanna Gasa International Airport
+JIC,CN,Jinchang,Jinchang Jinchuan Airport
+JIQ,CN,Qianjiang,Qianjiang Wulingshan Airport
+JIU,CN,Jiujiang,Jiujiang Lushan Airport
+JJN,CN,Quanzhou,Quanzhou Jinjiang International Airport
+JMJ,CN,Pu'er (Lancang),Lancang Jingmai Airport
+JMU,CN,Jiamusi,Jiamusi Songjiang International Airport
+JNG,CN,Jining,Jining Da'an Airport
+JNH,CN,"Xiuzhou, Hangzhou",Jiaxing Nanhu Airport
+JNZ,CN,Jinzhou (Linghai),Jinzhou Bay Airport
+JSJ,CN,Jiansanjiang,Jiansanjiang Shidi Airport
+JUH,CN,Chizhou,Chizhou Jiuhuashan Airport
+JUZ,CN,Quzhou (Kezheng),Quzhou Airport
+JXA,CN,Jixi,Jixi Xingkaihu Airport
+JZH,CN,Ngawa (Songpan),Jiuzhai Huanglong Airport
+KCA,CN,Kuqa,Kuqa Qiuci Airport
+KGT,CN,Garzê (Kangding),Kangding Airport
+KHG,CN,Kashgar,Kashgar Laining International Airport
+KHN,CN,Nanchang,Nanchang Changbei International Airport
+KJH,CN,Kaili (Huangping),Kaili Huangping Airport
+KJI,CN,Burqin,Burqin Kanas Airport
+KMG,CN,Kunming,Kunming Changshui International Airport
+KOW,CN,Ganzhou,Ganzhou Huangjin Airport
+KRL,CN,Korla,Korla Licheng Airport
+KRY,CN,Karamay,Karamay Airport
+KWE,CN,Guiyang (Nanming),Guiyang Longdongbao International Airport
+KWL,CN,Guilin (Lingui),Guilin Liangjiang International Airport
+LCX,CN,Longyan (Liancheng),Liancheng Guanzhishan Airport
+LDS,CN,Yichun,Yichun Lindu Airport
+LFQ,CN,Linfen (Yaodu),Linfen Yaodu Airport
+LGZ,CN,Shannan,Shannan Longzi Airport
+LHW,CN,Lanzhou (Yongdeng),Lanzhou Zhongchuan International Airport
+LJG,CN,Lijiang,Lijiang Sanyi International Airport
+LLB,CN,Qiannan (Libo),Libo Airport
+LLF,CN,Yongzhou,Yongzhou Lingling Airport
+LLV,CN,Lüliang,Lüliang Dawu Airport
+LNJ,CN,Lincang,Lincang Boshang Airport
+LNL,CN,Longnan (Cheng),Longnan Chengzhou Airport
+LPF,CN,Liupanshui (Zhongshan),Liupanshui Yuezhao Airport
+LSG,CN,Leshan (Wutongqiao),Leshan Airport
+LUM,CN,Dehong (Mangshi),Dehong Mangshi International Airport
+LXA,CN,Shannan (Gonggar),Lhasa Gonggar International Airport
+LYA,CN,Luoyang (Laocheng),Luoyang Beijiao Airport
+LYG,CN,Lianyungang,Lianyungang Huaguoshan International Airport
+LYI,CN,Linyi (Hedong),Linyi Qiyang Airport
+LZG,CN,Nanchong (Langzhong),Langzhong Gucheng Airport
+LZH,CN,Liuzhou (Liujiang),Liuzhou Bailian Airport / Bailian Air Base
+LZO,CN,Luzhou (Yunlong),Luzhou Yunlong Airport
+LZY,CN,Nyingchi (Mainling),Nyingchi Mainling Airport
+MDG,CN,Mudanjiang,Mudanjiang Hailang International Airport
+MIG,CN,Mianyang (Fucheng),Mianyang Nanjiao Airport
+MXZ,CN,Meizhou (Meixian),Meizhou Meixian Changgangji International Airport
+NAO,CN,Nanchong (Gaoping),Nanchong Gaoping Airport
+NBS,CN,Baishan,Changbaishan Airport
+NDG,CN,Qiqihar,Qiqihar Sanjiazi Airport
+NGB,CN,Ningbo,Ningbo Lishe International Airport
+NGQ,CN,Shiquanhe,Ngari Gunsa Airport
+NKG,CN,Nanjing,Nanjing Lukou International Airport
+NLH,CN,Ninglang,Ninglang Luguhu Airport
+NLT,CN,Xinyuan,Xinyuan Nalati Airport
+NNG,CN,Nanning (Jiangnan),Nanning Wuxu International Airport
+NNY,CN,Nanyang (Wancheng),Nanyang Jiangying Airport
+NTG,CN,Nantong (Tongzhou),Nantong Xingdong International Airport
+NZH,CN,Manzhouli,Manzhouli Xijiao Airport
+NZL,CN,Zhalantun,Zhalantun Genghis Khan Airport
+OHE,CN,Mohe,Mohe Gulian Airport
+PEK,CN,Beijing,Beijing Capital International Airport
+PKX,CN,Beijing,Beijing Daxing International Airport
+PVG,CN,Shanghai (Pudong),Shanghai Pudong International Airport
+PZI,CN,Panzhihua (Renhe),Panzhihua Bao'anying Airport
+QSZ,CN,Shache,Shache Airport
+RHT,CN,Badanjilin,Alxa Right Banner Badanjilin Airport
+RIZ,CN,Rizhao (Donggang),Rizhao Shanzihe Airport
+RKZ,CN,Xigazê (Samzhubzê),Xigaze Peace Airport / Shigatse Air Base
+RLK,CN,Bayannur,Bayannur Tianjitai Airport
+RQA,CN,Ruoqiang Town,Ruoqiang Loulan Airport
+SHA,CN,Shanghai (Minhang),Shanghai Hongqiao International Airport
+SHE,CN,Shenyang,Shenyang Taoxian International Airport
+SHF,CN,Shihezi,Shihezi Huayuan Airport
+SHS,CN,Jingzhou (Shashi),Jingzhou Shashi Airport
+SJW,CN,Shijiazhuang,Shijiazhuang Zhengding International Airport
+SQD,CN,Shangrao (Hengfeng),Shangrao Sanqingshan Airport
+SQJ,CN,Sanming (Sha),Sanming Shaxian Airport
+SWA,CN,Jieyang (Rongcheng),Jieyang Chaoshan International Airport
+SYM,CN,Pu'er,Pu'er Simao Airport
+SYX,CN,Sanya (Tianya),Sanya Phoenix International Airport
+SZH,CN,Shuozhou,Shuozhou Zirun Airport
+SZX,CN,Shenzhen,Shenzhen Bao'an International Airport
+TAO,CN,Qingdao (Jiaozhou),Qingdao Jiaodong International Airport
+TCG,CN,Tacheng,Tacheng Qianquan Airport
+TCZ,CN,Baoshan (Tengchong),Tengchong Tuofeng Airport
+TEN,CN,Tongren (Daxing),Tongren Fenghuang Airport
+TFU,CN,Chengdu (Jianyang),Chengdu Tianfu International Airport
+TGO,CN,Tongliao,Tongliao Airport
+THQ,CN,Tianshui (Maiji),Tianshui Maijishan Airport
+TLQ,CN,Turpan,Turpan Jiaohe Airport
+TNA,CN,Jinan (Licheng),Jinan Yaoqiang International Airport
+TNH,CN,Tonghua,Tonghua Sanyuanpu Airport
+TSN,CN,Tianjin,Tianjin Binhai International Airport
+TVS,CN,Tangshan (Fengrun),Tangshan Sannühe Airport
+TWC,CN,Tumxuk,Tumxuk Tangwangcheng Airport
+TXN,CN,Huangshan,Huangshan Tunxi International Airport
+TYN,CN,Taiyuan,Taiyuan Wusu International Airport
+UCB,CN,Ulanqab,Ulanqab Jining Airport
+URC,CN,Ürümqi,Ürümqi Tianshan International Airport
+UYN,CN,Yulin,Yulin Yuyang Airport
+WDS,CN,Shiyan (Maojian),Shiyan Wudangshan Airport
+WEF,CN,Weifang (Kuiwen),Weifang Nanyuan Airport
+WEH,CN,Weihai,Weihai Dashuibo Airport
+WGN,CN,Shaoyang (Wugang),Shaoyang Wugang Airport
+WHA,CN,Wuhu,Wuhu Xuanzhou Airport
+WMT,CN,Zunyi,Zunyi Maotai Airport
+WNH,CN,Wenshan,Wenshan Puzhehei Airport
+WNZ,CN,Wenzhou (Longwan),Wenzhou Longwan International Airport
+WSK,CN,Wushan,Chongqing Wushan Airport
+WUA,CN,Wuhai,Wuhai Airport
+WUH,CN,Wuhan (Huangpi),Wuhan Tianhe International Airport
+WUS,CN,Wuyishan,Nanping Wuyishan Airport
+WUT,CN,Xinzhou,Xinzhou Wutaishan Airport
+WUX,CN,Wuxi,Sunan Shuofang International Airport
+WUZ,CN,Tangbu,Wuzhou Xijiang Airport
+WXN,CN,Wanzhou,Wanzhou Wuqiao Airport
+XAI,CN,Xinyang,Xinyang Minggang Airport
+XFN,CN,Xiangyang (Xiangzhou),Xiangyang Liuji Airport
+XIC,CN,Liangshan (Xichang),Xichang Qingshan Airport
+XIL,CN,Xilinhot,Xilinhot Airport
+XIY,CN,Xi'an,Xi'an Xianyang International Airport
+XMN,CN,Xiamen,Xiamen Gaoqi International Airport
+XNN,CN,Haidong (Huzhu Tu Autonomous County),Xining Caojiabao International Airport
+XUZ,CN,Xuzhou,Xuzhou Guanyin International Airport
+YBP,CN,Yibin (Cuiping),Yibin Wuliangye Airport
+YCU,CN,Yuncheng (Yanhu),Yuncheng Yanhu International Airport
+YIC,CN,Yichun,Yichun Mingyueshan Airport
+YIE,CN,Arxan,Arxan Yi'ershi Airport
+YIH,CN,Yichang (Xiaoting),Yichang Sanxia Airport
+YIN,CN,Ili (Yining / Ghulja),Ili Yining International Airport
+YIW,CN,Yiwu/Jinhua,Yiwu Airport
+YKH,CN,Yingkou (Laobian),Yingkou Lanqi Airport
+YLX,CN,Yulin,Yulin Fumian Airport
+YNJ,CN,Yanji,Yanji Chaoyangchuan Airport
+YNT,CN,Yantai,Yantai Penglai International Airport
+YNZ,CN,Yancheng (Tinghu),Yancheng Nanyang International Airport
+YSQ,CN,Qian Gorlos Mongol Autonomous County,Songyuan Chaganhu Airport
+YTW,CN,Hotan (Yutian),Yutian Wanfang Airport
+YTY,CN,Yangzhou,Yangzhou Taizhou Airport
+YUS,CN,Yushu (Batang),Yushu Batang Airport
+YYA,CN,Yueyang (Yueyanglou),Yueyang Sanhe Airport
+YZY,CN,Zhangye (Ganzhou),Zhangye Ganzhou Airport
+ZAT,CN,Zhaotong,Zhaotong Zhaoyang Airport
+ZFL,CN,Zhaosu,Zhaosu Tianma Airport
+ZHA,CN,Zhanjiang,Zhanjiang Wuchuan International Airport
+ZHY,CN,Zhongwei (Shapotou),Zhongwei Shapotou Airport
+ZQZ,CN,Zhangjiakou,Zhangjiakou Ningyuan Airport
+ZUH,CN,Zhuhai (Jinwan),Zhuhai Jinwan Airport
+ZYI,CN,Zunyi,Zunyi Xinzhou Airport
+ZZH,CN,Zaozhuang,Zaozhuang Yiyun Airport
+XCH,CX,Flying Fish Cove,Christmas Island International Airport
+ECN,CY,Tymbou (Kirklar),Ercan International Airport
+LCA,CY,Larnaca,Larnaca International Airport
+PFO,CY,Paphos,Paphos International Airport
+AAC,EG,El Arish,El Arish International Airport
+SSH,EG,Sharm El Sheikh,Sharm El Sheikh International Airport
+TCP,EG,Taba,Taba International Airport
+BUS,GE,Batumi,Alexander Kartveli Batumi International Airport
+KUT,GE,Kopitnari,David the Builder Kutaisi International Airport
+SUI,GE,Sukhumi,Vladislav Ardzinba Sukhum International Airport
+TBS,GE,Tbilisi,Tbilisi International Airport
+EFL,GR,Kefallinia Island,"Kefalonia International Airport ""Anna Pollatou"""
+KGS,GR,Kos Island,"Kos International Airport ""Ippokratis"""
+KZS,GR,Kastelorizo Island,Kastelorizo Airport
+RHO,GR,Rhodes,"Rhodes International Airport ""Diagoras"""
+ZTH,GR,Zakynthos,"Zakynthos International Airport ""Dionysios Solomos"""
+HKG,HK,Hong Kong,Hong Kong International Airport
+AAP,ID,Samarinda,Aji Pangeran Tumenggung Pranoto International Airport
+ABU,ID,Atambua,AA Bere Tallo (Haliwen) Airport
+AMQ,ID,Ambon,Pattimura International Airport
+ARD,ID,Kabola,Alor Island - Mali Airport
+BDJ,ID,Banjarbaru,Syamsudin Noor International Airport
+BDO,ID,Bandung,Husein Sastranegara International Airport
+BEJ,ID,Tanjung Redeb - Borneo Island,Kalimarau Airport
+BIK,ID,Biak,Frans Kaisiepo Airport
+BKS,ID,Bengkulu,Fatmawati Soekarno Airport
+BMU,ID,Bima,Sultan Muhammad Salahuddin Airport
+BPN,ID,Balikpapan,Sultan Aji Muhammad Sulaiman Sepinggan International Airport
+BTH,ID,Batam,Hang Nadim International Airport
+BTJ,ID,Banda Aceh,Sultan Iskandar Muda International Airport
+BTW,ID,Batu Licin,Bersujud Airport
+BUI,ID,Bokondini,Bokondini Airport
+BUU,ID,Muara Bungo,Muara Bungo Airport
+BWX,ID,"Rogojampi, Banyuwangi",Banyuwangi Airport
+BXT,ID,Bontang-Borneo Island,LNG Badak Airport
+CGK,ID,Jakarta,Soekarno-Hatta International Airport
+CJN,ID,Cijulang,Nusawiru Airport
+CXP,ID,Cilacap,Tunggul Wulung Airport
+DEX,ID,Dekai,Nop Goliat Dekai Airport
+DHX,ID,Kediri,Dhoho International Airport
+DJB,ID,Jambi,Sultan Thaha Airport
+DJJ,ID,Sentani,Dortheys Hiyo Eluay International Airport
+DPS,ID,"Kuta, Badung",Denpasar I Gusti Ngurah Rai International Airport
+DTB,ID,Siborong-Borong,Silangit Airport
+DTD,ID,Datadawai-Borneo Island,Datadawai Airport
+DUM,ID,Dumai,Pinang Kampai Airport
+ENE,ID,Ende,H. Hasan Aroeboesman (Ende) Airport
+FKQ,ID,Fakfak,Fakfak Airport
+FLZ,ID,Sibolga (Pinangsori),Dr. Ferdinand Lumban Tobing Airport
+FSH,ID,Singkil,Syekh Hamzah Fansyuri Airport
+GNS,ID,Gunungsitoli,Binaka Airport
+GTO,ID,Gorontalo,Jalaluddin Airport
+HLP,ID,Jakarta,Halim Perdanakusuma International Airport
+HMS,ID,Muara Teweh,Haji Muhammad Sidik Airport
+JBB,ID,Jember,Notohadinegoro Airport
+JIO,ID,Tiakur,Jos Orno Imsula Airport
+JOG,ID,Yogyakarta,Adisutjipto International Airport
+KBU,ID,Stagen,Gusti Syamsir Alam Airport
+KDI,ID,Kendari,Haluoleo Airport
+KJT,ID,Kertajati,Kertajati International Airport
+KLP,ID,Seruyan,Seruyan Kuala Pembuang Airport
+KNG,ID,Kaimana,Utarom Airport
+KNO,ID,Beringin,Kualanamu International Airport
+KOE,ID,Kupang,El Tari Airport
+KRC,ID,Sungai Penuh,Departi Parbo Airport
+KSR,ID,Benteng,Selayar - Haji Aroeppala Airport
+KTG,ID,Ketapang,Rahadi Osman Airport
+KWB,ID,Karimunjawa,Dewadaru Airport
+KXB,ID,Kolaka,Sangia Nibandera Airport
+LBJ,ID,"Labuan Bajo, Manggarai Barat",Komodo Airport
+LBW,ID,Long Bawan,Yuvai Semaring Airport
+LKA,ID,Tiwatobi,Larantuka Gewayentana Airport
+LKI,ID,Lubang,Lasikin Airport
+LKM,ID,Lolak,Bolaang Mongondow Airport
+LLO,ID,Palopo,Bua - Palopo Lagaligo Airport
+LNU,ID,Malinau,Robert Atty Bessing
+LOP,ID,"Mataram (Pujut, Lombok Tengah)",Lombok International Airport
+LPU,ID,Long Apung-Borneo Island,Long Apung Airport
+LSR,ID,Kutacane,Alas Leuser Airport
+LSW,ID,Lhok Seumawe-Sumatra Island,Malikus Saleh Airport
+LUV,ID,Langgur,Karel Sadsuitubun Airport
+MDC,ID,Manado,Sam Ratulangi International Airport
+MEQ,ID,Kuala Pesisir,Cut Nyak Dhien Airport
+MKQ,ID,Merauke,Mopah International Airport
+MKW,ID,Manokwari,Rendani Airport
+MLG,ID,Malang,Abdul Rachman Saleh Airport
+MOF,ID,Waioti,Frans Xavier Seda Airport
+MOH,ID,Morowali,Maleo Airport
+MPC,ID,Muko Muko,Muko Muko Airport
+NAH,ID,"Tabukan Utara, Sangihe Islands",Naha Airport
+NAM,ID,Namniwel,Namniwel Airport
+NPO,ID,Nanga Pinoh-Borneo Island,Nanga Pinoh Airport
+NTX,ID,Ranai-Natuna Besar Island,Ranai Airport
+OJU,ID,Tojo Una-Una,Tanjung Api Airport
+OKL,ID,Oksibil,Oksibil Airport
+PDG,ID,Padang (Katapiang),Minangkabau International Airport
+PDO,ID,Talang Gudang-Sumatra Island,Pendopo Airport
+PGK,ID,Pangkal Pinang,Depati Amir Airport
+PKN,ID,Pangkalanbun,Iskandar Airport
+PKU,ID,Pekanbaru,Sultan Syarif Kasim II International Airport / Roesmin Nurjadin AFB
+PKY,ID,Palangkaraya,Tjilik Riwut Airport
+PLM,ID,Palembang,Sultan Mahmud Badaruddin II Airport
+PLW,ID,Palu,Mutiara - SIS Al-Jufrie Airport
+PNK,ID,Pontianak,Supadio International Airport
+PSU,ID,Putussibau-Borneo Island,Pangsuma Airport
+RJM,ID,Waisai,Marinda Airport
+RKI,ID,Sipura Island,Mentawai Airport
+RTG,ID,"Satar Tacik, Manggarai",Frans Sales Lega Airport
+RTI,ID,Ba'a - Rote Island,David Constantijn Saudale Airport
+SMQ,ID,Sampit,Sampit (H.Asan) Airport
+SOC,ID,Surakarta,Adisoemarmo International Airport
+SOQ,ID,Sorong,Domine Eduard Osok Airport
+SQG,ID,Sintang,Tebelian Airport
+SRG,ID,Semarang,Jenderal Ahmad Yani Airport
+SUB,ID,Surabaya,Juanda International Airport
+SWQ,ID,Sumbawa Besar,Sultan Muhammad Kaharuddin III Airport
+SXK,ID,Saumlaki-Yamdena Island,Mathilda Batlayeri Airport
+TBM,ID,Tumbang Samba-Borneo Island,Tumbang Samba Airport
+TIM,ID,Timika,Mozes Kilangin Airport
+TJG,ID,Tanta-Tabalong,Warukin Airport
+TJQ,ID,Tanjung Pandan,H A S Hanandjoeddin International Airport
+TJS,ID,Tanjung Selor-Borneo Island,Tanjung Harapan Airport
+TKG,ID,Bandar Lampung,Radin Inten II International Airport
+TLI,ID,Toli Toli-Celebes Island,Sultan Bantilan Airport
+TMC,ID,Radamata,Tambolaka Airport
+TMH,ID,Tanah Merah,Tanah Merah Airport
+TNJ,ID,Tanjung Pinang-Bintan Island,Raja Haji Fisabilillah International Airport
+TRK,ID,Tarakan,Juwata International Airport / Suharnoko Harbani AFB
+TRT,ID,Toraja,Toraja Airport
+TTE,ID,Ternate,Sultan Babullah Airport
+TXE,ID,Takengon,Rembele Airport
+UGU,ID,Bilogai,Bilorai Airport
+UOL,ID,Buol,Buol - Pogogul Airport
+UPG,ID,Makassar,Sultan Hasanuddin International Airport
+WGP,ID,Waingapu-Sumba Island,Umbu Mehang Kunda Airport
+WMX,ID,Wamena,Wamena Airport
+WNI,ID,Wangi-wangi Island,Matahora Airport
+YIA,ID,Yogyakarta,Yogyakarta International Airport
+ETM,IL,Eilat,Ramon International Airport
+HFA,IL,Haifa,Uri Michaeli Haifa International Airport
+TLV,IL,Tel Aviv,Ben Gurion International Airport
+AGR,IN,Agra,Agra Airport / Agra Air Force Station
+AGX,IN,Agatti,Agatti Airport
+AHA,IN,Ambikapur,Maa Mahamaya Airport
+AIP,IN,Adampur,Adampur Airport
+AJL,IN,Aizawl (Lengpui),Lengpui Airport
+AMD,IN,Ahmedabad,Sardar Vallabh Patel International Airport
+ATQ,IN,Amritsar,Sri Guru Ram Das Ji International Airport
+AVR,IN,Amravati,Amravati Airport
+AYJ,IN,Faizabad,Maharshi Valmiki International Airport
+BBI,IN,Bhubaneswar,Biju Patnaik International Airport
+BDQ,IN,Vadodara,Vadodara International Airport
+BEK,IN,Bareilly,Bareilly Air Force Station
+BHJ,IN,Bhuj,Bhuj Airport
+BHO,IN,Bhopal,Raja Bhoj International Airport
+BHU,IN,Bhavnagar,Bhavnagar Airport
+BLR,IN,Bengaluru,Kempegowda International Airport Bengaluru
+BOM,IN,Mumbai,Chhatrapati Shivaji Maharaj International Airport
+CCJ,IN,Calicut,Calicut International Airport
+CCU,IN,Kolkata,Netaji Subhash Chandra Bose International Airport
+CDP,IN,Kadapa,Kadapa Airport
+CJB,IN,Coimbatore,Coimbatore International Airport
+CNN,IN,Kannur,Kannur International Airport
+COK,IN,Kochi,Cochin International Airport
+DBR,IN,Darbhanga,Darbhanga Airport
+DED,IN,Dehradun (Jauligrant),Dehradun Jolly Grant Airport
+DEL,IN,New Delhi,Indira Gandhi International Airport
+DGH,IN,Deoghar,Deoghar Airport
+DHM,IN,Kangra,Kangra Airport
+DIB,IN,Dibrugarh,Dibrugarh Airport
+DIU,IN,Diu,Diu Airport
+DMU,IN,Dimapur,Dimapur Airport
+DXN,IN,Gautam Buddha Nagar,Noida International Airport
+GAU,IN,Guwahati,Lokpriya Gopinath Bordoloi International Airport
+GAY,IN,Gaya,Gaya Airport
+GBI,IN,Kalaburagi,Kalaburagi Airport
+GDB,IN,Gondia,Gondia Airport
+GOI,IN,Vasco da Gama,Goa Dabolim International Airport
+GOP,IN,Gorakhpur,Gorakhpur Airport
+GOX,IN,Mopa,Manohar International Airport
+GWL,IN,Gwalior,Gwalior Airport
+HBX,IN,Hubballi,Hubballi Airport
+HDO,IN,Ghaziabad,Hindon Airport / Hindon Air Force Station
+HGI,IN,Hollongi,Itanagar Donyi Polo Hollongi Airport
+HJR,IN,Khajuraho,Khajuraho Airport
+HSR,IN,Rajkot,Rajkot International Airport
+HSS,IN,Hisar,Maharaja Agrasen International Airport
+HWR,IN,Halwara,Halwara International Airport
+HYD,IN,Hyderabad,Rajiv Gandhi International Airport
+IDR,IN,Indore,Devi Ahilya Bai Holkar International Airport
+IMF,IN,Imphal,Bir Tikendrajit International Airport
+ISK,IN,Nashik,Nashik International Airport
+IXA,IN,Agartala,Agartala - Maharaja Bir Bikram Airport
+IXB,IN,Siliguri,Bagdogra Airport
+IXC,IN,Chandigarh,Shaheed Bhagat Singh International Airport
+IXD,IN,Allahabad,Prayagraj Airport
+IXE,IN,Mangaluru,Mangaluru International Airport
+IXG,IN,Belgaum,Belagavi Airport
+IXI,IN,Lilabari,Lilabari North Lakhimpur Airport
+IXJ,IN,Jammu,Jammu Airport
+IXK,IN,Keshod,Keshod Airport
+IXL,IN,Leh,Leh Kushok Bakula Rimpochee Airport
+IXM,IN,Madurai,Madurai Airport
+IXP,IN,Pathankot,Pathankot Airport
+IXR,IN,Ranchi,Birsa Munda Airport
+IXS,IN,Silchar,Silchar Airport
+IXU,IN,Aurangabad,Aurangabad Airport
+IXY,IN,Kandla,Kandla Airport
+IXZ,IN,Port Blair,Veer Savarkar International Airport / INS Utkrosh
+JAI,IN,Jaipur,Jaipur International Airport
+JDH,IN,Jodhpur,Jodhpur Airport
+JGA,IN,Jamnagar,Jamnagar Airport
+JGB,IN,Jagdalpur,Jagdalpur Airport
+JLG,IN,Jalgaon,Jalgaon Airport
+JLR,IN,Jabalpur,Jabalpur Airport
+JRG,IN,,Jharsuguda Airport
+JRH,IN,Jorhat,Jorhat Airport
+JSA,IN,,Jaisalmer Airport
+KJB,IN,Orvakal,Kurnool Airport
+KLH,IN,Kolhapur,Kolhapur Airport
+KNU,IN,Kanpur,Kanpur Airport
+KQH,IN,Ajmer (Kishangarh),Kishangarh Airport Ajmer
+KUU,IN,Bhuntar,Kullu Manali Airport
+LKO,IN,Lucknow,Chaudhary Charan Singh International Airport
+LTU,IN,Latur,Murod Kond Airport
+MAA,IN,Chennai,Chennai International Airport
+MYQ,IN,Mysore,Mysore Airport
+MZS,IN,Moradabad,Moradabad Airport
+NAG,IN,Nagpur,Dr. Babasaheb Ambedkar International Airport
+NDC,IN,Nanded,Nanded Airport
+NMI,IN,Navi Mumbai,Navi Mumbai International Airport
+PAB,IN,Bilaspur,Bilaspur Airport
+PAT,IN,Patna,Jay Prakash Narayan Airport
+PBD,IN,Porbandar,Porbandar Airport
+PGH,IN,Pantnagar,Pantnagar Airport
+PNQ,IN,Pune,Pune International Airport
+PNY,IN,Puducherry (Pondicherry),Pondicherry Airport
+RDP,IN,Durgapur,Kazi Nazrul Islam Airport
+REW,IN,Rewa,"Rewa Airport, Chorhata, REWA"
+RJA,IN,Madhurapudi,Rajahmundry Airport
+RPR,IN,Raipur,Swami Vivekananda Airport
+SAG,IN,Kakadi,Shirdi International Airport
+SDW,IN,Chipi,Sindhudurg Airport
+SHL,IN,Shillong,Shillong Airport
+STV,IN,Surat,Surat International Airport
+SXR,IN,Srinagar,Srinagar International Airport
+TCR,IN,Vagaikulam,Tuticorin Airport
+TEZ,IN,,Tezpur Airport
+TIR,IN,Tirupati,Tirupati International Airport
+TRV,IN,Thiruvananthapuram,Thiruvananthapuram International Airport
+TRZ,IN,Tiruchirappalli,Tiruchirappalli International Airport
+UDR,IN,Udaipur,Maharana Pratap Airport
+UKE,IN,Bhawanipatna,Utkela Airport
+VGA,IN,Vijayawada,Vijayawada International Airport
+VNS,IN,Varanasi,Lal Bahadur Shastri International Airport
+VSV,IN,Shravasti,Shravasti Airport
+VTZ,IN,Visakhapatnam,Alluri Sitarama Raju International Airport (Vizag)
+BGW,IQ,Baghdad,Baghdad International Airport / New Al Muthana Air Base
+BSR,IQ,Basra,Basra International Airport
+EBL,IQ,Arbil,Erbil International Airport
+ISU,IQ,Sulaymaniyah,Jalal Talabani International Airport
+KIK,IQ,Kirkuk,Kirkuk International Airport
+NJF,IQ,Najaf,Al Najaf International Airport
+ABD,IR,Abadan,Abadan Ayatollah Jami International Airport
+ADU,IR,Ardabil,Ardabil Airport
+AEU,IR,Abu Musa,Abu Musa Island Airport
+AFZ,IR,Sabzevar,Sabzevar National Airport
+AWZ,IR,Ahvaz,Qasem Soleimani International Airport
+AZD,IR,Yazd,Shahid Sadooghi Airport
+BDH,IR,Bandar Lengeh,Bandar Lengeh International Airport
+BJB,IR,Bojnord,Bojnord Airport
+BND,IR,Bandar Abbas,Bandar Abbas International Airport
+BUZ,IR,Bushehr,Bushehr Airport
+BXR,IR,Bam,Bam Airport
+DEF,IR,Dezful,Dezful Airport
+GCH,IR,Gachsaran,Gachsaran Airport
+GSM,IR,Qeshm(Dayrestan),Qeshm International Airport
+HDM,IR,Hamadan,Hamadan Airport
+IFN,IR,Isfahan,Isfahan Shahid Beheshti International Airport
+IKA,IR,Tehran,Imam Khomeini International Airport
+JSK,IR,Bandar-e-Jask,Jask Airport
+KER,IR,Kerman,Ayatollah Hashemi Rafsanjani International Airport
+KHD,IR,,Khoram Abad Airport
+KHK,IR,Khark,Khark Airport
+KIH,IR,Kish Island,Kish International Airport
+KKS,IR,Kashan,Kashan Airport
+KSH,IR,Kermanshah,Shahid Ashrafi Esfahani Airport
+LFM,IR,Lamerd,Lamerd Airport
+LRR,IR,Lar,Lar Airport
+MHD,IR,Mashhad,Mashhad International Airport
+MRX,IR,Mahshahr,Mahshahr Airport
+NSH,IR,Nowshahr,Nowshahr Airport
+OMH,IR,Urmia,Urmia Airport
+PFQ,IR,Parsabad,Parsabad-Moghan Airport
+PGU,IR,Khiyaroo,Persian Gulf International Airport
+PYK,IR,Karaj,Payam International Airport
+RAS,IR,Rasht,Sardar-e-Jangal Airport
+RJN,IR,Rafsanjan,Rafsanjan Airport
+RZR,IR,Ramsar,Ramsar Airport
+SDG,IR,,Sanandaj Airport
+SNX,IR,Semnan,Semnan Municipal Airport
+SRY,IR,Sari,Sari Dasht-e Naz International Airport
+SYZ,IR,Shiraz,Shiraz Shahid Dastghaib International Airport
+TBZ,IR,Tabriz,Tabriz International Airport
+THR,IR,Tehran,Mehrabad International Airport
+XBJ,IR,Birjand,Birjand International Airport
+ZAH,IR,Zahedan,Zahedan International Airport
+ZBR,IR,Konarak,Chabahar Konarak International Airport
+ADJ,JO,Amman,Marka International (Amman Civil) Airport
+AMM,JO,Amman,Queen Alia International Airport
+AQJ,JO,Aqaba,King Hussein International Airport
+AGJ,JP,Aguni,Aguni Airport
+AKJ,JP,Higashikagura,Asahikawa Airport
+AOJ,JP,Aomori,Aomori Airport
+ASJ,JP,Amami,Amami Airport
+AXJ,JP,Amakusa,Amakusa Airport
+AXT,JP,Akita,Akita Airport
+CTS,JP,Sapporo,New Chitose Airport
+FKS,JP,Sukagawa,Fukushima Airport
+FSZ,JP,Makinohara / Shimada,Mount Fuji Shizuoka Airport
+FUJ,JP,Goto,Fukue Airport
+FUK,JP,Fukuoka,Fukuoka Airport
+GAJ,JP,Higashine,Yamagata Airport
+HAC,JP,Hachijojima,Hachijojima Airport
+HIJ,JP,Hiroshima,Hiroshima Airport
+HKD,JP,Hakodate,Hakodate Airport
+HNA,JP,Hanamaki,Iwate Hanamaki Airport
+HND,JP,Tokyo,Tokyo Haneda International Airport
+HSG,JP,Saga,Kyushu Saga International Airport
+IBR,JP,Omitama,Ibaraki Airport
+IKI,JP,Iki,Iki Airport
+ISG,JP,Ishigaki,New Ishigaki Airport
+ITM,JP,Osaka,Osaka Itami International Airport
+IWJ,JP,Masuda,Iwami Airport
+IWK,JP,Iwakuni,Iwakuni Kintaikyo Airport
+IZO,JP,Izumo,Izumo Enmusubi Airport
+KCZ,JP,Nankoku,Kochi Ryoma Airport
+KIJ,JP,Niigata,Niigata Airport
+KIX,JP,Osaka,Kansai International Airport
+KKJ,JP,Kitakyushu,Kitakyushu Airport
+KKX,JP,Kikai,Kikai Airport
+KMI,JP,Miyazaki,Miyazaki Airport
+KMJ,JP,Kumamoto,Kumamoto Airport
+KMQ,JP,Kanazawa,Komatsu Airport / JASDF Komatsu Air Base
+KOJ,JP,Kagoshima,Kagoshima Airport
+KTD,JP,Kitadaitōjima,Kitadaito Airport
+KUH,JP,Kushiro,Kushiro Airport
+KUM,JP,Yakushima,Yakushima Airport
+MBE,JP,Monbetsu,Monbetsu Airport
+MMB,JP,Ōzora,Memanbetsu Airport
+MMD,JP,Minamidaito,Minamidaito Airport
+MMJ,JP,Matsumoto,Shinshu-Matsumoto Airport
+MMY,JP,Miyakojima,Miyako Airport
+MSJ,JP,Misawa,Misawa Airport / Misawa Air Base
+MYE,JP,Miyakejima,Miyakejima Airport
+MYJ,JP,Matsuyama,Matsuyama Airport
+NGO,JP,Tokoname,Chubu Centrair International Airport
+NGS,JP,Nagasaki,Nagasaki Airport
+NKM,JP,Nagoya,Nagoya Airport / JASDF Komaki Air Base
+NRT,JP,Narita,Narita International Airport
+NTQ,JP,Wajima,Noto Satoyama Airport
+OBO,JP,Obihiro,Tokachi-Obihiro Airport
+OGN,JP,Yonaguni,Yonaguni Airport
+OIM,JP,Izu Oshima,Oshima Airport
+OIR,JP,Okushiri Island,Okushiri Airport
+OIT,JP,Oita,Oita Airport
+OKA,JP,Naha,Naha International Airport
+OKD,JP,Sapporo,Sapporo Okadama Airport
+OKE,JP,Wadomari,Okinoerabu Airport
+OKI,JP,Okinoshima,Oki Global Geopark Airport
+OKJ,JP,Okayama,Okayama Momotaro Airport
+ONJ,JP,Kitaakita,Odate Noshiro Airport
+RIS,JP,Rishiri,Rishiri Airport
+RNJ,JP,Yoron,Yoron Airport
+SDJ,JP,Natori,Sendai Airport
+SDS,JP,Sado,Sado Airport
+SHB,JP,Nakashibetsu,Nakashibetsu Airport
+SHI,JP,Miyakojima,Shimojishima Airport
+SHM,JP,Shirahama,Nanki Shirahama Airport
+SYO,JP,Shonai,Shonai Airport
+TAK,JP,Takamatsu,Takamatsu Airport
+TJH,JP,Toyooka,Konotori Tajima Airport
+TKN,JP,Amagi,Tokunoshima Airport
+TKS,JP,Tokushima,Tokushima Awaodori Airport / JMSDF Tokushima Air Base
+TNE,JP,Tanegashima,New Tanegashima Airport
+TOY,JP,Toyama,Toyama Kitokito Airport
+TRA,JP,Tarama,Tarama Airport
+TSJ,JP,Tsushima,Tsushima Airport
+TTJ,JP,Tottori,Tottori Sand Dunes Conan Airport
+UBJ,JP,Ube,Yamaguchi Ube Airport
+UEO,JP,Kumejima,Kumejima Airport
+UKB,JP,Kobe,Kobe Airport
+WKJ,JP,Wakkanai,Wakkanai Airport
+YGJ,JP,Yonago,Yonago Kitaro Airport / JASDF Miho Air Base
+BSZ,KG,Bishkek,Manas International Airport
+IKG,KG,Karakol,Karakol International Airport
+IKU,KG,Tamchy,Issyk-Kul International Airport
+OSS,KG,Osh,Osh International Airport
+BBM,KH,Battambang,Battambang Airport
+DSY,KH,Ta Noun,Dara Sakor International Airport
+KOS,KH,Preah Sihanouk,Sihanouk International Airport
+KTI,KH,Phnom Penh (Boeng Khyang),Techo International Airport
+SAI,KH,Siem Reap,Siem Reap-Angkor International Airport
+DSO,KP,Sŏndŏng-ni,Sondok Airport
+FNJ,KP,Pyongyang,Pyongyang Sunan International Airport
+RGO,KP,Hoemun-ri,Orang (Chongjin) Airport
+WOS,KP,Wonsan,Wonsan Kalma Airport
+CJJ,KR,Cheongju,Cheongju International Airport
+CJU,KR,Jeju City,Jeju International Airport
+GMP,KR,Seoul,Seoul Gimpo International Airport
+HIN,KR,Sacheon,Sacheon Airport / Sacheon Air Base
+ICN,KR,Seoul,Incheon International Airport
+KPO,KR,Pohang,Pohang Airport (G-815/K-3)
+KUV,KR,Gunsan,Gunsan Airport / Gunsan Air Base
+KWJ,KR,Gwangju,Gwangju Airport
+MWX,KR,Muan (Piseo-ri),Muan International Airport
+PUS,KR,Busan,Gimhae International Airport
+RSU,KR,Yeosu,Yeosu Airport
+TAE,KR,Daegu,Daegu International Airport
+USN,KR,Ulsan,Ulsan Airport
+WJU,KR,Wonju,Wonju Airport / Hoengseong Air Base (K-38/K-46)
+YNY,KR,Gonghang-ro,Yangyang International Airport
+KWI,KW,Kuwait City,Kuwait International Airport
+AKX,KZ,Aktobe,Aktobe International Airport
+ALA,KZ,Almaty,Almaty International Airport
+BXH,KZ,Balkhash,Balkhash Airport
+BXY,KZ,Baikonur,Baikonur Krayniy International Airport
+CIT,KZ,Shymkent,Shymkent International Airport
+DMB,KZ,Taraz,Taraz International Airport
+DZN,KZ,Zhezkazgan,Zhezkazgan National Airport
+GUW,KZ,Atyrau,Atyrau International Airport
+HSA,KZ,Turkıstan,Hazrat Sultan International Airport
+KGF,KZ,Karaganda,Sary-Arka Airport
+KOV,KZ,Kokshetau,Kokshetau International Airport
+KSN,KZ,Kostanay,Kostanay International Airport
+KZO,KZ,Kyzylorda,Korkyt Ata International Airport
+NQZ,KZ,Astana,Nursultan Nazarbayev International Airport
+PLX,KZ,Semey,Semei International Airport
+PPK,KZ,Petropavl,Petropavl International Airport
+PWQ,KZ,Pavlodar,Pavlodar International Airport
+SCO,KZ,Aktau,Aktau International Airport
+SZI,KZ,Zaysan,Zaysan Airport
+TDK,KZ,Taldykorgan,Taldykorgan Airport
+UKK,KZ,Ust-Kamenogorsk (Oskemen),Oskemen International Airport
+URA,KZ,Uralsk,Manshuk Mametova International Airport
+USJ,KZ,Usharal,Usharal Airport
+UZR,KZ,Urzhar,Urzhar Airport
+BOR,LA,Ton Phueng,Bokeo International Airport
+LPQ,LA,Luang Phabang,Luang Phabang International Airport
+LXG,LA,Luang Namtha,Luang Namtha Airport
+ODY,LA,Oudomsay,Oudomsay Airport
+PKZ,LA,Pakse,Pakse International Airport
+VTE,LA,Vientiane,Wattay International Airport
+XKH,LA,Xieng Khouang,Xieng Khouang Airport
+BEY,LB,Beirut,Beirut Rafic Hariri International Airport
+BTC,LK,Batticaloa,Batticaloa International Airport
+CMB,LK,Colombo,Bandaranaike International Colombo Airport
+HRI,LK,Mattala,Mattala Rajapaksa International Airport
+JAF,LK,Jaffna,Jaffna International Airport
+KCT,LK,Galle,Koggala Airport
+RML,LK,Colombo,Colombo Ratmalana International Airport
+TRR,LK,Trincomalee,China Bay Airport
+AKY,MM,Sittwe,Sittwe Airport
+BMO,MM,Banmaw,Banmaw Airport
+BSX,MM,Pathein,Pathein Airport
+HEH,MM,Heho,Heho Airport
+KAW,MM,Kawthoung,Kawthoung Airport
+KET,MM,Kengtung,Kengtung Airport
+KHM,MM,Kanti,Kanti Airport
+KYP,MM,Kyaukpyu,Kyaukpyu Airport
+LIW,MM,Loikaw,Loikaw Airport
+LSH,MM,Lashio,Lashio Airport
+MDL,MM,Mandalay,Mandalay International Airport
+MGZ,MM,Mkeik,Myeik Airport
+MNU,MM,Mawlamyine,Mawlamyine Airport
+MOG,MM,Mong Hsat,Mong Hsat Airport
+MWQ,MM,Magway,Magway Airport
+MYT,MM,Myitkyina,Myitkyina Airport
+NYT,MM,Naypyitaw,Nay Pyi Taw International Airport
+NYU,MM,Nyaung U,Bagan Airport
+PBU,MM,Putao,Putao Airport
+RGN,MM,Yangon,Yangon International Airport
+SNW,MM,Thandwe,Thandwe Airport
+THL,MM,Tachileik,Tachileik Airport
+TVY,MM,Dawei,Dawei Airport
+AVK,MN,Arvaikheer,Arvaikheer Airport
+BYN,MN,Bayankhongor,Bayankhongor Airport
+COQ,MN,,Choibalsan Airport
+DLZ,MN,Dalanzadgad,Dalanzadgad Airport
+HVD,MN,Khovd,Khovd Airport
+LTI,MN,Altai,Altai Airport
+MXV,MN,Mörön,Mörön Airport
+MXW,MN,Mandalgobi,Mandalgobi Airport
+UBN,MN,Ulaanbaatar (Sergelen),Ulaanbaatar Chinggis Khaan International Airport
+UGA,MN,Bulgan,Bulgan Airport
+ULG,MN,Ölgii,Ölgii Mongolei International Airport
+ULO,MN,Ulaangom,Ulaangom Airport
+ULZ,MN,Uliastai,Donoi Airport
+MFM,MO,Nossa Senhora do Carmo,Macau International Airport
+DRV,MV,Baa Atoll,Dharavandhoo Airport
+FMT,MV,Faresmaathodaa,Faresmaathoda Airport
+FND,MV,Funadhoo,Funadhoo Airport
+GAN,MV,Gan,Gan International Airport
+GKK,MV,Huvadhu Atoll,Kooddoo Airport
+HAQ,MV,Haa Dhaalu Atoll,Hanimaadhoo International Airport
+HDK,MV,Kulhudhuffushi,Kulhudhuffushi Airport
+HRF,MV,,Hoarafushi Airport
+KDM,MV,Huvadhu Atoll,Kaadedhdhoo Airport
+KDO,MV,Kadhdhoo,Kadhdhoo Airport
+MLE,MV,Malé,Velana International Airport
+NMF,MV,Noonu Atoll,Maafaru International Airport
+RUL,MV,Maavaarulu,Maavaarulaa Airport
+TMF,MV,Thimarafushi,Thimarafushi Airport
+VAM,MV,Maamigili,Villa International Airport Maamigili
+AOR,MY,Alor Satar,Sultan Abdul Halim Airport
+BBN,MY,Bario,Bario Airport
+BKI,MY,Kota Kinabalu,Kota Kinabalu International Airport
+BKM,MY,Bakalalan,Bakalalan Airport
+BTU,MY,Bintulu,Bintulu Airport
+IPH,MY,Ipoh,Sultan Azlan Shah Airport
+JHB,MY,Johor Bahru,Senai International Airport
+KBR,MY,Kota Baharu,Sultan Ismail Petra Airport
+KCH,MY,Kuching,Kuching International Airport
+KUA,MY,Kuantan,Kuantan Airport
+KUD,MY,Kudat,Kudat Airport
+KUL,MY,Sepang,Kuala Lumpur International Airport
+LBP,MY,Long Banga,Long Banga Airport
+LBU,MY,Labuan,Labuan Airport
+LDU,MY,Lahad Datu,Lahad Datu Airport
+LGK,MY,Langkawi,Langkawi International Airport
+LGL,MY,Long Datih,Long Lellang Airport
+LMN,MY,Limbang,Limbang Airport
+LWY,MY,Lawas,Lawas Airport
+MKM,MY,Mukah,Mukah Airport
+MKZ,MY,Malacca,Malacca International Airport
+MUR,MY,Marudi,Marudi Airport
+MYY,MY,Miri,Miri Airport
+MZV,MY,Mulu,Mulu Airport
+ODN,MY,Long Seridan,Long Seridan Airport
+PEN,MY,Penang,Penang International Airport
+PKG,MY,Pangkor Island,Pulau Pangkor Airport
+SBW,MY,Sibu,Sibu Airport
+SDK,MY,Sandakan,Sandakan Airport
+SZB,MY,Subang,Sultan Abdul Aziz Shah International Airport
+TGG,MY,Kuala Terengganu,Sultan Mahmud Airport
+TMG,MY,Tomanggong,Tomanggong Airport
+TOD,MY,Tioman Island,Tioman Airport
+TWU,MY,Tawau,Tawau Airport
+BDP,NP,Bhadrapur,Bhadrapur Airport
+BHR,NP,Bharatpur,Bharatpur Airport
+BIR,NP,Biratnagar,Biratnagar Airport
+BWA,NP,Siddharthanagar (Bhairahawa),Gautam Buddha International Airport
+DOP,NP,Dolpa,Dolpa Airport
+IMK,NP,Simikot,Simikot Airport
+JKR,NP,Janakpur,Janakpur Airport
+JMO,NP,Jomsom,Jomsom Airport
+JUM,NP,Jumla,Jumla Airport
+KEP,NP,Nepalgunj,Nepalgunj Airport
+KTM,NP,Kathmandu,Tribhuvan International Airport
+LUA,NP,Lukla,Tenzing-Hillary Airport
+PHH,NP,Pokhara,Pokhara International Airport
+PKR,NP,Pokhara,Pokhara Domestic Airport
+SIF,NP,Simara,Simara Airport
+SIH,NP,Silgadi Doti,Silgadi Doti Airport
+SKH,NP,Surkhet,Surkhet Airport
+TMI,NP,Tumling Tar,Tumling Tar Airport
+TPJ,NP,Taplejung,Taplejung Airport
+DQM,OM,Duqm,Duqm International Airport
+KHS,OM,Khasab,Khasab Airport
+MCT,OM,Muscat/Seeb,Muscat International Airport
+OHS,OM,Suhar,Suhar International Airport
+SLL,OM,Salalah,Salalah International Airport
+BCD,PH,Bacolod City,Bacolod-Silay International Airport
+BSI,PH,Balesin,Balesin Island Airport
+BSO,PH,Basco,Basco Airport
+BXU,PH,Butuan,Bancasi Airport
+CBO,PH,Datu Odin Sinsuat,Cotabato (Awang) Airport
+CEB,PH,Cebu City/Lapu-Lapu City,Mactan Cebu International Airport
+CGM,PH,Mambajao,Camiguin Airport
+CGY,PH,Laguindingan,Laguindingan International Airport
+CRK,PH,Mabalacat,Clark International Airport / Clark Air Base
+CRM,PH,Catarman,Catarman National Airport
+CYP,PH,Calbayog City,Calbayog Airport
+CYU,PH,Cuyo,Cuyo Airport
+CYZ,PH,Cauayan City,Cauayan Airport
+DGT,PH,Dumaguete City,Sibulan Airport
+DPL,PH,Dipolog,Dipolog Airport
+DRP,PH,Legazpi,Bicol International Airport
+DVO,PH,Davao,Francisco Bangoy International Airport
+ENI,PH,El Nido,El Nido Airport
+GES,PH,General Santos,General Santos International Airport
+IAO,PH,Del Carmen,Siargao Airport
+ILO,PH,Cabatuan,Iloilo International Airport
+JOL,PH,Jolo,Jolo Airport
+KLO,PH,Kalibo,Kalibo International Airport
+LAO,PH,Laoag City,Laoag International Airport
+MBT,PH,Masbate,Moises R. Espinosa Airport
+MNL,PH,Manila (Pasay),Ninoy Aquino International Airport
+MPH,PH,Caticlan,Godofredo P. Ramos Airport
+OZC,PH,Ozamiz,Labo Airport
+PAG,PH,Pagadian,Pagadian Airport
+PPS,PH,Puerto Princesa,Puerto Princesa International Airport / PAF Antonio Bautista Air Base
+RXS,PH,Roxas City,Roxas Airport
+SFS,PH,Olongapo,Subic Bay International Airport / Naval Air Station Cubi Point
+SJI,PH,San Jose,San Jose Airport
+SUG,PH,Surigao City,Surigao Airport
+SWL,PH,San Vicente,San Vicente Airport
+TAC,PH,Tacloban City,Daniel Z. Romualdez Airport
+TAG,PH,Panglao,Bohol-Panglao International Airport
+TBH,PH,Tablas Island,Tugdan Airport
+TUG,PH,Tuguegarao City,Tuguegarao Airport
+TWT,PH,Bongao,Sanga Sanga Airport
+USU,PH,Coron,Francisco B. Reyes (Busuanga) Airport
+VRC,PH,Virac,Virac Airport
+WNP,PH,Naga,Naga Airport
+ZAM,PH,Zamboanga,Zamboanga International Airport
+BHV,PK,Bahawalpur,Bahawalpur Airport
+CJL,PK,Chitral,Chitral Airport
+DBA,PK,Dalbandin,Dalbandin Airport
+DEA,PK,Dera Ghazi Khan,Dera Ghazi Khan Airport
+GIL,PK,Gilgit,Gilgit Airport
+GWD,PK,Gurandani,New Gwadar International Airport
+HDD,PK,Hyderabad,Hyderabad Airport
+ISB,PK,Attock,Islamabad International Airport
+KDD,PK,Khuzdar,Khuzdar Airport
+KDU,PK,Skardu,Skardu International Airport
+KHI,PK,Karachi,Jinnah International Airport
+LHE,PK,Lahore,Allama Iqbal International Airport
+LYP,PK,Faisalabad,Faisalabad International Airport
+MFG,PK,Muzaffarabad,Muzaffarabad Airport
+MUX,PK,Multan,Multan International Airport
+PEW,PK,Peshawar,Bacha Khan International Airport
+PZH,PK,Fort Sandeman,Zhob Airport
+RYK,PK,Rahim Yar Khan,Shaikh Zaid Airport
+SKT,PK,Sialkot,Sialkot International Airport
+SKZ,PK,Sukkur,Begum Nusrat Bhutto International Airport Sukkur
+TUK,PK,Turbat,Turbat International Airport
+UET,PK,Quetta,Quetta International Airport
+WNS,PK,Nawabashah,Shaheed Benazirabad Airport
+DOH,QA,Doha,Hamad International Airport
+ABA,RU,Abakan,Abakan International Airport
+ASF,RU,Astrakhan,Astrakhan Narimanovo Boris M. Kustodiev International Airport
+BAX,RU,Barnaul,Barnaul Gherman Titov International Airport
+BQG,RU,Bogorodskoye,Bogorodskoye Airport
+BQJ,RU,Batagay,Batagay Airport
+BQS,RU,Blagoveschensk,Ignatyevo Airport
+BTK,RU,Bratsk,Bratsk Airport
+BVJ,RU,Bovanenkovo,Bovanenkovo Airport
+CEK,RU,Chelyabinsk,Kurchatov Chelyabinsk International Airport
+CKH,RU,Chokurdah,Chokurdakh Airport
+CYX,RU,Cherskiy,Cherskiy Airport
+DEE,RU,Yuzhno-Kurilsk,Yuzhno-Kurilsk Mendeleyevo Airport
+DLR,RU,Dalnerechensk,Dalnerechensk Airport
+DPT,RU,Deputatskiy,Deputatskiy Airport
+DYR,RU,Anadyr,Ugolny Yuri Ryktheu Airport
+EIE,RU,Yeniseysk,Yeniseysk Airport
+EKS,RU,Shakhtyorsk,Shakhtyorsk Airport
+GDX,RU,Magadan,Sokol Airport
+GOY,RU,Tura,Tura Mountain Airport
+GRV,RU,Grozny,Akhmat Kadyrov Grozny International Airport
+HMA,RU,Khanty-Mansiysk,Khanty Mansiysk Airport
+HTA,RU,Chita,Chita-Kadala International Airport
+HTG,RU,Khatanga,Khatanga Airport
+IAA,RU,Igarka,Igarka Airport
+IGT,RU,Sunzha,Magas Airport
+IJK,RU,Izhevsk,Izhevsk Airport
+IKS,RU,Tiksi,Tiksi Airport
+IKT,RU,Irkutsk,Irkutsk International Airport
+ITU,RU,Kurilsk,Iturup Airport
+KCY,RU,Krasnoyarsk,Krasnoyarsk Cheremshanka Airport
+KEJ,RU,Kemerovo,Alexei Leonov Kemerovo International Airport
+KGP,RU,Kogalym,Kogalym International Airport
+KHV,RU,Khabarovsk,Khabarovsk Novy Airport
+KJA,RU,Krasnoyarsk,Krasnoyarsk International Airport
+KPW,RU,Keperveem,Keperveem Airport
+KRO,RU,Kurgan,Kurgan Airport
+KVM,RU,Markovo,Markovo Airport
+KXK,RU,Komsomolsk-on-Amur,Komsomolsk-on-Amur Airport
+KYZ,RU,Kyzyl,Kyzyl Airport
+KZN,RU,Kazan,Kazan International Airport
+MCX,RU,Makhachkala,Makhachkala Uytash International Airport
+MJY,RU,Motygino,Motygino Airport
+MJZ,RU,Mirny,Mirny Airport
+MQF,RU,Magnitogorsk,Magnitogorsk International Airport
+MQJ,RU,Khonuu,Moma Airport
+NBC,RU,Nizhnekamsk,Begishevo Airport
+NER,RU,Neryungri,Chulman Airport
+NGK,RU,Nogliki,Nogliki Airport
+NJC,RU,Nizhnevartovsk,Nizhnevartovsk Airport
+NLI,RU,Nikolayevsk-na-Amure Airport,Nikolayevsk-na-Amure Airport
+NOJ,RU,Noyabrsk,Noyabrsk Airport
+NOZ,RU,Novokuznetsk,Spichenkovo Airport
+NSK,RU,Norilsk,Alykel International Airport
+NUX,RU,Novy Urengoy,Novy Urengoy Airport
+NYM,RU,Nadym,Nadym Airport
+NZG,RU,Nizhneangarsk,Nizhneangarsk International Airport
+ODO,RU,Bodaybo,Bodaybo Airport
+OHO,RU,Okhotsk,Okhotsk Airport
+OLZ,RU,Olyokminsk,Olyokminsk Airport
+OMS,RU,Omsk,Omsk Central Airport
+OSW,RU,Orsk,Orsk Airport
+OVS,RU,Sovetskiy,Sovetskiy Airport
+PEE,RU,Perm,Perm International Airport
+PEZ,RU,Penza,Penza Airport
+PKC,RU,Petropavlovsk-Kamchatsky,Yelizovo Airport
+PWE,RU,Apapelgino,Pevek Airport
+PYJ,RU,Yakutia,Polyarny Airport
+REN,RU,Orenburg,Orenburg Central Airport
+RMZ,RU,Tobolsk,Tobolsk Remezov Airport
+SBT,RU,Sabetta,Sabetta International Airport
+SEK,RU,Srednekolymsk,Srednekolymsk Airport
+SGC,RU,Surgut,Surgut International Airport
+SLY,RU,Salekhard,Salekhard Airport
+SUK,RU,Batagay-Alyta,Sakkyryr Airport
+SUY,RU,Suntar,Suntar Airport
+SVX,RU,Yekaterinburg,Koltsovo Airport
+SYS,RU,Saskylakh,Saskylakh Airport
+THX,RU,Turukhansk,Turukhansk Airport
+TJM,RU,Tyumen,Roshchino International Airport
+TKM,RU,Taksimo,Taksimo Airport
+TLY,RU,Plastun,Plastun Airport
+TOF,RU,Tomsk,Tomsk Kamov Airport
+UCT,RU,Ukhta,Ukhta Airport
+UKG,RU,Ust-Kuyga,Ust-Kuyga Airport
+UKX,RU,Ust-Kut,Ust-Kut Airport
+ULK,RU,Lensk,Lensk Airport
+ULY,RU,Cherdakly,Ulyanovsk Vostochny Airport
+UMS,RU,Ust-Maya,Ust-Maya Airport
+URJ,RU,Uray,Uray Airport
+USK,RU,Usinsk,Usinsk Airport
+USR,RU,Ust-Nera,Ust-Nera Airport
+UUA,RU,Bugulma,Bugulma Airport
+UUD,RU,Ulan Ude,Baikal International Airport
+UUS,RU,Yuzhno-Sakhalinsk,Yuzhno-Sakhalinsk International Airport
+VAQ,RU,Vanavara,Vanavara Airport
+VEO,RU,Severo-Yeniseysk,Severo-Yeniseysk Airport
+VHV,RU,Verkhnevilyuisk,Verkhnevilyuisk Airport
+VKT,RU,Vorkuta,Vorkuta Airport
+VVO,RU,Artyom,Vladivostok International Airport
+VYI,RU,Vilyuisk,Vilyuisk Airport
+YKS,RU,Yakutsk,Platon Oyunsky Yakutsk International Airport
+ZIX,RU,Zhigansk,Zhigansk Airport
+ZKP,RU,Zyryanka,Zyryanka Airport
+ABT,SA,Al-Baha,King Saud Bin Abdulaziz (Al Baha) Airport
+AHB,SA,Abha,Abha International Airport
+AJF,SA,Al-Jawf,Al-Jawf International Airport
+AQI,SA,Qaisumah,Qaisumah–Hafar Al-Batin International Airport
+BHH,SA,Bisha,Bisha Airport
+DMM,SA,Ad Dammam,King Fahd International Airport
+DWD,SA,Dawadmi,Dawadmi Domestic Airport
+EAM,SA,Najran,Najran Domestic Airport
+EJH,SA,Al Wajh,Al Wajh Domestic Airport
+ELQ,SA,Qassim,Prince Naif bin Abdulaziz International Airport
+GIZ,SA,Jizan,Jizan Regional Airport / King Abdullah bin Abdulaziz Airport
+HAS,SA,Hail,Hail International Airport
+HOF,SA,Hofuf,Al-Ahsa International Airport
+JED,SA,Jeddah,King Abdulaziz International Airport
+KMC,SA,King Khaled Military City,King Khaled Military City Airport
+MED,SA,Medina,Prince Mohammad Bin Abdulaziz Airport
+NUM,SA,Sharma,Neom Bay Airport
+RAE,SA,Arar,Arar Domestic Airport
+RAH,SA,Rafha,Rafha Domestic Airport
+RSI,SA,Hanak,Red Sea International Airport
+RUH,SA,Riyadh,King Khalid International Airport
+SHW,SA,Sharurah,Sharurah Domestic Airport
+TIF,SA,Taif,Taif International Airport
+TUI,SA,Turaif,Turaif Domestic Airport
+TUU,SA,Tabuk,Prince Sultan bin Abdulaziz International Airport
+ULH,SA,Al-Ula,Al-Ula International Airport
+URY,SA,Gurayat,Gurayat Domestic Airport
+WAE,SA,Wadi Al Dawasir,Wadi Al Dawasir Domestic Airport
+YNB,SA,Yanbu,Prince Abdulmohsen Bin Abdulaziz International Airport
+SIN,SG,Singapore,Singapore Changi Airport
+XSP,SG,Seletar,Seletar Airport
+ALP,SY,Aleppo,Aleppo International Airport
+DAM,SY,Damascus,Damascus International Airport
+KAC,SY,Qamishli,Qamishli International Airport
+BFV,TH,Buriram,Buri Ram Airport
+BKK,TH,Bangkok,Suvarnabhumi Airport
+CEI,TH,Chiang Rai,Mae Fah Luang - Chiang Rai International Airport
+CJM,TH,Chumphon,Chumphon Airport
+CNX,TH,Chiang Mai,Chiang Mai International Airport
+DMK,TH,Bangkok,Don Mueang International Airport
+HDY,TH,Hat Yai,Hat Yai International Airport
+HGN,TH,Mae Hong Son,Mae Hong Son Airport
+HHQ,TH,Hua Hin,Hua Hin Airport
+HKT,TH,Phuket,Phuket International Airport
+KBV,TH,Krabi,Krabi International Airport
+KKC,TH,Khon Kaen,Khon Kaen Airport
+KOP,TH,Nakhon Phanom,Nakhon Phanom Airport
+LOE,TH,,Loei Airport
+LPT,TH,,Lampang Airport
+MAQ,TH,,Mae Sot Airport
+NAW,TH,,Narathiwat Airport
+NNT,TH,,Nan Airport
+NST,TH,Nakhon Si Thammarat,Nakhon Si Thammarat Airport
+PHS,TH,Phitsanulok,Phitsanulok Airport
+PHY,TH,,Phetchabun Airport
+PXR,TH,Surin,Surin Airport
+ROI,TH,Roi Et,Roi Et Airport
+SNO,TH,,Sakon Nakhon Airport
+TDX,TH,Laem Ngop,Trat Airport
+THS,TH,,Sukhothai Airport
+TST,TH,Trang,Trang Airport
+UBP,TH,Ubon Ratchathani,Ubon Ratchathani Airport
+UNN,TH,Ranong,Ranong Airport
+URT,TH,Surat Thani,Surat Thani Airport
+USM,TH,Na Thon (Ko Samui Island),Samui International Airport
+UTH,TH,Udon Thani,Udon Thani International Airport
+UTP,TH,Rayong,U-Tapao–Rayong–Pattaya International Airport
+DYU,TJ,Dushanbe,Dushanbe International Airport
+KQT,TJ,Bokhtar,Bokhtar International Airport
+LBD,TJ,Khujand,Khujand International Airport
+TJU,TJ,Kulob,Kulob International Airport
+BCH,TL,Baucau,Baucau Airport
+DIL,TL,Dili,Presidente Nicolau Lobato International Airport
+OEC,TL,Oecussi-Ambeno,Oecusse Route of the Sandalwood International Airport
+UAI,TL,Suai,"Commander in Chief of FALINTIL, Kay Rala Xanana Gusmão, International Airport"
+ASB,TM,Ashgabat,Ashgabat International Airport
+BKN,TM,Balkanabat,Balkanabat International Airport
+CRZ,TM,Türkmenabat,Türkmenabat International Airport
+KRW,TM,Turkmenbaşy,Turkmenbaşy International Airport
+MYP,TM,Mary,Mary International Airport
+TAZ,TM,Daşoguz,Dashoguz International Airport
+ADB,TR,Gaziemir,Adnan Menderes International Airport
+ADF,TR,Adıyaman,Adıyaman Airport
+AJI,TR,Ağrı,Ağrı Airport
+AOE,TR,Eskişehir,Hasan Polatkan Airport
+ASR,TR,Kayseri,Kayseri Erkilet International Airport
+AYT,TR,Antalya,Antalya International Airport
+BAL,TR,Batman,Batman Airport
+BGG,TR,Bingöl,Bingöl Airport
+BJV,TR,Bodrum,Milas Bodrum International Airport
+BZI,TR,Balıkesir,Balıkesir Airport
+CKZ,TR,Çanakkale,Çanakkale Airport
+COV,TR,Tarsus,Çukurova International Airport
+DIY,TR,Diyarbakır,Diyarbakır Airport
+DLM,TR,Dalaman,Dalaman International Airport
+DNZ,TR,Denizli,Çardak Airport
+EDO,TR,Edremit,Balıkesir Koca Seyit Airport
+ERC,TR,Erzincan,Erzincan Airport
+ERZ,TR,Erzurum,Erzurum International Airport
+ESB,TR,Ankara,Esenboğa International Airport
+EZS,TR,Elazığ,Elazığ Airport
+GNY,TR,Şanlıurfa,Şanlıurfa GAP Airport
+GZP,TR,Gazipaşa,Gazipaşa-Alanya Airport
+GZT,TR,Gaziantep,Gaziantep Oğuzeli International Airport
+HTY,TR,Antakya,Hatay Airport
+IGD,TR,Iğdır,Iğdır Airport
+ISE,TR,Isparta,Süleyman Demirel International Airport
+KCM,TR,Kahramanmaraş,Kahramanmaraş Airport
+KFS,TR,Kastamonu,Kastamonu Airport
+KSY,TR,Kars,Kars Airport
+KYA,TR,Konya,Konya Airport
+KZR,TR,Altıntaş,Zafer Airport
+MLX,TR,Malatya,Malatya Erhaç Airport
+MQM,TR,Mardin,Mardin Airport
+MSR,TR,Muş,Muş Airport
+MZH,TR,Amasya,Amasya Merzifon Airport
+NAV,TR,Nevşehir,Nevşehir Kapadokya Airport
+NKT,TR,Şırnak,Şırnak Şerafettin Elçi Airport
+NOP,TR,Sinop,Sinop Airport
+OGU,TR,Ordu,Ordu–Giresun Airport
+ONQ,TR,Zonguldak,Zonguldak Çaycuma Airport
+RZV,TR,Rize,Rize–Artvin Airport
+SAW,TR,"Pendik, Istanbul",Istanbul Sabiha Gökçen International Airport
+SZF,TR,Samsun,Samsun-Çarşamba Airport
+TJK,TR,Tokat,Tokat Airport
+TZX,TR,Trabzon,Trabzon International Airport
+VAN,TR,Van,Van Ferit Melen Airport
+VAS,TR,Sivas,Sivas Nuri Demirağ Airport
+YEI,TR,Yenişehir,Bursa Yenişehir Airport
+YKO,TR,Hakkari,Hakkari Yüksekova Airport
+CYI,TW,Shuishang,Chiayi Airport
+HUN,TW,Hualien City,Hualien Chiashan Airport
+KHH,TW,Kaohsiung (Xiaogang),Kaohsiung International Airport
+KNH,TW,Shang-I,Kinmen Airport
+KYD,TW,Orchid Island,Lanyu Airport
+LZN,TW,Matsu (Nangan),Matsu Nangan Airport
+MFK,TW,Matsu (Beigan),Matsu Beigan Airport
+MZG,TW,Huxi,Penghu Magong Airport
+RMQ,TW,Taichung (Qingshui),Taichung International Airport / Ching Chuang Kang Air Base
+TNN,TW,Tainan (Rende),Tainan International Airport / Tainan Air Base
+TPE,TW,Taoyuan,Taiwan Taoyuan International Airport
+TSA,TW,Taipei (Songshan),Taipei Songshan International Airport
+TTT,TW,Taitung City,Taitung Airport
+AZN,UZ,Andijan,Andijan International Airport
+BHK,UZ,Bukhara,Bukhara International Airport
+FEG,UZ,Fergana,Fergana International Airport
+KSQ,UZ,Karshi,Karshi Airport
+NCU,UZ,Nukus,Nukus International Airport
+NMA,UZ,Namangan,Namangan International Airport
+NVI,UZ,Navoi,Navoi International Airport
+OMN,UZ,Zomin,Zomin Airport
+OQN,UZ,Kokand,Kokand Airport
+RBZ,UZ,Shahrisabz,Shahrisabz Southwest Airport
+SKD,UZ,Samarkand,Samarkand International Airport
+TAS,UZ,Tashkent,Tashkent International Airport
+TMJ,UZ,Termez,Termez Airport
+UGC,UZ,Urgench,Urgench International Airport
+BMV,VN,Buon Ma Thuot,Buon Ma Thuot Airport
+CAH,VN,Ca Mau City,Cà Mau Airport
+CXR,VN,Nha Trang/nha Trang aiurportCam Ranh,Cam Ranh International Airport / Cam Ranh Air Base
+DAD,VN,Da Nang,Da Nang International Airport
+DIN,VN,Dien Bien Phu,Dien Bien Phu Airport
+DLI,VN,Da Lat,Lien Khuong Airport
+HAN,VN,Hanoi (Soc Son),Noi Bai International Airport
+HPH,VN,Haiphong (Hai An),Cat Bi International Airport
+HUI,VN,Huế,Phu Bai International Airport
+PQC,VN,Phu Quoc Island,Phú Quốc International Airport
+PXU,VN,Pleiku,Pleiku Airport
+SGN,VN,Ho Chi Minh City,Tan Son Nhat International Airport
+TBB,VN,Tuy Hoa,Dong Tac Airport
+THD,VN,Thanh Hóa,Tho Xuan Airport
+UIH,VN,Quy Nohn,Phu Cat Airport
+VCA,VN,Can Tho,Can Tho International Airport
+VCL,VN,Tam Nghĩa,Chu Lai Airport
+VCS,VN,Con Dao,Con Dao Airport
+VDH,VN,Dong Hoi,Dong Hoi Airport
+VDO,VN,Van Don,Van Don International Airport
+VII,VN,Vinh,Vinh Airport
+VKG,VN,Rach Gia,Rach Gia Airport
+AAY,YE,Al Ghaydah,Al Ghaydah International Airport
+ADE,YE,Aden,Aden International Airport
+GXF,YE,Seiyun,Seiyun Hadhramaut International Airport
+RIY,YE,Mukalla(Riyan),Riyan International Airport
+SAH,YE,Sanaa,Sanaa International Airport
+SCT,YE,Mori,Socotra Airport
+TAI,YE,Taiz,Taiz International Airport
