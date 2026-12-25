@@ -13,7 +13,7 @@
 
 ## Changed
 
-- `api/migrations/NEXT_cis_aa1482_tour_sku_alias_proposal.sql` (numbered at ship).
+- `api/migrations/567_aa1482_tour_sku_alias_proposal.sql` (numbered at ship).
 
 ## Tradeoffs
 

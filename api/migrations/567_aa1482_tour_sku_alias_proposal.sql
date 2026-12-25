@@ -1,5 +1,5 @@
 -- migrate: expand
--- Migration NEXT_cis: AA-1482 (S322; business owner rule of 24/12/2026: a tour SKU is CC-AAA-YYNNN from 12/2026) — the
+-- Migration 567: AA-1482 (S322; business owner rule of 24/12/2026: a tour SKU is CC-AAA-YYNNN from 12/2026) — the
 -- old SKUs a tour keeps answering to, and the dry run that proposes each live tour's new SKU.
 --
 -- Why. A tour's SKU moves from CC-XXX-NNN to CC-AAA-YYNNN. The photo folders and the staff sheets still carry the old
@@ -24,7 +24,7 @@
 --        job_id        the shared.job row of the run (no foreign key: jobs are deleted after their own window)
 --        computed_at
 --   3. GRANT cis_app: SELECT, INSERT on the aliases; SELECT, INSERT, DELETE on the proposals.
---   4. Register NEXT_cis.
+--   4. Register 567.
 --
 -- PII (DM-6.1): none. SKUs, place names and tour ids; created_by is an actor id, never an e-mail.
 --
@@ -61,10 +61,10 @@ CREATE TABLE IF NOT EXISTS silver_aa_internal.tour_sku_alias (
 CREATE INDEX IF NOT EXISTS tour_sku_alias_group_idx ON silver_aa_internal.tour_sku_alias (group_key);
 
 COMMENT ON TABLE silver_aa_internal.tour_sku_alias IS
-    'AA-1482 (CIS NEXT_cis): the old SKUs a tour still answers to after it took a new-format SKU, so photo folders and '
+    'AA-1482 (CIS 567): the old SKUs a tour still answers to after it took a new-format SKU, so photo folders and '
     'sheets with the old code keep matching. An old SKU of two tours names neither. Kept while the tour exists (DM-7.1).';
 COMMENT ON COLUMN silver_aa_internal.tour_sku_alias.group_key IS
-    'AA-1482 (NEXT_cis): COALESCE(source_group_id, tour_id) of silver_aa_internal.raw_tours: the tour, not one version.';
+    'AA-1482 (567): COALESCE(source_group_id, tour_id) of silver_aa_internal.raw_tours: the tour, not one version.';
 
 CREATE TABLE IF NOT EXISTS silver_aa_internal.tour_sku_proposal (
     group_key     uuid         NOT NULL,
@@ -87,16 +87,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS tour_sku_proposal_sku_uidx
     ON silver_aa_internal.tour_sku_proposal (proposed_sku) WHERE proposed_sku IS NOT NULL;
 
 COMMENT ON TABLE silver_aa_internal.tour_sku_proposal IS
-    'AA-1482 (CIS NEXT_cis): the newest dry run of the new-format SKUs, one row per live tour, replaced whole by the job '
+    'AA-1482 (CIS 567): the newest dry run of the new-format SKUs, one row per live tour, replaced whole by the job '
     'kind tour_sku_proposal. A proposal only: raw_tours.sku is never written from here by the job (DM-7.1).';
 COMMENT ON COLUMN silver_aa_internal.tour_sku_proposal.reason IS
-    'AA-1482 (NEXT_cis): why a person must decide this tour (a code of services/content_workspace/sku_proposal.py).';
+    'AA-1482 (567): why a person must decide this tour (a code of services/content_workspace/sku_proposal.py).';
 
 GRANT SELECT, INSERT ON silver_aa_internal.tour_sku_alias TO cis_app;
 GRANT SELECT, INSERT, DELETE ON silver_aa_internal.tour_sku_proposal TO cis_app;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1482: silver_aa_internal.tour_sku_alias (the old SKUs a tour still answers to) and '
+VALUES ('567', now(), 'AA-1482: silver_aa_internal.tour_sku_alias (the old SKUs a tour still answers to) and '
                       'silver_aa_internal.tour_sku_proposal (the newest dry run of the new-format SKUs)')
 ON CONFLICT (version) DO NOTHING;
 
