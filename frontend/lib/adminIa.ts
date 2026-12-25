@@ -90,7 +90,7 @@ export const ADMIN_IA: IaGroup[] = [
     { href: "/admin/tenants/plans", label: "Plans & add-ons", icon: "plans" },
   ] },
   { label: "AA Catalogue", items: [
-    { href: "/admin/upload", label: "Upload (S0)", icon: "upload" },
+    { href: "/admin/upload", label: "Import tours", icon: "upload" },
     // AA-1415: the content team's sheet tours next to the tours in CIS (read only; PAGE_RULES of /admin/upload)
     { href: "/admin/upload/reconcile", label: "Sheet reconcile", icon: "sheetReconcile" },
     // AA-1148: hand-made tours tied to an AA supplier, and the supplier links of the old tours

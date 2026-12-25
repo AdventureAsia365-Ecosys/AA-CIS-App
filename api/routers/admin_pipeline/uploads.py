@@ -17,6 +17,16 @@ from shared.tour_liveness import SOURCE_NOT_LIVE, source_not_live_message, sourc
 from api.routers.admin_pipeline._publish import hold_for_approval_of, refuse_live_change, refuse_replacing
 from api.routers.admin_pipeline._shared import IngestS3Request, UploadUrlRequest, UploadUrlResponse, logger, router
 from api.services import content_publish_gate as _held_gate
+from services.ingestion import upload_limits
+
+
+# ── GET /admin/upload-limits (AA-1307) ────────────────────────────────────────
+
+@router.get("/upload-limits")
+async def get_upload_limits(x_admin_secret: str = Header(None)):
+    """The limits of Import tours in force (Platform › Settings): the page shows these numbers and no others."""
+    verify_admin_secret(x_admin_secret)
+    return upload_limits.limits()
 
 
 # ── POST /admin/upload-url ────────────────────────────────────────────────────
@@ -24,6 +34,8 @@ from api.services import content_publish_gate as _held_gate
 @router.post("/upload-url", response_model=UploadUrlResponse)
 async def get_upload_url(body: UploadUrlRequest, x_admin_secret: str = Header(None)):
     verify_admin_secret(x_admin_secret)
+    if body.size_bytes is not None:
+        _refuse_over_limit(upload_limits.check_size, body.size_bytes)
     import uuid as _uuid
     import re as _re
     tenant_id = "00000000-0000-0000-0000-000000000001"
@@ -42,6 +54,16 @@ async def get_upload_url(body: UploadUrlRequest, x_admin_secret: str = Header(No
 
 # ── POST /admin/ingest-s3 ─────────────────────────────────────────────────────
 
+def _refuse_over_limit(check, *args):
+    """AA-1307: a file above the size limit is a 413, a number of tours above the limit a 422; both name the limit."""
+    try:
+        return check(*args)
+    except upload_limits.FileTooLarge as e:
+        raise HTTPException(status_code=413, detail=str(e))
+    except upload_limits.TooManyTours as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
 def _unprocessable_on_value_error(parse):
     """AA-1415: the parser's refusals (an unknown tab name, an exported/reviewed file) are a 422, not a 500."""
     try:
@@ -54,6 +76,8 @@ async def _commit_upload(process_file, bucket: str, req: IngestS3Request) -> dic
     """The Commit of an upload with the preview's tab choice; the parser's refusals are a 422 (AA-1415)."""
     try:
         return await process_file(bucket, req.s3_key, seo_mode=req.seo_mode, tabs=req.tabs)
+    except upload_limits.FileTooLarge as e:   # AA-1307: the object changed after the route checked it
+        raise HTTPException(status_code=413, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
 
@@ -67,6 +91,10 @@ async def ingest_s3(
     verify_admin_secret(x_admin_secret)
 
     _bucket = req.bucket or bronze_bucket()
+    # AA-1307: the limits hold for the preview and the save, before the file is read.
+    max_tours = _refuse_over_limit(upload_limits.tours_to_check, req.max_tours)
+    s3_client = _boto3.client("s3", region_name=os.environ.get("AWS_REGION", "us-west-1"))
+    _refuse_over_limit(upload_limits.check_stored_size, s3_client, _bucket, req.s3_key)
 
     # ── dry_run=True: parse-only preview, no DB write ─────────────────────────
     if req.dry_run:
@@ -74,7 +102,6 @@ async def ingest_s3(
         import hashlib as _hashlib
         from services.ingestion.excel_parser import ExcelParser as _ExcelParser
 
-        s3_client = _boto3.client("s3", region_name=os.environ.get("AWS_REGION", "us-west-1"))
         with _tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
             s3_client.download_fileobj(_bucket, req.s3_key, tmp)
             tmp_path = tmp.name
@@ -117,7 +144,7 @@ async def ingest_s3(
             # AA-690 — Jev ingest gates (same function the Commit path uses). Asked only for rows
             # with itinerary text; in shadow mode they only add notes, nothing is dropped.
             from services.ingestion.jev_gates import assess_rows as _jev_assess
-            candidates = records[:req.max_tours]
+            candidates = records[:max_tours]
             jev_idx = [i for i, r in enumerate(candidates) if (r.get("src_itineraries") or "").strip()]
             jev_list = await _jev_assess([candidates[i] for i in jev_idx], pool, _clean_filename(req.s3_key))
             # AA-690 A0-2 — the same near-duplicate rule the Commit path applies.
@@ -137,6 +164,9 @@ async def ingest_s3(
                 "status":         "parsed",
                 "dry_run":        True,
                 "batch_id":       None,
+                # AA-1307: the tours in the chosen tabs and how many of them this preview checked (Save takes them all)
+                "tours_found":    len(records),
+                "tours_checked":  len(candidates),
                 # ready (written), review (held in Duplicate Review), blocked (skipped), warnings (written, empty field)
                 **rows.as_dict(),
                 "upload_history": [dict(s) for s in sources],
@@ -168,6 +198,9 @@ async def ingest_s3(
         "tours_written": len(rows),
         "tours_staged":  tours_staged,
         "staged_ids":    staged_ids,
+        "rows_parsed":   result.get("rows_parsed"),     # AA-1307: the counts of the file's result card
+        "rows_dropped":  result.get("rows_dropped"),    # skipped and failed together; failed = the insert was refused
+        "rows_failed":   result.get("rows_failed"),
     }
 
 

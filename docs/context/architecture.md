@@ -25,7 +25,7 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     (`/v1/*`, `/auth/tenant-session`, `/auth/tenant-memberships`) stays here (root ADR 0010 §7, ADR 0010a).
     `/auth/tenant-login` answers **410 Gone** for any body: tenant API keys were removed (AA-1036 R3 slice 3, root
     ADR 0019 d6); there is no agency machine path to `/v1/*` until R8.
-  - Admin pages: `dashboard`, `upload` (A0), `s1-rewrite`, `review` (A2 Review Queue — table
+  - Admin pages: `dashboard`, `upload` (A0, Import tours), `s1-rewrite` (with the ready list), `review` (A2 Review Queue — table
     view with a Dismiss action, AA-626; migrated to the UI kit + react-query with multi-select
     bulk regenerate and non-blocking regenerate, AA-662 PR 2 / AA-719; AA-1302: three tabs on the pending view,
     Needs a fix · Ready to approve · Held by policy, counted by `GET /admin/review-queue` `facets.tabs` from one SQL

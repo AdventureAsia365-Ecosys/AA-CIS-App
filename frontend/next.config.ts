@@ -34,6 +34,10 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/upload", destination: "/admin/upload", permanent: false },
+      // AA-1307: the ready list and its filters moved from the import page to Rewrite; an old filtered link still opens it.
+      ...["ready_country", "ready_file"].map((key) => ({
+        source: "/admin/upload", has: [{ type: "query" as const, key }], destination: "/admin/s1-rewrite", permanent: false,
+      })),
       { source: "/review", destination: "/admin/review", permanent: false },
       { source: "/catalog", destination: "/admin/master-content", permanent: false },
       { source: "/brand", destination: "/admin/settings?tab=brand", permanent: false },

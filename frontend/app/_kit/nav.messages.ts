@@ -32,7 +32,7 @@ export const NAV_MESSAGES = defineMessages(
     "Data erasure": "Data erasure",
     "Plans & add-ons": "Plans & add-ons",
     // AA Catalogue
-    "Upload (S0)": "Upload (S0)",
+    "Import tours": "Import tours",
     "Sheet reconcile": "Sheet reconcile",
     "Rewrite (S1)": "Rewrite (S1)",
     "Content workspace": "Content workspace",
@@ -110,7 +110,7 @@ export const NAV_MESSAGES = defineMessages(
     "CRM agencies": "Đại lý CRM",
     "Data erasure": "Xoá dữ liệu",
     "Plans & add-ons": "Gói & add-on",
-    "Upload (S0)": "Tải lên (S0)",
+    "Import tours": "Nhập tour",
     "Sheet reconcile": "Đối chiếu sheet",
     "Rewrite (S1)": "Viết lại (S1)",
     "Content workspace": "Khu làm nội dung",

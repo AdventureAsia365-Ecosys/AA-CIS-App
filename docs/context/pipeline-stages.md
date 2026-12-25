@@ -22,6 +22,17 @@
   row in the order of Commit and answers four lists with their counts: `tours` / `ready_count` (saved), `warning_tours` /
   `warning_count` (saved with an empty price, duration or country), `review_tours` / `review_count` (held in Duplicate
   Review) and `blocked_tours` / `blocked_count` (skipped: not saved and not held).
+- **A0 limits** (AA-1307, CIS 570, `services/ingestion/upload_limits.py`): the settings
+  `cis.content.upload.max_file_mb` (50), `.max_tours` (500) and `.default_tours` (50, the number the page fills in;
+  never above `max_tours`). `GET /admin/upload-limits` gives the page all three; the API refuses on its own: 413 for a
+  file over the size (from the declared size at `POST /admin/upload-url`, from the stored object before the download at
+  `POST /admin/ingest-s3`), 422 for a `max_tours` out of range and for a save of a file with more tours than
+  `max_tours`, before any row is written. `max_tours` in a request limits what the **preview** reads; a save always
+  takes every tour of the file, and the preview answers `tours_found` / `tours_checked` so the page can say so.
+- **A0 page** (AA-1307, **Import tours**, `/admin/upload`): files, options, preview, save, Duplicate Review, result and
+  Recent imports, nothing else. The tours ready for rewrite, with trash and restore, are on Rewrite
+  (`/admin/s1-rewrite`, `ToursReady.tsx`; filters `?ready_country=` / `?ready_file=`, old links redirect);
+  `?tour_id=<id>` there selects that tour and never starts a run.
 - **A0 sheet reconcile** (AA-1415): AA Catalogue › Sheet reconcile (`/admin/upload/reconcile`, `GET
   /admin/sheet-reconcile`, read only) compares the content team's sheet tours with the AA tenant's raw tours per country:
   matched, off sale, missing, only in CIS, removal list still active, with a reason per row and a CSV. Matcher

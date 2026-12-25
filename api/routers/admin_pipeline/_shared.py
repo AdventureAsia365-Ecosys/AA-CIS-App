@@ -514,6 +514,7 @@ class UploadUrlRequest(BaseModel):
     filename: str
     content_type: str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     seo_mode: str = "dataforseo"
+    size_bytes: Optional[int] = None   # AA-1307: a file above the limit is refused before the upload
 
 
 class UploadUrlResponse(BaseModel):
@@ -529,7 +530,7 @@ class IngestS3Request(BaseModel):
     subtitle_focus: str = "standard"
     dry_run: bool = False
     tenant_id: str = "00000000-0000-0000-0000-000000000001"
-    max_tours: int = 500
+    max_tours: Optional[int] = None   # AA-1307: tours the preview checks; None = the highest number (setting)
     # AA-1415: the workbook tabs to import (names as the preview lists them); None = the tour tabs it finds.
     tabs: Optional[list[str]] = None
 
