@@ -40,8 +40,9 @@ AA-1414 (CIS 551), when a photo gets a place of its country on its own (services
 
 AA-1480 (CIS 566), where the photo URLs handed to the other apps point:
 
-    cis.photos.public_host                       cis_api (the CIS photo route) or cdn (the photos CDN file); the photo and
-                                                 catalog views read the same row through shared.v_photo_public_host
+    cis.photos.public_host                       cis_api (the CIS photo route) or cdn (the photos CDN file); the photo
+                                                 and catalog views read the same row through
+                                                 shared.v_photo_public_host
 
 :func:`name_fallback`, :func:`import_policy`, :func:`scale_policy`, :func:`memory_policy`, :func:`match_policy`,
 :func:`place_policy`, :func:`place_match_on_sync`, :func:`public_host` and :func:`max_parallel_sources` read them (the
