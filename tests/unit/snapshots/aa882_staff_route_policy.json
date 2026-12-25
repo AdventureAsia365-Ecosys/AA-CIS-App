@@ -1235,6 +1235,10 @@
     "capability": null,
     "module": "api.routers.admin_pipeline"
   },
+  "GET /admin/upload-limits": {
+    "capability": null,
+    "module": "api.routers.admin_pipeline"
+  },
   "GET /admin/upload-staging/{batch_id}": {
     "capability": null,
     "module": "api.routers.admin_pipeline"

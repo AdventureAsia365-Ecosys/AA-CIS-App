@@ -6822,9 +6822,15 @@
             "type": "boolean"
           },
           "max_tours": {
-            "default": 500,
-            "title": "Max Tours",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tours"
           },
           "s3_key": {
             "title": "S3 Key",
@@ -17322,6 +17328,17 @@
             "default": "dataforseo",
             "title": "Seo Mode",
             "type": "string"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
           }
         },
         "required": [
@@ -67611,6 +67628,70 @@
           }
         },
         "summary": "Get Upload History",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/upload-limits": {
+      "get": {
+        "description": "The limits of Import tours in force (Platform › Settings): the page shows these numbers and no others.",
+        "operationId": "get_upload_limits_admin_upload_limits_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Upload Limits",
         "tags": [
           "admin-pipeline"
         ]

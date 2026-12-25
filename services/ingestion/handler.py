@@ -11,6 +11,7 @@ from urllib.parse import unquote_plus
 
 from .excel_parser import ExcelParser
 from .tour_match import match_existing
+from .upload_limits import check_tours_to_save
 from shared.repository.raw_tour_repository import RawTourRepository
 from shared.repository.raw_source_repository import RawSourceRepository
 from shared.secrets import get_database_url
@@ -127,6 +128,7 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
     parser = ExcelParser(tmp_path, source_file=s3_key, tabs=tabs)
     records = parser.parse()
     logger.info("excel_parsed", total_rows=len(records))
+    check_tours_to_save(len(records))   # AA-1307: before the first write, so a refused file leaves nothing behind
 
     conn = await asyncpg.connect(get_database_url())
     tenant_slug = "aa_internal"  # Phase 1: single tenant
@@ -307,6 +309,7 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
         return {
             "status":        "done",
             "rows":          len(ids),
+            "rows_parsed":   len(records),
             "tours_written": len(ids),
             "tours_staged":  len(staged_ids),
             "staged_ids":    staged_ids,
