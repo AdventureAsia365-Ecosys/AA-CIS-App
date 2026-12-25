@@ -1,4 +1,4 @@
-"""AA-1255 (S322) — CIS NEXT_cis: the sixteen limits of the CIS admin pages in shared.setting_definition (conftest replays
+"""AA-1255 (S322) — CIS 571: the sixteen limits of the CIS admin pages in shared.setting_definition (conftest replays
 every migration). Each row equals the compiled default the API falls back to; a value stays within its bounds, so the floors
 of the reasons and the ceiling of a view-as session hold in the database too; a re-run changes nothing. Runs in a
 transaction that is rolled back; invented values only."""
@@ -18,7 +18,7 @@ from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MIGRATION = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
-                         "NEXT_cis_aa1255_admin_page_limit_settings.sql")
+                         "571_aa1255_admin_page_limit_settings.sql")
 EXPECTED = {   # key: (default, min, max, value_type, area)
     L.REASON_MIN_KEY: (3, 3, 100, "int", "platform"),
     L.REASON_HIGH_IMPACT_MIN_KEY: (20, 20, 200, "int", "platform"),
@@ -84,7 +84,7 @@ async def test_a_limit_must_stay_within_its_bounds(conn, key):
 
 @pytest.mark.asyncio
 async def test_registered_and_rerun_changes_nothing(conn):
-    registered = "SELECT count(*) AS n FROM shared.schema_versions WHERE version = 'NEXT_cis'"
+    registered = "SELECT count(*) AS n FROM shared.schema_versions WHERE version = '571'"
     definitions = "SELECT count(*) AS n FROM shared.setting_definition"
     assert await conn.fetchval(registered) == 1
     body = open(MIGRATION, encoding="utf-8").read().replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0]

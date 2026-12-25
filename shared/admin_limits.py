@@ -2,7 +2,7 @@
 
 A page never carries a number of its own: it reads the values in force from ``GET /admin/page-limits``
 (api/routers/admin_page_limits.py) or from the answer of its own API, and the API refuses with the same value. The
-settings are the CIS NEXT_cis seed (Platform › Settings), with the numbers that were in the code as defaults.
+settings are the CIS 571 seed (Platform › Settings), with the numbers that were in the code as defaults.
 
 Two reason lengths for every form, never one per form:
 

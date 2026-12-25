@@ -72,7 +72,7 @@ CUSTOM_RANGE_CACHE_ENTRIES = "cis.delivery.custom_range_cache_entries"
 
 RANGE_ALL = (CUSTOM_RANGE_MAX_DAYS, CUSTOM_RANGE_CACHE_ENTRIES)
 
-# AA-1255 (CIS NEXT_cis): a workflow of the CI tab shows its failure rate red above this many percent.
+# AA-1255 (CIS 571): a workflow of the CI tab shows its failure rate red above this many percent.
 WORKFLOW_FAILURE_RED_PCT = "cis.delivery.workflow_failure_red_pct"
 
 # AA-1273 (CIS 539): the non-code red rate of an app's deploy workflows is within its target while it stays under this
