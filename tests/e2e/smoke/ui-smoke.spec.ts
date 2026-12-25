@@ -140,13 +140,16 @@ const ADMIN_PAGES: PageSpec[] = [
   { id: 'ai-gateway-models', label: 'AI gateway · Models & trials', path: '/admin/ai-gateway?tab=models', readySelector: '[data-testid="ai-gateway-models-ready"]', viewerRefused: true },
   { id: 'ai-gateway-budgets', label: 'AI gateway · Budgets', path: '/admin/ai-gateway?tab=budgets', readySelector: '[data-testid="ai-gateway-budgets-ready"]', viewerRefused: true },
   // AA-804 UI part 3: the Calls tab (every logged paid call; `ai-gateway-calls-ready` once the first page answered) and
-  // Cost Operations' merged "AI & data spend" tab with TripPlanner's stage caps (AA-1015; `cost-tp-caps` is the section).
+  // Spend's merged "AI & data spend" tab (`cost-spend-view` is its view switch). AA-1310: TripPlanner's caps
+  // (`cost-tp-caps`) are on AI gateway › Budgets, and the budget-health strip is on top of both pages.
+  { id: 'ai-gateway-tp-caps', label: 'AI gateway · TripPlanner caps', path: '/admin/ai-gateway?tab=budgets', readySelector: '[data-testid="cost-tp-caps"]', viewerRefused: true },
+  { id: 'ai-gateway-budget-health', label: 'AI gateway · Budget health', path: '/admin/ai-gateway', readySelector: '[data-testid="budget-health-answer"]', viewerRefused: true },
   // S262 C4: the Experiments section of Models & trials (prompt versions + evaluation runs, read-only) and the
   // "Re-queue refused jobs" card of the Providers tab (no click here: the dry run is a write route).
   { id: 'ai-gateway-experiments', label: 'AI gateway · Experiments', path: '/admin/ai-gateway?tab=models', readySelector: '[data-testid="ai-gateway-experiments"]', viewerRefused: true },
   { id: 'ai-gateway-requeue', label: 'AI gateway · Re-queue refused jobs', path: '/admin/ai-gateway?tab=providers', readySelector: '[data-testid="ai-gateway-requeue"]', viewerRefused: true },
   { id: 'ai-gateway-calls', label: 'AI gateway · Calls', path: '/admin/ai-gateway?tab=calls', readySelector: '[data-testid="ai-gateway-calls-ready"]', viewerRefused: true },
-  { id: 'spend-ai-data', label: 'Spend · AI & data spend', path: '/admin/spend?tab=spend', readySelector: '[data-testid="cost-tp-caps"]', viewerRefused: true },
+  { id: 'spend-ai-data', label: 'Spend · AI & data spend', path: '/admin/spend?tab=spend', readySelector: '[data-testid="cost-spend-view"]', viewerRefused: true },
   { id: 'tenant-qa-trace', label: 'Content Trace', path: '/admin/tenant-qa/trace', readySelector: '[data-testid="admin-content-ready"]', viewerRefused: true },
   { id: 'tenants', label: 'Tenants', path: '/admin/tenants', viewerRefused: true },
   { id: 'upload', label: 'Upload', path: '/admin/upload', viewerRefused: true },

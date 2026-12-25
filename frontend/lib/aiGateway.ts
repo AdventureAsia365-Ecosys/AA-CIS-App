@@ -352,7 +352,7 @@ export function groupRows<R extends Pick<ProviderRow, "group">>(rows: readonly R
 
 // ── tabs, views and the links of retired tabs (AA-804 UI part 2) ──────────────────────────────────────────────────
 
-/** The page's tabs, in order. `providers` is the default (no `tab` in the address). */
+/** The page's sections (`?tab=`), in order. `providers` is the default (no `tab` in the address). */
 // AA-1042 (S268): "controls" = Route control (order mode, presets, chain editor, provider order, versions);
 // "trace" = Trace (route trace, route alerts, fallback quality guard).
 // AA-1076: "batches" = Batches (the gateway batch lane: status and spend per batch, send a wave, cancel).
@@ -360,6 +360,22 @@ export const TAB_KEYS = [
   "providers", "routing", "controls", "models", "budgets", "calls", "batches", "trace", "guide",
 ] as const;
 export type TabKey = (typeof TAB_KEYS)[number];
+/** AA-1310: the five tabs of the page and the `?tab=` values each one holds. The values did not change, so every old
+ *  link opens its section; a tab with more than one section shows a second, smaller switch. */
+export const TAB_GROUPS = {
+  providers: ["providers"],
+  routes: ["routing", "controls", "trace", "guide"],
+  models: ["models"],
+  budgets: ["budgets"],
+  calls: ["calls", "batches"],
+} as const satisfies Record<string, readonly TabKey[]>;
+export type TabGroup = keyof typeof TAB_GROUPS;
+export const TAB_GROUP_KEYS = Object.keys(TAB_GROUPS) as TabGroup[];
+
+/** The page tab that holds a `?tab=` value. */
+export function tabGroupOf(tab: TabKey): TabGroup {
+  return TAB_GROUP_KEYS.find((g) => (TAB_GROUPS[g] as readonly TabKey[]).includes(tab)) ?? "providers";
+}
 /** The views inside the Providers tab: the read-only overview, the connection settings, the Jev credit ledger and
  *  (AA-1025 B5) the credit ledger of the vendor API connections. */
 export const PROVIDER_VIEWS = ["overview", "connections", "jev-credit", "credit"] as const;

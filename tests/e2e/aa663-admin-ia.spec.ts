@@ -121,14 +121,15 @@ test('retired URLs redirect to their new home', async ({ page }) => {
 });
 
 // S262 C4 (AA-804 live finding F7): at phone width the tab strip scrolls sideways; the active tab is scrolled into
-// view (Guide is the last tab) and the strip shows a fade on the side that has more tabs.
+// view and the strip shows a fade on the side that has more tabs.
 test('AI providers tab strip keeps the active tab in view at 400px', async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 860 });
   await login(page);
   await page.goto('/admin/ai-gateway?tab=guide');
   const strip = page.getByTestId('ai-gateway-tabs').locator('div').first();
   const active = strip.locator('[data-kit-tab-active="true"]');
-  await expect(active).toHaveText('Guide', { timeout: 15000 });
+  // AA-1310: Guide is a section of the Routes tab
+  await expect(active).toHaveText('Routes', { timeout: 15000 });
   await expect.poll(async () => {
     const [s, a] = await Promise.all([strip.boundingBox(), active.boundingBox()]);
     return !!s && !!a && a.x >= s.x - 1 && a.x + a.width <= s.x + s.width + 1;

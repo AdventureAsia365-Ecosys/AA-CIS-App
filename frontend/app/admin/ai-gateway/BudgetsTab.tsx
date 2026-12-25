@@ -39,7 +39,9 @@ import {
 import { NEW_BUDGET_DRAFT, newCentralDraft } from "@/lib/capTighten";
 import { connectionName } from "@/lib/llmConnections";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
+import { TripPlannerCapsSection } from "../platform/apps/TpStageCaps";
 import { BUDGETS, BUDGET_STATE, CENTRAL } from "./budgets.messages";
+import AppProfilesCard from "./AppProfilesCard";
 import SpendControlsSection, { RunCapCell, RunCapEditorNote, useAtCapText, useRunCapRule } from "./SpendControlsSection";
 import ConnectionBudgetsSection from "./ConnectionBudgetsSection";
 import { usePageAccess } from "./usePageAccess";
@@ -744,6 +746,9 @@ export default function BudgetsTab({ onOpenConnections }: { onOpenConnections: (
         <div role="status" style={{ ...small, color: K.danger }}>{t("sourceErrors")}</div>
       )}
       <SpendControlsSection />
+      {/* AA-1310: the daily budget of each app is edited here only (TripPlanner's is its combined cap). */}
+      <AppProfilesCard />
+      <TripPlannerCapsSection />
       <Section title={t("groupProvider")} description={t("groupProviderHelp")} padded={false}
         actions={canEdit ? (
           <Button size="sm" variant="secondary" disabled={!data} onClick={() => setEditing({ row: null })}

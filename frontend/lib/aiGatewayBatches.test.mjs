@@ -65,7 +65,7 @@ test("the paths match the backend router", () => {
 
 test("the page shows the tab, and the copy names no issue id", () => {
   const page = read("../app/admin/ai-gateway/AiGateway.tsx");
-  assert.ok(page.includes('{ key: "batches", label: t("tabBatches") }') && page.includes("<BatchesTab />"));
+  assert.ok(page.includes('batches: "tabBatches"') && page.includes("<BatchesTab />"));
   const copy = read("../app/admin/ai-gateway/batches.messages.ts");
   assert.ok(!/AA-\d+/.test(copy.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n")));
 });

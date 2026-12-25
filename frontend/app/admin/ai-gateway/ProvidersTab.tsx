@@ -27,14 +27,13 @@
 // AA-1025 B3 / B5: the Health cell of Jev / DataForSEO / Geoapify says their shared circuit (open until, the probe,
 // failures in a row); a vendor API connection shows its balance estimated from the credit ledger, whose view
 // (`?view=credit`, ProviderCreditPanel) records top-ups and balance reads and sets the low-balance threshold.
-// AA-1025 H1a: the App profiles card (AppProfilesCard) above the LLM connections: the AI switch, bulk pause, default
-// daily budget and degrade mode of each app; Edit only for a session that may use it (usePageAccess "app_profiles").
+// AA-1310: the App profiles card (the AI switch and daily budget of each app) moved to Budgets; a line links there.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Power, RotateCcw } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import {
-  formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, ErrorState, K, KpiTile, Section, Tabs, apiGet, apiSend, mono,
+  formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, ErrorState, K, KpiTile, LinkButton, Section, Tabs, apiGet, apiSend, mono,
   useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
@@ -55,7 +54,6 @@ import { ACCESS, M, REASON, STATUS } from "./messages";
 import { useDomainText } from "./useDomainText";
 import { useErrorClassText } from "./useErrorClassText";
 import { useLlmConnections } from "./useLlmConnections";
-import AppProfilesCard from "./AppProfilesCard";
 import { usePageAccess } from "./usePageAccess";
 
 export const PROVIDERS_KEY = ["ai-gateway", "providers"] as const;
@@ -341,7 +339,7 @@ function ProviderTable({ id, rows, loading, empty, onSwitch, switching }: {
   );
 }
 
-function ProvidersOverview() {
+function ProvidersOverview({ onOpenBudgets }: { onOpenBudgets: () => void }) {
   const t = useT(M);
   const toast = useToast();
   const qc = useQueryClient();
@@ -424,7 +422,10 @@ function ProvidersOverview() {
       {data && data.errors.length > 0 && (
         <div role="status" style={{ ...small, color: K.danger }}>{t("sourceErrors")}</div>
       )}
-      <AppProfilesCard />
+      <div style={{ ...small, display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}
+        data-testid="ai-gateway-profiles-moved">
+        <span>{t("profilesMoved")}</span><LinkButton onClick={onOpenBudgets}>{t("openBudgets")}</LinkButton>
+      </div>
       <Section title={t("groupLlm")} description={t("groupLlmHelp")} padded={false}>
         <ProviderTable id="ai-gateway-llm" rows={groups.llm} loading={!data} empty={t("emptyLlm")} />
         {data?.unattributed_llm && data.unattributed_llm.month_calls > 0 && (
@@ -602,14 +603,16 @@ const VIEW_LABEL = {
 } as const;
 
 /** The Providers tab: the overview (default) or one of its editing views, picked with underline tabs. */
-export default function ProvidersTab({ view, onView }: { view: ProviderView; onView: (v: ProviderView) => void }) {
+export default function ProvidersTab({ view, onView, onOpenBudgets }: {
+  view: ProviderView; onView: (v: ProviderView) => void; onOpenBudgets: () => void;
+}) {
   const t = useT(M);
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
       <Tabs variant="underline" ariaLabel={t("viewsLabel")} testId="ai-gateway-provider-views"
         tabs={PROVIDER_VIEWS.map((v) => ({ key: v, label: t(VIEW_LABEL[v]) }))}
         active={view} onChange={(k) => onView(k as ProviderView)} />
-      {view === "overview" && <ProvidersOverview />}
+      {view === "overview" && <ProvidersOverview onOpenBudgets={onOpenBudgets} />}
       {view === "connections" && <ConnectionsPanel />}
       {view === "jev-credit" && <JevCreditPanel />}
       {view === "credit" && <ProviderCreditPanel />}

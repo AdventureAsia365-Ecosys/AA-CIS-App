@@ -19,10 +19,14 @@ export const AI_GATEWAY_GUIDE_VI: GuideContent = {
           + "Guardrails) cũng có ở đây, cùng bản đồ của TripPlanner (Mapbox) chạy trên gói miễn phí. Trang này đặt "
           + "tất cả cạnh nhau." },
         { kind: "paragraph", text: "Mọi con số lấy từ sổ ghi của mình và các lần kiểm số dư đã lưu; mở trang không gọi "
-          + "nhà cung cấp nào và không tốn tiền. Trang có tám tab: Nhà cung cấp (sức khoẻ, chi tiêu, số dư, kèm cài "
-          + "đặt kết nối và sổ nạp Jev), Điều hướng (mỗi bước dùng model nào), Điều khiển route (thứ tự model và "
-          + "nhà cung cấp, preset và phiên bản), Model và thử nghiệm (danh mục model và "
-          + "so sánh chạy bóng), Ngân sách (mọi mức trần), Lần gọi (từng lần gọi đã ghi), Lộ trình (mọi lần thử của một yêu cầu, tỉ lệ mỗi bậc dự phòng đã phục vụ, cảnh báo route) và Hướng dẫn này. Cài đặt › "
+          + "nhà cung cấp nào và không tốn tiền. "
+          + "Phía trên các tab, dải ngân sách liệt kê mọi ngân sách với kỳ, đã chi, mức trần, phần trăm và trạng thái; "
+          + "cảnh báo ở chuông mở đúng dòng của nó. Trang có năm tab: Nhà cung cấp (sức khoẻ, chi tiêu, số dư, kèm cài "
+          + "đặt kết nối và sổ nạp Jev), Tuyến model (Điều hướng: mỗi bước dùng model nào; Điều khiển route: thứ tự "
+          + "model và nhà cung cấp, preset và phiên bản; Lộ trình: mọi lần thử của một yêu cầu, tỉ lệ mỗi bậc dự phòng "
+          + "đã phục vụ, cảnh báo route; và Hướng dẫn này), Model và thử nghiệm (danh mục model và so sánh chạy bóng), "
+          + "Ngân sách (mọi mức trần, hồ sơ ứng dụng và mức trần của TripPlanner) và Lần gọi (từng lần gọi đã ghi và "
+          + "các lô). Cài đặt › "
           + "LLM Models, Cài đặt › Số dư Jev và Spend › Ngân sách đã dời về đây; link cũ mở đúng tab mới. "
           + "Tổng chi theo tenant, model và thị trường vẫn ở Spend, tab Chi phí AI và dữ liệu." },
       ],
@@ -43,7 +47,8 @@ export const AI_GATEWAY_GUIDE_VI: GuideContent = {
       heading: "Đọc một dòng thế nào",
       blocks: [
         { kind: "terms", uiLabels: true, items: [
-          { term: "Hồ sơ ứng dụng", text: "Công tắc AI của từng ứng dụng (CIS, TripPlanner, CRM đối tác, AA-Booking). "
+          { term: "Hồ sơ ứng dụng", text: "Ở tab Ngân sách. Công tắc AI của từng ứng dụng (CIS, TripPlanner, CRM đối "
+            + "tác, AA-Booking). "
             + "Tắt AI: mọi lời gọi AI của ứng dụng đó bị từ chối trước khi gửi đi, có một dòng bị từ chối 0 USD ở tab "
             + "Calls, và job của nó chờ tới khi bật lại AI. Thẻ này cũng giữ việc tạm dừng tác vụ hàng loạt, ngân sách "
             + "ngày mặc định và điều ứng dụng hiển thị khi AI không dùng được. CIS, TripPlanner (trong vòng 20 giây) và "

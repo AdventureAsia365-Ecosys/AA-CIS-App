@@ -9,7 +9,7 @@
 // TripPlanner card's spend_today, api/services/platform_apps.tp_spend_today).
 //
 //   TpStageCaps            the near-cap state and one row per stage (Apps board card, the section below);
-//   TripPlannerCapsSection the same with the combined figure, as a section of Cost Operations › AI & data spend.
+//   TripPlannerCapsSection the same with the combined figure, as a section of AI gateway › Budgets (AA-1310).
 // Kit only (Section, KpiTile, DataTable, Badge).
 
 import { useQuery } from "@tanstack/react-query";
@@ -21,6 +21,7 @@ import type { AppsResp, TpSpendToday, TpStageCap, TripPlannerCard } from "@/lib/
 import { TP_CAPS } from "./tpCaps.messages";
 import { capRuleOf, capRuleTone } from "@/lib/spendRules";
 
+const STAGE_CAPS_HREF = "/admin/platform/settings?app=tripplanner&area=spend";
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
 const STATE: Record<TpStageCap["level"], { tone: Tone; label: "stateOk" | "stateWarn" | "stateCap" }> = {
@@ -98,7 +99,9 @@ export function TripPlannerCapsSection() {
   const s = card?.spend_today ?? null;
   return (
     <Section title={t("title")} description={t("description")} testId="cost-tp-caps"
-      actions={<a href="/admin/platform/apps" style={{ fontSize: TYPE.caption, color: K.accentDeep }}>{t("open")}</a>}
+      actions={<span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.md }}>
+        <a href={STAGE_CAPS_HREF} style={{ fontSize: TYPE.caption, color: K.accentDeep }}>{t("editStageCaps")}</a>
+        <a href="/admin/platform/apps" style={{ fontSize: TYPE.caption, color: K.accentDeep }}>{t("open")}</a></span>}
       bodyStyle={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
       {q.isError && <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`} onRetry={() => void q.refetch()} />}
       {!q.isError && (q.isLoading || s) && (

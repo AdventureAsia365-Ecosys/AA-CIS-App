@@ -306,6 +306,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("PUT", "/admin/ai-gateway/connection-budgets/{connection_key}"): SPEND_WRITE,
     ("POST", "/admin/ai-gateway/connection-budgets/crm-sync"): SPEND_WRITE,
     ("GET", "/admin/ai-gateway/spend-controls"): SPEND_READ,         # AA-1126: spend controls + anomaly breaker
+    ("GET", "/admin/ai-gateway/budget-health"): SPEND_READ,          # AA-1310: the budget-health strip
     ("POST", "/admin/ai-gateway/anomaly-breaker/{app}/reset"): AI_ADMIN,   # AA-1126 G2: reset one app's breaker
     ("GET", "/admin/ai-gateway/capacity"): SPEND_READ,               # AA-1025 H2: TPM limits, lines, claim hold
     # AA-1076: the gateway batch lane (Batches tab): status + spend per batch; send a wave (paid) and cancel one

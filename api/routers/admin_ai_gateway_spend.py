@@ -4,6 +4,9 @@
                                                         cis.llm.* / cis.spend.run_cap_* settings in force (each with its
                                                         Platform › Settings link: the one place they change) and every
                                                         app's anomaly breaker verdict.                     spend.read
+  GET    /admin/ai-gateway/budget-health                AA-1310: every day / month budget with its period, spend, cap,
+                                                        percent and state, by the rule of the budget bell, and the last
+                                                        bell of each (api/services/budget_health.py).      spend.read
   POST   /admin/ai-gateway/anomaly-breaker/{app}/reset  reset one app's anomaly breaker: its spend is counted from now
                                                         for the rest of the UTC day (audited llm_anomaly_breaker_reset;
                                                         refused to a tighten-only role: a reset loosens a stop).
@@ -16,12 +19,12 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request
 
 from api.core.cognito_session import require_cognito_session as cognito_only   # AA-1155 T11
 from api.core.staff_authz import staff_policy
 from api.routers.admin import verify_admin_secret
-from api.services import ai_gateway_spend_controls, settings_registry
+from api.services import ai_gateway_spend_controls, budget_health, settings_registry
 from shared.llm_client import app_profile
 
 router = APIRouter(prefix="/admin/ai-gateway", tags=["admin-ai-gateway"],
@@ -38,6 +41,13 @@ def _actor(x_admin_user_id: Optional[str]) -> str:
                                        "anomaly breaker, run caps: settings in force) and each app's breaker ($0)")
 async def get_spend_controls(request: Request) -> dict:
     return await ai_gateway_spend_controls.read(request.app.state.pool)
+
+
+@router.get("/budget-health", summary="Every day and month budget with its period, spend, cap, percent and state, by "
+                                      "the rule of the budget bell, and each budget's last warning ($0)")
+async def get_budget_health(request: Request, budget: Optional[str] = Query(None, max_length=200),
+                            notice: Optional[int] = Query(None, ge=1)) -> dict:
+    return await budget_health.read(request.app.state.pool, budget=budget, notice=notice)
 
 
 @router.post("/anomaly-breaker/{app}/reset", summary="Reset one app's AI anomaly breaker: its spend is counted from "

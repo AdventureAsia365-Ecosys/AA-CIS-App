@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
+from api.services import budget_health
 from shared.ops_checks import EVENT_TYPE_PREFIX as OPS_CHECK_PREFIX
 
 # event type -> (label, page). Page: the CIS admin page that handles it (the frontend hides the link for a person who
@@ -84,9 +85,14 @@ def _words(event_type: str) -> str:
     return (words[:1].upper() + words[1:]) if words else "Notification"
 
 
-def label_and_page(event_type: str, payload: Optional[dict[str, Any]] = None) -> tuple[str, Optional[str]]:
-    """The readable label and the handling page of one bell row."""
-    payload = payload or {}
+def label_and_page(event_type: str, payload: Optional[dict[str, Any]] = None,
+                   notice_id: Optional[int] = None) -> tuple[str, Optional[str]]:
+    """The readable label and the handling page of one bell row (AA-1310: a budget bell opens its own budget line)."""
+    label, page = _label_and_page(event_type, payload or {})
+    return label, budget_health.bell_href(event_type, payload, notice_id) or page
+
+
+def _label_and_page(event_type: str, payload: dict[str, Any]) -> tuple[str, Optional[str]]:
     for prefix, default, page in PREFIX_PAGES:
         if event_type.startswith(prefix):
             title = payload.get("title")

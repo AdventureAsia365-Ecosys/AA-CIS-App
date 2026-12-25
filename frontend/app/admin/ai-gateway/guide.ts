@@ -28,13 +28,15 @@ export const AI_GATEWAY_GUIDE: GuideContent = {
           + "too, and so are TripPlanner's maps (Mapbox), which run on a free tier. This page shows all of them side "
           + "by side." },
         { kind: "paragraph", text: "Every number comes from our own logs and stored balance checks; opening the page "
-          + "calls no provider and costs nothing. The page has eight tabs: Providers (health, spend and balance, plus "
-          + "the connection settings and the Jev credit ledger), Routing (which model each stage uses), Route control "
-          + "(the order of models and providers, presets and versions), Models & "
-          + "trials (the model catalog and the shadow comparisons), Budgets (every spending cap), Calls (every "
-          + "logged call, one by one), Trace (every attempt of one request, the share served by each fallback rung, the route alerts) and this Guide. Settings › LLM Models, Settings › Jev Credit and Cost "
-          + "Operations › Budgets moved here; their old links open the right tab. The spend totals by tenant, model "
-          + "and market stay on Spend, in its AI & data spend tab." },
+          + "calls no provider and costs nothing. Above the tabs, the budget strip lists every budget with its period, "
+          + "spent, cap, percent and state; a bell warning opens the line it is about. The page has five tabs: Providers "
+          + "(health, spend and balance, plus the connection settings and the Jev credit ledger), Routes (Routing: which "
+          + "model each stage uses; Route control: the order of models and providers, presets and versions; Trace: every "
+          + "attempt of one request, the share served by each fallback rung, the route alerts; and this Guide), Models & "
+          + "trials (the model catalog and the shadow comparisons), Budgets (every spending cap, the app profiles and "
+          + "TripPlanner's caps) and Calls (every logged call, one by one, and the batches). Settings › LLM Models, "
+          + "Settings › Jev Credit and Cost Operations › Budgets moved here; their old links open the right tab. The "
+          + "spend totals by tenant, model and market stay on Spend, in its AI & data spend tab." },
       ],
     },
     {
@@ -54,8 +56,8 @@ export const AI_GATEWAY_GUIDE: GuideContent = {
       heading: "How to read a row",
       blocks: [
         { kind: "terms", uiLabels: true, items: [
-          { term: "App profiles", text: "The AI switch of each app (CIS, TripPlanner, Partner CRM, AA-Booking). AI "
-            + "off: every AI call of that app is refused before it is sent, with a 0 USD refused row on the Calls tab, "
+          { term: "App profiles", text: "On the Budgets tab. The AI switch of each app (CIS, TripPlanner, Partner CRM, "
+            + "AA-Booking). AI off: every AI call of that app is refused before it is sent, with a 0 USD refused row on the Calls tab, "
             + "and its jobs wait until AI is back on. The card also keeps each app's bulk pause, default daily budget "
             + "and what the app shows when AI is unavailable. CIS, TripPlanner (within 20 seconds) and the Partner CRM "
             + "act on the switch; TripPlanner and the CRM also stop at their default daily budget, and TripPlanner's "
