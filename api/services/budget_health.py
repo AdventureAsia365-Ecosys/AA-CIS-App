@@ -44,7 +44,8 @@ APP_PROVIDER = "app"
 CRM = "crm"
 CRM_SOURCE = "crm_budget"
 COPY_REFRESH_KEY = "t2_follow/t2_rerun"
-MAX_CONNECTIONS = 2                 # of the API pool, per request: two open pages must not hold the whole pool
+# Of the API pool, per request: two open pages must not hold the whole pool.
+MAX_CONNECTIONS = 2  # technical-constant: concurrent pool connections of one request
 _APP_CHECK = ops_checks.EVENT_TYPE_PREFIX + "llm_spend_alert."
 SEVERITY = {"reached": 0, "warning": 1, "ok": 2, "no_spend": 3, "off": 4}
 EVENTS = [cost_guard.BUDGET_ALERT_EVENT,
@@ -72,7 +73,7 @@ def next_start(period: str, start: datetime) -> datetime:
     """When the period starting at ``start`` ends and its budget starts again. Pure."""
     if period == DAY:
         return start + timedelta(days=1)
-    return (start + timedelta(days=32)).replace(day=1)
+    return (start + timedelta(days=32)).replace(day=1)  # technical-constant: any day of the next month
 
 
 def period_name(period: str, start: datetime) -> str:
