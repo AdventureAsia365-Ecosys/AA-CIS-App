@@ -33,27 +33,32 @@ const CENTRAL = {
 } as const;
 
 /** What a line is a budget of, in words. */
+type Tm = ReturnType<typeof useT<typeof HEALTH.en>>;
+
+const targetOf = (x: BudgetLine) => (x.scope.includes(":") ? x.scope.slice(x.scope.indexOf(":") + 1) : x.scope);
+
+/** The name of a line per tier; the connection tier needs the account list and is named in useLineName. */
+const LINE_NAME: Record<Exclude<BudgetLine["tier"], "connection">, (x: BudgetLine, t: Tm) => string> = {
+  provider: (x, t) => t("tier_provider", budgetProviderLabel(x.provider)),
+  job: (x, t) => t("tier_job", budgetProviderLabel(x.provider), targetOf(x)),
+  app: (x, t) => t("tier_app_cap", x.label ?? x.scope),
+  tenant: (x, t) => t("tier_tenant", x.label ?? targetOf(x)),
+  copy_refresh: (_x, t) => t("tier_copy_refresh"),
+  central: (x, t) => {
+    const key = CENTRAL[x.scope.split(":")[0] as keyof typeof CENTRAL];
+    return key ? t(key, targetOf(x)) : x.scope;
+  },
+};
+
 function useLineName(): (x: BudgetLine) => string {
   const t = useT(HEALTH);
   const dir = useAwsAccounts();
   const accountText = useAccountText();
-  return useCallback((x: BudgetLine) => {
-    const target = x.scope.includes(":") ? x.scope.slice(x.scope.indexOf(":") + 1) : x.scope;
-    switch (x.tier) {
-      case "provider": return t("tier_provider", budgetProviderLabel(x.provider));
-      case "job": return t("tier_job", budgetProviderLabel(x.provider), target);
-      case "app": return t("tier_app_cap", x.label ?? x.scope);
-      case "tenant": return t("tier_tenant", x.label ?? target);
-      case "copy_refresh": return t("tier_copy_refresh");
-      case "connection": return t("tier_connection", connectionName({
-        connection_key: x.connection_key ?? target, kind: x.kind ?? "", account_id: x.account_id ?? null,
-      }, dir, accountText));
-      default: {
-        const key = CENTRAL[x.scope.split(":")[0] as keyof typeof CENTRAL];
-        return key ? t(key, target) : x.scope;
-      }
-    }
-  }, [t, dir, accountText]);
+  return useCallback((x: BudgetLine) => (x.tier === "connection"
+    ? t("tier_connection", connectionName({
+      connection_key: x.connection_key ?? targetOf(x), kind: x.kind ?? "", account_id: x.account_id ?? null,
+    }, dir, accountText))
+    : LINE_NAME[x.tier](x, t)), [t, dir, accountText]);
 }
 
 function usePeriodText(): (period: BudgetPeriod, name: string) => string {

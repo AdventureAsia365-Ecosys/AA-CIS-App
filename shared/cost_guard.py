@@ -20,13 +20,13 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from typing import Optional
 
 import structlog
 
 from shared import connection_pool_spend, settings as _settings
 from shared.ai_budget_defaults import plan_budget_defaults
+from shared.budget_messages import connection_budget_message
 
 logger = structlog.get_logger()
 
@@ -533,20 +533,6 @@ async def connection_budgets(conn, budgets_usd: dict[str, Optional[float]], poli
                                     alert_pct=p.alert_pct, hard_stop=p.hard_stop, month_calls=calls,
                                     enabled=bool((enabled or {}).get(key, True)))
     return out
-
-
-def connection_budget_message(b: ConnectionBudget, now: Optional[datetime] = None) -> str:
-    """The bell text. It names the month (UTC): the bell is read after the month rolled over too (AA-1310)."""
-    pct = b.used_pct
-    month = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).strftime("%B %Y")
-    pct_text = f"{pct:.0f}%" if pct is not None else "all"
-    if b.stops:
-        return (f"LLM connection {b.connection_key}: spend in {month} (UTC) ${b.month_spent_usd:.2f} reached the "
-                f"${b.monthly_budget_usd:.2f} monthly budget; the gateway leaves it out of every route until the "
-                "budget is raised or the month ends.")
-    return (f"LLM connection {b.connection_key}: spend in {month} (UTC) ${b.month_spent_usd:.2f} is {pct_text} of the "
-            f"${b.monthly_budget_usd:.2f} monthly budget"
-            + (" (alert only: calls go on)." if b.reached else "."))
 
 
 async def maybe_alert_connection(conn, budget: ConnectionBudget) -> bool:

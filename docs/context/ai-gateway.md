@@ -342,7 +342,7 @@
   source of "how full is each budget" on Spend and AI providers: every budget with its period (UTC), spent, cap, percent,
   state and its last warning, read through the same readers as the bells. A `spend_budget_alert` bell links to its line
   (`?tab=budgets&budget=<provider/scope>&notice=<id>`). A new budget adds a reader to `SOURCES` there, or it has no line.
-  The page has five tabs (`TAB_GROUPS` in `frontend/lib/aiGateway.ts`); `?tab=` values are the sections and never change.
+  The page has five tabs (`TAB_GROUPS` in `frontend/lib/aiGatewayTabs.ts`); `?tab=` values are the sections and never change.
 - **Budget per connection + nightly cost reconciliation** (AA-1002 slice S10, migration 317 expand):
   `llm_provider_connection.monthly_budget_usd` is enforced per connection, independent of the job budgets
   (`shared.spend_budget`) and wave caps, which still apply. The policy is `shared.llm_connection_cost_policy` (no row =

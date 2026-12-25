@@ -2,7 +2,7 @@
 // app/admin/ai-gateway/AiGateway.tsx — AA-804 (root ADR 0009): Platform › AI & spend › AI providers.
 //
 // The one page for every paid AI and data source. AA-1310: the budget-health strip on top (BudgetHealthStrip.tsx, the
-// figures of the budget bell; `?budget=&notice=` is a bell's link to its line), then five tabs (lib/aiGateway
+// figures of the budget bell; `?budget=&notice=` is a bell's link to its line), then five tabs (lib/aiGatewayTabs
 // TAB_GROUPS): Providers, Routes (Routing, Route control, Trace, Guide), Models & trials, Budgets, Calls (Calls,
 // Batches). The `?tab=` values are the sections, unchanged:
 //   Providers        one row per paid source (ProvidersTab.tsx): health, spend today / this month, budget, balance;
@@ -37,9 +37,9 @@ import {
   Button, GuidePanel, LinkButton, PageFrame, PageHeader, SegmentedControl, Tabs, ToastProvider, useLocalized, useT, SPACE,
 } from "../../_kit";
 import {
-  TAB_GROUPS, TAB_GROUP_KEYS, parseTab, parseTraceTarget, parseView, tabGroupOf, traceParam, type ProviderView,
-  type TabGroup, type TabKey, type TraceTarget,
+  parseTab, parseTraceTarget, parseView, traceParam, type ProviderView, type TabKey, type TraceTarget,
 } from "@/lib/aiGateway";
+import { TAB_GROUPS, TAB_GROUP_KEYS, tabGroupOf, type TabGroup } from "@/lib/aiGatewayTabs";
 import BudgetHealthStrip from "../_components/BudgetHealthStrip";
 import BatchesTab from "./BatchesTab";
 import BudgetsTab from "./BudgetsTab";
@@ -70,7 +70,8 @@ function setParam(name: string, value: string | null): void {
 
 /** Every query key the page's tabs read, refreshed together by the header button. */
 const PAGE_QUERIES = [
-  ["ai-gateway"], ["budget-health"], ["platform-apps"], ["llm-config"], ["llm-catalog"], ["llm-shadow-report"], ["llm-availability"], ["llm-connections"],
+  ["ai-gateway"], ["budget-health"], ["platform-apps"], ["llm-config"], ["llm-catalog"],
+  ["llm-shadow-report"], ["llm-availability"], ["llm-connections"],
   ["llm-connection-costs"], ["jev-credit"], ["decisions-summary"], ["ai-gateway", "guide"], ["ai-gateway", "batches"],
 ] as const;
 
@@ -82,27 +83,48 @@ const SECTION_LABEL = {
   models: "tabModels", budgets: "tabBudgets", calls: "tabCalls", batches: "tabBatches",
 } as const satisfies Record<TabKey, string>;
 
+/** The open section, read from `?tab=` once. A bell link opened while the page is already on screen is a client
+ *  navigation that does not read the state again, so a new `?notice=` also moves to its tab. */
+function useTabOfUrl(params: { get: (name: string) => string | null }) {
+  const state = useState<TabKey>(() => parseTab(params.get("tab")));
+  const notice = params.get("notice");
+  const [seen, setSeen] = useState(notice);
+  if (notice !== seen) {
+    setSeen(notice);
+    if (notice) state[1](parseTab(params.get("tab")));
+  }
+  return state;
+}
+
+/** The five tabs and, under a tab with more than one section, the switch between them. */
+function GatewayTabs({ tab, onTab }: { tab: TabKey; onTab: (key: string) => void }) {
+  const t = useT(M);
+  const group = tabGroupOf(tab);
+  const sections = TAB_GROUPS[group].map((value) => ({ value: value as TabKey, label: t(SECTION_LABEL[value]) }));
+  return (
+    <>
+      <div style={{ marginBottom: SPACE.md }} data-testid="ai-gateway-tabs">
+        <Tabs tabs={TAB_GROUP_KEYS.map((key) => ({ key, label: t(GROUP_LABEL[key]) }))} active={group}
+          onChange={(k) => { if (k !== group) onTab(TAB_GROUPS[k as TabGroup][0]); }} />
+      </div>
+      {sections.length > 1 && (
+        <SegmentedControl label={t(GROUP_LABEL[group])} options={sections} value={tab}
+          onChange={onTab} testId="ai-gateway-sections" style={{ marginBottom: SPACE.md }} />
+      )}
+    </>
+  );
+}
+
 export default function AiGateway() {
   const t = useT(M);
   const qc = useQueryClient();
   const params = useSearchParams();
   const guide = useLocalized({ en: AI_GATEWAY_GUIDE, vi: AI_GATEWAY_GUIDE_VI });
-  const [tab, setTabState] = useState<TabKey>(() => parseTab(params.get("tab")));
+  const [tab, setTabState] = useTabOfUrl(params);
   const [view, setViewState] = useState<ProviderView>(() => parseView(params.get("view")));
   const [trace, setTraceState] = useState<TraceTarget | null>(() => parseTraceTarget(params.get("trace")));
   const [route, setRouteState] = useState<RouteTarget | null>(
     () => parseRouteTarget(params.get("rt"), params.get("rt_at")));
-  // A bell link opened while this page is already on screen is a client navigation: the state above is not read again,
-  // so a new notice in the URL also moves to its tab.
-  const notice = params.get("notice");
-  const [seenNotice, setSeenNotice] = useState(notice);
-  if (notice !== seenNotice) {
-    setSeenNotice(notice);
-    if (notice) setTabState(parseTab(params.get("tab")));
-  }
-  const group = tabGroupOf(tab);
-  const tabs = TAB_GROUP_KEYS.map((key) => ({ key, label: t(GROUP_LABEL[key]) }));
-  const sections = TAB_GROUPS[group].map((value) => ({ value: value as TabKey, label: t(SECTION_LABEL[value]) }));
 
   const setTab = (k: string) => {
     const next = parseTab(k);
@@ -147,13 +169,7 @@ export default function AiGateway() {
               <RefreshCw size={14} /> {t("refresh")}</Button>
           } />
         <BudgetHealthStrip />
-        <div style={{ marginBottom: SPACE.md }} data-testid="ai-gateway-tabs">
-          <Tabs tabs={tabs} active={group} onChange={(k) => { if (k !== group) setTab(TAB_GROUPS[k as TabGroup][0]); }} />
-        </div>
-        {sections.length > 1 && (
-          <SegmentedControl label={tabs.find((x) => x.key === group)?.label ?? ""} options={sections} value={tab}
-            onChange={setTab} testId="ai-gateway-sections" style={{ marginBottom: SPACE.md }} />
-        )}
+        <GatewayTabs tab={tab} onTab={setTab} />
         {tab === "providers" && <ProvidersTab view={view} onView={setView} onOpenBudgets={() => setTab("budgets")} />}
         {tab === "routing" && <RoutingTab />}
         {tab === "controls" && <RouteControlTab />}

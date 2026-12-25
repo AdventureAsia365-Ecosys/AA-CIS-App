@@ -6,7 +6,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { TAB_GROUPS, TAB_GROUP_KEYS, TAB_KEYS, parseTab, tabGroupOf } from "./aiGateway.ts";
+import { TAB_KEYS, parseTab } from "./aiGateway.ts";
+import { TAB_GROUPS, TAB_GROUP_KEYS, tabGroupOf } from "./aiGatewayTabs.ts";
 import { attentionLines, budgetHealthPath, headline, rangForShare, wholePct } from "./budgetHealth.ts";
 import { lastClosedMonth } from "./awsBills.ts";
 import { isProvisional } from "./costStatement.ts";
@@ -65,7 +66,8 @@ test("the strip is on both pages and works out no percent or level itself", () =
 });
 
 test("TripPlanner's caps and the app budgets are on Budgets only", () => {
-  const budgets = read("../app/admin/ai-gateway/BudgetsTab.tsx");
+  assert.match(read("../app/admin/ai-gateway/BudgetsTab.tsx"), /<AppBudgets \/>/);
+  const budgets = read("../app/admin/ai-gateway/AppBudgets.tsx");
   assert.match(budgets, /<AppProfilesCard \/>/);
   assert.match(budgets, /<TripPlannerCapsSection \/>/);
   for (const f of ["spend/page.tsx", "ai-gateway/ProvidersTab.tsx"]) {

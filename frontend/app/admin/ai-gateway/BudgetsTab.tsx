@@ -20,7 +20,6 @@
 //                                    each CIS stage is under.
 // C4 live findings: "Last changed" names a person, never a raw id (F5, lib/aiGateway actorLabel); state badges do not
 // wrap (F5); a connection without a budget says "no cap set" instead of "Stops at the cap · 80 %" (F6).
-// Built on the kit only (KpiTile, Section, DataTable, Drawer, Field/Input/Select, ConfirmModal, Badge, Toast).
 
 import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,9 +38,8 @@ import {
 import { NEW_BUDGET_DRAFT, newCentralDraft } from "@/lib/capTighten";
 import { connectionName } from "@/lib/llmConnections";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
-import { TripPlannerCapsSection } from "../platform/apps/TpStageCaps";
 import { BUDGETS, BUDGET_STATE, CENTRAL } from "./budgets.messages";
-import AppProfilesCard from "./AppProfilesCard";
+import AppBudgets from "./AppBudgets";
 import SpendControlsSection, { RunCapCell, RunCapEditorNote, useAtCapText, useRunCapRule } from "./SpendControlsSection";
 import ConnectionBudgetsSection from "./ConnectionBudgetsSection";
 import { usePageAccess } from "./usePageAccess";
@@ -746,9 +744,7 @@ export default function BudgetsTab({ onOpenConnections }: { onOpenConnections: (
         <div role="status" style={{ ...small, color: K.danger }}>{t("sourceErrors")}</div>
       )}
       <SpendControlsSection />
-      {/* AA-1310: the daily budget of each app is edited here only (TripPlanner's is its combined cap). */}
-      <AppProfilesCard />
-      <TripPlannerCapsSection />
+      <AppBudgets />
       <Section title={t("groupProvider")} description={t("groupProviderHelp")} padded={false}
         actions={canEdit ? (
           <Button size="sm" variant="secondary" disabled={!data} onClick={() => setEditing({ row: null })}
@@ -772,7 +768,6 @@ export default function BudgetsTab({ onOpenConnections }: { onOpenConnections: (
         actions={<Button size="sm" variant="secondary" onClick={onOpenConnections}>{t("editConnections")}</Button>}>
         <ConnectionBudgetTable rows={tiers?.connection ?? []} loading={loading} />
       </Section>
-      {/* AA-1113: the provider budget of each connection split between the CIS and CRM shares (own query). */}
       <ConnectionBudgetsSection />
       {data?.tenant_ready ? (
         <Section title={t("groupTenant")} description={t("groupTenantHelp")}
