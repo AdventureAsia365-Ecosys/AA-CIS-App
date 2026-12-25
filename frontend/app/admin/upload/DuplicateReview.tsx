@@ -4,7 +4,7 @@
 // MergePanel.tsx).
 
 import { ArrowRight } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Badge, Button, Callout, DateText, Eyebrow, K, SPACE, Section, Select, Spinner, TYPE, sans, space, useT, useToast,
 } from "../../_kit";
@@ -13,7 +13,7 @@ import { MatchNote } from "./MatchNote";
 import { MergeSlot, type MergeChoice } from "./MergePanel";
 import { UP } from "./messages";
 import { readStaged, sendDecision } from "./sendDecision";
-import { canConfirm, decisionLabels, type Decision, type StagingItem } from "./stagingDecisions";
+import { bringsTour, canConfirm, decisionLabels, type Decision, type StagingItem } from "./stagingDecisions";
 
 const SUMMARY_CHARS = 200;
 const shorten = (s: string | null | undefined) => (s && s.length > SUMMARY_CHARS ? `${s.slice(0, SUMMARY_CHARS)}…` : s);
@@ -84,24 +84,35 @@ function StagedRow({ item, decision, done, onDecision, onMerge }: {
   );
 }
 
-/** The staged rows of the imports; a failed read is an error with a retry, never "no duplicates". */
+/** The staged rows of the imports. The rows already read stay on screen while a longer list is read (a retried file can
+ * stage more rows), with the imports they belong to; a failed read is an error with a retry, never "no duplicates". */
 function useStaged(batchIds: string[]) {
-  const [items, setItems] = useState<StagingItem[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState<{ key: string; items: StagingItem[] } | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const key = batchIds.join(",");
-  const load = useCallback(() => readStaged(key.split(","))
-    .then((rows) => { setItems(rows); setFailed(false); })
-    .catch(() => setFailed(true)), [key]);
-  useEffect(() => { void load(); }, [load]);
-  return { items, failed, load };
+  useEffect(() => {
+    let alive = true;
+    readStaged(key.split(","))
+      .then((items) => { if (alive) { setLoaded({ key, items }); setFailedKey(null); } })
+      .catch(() => { if (alive) setFailedKey(key); });
+    return () => { alive = false; };
+  }, [key, attempt]);
+  return {
+    items: loaded?.items ?? null, loadedIds: loaded?.key.split(",") ?? [], upToDate: loaded?.key === key,
+    failed: failedKey === key, retry: () => { setFailedKey(null); setAttempt((n) => n + 1); },
+  };
 }
 
-export function DuplicateReview({ batchIds, onDone }: { batchIds: string[]; onDone: () => void }) {
+/** `busy`: a file is still uploading, read or saved, so more rows may come. The list stays mounted then (the picks are
+ * kept, by staging_id) and Confirm waits. Closing names the imports that were on screen, never one still being read. */
+export function DuplicateReview({ batchIds, busy, onDone, onTour }: {
+  batchIds: string[]; busy: boolean; onDone: (batchIds: string[], waiting: number) => void; onTour: () => void;
+}) {
   const t = useT(UP);
-  const { items, failed, load } = useStaged(batchIds);
-  if (failed) return <LoadError message={t("dupsLoadFailed")} onRetry={load} />;
+  const { items, loadedIds, upToDate, failed, retry } = useStaged(batchIds);
   if (!items) {
-    return (
+    return failed ? <LoadError message={t("dupsLoadFailed")} onRetry={retry} /> : (
       <Section>
         <div role="status" style={{ display: "flex", alignItems: "center", gap: SPACE.sm, color: K.muted, fontSize: TYPE.small }}>
           <Spinner size={16} /> {t("loadingDups")}
@@ -109,13 +120,21 @@ export function DuplicateReview({ batchIds, onDone }: { batchIds: string[]; onDo
       </Section>
     );
   }
-  if (items.length === 0) {
-    return <Callout tone="success" title={t("noDups")} actions={<Button size="sm" onClick={onDone}>{t("seeResult")}</Button>} />;
-  }
-  return <Decisions key={items.map((i) => i.staging_id).join(",")} items={items} onDone={onDone} />;
+  return (
+    <>
+      {failed && <LoadError message={t("dupsLoadFailed")} onRetry={retry} />}
+      {items.length === 0
+        ? <Callout tone="success" title={t("noDups")}
+            actions={<Button size="sm" onClick={() => onDone(loadedIds, 0)}>{t("seeResult")}</Button>} />
+        : <Decisions items={items} locked={busy || !upToDate} onTour={onTour}
+            onDone={(waiting) => onDone(loadedIds, waiting)} />}
+    </>
+  );
 }
 
-function Decisions({ items, onDone }: { items: StagingItem[]; onDone: () => void }) {
+function Decisions({ items, locked, onDone, onTour }: {
+  items: StagingItem[]; locked: boolean; onDone: (waiting: number) => void; onTour: () => void;
+}) {
   const t = useT(UP);
   const toast = useToast();
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});   // a row nobody touched is "bypass"
@@ -131,7 +150,9 @@ function Decisions({ items, onDone }: { items: StagingItem[]; onDone: () => void
     const results: Record<string, boolean> = {};
     const failures: string[] = [];
     for (const item of items.filter((i) => !submitted[i.staging_id])) {
-      const sent = await sendDecision(item, decisionOf(item.staging_id), merges[item.staging_id], t("handMadeMatch"));
+      const decision = decisionOf(item.staging_id);
+      const sent = await sendDecision(item, decision, merges[item.staging_id], t("handMadeMatch"));
+      if (sent.ok && bringsTour(decision)) onTour();
       results[item.staging_id] = sent.ok;
       if (sent.notice) toast.info(sent.notice, 0);
       if (sent.failure) failures.push(sent.failure);
@@ -140,10 +161,15 @@ function Decisions({ items, onDone }: { items: StagingItem[]; onDone: () => void
     setSubmitting(false);
     if (Object.values(results).every(Boolean)) {
       toast.success(t("allApplied"));
-      onDone();
+      onDone(0);
     } else {
       setError(failures.length ? t("someFailedList", failures.join("; ")) : t("someFailed"));
     }
+  }
+
+  function skip() {
+    setError("");
+    onDone(items.filter((i) => !submitted[i.staging_id]).length);
   }
 
   return (
@@ -161,8 +187,8 @@ function Decisions({ items, onDone }: { items: StagingItem[]; onDone: () => void
         </div>
       </Section>
       <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.md }}>
-        <Button variant="secondary" disabled={submitting} onClick={onDone}>{t("skipLater")}</Button>
-        <Button variant="primary" disabled={!canConfirm(submitting, items, decisions, merges)} onClick={confirmAll}>
+        <Button variant="secondary" disabled={submitting} onClick={skip}>{t("skipLater")}</Button>
+        <Button variant="primary" disabled={!canConfirm(submitting || locked, items, decisions, merges)} onClick={confirmAll}>
           {submitting ? <><Spinner size={13} /> {t("saving")}</> : <>{t("confirmDecisions", items.length)} <ArrowRight size={14} /></>}
         </Button>
       </div>

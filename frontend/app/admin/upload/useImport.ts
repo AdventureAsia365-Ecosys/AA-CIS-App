@@ -7,8 +7,11 @@ import { useT, useToast } from "../../_kit";
 import { UP } from "./messages";
 import { previewFile, readLimits, saveFile, storeFile } from "./importApi";
 import {
-  clampTours, filesToSave, flowStep, sortChosen, type CommitResponse, type ImportFile, type UploadLimits,
+  clampTours, filesToSave, flowStep, isBusy, sortChosen, type CommitResponse, type ImportFile, type ReviewOutcome,
+  type UploadLimits,
 } from "./importFiles";
+
+const NO_REVIEW: ReviewOutcome = { brought: 0, waiting: 0 };
 
 const reason = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
@@ -33,6 +36,7 @@ export function useImport(onSaved: () => void) {
   const [refused, setRefused] = useState("");
   const [asked, setAsked] = useState<number | null>(null);
   const [dupBatchIds, setDupBatchIds] = useState<string[]>([]);
+  const [review, setReview] = useState<ReviewOutcome>(NO_REVIEW);
   const maxTours = asked ?? limits?.default_tours ?? 1;
 
   const update = useCallback((id: string, change: Partial<ImportFile>) =>
@@ -93,7 +97,8 @@ export function useImport(onSaved: () => void) {
 
   const duplicatesOpen = dupBatchIds.length > 0;
   return {
-    files, limits, limitsError, retryLimits, refused, maxTours, dupBatchIds, duplicatesOpen, update, add,
+    files, limits, limitsError, retryLimits, refused, maxTours, dupBatchIds, duplicatesOpen, review, update, add,
+    busy: isBusy(files),
     step: flowStep(files, started, duplicatesOpen),
     saveable: filesToSave(files, limits?.max_tours ?? 0),
     setMaxTours: (n: number) => setAsked(clampTours(n, limits?.max_tours ?? 1)),
@@ -102,8 +107,13 @@ export function useImport(onSaved: () => void) {
     save,
     /** A failed save is saved again; a failed upload or preview is read again. */
     retry: (f: ImportFile) => void (f.commitError ? save([f]) : read(f)),
-    closeDuplicates: () => setDupBatchIds([]),
-    reset: () => { setFiles([]); setStarted(false); setRefused(""); setAsked(null); setDupBatchIds([]); },
+    decisionBroughtTour: () => setReview((prev) => ({ ...prev, brought: prev.brought + 1 })),
+    /** Closes the review of these imports only: a file saved in the meantime keeps its own review open. */
+    closeDuplicates: (batchIds: string[], waiting: number) => {
+      setDupBatchIds((prev) => prev.filter((id) => !batchIds.includes(id)));
+      setReview((prev) => ({ ...prev, waiting: prev.waiting + waiting }));
+    },
+    reset: () => { setFiles([]); setStarted(false); setRefused(""); setAsked(null); setDupBatchIds([]); setReview(NO_REVIEW); },
   };
 }
 

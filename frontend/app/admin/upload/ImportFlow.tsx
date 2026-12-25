@@ -7,7 +7,7 @@ import { ArrowRight } from "lucide-react";
 import { Button, Callout, K, SPACE, TYPE, space, useT } from "../../_kit";
 import { DuplicateReview } from "./DuplicateReview";
 import { FileCard } from "./FileCard";
-import { nothingNew, readyListLink, showResult } from "./importFiles";
+import { readyListLink, resultKind, showResult } from "./importFiles";
 import { StepIndicator } from "./ImportSteps";
 import { UP } from "./messages";
 import { PreviewCards } from "./PreviewOutcome";
@@ -16,20 +16,23 @@ import { useImport, type ImportState } from "./useImport";
 
 function Result({ flow }: { flow: ImportState }) {
   const t = useT(UP);
-  const nothing = flow.files.filter((f) => f.status === "done").every(nothingNew);
+  const kind = resultKind(flow.files, flow.review);
+  const { brought, waiting } = flow.review;
+  const title = { ready: t("doneReady"), waiting: t("doneWaiting", waiting), decided: t("doneDecided"), nothing: t("toastNoNew") };
   return (
-    <Callout testId="import-result" role="status" tone={nothing ? "info" : "success"}
-      title={nothing ? t("toastNoNew") : t("doneReady")}
+    <Callout testId="import-result" role="status" tone={kind === "ready" ? "success" : "info"} title={title[kind]}
       actions={
         <>
           <Button size="sm" onClick={flow.reset}>{t("uploadMore")}</Button>
-          <a href={readyListLink(flow.files)} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs,
+          <a href={readyListLink(flow.files, brought)} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs,
             fontSize: TYPE.small, fontWeight: 600, color: K.accentDeep }}>
             {t("goToReady")} <ArrowRight size={14} aria-hidden />
           </a>
         </>
       }
-    />
+    >
+      {kind === "ready" && waiting > 0 ? t("doneWaiting", waiting) : undefined}
+    </Callout>
   );
 }
 
@@ -50,7 +53,10 @@ function StartedFlow({ flow }: { flow: ImportState }) {
     <div style={{ display: "flex", flexDirection: "column", gap: space(5) }}>
       {flow.step === 3 && <PreviewCards results={flow.files.map((f) => f.parseResult)} files={flow.files.length} />}
       {flow.files.map((f) => <FileCard key={f.id} file={f} flow={flow} />)}
-      {flow.step === 5 && <DuplicateReview batchIds={flow.dupBatchIds} onDone={flow.closeDuplicates} />}
+      {flow.duplicatesOpen && (   // not only at step 5: a retry of one file must keep the picks made for the others
+        <DuplicateReview batchIds={flow.dupBatchIds} busy={flow.busy} onDone={flow.closeDuplicates}
+          onTour={flow.decisionBroughtTour} />
+      )}
       {showResult(flow.files, flow.duplicatesOpen) && <Result flow={flow} />}
       {flow.step === 3 && <SaveBar flow={flow} />}
     </div>

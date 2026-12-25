@@ -7,9 +7,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  cardCounts, clampTours, filesToSave, flowStep, nothingNew, overTourLimit, readyListLink, showResult, sortChosen,
+  cardCounts, clampTours, filesToSave, flowStep, nothingNew, overTourLimit, readyListLink, resultKind, showResult,
+  sortChosen,
 } from "../app/admin/upload/importFiles.ts";
 import { inWindow } from "../app/admin/upload/importWindow.ts";
+import { bringsTour, canConfirm } from "../app/admin/upload/stagingDecisions.ts";
 import { linkedTour } from "../app/admin/s1-rewrite/tourLink.ts";
 import { uploadFileName } from "./uploadFileName.ts";
 
@@ -73,6 +75,32 @@ test("the result opens the ready list of Rewrite, on the one file that brought t
   const done = (id, n) => f("done", { id, s3Key: `raw-inbox/t/${id}_x.xlsx`, commitResult: { status: "done", tours_written: n } });
   assert.equal(readyListLink([done("a", 2), done("b", 0)]), "/admin/s1-rewrite?ready_file=a_x.xlsx#tours-ready");
   assert.equal(readyListLink([done("a", 2), done("b", 1)]), "/admin/s1-rewrite#tours-ready");
+});
+
+test("the result says ready for rewrite only when a tour landed or a decision brought one", () => {
+  const saved = (landed, staged) => f("done", { commitResult: { status: "done", tours_written: landed, tours_staged: staged } });
+  const none = { brought: 0, waiting: 0 };
+  assert.equal(resultKind([saved(0, 3)], none), "decided");                      // Bypass for every row
+  assert.equal(resultKind([saved(0, 3)], { brought: 0, waiting: 3 }), "waiting"); // Skip, decide later
+  assert.equal(resultKind([saved(0, 3)], { brought: 1, waiting: 2 }), "ready");
+  assert.equal(resultKind([saved(2, 1)], { brought: 0, waiting: 1 }), "ready");
+  assert.equal(resultKind([saved(0, 0), f("error")], none), "nothing");
+  assert.deepEqual(["bypass", "merge", "replace", "keep_both", "restore", "create_new"].filter(bringsTour), ["replace", "create_new"]);
+  assert.equal(readyListLink([{ ...saved(2, 1), s3Key: "raw-inbox/t/a_x.xlsx" }], 1), "/admin/s1-rewrite#tours-ready");
+});
+
+test("a retry while duplicates are open keeps the review on screen, its picks, and the other imports' reviews", () => {
+  // The step leaves 5 while the retried file runs, so the review must not hang on the step.
+  assert.equal(flowStep([f("done"), f("committing")], true, true), 4);
+  const flow = read("../app/admin/upload/ImportFlow.tsx");
+  assert.match(flow, /\{flow\.duplicatesOpen && \([^\n]*\n\s*<DuplicateReview [^>]*busy=\{flow\.busy\}/);
+  assert.doesNotMatch(flow, /flow\.step === 5/);
+  const review = read("../app/admin/upload/DuplicateReview.tsx");
+  assert.doesNotMatch(review, /<Decisions key=/, "a longer list must not reset the picks");
+  assert.match(review, /locked=\{busy \|\| !upToDate\}/);
+  assert.match(review, /canConfirm\(submitting \|\| locked,/);
+  assert.equal(canConfirm(true, [{ staging_id: "s1" }], {}, {}), false);
+  assert.match(read("../app/admin/upload/useImport.ts"), /prev\.filter\(\(id\) => !batchIds\.includes\(id\)\)/);
 });
 
 test("Recent imports: the time window, and sortable columns", () => {

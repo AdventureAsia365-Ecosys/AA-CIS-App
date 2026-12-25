@@ -102,7 +102,13 @@ export function decisionBody(decision: Decision, merge: MergeChoice | undefined)
   return { decision, resolutions: merge?.resolutions ?? {}, reason: merge?.reason ?? "" };
 }
 
-/** Confirm is enabled when nothing is being sent and every row set to merge has its reason. */
+/** The decisions that make the sheet's row a tour to rewrite: a new tour, or the new live version of the matched one. Keep
+ * both adds an older version, a merge a draft of facts, and a restored tour keeps the state it had. */
+export function bringsTour(decision: Decision): boolean {
+  return decision === "replace" || decision === "create_new";
+}
+
+/** Confirm is enabled when nothing is being sent or still read and every row set to merge has its reason. */
 export function canConfirm(
   submitting: boolean, items: { staging_id: string }[], decisions: Record<string, Decision>,
   merges: Record<string, MergeChoice>,

@@ -144,9 +144,23 @@ export function nothingNew(f: ImportFile): boolean {
   return c !== null && c.landed === 0 && c.review === 0;
 }
 
-/** Where the result sends a person: the ready list of Rewrite, on the one file that brought tours when there is one. */
-export function readyListLink(files: ImportFile[]): string {
+/** What Duplicate Review left: how many decisions brought a tour, and how many rows were skipped for later. */
+export interface ReviewOutcome { brought: number; waiting: number }
+
+export type ResultKind = "ready" | "waiting" | "decided" | "nothing";
+
+/** What the result may say: "ready for rewrite" only when a tour landed or a decision brought one. */
+export function resultKind(files: ImportFile[], review: ReviewOutcome): ResultKind {
+  const done = files.filter((f) => f.status === "done");
+  if (review.brought > 0 || done.some((f) => (cardCounts(f)?.landed ?? 0) > 0)) return "ready";
+  if (review.waiting > 0) return "waiting";
+  return done.every(nothingNew) ? "nothing" : "decided";
+}
+
+/** Where the result sends a person: the ready list of Rewrite, on the one file that brought tours when there is one (a
+ * decision's tour may come from another file, so then the whole list). */
+export function readyListLink(files: ImportFile[], brought = 0): string {
   const landed = files.filter((f) => f.status === "done" && (cardCounts(f)?.landed ?? 0) > 0);
-  const name = landed.length === 1 ? landed[0].s3Key?.split("/").pop() : undefined;
+  const name = landed.length === 1 && brought === 0 ? landed[0].s3Key?.split("/").pop() : undefined;
   return `/admin/s1-rewrite${name ? `?ready_file=${encodeURIComponent(name)}` : ""}#tours-ready`;
 }
