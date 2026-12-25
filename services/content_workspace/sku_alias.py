@@ -20,9 +20,9 @@ ALIAS_ROWS_SQL = """
       FROM silver_aa_internal.tour_sku_alias a
       JOIN silver_aa_internal.raw_tours rt ON COALESCE(rt.source_group_id, rt.tour_id) = a.group_key
      WHERE rt.source_status = 'active' AND rt.deleted_at IS NULL"""
-IS_ALIAS_SQL = """
-    SELECT EXISTS (SELECT 1 FROM silver_aa_internal.tour_sku_alias
-                    WHERE sku_key = $1 AND group_key::text = $2) AS is_alias"""
+GROUP_OF_SQL = """
+    SELECT group_key::text AS group_key FROM silver_aa_internal.tour_sku_alias
+     WHERE sku_key = $1 AND group_key::text = $2"""
 KEEP_SQL = """
     INSERT INTO silver_aa_internal.tour_sku_alias (sku_key, group_key, created_by)
     SELECT $2, COALESCE(rt.source_group_id, rt.tour_id), $3
@@ -37,7 +37,7 @@ async def alias_rows(conn) -> list[tuple[str, str]]:
 
 async def is_alias_of(conn, key: str, group_key: Optional[str]) -> bool:
     """Is ``key`` an old SKU of the tour ``group_key``?"""
-    return bool(group_key) and bool(await conn.fetchval(IS_ALIAS_SQL, key, str(group_key)))
+    return bool(group_key) and await conn.fetchval(GROUP_OF_SQL, key, str(group_key)) == str(group_key)
 
 
 async def keep_old(conn, tour_id: str, *, old: Optional[str], new: Optional[str], actor: str) -> bool:
