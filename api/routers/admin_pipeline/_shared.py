@@ -514,7 +514,7 @@ class UploadUrlRequest(BaseModel):
     filename: str
     content_type: str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     seo_mode: str = "dataforseo"
-    size_bytes: Optional[int] = None   # AA-1307: the file's size, so a file above the limit is refused before the upload
+    size_bytes: Optional[int] = None   # AA-1307: a file above the limit is refused before the upload
 
 
 class UploadUrlResponse(BaseModel):

@@ -11,7 +11,7 @@ from urllib.parse import unquote_plus
 
 from .excel_parser import ExcelParser
 from .tour_match import match_existing
-from .upload_limits import check_tours_to_save
+from .upload_limits import check_stored_size, check_tours_to_save
 from shared.repository.raw_tour_repository import RawTourRepository
 from shared.repository.raw_source_repository import RawSourceRepository
 from shared.secrets import get_database_url
@@ -90,6 +90,9 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
     AA-1415: ``tabs`` names the tabs to import (the Upload preview's choice); None = the tour tabs (template and
     block) the parser finds. Price, supplier, duplicate and reference tabs never become tours."""
 
+    # AA-1307: every caller meets the size limit, before the download; the size is stored with the source below.
+    file_size_kb = round(check_stored_size(_s3(), s3_bucket, s3_key) / 1024, 1)
+
     # Download về /tmp
     filename = s3_key.split("/")[-1]
     with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
@@ -154,13 +157,6 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
             "ingesting",
             len(records),
         )
-
-        # Get file size from S3 object
-        try:
-            s3_meta = _s3().head_object(Bucket=s3_bucket, Key=s3_key)
-            file_size_kb = round(s3_meta["ContentLength"] / 1024, 1)
-        except Exception:
-            file_size_kb = None
 
         source_id = await source_repo.insert({
             "tenant_id":    "00000000-0000-0000-0000-000000000001",

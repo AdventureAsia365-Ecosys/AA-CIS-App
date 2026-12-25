@@ -134,3 +134,43 @@ async def test_a_save_of_a_longer_file_writes_nothing(values, monkeypatch):
         await handler.process_file("b", "raw-inbox/x/file.xlsx")
     assert connect.await_count == 1        # the duplicate-file check only
     conn.execute.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_process_file_refuses_a_large_file_before_it_downloads_it(values, monkeypatch):
+    """Every caller of process_file meets the size limit, not only the route."""
+    from services.ingestion import handler
+    s3, connect = _s3(50 * MB + 1), AsyncMock()
+    monkeypatch.setattr(handler, "_s3", lambda: s3)
+    monkeypatch.setattr(handler, "get_database_url", lambda: "postgresql://unused")
+    monkeypatch.setattr(handler.asyncpg, "connect", connect)
+    with pytest.raises(U.FileTooLarge, match="The limit is 50 MB per file"):
+        await handler.process_file("b", "raw-inbox/x/file.xlsx")
+    s3.download_fileobj.assert_not_called()
+    connect.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_process_file_asks_s3_for_the_size_once(values, monkeypatch):
+    """The size it checked is the size it stores: one HEAD, as before the limit."""
+    from services.ingestion import handler
+    s3, conn, repo = _s3(2048), AsyncMock(), AsyncMock()
+    conn.fetchrow.return_value = None
+    monkeypatch.setattr(handler, "_s3", lambda: s3)
+    monkeypatch.setattr(handler, "get_database_url", lambda: "postgresql://unused")
+    monkeypatch.setattr(handler.asyncpg, "connect", AsyncMock(return_value=conn))
+    monkeypatch.setattr(handler, "RawSourceRepository", lambda *a: repo)
+    parser = MagicMock()
+    parser.parse.return_value = []
+    monkeypatch.setattr(handler, "ExcelParser", lambda *a, **k: parser)
+    await handler.process_file("b", "raw-inbox/x/file.xlsx")
+    assert s3.head_object.call_count == 1
+    assert repo.insert.await_args.args[0]["file_size_kb"] == 2.0
+
+
+@pytest.mark.asyncio
+async def test_a_file_that_grew_after_the_route_checked_it_is_still_a_413(values):
+    grown = AsyncMock(side_effect=U.FileTooLarge("This file is 60 MB. The limit is 50 MB per file."))
+    with patch("services.ingestion.handler.process_file", new=grown), pytest.raises(HTTPException) as e:
+        await _ingest(_s3(1))
+    assert (e.value.status_code, e.value.detail) == (413, "This file is 60 MB. The limit is 50 MB per file.")

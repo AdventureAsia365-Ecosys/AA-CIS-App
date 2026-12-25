@@ -85,6 +85,11 @@ export function clampTours(value: number, maxTours: number): number {
   return Math.min(maxTours, Math.max(1, Math.trunc(value) || 1));
 }
 
+/** The number of tours the preview asks for: the typed one or the default, never above the limit in force now. */
+export function toursAsked(typed: number | null, limits: UploadLimits | null): number {
+  return limits ? clampTours(typed ?? limits.default_tours, limits.max_tours) : 1;
+}
+
 const has = (files: ImportFile[], ...s: FileStatus[]) => files.some((f) => s.includes(f.status));
 
 export const isBusy = (files: ImportFile[]) => has(files, "uploading", "parsing", "committing");

@@ -29,14 +29,15 @@ export async function storeFile(file: File, failed: { url: (s: number) => string
   return s3_key;
 }
 
-type Ingest = { s3Key: string; maxTours: number; tabs?: string[] };
+type Ingest = { s3Key: string; maxTours?: number; tabs?: string[] };
 const ingest = ({ s3Key, maxTours, tabs }: Ingest, dryRun: boolean) =>
   post("/api/admin/ingest-s3", { s3_key: s3Key, tenant_id: TENANT_ID, max_tours: maxTours, dry_run: dryRun, tabs });
 
-export async function previewFile(q: Ingest, failed: (status: number) => string): Promise<DryRunResponse> {
+export async function previewFile(q: Ingest & { maxTours: number }, failed: (status: number) => string): Promise<DryRunResponse> {
   return answer<DryRunResponse>(await ingest(q, true), failed);
 }
 
-export async function saveFile(q: Ingest, failed: (status: number) => string): Promise<CommitResponse> {
-  return answer<CommitResponse>(await ingest(q, false), failed);
+/** A save takes every tour of the file: the preview's number is not sent, so a limit lowered since cannot refuse it. */
+export async function saveFile({ s3Key, tabs }: Ingest, failed: (status: number) => string): Promise<CommitResponse> {
+  return answer<CommitResponse>(await ingest({ s3Key, tabs }, false), failed);
 }

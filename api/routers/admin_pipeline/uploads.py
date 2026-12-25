@@ -76,6 +76,8 @@ async def _commit_upload(process_file, bucket: str, req: IngestS3Request) -> dic
     """The Commit of an upload with the preview's tab choice; the parser's refusals are a 422 (AA-1415)."""
     try:
         return await process_file(bucket, req.s3_key, seo_mode=req.seo_mode, tabs=req.tabs)
+    except upload_limits.FileTooLarge as e:   # AA-1307: the object changed after the route checked it
+        raise HTTPException(status_code=413, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
 

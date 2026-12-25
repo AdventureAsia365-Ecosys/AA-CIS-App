@@ -2,9 +2,9 @@
 refuses (POST /admin/upload-url, POST /admin/ingest-s3). The values are the settings cis.content.upload.max_file_mb /
 default_tours / max_tours (services/ingestion/policy.py).
 
-A file goes straight to S3 with a presigned URL, so the API sees its size only afterwards: ``check_stored_size`` reads the
-size of the stored object before the file is downloaded, for the preview and for the save. A caller that skips the page
-cannot go past it. The refusals are plain sentences that name the limit.
+A file goes straight to S3 with a presigned URL, so the API sees its size only afterwards: ``check_stored_size`` reads
+the size of the stored object before the file is downloaded, for the preview and for the save. A caller that skips the
+page cannot go past it. The refusals are plain sentences that name the limit.
 """
 from __future__ import annotations
 
@@ -39,9 +39,11 @@ def check_size(size_bytes: int) -> None:
                            "Split it into smaller files and import them one by one.")
 
 
-def check_stored_size(s3: Any, bucket: str, key: str) -> None:
-    """Refuse a stored file above the limit, before anything downloads it."""
-    check_size(int(s3.head_object(Bucket=bucket, Key=key)["ContentLength"]))
+def check_stored_size(s3: Any, bucket: str, key: str) -> int:
+    """Refuse a stored file above the limit, before anything downloads it; else its size in bytes."""
+    size = int(s3.head_object(Bucket=bucket, Key=key)["ContentLength"])
+    check_size(size)
+    return size
 
 
 def tours_to_check(asked: Optional[int]) -> int:

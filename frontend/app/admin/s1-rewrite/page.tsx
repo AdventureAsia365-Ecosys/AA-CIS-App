@@ -22,7 +22,7 @@ import AdminLiveWriter from "../_components/AdminLiveWriter";  // AA-667
 import { DailyLimitLine } from "./DailyLimitLine";  // AA-1410: today's AI limit left, before Submit
 import { M } from "./messages";
 import { StageProgressBar } from "./StageProgressBar";
-import { linkedTour } from "./tourLink";
+import { linkedTour, rewriteHere } from "./tourLink";
 import { ToursReady } from "./ToursReady";
 import { TR } from "./toursReady.messages";
 
@@ -230,8 +230,7 @@ function S1RewritePageInner() {
       .catch(() => {});
   }, []);
 
-  // AA-1307: one tour chosen by a link or by "Rewrite" in the ready list: selected and shown alone in the run list. It
-  // never starts a run.
+  // AA-1307: a tour chosen by a link or in the ready list: selected, shown alone in the run list, never run by itself.
   const linkRead = useRef(false);
   const pickTour = useCallback((tour: Tour) => {
     setSelectedIds(new Set([tour.tour_id]));
@@ -300,13 +299,14 @@ function S1RewritePageInner() {
     return true;
   });
 
-  const rewriteFromReady = (tourId: string) => {
-    const tour = running ? undefined : tours.find(x => x.tour_id === tourId);
-    if (!tour) return;
-    pickTour(tour);
-    toast.info(readyText("selected", tour.src_name));
-    document.querySelector('[data-testid="s1-run-list"]')?.scrollIntoView();
-  };
+  const rewriteFromReady = (tourId: string) => rewriteHere(tourId, tours, running, {
+    busy: () => toast.info(readyText("busy")),
+    pick: (tour) => {
+      pickTour(tour);
+      toast.info(readyText("selected", tour.src_name));
+      document.querySelector('[data-testid="s1-run-list"]')?.scrollIntoView();
+    },
+  });
 
   const paginatedTours = filteredTours.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 

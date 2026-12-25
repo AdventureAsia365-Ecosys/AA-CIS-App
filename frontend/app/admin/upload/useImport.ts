@@ -7,7 +7,7 @@ import { useT, useToast } from "../../_kit";
 import { UP } from "./messages";
 import { previewFile, readLimits, saveFile, storeFile } from "./importApi";
 import {
-  clampTours, filesToSave, flowStep, isBusy, sortChosen, type CommitResponse, type ImportFile, type ReviewOutcome,
+  clampTours, filesToSave, flowStep, isBusy, sortChosen, toursAsked, type CommitResponse, type ImportFile, type ReviewOutcome,
   type UploadLimits,
 } from "./importFiles";
 
@@ -15,7 +15,7 @@ const NO_REVIEW: ReviewOutcome = { brought: 0, waiting: 0 };
 
 const reason = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
-/** The limits in force (one API answer); `retry` reads them again after a failure. */
+/** The limits in force (one API answer); `retry` reads them again: an administrator may change them meanwhile. */
 function useUploadLimits() {
   const t = useT(UP);
   const [limits, setLimits] = useState<UploadLimits | null>(null);
@@ -37,7 +37,7 @@ export function useImport(onSaved: () => void) {
   const [asked, setAsked] = useState<number | null>(null);
   const [dupBatchIds, setDupBatchIds] = useState<string[]>([]);
   const [review, setReview] = useState<ReviewOutcome>(NO_REVIEW);
-  const maxTours = asked ?? limits?.default_tours ?? 1;
+  const maxTours = toursAsked(asked, limits);
 
   const update = useCallback((id: string, change: Partial<ImportFile>) =>
     setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, ...change } : f))), []);
@@ -64,17 +64,19 @@ export function useImport(onSaved: () => void) {
       update(f.id, { status: parseResult.status === "blocked" ? "blocked-file" : "parsed", parseResult });
     } catch (err) {
       update(f.id, { status: "error", parseError: reason(err, t("uploadFailed")) });
+      void retryLimits();
     }
   }
 
   /** Saves one file; null when it failed (the card says why and offers a retry). */
   async function saveOne(f: ImportFile): Promise<CommitResponse | null> {
     try {
-      const commitResult = await saveFile({ s3Key: f.s3Key ?? "", maxTours, tabs: f.tabs }, (s) => t("commitFailed", s));
+      const commitResult = await saveFile({ s3Key: f.s3Key ?? "", tabs: f.tabs }, (s) => t("commitFailed", s));
       update(f.id, { status: "done", commitResult });
       return commitResult;
     } catch (err) {
       update(f.id, { status: "error", commitError: reason(err, t("commitFailedShort")) });
+      void retryLimits();
       return null;
     }
   }
@@ -113,7 +115,10 @@ export function useImport(onSaved: () => void) {
       setDupBatchIds((prev) => prev.filter((id) => !batchIds.includes(id)));
       setReview((prev) => ({ ...prev, waiting: prev.waiting + waiting }));
     },
-    reset: () => { setFiles([]); setStarted(false); setRefused(""); setAsked(null); setDupBatchIds([]); setReview(NO_REVIEW); },
+    reset: () => {
+      setFiles([]); setStarted(false); setRefused(""); setAsked(null); setDupBatchIds([]); setReview(NO_REVIEW);
+      void retryLimits();
+    },
   };
 }
 

@@ -12,6 +12,7 @@ import {
 } from "../../_kit";
 import { phoneCardColumns } from "@/lib/tableSort";
 import { uploadFileName } from "@/lib/uploadFileName";
+import { anchorScroll, type AnchorScroll } from "./anchorScroll";
 import { TR } from "./toursReady.messages";
 
 const PAGE_SIZE = 10;
@@ -74,7 +75,7 @@ const when = (id: string, header: string, at: (r: TourReadyItem) => string | nul
   cell: ({ row: { original: r } }) => <DateText value={at(r)} relative style={{ color: K.muted }} />,
 });
 
-function readyColumns(t: T, busy: string | null, onRewrite: (id: string) => void, onTrash: (r: TourReadyItem) => void): Column[] {
+function readyColumns(t: T, busy: string | null, onRewrite: (id: string) => boolean, onTrash: (r: TourReadyItem) => void): Column[] {
   return [
     name(t), country(t),
     { id: "file", header: t("colSourceFile"), accessorFn: (r) => uploadFileName(r.filename).toLowerCase(),
@@ -85,8 +86,7 @@ function readyColumns(t: T, busy: string | null, onRewrite: (id: string) => void
         <a href={`/admin/s1-rewrite?tour_id=${r.tour_id}`}
           onClick={(e) => {
             if (e.ctrlKey || e.metaKey || e.shiftKey) return;   // a new tab opens the deep link
-            e.preventDefault();
-            onRewrite(r.tour_id);
+            if (onRewrite(r.tour_id)) e.preventDefault();       // else the link opens the page on this tour
           }}
           style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.accentDeep, display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
           {t("rewrite")} <ArrowRight size={11} aria-hidden />
@@ -128,23 +128,28 @@ function Trashed({ t, onRestored }: { t: T; onRestored: () => void }) {
 
 const distinct = (values: (string | null)[]) => Array.from(new Set(values.filter((v): v is string => Boolean(v)))).sort();
 
-/** The import result links to #tours-ready; the section is drawn after its page has loaded, so it scrolls itself. */
-function useAnchorScroll() {
-  const ref = useRef<HTMLDivElement>(null);
+/** Lands the link of the import result on this section (anchorScroll.ts). The run list above is loaded before this
+ * section is drawn, so only its own rows are waited for. */
+function useAnchorScroll(loaded: boolean) {
+  const section = useRef<HTMLDivElement>(null);
+  const scroll = useRef<AnchorScroll | null>(null);
   useEffect(() => {
-    if (window.location.hash === `#${READY_ANCHOR}`) ref.current?.scrollIntoView();
+    const own = anchorScroll(window, READY_ANCHOR);
+    scroll.current = own;
+    return () => own.cancel();
   }, []);
-  return ref;
+  useEffect(() => { scroll.current?.to(section.current, loaded); }, [loaded]);
+  return section;
 }
 
 export function ToursReady({ onRewrite, onChanged }: {
-  onRewrite: (tourId: string) => void;   // select the tour in the run list
+  onRewrite: (tourId: string) => boolean;   // select the tour in the run list; false = the page cannot, follow the link
   onChanged: () => void;                 // a tour left or came back: the run list reads its rows again
 }) {
   const t = useT(TR);
   const isPhone = useIsPhone();
-  const anchor = useAnchorScroll();
   const list = useTourList("/api/admin/tours-ready", t("readyFailed"));
+  const anchor = useAnchorScroll(!list.loading);
   const [showTrashed, setShowTrashed] = useState(false);
   const [trashKey, setTrashKey] = useState(0);
   const reload = () => { void list.load(); onChanged(); };
