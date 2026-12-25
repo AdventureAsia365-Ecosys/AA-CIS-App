@@ -22,7 +22,7 @@ const NAV: { label: string; path: string }[] = [
   { label: 'API Docs', path: '/admin/api-docs' },
   { label: 'Data model', path: '/admin/data-model' },
   // CIS Content
-  { label: 'Upload (S0)', path: '/admin/upload' },
+  { label: 'Import tours', path: '/admin/upload' },
   { label: 'Rewrite (S1)', path: '/admin/s1-rewrite' },
   { label: 'Review Queue', path: '/admin/review' },
   { label: 'Master Content', path: '/admin/master-content' },

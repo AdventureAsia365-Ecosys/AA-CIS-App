@@ -315,6 +315,7 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
             "staged_ids":    staged_ids,
             "source_id":     batch_id,
             "rows_dropped":  len(insert_failures) + len(in_file_drops),
+            "rows_failed":   len(insert_failures),
             "sku_refused":   file_skus.refused,
         }
 

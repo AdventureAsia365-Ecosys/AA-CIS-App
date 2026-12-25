@@ -6,7 +6,7 @@
 // POST /api/admin/run-tour                → trigger rewrite
 // AA-994: every string comes from messages.ts (English default, Vietnamese when picked).
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { Suspense, useState, useEffect, useCallback, useRef } from "react";
 import { Play, RefreshCw, ArrowRight, Search, CheckCircle, XCircle, Loader2, ChevronRight } from "lucide-react";
 import {
   Button, PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, type Translator, Checkbox, Input, Select,
@@ -14,22 +14,22 @@ import {
   DataTable, Drawer, LinkButton, Modal, type ColumnDef, ToastProvider, useToast, useIsPhone, SPACE, TYPE, space, FRAME_INSET,
 } from "../../_kit";
 import { phoneCardColumns } from "@/lib/tableSort";
+import { uploadFileName } from "@/lib/uploadFileName";
 import { TourDetailPanelV2 } from "../_components/TourDetailPanelV2";
 import { CompareModal } from "../_components/CompareModal";
 import { Pagination } from "../_components/Pagination";
 import AdminLiveWriter from "../_components/AdminLiveWriter";  // AA-667
 import { DailyLimitLine } from "./DailyLimitLine";  // AA-1410: today's AI limit left, before Submit
 import { M } from "./messages";
+import { StageProgressBar } from "./StageProgressBar";
+import { linkedTour } from "./tourLink";
+import { ToursReady } from "./ToursReady";
+import { TR } from "./toursReady.messages";
 
 type T = Translator<typeof M.en>;
 
 const TENANT_ID = "00000000-0000-0000-0000-000000000001";
 const PAGE_SIZE = 20;
-
-function stripUuidPrefix(filename: string | null | undefined): string {
-  if (!filename) return "—";
-  return filename.replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_/i, "");
-}
 
 function relativeTime(isoStr: string | null | undefined, t: T, formatDate: (d: string) => string): string {
   if (!isoStr) return "—";
@@ -75,62 +75,6 @@ interface RunResult {
   error?: string;
 }
 
-
-// ── Stage progress bar (AA-250 B2) ──────────────────────────────────────────────
-// Maps the 7 real LangGraph node names (services/content_generation/graph.py::build_graph,
-// confirmed via STEP 0 code read) down to 4 user-facing steps. validate/llm_judge/
-// increment_retry collapse to one step because they're the retry loop the user perceives as
-// a single "scoring" phase; brand_audit/flag_fix collapse likewise.
-const STAGE_STEPS = [
-  { step: 1, label: "stageGenerating" },
-  { step: 2, label: "stageValidating" },
-  { step: 3, label: "stageBrandAudit" },
-  { step: 4, label: "stageFinal" },
-] as const;
-
-const STAGE_TO_STEP: Record<string, number> = {
-  generate:        1,
-  validate:        2,
-  llm_judge:       2,
-  increment_retry: 2,
-  brand_audit:     3,
-  grounding:       3,
-  hitl_exit:       3, // S271 W0: the hitl exit now runs the checks (brand audit, grounding, final checks)
-  flag_fix:        3,
-  revalidate:      4,
-};
-
-function StageProgressBar({ stage, isRetry }: { stage: string | null | undefined; isRetry: boolean }) {
-  const t = useT(M);
-  const rawStep = stage ? (STAGE_TO_STEP[stage] ?? 1) : 0;
-  // A job that has looped generate -> validate -> llm_judge -> increment_retry -> generate is
-  // still conceptually "in the validate-retry loop", not starting over — pin the bar at step 2
-  // instead of jumping back to step 1 on re-entering generate (spec: don't regress the step).
-  const step = isRetry && rawStep === 1 ? 2 : rawStep;
-
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, marginTop: SPACE["2xs"] }}>
-      {STAGE_STEPS.map((s, i) => (
-        <React.Fragment key={s.step}>
-          <div
-            title={t(s.label)}
-            style={{
-              width: 7, height: 7, borderRadius: "50%", flexShrink: 0,
-              background: step > s.step ? K.success : step === s.step ? K.amber : K.line,
-            }}
-          />
-          {i < STAGE_STEPS.length - 1 && (
-            <div style={{ width: 12, height: 2, background: step > s.step ? K.success : K.line, flexShrink: 0 }} />
-          )}
-        </React.Fragment>
-      ))}
-      <span style={{ fontSize: TYPE.caption, color: K.muted, marginLeft: SPACE.xs, whiteSpace: "nowrap" as const }}>
-        {step > 0 ? t(STAGE_STEPS[step - 1].label) : t("queued")}
-      </span>
-      {isRetry && step === 2 && <Badge tone="warning">{t("retry")}</Badge>}
-    </div>
-  );
-}
 
 // ── Pipeline status badge ─────────────────────────────────────────────────────
 
@@ -203,6 +147,7 @@ export default function S1RewritePage() {
 
 function S1RewritePageInner() {
   const t = useT(M);
+  const readyText = useT(TR);
   const tr = t; // the tour table's rows are `t` (the tour), so the table reads the translator as `tr`
   const { formatDate } = useFormat();
   // The run loop and the polling interval below build messages long after a render: they read the current
@@ -285,6 +230,16 @@ function S1RewritePageInner() {
       .catch(() => {});
   }, []);
 
+  // AA-1307: one tour chosen by a link or by "Rewrite" in the ready list: selected and shown alone in the run list. It
+  // never starts a run.
+  const linkRead = useRef(false);
+  const pickTour = useCallback((tour: Tour) => {
+    setSelectedIds(new Set([tour.tour_id]));
+    setFilterCountry(""); setFilterFile(""); setFilterStatus("");
+    setFilterSearch(tour.src_name);
+    setPage(1);
+  }, []);
+
   // The fetch alone (no state set before the first await), so the mount effect can call it; `loading` starts true.
   const fetchTours = useCallback(() =>
     fetch("/api/admin/tours")
@@ -292,8 +247,15 @@ function S1RewritePageInner() {
         if (!res.ok) throw new Error(await res.text());
         return res.json();
       })
-      .then((data) => setTours(data.tours || []))
-      .finally(() => setLoading(false)), []);
+      .then((data) => {
+        const list: Tour[] = data.tours || [];
+        setTours(list);
+        // AA-1307: ?tour_id= selects its tour once, on the first answer.
+        const linked = linkRead.current ? null : linkedTour(window.location.search, list);
+        linkRead.current = true;
+        if (linked) pickTour(linked);
+      })
+      .finally(() => setLoading(false)), [pickTour]);
   const loadTours = useCallback(async () => {
     setLoading(true);
     await fetchTours();
@@ -338,6 +300,14 @@ function S1RewritePageInner() {
     return true;
   });
 
+  const rewriteFromReady = (tourId: string) => {
+    const tour = running ? undefined : tours.find(x => x.tour_id === tourId);
+    if (!tour) return;
+    pickTour(tour);
+    toast.info(readyText("selected", tour.src_name));
+    document.querySelector('[data-testid="s1-run-list"]')?.scrollIntoView();
+  };
+
   const paginatedTours = filteredTours.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   function handleFilterChange(setter: (v: string) => void, v: string) {
@@ -377,7 +347,7 @@ function S1RewritePageInner() {
     { id: "country", header: tr("colCountry"), accessorFn: (x) => x.country ?? "",
       cell: ({ row }) => <span style={{ color: row.original.country ? K.body : K.muted2 }}>{row.original.country || "—"}</span> },
     { id: "file", header: tr("colSourceFile"), accessorFn: (x) => x.filename ?? "",
-      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{stripUuidPrefix(row.original.filename)}</span> },
+      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{uploadFileName(row.original.filename)}</span> },
     { id: "rewrites", header: tr("colRewrites"), accessorKey: "rewrite_count", meta: { align: "right" },
       cell: ({ row }) => row.original.rewrite_count > 0
         ? <span style={{ fontFamily: mono, fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{row.original.rewrite_count}</span>
@@ -779,7 +749,7 @@ function S1RewritePageInner() {
           />
 
           {/* Filter bar */}
-          <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ padding: `${SPACE.md} ${SPACE.lg}` }}>
+          <Section testId="s1-run-list" style={{ marginBottom: SPACE.lg }} bodyStyle={{ padding: `${SPACE.md} ${SPACE.lg}` }}>
             <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
               <Select
                 value={filterCountry}
@@ -796,7 +766,7 @@ function S1RewritePageInner() {
                 style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card, minWidth: 180 }}
               >
                 <option value="">{t("allFiles")}</option>
-                {uniqueFiles.map(f => <option key={f} value={f}>{stripUuidPrefix(f)}</option>)}
+                {uniqueFiles.map(f => <option key={f} value={f}>{uploadFileName(f)}</option>)}
               </Select>
 
               <Select
@@ -925,6 +895,11 @@ function S1RewritePageInner() {
               </div>
             </Section>
           )}
+
+          {/* AA-1307: the imported tours without a rewrite, their trash and restore (its filters read the URL) */}
+          <Suspense fallback={null}>
+            <ToursReady onRewrite={rewriteFromReady} onChanged={() => void fetchTours()} />
+          </Suspense>
         </PageFrameBody>
       </PageFrame>
 

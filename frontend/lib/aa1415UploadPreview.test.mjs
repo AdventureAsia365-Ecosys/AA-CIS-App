@@ -36,7 +36,7 @@ test("every reason the API sends has its words in both languages", () => {
 });
 
 test("the page draws the outcome from one component", () => {
-  const page = read("../app/admin/upload/page.tsx");
+  const page = read("../app/admin/upload/ImportFlow.tsx") + read("../app/admin/upload/FileCard.tsx");
   for (const part of ["<PreviewCards", "<PreviewBadges", "<PreviewOutcome"]) assert.ok(page.includes(part), part);
   assert.ok(!page.includes("blocked_count"), "no second count of blocked rows on the page");
 });

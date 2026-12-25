@@ -62,30 +62,21 @@ test("F2: the Master Content table sits at the header's inset (36 px, 16 px on a
   assert.match(src, new RegExp(`padding: \`\\$\\{SPACE\\.sm\\} ${inset} \\$\\{SPACE\\.sm\\}\``));
 });
 
-test("F2: every DataTable on the Upload page sits in the card inset (TableInset)", () => {
-  const src = code("upload/page.tsx");
-  assert.match(src, /function TableInset\(/);
+test("F2: every DataTable of Import tours and of the ready list sits in the card inset (TableInset)", () => {
+  const inset = code("_components/TableInset.tsx");
   // AA-1288: the inset is on the kit spacing scale (8 / 20 / 16 px); 20 px matches the card padding.
-  assert.match(src, /padding: `\$\{SPACE\.sm\} \$\{space\(5\)\} \$\{SPACE\.lg\}`/);
-  // ReadyToursTable's own DataTable is wrapped where ReadyToursTable is used, so its body is skipped.
-  const rtStart = src.indexOf("function ReadyToursTable(");
-  const rtEnd = src.indexOf("\nfunction ", rtStart + 1);
-  assert.ok(rtStart > 0 && rtEnd > rtStart, "ReadyToursTable not found (renamed? update this guard)");
-  const lines = src.split("\n");
-  let at = 0;
-  let prev = "";
+  assert.match(inset, /padding: `\$\{SPACE\.sm\} \$\{space\(5\)\} \$\{SPACE\.lg\}`/);
+  // AA-1307: the tables moved out of upload/page.tsx. ParsedTours holds a bare table and is wrapped where it is used.
   let checked = 0;
-  for (const [i, line] of lines.entries()) {
-    const tag = line.trim();
-    const start = at;
-    at += line.length + 1;
-    if ((tag.startsWith("<DataTable") || tag.startsWith("<ReadyToursTable")) && !(start > rtStart && start < rtEnd)) {
-      assert.equal(prev, "<TableInset>", `line ${i + 1} (${tag.slice(0, 40)}) is not wrapped in <TableInset>`);
+  for (const file of ["upload/RecentImports.tsx", "upload/FileCard.tsx", "s1-rewrite/ToursReady.tsx"]) {
+    const lines = code(file).split("\n").map((l) => l.trim()).filter(Boolean);
+    for (const [i, line] of lines.entries()) {
+      if (!line.startsWith("<DataTable") && !line.startsWith("<ParsedTours")) continue;
+      assert.equal(lines[i - 1], "<TableInset>", `${file}: ${line.slice(0, 40)} is not wrapped in <TableInset>`);
       checked++;
     }
-    if (tag) prev = tag;
   }
-  assert.ok(checked >= 4, `expected the four Upload tables of the page, checked ${checked}`);
+  assert.equal(checked, 4, "Recent imports, the parsed tours, the ready list and the trash");
   // AA-1415: the outcome tables of the preview (empty fields, Duplicate Review, skipped) share one wrapper with that inset.
   const outcome = code("upload/PreviewOutcome.tsx");
   assert.match(outcome, /<div data-testid="upload-table-inset" style=\{\{ padding: `\$\{SPACE\.sm\} \$\{space\(5\)\} \$\{SPACE\.lg\}`, minWidth: 0 \}\}>\s*<DataTable/);

@@ -78,7 +78,7 @@ async def test_a_changed_setting_changes_the_refusal(values):
     values[P.MAX_FILE_MB_KEY] = 80
     values[P.MAX_TOURS_KEY] = 600
     done = {"status": "done", "source_id": "aa130700-0000-4000-8000-000000000001", "tours_staged": 0, "staged_ids": [],
-            "rows_parsed": 3, "rows_dropped": 1}
+            "rows_parsed": 3, "rows_dropped": 1, "rows_failed": 0}
     conn = AsyncMock()
     conn.fetch.return_value = [{"tour_id": "1"}, {"tour_id": "2"}]
     pool = MagicMock()
@@ -90,7 +90,7 @@ async def test_a_changed_setting_changes_the_refusal(values):
         boto.client.return_value = _s3(62 * MB)
         out = await admin_pipeline.ingest_s3(
             admin_pipeline.IngestS3Request(s3_key="k.xlsx", bucket="b", max_tours=501), request, x_admin_secret="x")
-    assert (out["rows_parsed"], out["tours_written"], out["rows_dropped"]) == (3, 2, 1)
+    assert (out["rows_parsed"], out["tours_written"], out["rows_dropped"], out["rows_failed"]) == (3, 2, 1, 0)
 
 
 @pytest.mark.asyncio

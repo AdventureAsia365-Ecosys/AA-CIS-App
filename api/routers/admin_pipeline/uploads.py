@@ -197,7 +197,8 @@ async def ingest_s3(
         "tours_staged":  tours_staged,
         "staged_ids":    staged_ids,
         "rows_parsed":   result.get("rows_parsed"),     # AA-1307: the counts of the file's result card
-        "rows_dropped":  result.get("rows_dropped"),
+        "rows_dropped":  result.get("rows_dropped"),    # skipped and failed together; failed = the insert was refused
+        "rows_failed":   result.get("rows_failed"),
     }
 
 
