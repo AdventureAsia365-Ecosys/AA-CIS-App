@@ -1,4 +1,4 @@
-# AA-1482: the tables of the new SKU format (migration only)
+# AA-1482: the tables of the new SKU format 
 
 ## Decisions
 
@@ -21,4 +21,5 @@
 
 ## Should know
 
-- Nothing reads the tables until the code PR (`AA-1482.md`). The settings of the format ship there.
+- An expand file ships in the same PR as the code that reads it (ADR 0017): `AA-1482.md`. The settings of the format
+  ship there too (568).
