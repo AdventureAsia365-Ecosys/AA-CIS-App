@@ -153,5 +153,5 @@ async def fill_covers(pool: Any, rows: list[dict]) -> list[dict]:
     return rows
 
 
-__all__ = ["HOST_CDN", "HOST_CIS", "PhotoUrls", "fill_covers", "host_in_force", "id_in", "load", "path_url", "photo_url",
-           "stored_cover_prefix", "with_samples"]
+__all__ = ["HOST_CDN", "HOST_CIS", "PhotoUrls", "fill_covers", "host_in_force", "id_in", "load", "path_url",
+           "photo_url", "stored_cover_prefix", "with_samples"]

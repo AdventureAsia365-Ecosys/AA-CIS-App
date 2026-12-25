@@ -174,8 +174,9 @@ async def describe(pool, facts: dict) -> Optional[dict[str, dict]]:
         return None
     built = await photo_urls.load(pool, ids)
     found = {r["id"]: _item(r, bool(r["available"]), built) for r in rows}
-    return {pid: found.get(pid) or {"id": pid, **urls(pid, built), "available": False, "place_label": None, "place": None,
-                                    "country": None, "credit": None, "width": None, "height": None} for pid in ids}
+    return {pid: found.get(pid) or {"id": pid, **urls(pid, built), "available": False, "place_label": None,
+                                    "place": None, "country": None, "credit": None, "width": None, "height": None}
+            for pid in ids}
 
 
 async def cover_available(pool, facts: dict) -> Optional[bool]:
