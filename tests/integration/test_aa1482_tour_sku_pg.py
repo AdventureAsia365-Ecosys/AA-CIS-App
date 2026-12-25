@@ -2,6 +2,7 @@
 
   * the old SKU is kept as an alias only when a tour moves to the new format; no other tour can take it, the photo match
     reads it, and a sheet that still has it keeps the tour's new SKU;
+  * an old SKU two tours shared never names one of them, whichever moved first;
   * the dry run reads the live tours and their day-1 places, stores a proposal or a reason, never changes a SKU, and a
     tour whose SKU changed since leaves the list; the route's job is queued once.
 Invented names only."""
@@ -14,6 +15,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 sys.path.insert(0, os.path.dirname(__file__))
 import services.jobs  # noqa: E402,F401  (registers the job kinds)
 from services.content_workspace import sku as S, sku_alias as A, sku_proposal as SP  # noqa: E402
+from services.photos import match as M, sync as SY  # noqa: E402
 from test_aa1428_tour_change_follow_db import OnePool  # noqa: E402
 from test_aa1428_tour_change_follow_db import conn  # noqa: E402,F401  (the fixture)
 from test_aa1428_tour_sync_checks_db import world  # noqa: E402,F401  (the fixture)
@@ -53,6 +55,33 @@ async def test_the_list_save_keeps_the_old_sku_too(conn, world):  # noqa: F811
     out = await S.bulk(OnePool(conn), [{"tour_id": one, "sku": "VN-ZZZ-26996"}], reason="new format", dry_run=False,
                        actor="admin:zz")
     assert out["written"] == 1 and await A.alias_rows(conn) == [(one, "VN-ZZZ-996")]
+    # an old code too short to name a folder: the move is saved, nothing is kept
+    two = world["tours"][1][0]
+    await conn.execute(f"UPDATE {RAW} SET sku = 'Z9' WHERE tour_id = $1::uuid", two)
+    await S.set_one(OnePool(conn), two, "VN-ZZZ-26993", reason="new format", actor="admin:zz")
+    assert await _sku(conn, two) == "VN-ZZZ-26993" and len(await A.alias_rows(conn)) == 1
+
+
+@pytest.mark.asyncio
+async def test_an_old_sku_two_tours_shared_never_names_one_of_them(conn, world):  # noqa: F811
+    (one, _), (two, _) = world["tours"]
+    pool = OnePool(conn)
+    await conn.execute(f"UPDATE {RAW} SET sku = 'VN-ZZZ-995' WHERE tour_id = ANY($1::uuid[])", [one, two])
+
+    async def folder():
+        rows = [(r["tour_id"], r["sku"]) for r in await conn.fetch(SY.SKU_TOURS_SQL)]
+        index = M.build_sku_index([*rows, *await A.alias_rows(conn)])
+        found = M.match_folder("VN-ZZZ-995 Canal Walk", index, [], False)
+        return found.rule, found.tour_id
+    assert await folder() == (M.SKU_DUPLICATE, None)
+    await S.set_one(pool, one, "VN-ZZZ-26995", reason="new format", actor="admin:zz")
+    assert await folder() == (M.SKU_DUPLICATE, None)            # the other tour still has it
+    await S.set_one(pool, two, "VN-ZZZ-26994", reason="new format", actor="admin:zz")
+    assert sorted(await A.alias_rows(conn)) == sorted([(one, "VN-ZZZ-995"), (two, "VN-ZZZ-995")])
+    assert await folder() == (M.SKU_DUPLICATE, None)            # both moved: still a person's choice
+    # a sheet that still has the shared old SKU: each of the two keeps its own new one
+    for tour, new in ((one, "VN-ZZZ-26995"), (two, "VN-ZZZ-26994")):
+        assert await S.version_sku(conn, {"sku": "VN-ZZZ-995"}, live_key=new, group_key=tour) == (new, None)
 
 
 @pytest.mark.asyncio
