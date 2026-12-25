@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1480 slice 2a (root docs/architecture/photo-delivery.md sections 3 and 4) — CIS publishes the final URL
+-- Migration 566: AA-1480 slice 2a (root docs/architecture/photo-delivery.md sections 3 and 4) — CIS publishes the final URL
 -- of every photo size, built in one place, behind one setting. No behaviour change: the setting is seeded cis_api.
 --
 -- Why. The photo views hand out a path (/content/photos/<id>) and every app puts the CIS API host in front of it, so all
@@ -20,7 +20,7 @@
 --   5. catalog.v_tour_photo (253) and catalog.v_destination_photo (225) append url_large / url_medium / url_small;
 --      catalog.v_tour (359) and catalog.v_destination (279) append cover_url_large / cover_url_medium / cover_url_small.
 --      A place cover typed by hand (not a /content/photos/ URL) is passed as is, in every size.
---   6. Register NEXT_cis.
+--   6. Register 566.
 --
 -- Why the function takes the row's values and reads no table (the design page had (photo_id, size)). PostgreSQL runs a
 -- function called in a view as the querying role, not as the view owner: booking and tripplanner may not read
@@ -62,7 +62,7 @@ BEGIN
     IF to_regprocedure('shared.manual_tour_photo_ids(jsonb)') IS NULL
        OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'shared'
                          AND table_name = 'destinations' AND column_name = 'cover_photo_id') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: apply 505, 555 and 562 first';
+        RAISE EXCEPTION 'migration 566: apply 505, 555 and 562 first';
     END IF;
 END $$;
 
@@ -86,7 +86,7 @@ BEGIN
                                CASE WHEN count(*) OVER (PARTITION BY v.destination_id, p.match_source = 'manual',
                                                         p.file_name) = 1 THEN v.position END)::text AS r
                       FROM shared.v_destination_photos v JOIN shared.place_photo p ON p.id = v.photo_id) x) g;
-    PERFORM set_config('aa.mNEXT_cis_shared', v, true);
+    PERFORM set_config('aa.m566_shared', v, true);
 END $$;
 
 -- ── 1. The setting ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -114,7 +114,7 @@ BEGIN
                     WHERE key = 'cis.photos.public_host' AND app = 'cis' AND value_type = 'enum' AND enforced
                       AND default_value = '"cis_api"'::jsonb AND allowed_values = '["cis_api", "cdn"]'::jsonb
                       AND shared.setting_guide_complete(guide)) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: cis.photos.public_host is not the row of this file';
+        RAISE EXCEPTION 'migration 566: cis.photos.public_host is not the row of this file';
     END IF;
 END $$;
 
@@ -130,7 +130,7 @@ SELECT COALESCE((SELECT sv.value #>> '{}'
                   WHERE d.key = 'cis.photos.public_host'),
                 'cis_api') AS public_host;
 COMMENT ON VIEW shared.v_photo_public_host IS
-    'AA-1480 (CIS NEXT_cis): one row, the value in force of the setting cis.photos.public_host (cis_api or cdn), for the photo '
+    'AA-1480 (CIS 566): one row, the value in force of the setting cis.photos.public_host (cis_api or cdn), for the photo '
     'views. Python code reads it through shared.settings.';
 REVOKE ALL ON shared.v_photo_public_host FROM PUBLIC, cis_app;
 GRANT SELECT ON shared.v_photo_public_host TO cis_app;
@@ -153,7 +153,7 @@ AS $fn$
                              WHEN 'small' THEN s3_key_small END AS s3_key) k
 $fn$;
 COMMENT ON FUNCTION shared.photo_public_url(uuid, text, text, text, text, text, text) IS
-    'AA-1480 (CIS NEXT_cis): the public URL of one photo size (large, medium, small) for a photo host (shared.v_photo_public_host): '
+    'AA-1480 (CIS 566): the public URL of one photo size (large, medium, small) for a photo host (shared.v_photo_public_host): '
     'cdn = the photos CDN file, else the CIS route /content/photos/<id>. NULL for another size (an original is never '
     'handed out). Reads no table: it runs as the role that queries the view.';
 
@@ -197,7 +197,7 @@ SELECT r.tour_id, r.photo_id, '/content/photos/' || r.canon_id::text AS path, r.
                           ORDER BY r.grp, r.day_n, r.photo_n, r.chosen DESC, (r.match_source = 'manual') DESC,
                                    r.file_name)
            AS position,
-       -- NEXT_cis (AA-1480), appended: the final URL of each size, of the canonical row ``path`` names
+       -- 566 (AA-1480), appended: the final URL of each size, of the canonical row ``path`` names
        shared.photo_public_url(r.canon_id, 'large', f.s3_key_large, f.s3_key_medium, f.s3_key_small, f.sha256,
                                h.public_host) AS url_large,
        shared.photo_public_url(r.canon_id, 'medium', f.s3_key_large, f.s3_key_medium, f.s3_key_small, f.sha256,
@@ -211,7 +211,7 @@ COMMENT ON VIEW shared.v_tour_photos IS 'AA-708 — matched AA photos per tour (
     'AA-Booking). AA-995 (290): path names the canonical row of the same file (sha256). AA-1181 (505): a hand-made '
     'tour also lists the library photos staff picked for it (raw_tours.manual_facts cover_photo, then days[].photos), '
     'first, once per file, with match_source manual. AA-1435 (555): the Drive photo staff chose as the tour''s '
-    'cover (place_photo.photo_kind tour_cover) comes first among the tour''s Drive photos. AA-1480 (NEXT_cis): url_large, '
+    'cover (place_photo.photo_kind tour_cover) comes first among the tour''s Drive photos. AA-1480 (566): url_large, '
     'url_medium, url_small are the final URLs of the file path names; use them as is.';
 
 CREATE OR REPLACE VIEW shared.v_destination_photos AS
@@ -220,7 +220,7 @@ SELECT p.destination_id, p.id AS photo_id, '/content/photos/' || COALESCE(c.id, 
        row_number() OVER (PARTITION BY p.destination_id
                           ORDER BY (ch.id IS NOT NULL) DESC, (p.match_source = 'manual') DESC, p.file_name)
            AS position,
-       -- NEXT_cis (AA-1480), appended: the final URL of each size, of the canonical row ``path`` names
+       -- 566 (AA-1480), appended: the final URL of each size, of the canonical row ``path`` names
        shared.photo_public_url(f.id, 'large', f.s3_key_large, f.s3_key_medium, f.s3_key_small, f.sha256,
                                h.public_host) AS url_large,
        shared.photo_public_url(f.id, 'medium', f.s3_key_large, f.s3_key_medium, f.s3_key_small, f.sha256,
@@ -238,7 +238,7 @@ SELECT p.destination_id, p.id AS photo_id, '/content/photos/' || COALESCE(c.id, 
  WHERE p.status = 'matched' AND p.destination_id IS NOT NULL AND p.s3_key_large IS NOT NULL;
 COMMENT ON VIEW shared.v_destination_photos IS 'AA-708 — matched AA photos per place. AA-995 (290): path names the '
     'canonical row of the same file (sha256). AA-1452 (562): the photo staff chose as the place''s cover '
-    '(destinations.cover_photo_id) comes first. AA-1480 (NEXT_cis): url_large, url_medium, url_small are the final URLs of the '
+    '(destinations.cover_photo_id) comes first. AA-1480 (566): url_large, url_medium, url_small are the final URLs of the '
     'file path names; use them as is.';
 
 -- ── Guard, after ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -261,8 +261,8 @@ BEGIN
                                CASE WHEN count(*) OVER (PARTITION BY v.destination_id, p.match_source = 'manual',
                                                         p.file_name) = 1 THEN v.position END)::text AS r
                       FROM shared.v_destination_photos v JOIN shared.place_photo p ON p.id = v.photo_id) x) g;
-    IF v IS DISTINCT FROM current_setting('aa.mNEXT_cis_shared', true) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: a shared photo view changed (% -> %)', current_setting('aa.mNEXT_cis_shared', true), v;
+    IF v IS DISTINCT FROM current_setting('aa.m566_shared', true) THEN
+        RAISE EXCEPTION 'migration 566: a shared photo view changed (% -> %)', current_setting('aa.m566_shared', true), v;
     END IF;
     IF (SELECT public_host FROM shared.v_photo_public_host) = 'cis_api' AND EXISTS (
         SELECT 1 FROM (SELECT path, url_large, url_medium, url_small FROM shared.v_tour_photos
@@ -272,7 +272,7 @@ BEGIN
                ('https://api-cis.lumiguides.it.com' || p.path || '?size=large',
                 'https://api-cis.lumiguides.it.com' || p.path || '?size=medium',
                 'https://api-cis.lumiguides.it.com' || p.path || '?size=small')) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: a photo URL is not today''s CIS route URL';
+        RAISE EXCEPTION 'migration 566: a photo URL is not today''s CIS route URL';
     END IF;
 END $$;
 
@@ -280,10 +280,10 @@ END $$;
 DO $$
 BEGIN
     IF (SELECT count(*) FROM shared.schema_versions WHERE version IN ('253', '279', '359')) <> 3 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: apply 253, 279 and 359 first';
+        RAISE EXCEPTION 'migration 566: apply 253, 279 and 359 first';
     END IF;
     IF (SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'catalog') IS DISTINCT FROM 'cis_owner' THEN
-        RAISE EXCEPTION 'migration NEXT_cis: schema catalog is not owned by cis_owner (apply 245 first)';
+        RAISE EXCEPTION 'migration 566: schema catalog is not owned by cis_owner (apply 245 first)';
     END IF;
 END $$;
 
@@ -313,7 +313,7 @@ BEGIN
             SELECT 'v_destination_photo', count(*)::text || ':' || coalesce(md5(string_agg(x.r, ',' ORDER BY x.r)), '')
               FROM (SELECT (to_jsonb(t) - ARRAY['position', 'url_large', 'url_medium', 'url_small'])::text AS r
                       FROM catalog.v_destination_photo t) x) g;
-    PERFORM set_config('aa.mNEXT_cis_catalog', v, true);
+    PERFORM set_config('aa.m566_catalog', v, true);
     PERFORM set_config('app.tenant_id', '', true);
 END $$;
 
@@ -380,7 +380,7 @@ SELECT 'cis'::text                AS source_system,
        -- 359 (AA-1040): when the served Master text last changed — the Master row's updated_at (moved only by a
        -- Master publish / promote, 273), else the first publish. Photos do not move it (updated_at above does).
        COALESCE(e.master_updated_at, e.published_at) AS text_updated_at,
-       -- NEXT_cis (AA-1480), appended: the cover's final URLs. Not in content_hash: a switch of the photo host is no
+       -- 566 (AA-1480), appended: the cover's final URLs. Not in content_hash: a switch of the photo host is no
        -- change of the tour.
        e.cover_url_large,
        e.cover_url_medium,
@@ -416,7 +416,7 @@ SELECT 'cis'::text      AS source_system,
        s.geom_lo        AS shape_lo,
        -- 279 (appended)
        d.country_iso2,
-       -- NEXT_cis (AA-1480), appended: the cover's final URLs. A cover a person typed by hand (any URL that is not the
+       -- 566 (AA-1480), appended: the cover's final URLs. A cover a person typed by hand (any URL that is not the
        -- photo route the photo jobs store) is passed as is; else the position-1 photo, the choice of staff first (562).
        CASE WHEN strpos(d.cover_image_url, '/content/photos/') = 0 THEN d.cover_image_url
             ELSE photos.cover_url_large END AS cover_url_large,
@@ -471,9 +471,9 @@ BEGIN
             SELECT 'v_destination_photo', count(*)::text || ':' || coalesce(md5(string_agg(x.r, ',' ORDER BY x.r)), '')
               FROM (SELECT (to_jsonb(t) - ARRAY['position', 'url_large', 'url_medium', 'url_small'])::text AS r
                       FROM catalog.v_destination_photo t) x) g;
-    IF v IS DISTINCT FROM current_setting('aa.mNEXT_cis_catalog') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: an existing column of a catalog view changed (% -> %)',
-            current_setting('aa.mNEXT_cis_catalog'), v;
+    IF v IS DISTINCT FROM current_setting('aa.m566_catalog') THEN
+        RAISE EXCEPTION 'migration 566: an existing column of a catalog view changed (% -> %)',
+            current_setting('aa.m566_catalog'), v;
     END IF;
     PERFORM set_config('app.tenant_id', '', true);
     SELECT string_agg(x.rel || ':' || x.cols, ' ' ORDER BY x.rel) INTO v
@@ -487,7 +487,7 @@ BEGIN
                           'v_destination_photo:updated_at,url_large,url_medium,url_small '
                           'v_tour:text_updated_at,cover_url_large,cover_url_medium,cover_url_small '
                           'v_tour_photo:updated_at,url_large,url_medium,url_small' THEN
-        RAISE EXCEPTION 'migration NEXT_cis: unexpected last columns: %', v;
+        RAISE EXCEPTION 'migration 566: unexpected last columns: %', v;
     END IF;
 END $$;
 
@@ -510,20 +510,20 @@ BEGIN
                   FROM aclexplode(c.relacl) a WHERE a.grantee <> c.relowner)
                IS DISTINCT FROM 'aa_app_user:SELECT, booking:SELECT, tripplanner:SELECT');
     IF bad IS NOT NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: owner, security_barrier or grants of % are not as before', bad;
+        RAISE EXCEPTION 'migration 566: owner, security_barrier or grants of % are not as before', bad;
     END IF;
     SELECT string_agg(r, ', ') INTO bad FROM unnest(ARRAY['aa_app_user', 'booking', 'tripplanner', 'cis_app']) r
      WHERE NOT has_function_privilege(r, 'shared.photo_public_url(uuid, text, text, text, text, text, text)', 'EXECUTE');
     IF bad IS NOT NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: % cannot run shared.photo_public_url, so its photo reads would fail', bad;
+        RAISE EXCEPTION 'migration 566: % cannot run shared.photo_public_url, so its photo reads would fail', bad;
     END IF;
     IF has_schema_privilege('catalog_owner', 'catalog', 'CREATE') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: catalog_owner still has CREATE on schema catalog';
+        RAISE EXCEPTION 'migration 566: catalog_owner still has CREATE on schema catalog';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1480: shared.photo_public_url, url_* / cover_url_* columns of the photo and catalog views, setting '
+VALUES ('566', now(), 'AA-1480: shared.photo_public_url, url_* / cover_url_* columns of the photo and catalog views, setting '
                       'cis.photos.public_host (seeded cis_api)')
 ON CONFLICT (version) DO NOTHING;
 

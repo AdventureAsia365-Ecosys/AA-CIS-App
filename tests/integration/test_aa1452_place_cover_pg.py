@@ -145,7 +145,7 @@ async def test_one_photo_is_the_choice_of_one_place(conn):
 
 
 async def _own_view(c):
-    """This file's view: NEXT_cis (AA-1480) appended the url_* columns, which CREATE OR REPLACE cannot drop again (rolled
+    """This file's view: 566 (AA-1480) appended the url_* columns, which CREATE OR REPLACE cannot drop again (rolled
     back with the test's transaction)."""
     text = open(MIGRATION, encoding="utf-8").read()
     start = text.index("CREATE OR REPLACE VIEW shared.v_destination_photos")

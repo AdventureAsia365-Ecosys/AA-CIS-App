@@ -38,7 +38,7 @@ AA-1414 (CIS 551), when a photo gets a place of its country on its own (services
     cis.photos.match_place_min_chars             the shortest place name accepted inside a longer file name
     cis.photos.place_match_on_sync               whether the photo_sync does it too (off until the first reviewed apply)
 
-AA-1480 (CIS NEXT_cis), where the photo URLs handed to the other apps point:
+AA-1480 (CIS 566), where the photo URLs handed to the other apps point:
 
     cis.photos.public_host                       cis_api (the CIS photo route) or cdn (the photos CDN file); the photo and
                                                  catalog views read the same row through shared.v_photo_public_host
@@ -82,7 +82,7 @@ PLACE_MIN_CHARS_KEY = "cis.photos.match_place_min_chars"
 PLACE_MATCH_ON_SYNC_KEY = "cis.photos.place_match_on_sync"
 PLACE_KEYS: tuple[str, ...] = (PLACE_AUTO_MIN_KEY, PLACE_REVIEW_MIN_KEY, PLACE_MIN_CHARS_KEY,
                                PLACE_MATCH_ON_SYNC_KEY)   # CIS 551
-PUBLIC_HOST_KEY = "cis.photos.public_host"   # CIS NEXT_cis
+PUBLIC_HOST_KEY = "cis.photos.public_host"   # CIS 566
 WEIGHT_NAMES = ("name", "days", "supplier", "places")
 MEMORY_KEYS: tuple[str, ...] = (MAX_FILE_MB_KEY, DECODE_BUDGET_MB_KEY)   # CIS 544
 SCALE_KEYS: tuple[str, ...] = (MAX_PARALLEL_SOURCES_KEY, MAX_NEW_PER_RUN_KEY, WALK_MAX_DEPTH_KEY)
@@ -213,7 +213,7 @@ async def place_match_on_sync() -> bool:
 
 
 async def public_host() -> str:
-    """Where the photo URLs handed to the other apps point: ``cis_api`` or ``cdn`` (AA-1480, CIS NEXT_cis)."""
+    """Where the photo URLs handed to the other apps point: ``cis_api`` or ``cdn`` (AA-1480, CIS 566)."""
     from shared import settings
 
     return str(await settings.aget(PUBLIC_HOST_KEY))

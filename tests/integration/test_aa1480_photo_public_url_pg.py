@@ -1,4 +1,4 @@
-"""AA-1480 slice 2a — migration NEXT_cis: shared.photo_public_url, the url_* / cover_url_* view columns and the setting
+"""AA-1480 slice 2a — migration 566: shared.photo_public_url, the url_* / cover_url_* view columns and the setting
 cis.photos.public_host.
 
 conftest replays only the file's Part A (Part B needs 253 ... 359 and the catalog recipe). Each test runs in ONE
@@ -30,7 +30,7 @@ from test_aa860_migration_245 import rds_like_245  # noqa: E402,F401  (module fi
 from test_aa990_migration_289 import migration_255  # noqa: E402,F401  (module autouse fixture)
 
 BEFORE = t289.BEFORE + (t289.MIGRATION, "279_countries_iso3166.sql", "359_catalog_tour_text_updated_at.sql")
-MIGRATION = "NEXT_cis_aa1480_photo_public_url.sql"
+MIGRATION = "566_aa1480_photo_public_url.sql"
 CONSUMERS = ("booking", "tripplanner", "aa_app_user")
 SIZES = ("large", "medium", "small")
 URLS = ["url_large", "url_medium", "url_small"]
@@ -120,7 +120,7 @@ def cur(rds_like_245, monkeypatch):  # noqa: F811
 
 def test_rerunnable_registered_owned_and_columns_appended(cur):
     t289._apply(cur, MIGRATION)
-    cur.execute("SELECT count(*) FROM shared.schema_versions WHERE version = 'NEXT_cis'")
+    cur.execute("SELECT count(*) FROM shared.schema_versions WHERE version = '566'")
     assert cur.fetchone()[0] == 1
     for view, new in VIEWS.items():
         assert t289._cols(cur, view) == cur.before[view] + [(n, "text") for n in new], view

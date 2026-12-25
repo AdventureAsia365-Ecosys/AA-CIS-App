@@ -130,7 +130,7 @@ async def test_the_guard_sees_a_changed_gallery_of_a_tour_without_a_choice(conn)
 async def test_reapplying_the_file_is_a_no_op(conn):
     text = open(MIGRATION, encoding="utf-8").read()
     start = text.index("CREATE OR REPLACE VIEW shared.v_tour_photos")
-    # NEXT_cis (AA-1480) appended the url_* columns, which CREATE OR REPLACE cannot drop again: put this file's view back
+    # 566 (AA-1480) appended the url_* columns, which CREATE OR REPLACE cannot drop again: put this file's view back
     # first (rolled back with the transaction)
     await conn.execute("DROP VIEW shared.v_tour_photos CASCADE")
     await conn.execute(text[start:text.index("COMMENT ON VIEW shared.v_tour_photos")])

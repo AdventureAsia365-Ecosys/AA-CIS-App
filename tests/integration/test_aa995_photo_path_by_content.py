@@ -88,4 +88,4 @@ async def test_columns_only_appended(conn):
         "ORDER BY attnum")]
     assert cols == ["tour_id", "photo_id", "path", "place_label", "destination_id", "width", "height",
                     "match_source", "updated_at", "position",
-                    "url_large", "url_medium", "url_small"]       # NEXT_cis (AA-1480) appends the URLs
+                    "url_large", "url_medium", "url_small"]       # 566 (AA-1480) appends the URLs

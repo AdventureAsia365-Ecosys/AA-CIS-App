@@ -98,7 +98,7 @@
   before 301 get it from the `photo_medium_backfill` job (`POST /admin/photos/medium-backfill`, background, $0: S3 +
   Pillow on the worker, rendered from the stored original, no Drive download; bounded by `limit`, resumes with what is
   still missing, stops while a `photo_sync` runs). `/admin/photos/summary` counts `with_medium`. **Photo URLs (AA-1480, migration
-  NEXT_cis):** the photo views hand out the final URL of each size next to the path (`url_large` / `url_medium` / `url_small` of
+  566):** the photo views hand out the final URL of each size next to the path (`url_large` / `url_medium` / `url_small` of
   `shared.v_tour_photos`, `shared.v_destination_photos`, `catalog.v_tour_photo`, `catalog.v_destination_photo`;
   `cover_url_*` of `catalog.v_tour`, `catalog.v_destination`), all built by `shared.photo_public_url` for the host in
   force (`shared.v_photo_public_host`): setting `cis.photos.public_host`, `cis_api` (default: the `/content/photos` route)
