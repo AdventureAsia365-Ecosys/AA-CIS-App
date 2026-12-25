@@ -140,6 +140,17 @@ async def test_the_services_refuse_with_the_same_values(values):
         await route_evidence.require("writer", eval_run_id=None, break_glass_reason=long_)
 
 
+def test_an_old_short_reason_does_not_block_another_edit(values):
+    off = app_profile.AppProfile(app="cis", ai_enabled=False, disabled_reason="drill")
+    values["cis.platform.reason_min_chars"] = 10
+    edited = app_profile.merged(off, {"ai_enabled": False, "bulk_paused": True})
+    assert edited.bulk_paused and edited.disabled_reason == "drill"
+    with pytest.raises(ValueError, match="at least 10"):
+        app_profile.merged(off, {"disabled_reason": "again"})
+    with pytest.raises(ValueError):
+        app_profile.merged(off, {"disabled_reason": ""})
+
+
 class _Reached(Exception):
     """propose() got past its checks and asked for a connection."""
 

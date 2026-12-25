@@ -286,7 +286,9 @@ def merged(before: AppProfile, fields: dict) -> AppProfile:
     reason = (d["disabled_reason"] or "").strip() or None
     if d["ai_enabled"]:
         reason = None
-    elif admin_limits.reason_too_short(reason):
+    elif not reason or (admin_limits.reason_too_short(reason)
+                        and (before.ai_enabled or reason != before.disabled_reason)):
+        # a stored reason written under a lower limit never blocks another edit, such as a lower budget
         raise ValueError(f"say why AI is switched off (reason, at least {admin_limits.reason_min()} characters)")
     elif len(reason) > REASON_MAX:
         raise ValueError(f"reason must be at most {REASON_MAX} characters")
