@@ -15,7 +15,8 @@ from typing import Any, Optional
 KEY = "tripplanner.shared_trip.wording"
 AGENCY_PLACEHOLDER = "{agency}"
 AGENCY_PREFIX = "agency_"
-# technical-constant: the length each place on the page or in a link preview holds (SHARED_TRIP_TEXTS of TripPlanner)
+# technical-constant: the length each place on the page or in a link preview holds (SHARED_TRIP_TEXTS of TripPlanner;
+# no test compares the two repos, so change both together)
 MAX_CHARS = {f"{who}_{part}": size for who in ("agency", "own")
              for part, size in (("action", 40), ("note", 200), ("preview_title", 70), ("preview_description", 200))}
 _AA_NAME = re.compile(r"adventure\W*asia", re.I)
