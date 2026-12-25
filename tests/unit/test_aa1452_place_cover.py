@@ -217,7 +217,9 @@ def test_the_view_order_puts_a_chosen_cover_first_for_the_refill():
 
 
 def test_small_url_only_for_library_covers():
-    from api.routers.admin_place_cover import small_url
+    from services.photos.urls import PhotoUrls
+
+    small_url = PhotoUrls().of_stored_cover
     assert small_url(f"{BASE}/content/photos/{NEW}?size=large") == f"{BASE}/content/photos/{NEW}?size=small"
     assert small_url(FOREIGN) is None and small_url(None) is None
 

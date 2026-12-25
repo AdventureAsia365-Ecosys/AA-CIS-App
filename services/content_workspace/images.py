@@ -25,6 +25,7 @@ from typing import Iterable, Optional
 import structlog
 
 from services.content_workspace import policy
+from services.photos import urls as photo_urls
 from services.places.names import name_norm
 
 logger = structlog.get_logger()
@@ -102,17 +103,14 @@ def picked(facts: dict) -> list[str]:
     return out
 
 
-def urls(photo_id: str) -> dict:
-    """The public URLs of a photo (the stable /content/photos path every consumer stores)."""
-    from services.photos.sync import public_base
-
-    base = f"{public_base()}/content/photos/{photo_id}"
-    return {"path": f"/content/photos/{photo_id}", "url_small": f"{base}?size=small",
-            "url_large": f"{base}?size=large"}
+def urls(photo_id: str, built: photo_urls.PhotoUrls = photo_urls.PhotoUrls()) -> dict:
+    """The stable path of a photo (its identity) and its public URLs."""
+    return {"path": f"{photo_urls.ROUTE}{photo_id}", "url_small": built.url(photo_id, "small"),
+            "url_large": built.url(photo_id, "large")}
 
 
-def _item(r, available: bool = True) -> dict:
-    out = {"id": r["id"], **urls(r["id"]), "available": available, "place_label": r["place_label"],
+def _item(r, available: bool = True, built: photo_urls.PhotoUrls = photo_urls.PhotoUrls()) -> dict:
+    out = {"id": r["id"], **urls(r["id"], built), "available": available, "place_label": r["place_label"],
            "place": r["place"], "country": r["country"], "credit": r["credit"], "width": r["width"],
            "height": r["height"]}
     if "distance_km" in r.keys():   # library search only: km from the nearest place of the tour (None: unknown)
@@ -159,7 +157,10 @@ async def search(pool, query: str, *, country: Optional[str], places: Iterable[O
     keys = sorted({k for k in (name_norm(p) for p in places) if k})
     rows = await _fetch(pool, _LIBRARY_SQL, c.name if c else None, q, f"%{q}%", f"%{raw}%", keys, limit,
                         near.name if near else None)
-    return None if rows is None else [_item(r) for r in rows]
+    if rows is None:
+        return None
+    built = await photo_urls.load(pool, [r["id"] for r in rows])
+    return [_item(r, built=built) for r in rows]
 
 
 async def describe(pool, facts: dict) -> Optional[dict[str, dict]]:
@@ -171,9 +172,11 @@ async def describe(pool, facts: dict) -> Optional[dict[str, dict]]:
     rows = await _fetch(pool, _DESCRIBE_SQL, ids)
     if rows is None:
         return None
-    found = {r["id"]: _item(r, bool(r["available"])) for r in rows}
-    return {pid: found.get(pid) or {"id": pid, **urls(pid), "available": False, "place_label": None, "place": None,
-                                    "country": None, "credit": None, "width": None, "height": None} for pid in ids}
+    built = await photo_urls.load(pool, ids)
+    found = {r["id"]: _item(r, bool(r["available"]), built) for r in rows}
+    return {pid: found.get(pid) or {"id": pid, **urls(pid, built), "available": False, "place_label": None,
+                                    "place": None, "country": None, "credit": None, "width": None, "height": None}
+            for pid in ids}
 
 
 async def cover_available(pool, facts: dict) -> Optional[bool]:

@@ -39,8 +39,9 @@
   `photos/` prefix) as `<host>/<slug>/<file>?v=<sha256[:12]>`, cached 1 day; `PHOTO_CDN_BASE=off`
   falls back to a presigned S3 URL (1 h, redirect cached 50 min). The API stays in the image path
   (one hop + one row read per view); CloudFront serves the bytes. A rejected photo is 404 on the
-  route, but a CDN URL handed out earlier keeps working (the object stays in S3, edge cache 1 year)
-  — reject is reversible, so objects are not deleted. A daily schedule (Infra ops-probe Lambda,
+  route, but a CDN URL handed out earlier keeps working (the object stays in S3)
+  — reject is reversible, so objects are not deleted; a reject invalidates the edge copies after the answer
+  (`services/photos/cdn_invalidation.py`, best effort, inert without `PHOTO_CDN_DISTRIBUTION_ID` on the API). A daily schedule (Infra ops-probe Lambda,
   21:00 UTC = 04:00 ICT) calls `POST /admin/photos/sync/schedule`: one incremental `photo_sync` job
   per active Drive source, key `photo_sync:<source_id>:<day>`, a source skipped while its own job is queued or
   running (not skipped during a rerun wave: no LLM work); `/admin/photos/summary` reports it as
@@ -103,6 +104,8 @@
   `cover_url_*` of `catalog.v_tour`, `catalog.v_destination`), all built by `shared.photo_public_url` for the host in
   force (`shared.v_photo_public_host`): setting `cis.photos.public_host`, `cis_api` (default: the `/content/photos` route)
   or `cdn` (the photos CDN file, which loads while the CIS API is down). Consumers use the URL as is.
+  In Python `services/photos/urls.py` is the only builder (same rule; `PHOTO_CDN_BASE=off` forces `cis_api`; a unit test
+  fails on a photo URL built elsewhere). Stored covers (`destinations.cover_image_url`) keep the CIS route form.
   **Tour SKU format (AA-1482, S322).** From 12/2026 a new tour SKU is `CC-AAA-YYNNN` (country, Amadeus code of the day-1
   place, year, trip order; settings `cis.content.sku.format` / `.year` / `.place_codes`). Older SKUs stay valid. When a
   tour moves to the new format its old SKU stays an alias (`silver_aa_internal.tour_sku_alias`): every SKU reader (editor,

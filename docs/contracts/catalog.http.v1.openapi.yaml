@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: catalog.http.v1 (AA-CIS-App → AA-Partner CRM, published tour content and AA-authored content)
-  version: "1.6"
+  version: "1.7"
   description: >-
     Read-only HTTP view of CIS published content for the partner CRM (root ADR 0010 decision 4), because the CRM
     holds no grant on the catalog schema (root ADR 0008a decision 1). Two parts: (1) published tours with days,
@@ -65,10 +65,15 @@ info:
     staff identity (an address of the E2E mailbox domain) with 403 `e2e_pilot_fence`; while it is `unknown`, or while
     the CRM cannot read this route, with 403 `e2e_pilot_fence_unknown` (fail closed). Only those identities depend on
     it: real staff never read it. No tour body changes, so no content_hash moves.
+    v1.7 (AA-1480, additive): `Photo.url` is the final public URL of the photo and its host is chosen by CIS (the
+    setting cis.photos.public_host): the CIS photo route (default, what 1.6 served) or the file on the photos CDN,
+    which keeps loading while the CIS API is down. Use the URL as it is: never build one from a host and a path, and
+    never expect a fixed host. No field is added and no tour body changes when 1.7 ships; `content_hash` covers the
+    URL, so it changes once for every tour with photos when CIS changes the host (the CRM re-reads each tour once).
   x-aa-contract: catalog.http.v1
   x-aa-producer: AA-CIS-App
   x-aa-consumers: [AA-Partner]
-  x-aa-issues: [AA-928, AA-976, AA-977, AA-1040, AA-1152, AA-1191, AA-1054]
+  x-aa-issues: [AA-928, AA-976, AA-977, AA-1040, AA-1152, AA-1191, AA-1054, AA-1480]
 servers:
   - url: /catalog/v1
 security:
@@ -421,7 +426,10 @@ components:
       additionalProperties: false
       required: [url]
       properties:
-        url: {type: string, format: uri}
+        url:
+          type: string
+          format: uri
+          description: "Final public URL of the large rendition, on the CIS photo route or the photos CDN (v1.7). Use as is."
         alt: {type: [string, "null"], maxLength: 300}
     Tour:
       type: object

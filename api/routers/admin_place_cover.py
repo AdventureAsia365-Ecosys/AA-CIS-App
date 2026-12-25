@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict
 
 from api.core.staff_authz import staff_policy
+from services.photos import urls as photo_urls
 from services.places.names import name_norm
 
 logger = structlog.get_logger()
@@ -62,17 +63,10 @@ def _uuid(value: Optional[str], field: str) -> Optional[str]:
         raise HTTPException(status_code=422, detail=f"{field} is not a UUID") from None
 
 
-def small_url(stored: Optional[str]) -> Optional[str]:
-    """The thumbnail of a stored cover served by the photo library (its large URL with size=small); None otherwise."""
-    if not stored or "/content/photos/" not in stored or not stored.endswith("?size=large"):
-        return None
-    return stored[: -len("large")] + "small"
-
-
-def list_row(r) -> dict:
+def list_row(r, urls: photo_urls.PhotoUrls) -> dict:
     at = r["chosen_at"]
     return {"destination_id": r["destination_id"], "name": r["name"], "country": r["country"],
-            "photos": r["photos"], "cover_url_small": small_url(r["cover_image_url"]),
+            "photos": r["photos"], "cover_url_small": urls.of_stored_cover(r["cover_image_url"]),
             "has_stored_cover": r["cover_image_url"] is not None, "chosen": r["chosen_photo_id"] is not None,
             "chosen_by": r["chosen_by"], "chosen_at": at.isoformat() if at is not None else None}
 
@@ -82,19 +76,19 @@ async def place_covers(request: Request, country: Optional[str] = Query(None, ma
                        q: Optional[str] = Query(None, max_length=80), chosen: bool = False,
                        page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=PAGE_SIZE_MAX)):
     words = name_norm(" ".join((q or "").lower().split())) or None
-    rows = await request.app.state.pool.fetch(LIST_SQL, country or None, words, chosen, page_size,
-                                              (page - 1) * page_size)
+    pool = request.app.state.pool
+    rows = await pool.fetch(LIST_SQL, country or None, words, chosen, page_size, (page - 1) * page_size)
+    urls = await photo_urls.load(pool, [r["cover_image_url"] for r in rows if photo_urls.id_in(r["cover_image_url"])])
     return {"page": page, "page_size": page_size, "total": rows[0]["total"] if rows else 0,
-            "places": [list_row(r) for r in rows]}
+            "places": [list_row(r, urls) for r in rows]}
 
 
 @router.get("/{destination_id}/cover", summary="A place's matched photos, its chosen cover and the cover shown now")
 async def place_cover(destination_id: str, request: Request):
     from services.photos import place_cover as PC
-    from services.photos.sync import public_base
     async with request.app.state.pool.acquire() as conn:
         try:
-            return await PC.describe(conn, _uuid(destination_id, "destination_id"), base=public_base())
+            return await PC.describe(conn, _uuid(destination_id, "destination_id"))
         except PC.CoverError as exc:
             raise HTTPException(status_code=exc.status, detail=exc.detail()) from None
 

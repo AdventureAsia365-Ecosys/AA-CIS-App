@@ -36,6 +36,7 @@ import asyncpg
 
 from services.catalog_http.geo import spellings
 from services.catalog_http.mapping import SOURCE_SYSTEM, tour_body
+from services.photos.urls import HOST_CDN, HOST_CIS
 
 # At most this many catalog reads hold a tenant-pool connection at once per api task: the pool has 2 connections
 # per task (aa544_tenant_pool.TENANT_POOL_MAX_SIZE, role CONNECTION LIMIT 15), shared with every tenant route, so a
@@ -89,6 +90,9 @@ _DETAIL_SQL = {
     "routes": ("SELECT source_id, day_index, overnight_destination_id FROM catalog.v_tour_day_route "
                "WHERE overnight_destination_id IS NOT NULL AND {cond}"),
 }
+# AA-1480: with the photo host cdn the view's own URL is served (shared.photo_public_url, the rule of
+# services/photos/urls.py): aa_app_user may not read the photo rows the Python builder needs.
+PHOTOS_CDN_SQL = _DETAIL_SQL["photos"].replace("path,", "path, url_large,")
 # tour_id, not source_id: see the module docstring (pushdown through DISTINCT ON / window functions).
 DETAIL_COND = "source_system = 'cis' AND tour_id = ANY($1::uuid[])"
 DESTINATION_SQL = """
@@ -232,11 +236,13 @@ def _group(rows: list[Any]) -> dict[str, list[dict]]:
     return out
 
 
-async def _details(conn: Any, tour_rows: list[Any]) -> dict[str, dict[str, list[dict]]]:
+async def _details(conn: Any, tour_rows: list[Any], photo_host: str) -> dict[str, dict[str, list[dict]]]:
     """The day, place, photo, component and day-route rows of some served ``v_tour`` rows, keyed by source_id."""
     details: dict[str, dict[str, list[dict]]] = {str(r["source_id"]): {} for r in tour_rows}
     tour_ids = [str(r["tour_id"]) for r in tour_rows]
     for name, sql in _DETAIL_SQL.items():
+        if name == "photos" and photo_host == HOST_CDN:
+            sql = PHOTOS_CDN_SQL
         rows = await conn.fetch(sql.format(cond=DETAIL_COND), tour_ids)
         for sid, group in _group(rows).items():
             if sid in details:
@@ -244,14 +250,14 @@ async def _details(conn: Any, tour_rows: list[Any]) -> dict[str, dict[str, list[
     return details
 
 
-def _assemble(tour_row: Any, detail: dict[str, list[dict]], photo_base: str) -> Optional[dict]:
+def _assemble(tour_row: Any, detail: dict[str, list[dict]], photo_base: str, photo_host: str) -> Optional[dict]:
     return tour_body(dict(tour_row), days=detail.get("days", ()), places=detail.get("places", ()),
                      photos=detail.get("photos", ()), components=detail.get("components", ()),
-                     routes=detail.get("routes", ()), photo_base=photo_base)
+                     routes=detail.get("routes", ()), photo_base=photo_base, photo_host=photo_host)
 
 
 async def list_tours(conn: Any, *, after: Optional[str], updated_since: Optional[datetime],
-                     country: Optional[str], limit: int, photo_base: str) -> TourPage:
+                     country: Optional[str], limit: int, photo_base: str, photo_host: str = HOST_CIS) -> TourPage:
     names = country_names(country) if country else None
     if names is not None and not names:
         return TourPage(items=[], next_after=None)
@@ -259,10 +265,10 @@ async def list_tours(conn: Any, *, after: Optional[str], updated_since: Optional
     rows = await conn.fetch(list_sql, after, updated_since, names, limit + 1)
     more = len(rows) > limit
     rows = rows[:limit]
-    details = await _details(conn, rows) if rows else {}
+    details = await _details(conn, rows, photo_host) if rows else {}
     items = []
     for row in rows:
-        body = _assemble(row, details.get(str(row["source_id"]), {}), photo_base)
+        body = _assemble(row, details.get(str(row["source_id"]), {}), photo_base, photo_host)
         if body is not None:
             items.append((body, row["updated_at"]))
     return TourPage(items=items, next_after=str(rows[-1]["source_id"]) if more and rows else None)
@@ -276,12 +282,12 @@ class TourLookup:
     changed_at: Any = None
 
 
-async def get_tour(conn: Any, source_id: str, *, photo_base: str) -> TourLookup:
+async def get_tour(conn: Any, source_id: str, *, photo_base: str, photo_host: str = HOST_CIS) -> TourLookup:
     _, get_sql = await _tour_sql(conn)
     row = await conn.fetchrow(get_sql, source_id)
     if row is not None:
-        detail = (await _details(conn, [row])).get(str(row["source_id"]), {})
-        body = _assemble(row, detail, photo_base)
+        detail = (await _details(conn, [row], photo_host)).get(str(row["source_id"]), {})
+        body = _assemble(row, detail, photo_base, photo_host)
         if body is not None:
             return TourLookup(body=body, state=None, reason=None)
     tomb = await conn.fetchrow(RETIRED_SQL, source_id)

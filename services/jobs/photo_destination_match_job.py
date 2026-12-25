@@ -217,6 +217,7 @@ async def _coverage(pool, job_id, planned_destinations) -> dict:
 async def run(ctx: JobContext) -> dict:
     from services.photos.destinations import nearby_by_key, tour_candidates, tour_places
     from services.photos.sync import fill_destination_covers, public_base
+    from services.photos.urls import stored_cover_prefix
 
     payload = ctx.payload or {}
     dry_run = _dry_run(payload)
@@ -256,7 +257,7 @@ async def run(ctx: JobContext) -> dict:
     res["written_manual_rows"] = 0
     res["covers_set"] = 0
     base = public_base()
-    preview = await pool.fetchrow(COVERS_PREVIEW_SQL, base, f"{base}/content/photos/",
+    preview = await pool.fetchrow(COVERS_PREVIEW_SQL, base, stored_cover_prefix(base),
                                   sorted({w[1] for w in writes}))
     res["covers_preview"] = {"pending_now": int(preview["pending_now"]), "new_empty": int(preview["new_empty"]),
                              "new_job_owned": int(preview["new_job_owned"])}

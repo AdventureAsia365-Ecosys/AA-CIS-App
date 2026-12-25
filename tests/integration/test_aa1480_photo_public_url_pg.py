@@ -154,6 +154,17 @@ def test_cdn_gives_the_url_the_route_redirects_to(cur):
     assert _urls(cur, "catalog.v_tour_photo", "photo_id", cur.odd) == [_legacy(cur.odd)]
 
 
+def test_the_partner_catalog_api_reads_the_view_url(cur):
+    """catalog.http.v1 with the host cdn (slice 2b): the reader's statement as aa_app_user."""
+    from services.catalog_http import reader
+
+    _switch(cur, "cdn")
+    cond = reader.DETAIL_COND.replace("$1::uuid[]", "%s::uuid[]")
+    rows = _as(cur, "aa_app_user", "SELECT photo_id::text, url_large FROM ("
+               + reader.PHOTOS_CDN_SQL.format(cond=cond) + ") x", [cur.tour])
+    assert dict(rows)[cur.full] == S.cdn_url("photos/laos/zz_A-1-1600.webp", SHA)
+
+
 def test_switching_the_host_moves_no_other_value(cur):
     sql = """SELECT cover_photo_path, content_hash, updated_at FROM catalog.v_tour WHERE tour_id = %s::uuid"""
     before = _as(cur, "tripplanner", sql, cur.tour)

@@ -25,9 +25,9 @@ from tests.unit.aa976_m2m import OTHER_CLIENT, install_m2m
 
 CONTRACT = Path(__file__).resolve().parents[2] / "docs" / "contracts" / "catalog.http.v1.openapi.yaml"
 DOC = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
-# sha256 of AA-Ecosys docs/contracts/catalog.http.v1.openapi.yaml (info.version 1.6). Update the root file first,
+# sha256 of AA-Ecosys docs/contracts/catalog.http.v1.openapi.yaml (info.version 1.7). Update the root file first,
 # copy it here byte for byte, then set this to `sha256sum` of the root file.
-ROOT_CONTRACT_SHA256 = "deb05193f7e0479c5e4a60cb527f257bdc218e2a59f669b8752a4d221c415283"
+ROOT_CONTRACT_SHA256 = "66aef7e310f48f53df9fb118c98b521c4b8b1ca59328fedd534e78df9c1dcc3c"
 
 
 def test_copy_is_the_pinned_root_contract():
