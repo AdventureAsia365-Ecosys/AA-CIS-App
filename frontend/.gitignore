@@ -42,6 +42,5 @@ next-env.d.ts
 .env.local
 .env*.local
 
-# AA-994: lib/kitButtons.test.mjs transpiles the kit core here and removes it after the run
-/.kit-render-*/
-/.settings-render-*/
+# lib/testScratch.mjs: the tests that compile kit files write here and remove it after the run
+/test-results/

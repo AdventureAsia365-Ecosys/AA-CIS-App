@@ -16,11 +16,12 @@
 // `lucide-react` resolve) and rendered with react-dom/server.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { scratchDir } from "./testScratch.mjs";
 
 const FRONTEND = fileURLToPath(new URL("..", import.meta.url));
 const KIT = join(FRONTEND, "app", "_kit");
@@ -49,7 +50,7 @@ function transpile(from, to) {
 }
 
 before(async () => {
-  dir = mkdtempSync(join(FRONTEND, ".kit-render-"));
+  dir = scratchDir(FRONTEND, ".kit-render-");
   mkdirSync(join(dir, "core"));
   for (const name of readdirSync(CORE).filter((n) => /\.(ts|tsx)$/.test(n))) {
     transpile(join(CORE, name), join(dir, "core", name.replace(/\.(ts|tsx)$/, ".mjs")));

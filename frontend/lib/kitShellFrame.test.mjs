@@ -15,11 +15,12 @@
 //   6. the CIS AdminShell is a configuration of it (no keydown listener or drawer state of its own).
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { scratchDir } from "./testScratch.mjs";
 
 const FRONTEND = fileURLToPath(new URL("..", import.meta.url));
 const CORE = join(FRONTEND, "app", "_kit", "core");
@@ -32,7 +33,7 @@ let React;
 let render;
 
 before(async () => {
-  dir = mkdtempSync(join(FRONTEND, ".kit-shellframe-"));
+  dir = scratchDir(FRONTEND, ".kit-shellframe-");
   for (const name of readdirSync(CORE).filter((n) => /\.(ts|tsx)$/.test(n))) {
     const src = readFileSync(join(CORE, name), "utf8");
     const out = ts.transpileModule(src, {

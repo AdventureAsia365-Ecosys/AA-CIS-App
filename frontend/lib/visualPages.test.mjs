@@ -1,6 +1,6 @@
 // frontend/lib/visualPages.test.mjs
 // AA-1008 (root ADR 0016 decision 9, guard G16) — the visual run's page list (tests/e2e/visual/pages.ts) and its
-// helpers. Run: npm run test:unit (CI: Frontend Build, "Kit button render tests").
+// helpers. Run: npm run test:unit (CI: Frontend Lint and Frontend Build).
 //   1. every frontend/app/**/page.tsx route is listed in PAGES or in EXCLUDED with a reason, and nothing else is;
 //   2. slugs are unique and file-name safe; staff pages render the kit frame unless they say otherwise;
 //   3. changed-pages.mjs: a page folder touches its pages, a private folder its parent's, app/layout.tsx / lib / the
