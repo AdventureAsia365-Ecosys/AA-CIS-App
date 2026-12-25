@@ -92,6 +92,14 @@ export default function AiGateway() {
   const [trace, setTraceState] = useState<TraceTarget | null>(() => parseTraceTarget(params.get("trace")));
   const [route, setRouteState] = useState<RouteTarget | null>(
     () => parseRouteTarget(params.get("rt"), params.get("rt_at")));
+  // A bell link opened while this page is already on screen is a client navigation: the state above is not read again,
+  // so a new notice in the URL also moves to its tab.
+  const notice = params.get("notice");
+  const [seenNotice, setSeenNotice] = useState(notice);
+  if (notice !== seenNotice) {
+    setSeenNotice(notice);
+    if (notice) setTabState(parseTab(params.get("tab")));
+  }
   const group = tabGroupOf(tab);
   const tabs = TAB_GROUP_KEYS.map((key) => ({ key, label: t(GROUP_LABEL[key]) }));
   const sections = TAB_GROUPS[group].map((value) => ({ value: value as TabKey, label: t(SECTION_LABEL[value]) }));
