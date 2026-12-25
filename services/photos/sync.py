@@ -54,6 +54,7 @@ from services.photos.policy import MemoryPolicy
 from services.photos.render import (SIZES, DecodeBudget, DecodeError, decode_budget, decode_cost,  # noqa: F401
                                     make_sizes, register_heif, sniff, trim_heap)
 from shared.aws_client.bronze import bronze_bucket
+from services.content_workspace.sku_alias import alias_rows
 from services.photos import folder_links as FL
 from services.photos.match import (AMBIGUOUS, NAME, SKU, SKU_CONFLICT, SKU_DUPLICATE, UNMATCHED, WEAK, FolderMatch,
                                    build_sku_index, match_folder,
@@ -273,7 +274,8 @@ async def folder_matcher(conn, country: str, name_fallback: Optional[bool] = Non
     if name_fallback is None:
         from services.photos.policy import name_fallback as read_name_fallback
         name_fallback = await read_name_fallback()
-    index = build_sku_index((r["tour_id"], r["sku"]) for r in await conn.fetch(SKU_TOURS_SQL))
+    index = build_sku_index([*((r["tour_id"], r["sku"]) for r in await conn.fetch(SKU_TOURS_SQL)),
+                             *await alias_rows(conn)])
     # Folder names are often the rewritten (aa_name) title, so the latest written name counts too.
     rows = await conn.fetch(NAME_TOURS_SQL, country) if name_fallback else []
     tours = [(str(r["tour_id"]), r["src_name"], r["aa_name"]) for r in rows]

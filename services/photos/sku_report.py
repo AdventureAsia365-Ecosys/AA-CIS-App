@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from services.content_workspace.sku_alias import alias_rows
 from services.photos.match import SKU_CONFLICT, SKU_DUPLICATE, build_sku_index, find_folder_sku, sku_key
 
 LIST_MAX = 500   # technical-constant: rows of each list in one answer (the counts are complete)
@@ -37,11 +38,11 @@ TOURS_SQL = """SELECT rt.tour_id::text AS tour_id, rt.country, rt.src_name, rt.s
 RULES = ("sku", "name", "manual", "unmatched", SKU_DUPLICATE, SKU_CONFLICT)
 
 
-def build(folder_rows, tour_rows, country: Optional[str] = None) -> dict:
+def build(folder_rows, tour_rows, country: Optional[str] = None, aliases=()) -> dict:
     """Pure: the report from the folder rows (FOLDERS_SQL) and every active tour (TOURS_SQL; the SKU index is global,
-    the tour counts are per country)."""
+    the tour counts are per country); ``aliases``: (tour id, old SKU) rows (AA-1482)."""
     tours = [dict(r) for r in tour_rows]
-    index = build_sku_index((t["tour_id"], t["sku"]) for t in tours)
+    index = build_sku_index([*((t["tour_id"], t["sku"]) for t in tours), *aliases])
     per: dict[str, dict] = {}
 
     def bucket(c: str) -> dict:
@@ -82,4 +83,5 @@ def build(folder_rows, tour_rows, country: Optional[str] = None) -> dict:
 
 
 async def report(conn, country: Optional[str] = None) -> dict:
-    return build(await conn.fetch(FOLDERS_SQL, country), await conn.fetch(TOURS_SQL), country)
+    return build(await conn.fetch(FOLDERS_SQL, country), await conn.fetch(TOURS_SQL), country,
+                 await alias_rows(conn))

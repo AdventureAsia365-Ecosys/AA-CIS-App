@@ -21,6 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Optional
 
+from services.content_workspace.sku_alias import alias_rows  # noqa: F401  (the route reads it with load_tours)
 from services.photos.match import (TOUR_AMBIGUOUS, TOUR_EXACT, TOUR_SIMILAR, build_sku_index, resolve_tour_name,
                                    sku_key)
 
@@ -185,11 +186,12 @@ def _refuse_in_file_repeats(out: list) -> None:
         seen.add((r.tour_id, k))
 
 
-def plan_rows(rows: Iterable[Mapping], tours: Iterable[Mapping]) -> Plan:
+def plan_rows(rows: Iterable[Mapping], tours: Iterable[Mapping], aliases: Iterable[tuple] = ()) -> Plan:
     """Pure: the outcome of every mapping row against the active tours (TOURS_SQL rows). The SKU index is global (a
-    SKU is one tour's code whatever its country), the name match is per country."""
+    SKU is one tour's code whatever its country), the name match is per country. ``aliases``: (tour id, old SKU)
+    rows; an old SKU is taken too (AA-1482)."""
     tours = [dict(t) for t in tours]
-    index = build_sku_index((t["tour_id"], t["sku"]) for t in tours)
+    index = build_sku_index([*((t["tour_id"], t["sku"]) for t in tours), *aliases])
     by_id = {t["tour_id"]: t for t in tours}
     by_country = _country_index(tours)
     out = [_new_row(n, raw) for n, raw in enumerate(rows, 1)]

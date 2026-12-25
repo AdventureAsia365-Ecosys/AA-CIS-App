@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  bulkItems, canSaveSku, normalSku, reasonNeeded, skuCheckUrl, skuFormatProblem, skuReportUrl, skuSaveUrl,
+  bulkItems, canSaveSku, normalSku, proposalFacts, proposalUrl, reasonNeeded, skuCheckUrl, skuFormatProblem, skuReportUrl, skuSaveUrl,
 } from "./tourSku.ts";
 
 test("the SKU is normalised like the API stores it", () => {
@@ -55,4 +55,21 @@ test("the list sends only the tours whose typed SKU changes", () => {
   ];
   assert.deepEqual(bulkItems(rows, { a: " zq-1 ", b: "zq-icn", c: "" }), [{ tour_id: "a", sku: "ZQ-1" }]);
   assert.deepEqual(bulkItems(rows, { b: "ZQ-ICN-02" }), [{ tour_id: "b", sku: "ZQ-ICN-02" }]);
+});
+
+test("the new format is a good SKU while typing", () => {
+  assert.equal(skuFormatProblem("th-bkk-26001"), null);
+});
+
+test("the dry run's list sends its filters, a reason only for the undecided tours", () => {
+  const base = { reason: "no_place_code", country: "LA", q: " mill ", limit: 50, offset: 50 };
+  assert.ok(proposalUrl({ ...base, state: "undecided" })
+    .endsWith("/skus/proposal?state=undecided&reason=no_place_code&country=LA&q=mill&limit=50&offset=50"));
+  assert.ok(!proposalUrl({ ...base, state: "proposed" }).includes("reason"));
+});
+
+test("the facts of a tour are its places, codes and the SKU it would share", () => {
+  assert.equal(proposalFacts({ places: ["Velmora", "Orrin"], codes: ["VLM"], wanted: "ZA-VLM-26028" }),
+    "Velmora, Orrin · VLM · ZA-VLM-26028");
+  assert.equal(proposalFacts({}), "");
 });

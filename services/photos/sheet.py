@@ -35,6 +35,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
+from services.content_workspace.sku_alias import alias_rows
 from services.photos.match import SkuIndex, build_sku_index, sku_key
 from services.photos.policy import ImportPolicy
 
@@ -457,7 +458,7 @@ async def load_context(conn, countries: Optional[list[str]], policy: ImportPolic
     photos = [photo_from_row(r) for r in await conn.fetch(PHOTOS_SQL, countries)]
     ids = {p.id for p in photos}
     other = [p for p in map(photo_from_row, await conn.fetch(COVERS_SQL)) if p.id not in ids]
-    skus = build_sku_index((r["tour_id"], r["sku"]) for r in await conn.fetch(SKU_SQL))
+    skus = build_sku_index([*((r["tour_id"], r["sku"]) for r in await conn.fetch(SKU_SQL)), *await alias_rows(conn)])
     return Context(photos=photos, skus=skus, policy=policy, today=today, other_covers=other)
 
 

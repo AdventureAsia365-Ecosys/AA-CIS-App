@@ -35,6 +35,9 @@ AA-Booking, and link the old tours whose supplier is only the sheet's text.
   GET  /admin/content-workspace/skus/check                    may this tour take this SKU? (asked while typing)
   POST /admin/content-workspace/skus                          set many tours' SKUs (DRY RUN first, one reason)
                                                                                                content.write
+  GET  /admin/content-workspace/skus/proposal                 AA-1482: the newest dry run of the new-format SKUs: a
+                                                              proposal or the reason a person must decide, per tour
+  POST /admin/content-workspace/skus/proposal                 queue that dry run (job tour_sku_proposal; no SKU changes)
   PUT  /admin/content-workspace/tours/{tour_id}/sku           the tour editor's SKU field: a SKU another tour has is
                                                               refused (409 sku_taken), a change needs a reason; the
                                                               photo match of the country runs again content.write
@@ -63,6 +66,7 @@ from services.content_workspace import places as P
 from services.content_workspace import policy
 from services.content_workspace import preview as PV
 from services.content_workspace import sku as SKU
+from services.content_workspace import sku_proposal as SP
 from services.content_workspace import store
 from services.content_workspace import suppliers as S
 
@@ -225,6 +229,22 @@ async def sku_report(request: Request, view: str = Query("missing", pattern="^(m
 async def sku_check(request: Request, sku: str = Query("", max_length=200),
                     tour_id: Optional[str] = Query(None, max_length=36)):
     return await SKU.check(request.app.state.pool, sku, tour_id)
+
+
+@router.get("/skus/proposal", summary="The newest dry run of the new-format SKUs")
+async def sku_proposal(request: Request, state: Optional[str] = Query(None, pattern="^(undecided|proposed|current)$"),
+                       reason: Optional[str] = Query(None, pattern="^[a-z0-9_]{1,40}$"),
+                       country: Optional[str] = Query(None, pattern="^[A-Za-z]{2}$"),
+                       q: str = Query("", max_length=100), limit: int = Query(50, ge=1, le=200),
+                       offset: int = Query(0, ge=0)):
+    return await SP.listing(request.app.state.pool, state=state, reason=reason, country=country, q=q, limit=limit,
+                            offset=offset)
+
+
+@router.post("/skus/proposal", summary="Queue a dry run of the new-format SKUs (no SKU changes)")
+async def queue_sku_proposal(request: Request):
+    job_id, created = await SP.queue(request.app.state.pool, request_actor(request) or "admin")
+    return {"job_id": job_id, "created": created}
 
 
 @router.post("/skus", summary="Set the SKUs of many tours (DRY RUN first)")

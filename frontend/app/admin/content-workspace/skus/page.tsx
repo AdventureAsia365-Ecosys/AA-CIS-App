@@ -2,7 +2,7 @@
 // app/admin/content-workspace/skus/page.tsx — AA-1427 step 2: the Tour SKUs list, for the first fill. Views: Missing
 // (active tours without a SKU), Conflicts (a SKU two or more tours share, grouped by SKU), All. Type the new SKUs in
 // the rows, write one reason, Check (DRY RUN: each row's outcome, a taken SKU names its tour), then Save. Later
-// changes happen in the tour editor's SKU field (the tour name opens it).
+// changes happen in the tour editor's SKU field (the tour name opens it). View New format (AA-1482): NewFormat.tsx.
 //
 // API: GET / POST /api/admin/content-workspace/skus, GET …/options (BFF → api/routers/admin_content_workspace.py,
 // logic services/content_workspace/sku.py). Loaded on open, on a filter change and after a save: no polling.
@@ -16,12 +16,15 @@ import {
 } from "../../../_kit";
 import { CW_API, CW_PAGE, tourHref, type Options } from "@/lib/contentWorkspace";
 import {
-  REASON_MIN, SKU_VIEWS, bulkItems, skuFormatProblem, skuReportUrl, type BulkResult, type BulkRowResult,
+  REASON_MIN, SKU_VIEWS, bulkItems, listError, skuFormatProblem, skuReportUrl, type BulkResult, type BulkRowResult,
   type SkuReport, type SkuRow, type SkuView,
 } from "@/lib/tourSku";
 import { SKU_MSG } from "../sku.messages";
+import { NewFormat } from "./NewFormat";
+import { NEW_FORMAT_MSG } from "./newFormat.messages";
 
 type Tr = ReturnType<typeof useT<typeof SKU_MSG.en>>;
+const NEW_FORMAT = "new_format";
 interface Filters { view: SkuView; country: string; q: string }
 const VIEW_LABEL = { missing: "viewMissing", conflicts: "viewConflicts", all: "viewAll" } as const;
 
@@ -162,12 +165,27 @@ function BulkBar({ count, reason, setReason, bulk, t }: {
   );
 }
 
+function Head({ tab, onTab, data, t }: { tab: string; onTab: (v: string) => void; data: SkuReport | undefined; t: Tr }) {
+  const n = useT(NEW_FORMAT_MSG);
+  const newFormat = tab === NEW_FORMAT;
+  return (
+    <>
+      <PageHeader breadcrumbs={[{ label: t("back"), href: CW_PAGE }]} title={t("listTitle")}
+        description={newFormat ? n("description") : t("listDescription")} />
+      {!newFormat && <Kpis data={data} t={t} />}
+      <Tabs active={tab} onChange={onTab} variant="underline" ariaLabel={t("listTitle")} testId="sku-views"
+        tabs={[...SKU_VIEWS.map((v) => ({ key: v, label: t(VIEW_LABEL[v]) })), { key: NEW_FORMAT, label: n("tab") }]} />
+    </>
+  );
+}
+
 function TourSkus() {
   const t = useT(SKU_MSG);
   const qc = useQueryClient();
   const toast = useToast();
   const writer = useCanWrite("content.write");   // and not a read-only session (AA-1215)
   const [filters, setFilters] = useState<Filters>({ view: "missing", country: "", q: "" });
+  const [newFormat, setNewFormat] = useState(false);   // its own list and API; what was typed here stays
   const [page, setPage] = useState({ index: 0, size: 50 });
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [reason, setReason] = useState(t("bulkReasonDefault"));
@@ -188,24 +206,24 @@ function TourSkus() {
     setPage((p) => ({ ...p, index: 0 }));
     bulk.reset();
   };
-  const error = d.report.isError ? ((d.report.error as Error)?.message || t("loadError")) : null;
+  const onTab = (v: string) => {
+    setNewFormat(v === NEW_FORMAT);
+    if (v !== NEW_FORMAT) setFilter({ view: v as SkuView });
+  };
   return (
     <PageFrame>
-      <PageHeader breadcrumbs={[{ label: t("back"), href: CW_PAGE }]} title={t("listTitle")}
-        description={t("listDescription")} />
-      <Kpis data={d.report.data} t={t} />
-      <Tabs active={filters.view} onChange={(v) => setFilter({ view: v as SkuView })} variant="underline"
-        ariaLabel={t("listTitle")} testId="sku-views"
-        tabs={SKU_VIEWS.map((v) => ({ key: v, label: t(VIEW_LABEL[v]) }))} />
+      <Head tab={newFormat ? NEW_FORMAT : filters.view} onTab={onTab} data={d.report.data} t={t} />
+      {newFormat ? <NewFormat /> : <>
       {writer && <BulkBar count={bulk.items.length} reason={reason} setReason={setReason} bulk={bulk} t={t} />}
       <DataTable<SkuRow>
         tableId="content-workspace-skus" data={rows} columns={columns} getRowId={(r) => r.tour_id}
-        loading={d.report.isLoading} onRetry={refresh} error={error} emptyTitle={t("empty")}
+        loading={d.report.isLoading} onRetry={refresh} error={listError(d.report, t("loadError"))} emptyTitle={t("empty")}
         emptyDescription={t("emptyDesc")} tableMinWidth={900}
         serverPagination={{ pageIndex: page.index, pageSize: page.size, total: d.report.data?.total ?? 0,
           onChange: (index, size) => setPage({ index, size }) }}
         toolbarExtra={<FilterControls filters={filters} onChange={setFilter} countries={d.countries} t={t} />}
       />
+      </>}
     </PageFrame>
   );
 }
