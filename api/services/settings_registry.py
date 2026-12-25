@@ -517,11 +517,13 @@ def _check_evidence(d: Definition, value: Any, evidence_ref: Optional[str]) -> O
 
 async def propose(pool: Any, key: str, *, value: Any, reason: str, actor: str, base_version: Optional[int],
                   evidence_ref: Optional[str] = None, effective_from: Optional[datetime] = None,
-                  tenant_id: Optional[str] = None, apply: bool = False, can_approve: bool = False) -> dict:
+                  tenant_id: Optional[str] = None, apply: bool = False, can_approve: bool = False,
+                  system_reason: bool = False) -> dict:
+    """``system_reason``: the code wrote the reason, not a person, so the reason-length setting does not apply to it."""
     d = _definition(key)
     _check_value(d, value)
     reason = (reason or "").strip()
-    least = admin_limits.high_impact_reason_min()
+    least = admin_limits.setting_reason_min(system_reason)
     if len(reason) < least:
         raise SettingsError(422, f"Give a reason of at least {least} characters", "reason_too_short")
     evidence_ref = _check_evidence(d, value, evidence_ref)

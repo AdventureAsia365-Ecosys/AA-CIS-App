@@ -9,9 +9,9 @@ import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from api.core import staff_authz
+from api.core import role_tabs, staff_authz
 from api.routers import (admin_ai_gateway, admin_ai_gateway_budgets, admin_claim_labels, admin_content_quality, admin_content_workspace,
-                         admin_llm_ops, admin_page_limits, admin_platform_compliance, admin_view_as, admin_waves,
+                         admin_llm_ops, admin_page_limits, admin_platform_compliance, admin_role_tabs, admin_view_as, admin_waves,
                          admin_writing_memory)
 from api.routers.admin_pipeline import tour_detail
 from api.services import alert_recipients, llm_connection_split, llm_connections, settings_registry, staff_sign_in_reset
@@ -138,6 +138,30 @@ async def test_the_services_refuse_with_the_same_values(values):
                                         base_version=0)
     with pytest.raises(route_evidence.EvidenceRefused, match="at least 30 characters"):
         await route_evidence.require("writer", eval_run_id=None, break_glass_reason=long_)
+
+
+class _Reached(Exception):
+    """propose() got past its checks and asked for a connection."""
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key, most", [(L.REASON_HIGH_IMPACT_MIN_KEY, 200), (L.REASON_MIN_KEY, 100)])
+async def test_a_page_without_a_reason_field_saves_at_the_longest_reason_setting(values, monkeypatch, key, most):
+    """Platform > Roles & permissions writes its own reason: no value of the settings may stop it, and a person's
+    reason of the same text is still refused."""
+    assert settings.definition(key).max_value == most
+    values[key] = most
+    pool = MagicMock()
+    pool.acquire.side_effect = _Reached
+    monkeypatch.setattr(admin_role_tabs, "_actor", lambda request: "admin:zz")
+    monkeypatch.setattr(admin_role_tabs, "_pool", lambda request: pool)
+    body = admin_role_tabs.RoleTabsBody(tabs={"content": ["review"]}, base_version=0)
+    with pytest.raises(_Reached):
+        await admin_role_tabs.put_role_tabs(MagicMock(), body)
+    with pytest.raises(settings_registry.SettingsError, match=f"at least {most} characters"):
+        await settings_registry.propose(pool, role_tabs.KEY, value=body.tabs, reason=admin_role_tabs.REASON,
+                                        actor="admin:zz", base_version=0)
+    assert len(admin_role_tabs.REASON) >= L.SETTING_REASON_FLOOR
 
 
 @pytest.mark.parametrize("start", [

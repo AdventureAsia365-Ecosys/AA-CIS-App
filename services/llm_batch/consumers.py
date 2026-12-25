@@ -30,8 +30,8 @@ from shared.llm_client.batch_lane import BatchItem, BatchTarget, BatchUnavailabl
 logger = structlog.get_logger()
 
 PLATFORM_TENANT_ID = "00000000-0000-0000-0000-000000000001"
-# One job builds and holds the requests and replies of all its tours (one wave, at most a country). What a batch may cost
-# is the setting cis.spend.batch_cap_max_usd (shared/admin_limits.py).
+# One job builds and holds the requests and replies of all its tours (one wave, at most a country). What a batch may
+# cost is the setting cis.spend.batch_cap_max_usd (shared/admin_limits.py).
 MAX_TOURS = 200  # technical-constant: job size
 MAX_ADHOC_ITEMS = 5000
 ADHOC_TEXT_KEEP = 20000         # characters of each ad-hoc reply kept in the job result

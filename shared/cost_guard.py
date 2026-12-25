@@ -398,7 +398,8 @@ async def _queue_alert_email(conn, budget: RunBudget, message: str, pct: Optiona
 # shared.llm_provider_connection.monthly_budget_usd (304) is the cap; shared.llm_connection_cost_policy (317) says how
 # it acts: alert_pct (soft warning, one bell + e-mail per 24 h) and hard_stop (at 100 % the gateway leaves the
 # connection out of every route; false = alert only). No policy row = the setting
-# cis.spend.connection_alert_pct_default (AA-1255) / hard stop. The month-to-date spend is the connection's own llm_call_log rows (account = connection_key, UTC calendar month).
+# cis.spend.connection_alert_pct_default (AA-1255) / hard stop. The month-to-date spend is the connection's own
+# llm_call_log rows (account = connection_key, UTC calendar month).
 #
 # This axis is independent of the job budgets above (shared.spend_budget, load_run_budget) and of the wave caps,
 # which are job budgets too: a job still stops on its own per-run / per-day cap whatever the connection's state, and

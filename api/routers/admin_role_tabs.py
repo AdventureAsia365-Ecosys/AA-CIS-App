@@ -122,7 +122,7 @@ async def put_role_tabs(request: Request, body: RoleTabsBody = Body(...)):
     pool = _pool(request)
     try:
         await reg.propose(pool, role_tabs.KEY, value=value, reason=REASON, actor=actor,
-                          base_version=body.base_version, apply=True, can_approve=True)
+                          base_version=body.base_version, apply=True, can_approve=True, system_reason=True)
     except reg.SettingsError as e:
         raise HTTPException(status_code=e.status, detail={"code": e.code, "message": e.detail}) from None
     stored, version, available = await _stored(pool)

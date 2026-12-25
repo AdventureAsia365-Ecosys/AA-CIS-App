@@ -48,6 +48,8 @@ KEYS: tuple[str, ...] = (REASON_MIN_KEY, REASON_HIGH_IMPACT_MIN_KEY, VIEW_AS_MAX
                          BATCH_CAP_MAX_USD_KEY, CONNECTION_ALERT_PCT_KEY, PROVIDER_ERROR_WARN_PCT_KEY,
                          PROVIDER_ERROR_RED_PCT_KEY, QUOTA_WARN_PCT_KEY, QUOTA_RED_PCT_KEY)
 
+SETTING_REASON_FLOOR = 20  # technical-constant: CHECK setting_value_reason_chk (CIS 407)
+
 
 # ── reasons ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -59,6 +61,12 @@ def reason_min() -> int:
 def high_impact_reason_min() -> int:
     """The fewest characters of a high-impact reason, never fewer than an ordinary one asks for."""
     return max(reason_min(), int(settings.get(REASON_HIGH_IMPACT_MIN_KEY)))
+
+
+def setting_reason_min(by_system: bool) -> int:
+    """The fewest characters of the reason of a setting change: a person's follows the high-impact setting, a sentence
+    the code writes itself (nobody could make it longer) only the CHECK of shared.setting_value.reason."""
+    return SETTING_REASON_FLOOR if by_system else high_impact_reason_min()
 
 
 def reason_too_short(reason: Any) -> bool:
