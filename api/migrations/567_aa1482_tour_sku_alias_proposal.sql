@@ -34,15 +34,15 @@
 --
 -- Class: expand (root ADR 0017 d3): two new tables with their constraints and indexes, grants to the owner's runtime
 -- role, comments on new objects and the registration; no existing object changes, no seed row, no DO block, no REVOKE.
--- Migration-only PR (MIG-4). The settings of the SKU format ship with their readers in the code PR.
+-- Expand file: ships with the code that reads it (ADR 0017). The settings of the SKU format ship in the same PR (568).
 --
--- Behaviour on apply: none. Both tables are empty and nothing reads them until the code PR ships.
+-- Behaviour on apply: none. Both tables are empty and only the code of this PR reads them.
 --
 -- Number. Assigned at ship by tools/github/mig_number.py (root).
 --
 -- Locks. Two CREATE TABLE and one index (new objects), no foreign key. lock_timeout 5s. One transaction, idempotent.
 --
--- Rollback (a new forward migration, after the code PR is reverted): DROP both tables (a destructive file, DRY RUN).
+-- Rollback (a new forward migration, after the code is reverted): DROP both tables (a destructive file, DRY RUN).
 
 BEGIN;
 

@@ -1,4 +1,4 @@
-# AA-1482: the tables of the new SKU format 
+# AA-1482: the tables of the new SKU format
 
 ## Decisions
 
