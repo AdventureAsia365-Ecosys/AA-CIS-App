@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql, 553_aa1428_tour_sync_settings.sql, 556_aa1431_role_tabs_setting.sql, 559_aa1402_place_card_sample_settings.sql, 560_aa1186_plan_chat_switch.sql, 561_aa1468_publish_gate_settings.sql, 563_aa1442_t2_rerun_enforced.sql, 564_aa1352_pii_scrub_fence_settings.sql, 566_aa1480_photo_public_url.sql, 568_aa1482_tour_sku_settings.sql, 569_aa1347_shared_trip_wording.sql, 570_aa1307_upload_limit_settings.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql, 553_aa1428_tour_sync_settings.sql, 556_aa1431_role_tabs_setting.sql, 559_aa1402_place_card_sample_settings.sql, 560_aa1186_plan_chat_switch.sql, 561_aa1468_publish_gate_settings.sql, 563_aa1442_t2_rerun_enforced.sql, 564_aa1352_pii_scrub_fence_settings.sql, 566_aa1480_photo_public_url.sql, 568_aa1482_tour_sku_settings.sql, 569_aa1347_shared_trip_wording.sql, 570_aa1307_upload_limit_settings.sql, NEXT_cis_aa1255_admin_page_limit_settings.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -4553,6 +4553,42 @@
    }
   },
   {
+   "key": "cis.delivery.workflow_failure_red_pct",
+   "app": "cis",
+   "area": "delivery",
+   "label": "Delivery: workflow failure rate shown in red",
+   "description": "The failure rate, in percent, above which a workflow of the CI tab of Platform > Delivery is shown in red. 0 shows every workflow with a failure in red. It changes a colour only. Read by api/services/delivery_metrics.py.",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 0,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 0,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Above which failure rate a CI workflow is shown in red on the Delivery page.",
+     "raise": "Workflows with a few failures stay black, so the bad ones stand out.",
+     "lower": "At 0, one failure in thousands of runs is already red.",
+     "when": "Raise it when red marks rare failures nobody needs to act on.",
+     "example": "With the default of 0, 6 failures in 1,621 runs (0.4 %) are red; with 2 they are not."
+    },
+    "vi": {
+     "what": "Tỉ lệ lỗi mà vượt qua đó một quy trình CI hiện màu đỏ trên trang Delivery.",
+     "raise": "Quy trình chỉ lỗi vài lần không hiện đỏ, nên chỗ thật sự xấu nổi bật hơn.",
+     "lower": "Ở mức 0, một lỗi trong hàng nghìn lần chạy cũng hiện đỏ.",
+     "when": "Tăng khi màu đỏ chỉ đánh dấu lỗi hiếm, không cần xử lý.",
+     "example": "Với mặc định 0, 6 lỗi trong 1.621 lần chạy (0,4 %) hiện đỏ; với 2 thì không."
+    }
+   }
+  },
+  {
    "key": "cis.erasure.crm_window_days",
    "app": "cis",
    "area": "retention",
@@ -5776,6 +5812,78 @@
    }
   },
   {
+   "key": "cis.ops.alert_recipient_adds_per_day",
+   "app": "cis",
+   "area": "ops",
+   "label": "Alerts: recipients added per day",
+   "description": "The most addresses that may be added to the alert list in 24 hours, all addresses together; one more is refused (429). Every add sends a confirmation e-mail, so this also bounds that mail. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "adds/day",
+   "min_value": 1,
+   "max_value": 50,
+   "allowed_values": null,
+   "default_value": 10,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many addresses can be added to the alert list in 24 hours.",
+     "raise": "More adds, and more confirmation e-mails, on one day.",
+     "lower": "Adding several people takes more than one day.",
+     "when": "Raise it for a day when a whole team is added, then set it back.",
+     "example": "With the default of 10, an address added and removed ten times today cannot be added again until tomorrow."
+    },
+    "vi": {
+     "what": "Số địa chỉ được thêm vào danh sách cảnh báo trong 24 giờ.",
+     "raise": "Thêm được nhiều hơn, và gửi nhiều e-mail xác nhận hơn, trong một ngày.",
+     "lower": "Thêm nhiều người sẽ mất hơn một ngày.",
+     "when": "Tăng trong ngày cần thêm cả một nhóm, sau đó đặt lại.",
+     "example": "Với mặc định 10, sau mười lần thêm trong ngày thì phải chờ tới hôm sau."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.alert_recipients_max",
+   "app": "cis",
+   "area": "ops",
+   "label": "Alerts: most e-mail recipients",
+   "description": "The most addresses (waiting and confirmed) on the alert list of Platform > Alerts. A new one is refused when the list is full (409); a lower value removes nobody. One e-mail reaches at most 50 addresses. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "recipients",
+   "min_value": 1,
+   "max_value": 50,
+   "allowed_values": null,
+   "default_value": 10,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many people can be on the list that receives system alerts by e-mail.",
+     "raise": "More people get the alerts, which may carry security details.",
+     "lower": "No new person can be added until the list is under the number; nobody is removed.",
+     "when": "Raise it when a new team member must be added and everyone on the list still needs the alerts.",
+     "example": "With the default of 10, the eleventh address is refused with a message that names the limit."
+    },
+    "vi": {
+     "what": "Số người tối đa trong danh sách nhận cảnh báo hệ thống qua e-mail.",
+     "raise": "Nhiều người nhận cảnh báo hơn; cảnh báo có thể chứa chi tiết bảo mật.",
+     "lower": "Không thêm được người mới cho tới khi danh sách dưới con số này; không ai bị xoá.",
+     "when": "Tăng khi cần thêm thành viên mới mà mọi người trong danh sách vẫn cần cảnh báo.",
+     "example": "Với mặc định 10, địa chỉ thứ mười một bị từ chối kèm thông báo nêu rõ giới hạn."
+    }
+   }
+  },
+  {
    "key": "cis.ops.app_spend_near_pct",
    "app": "cis",
    "area": "ops",
@@ -6674,6 +6782,42 @@
      "lower": "Không dưới 1 giờ: route watch chạy theo nhịp ngắn và sẽ rung chuông mỗi lần chạy.",
      "when": "Tăng khi một sự cố nhà cung cấp đã biết làm đầy chuông; đặt lại sau đó.",
      "example": "Với mặc định 1 giờ, dùng dự phòng từ 10:00 tới 13:00 sẽ rung chuông lúc 10:00, 11:00, 12:00 và 13:00."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.crm_catalog_pass_max_minutes",
+   "app": "cis",
+   "area": "ops",
+   "label": "Data coverage: oldest partner catalogue copy",
+   "description": "The most minutes since the partner CRM last read the whole AA catalogue before Data coverage shows a gap. It changes the page only: the CRM keeps its own schedule. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "minutes",
+   "min_value": 10,
+   "max_value": 1440,
+   "allowed_values": null,
+   "default_value": 120,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How old the partner site's copy of the tours may be before Data coverage reports a gap.",
+     "raise": "A stuck copy is reported later.",
+     "lower": "A copy that is only a little late is reported as a gap.",
+     "when": "Change it when the CRM's own schedule of full reads changes.",
+     "example": "With the default of 120, a copy last read 3 hours ago shows a gap of 60 minutes."
+    },
+    "vi": {
+     "what": "Bản sao tour bên trang đối tác được cũ tối đa bao lâu trước khi Data coverage báo thiếu.",
+     "raise": "Bản sao bị kẹt sẽ được báo muộn hơn.",
+     "lower": "Bản sao chỉ trễ một chút cũng bị báo thiếu.",
+     "when": "Đổi khi lịch đọc toàn bộ danh mục của CRM thay đổi.",
+     "example": "Với mặc định 120, bản sao đọc lần cuối 3 giờ trước hiện thiếu 60 phút."
     }
    }
   },
@@ -9422,6 +9566,42 @@
    }
   },
   {
+   "key": "cis.ops.usage_error_rate_red_pct",
+   "app": "cis",
+   "area": "ops",
+   "label": "Usage: error rate shown in red",
+   "description": "The share of failed AI requests, in percent, above which the Usage page shows its error rate in red. It changes a colour only: no alert and no stop. Read by shared/admin_limits.py.",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 0,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 5,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Above which share of failed AI requests the Usage page turns red.",
+     "raise": "Red shows later; a real problem is easier to miss on the page.",
+     "lower": "Red shows sooner, also for a few failures in a quiet hour.",
+     "when": "Change it when the page is red on normal days, or stays black on a bad one.",
+     "example": "With the default of 5, 6.3 % is red and 5 % is not."
+    },
+    "vi": {
+     "what": "Tỉ lệ yêu cầu AI bị lỗi mà vượt qua đó trang Usage hiện màu đỏ.",
+     "raise": "Hiện đỏ muộn hơn; dễ bỏ sót sự cố thật trên trang.",
+     "lower": "Hiện đỏ sớm hơn, kể cả khi chỉ có vài lỗi trong giờ vắng.",
+     "when": "Đổi khi trang đỏ vào ngày bình thường, hoặc không đỏ vào ngày có sự cố.",
+     "example": "Với mặc định 5, 6,3 % hiện đỏ còn 5 % thì không."
+    }
+   }
+  },
+  {
    "key": "cis.ops.xid_age_limit",
    "app": "cis",
    "area": "ops",
@@ -10154,6 +10334,78 @@
      "lower": "Tắt: các tài khoản kiểm thử E2E hoạt động lại theo giới hạn chỉ-Dev của chúng, và các bộ kiểm E2E có đăng nhập chạy được.",
      "when": "Bật vào ngày đại lý pilot bắt đầu làm việc trên Dev, trước khi tắt các tài khoản kiểm thử trong Cognito; giữ bật khi dữ liệu thật của đại lý còn trên Dev. Chỉ tắt khi Dev không còn dữ liệu thật của đại lý nào.",
      "example": "Với mặc định tắt, bài kiểm có đăng nhập hằng đêm mở trang quản trị bằng tài khoản kiểm thử của nó. Khi bật, cùng lần đăng nhập đó nhận lỗi báo hàng rào pilot đang bật, còn staff thật đăng nhập như thường."
+    }
+   }
+  },
+  {
+   "key": "cis.platform.reason_high_impact_min_chars",
+   "app": "cis",
+   "area": "platform",
+   "label": "Shortest reason of a high-impact change",
+   "description": "The fewest characters of the reason of a change with a wide or security effect: a setting, a connection budget, a staff sign-in reset, a model change without an eval run (break-glass), a compliance exception or review. The forms show it and the API refuses a shorter one (422). It cannot go under 20, which the tables also require. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "characters",
+   "min_value": 20,
+   "max_value": 200,
+   "allowed_values": null,
+   "default_value": 20,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many characters a person must type as the reason of a change with a wide or security effect.",
+     "raise": "People must explain more before a risky change; a very high value slows an urgent fix.",
+     "lower": "Not possible under 20: that is the safety floor.",
+     "when": "Raise it when an audit finds these reasons too thin.",
+     "example": "With the default of 20, \"urgent\" is refused and \"Lost phone, checked by call\" is accepted."
+    },
+    "vi": {
+     "what": "Số ký tự tối thiểu của lý do khi thay đổi có ảnh hưởng rộng hoặc liên quan bảo mật.",
+     "raise": "Phải giải thích kỹ hơn trước một thay đổi rủi ro; đặt quá cao sẽ làm chậm việc sửa gấp.",
+     "lower": "Không thể thấp hơn 20: đây là mức sàn an toàn.",
+     "when": "Tăng khi đợt kiểm tra thấy các lý do này quá sơ sài.",
+     "example": "Với mặc định 20, \"gấp\" bị từ chối, còn \"Mất điện thoại, đã gọi xác nhận\" được chấp nhận."
+    }
+   }
+  },
+  {
+   "key": "cis.platform.reason_min_chars",
+   "app": "cis",
+   "area": "platform",
+   "label": "Shortest reason of an ordinary change",
+   "description": "The fewest characters of the reason a person types for an ordinary change: a tour edit, a tour code, a supplier link, a rejection, a paused wave, switching an AI step off, a view-as session. The forms show it and the API refuses a shorter one (422). The tables accept no fewer than 3. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "characters",
+   "min_value": 3,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 3,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many characters a person must type as the reason of an ordinary change.",
+     "raise": "People must explain more; the log is clearer, small edits take longer.",
+     "lower": "A shorter reason passes. 3 is the lowest value.",
+     "when": "Raise it when the reasons in the audit log are too short to understand later.",
+     "example": "With the default of 3, \"SEO\" is accepted; with 15 a person must write a short sentence."
+    },
+    "vi": {
+     "what": "Số ký tự tối thiểu của lý do khi một người làm thay đổi thông thường.",
+     "raise": "Người dùng phải giải thích nhiều hơn; nhật ký rõ hơn nhưng sửa nhỏ mất thời gian hơn.",
+     "lower": "Chấp nhận lý do ngắn hơn. Thấp nhất là 3.",
+     "when": "Tăng khi lý do trong nhật ký quá ngắn, về sau đọc không hiểu.",
+     "example": "Với mặc định 3, \"SEO\" được chấp nhận; với 15 phải viết một câu ngắn."
     }
    }
   },
@@ -16913,6 +17165,42 @@
    }
   },
   {
+   "key": "cis.seo.demand_age_max_days",
+   "app": "cis",
+   "area": "seo",
+   "label": "Data coverage: oldest search demand of a market",
+   "description": "The most days since the last search demand research of a ranking market before Data coverage shows a gap. It changes the page only: it starts no research and spends nothing. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "days",
+   "min_value": 1,
+   "max_value": 365,
+   "allowed_values": null,
+   "default_value": 30,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How old the search figures of a market may be before Data coverage reports a gap.",
+     "raise": "Old figures are reported later.",
+     "lower": "Figures are reported as old sooner; refreshing them is a paid run.",
+     "when": "Set it close to how often the research is really refreshed.",
+     "example": "With the default of 30, a market last researched 45 days ago shows a gap of 15 days."
+    },
+    "vi": {
+     "what": "Số liệu tìm kiếm của một thị trường được cũ tối đa bao lâu trước khi Data coverage báo thiếu.",
+     "raise": "Số liệu cũ được báo muộn hơn.",
+     "lower": "Số liệu bị báo cũ sớm hơn; làm mới là một lượt chạy có trả phí.",
+     "when": "Đặt gần với nhịp làm mới nghiên cứu thực tế.",
+     "example": "Với mặc định 30, thị trường nghiên cứu lần cuối 45 ngày trước hiện thiếu 15 ngày."
+    }
+   }
+  },
+  {
    "key": "cis.seo.dfs_queue_recover_days",
    "app": "cis",
    "area": "seo",
@@ -20657,6 +20945,78 @@
      "lower": "Pilot có hạn luôn ngắn; pilot dài hơn chạy không có ngày và được kết thúc bằng tay.",
      "when": "Tăng khi pilot thường cần thêm thời gian trước go-live.",
      "example": "Với mặc định 8 tuần, pilot tạo ngày 1/3 kết thúc muộn nhất ngày 26/4."
+    }
+   }
+  },
+  {
+   "key": "cis.tenant.view_as_default_minutes",
+   "app": "cis",
+   "area": "tenant",
+   "label": "View as: usual session length",
+   "description": "The length, in minutes, a view-as session gets when nobody picks another one. A value above cis.tenant.view_as_max_minutes counts as that longest length. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "minutes",
+   "min_value": 5,
+   "max_value": 60,
+   "allowed_values": null,
+   "default_value": 30,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The session length the view-as form starts with.",
+     "raise": "Sessions last longer unless the person picks a shorter length.",
+     "lower": "Sessions last less unless the person picks a longer length.",
+     "when": "Change it to the time most checks really take.",
+     "example": "With the default of 30, a session started at 09:00 ends at 09:30."
+    },
+    "vi": {
+     "what": "Thời lượng được chọn sẵn trong biểu mẫu xem dưới vai khác.",
+     "raise": "Phiên kéo dài hơn, trừ khi người dùng chọn ngắn hơn.",
+     "lower": "Phiên ngắn hơn, trừ khi người dùng chọn dài hơn.",
+     "when": "Đổi theo thời gian thực tế mà phần lớn lần kiểm tra cần.",
+     "example": "Với mặc định 30, phiên mở lúc 09:00 kết thúc lúc 09:30."
+    }
+   }
+  },
+  {
+   "key": "cis.tenant.view_as_max_minutes",
+   "app": "cis",
+   "area": "tenant",
+   "label": "View as: longest session",
+   "description": "The longest a read-only view-as session (as a partner, or as a lower staff role) may last, in minutes. The form offers no longer one and the API refuses it (422). A session already open keeps its end. The table allows at most 60. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "minutes",
+   "min_value": 5,
+   "max_value": 60,
+   "allowed_values": null,
+   "default_value": 60,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The longest time a person may look at the product as a partner or as a lower role in one session.",
+     "raise": "Longer sessions, at most 60 minutes.",
+     "lower": "Sessions end sooner and people start a new one, with a new reason, more often.",
+     "when": "Lower it when sessions stay open longer than the work needs.",
+     "example": "With 30, the form no longer offers 60 minutes and the API refuses it."
+    },
+    "vi": {
+     "what": "Thời gian dài nhất một người được xem sản phẩm dưới vai đối tác hoặc vai trò thấp hơn trong một phiên.",
+     "raise": "Phiên dài hơn, tối đa 60 phút.",
+     "lower": "Phiên kết thúc sớm hơn; người dùng phải mở phiên mới, kèm lý do mới, thường xuyên hơn.",
+     "when": "Giảm khi phiên thường mở lâu hơn mức công việc cần.",
+     "example": "Với 30, biểu mẫu không còn lựa chọn 60 phút và API từ chối giá trị đó."
     }
    }
   },

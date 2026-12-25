@@ -17,6 +17,7 @@ from shared.tour_liveness import SOURCE_NOT_LIVE, source_not_live_message, sourc
 from api.routers.admin_pipeline._publish import hold_for_approval_of, refuse_live_change, refuse_replacing
 from api.routers.admin_pipeline._shared import IngestS3Request, UploadUrlRequest, UploadUrlResponse, logger, router
 from api.services import content_publish_gate as _held_gate
+from services.content_generation import tour_draft as td
 from services.ingestion import upload_limits
 
 
@@ -318,9 +319,9 @@ async def _decide_merge(request: Request, staging_id: str, body: "DecideRequest"
     from api.routers.admin_pipeline.fact_drafts import create_fact_draft
     from api.routers.admin_pipeline.tour_detail import _raw_json
     from services.acp_shared.audit_log import write_audit_log
-    reason = (body.reason or "").strip()
-    if not 3 <= len(reason) <= 500:
-        raise HTTPException(status_code=422, detail="Say why you merge this sheet (3 to 500 characters)")
+    reason = td.clean_reason(body.reason)
+    if reason is None:
+        raise HTTPException(status_code=422, detail=f"Say why you merge this sheet ({td.reason_range()})")
     async with request.app.state.pool.acquire() as conn:
         async with conn.transaction():
             staging, current, owned, merge_plan = await _merge_inputs(conn, staging_id)

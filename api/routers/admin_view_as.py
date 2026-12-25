@@ -1,6 +1,6 @@
 """AA-1035 R2 slice 2 (root ADR 0019 d5) — start, read and end a read-only "view as tenant" session.
 
-* ``POST /admin/tenants/{tenant_id}/view-as``            — open a session (reason 3-500 characters, optional ticket,
+* ``POST /admin/tenants/{tenant_id}/view-as``            — open a session (a reason, its least length is a setting, optional ticket,
   5-60 minutes, default 30). Capability ``tenant.view_as`` (admin, customer_success, support) and
   ``require_tenant_scope`` (a customer_success member only for its book, support also the pool). Needs a staff identity
   (the verified Cognito one, or ``x-admin-user-id`` under the main secret). Ends the caller's other open sessions
@@ -32,13 +32,13 @@ token is logged by the gate (api/middleware/view_as.py).
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Optional
+from typing import Annotated, Any, Optional
 from uuid import UUID
 
 import asyncpg
 import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 from api.core import e2e_staff, staff_view_as, view_as
 from api.core.staff_authz import (
@@ -47,6 +47,8 @@ from api.core.staff_authz import (
 from api.core.tenant_scope import TENANT_SCOPED, staff_id_of
 from api.routers.admin import verify_admin_secret
 from services.acp_shared.audit_log import AdminTenantAuditAction, StaffViewAsAuditAction, write_audit_log
+from shared.admin_limits import OrdinaryReason
+from shared import admin_limits
 
 logger = structlog.get_logger()
 
@@ -113,19 +115,29 @@ END_SQL = (
 )
 
 
+def _minutes(v: Optional[int]) -> int:
+    """The session's length: the setting's default when none is asked, else at most the longest the setting allows."""
+    if v is None:
+        return admin_limits.view_as_default_minutes()
+    longest = admin_limits.view_as_max_minutes()
+    if v > longest:
+        raise ValueError(f"A view-as session lasts at most {longest} minutes")
+    return v
+
+
+ViewAsMinutes = Annotated[Optional[int], AfterValidator(_minutes)]
+
+
 class StartBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    reason: str = Field(..., min_length=3, max_length=500)
+    reason: OrdinaryReason = Field(..., min_length=3, max_length=500)
     ticket_ref: Optional[str] = Field(None, max_length=120)
-    minutes: int = Field(view_as.DEFAULT_MINUTES, ge=view_as.MIN_MINUTES, le=view_as.MAX_MINUTES)
+    minutes: ViewAsMinutes = Field(None, ge=view_as.MIN_MINUTES, le=view_as.MAX_MINUTES, validate_default=True)
 
     @field_validator("reason")
     @classmethod
     def _reason(cls, v: str) -> str:
-        v = v.strip()
-        if not 3 <= len(v) <= 500:
-            raise ValueError("Give a reason of 3 to 500 characters")
-        return v
+        return v.strip()
 
     @field_validator("ticket_ref")
     @classmethod
@@ -362,16 +374,13 @@ async def end_view_as_session(
 class RoleStartBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     role: str = Field(..., min_length=2, max_length=63, pattern=r"^[a-z][a-z0-9_]{1,62}$")
-    reason: str = Field(..., min_length=3, max_length=500)
-    minutes: int = Field(view_as.DEFAULT_MINUTES, ge=view_as.MIN_MINUTES, le=view_as.MAX_MINUTES)
+    reason: OrdinaryReason = Field(..., min_length=3, max_length=500)
+    minutes: ViewAsMinutes = Field(None, ge=view_as.MIN_MINUTES, le=view_as.MAX_MINUTES, validate_default=True)
 
     @field_validator("reason")
     @classmethod
     def _reason(cls, v: str) -> str:
-        v = v.strip()
-        if not 3 <= len(v) <= 500:
-            raise ValueError("Give a reason of 3 to 500 characters")
-        return v
+        return v.strip()
 
 
 @router.post("/view-as/roles", status_code=201,

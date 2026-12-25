@@ -703,6 +703,10 @@
     "capability": "ops.read",
     "module": "api.routers.admin_overview"
   },
+  "GET /admin/page-limits": {
+    "capability": null,
+    "module": "api.routers.admin_page_limits"
+  },
   "GET /admin/photos": {
     "capability": null,
     "module": "api.routers.admin_photos"

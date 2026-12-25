@@ -12580,7 +12580,7 @@
       },
       "ResetSignInBody": {
         "additionalProperties": false,
-        "description": "AA-1373: why (at least staff_sign_in_reset.REASON_MIN characters after cleaning; the service checks it).",
+        "description": "AA-1373: why (at least cis.platform.reason_high_impact_min_chars characters after cleaning; the service checks it).",
         "properties": {
           "reason": {
             "maxLength": 2000,
@@ -13084,11 +13084,17 @@
         "additionalProperties": false,
         "properties": {
           "minutes": {
-            "default": 30,
-            "maximum": 60.0,
-            "minimum": 5.0,
-            "title": "Minutes",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
           },
           "reason": {
             "maxLength": 500,
@@ -14628,11 +14634,17 @@
         "additionalProperties": false,
         "properties": {
           "minutes": {
-            "default": 30,
-            "maximum": 60.0,
-            "minimum": 5.0,
-            "title": "Minutes",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
           },
           "reason": {
             "maxLength": 500,
@@ -43168,6 +43180,73 @@
         "summary": "Delete one of the caller's saved views",
         "tags": [
           "admin-overview"
+        ]
+      }
+    },
+    "/admin/page-limits": {
+      "get": {
+        "operationId": "get_page_limits_admin_page_limits_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Page Limits Admin Page Limits Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The limits in force the admin forms show (reason lengths, view-as minutes, call sizes)",
+        "tags": [
+          "admin"
         ]
       }
     },

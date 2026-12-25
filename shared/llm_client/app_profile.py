@@ -38,6 +38,7 @@ from datetime import datetime
 from typing import Any, Optional
 
 import structlog
+from shared import admin_limits
 
 from . import connections
 from .errors import LLMStageDisabled
@@ -285,8 +286,8 @@ def merged(before: AppProfile, fields: dict) -> AppProfile:
     reason = (d["disabled_reason"] or "").strip() or None
     if d["ai_enabled"]:
         reason = None
-    elif reason is None or len(reason) < 3:
-        raise ValueError("say why AI is switched off (reason, at least 3 characters)")
+    elif admin_limits.reason_too_short(reason):
+        raise ValueError(f"say why AI is switched off (reason, at least {admin_limits.reason_min()} characters)")
     elif len(reason) > REASON_MAX:
         raise ValueError(f"reason must be at most {REASON_MAX} characters")
     return AppProfile(app=before.app, ai_enabled=bool(d["ai_enabled"]), bulk_paused=bool(d["bulk_paused"]),

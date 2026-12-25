@@ -14,6 +14,7 @@ import pytest
 from botocore.stub import Stubber
 
 from api.services import alert_recipients as svc
+from shared import admin_limits
 from shared import alert_recipients as ar
 from shared import ops_alerts
 from shared.aws_client import ses_mailer
@@ -518,9 +519,9 @@ def test_rate_limit_allows():
 
 def test_rate_limit_adds_per_day_and_test_interval():
     assert svc.rate_limit(10, NOW - timedelta(hours=2), NOW, NOW, min_interval_s=None,
-                          max_per_day=ar.MAX_ADDS_PER_DAY, what="Adding") is not None
+                          max_per_day=admin_limits.alert_adds_per_day(), what="Adding") is not None
     assert svc.rate_limit(9, NOW - timedelta(hours=2), NOW, NOW, min_interval_s=None,
-                          max_per_day=ar.MAX_ADDS_PER_DAY, what="Adding") is None
+                          max_per_day=admin_limits.alert_adds_per_day(), what="Adding") is None
     assert svc.rate_limit(1, NOW - timedelta(minutes=1), NOW - timedelta(minutes=1), NOW,
                           min_interval_s=ar.TEST_MIN_INTERVAL_S, max_per_day=None, what="Test") is not None
 

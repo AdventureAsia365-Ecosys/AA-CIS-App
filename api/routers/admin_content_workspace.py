@@ -69,6 +69,7 @@ from services.content_workspace import sku as SKU
 from services.content_workspace import sku_proposal as SP
 from services.content_workspace import store
 from services.content_workspace import suppliers as S
+from shared.admin_limits import OrdinaryReason
 
 router = APIRouter(prefix="/admin/content-workspace", tags=["admin-content-workspace"],
                    dependencies=[Depends(verify_admin_secret), Depends(staff_policy)])
@@ -83,13 +84,13 @@ class LinkBody(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)   # the reason's 3 characters do not count spaces
     tour_ids: list[str] = Field(..., min_length=1, max_length=500)
     supplier_id: str = Field(..., max_length=36)
-    reason: str = Field(..., min_length=3, max_length=500)
+    reason: OrdinaryReason = Field(..., min_length=3, max_length=500)
 
 
 class ApplyBody(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     dry_run: bool = True
-    reason: str = Field(..., min_length=3, max_length=500)
+    reason: OrdinaryReason = Field(..., min_length=3, max_length=500)
 
 
 class SkuSave(BaseModel):
@@ -107,7 +108,7 @@ class SkuBulk(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     # technical-constant: a request size bound (about the whole active catalogue), not a business limit
     items: list[SkuItem] = Field(..., min_length=1, max_length=2000)
-    reason: str = Field(..., min_length=3, max_length=500)
+    reason: OrdinaryReason = Field(..., min_length=3, max_length=500)
     dry_run: bool = True
 
 

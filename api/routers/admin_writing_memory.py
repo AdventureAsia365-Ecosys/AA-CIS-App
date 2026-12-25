@@ -126,6 +126,7 @@ from services.writing_memory import signals as wm
 from services.writing_memory.masking import excerpt
 from services.writing_memory.replay import rule_sha
 from services.writing_memory.reason_codes import FACT_NOT_IN_SOURCE
+from shared.admin_limits import OrdinaryReason
 
 logger = structlog.get_logger()
 
@@ -455,7 +456,7 @@ async def edit_candidate(rule_id: str, body: CandidateEdit, request: Request,
 
 class RejectBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    reason: str = Field(..., min_length=3, max_length=500)
+    reason: OrdinaryReason = Field(..., min_length=3, max_length=500)
 
 
 @router.post("/candidates/{rule_id}/reject")
@@ -543,7 +544,7 @@ async def activate_rule(rule_id: str, request: Request, x_admin_user_id: Optiona
 
 class RollbackBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    reason: str = Field(..., min_length=3, max_length=400)
+    reason: OrdinaryReason = Field(..., min_length=3, max_length=400)
 
 
 @router.post("/candidates/{rule_id}/rollback")
@@ -826,7 +827,7 @@ async def activate_release(release_id: str, request: Request, x_admin_user_id: O
 
 class ReleaseReasonBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    reason: str = Field(..., min_length=3, max_length=400)
+    reason: OrdinaryReason = Field(..., min_length=3, max_length=400)
 
 
 @router.post("/releases/{release_id}/rollback")
@@ -1009,7 +1010,7 @@ async def refresh_exemplars(request: Request, body: Optional[RefreshBody] = None
 
 class ExemplarStatusBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    reason: str = Field(..., min_length=3, max_length=500)
+    reason: OrdinaryReason = Field(..., min_length=3, max_length=500)
 
 
 async def _exemplar_action(request: Request, exemplar_id: str, action: str, body: ExemplarStatusBody,
@@ -1147,7 +1148,7 @@ async def metrics_run(request: Request, body: Optional[MetricsRunBody] = None,
 
 class KeepBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    reason: str = Field(..., min_length=3, max_length=500)
+    reason: OrdinaryReason = Field(..., min_length=3, max_length=500)
     codes: list[Literal["reflag_over_8pct", "light_edit_drop", "minutes_to_fix_up", "tenant_edit_up", "cost_up"]] = \
         Field(default_factory=list, max_length=5)
     days: int = Field(14, ge=1, le=30)

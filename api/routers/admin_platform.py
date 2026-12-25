@@ -319,7 +319,7 @@ async def sync_staff(staff_id: str, request: Request, cognito: CognitoDirectory 
 
 
 class ResetSignInBody(BaseModel):
-    """AA-1373: why (at least staff_sign_in_reset.REASON_MIN characters after cleaning; the service checks it)."""
+    """AA-1373: why (at least cis.platform.reason_high_impact_min_chars characters after cleaning; the service checks it)."""
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(..., max_length=2000)
 

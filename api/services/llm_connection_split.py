@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable, Mapping, Optional
+from shared import admin_limits
 
 # CIS 453: the provider budget per connection (Platform > Settings, area spend).
 PROVIDER_BUDGET_KEY = "cis.spend.connection_provider_budget_usd"
@@ -136,7 +137,7 @@ CRM_APP = "crm"
 # The apps whose own gateway enforces their share on their own ledger, from the copy CIS sends them (the CRM, root
 # ADR 0008a): on a connection with a total, no share means no spend. Every other share app spends in the CIS ledger.
 OWN_LEDGER_APPS = (CRM_APP,)
-REASON_MIN, REASON_MAX = 20, 500        # the Settings rule (CIS 455 CHECK)
+REASON_MAX = 500  # technical-constant: the CIS 455 CHECK; the least length is a setting (shared/admin_limits.py)
 USD_MAX = Decimal("1000000")            # the bound of monthly_budget_usd and of the provider budget setting
 CENT = Decimal("0.01")
 
@@ -175,8 +176,9 @@ def remainder(total: Optional[Decimal], shares: Mapping[str, Optional[Decimal]])
 
 def check_reason(reason: Any) -> str:
     text = reason.strip() if isinstance(reason, str) else ""
-    if not REASON_MIN <= len(text) <= REASON_MAX:
-        raise BudgetEditRefused("reason_length", f"a reason of {REASON_MIN} to {REASON_MAX} characters is required")
+    least = admin_limits.high_impact_reason_min()
+    if not least <= len(text) <= REASON_MAX:
+        raise BudgetEditRefused("reason_length", f"a reason of {least} to {REASON_MAX} characters is required")
     return text
 
 

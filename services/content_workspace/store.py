@@ -48,6 +48,7 @@ from services.content_workspace import images as IMG
 from services.content_workspace import places as P
 from services.content_workspace import policy
 from services.content_workspace import sku as SKU, suppliers as S
+from services.content_generation.tour_draft import clean_reason, reason_range
 
 logger = structlog.get_logger()
 
@@ -434,10 +435,11 @@ async def list_manual(pool, *, q: str = "", limit: int = 50, offset: int = 0) ->
 # ── save facts ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def _normal_reason(reason: Optional[str]) -> Optional[str]:
-    """A facts save's reason, stripped: blank is None (no reason), anything else has 3 to 500 characters (422)."""
+    """A facts save's reason, stripped: blank is None (no reason), anything else has the least length of the
+    setting cis.platform.reason_min_chars and at most 500 characters (422)."""
     why = (reason or "").strip() or None
-    if why is not None and not 3 <= len(why) <= 500:
-        raise WorkspaceError(422, "reason_length", "A reason has 3 to 500 characters")
+    if why is not None and clean_reason(why) is None:
+        raise WorkspaceError(422, "reason_length", f"A reason has {reason_range()}")
     return why
 
 
@@ -461,7 +463,7 @@ def _check_savable(row, old: dict, *, expected_saved_at: Optional[str], reason: 
     live = state != "draft"
     if live and not reason:
         raise WorkspaceError(422, "reason_required", "This tour is published: say why you change its facts "
-                             "(3 to 500 characters)")
+                             f"({reason_range()})")
     return live
 
 

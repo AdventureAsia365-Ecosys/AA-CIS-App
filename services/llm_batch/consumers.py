@@ -31,6 +31,7 @@ logger = structlog.get_logger()
 
 PLATFORM_TENANT_ID = "00000000-0000-0000-0000-000000000001"
 MAX_TOURS = 200                 # one wave per batch: 3, then at most 50, then per country (skill aa-wave-rerun)
+MAX_CAP_USD = 100  # technical-constant: bound of the cap a person types; the budgets decide what a batch may spend
 MAX_ADHOC_ITEMS = 5000
 ADHOC_TEXT_KEEP = 20000         # characters of each ad-hoc reply kept in the job result
 

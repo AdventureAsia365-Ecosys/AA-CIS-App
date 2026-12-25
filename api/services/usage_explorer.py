@@ -45,6 +45,7 @@ import structlog
 
 from api.services import usage_dims as ud
 from api.services import usage_rollup as ur
+from shared import admin_limits
 
 logger = structlog.get_logger()
 
@@ -614,6 +615,7 @@ async def explore(pool, q: ExplorerQuery, *, crm_usage_rows: Optional[CrmUsageRo
         "groups": len(groups),
         "series": series_out,
         "totals": finish(total),
+        "limits": {"error_rate_red_pct": admin_limits.usage_error_red_pct()},   # AA-1255: Platform › Settings
         "labels": {"tenant": await _tenant_names(pool, tenant_ids)},
         "crm": crm,
         "rollup": last,

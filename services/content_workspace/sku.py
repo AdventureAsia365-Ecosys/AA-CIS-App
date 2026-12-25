@@ -30,13 +30,13 @@ import structlog
 
 from services.content_workspace import sku_alias
 from services.photos.match import MIN_SKU_LEN
+from shared import admin_limits
 
 logger = structlog.get_logger()
 
 AUDIT_ACTION = "tour.sku_changed"
 AUDIT_RESOURCE = "raw_tour"
 SKU_MAX_LEN = 40   # technical-constant: a code, never a sentence; folder names carry it as one token
-REASON_MIN = 3     # technical-constant: the same floor as every other "reason" field of the workspace
 VIEWS = ("missing", "conflicts", "all")
 _SKU_RE = re.compile(r"^[A-Z0-9](?:[A-Z0-9._-]*[A-Z0-9])?$")
 
@@ -278,8 +278,9 @@ def _refuse_one(tour, key: str, reason: Optional[str]) -> None:
         raise SkuError(409, "tour_not_active", "Only an active tour takes a SKU: this one is an old version or trashed")
     if key and (problem := problem_of(key)):
         raise SkuError(422, "invalid_sku", PROBLEM_TEXT[problem], {"problem": problem})
-    if tour["sku_key"] and len((reason or "").strip()) < REASON_MIN:
-        raise SkuError(422, "reason_required", "Changing a tour's SKU needs a reason (at least 3 characters)",
+    if tour["sku_key"] and admin_limits.reason_too_short(reason):
+        raise SkuError(422, "reason_required",
+                       f"Changing a tour's SKU needs a reason (at least {admin_limits.reason_min()} characters)",
                        {"previous_sku": tour["sku_key"]})
 
 

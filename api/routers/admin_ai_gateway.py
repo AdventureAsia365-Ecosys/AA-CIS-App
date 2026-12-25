@@ -102,6 +102,7 @@ from api.services import (ai_gateway, ai_gateway_batches, ai_gateway_calls, ai_g
                           ai_gateway_split, crm_console, docs_reader, platform_apps, settings_registry,
                           spend_rules_view, tenant_ai_budget)
 from services.acp_shared.audit_log import write_audit_log
+from services.llm_batch import consumers
 from shared import provider_credit
 from shared.llm_client import app_profile, capacity
 
@@ -717,8 +718,8 @@ class BatchSendBody(BaseModel):
     sent: the batch's worst-case estimate at the batch rate must stay at or under it (and under the central budgets)."""
     model_config = ConfigDict(extra="forbid")
     consumer: Literal["s1_attempt1", "a3_atomize"]
-    tour_ids: list[str] = Field(..., min_length=1, max_length=200)
-    cap_usd: float = Field(..., gt=0, le=100)
+    tour_ids: list[str] = Field(..., min_length=1, max_length=consumers.MAX_TOURS)
+    cap_usd: float = Field(..., gt=0, le=consumers.MAX_CAP_USD)
     dry_run: bool = False           # prepare + estimate only ($0, nothing sent)
     batch_id: Optional[str] = Field(None, max_length=64)   # the run's batch (S1: TourRunRequest.batch_id, the job key)
     seo_mode: Literal["standard", "aggressive", "minimal"] = "standard"

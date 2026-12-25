@@ -74,9 +74,9 @@ START_ROLE_CLAIM = "srl"
 ROLE_HINT_HEADER = "x-view-as-staff-role"
 VIEW_AS_AMR = "staff_view_as"
 
-MAX_MINUTES = 60          # root ADR 0019 d5; CIS 364 staff_view_as_session_window_chk enforces it in the table too
-DEFAULT_MINUTES = 30
-MIN_MINUTES = 5
+# AA-1255: the longest and the default length are settings (shared/admin_limits.py); this is the bound they stay under.
+MAX_MINUTES = 60  # technical-constant: root ADR 0019 d5, the CHECK staff_view_as_session_window_chk (CIS 364)
+MIN_MINUTES = 5  # technical-constant: a shorter session ends before a page is read
 
 READ_ONLY_DETAIL = "view_as_read_only"
 NOT_FOR_ROLE_DETAIL = "view_as_not_for_role"
