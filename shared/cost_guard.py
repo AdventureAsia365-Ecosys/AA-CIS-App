@@ -26,6 +26,7 @@ import structlog
 
 from shared import connection_pool_spend, settings as _settings
 from shared.ai_budget_defaults import plan_budget_defaults
+from shared.budget_messages import connection_budget_message
 
 logger = structlog.get_logger()
 
@@ -326,6 +327,14 @@ async def load_run_budget(pool, provider: str, job_kind: str, *, day_scope: str 
         rows = await _read_rows(conn, provider, job_scope)
         spent = await (kind_day_spend(conn, job_kind) if day_scope == "kind" else day_spend(conn, provider))
         provider_spent = await day_spend(conn, provider) if day_scope == "kind" else spent
+    return run_budget_of(provider, job_scope, rows, spent, provider_spent, day_scope=day_scope)
+
+
+def run_budget_of(provider: str, job_scope: str, rows: dict[str, dict], spent: float, provider_spent: float, *,
+                  day_scope: str = "provider") -> RunBudget:
+    """The RunBudget of one job scope from its rows ({scope: row}: the job row, ``global``) and today's spend: the rule
+    of :func:`load_run_budget` (its docstring), shared with the budget-health strip so both read one cap. Pure."""
+    rows = dict(rows)
     global_axis = {}
     if day_scope == "kind":
         g = rows.pop("global", None) or {}
@@ -524,18 +533,6 @@ async def connection_budgets(conn, budgets_usd: dict[str, Optional[float]], poli
                                     alert_pct=p.alert_pct, hard_stop=p.hard_stop, month_calls=calls,
                                     enabled=bool((enabled or {}).get(key, True)))
     return out
-
-
-def connection_budget_message(b: ConnectionBudget) -> str:
-    pct = b.used_pct
-    pct_text = f"{pct:.0f}%" if pct is not None else "all"
-    if b.stops:
-        return (f"LLM connection {b.connection_key}: spend this month ${b.month_spent_usd:.2f} reached the "
-                f"${b.monthly_budget_usd:.2f} monthly budget; the gateway leaves it out of every route until the "
-                "budget is raised or the month ends.")
-    return (f"LLM connection {b.connection_key}: spend this month ${b.month_spent_usd:.2f} is {pct_text} of the "
-            f"${b.monthly_budget_usd:.2f} monthly budget"
-            + (" (alert only: calls go on)." if b.reached else "."))
 
 
 async def maybe_alert_connection(conn, budget: ConnectionBudget) -> bool:

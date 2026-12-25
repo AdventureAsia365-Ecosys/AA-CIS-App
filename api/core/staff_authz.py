@@ -306,11 +306,11 @@ POLICY: dict[tuple[str, str], Any] = {
     ("PUT", "/admin/ai-gateway/connection-budgets/{connection_key}"): SPEND_WRITE,
     ("POST", "/admin/ai-gateway/connection-budgets/crm-sync"): SPEND_WRITE,
     ("GET", "/admin/ai-gateway/spend-controls"): SPEND_READ,         # AA-1126: spend controls + anomaly breaker
+    ("GET", "/admin/ai-gateway/budget-health"): SPEND_READ,          # AA-1310: the budget-health strip
     ("POST", "/admin/ai-gateway/anomaly-breaker/{app}/reset"): AI_ADMIN,   # AA-1126 G2: reset one app's breaker
     ("GET", "/admin/ai-gateway/capacity"): SPEND_READ,               # AA-1025 H2: TPM limits, lines, claim hold
-    # AA-1076: the gateway batch lane (Batches tab): status + spend per batch; send a wave (paid) and cancel one
     ("GET", "/admin/ai-gateway/batches"): SPEND_READ, ("GET", "/admin/ai-gateway/batches/{job_id}"): SPEND_READ,
-    ("POST", "/admin/ai-gateway/batches"): AI_ADMIN,               # paid: the AI & spend owner (ai.admin)
+    ("POST", "/admin/ai-gateway/batches"): AI_ADMIN,               # AA-1076 batch lane: a wave is paid (ai.admin)
     ("POST", "/admin/ai-gateway/batches/{job_id}/cancel"): AI_ADMIN,
     # AA-1045 — the usage explorer (AI & spend): money reads; the saved views are the caller's own (spend.read, like the
     # notification bell's own state); a re-roll of the rollup is an ops write ($0, audited)

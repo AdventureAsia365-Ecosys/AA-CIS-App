@@ -60,7 +60,7 @@ class FakePool:
 
 def test_routes_are_spend_read_and_admin_only():
     for path in ("/admin/ai-gateway/providers", "/admin/ai-gateway/trace", "/admin/ai-gateway/budgets",
-                 "/admin/ai-gateway/calls"):
+                 "/admin/ai-gateway/budget-health", "/admin/ai-gateway/calls"):
         assert staff_authz.POLICY[("GET", path)] == staff_authz.SPEND_READ
     assert staff_authz.SPEND_READ in staff_authz.ROLE_PERMS["admin"]
     for role in ("content", "viewer"):
@@ -72,6 +72,7 @@ def test_routes_are_served_and_run_the_policy():
 
     found = {(m, p): (r, inh) for m, p, r, inh in _staff_routes() if p.startswith("/admin/ai-gateway")}
     assert set(found) == {("GET", "/admin/ai-gateway/providers"), ("GET", "/admin/ai-gateway/trace"),
+                          ("GET", "/admin/ai-gateway/budget-health"),
                           ("GET", "/admin/ai-gateway/budgets"), ("GET", "/admin/ai-gateway/calls"),
                           ("GET", "/admin/ai-gateway/connection-split"),   # AA-1113 (S284)
                           ("GET", "/admin/ai-gateway/experiments"), ("GET", "/admin/ai-gateway/access"),

@@ -73,8 +73,9 @@ test("the Edit control is an ai.admin page action the API answers", () => {
   assert.match(router, /"app_profiles": \("PATCH", "\/admin\/ai-gateway\/app-profiles\/\{app\}"\)/);
 });
 
-test("the card is on the Providers overview, kit only, Edit behind usePageAccess", () => {
-  const tab = read("../app/admin/ai-gateway/ProvidersTab.tsx");
+test("the card is on the Budgets tab (AA-1310), kit only, Edit behind usePageAccess", () => {
+  assert.match(read("../app/admin/ai-gateway/BudgetsTab.tsx"), /<AppBudgets \/>/);
+  const tab = read("../app/admin/ai-gateway/AppBudgets.tsx");
   assert.match(tab, /<AppProfilesCard \/>/);
   const card = read("../app/admin/ai-gateway/AppProfilesCard.tsx");
   assert.match(card, /usePageAccess\(\)\.can\("app_profiles"\)/);

@@ -131,6 +131,10 @@
     "capability": "spend.read",
     "module": "api.routers.admin_ai_gateway"
   },
+  "GET /admin/ai-gateway/budget-health": {
+    "capability": "spend.read",
+    "module": "api.routers.admin_ai_gateway_spend"
+  },
   "GET /admin/ai-gateway/budgets": {
     "capability": "spend.read",
     "module": "api.routers.admin_ai_gateway"

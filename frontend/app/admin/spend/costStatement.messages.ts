@@ -10,6 +10,10 @@ export const STATEMENT = defineMessages(
       "What the whole system cost in one month: each AWS account's stored bill, the providers the system pays outside AWS as its own call records price them, and the fixed monthly plans listed in Platform › Settings. Nothing is counted twice.",
     month: "Month",
     monthAria: "Statement month",
+    provisional: (month: string) => `${month} is provisional`,
+    provisionalBody: "At least one AWS bill of this month is missing or still an estimate, or the month is not over, so these "
+      + "figures can change.",
+    openClosed: (month: string) => `Open ${month}, the last month with final bills`,
     downloadCsv: "Download CSV",
     downloadPdf: "Download PDF",
     downloading: "Downloading…",
@@ -39,6 +43,10 @@ export const STATEMENT = defineMessages(
       "Toàn hệ thống tốn bao nhiêu trong một tháng: hoá đơn đã lưu của từng tài khoản AWS, các nhà cung cấp hệ thống trả tiền ngoài AWS theo giá mà chính sổ ghi lượt gọi của hệ thống tính, và các gói cố định hằng tháng ghi trong Platform › Settings. Không khoản nào bị tính hai lần.",
     month: "Tháng",
     monthAria: "Tháng của bảng kê",
+    provisional: (month: string) => `Số liệu ${month} còn tạm tính`,
+    provisionalBody: "Ít nhất một hoá đơn AWS của tháng này còn thiếu hoặc còn là ước tính, hoặc tháng chưa hết, nên các số này còn có "
+      + "thể đổi.",
+    openClosed: (month: string) => `Mở ${month}, tháng gần nhất đã chốt hoá đơn`,
     downloadCsv: "Tải CSV",
     downloadPdf: "Tải PDF",
     downloading: "Đang tải…",

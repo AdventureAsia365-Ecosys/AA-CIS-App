@@ -40,7 +40,7 @@ import {
   RETIRED_COST_OPS_TABS, SPEND_TAB, SPEND_VIEWS, parseSpendView, retiredTabTarget, type SpendView,
 } from "@/lib/aiGateway";
 import { MONTH_VIEW_TAB_ITEMS, MonthView, isMonthView } from "./SpendMonthViews";
-import { TripPlannerCapsSection } from "../platform/apps/TpStageCaps";
+import BudgetHealthStrip from "../_components/BudgetHealthStrip";
 import { COST } from "./messages";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -845,6 +845,8 @@ function CostOperationsInner() {
           }
         />
 
+        <BudgetHealthStrip />
+
         {/* Filters — tenant + account, apply to every tab but By app (a month view of its own) */}
         {!ownView && <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ padding: `${SPACE.md} ${SPACE.lg}` }}>
           {/* S262 C4 (live finding F1): every part may wrap and shrink, so the account chips never push the page
@@ -895,11 +897,11 @@ function CostOperationsInner() {
           </Section>
         )}
 
-        {/* AA-804 UI part 3 — AI & data spend: TripPlanner's caps (AA-1015), then one view per paid source. */}
+        {/* AA-804 UI part 3 — AI & data spend: one view per paid source. AA-1310: TripPlanner's caps are on AI gateway ›
+            Budgets; its daily cap is a line of the strip above. */}
         {tab === SPEND_TAB && (
           <div data-testid="cost-spend-tab" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md,
             marginBottom: SPACE.lg }}>
-            <TripPlannerCapsSection />
             <SegmentedControl label={t("spendView")} value={view} onChange={setView} testId="cost-spend-view"
               options={SPEND_VIEWS.map((v) => ({ value: v, label: t(VIEW_LABEL[v]) }))} />
           </div>

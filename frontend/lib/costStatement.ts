@@ -46,10 +46,16 @@ export const SPEND_STATEMENT_TAB = "statement";
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-/** The month a statement opens on: the previous UTC month (the last complete one). */
+/** The previous UTC month: what a statement opens on when the stored bills name no closed month. */
 export function defaultStatementMonth(now: Date = new Date()): string {
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
   return d.toISOString().slice(0, 7);
+}
+
+/** AA-1310: does the statement of `month` still move? The running month, or a month with an estimated AWS bill. */
+export function isProvisional(st: Pick<Statement, "month" | "rows" | "missing_accounts">, thisMonth: string): boolean {
+  return st.month >= thisMonth || st.rows.some((r) => r.status === "estimated")
+    || st.missing_accounts.some((m) => m.reason === "no_bill");
 }
 
 /** May `month` be asked for? A real YYYY-MM month that is not after `thisMonth`. */

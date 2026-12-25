@@ -2046,7 +2046,8 @@ async def list_notifications(
         item["created_at"] = item["created_at"].isoformat()
         # AA-1254: a readable sentence and the page that handles it (api/services/notification_labels.py registry;
         # S263 ops checks and AA-1198 status pushes keep their own title)
-        item["title"], item["href"] = notification_labels.label_and_page(item["event_type"], payload)
+        item["title"], item["href"] = notification_labels.label_and_page(item["event_type"], payload,
+                                                                                 item["id"])
         # S309 UAT F5: a threshold named by its setting key reads as the setting's label
         item["message"] = notification_labels.plain_message(payload.get("tour_name") or payload.get("message") or "")
         items.append(item)

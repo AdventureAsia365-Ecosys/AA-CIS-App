@@ -26,6 +26,7 @@ DEV, PROD = "dev", "prod"
 CIS_ENV_KEY = "cis.spend.environment"
 TP_ENV_KEY = "tripplanner.spend.environment"
 CRM_ENV_KEY = "crm.spend.environment"
+CRM_NEAR_KEY = "crm.ops.app_spend_near_pct"
 TP_STAGE_KEYS = {"tp_compose": "tripplanner.spend.stage_cap_compose_usd",
                  "tp_search_embed": "tripplanner.spend.stage_cap_search_usd"}
 TP_NEAR_KEY = "tripplanner.spend.near_cap_pct"
@@ -67,22 +68,33 @@ def tp_near_ratio() -> Optional[float]:
     return float(value) / 100.0 if value is not None else None
 
 
-async def crm_environment(authorization: Optional[str]) -> Optional[str]:
-    """The CRM's spend environment, read from its registry through crm.ops.v1 with the staff member's token; None when
-    the CRM does not answer (never raises)."""
+async def _crm_setting(authorization: Optional[str], area: str, key: str) -> Any:
+    """A setting's value from the CRM's own registry through crm.ops.v1 with the staff member's token; None when the
+    CRM does not answer or has no such key (never raises)."""
     from api.services import crm_console
 
     try:
-        status, body = await crm_console.crm_ops_call("GET", "/settings", authorization, params={"area": "spend"})
+        status, body = await crm_console.crm_ops_call("GET", "/settings", authorization, params={"area": area})
     except Exception as e:  # noqa: BLE001 — the page still renders without it
-        logger.warning("crm_spend_environment_unreadable", error=type(e).__name__)
+        logger.warning("crm_spend_setting_unreadable", key=key, error=type(e).__name__)
         return None
     if status != 200:
         return None
     for row in body.get("settings") or []:
-        if isinstance(row, dict) and row.get("key") == CRM_ENV_KEY:
-            return environment_of(row.get("value"))
+        if isinstance(row, dict) and row.get("key") == key:
+            return row.get("value")
     return None
+
+
+async def crm_environment(authorization: Optional[str]) -> Optional[str]:
+    """The CRM's spend environment; None when not known."""
+    return environment_of(await _crm_setting(authorization, "spend", CRM_ENV_KEY))
+
+
+async def crm_near_pct(authorization: Optional[str]) -> Optional[float]:
+    """The % of the CRM's daily budget at which its own ops check warns; None when not known."""
+    value = await _crm_setting(authorization, "ops", CRM_NEAR_KEY)
+    return float(value) if value is not None else None
 
 
 async def app_environments(authorization: Optional[str]) -> dict[str, Optional[str]]:
