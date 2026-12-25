@@ -142,5 +142,16 @@ async def with_samples(db: Any, rows: Iterable[Mapping[str, Any]]) -> list[dict]
     return out
 
 
-__all__ = ["HOST_CDN", "HOST_CIS", "PhotoUrls", "host_in_force", "id_in", "load", "path_url", "photo_url",
+async def fill_covers(pool: Any, rows: list[dict]) -> list[dict]:
+    """The agency pool rows with their cover's path turned into ``cover_image_url`` and ``cover_image_large_url``.
+    ``pool`` is the main pool: the tenant pool may not read the photo rows."""
+    paths = [row["cover_image_url"] for row in rows]
+    built = await load(pool, paths)
+    for row, path in zip(rows, paths):
+        if path:
+            row["cover_image_url"], row["cover_image_large_url"] = built.of_path(path), built.of_path(path, "large")
+    return rows
+
+
+__all__ = ["HOST_CDN", "HOST_CIS", "PhotoUrls", "fill_covers", "host_in_force", "id_in", "load", "path_url", "photo_url",
            "stored_cover_prefix", "with_samples"]

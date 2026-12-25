@@ -152,7 +152,7 @@ def test_hand_made_tour_picks_are_unchanged():
 def test_the_agency_pool_is_unchanged():
     db = Db()
     paths = [f"/content/photos/{P1}", None, "nope"]
-    got = run(v1_tours._with_cover_urls(db, [v1_tours._pool_facets(_pool_row(p)) for p in paths]))
+    got = run(U.fill_covers(db, [v1_tours._pool_facets(_pool_row(p)) for p in paths]))
     want = [{"id": P2, "activities": ["trekking"], "intensity": "easy", "cover_image_url": small,
              "cover_image_large_url": large} for small, large in ((old_url(P1), old_url(P1, "large")), (None, None),
                                                                   (None, None))]
@@ -192,7 +192,7 @@ def test_every_builder_follows_the_cdn_host(cdn):
     built = run(U.load(Db(), [old_url(P1, "large")]))
     assert built.of_stored_cover(old_url(P1, "large")) == CDN_SMALL
     assert built.of_stored_cover(f"{CDN}/typed.jpg") is None
-    row, = run(v1_tours._with_cover_urls(Db(), [v1_tours._pool_facets(_pool_row(f"/content/photos/{P1}"))]))
+    row, = run(U.fill_covers(Db(), [v1_tours._pool_facets(_pool_row(f"/content/photos/{P1}"))]))
     assert (row["cover_image_url"], row["cover_image_large_url"]) == (CDN_SMALL, CDN_LARGE)
     assert images.urls(P1, built) == {"path": f"/content/photos/{P1}", "url_small": CDN_SMALL, "url_large": CDN_LARGE}
     assert _tour([{**p, "url_large": CDN_LARGE} for p in VIEW_PHOTOS], photo_host="cdn")["photos"] == [

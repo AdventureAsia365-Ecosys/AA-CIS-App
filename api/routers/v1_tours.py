@@ -192,20 +192,9 @@ def _pool_facets(row: dict) -> dict:
     path = row.pop("cover_photo_path", None)
     row["activities"] = [c for c in codes if c in POOL_ACTIVITIES]
     row["intensity"] = POOL_INTENSITIES[rank - 1] if isinstance(rank, int) and 1 <= rank <= 4 else None
-    # the cover's path, turned into the two URLs by _with_cover_urls after the tenant block
     row["cover_image_url"] = row["cover_image_large_url"] = (
-        path if isinstance(path, str) and path.startswith("/") else None)
+        path if isinstance(path, str) and path.startswith("/") else None)   # AA-1480: photo_urls.fill_covers
     return row
-
-
-async def _with_cover_urls(pool, rows: list) -> list:
-    """AA-1480: the public URLs of each pool row's cover. On MAIN: the tenant pool may not read the photo rows."""
-    paths = [row["cover_image_url"] for row in rows]
-    built = await photo_urls.load(pool, paths)
-    for row, path in zip(rows, paths):
-        if path:
-            row["cover_image_url"], row["cover_image_large_url"] = built.of_path(path), built.of_path(path, "large")
-    return rows
 
 
 # AA-1029 R4 (root ADR 0005 d1 / d6 as amended by ADR 0019 b15) — the public "from" price of each pool tour comes only
@@ -370,7 +359,7 @@ async def browse_pool(
         countries = await conn.fetch(*_assortment.with_offered(_POOL_COUNTRIES_SQL, offer))
         data = await _annotate_served(conn, [_pool_facets(project_tour(r)) for r in rows])   # AA-986 L3
     _log_t2_read("pool", tenant_id, used_tenant_pool, count=len(rows))
-    data = await _with_cover_urls(request.app.state.pool, data)
+    await photo_urls.fill_covers(request.app.state.pool, data)     # AA-1480: on MAIN, like the prices
     data = await _with_from_prices(request.app.state.pool, data)   # AA-1029: on MAIN, after the tenant block
 
     return {
