@@ -26,7 +26,7 @@ RAW = "silver_aa_internal.raw_tours"
 # Decided by the file, not by the table: with the file in the tree a missing table is a failure, never a skip.
 TABLES = list((Path(__file__).resolve().parents[2] / "api" / "migrations").glob(
     "[0-9]*_aa1482_tour_sku_alias_proposal.sql"))
-needs_tables = pytest.mark.skipif(not TABLES, reason="the tour SKU tables migration is not in this tree yet (it merges first)")
+needs_tables = pytest.mark.skipif(not TABLES, reason="the tour SKU tables migration is not in this tree")
 
 
 async def _sku(conn, tid):
