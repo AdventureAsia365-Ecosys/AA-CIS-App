@@ -290,8 +290,8 @@ if __name__ == "__main__":  # rewrite the baseline to the current findings (only
         json.dumps(
             {
                 "_doc": "AA-1449 part b baseline: policy-named numeric constants of frontend/ on 20/12/2026 "
-                "(<file>:<name> -> count), not classified yet. Only shrinks. AA-1255: app/admin and lib are classified; what "
-                "is left there are the inline colour levels (<file>:rate-level) named in its implementation note.",
+                "(<file>:<name> -> count), not classified yet. Only shrinks. AA-1255: app/admin and lib are classified; "
+                "nothing is left there.",
                 "findings": current,
             },
             indent=1,

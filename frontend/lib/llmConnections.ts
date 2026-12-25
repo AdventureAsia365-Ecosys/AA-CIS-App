@@ -59,6 +59,8 @@ export interface CostPolicy {
   stored: boolean;
   updated_at: string | null;
   updated_by: string | null;
+  /** AA-1255: the alert percent of a connection without its own (a Platform setting; absent from an older API) */
+  default_alert_pct?: number;
 }
 
 export interface ConnectionsResp {
@@ -262,8 +264,6 @@ const NUMERIC: Record<Exclude<EditField, TextField>, [number, number, boolean]> 
   budget_alert_pct: [1, 100, true],
 };
 
-/** Same defaults as shared/cost_guard.py (no policy row). */
-export const DEFAULT_ALERT_PCT = 80;   // technical-constant: shown until a budget row exists
 const POLICY_FIELDS: readonly EditField[] = ["budget_alert_pct", "budget_hard_stop", "usage_secret_name", "usage_scope_id"];
 const USAGE_FIELDS: readonly EditField[] = ["usage_secret_name", "usage_scope_id"];
 const SCOPE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
@@ -278,7 +278,7 @@ export function formOf(c: Connection): EditForm {
     timeout_s: str(c.timeout_s),
     max_retries: str(c.max_retries), max_concurrency: str(c.max_concurrency), rpm_limit: str(c.rpm_limit),
     monthly_budget_usd: str(c.monthly_budget_usd), notes: str(c.notes),
-    budget_alert_pct: str(p?.alert_pct ?? DEFAULT_ALERT_PCT),
+    budget_alert_pct: str(p?.alert_pct),
     budget_hard_stop: (p?.hard_stop ?? true) ? "true" : "false",
     usage_secret_name: str(p?.usage_secret_name), usage_scope_id: str(p?.usage_scope_id),
   };
@@ -292,7 +292,7 @@ export type FieldError = "secretPrefix" | "wholeNumber" | "range" | "scopeId";
 /** The PATCH body (only the fields that changed; an emptied field is null) and the client-side errors per field.
  *  The API checks everything again (secret prefix, ranges): this only saves a round trip. Never carries
  *  `secret_name` or `base_url` (AA-1017: change by migration only).
- *  S10: an emptied alert percent goes back to the default (80); the hard stop is a boolean; the usage key fields
+ *  S10: an emptied alert percent goes back to the default in force (`default_alert_pct`); the hard stop is a boolean; the usage key fields
  *  exist only on a connection whose provider has a usage API (usage_key_supported). */
 export function patchBody(c: Connection, form: EditForm): {
   body: Record<string, string | number | boolean | null>;
@@ -305,7 +305,7 @@ export function patchBody(c: Connection, form: EditForm): {
     if (USAGE_FIELDS.includes(f) && !takesUsageKey(c)) continue;
     if (POLICY_FIELDS.includes(f) && !c.cost_policy) continue;   // an older API without the policy fields
     const typed = form[f].trim();
-    const raw = f === "budget_alert_pct" && typed === "" ? String(DEFAULT_ALERT_PCT) : typed;
+    const raw = f === "budget_alert_pct" && typed === "" ? str(c.cost_policy?.default_alert_pct ?? before[f]) : typed;
     if (raw === before[f].trim()) continue;
     if (f === "budget_hard_stop") {
       body[f] = raw === "true";

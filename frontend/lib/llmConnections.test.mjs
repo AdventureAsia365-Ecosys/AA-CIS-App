@@ -82,7 +82,7 @@ test("test choices skip embeddings, enabled first", () => {
 // ── gateway slice S10: budget policy fields, budget / reconcile tones, money text ─────────────────────────────────
 
 const POLICY = { alert_pct: 80, hard_stop: true, usage_secret_name: null, usage_scope_id: null, stored: false,
-  updated_at: null, updated_by: null };
+  updated_at: null, updated_by: null, default_alert_pct: 80 };
 
 test("S10: policy fields join the patch only when they change; usage fields only where a usage API exists", () => {
   const c = conn({ cost_policy: POLICY, usage_key_supported: true });
@@ -102,6 +102,10 @@ test("S10: an emptied alert percent means the default, which is no change from t
   assert.deepEqual(patchBody(c, { ...formOf(c), budget_alert_pct: "" }).body, {});
   const c90 = conn({ cost_policy: { ...POLICY, alert_pct: 90 } });
   assert.deepEqual(patchBody(c90, { ...formOf(c90), budget_alert_pct: "" }).body, { budget_alert_pct: 80 });
+  const c70 = conn({ cost_policy: { ...POLICY, alert_pct: 90, default_alert_pct: 70 } });   // AA-1255: the setting in force
+  assert.deepEqual(patchBody(c70, { ...formOf(c70), budget_alert_pct: "" }).body, { budget_alert_pct: 70 });
+  const old = conn({ cost_policy: { ...POLICY, alert_pct: 90, default_alert_pct: undefined } });
+  assert.deepEqual(patchBody(old, { ...formOf(old), budget_alert_pct: "" }).body, {});   // an older API: no guess
 });
 
 test("S10: bad policy values are flagged before the round trip", () => {

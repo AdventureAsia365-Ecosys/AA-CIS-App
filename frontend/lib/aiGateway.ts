@@ -176,7 +176,11 @@ export interface ProvidersResp {
   unattributed_llm: Spend | null;
   totals: { today_usd: number; month_usd: number; llm_month_usd?: number | null };   // llm: the Overview AI month
   errors: { source: string; error: string }[];
+  error_levels?: ErrorLevels;
 }
+
+/** AA-1255: the error rates, in percent, that turn amber and red (Platform settings; absent from an older API) */
+export interface ErrorLevels { warn_pct: number; red_pct: number }
 
 export type TraceSource = "llm" | "jev" | "dfs" | "geocoder";
 /** A Calls row's ledger: the four CIS ledgers plus the CRM's own (crm.ops.v1 GET /llm/calls). */
@@ -278,10 +282,10 @@ export function latencyText(ms: number | null | undefined): string {
   return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
 }
 
-/** Tone of an error rate: none or under 5 % fine, under 50 % a warning, else danger (most calls failed). */
-export function errorRateTone(pct: number | null | undefined): Tone {
-  if (pct == null || pct === 0) return "neutral";
-  return pct < 5 ? "neutral" : pct < 50 ? "warning" : "danger";
+/** Tone of an error rate under the levels of the answer: from `warn_pct` a warning, from `red_pct` danger. */
+export function errorRateTone(pct: number | null | undefined, levels: ErrorLevels | undefined): Tone {
+  if (!pct || !levels || pct < levels.warn_pct) return "neutral";
+  return pct < levels.red_pct ? "warning" : "danger";
 }
 
 /** AA-1025 C1: the PATCH of a provider's switch (B1: Jev, DataForSEO and Geoapify read it), or null when the row

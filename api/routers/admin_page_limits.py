@@ -1,9 +1,10 @@
 """AA-1255 — ``GET /admin/page-limits``: the limits in force the CIS admin forms show and check before they send.
 
 One read for every page: the two least reason lengths, the view-as minutes, and the size of one call of the review
-assign, the claim accept and the AI batch. The policy values are settings (shared/admin_limits.py); the call sizes are
+assign, the claim accept and the AI batch, and the highest cost cap of a batch. The policy values are settings (shared/admin_limits.py); the call sizes are
 the constants of the modules that enforce them, sent so that no page keeps a copy. The API checks every one of them
-again. Numbers only, no database read, no secret: every signed-in staff role may read it.
+again. Numbers only, no database read, no secret: every signed-in staff role may read it (staff_authz.POLICY asks for the
+capability every role holds).
 """
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ def page_limits() -> dict:
         "view_as": {"min_minutes": view_as.MIN_MINUTES, "default_minutes": admin_limits.view_as_default_minutes(),
                     "max_minutes": admin_limits.view_as_max_minutes()},
         "review": {"assign_max": review_assignment.MAX_BULK, "claim_accept_max": claim_review.MAX_BULK},
-        "ai_batch": {"max_tours": consumers.MAX_TOURS, "max_cap_usd": consumers.MAX_CAP_USD},
+        "ai_batch": {"max_tours": consumers.MAX_TOURS, "max_cap_usd": admin_limits.batch_cap_max_usd()},
     }
 
 

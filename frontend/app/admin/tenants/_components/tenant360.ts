@@ -173,3 +173,14 @@ export interface TenantMarkets {
   }[];
   unmapped_requests: { country_code: string; first_seen_at: string | null; requested_at: string | null; resolved_at: string | null }[];
 }
+
+// ── API quota ─────────────────────────────────────────────────────────────────
+
+/** The shares of its monthly API calls, in percent, above which a partner's quota is amber and red (AA-1255: Platform
+ *  settings, sent with the usage; absent from an older API: no colour). */
+export interface QuotaLevels { warn_pct: number; red_pct: number }
+
+export function quotaTone(usedPct: number, levels: QuotaLevels | undefined): "ok" | "warning" | "danger" {
+  if (!levels || usedPct <= levels.warn_pct) return "ok";
+  return usedPct > levels.red_pct ? "danger" : "warning";
+}

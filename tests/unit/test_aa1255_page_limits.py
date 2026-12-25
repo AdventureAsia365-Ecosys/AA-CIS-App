@@ -9,24 +9,27 @@ import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from api.routers import (admin_ai_gateway_budgets, admin_claim_labels, admin_content_quality, admin_content_workspace,
+from api.core import staff_authz
+from api.routers import (admin_ai_gateway, admin_ai_gateway_budgets, admin_claim_labels, admin_content_quality, admin_content_workspace,
                          admin_llm_ops, admin_page_limits, admin_platform_compliance, admin_view_as, admin_waves,
                          admin_writing_memory)
 from api.routers.admin_pipeline import tour_detail
-from api.services import alert_recipients, llm_connection_split, settings_registry, staff_sign_in_reset
+from api.services import alert_recipients, llm_connection_split, llm_connections, settings_registry, staff_sign_in_reset
 from api.services.data_coverage import build, registry
 from services.content_generation import tour_draft
 from services.content_workspace import sku, store
 from shared import admin_limits as L
-from shared import settings
-from shared.llm_client import app_profile, route_evidence
+from shared import cost_guard, settings
+from shared.llm_client import app_profile, batch_lane, route_evidence
 
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOW_RED = "cis.delivery.workflow_failure_red_pct"
 DEFAULTS = {L.REASON_MIN_KEY: 3, L.REASON_HIGH_IMPACT_MIN_KEY: 20, L.VIEW_AS_MAX_MINUTES_KEY: 60,
             L.VIEW_AS_DEFAULT_MINUTES_KEY: 30, L.ALERT_RECIPIENTS_MAX_KEY: 10, L.ALERT_ADDS_PER_DAY_KEY: 10,
             L.USAGE_ERROR_RED_PCT_KEY: 5, L.CRM_PASS_MAX_MINUTES_KEY: 120, L.DEMAND_AGE_MAX_DAYS_KEY: 30,
-            WORKFLOW_RED: 0}
+            WORKFLOW_RED: 0, L.BATCH_CAP_MAX_USD_KEY: 100, L.CONNECTION_ALERT_PCT_KEY: 80,
+            L.PROVIDER_ERROR_WARN_PCT_KEY: 5, L.PROVIDER_ERROR_RED_PCT_KEY: 50, L.QUOTA_WARN_PCT_KEY: 70,
+            L.QUOTA_RED_PCT_KEY: 90}
 TENANT = "00000000-0000-0000-0000-0000000000aa"
 
 
@@ -209,3 +212,53 @@ def test_no_request_model_has_a_reason_length_of_its_own():
                     and "td.REASON_MIN" not in ast.unparse(node.value):   # tour_draft.clean_reason checks these
                 own.append(f"{path.relative_to(REPO).as_posix()}:{node.lineno}")
     assert not own, f"use shared.admin_limits.OrdinaryReason / HighImpactReason: {own}"
+
+
+@pytest.mark.parametrize("role", sorted(staff_authz.ROLE_PERMS))
+def test_every_staff_role_may_read_the_limits(role):
+    """The forms of every role read them: customer_success and support start a view-as session without content.read."""
+    who = staff_authz.StaffPrincipal(kind="staff", role=role, perms=staff_authz.ROLE_PERMS[role])
+    assert staff_authz.denial_reason(who, "GET", "/admin/page-limits") is None
+
+
+def test_the_cap_of_a_batch_follows_the_setting(values):
+    def body(cap):
+        return admin_ai_gateway.BatchSendBody(consumer="s1_attempt1", tour_ids=[TENANT], cap_usd=cap)
+
+    assert body(100).cap_usd == 100
+    for bad in (0, 100.01, float("nan"), float("inf")):
+        with pytest.raises(ValidationError):
+            body(bad)
+    values[L.BATCH_CAP_MAX_USD_KEY] = 40
+    assert admin_page_limits.page_limits()["ai_batch"]["max_cap_usd"] == 40
+    with pytest.raises(ValidationError, match="at most 40 USD"):
+        body(41)
+    target = MagicMock(stage="s1_generate")
+    item = MagicMock(custom_id="zz-1")
+    with pytest.MonkeyPatch.context() as mp:   # the lane checks it again, whoever queued the batch
+        mp.setattr(batch_lane, "closed_reason", lambda: None)
+        mp.setattr(batch_lane, "stage_refusal", lambda stage: None)
+        with pytest.raises(batch_lane.BatchCapExceeded, match="at most 40 USD"):
+            batch_lane.guard(target, [item], 41)
+
+
+def test_a_connection_without_a_policy_alerts_at_the_setting(values):
+    def budget(spent):
+        p = cost_guard.policy_of({}, "zz-conn")
+        return cost_guard.ConnectionBudget("zz-conn", 100.0, spent, alert_pct=p.alert_pct)
+
+    assert not budget(79).alerting and budget(80).alerting
+    values[L.CONNECTION_ALERT_PCT_KEY] = 60
+    assert budget(60).alerting and cost_guard.ConnectionBudget("zz-conn", 100.0, 60.0).alerting
+    assert llm_connections._policy_defaults()["budget_alert_pct"] == 60
+    own = {"zz-conn": cost_guard.ConnectionCostPolicy(connection_key="zz-conn", alert_pct=95, stored=True)}
+    shown = llm_connections.policy_view(MagicMock(kind="bedrock"), cost_guard.policy_of(own, "zz-conn"))["cost_policy"]
+    assert (shown["alert_pct"], shown["default_alert_pct"]) == (95, 60)   # its own percent stays
+
+
+def test_the_colour_levels_follow_the_settings(values):
+    assert L.provider_error_levels() == {"warn_pct": 5, "red_pct": 50}
+    assert L.api_quota_levels() == {"warn_pct": 70, "red_pct": 90}
+    values.update({L.PROVIDER_ERROR_RED_PCT_KEY: 3, L.QUOTA_RED_PCT_KEY: 60})   # amber never starts above red
+    assert L.provider_error_levels() == {"warn_pct": 3, "red_pct": 3}
+    assert L.api_quota_levels() == {"warn_pct": 60, "red_pct": 60}

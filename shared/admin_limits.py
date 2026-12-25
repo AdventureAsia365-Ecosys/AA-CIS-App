@@ -35,10 +35,18 @@ ALERT_ADDS_PER_DAY_KEY = "cis.ops.alert_recipient_adds_per_day"
 USAGE_ERROR_RED_PCT_KEY = "cis.ops.usage_error_rate_red_pct"
 CRM_PASS_MAX_MINUTES_KEY = "cis.ops.crm_catalog_pass_max_minutes"
 DEMAND_AGE_MAX_DAYS_KEY = "cis.seo.demand_age_max_days"
+BATCH_CAP_MAX_USD_KEY = "cis.spend.batch_cap_max_usd"
+CONNECTION_ALERT_PCT_KEY = "cis.spend.connection_alert_pct_default"
+PROVIDER_ERROR_WARN_PCT_KEY = "cis.ops.provider_error_rate_warn_pct"
+PROVIDER_ERROR_RED_PCT_KEY = "cis.ops.provider_error_rate_red_pct"
+QUOTA_WARN_PCT_KEY = "cis.tenant.api_quota_warn_pct"
+QUOTA_RED_PCT_KEY = "cis.tenant.api_quota_red_pct"
 
 KEYS: tuple[str, ...] = (REASON_MIN_KEY, REASON_HIGH_IMPACT_MIN_KEY, VIEW_AS_MAX_MINUTES_KEY,
                          VIEW_AS_DEFAULT_MINUTES_KEY, ALERT_RECIPIENTS_MAX_KEY, ALERT_ADDS_PER_DAY_KEY,
-                         USAGE_ERROR_RED_PCT_KEY, CRM_PASS_MAX_MINUTES_KEY, DEMAND_AGE_MAX_DAYS_KEY)
+                         USAGE_ERROR_RED_PCT_KEY, CRM_PASS_MAX_MINUTES_KEY, DEMAND_AGE_MAX_DAYS_KEY,
+                         BATCH_CAP_MAX_USD_KEY, CONNECTION_ALERT_PCT_KEY, PROVIDER_ERROR_WARN_PCT_KEY,
+                         PROVIDER_ERROR_RED_PCT_KEY, QUOTA_WARN_PCT_KEY, QUOTA_RED_PCT_KEY)
 
 
 # ── reasons ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -105,3 +113,27 @@ def crm_pass_max_minutes() -> int:
 def demand_age_max_days() -> int:
     """The oldest the search demand of a ranking market may be."""
     return int(settings.get(DEMAND_AGE_MAX_DAYS_KEY))
+
+
+# ── AI gateway, partner quota ────────────────────────────────────────────────────────────────────────────────────
+
+def batch_cap_max_usd() -> float:
+    """The highest cost cap one gateway batch may carry (checked at the request and again before the batch is sent)."""
+    return float(settings.get(BATCH_CAP_MAX_USD_KEY))
+
+
+def connection_alert_pct_default() -> int:
+    """The share of its monthly budget at which an LLM connection without a policy row of its own alerts."""
+    return int(settings.get(CONNECTION_ALERT_PCT_KEY))
+
+
+def provider_error_levels() -> dict[str, float]:
+    """The error rates, in percent, from which AI gateway › Providers marks a provider amber and red."""
+    red = float(settings.get(PROVIDER_ERROR_RED_PCT_KEY))
+    return {"warn_pct": min(red, float(settings.get(PROVIDER_ERROR_WARN_PCT_KEY))), "red_pct": red}
+
+
+def api_quota_levels() -> dict[str, float]:
+    """The shares of its monthly API calls, in percent, above which a partner's quota is shown amber and red."""
+    red = float(settings.get(QUOTA_RED_PCT_KEY))
+    return {"warn_pct": min(red, float(settings.get(QUOTA_WARN_PCT_KEY))), "red_pct": red}

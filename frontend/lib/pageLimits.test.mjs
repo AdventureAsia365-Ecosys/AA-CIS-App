@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { workflowRed } from "./deliveryMetrics.ts";
 import { PAGE_LIMITS_API, minuteChoices, reasonRule, reasonRuleOf } from "./pageLimits.ts";
+import { quotaTone } from "../app/admin/tenants/_components/tenant360.ts";
 import { errorRateRed } from "./usageExplorer.ts";
 
 const LIMITS = {
@@ -67,4 +68,13 @@ test("the read is the API's route and no admin page text carries a reason length
   const own = files.filter((f) => /\b(3|20) (to|đến) \d{3,4} (characters|ký tự)|(at least|ít nhất) 20 (characters|ký tự)/i
     .test(readFileSync(`${root}app/admin/${f}`, "utf8")));
   assert.deepEqual(own, []);
+});
+
+test("a partner's quota is coloured by the levels of the answer, none without them", () => {
+  const levels = { warn_pct: 70, red_pct: 90 };
+  for (const [used, tone] of [[0, "ok"], [70, "ok"], [71, "warning"], [90, "warning"], [91, "danger"]]) {
+    assert.equal(quotaTone(used, levels), tone, String(used));
+  }
+  assert.equal(quotaTone(61, { warn_pct: 60, red_pct: 60 }), "danger");
+  assert.equal(quotaTone(100, undefined), "ok");
 });

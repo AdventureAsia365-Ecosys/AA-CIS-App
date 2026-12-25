@@ -183,11 +183,12 @@ test("an app profile: switching AI on, resuming bulk work or raising / clearing 
 });
 
 test("a connection: the backend's caps, stop, retries / alert (up) and low balance (down) groups", () => {
-  const c = { max_retries: 2, max_concurrency: 4, rpm_limit: 60, monthly_budget_usd: 100, cost_policy: null };
-  const now = connectionLimits(c, 80);
+  const c = { max_retries: 2, max_concurrency: 4, rpm_limit: 60, monthly_budget_usd: 100,
+    cost_policy: { alert_pct: 80, hard_stop: true } };
+  const now = connectionLimits(c);
   assert.equal(now.budget_alert_pct, 80);
   assert.equal(now.budget_hard_stop, true);
-  const worse = (body) => loosenedFields(now, connectionLimits(c, 80, body), CONNECTION_KINDS);
+  const worse = (body) => loosenedFields(now, connectionLimits(c, body), CONNECTION_KINDS);
   assert.deepEqual(worse({ rpm_limit: 120 }), ["rpm_limit"]);
   assert.deepEqual(worse({ monthly_budget_usd: null }), ["monthly_budget_usd"]);
   assert.deepEqual(worse({ max_retries: 3, budget_alert_pct: 90 }), ["max_retries", "budget_alert_pct"]);
@@ -197,7 +198,7 @@ test("a connection: the backend's caps, stop, retries / alert (up) and low balan
     ["low_balance_usd"]);
   assert.deepEqual(loosenedFields({ low_balance_usd: 10 }, { low_balance_usd: null }, CONNECTION_KINDS),
     ["low_balance_usd"]);
-  const policy = connectionLimits({ ...c, cost_policy: { alert_pct: 60, hard_stop: false } }, 80);
+  const policy = connectionLimits({ ...c, cost_policy: { alert_pct: 60, hard_stop: false } });
   assert.equal(policy.budget_alert_pct, 60);
   assert.equal(policy.budget_hard_stop, false);
 });

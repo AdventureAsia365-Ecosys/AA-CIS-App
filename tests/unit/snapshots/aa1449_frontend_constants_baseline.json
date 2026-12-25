@@ -1,5 +1,5 @@
 {
- "_doc": "AA-1449 part b baseline: policy-named numeric constants of frontend/ on 20/12/2026 (<file>:<name> -> count), not classified yet. Only shrinks. AA-1255: app/admin and lib are classified; what is left there are the inline colour levels (<file>:rate-level) named in its implementation note.",
+ "_doc": "AA-1449 part b baseline: policy-named numeric constants of frontend/ on 20/12/2026 (<file>:<name> -> count), not classified yet. Only shrinks. AA-1255: app/admin and lib are classified; nothing is left there.",
  "findings": {
   "app/_kit/MermaidDiagram.tsx:MAX_SOURCE": 1,
   "app/_kit/SessionKeepAlive.tsx:MIN_DELAY_MS": 1,
@@ -11,9 +11,7 @@
   "app/_kit/core/webVitals.ts:FORWARD_MAX_BYTES": 1,
   "app/_kit/core/webVitals.ts:ROUTE_MAX_CHARS": 1,
   "app/_kit/core/webVitals.ts:ROUTE_MAX_SEGMENTS": 1,
-  "app/admin/tenants/_components/TenantDetail.tsx:rate-level": 3,
   "app/api/auth/admin-logout/route.ts:VIEW_AS_END_TIMEOUT_MS": 1,
-  "app/api/web-vitals/route.ts:FORWARD_TIMEOUT_MS": 1,
-  "lib/aiGateway.ts:rate-level": 2
+  "app/api/web-vitals/route.ts:FORWARD_TIMEOUT_MS": 1
  }
 }

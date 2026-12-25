@@ -75,6 +75,7 @@ import structlog
 
 from api.core.error_ref import log_exception_ref, public_error
 from api.services import platform_cost
+from shared import admin_limits
 from shared.llm_client.expected_refusal import EXPECTED_SQL
 
 logger = structlog.get_logger()
@@ -892,7 +893,7 @@ async def read_providers(pool, *, now: Optional[datetime] = None, crm_usage_rows
                    "month_usd": round(sum(s["month_usd"] for s in spends), 4),
                    "llm_month_usd": ai_spend["total_usd"] if ai_spend else None,
                    "llm_month_by_family": ai_spend["by_provider"] if ai_spend else None},
-        "errors": errors,
+        "errors": errors, "error_levels": admin_limits.provider_error_levels(),   # AA-1255: the colours
     }
 
 

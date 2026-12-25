@@ -25,11 +25,12 @@ test("latencyText: milliseconds below a second, seconds above", () => {
 });
 
 test("errorRateTone: a few failures stay quiet, most failing is danger", () => {
-  assert.equal(errorRateTone(null), "neutral");
-  assert.equal(errorRateTone(0), "neutral");
-  assert.equal(errorRateTone(4.9), "neutral");
-  assert.equal(errorRateTone(12.5), "warning");
-  assert.equal(errorRateTone(50), "danger");
+  const levels = { warn_pct: 5, red_pct: 50 };
+  for (const [rate, tone] of [[null, "neutral"], [0, "neutral"], [4.9, "neutral"], [5, "warning"], [12.5, "warning"],
+    [50, "danger"]]) assert.equal(errorRateTone(rate, levels), tone, String(rate));
+  assert.equal(errorRateTone(12.5, { warn_pct: 2, red_pct: 10 }), "danger");   // the levels of the answer decide
+  assert.equal(errorRateTone(0, { warn_pct: 0, red_pct: 1 }), "neutral");      // no failure is never coloured
+  assert.equal(errorRateTone(99, undefined), "neutral");                       // an older API: no level, no colour
 });
 
 test("providerSwitch: only a switchable row with a key, and it flips the switch", () => {

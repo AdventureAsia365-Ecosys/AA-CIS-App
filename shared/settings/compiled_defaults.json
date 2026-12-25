@@ -7209,6 +7209,78 @@
    }
   },
   {
+   "key": "cis.ops.provider_error_rate_red_pct",
+   "app": "cis",
+   "area": "ops",
+   "label": "AI providers: error rate shown in red",
+   "description": "The share of failed calls, in percent, from which AI gateway > Providers marks the error rate of a provider in red. It changes a colour only: no alert and no stop. Read by shared/admin_limits.py.",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 1,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 50,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "From which share of failed calls a provider's error rate is marked in red.",
+     "raise": "Red shows later, only when nearly every call fails.",
+     "lower": "Red shows sooner, for a provider that still answers most calls.",
+     "when": "Lower it when a provider that fails often is still only amber.",
+     "example": "With the default of 50, a provider that fails half of its calls is red."
+    },
+    "vi": {
+     "what": "Tỉ lệ lượt gọi lỗi mà từ đó tỉ lệ lỗi của một nhà cung cấp hiện màu đỏ.",
+     "raise": "Hiện đỏ muộn hơn, chỉ khi gần như mọi lượt gọi đều lỗi.",
+     "lower": "Hiện đỏ sớm hơn, kể cả khi nhà cung cấp vẫn trả lời phần lớn lượt gọi.",
+     "when": "Giảm khi một nhà cung cấp hay lỗi mà vẫn chỉ hiện màu hổ phách.",
+     "example": "Với mặc định 50, nhà cung cấp lỗi một nửa số lượt gọi hiện đỏ."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.provider_error_rate_warn_pct",
+   "app": "cis",
+   "area": "ops",
+   "label": "AI providers: error rate shown in amber",
+   "description": "The share of failed calls, in percent, from which AI gateway > Providers marks the error rate of a provider in amber. A value above cis.ops.provider_error_rate_red_pct counts as that one. It changes a colour only: no alert and no stop. Read by shared/admin_limits.py.",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 0,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 5,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "From which share of failed calls a provider's error rate is marked in amber.",
+     "raise": "Amber shows later; a slow decline is easier to miss.",
+     "lower": "Amber shows sooner, also for a few failures.",
+     "when": "Change it when amber marks normal days, or stays away on a bad one.",
+     "example": "With the default of 5, a provider with 5 % failed calls is amber and one with 4.9 % is not."
+    },
+    "vi": {
+     "what": "Tỉ lệ lượt gọi lỗi mà từ đó tỉ lệ lỗi của một nhà cung cấp hiện màu hổ phách.",
+     "raise": "Màu hổ phách hiện muộn hơn; dễ bỏ sót khi chất lượng giảm dần.",
+     "lower": "Màu hổ phách hiện sớm hơn, kể cả khi chỉ có vài lỗi.",
+     "when": "Đổi khi màu này hiện vào ngày bình thường, hoặc không hiện vào ngày có sự cố.",
+     "example": "Với mặc định 5, nhà cung cấp có 5 % lượt gọi lỗi hiện màu hổ phách, 4,9 % thì không."
+    }
+   }
+  },
+  {
    "key": "cis.ops.qf_drift_alert_pct",
    "app": "cis",
    "area": "ops",
@@ -18423,6 +18495,42 @@
    }
   },
   {
+   "key": "cis.spend.batch_cap_max_usd",
+   "app": "cis",
+   "area": "spend",
+   "label": "AI batch: highest cost cap (USD)",
+   "description": "The highest cost cap a person may give one batch on AI gateway > Batches. A higher one is refused (422), and the batch is checked again before anything is sent. The cap of the batch and the AI budgets still decide what it may spend. Read by shared/admin_limits.py. 1-500 USD.",
+   "value_type": "usd",
+   "unit": "USD",
+   "min_value": 1,
+   "max_value": 500,
+   "allowed_values": null,
+   "default_value": 100,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The most money, in US dollars, that anybody may allow for one AI batch.",
+     "raise": "One batch may be given a larger amount; a mistake in one batch can cost more.",
+     "lower": "Large batches must be split into several.",
+     "when": "Raise it when a planned batch is estimated above it; lower it when the month's AI budget is tight.",
+     "example": "With the default of 100 USD, a batch with a cap of 120 USD is refused: send two batches."
+    },
+    "vi": {
+     "what": "Số tiền tối đa (đô la Mỹ) mà một người được phép đặt làm trần cho một lô AI.",
+     "raise": "Một lô được đặt trần lớn hơn; một lô sai có thể tốn nhiều tiền hơn.",
+     "lower": "Lô lớn phải tách thành nhiều lô.",
+     "when": "Tăng khi một lô đã lên kế hoạch có ước tính vượt mức này; giảm khi ngân sách AI của tháng eo hẹp.",
+     "example": "Với mặc định 100 USD, lô có trần 120 USD bị từ chối: hãy gửi hai lô."
+    }
+   }
+  },
+  {
    "key": "cis.spend.ce_daily_refresh_enabled",
    "app": "cis",
    "area": "spend",
@@ -18527,6 +18635,42 @@
      "lower": "Dấu cũ hiện sớm hơn, kể cả khi lượt kiểm hằng ngày chỉ trễ một chút.",
      "when": "Giữ ở mức hơn một ngày một chút khi lượt kiểm hằng ngày đang bật; tăng lên khi cố ý tắt lượt kiểm.",
      "example": "Với mặc định 36 giờ, số lấy sáng hôm qua vẫn ổn, số lấy từ hai ngày trước hiện Stale."
+    }
+   }
+  },
+  {
+   "key": "cis.spend.connection_alert_pct_default",
+   "app": "cis",
+   "area": "spend",
+   "label": "AI connection budget alert at (% of the budget)",
+   "description": "The share of its monthly budget at which an AI connection without an alert percent of its own raises the bell and the e-mail; also the value an emptied alert percent goes back to on AI gateway > Connections. A connection with its own percent keeps it. Read by shared/admin_limits.py.",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 1,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 80,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "At what share of its monthly budget an AI connection warns the staff, when nobody set a percent for that connection.",
+     "raise": "Warnings come later, closer to the limit.",
+     "lower": "Warnings come earlier and more often.",
+     "when": "Lower it when a connection reaches its budget before anybody reacts; raise it when the warnings are noise.",
+     "example": "With the default of 80 %, a connection with a budget of 50 USD warns at 40 USD."
+    },
+    "vi": {
+     "what": "Ở mức bao nhiêu phần trăm ngân sách tháng thì một kết nối AI báo cho nhân viên, khi chưa ai đặt mức riêng cho kết nối đó.",
+     "raise": "Cảnh báo đến muộn hơn, sát giới hạn hơn.",
+     "lower": "Cảnh báo đến sớm hơn và thường xuyên hơn.",
+     "when": "Giảm khi một kết nối hết ngân sách trước khi kịp xử lý; tăng khi cảnh báo thành nhiễu.",
+     "example": "Với mặc định 80 %, kết nối có ngân sách 50 USD báo khi đã dùng 40 USD."
     }
    }
   },
@@ -20873,6 +21017,78 @@
      "lower": "shadow: chỉ ghi lại để xem xét; off: bước kiểm không chạy, chỉ còn bước AI rà câu khẳng định phía sau có thể bắt được.",
      "when": "Giữ shadow cho tới khi một lần chạy đo được cho thấy các đánh dấu là đúng; sau đó chuyển sang enforce với lần chạy đó làm bằng chứng.",
      "example": "Với mặc định shadow: ngày của chuyến đi là safari bằng xe jeep trong một vườn quốc gia có báo hoa mai sinh sống. Câu 'Trong chuyến safari bạn sẽ gặp những con báo' được ghi lại, không bị viết lại; câu 'Vườn là nơi sinh sống của báo hoa mai' không bao giờ bị đánh dấu."
+    }
+   }
+  },
+  {
+   "key": "cis.tenant.api_quota_red_pct",
+   "app": "cis",
+   "area": "tenant",
+   "label": "Partner API quota shown in red",
+   "description": "The share of its monthly API calls, in percent, above which a partner's page shows the quota in red. It changes a colour only: the quota itself is unchanged. Read by shared/admin_limits.py.",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 1,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 90,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Above which share of its monthly API calls a partner's quota is shown in red.",
+     "raise": "Red shows only when the partner has almost no calls left.",
+     "lower": "Red shows sooner, while the partner still has calls left.",
+     "when": "Lower it when a larger plan takes some days to agree with the partner.",
+     "example": "With the default of 90, a partner that used 91 % of its calls is red."
+    },
+    "vi": {
+     "what": "Tỉ lệ số lượt gọi API trong tháng mà vượt qua đó hạn mức của đối tác hiện màu đỏ.",
+     "raise": "Chỉ hiện đỏ khi đối tác gần như hết lượt gọi.",
+     "lower": "Hiện đỏ sớm hơn, khi đối tác vẫn còn lượt gọi.",
+     "when": "Giảm khi cần vài ngày để thống nhất gói lớn hơn với đối tác.",
+     "example": "Với mặc định 90, đối tác đã dùng 91 % số lượt gọi hiện đỏ."
+    }
+   }
+  },
+  {
+   "key": "cis.tenant.api_quota_warn_pct",
+   "app": "cis",
+   "area": "tenant",
+   "label": "Partner API quota shown in amber",
+   "description": "The share of its monthly API calls, in percent, above which a partner's page shows the quota in amber. A value above cis.tenant.api_quota_red_pct counts as that one. It changes a colour only: the quota itself is unchanged. Read by shared/admin_limits.py.",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 0,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 70,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Above which share of its monthly API calls a partner's quota is shown in amber.",
+     "raise": "Amber shows later, with less time to talk to the partner.",
+     "lower": "Amber shows sooner, for partners far from their limit.",
+     "when": "Change it when staff notice a partner near its limit too late, or see amber too often.",
+     "example": "With the default of 70, a partner that used 71 % of its calls is amber."
+    },
+    "vi": {
+     "what": "Tỉ lệ số lượt gọi API trong tháng mà vượt qua đó hạn mức của đối tác hiện màu hổ phách.",
+     "raise": "Màu này hiện muộn hơn, còn ít thời gian để trao đổi với đối tác.",
+     "lower": "Màu này hiện sớm hơn, cả với đối tác còn xa giới hạn.",
+     "when": "Đổi khi nhân viên nhận ra đối tác sắp hết hạn mức quá muộn, hoặc thấy màu này quá thường xuyên.",
+     "example": "Với mặc định 70, đối tác đã dùng 71 % số lượt gọi hiện màu hổ phách."
     }
    }
   },

@@ -1,4 +1,4 @@
-"""AA-1255 (S322) — CIS NEXT_cis: the ten limits of the CIS admin pages in shared.setting_definition (conftest replays
+"""AA-1255 (S322) — CIS NEXT_cis: the sixteen limits of the CIS admin pages in shared.setting_definition (conftest replays
 every migration). Each row equals the compiled default the API falls back to; a value stays within its bounds, so the floors
 of the reasons and the ceiling of a view-as session hold in the database too; a re-run changes nothing. Runs in a
 transaction that is rolled back; invented values only."""
@@ -30,6 +30,12 @@ EXPECTED = {   # key: (default, min, max, value_type, area)
     L.CRM_PASS_MAX_MINUTES_KEY: (120, 10, 1440, "int", "ops"),
     L.DEMAND_AGE_MAX_DAYS_KEY: (30, 1, 365, "int", "seo"),
     "cis.delivery.workflow_failure_red_pct": (0, 0, 100, "pct", "delivery"),
+    L.BATCH_CAP_MAX_USD_KEY: (100, 1, 500, "usd", "spend"),
+    L.CONNECTION_ALERT_PCT_KEY: (80, 1, 100, "pct", "spend"),
+    L.PROVIDER_ERROR_WARN_PCT_KEY: (5, 0, 100, "pct", "ops"),
+    L.PROVIDER_ERROR_RED_PCT_KEY: (50, 1, 100, "pct", "ops"),
+    L.QUOTA_WARN_PCT_KEY: (70, 0, 100, "pct", "tenant"),
+    L.QUOTA_RED_PCT_KEY: (90, 1, 100, "pct", "tenant"),
 }
 INS = ("INSERT INTO shared.setting_value (key, value, version, proposed_by, reason, evidence_ref) "
        "VALUES ($1, $2::jsonb, 1, 'admin:zz-a', 'zz test: a reason of at least twenty characters', NULL) RETURNING id")
@@ -59,7 +65,8 @@ async def test_setting_rows_are_the_compiled_defaults(conn):
         d = settings.definition(key)
         assert json.loads(row["d"]) == default == d.default_value, key
         assert (row["lo"], row["hi"], row["value_type"]) == (lo, hi, value_type), key
-        assert (row["app"], row["area"], row["scope_kind"], row["approval"]) == ("cis", area, "platform", "single")
+        assert (row["app"], row["area"], row["scope_kind"], row["approval"]) == (
+            "cis", area, "platform", "maker_checker" if area == "spend" else "single")
         assert row["evidence_required"] is False and row["env_override"] is None and row["enforced"] is True, key
         assert row["guided"] is True and row["label"] == d.label, key
 
