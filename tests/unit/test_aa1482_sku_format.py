@@ -4,9 +4,11 @@ folder match. Invented tours; the only real names are cities and airports of the
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 
 import pytest
 
+from api.core import readiness
 from api.services import settings_registry
 from services.content_workspace import sku as S, sku_format as F, sku_places as P, sku_proposal as SP
 from services.photos import match as M, sku_backfill as SB
@@ -16,6 +18,7 @@ FMT = F.SkuFormat("CC-AAA-YYNNN", 26)
 AIRPORTS = {("ZA", "velmora"): frozenset({"VLM"}), ("ZA", "corran"): frozenset({"CRN", "CRX"}),
             ("ZA", "orrin"): frozenset({"ORR"})}
 COUNTRIES = {"zalm": "ZA"}
+MIGRATIONS = Path(__file__).resolve().parents[2] / "api" / "migrations"
 T1, T2, T3 = (f"{c * 8}-0000-4000-8000-000000000000" for c in "123")
 
 
@@ -157,3 +160,19 @@ def test_the_mapping_import_gives_no_tour_another_tours_old_sku():
               "aa_name": None}]
     rows = [{"country": "Zalm", "tour_name": "Orrin Ride", "sku": "ZA-VLM-028", "status": "Match"}]
     assert SB.plan_rows(rows, tours, [(T1, "ZA-VLM-028")]).rows[0].outcome == SB.SKU_ON_OTHER_TOUR
+
+
+# ── readiness ─────────────────────────────────────────────────────────────────────────────────────────────────────
+def test_readiness_requires_the_number_the_tables_shipped_under():
+    """The tables ship first, in their own PR, and get their number then. Until that file is on main there is nothing to
+    compare (the migration preflight refuses a readiness key without a file)."""
+    files = [f.name for f in MIGRATIONS.glob("[0-9]*_aa1482_tour_sku_alias_proposal.sql")]
+    if not files:
+        pytest.skip("the tour SKU tables migration is not on main yet")
+    assert len(files) == 1, files
+    number = int(files[0].split("_", 1)[0])
+    assert number in readiness.REQUIRED_CIS_ABOVE_GAP, (
+        f"the tour SKU tables are CIS {number}: set that number (and its comment) in api/core/readiness.py")
+    settings_files = [f.name for f in MIGRATIONS.glob("[0-9]*_aa1482_tour_sku_settings.sql")]
+    assert not {int(n.split("_", 1)[0]) for n in settings_files} & set(readiness.REQUIRED_CIS_ABOVE_GAP), (
+        "readiness names the settings file, which it does not need")
