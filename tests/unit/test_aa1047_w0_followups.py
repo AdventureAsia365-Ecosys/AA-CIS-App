@@ -77,9 +77,9 @@ def test_stats_split_keeps_outages_and_text_integrity_apart():
     integrity = _f9("TEXT_INTEGRITY: a sentence ends mid-word")
     decided = {**_f9(), "blocking": False, "f9_policy": {"classes": {fp.JUDGE_UNAVAILABLE: 1}}}
     out = f9_stats_split([("blog", promise), ("blog", outage), ("blog", integrity), ("linkedin", decided)])
-    assert out["by_channel"]["blog"] == {"failed": 1, "blocking_failed": 1, "failed_judge_unavailable": 1,
-                                         "failed_text_integrity": 1}
-    assert out["by_channel"]["linkedin"]["failed"] == 0
+    assert out["by_channel"]["blog"] == {"failed_content": 1, "blocking_failed_content": 1,
+                                         "failed_judge_unavailable": 1, "failed_text_integrity": 1}
+    assert out["by_channel"]["linkedin"]["failed_content"] == 0
     assert out["classes"]["blog"] == {fp.TRIP_PROMISE: 1, fp.JUDGE_UNAVAILABLE: 1, fp.TEXT_INTEGRITY: 1}
 
 

@@ -226,3 +226,50 @@ async def test_a_number_of_the_gate_pivot_is_the_total_of_the_list_it_opens(ctx)
     assert everything["total"] == sum(g["failed"] for g in stats["gates"])
     asked = await _pieces(pool, tenant, gate="F2_lexicon", status="processing")
     assert asked["total"] == 1
+
+
+def _entry(gate, passed=False, **kw):
+    return {"gate": gate, "passed": passed, **kw}
+
+
+@pytest.mark.asyncio
+async def test_a_failed_flag_that_is_not_in_the_ledger_is_counted_and_listed(ctx):
+    """One result per piece and gate from the ledger and the flags together, in the numbers and in the list alike."""
+    pool, (tenant, _), _ = ctx
+    outage = {"f9_policy": {"classes": {"judge_unavailable": 1}}}
+    promise = {"f9_policy": {"classes": {"trip_promise": 2}}}
+    warn = {"blocking": False}
+    pieces = {   # name: (channel, ledger, flags)
+        "flag only": ("blog", [], [_entry("F13_hygiene", **warn), _entry("F9_cta_fact", **outage)]),   # no "blocking" key
+        "in both": ("blog", [_entry("F13_hygiene", blocking=True), _entry("F9_cta_fact", blocking=True, **promise)],
+                    [_entry("F13_hygiene", **warn), _entry("F9_cta_fact", **warn, **promise)]),
+        "ledger passed, flag failed": ("blog", [_entry("F13_hygiene", True)], [_entry("F13_hygiene", **warn)]),
+        "twice in the ledger": ("blog", [_entry("F13_hygiene", **warn), _entry("F13_hygiene", blocking=True)], []),
+        "passed": ("blog", [_entry("F13_hygiene", True), _entry("F9_cta_fact", True)], None),
+        "ledger only": ("linkedin", [_entry("F13_hygiene", **warn), _entry("F9_cta_fact", **outage)], None),
+    }
+    ids = {}
+    for name, (channel, ledger, flags) in pieces.items():
+        ids[name] = await _piece(pool, tenant, channel, "approved", 1)
+        await pool.execute(
+            "UPDATE acp_shared.content_piece SET gate_ledger = $2::jsonb, flags = $3::jsonb WHERE piece_id = $1::uuid",
+            ids[name], json.dumps(ledger), None if flags is None else json.dumps(flags))
+
+    stats = await admin_content_quality.stats(_request(pool), days=30, tenant_id=str(tenant), x_admin_secret=SECRET)
+    rows = {(g["gate"], g["channel"]): g for g in stats["gates"]}
+    assert {k: (g["runs"], g["failed"], g["blocking_failed"]) for k, g in rows.items()} == {
+        ("F13_hygiene", "blog"): (5, 4, 2), ("F13_hygiene", "linkedin"): (1, 1, 0),
+        ("F9_cta_fact", "blog"): (3, 2, 1), ("F9_cta_fact", "linkedin"): (1, 1, 1)}
+    for (gate, channel), g in rows.items():
+        opened = await _pieces(pool, tenant, gate=gate, channel=channel, date_from=stats["date_from"])
+        assert opened["total"] == len(opened["data"]) == g["failed"], (gate, channel)
+    hygiene = await _pieces(pool, tenant, gate="F13_hygiene", date_from=stats["date_from"])
+    assert {p["piece_id"] for p in hygiene["data"]} == set(ids.values()) - {ids["passed"]}
+    assert hygiene["by_channel"] == {"blog": 4, "linkedin": 1}
+
+    blog, linkedin = rows[("F9_cta_fact", "blog")], rows[("F9_cta_fact", "linkedin")]
+    assert (blog["failed_content"], blog["blocking_failed_content"], blog["failed_judge_unavailable"]) == (1, 1, 1)
+    assert (linkedin["failed_content"], linkedin["failed_judge_unavailable"]) == (0, 1)
+    assert all(g["failed"] == g["failed_content"] + g["failed_judge_unavailable"] for g in (blog, linkedin))
+    assert stats["f9_classes"] == {"blog": {"judge_unavailable": 1, "trip_promise": 2},
+                                   "linkedin": {"judge_unavailable": 1}}

@@ -15,10 +15,20 @@ from shared.repository.jsonb_sql import FLAGS, GATE_LEDGER
 
 PIECE_CHANNEL = "COALESCE(cp.channel, agr.channel)"
 WRITTEN = "cp.status <> 'processing'"
-# /stats: one row per gate that ran on a written piece; the caller adds its own conditions with AND.
+# The one source of what the gates found on piece ``cp``: one row per gate, from the ledger and the flags together (a
+# warning can be kept in the flags only). A gate recorded more than once counts once: a failed entry before a passed
+# one, then a blocking one, then the ledger's. A flag never blocks. /stats counts these rows, the pieces list filters
+# on them, so a number and the list it opens can not differ.
+GATE_RESULTS = f"""(SELECT DISTINCT ON (gate) e->>'gate' AS gate, e AS entry,
+                    COALESCE((e->>'passed')::boolean = false, false) AS failed,
+                    COALESCE((e->>'passed')::boolean = false, false) AND COALESCE((e->>'blocking')::boolean, true)
+                        AND ord <= jsonb_array_length({GATE_LEDGER}) AS blocking_failed
+             FROM jsonb_array_elements({GATE_LEDGER} || {FLAGS}) WITH ORDINALITY AS x(e, ord)
+             ORDER BY gate, failed DESC, blocking_failed DESC, ord)"""
+# /stats: one row per gate with a result on a written piece; the caller adds its own conditions with AND.
 GATE_RUNS = f"""FROM acp_shared.content_piece cp
             LEFT JOIN acp_shared.angle_gate_request agr ON agr.request_id = cp.angle_gate_request_id
-            CROSS JOIN LATERAL jsonb_array_elements({GATE_LEDGER}) g
+            CROSS JOIN LATERAL {GATE_RESULTS} g
             WHERE {WRITTEN}"""
 _PUBLISHED_PIECE = ("EXISTS (SELECT 1 FROM acp_shared.publish_log pub "
                     "WHERE pub.piece_id = cp.piece_id AND pub.status = 'published')")
@@ -71,8 +81,7 @@ def piece_filters(tenant_id, channel, status, gate, q, *, published=None, date_f
     w = Where("true").eq("cp.tenant_id", tenant_id, "::uuid").eq(PIECE_CHANNEL, channel).eq("cp.status", status)
     if gate:
         w.conditions.append(
-            f"EXISTS (SELECT 1 FROM jsonb_array_elements({GATE_LEDGER} || {FLAGS}) g "
-            f"WHERE g->>'gate' = {w.bind(gate)} AND (g->>'passed')::boolean = false)")
+            f"EXISTS (SELECT 1 FROM {GATE_RESULTS} g WHERE g.gate = {w.bind(gate)} AND g.failed)")
         if not status:   # what a gate found counts once the piece is written: the same pieces /stats counts
             w.conditions.append(WRITTEN)
     if q:
