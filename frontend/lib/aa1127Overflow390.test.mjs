@@ -51,14 +51,14 @@ test("Jev Decisions: the colour legend wraps", () => {
   assert.match(legend.slice(0, 300), /display: "flex", flexWrap: "wrap"/);
 });
 
-test("Tenant QA review log: every badge or label holding a check id or gate key may break anywhere", () => {
-  const src = code("../app/admin/tenant-qa/review-log/page.tsx");
-  // AA-1111 (S303): the kit Badge is one line by default; this page opts back in to wrapping for its long tokens.
-  assert.match(src, /const tokenBadge: React\.CSSProperties = \{ maxWidth: "100%", overflowWrap: "anywhere", whiteSpace: "normal" \}/);
-  assert.match(src, /<Badge key=\{i\} tone="neutral" style=\{tokenBadge\}>\{item\.check_id\}<\/Badge>/);
-  assert.match(src, /<Badge key=\{checkId\} tone=\{[^}]*\} style=\{tokenBadge\}>/);
-  // the fixed-width gate labels of both gate lists
-  assert.equal(src.match(/\.\.\.tokenText, width: 1[56]0, flexShrink: 0/g)?.length, 2);
+test("Tenant QA review log: every badge or label holding a check or gate name may break anywhere", () => {
+  const parts = code("../app/admin/tenant-qa/review-log/parts.tsx");
+  // AA-1111 (S303): the kit Badge is one line by default; this page opts back in to wrapping for its long names.
+  assert.match(parts, /export const tokenBadge: React\.CSSProperties = \{ maxWidth: "100%", overflowWrap: "anywhere", whiteSpace: "normal" \}/);
+  // the labels of both gate lists come from the one bar list
+  assert.match(parts, /\.\.\.tokenText, width: "45%", maxWidth: 320, flexShrink: 0/);
+  assert.match(code("../app/admin/tenant-qa/review-log/Escalations.tsx"), /<Badge tone="neutral" style=\{tokenBadge\}>\{name\(id\)\}/);
+  assert.equal(code("../app/admin/tenant-qa/review-log/Statistics.tsx").match(/<Bars /g)?.length, 2);
 });
 
 test("TenantSelect: the search placeholder fits the 200 px filter-bar box (EN and VI)", () => {

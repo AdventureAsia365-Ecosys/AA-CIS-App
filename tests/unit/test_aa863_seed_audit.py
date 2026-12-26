@@ -264,14 +264,16 @@ async def test_list_pieces_attaches_the_seed_of_each_row(monkeypatch):
     monkeypatch.setattr(cq.seed_audit, "load_piece_seeds", loader)
     conn = AsyncMock()
     conn.fetchval.side_effect = [False, 2]
-    conn.fetch.return_value = [{"piece_id": p1, "failed_gates": "[]", "flag_gates": "[]"},
-                               {"piece_id": p2, "failed_gates": "[]", "flag_gates": "[]"}]
+    conn.fetch.side_effect = [[{"channel": "blog", "n": 2}],
+                              [{"piece_id": p1, "failed_gates": "[]", "flag_gates": "[]"},
+                               {"piece_id": p2, "failed_gates": "[]", "flag_gates": "[]"}]]
     out = await cq.list_pieces(_request(conn), limit=50, offset=0, tenant_id=None, channel=None, status=None,
                                gate=None, q=None, label=None, sort="created_at", sort_dir="desc",
                                x_admin_secret=SECRET)
     loader.assert_awaited_once()
     assert loader.await_args.args[1] == [p1, p2]
     assert out["data"][0]["seed"] == seed and out["data"][1]["seed"] is None
+    assert out["by_channel"] == {"blog": 2}
 
 
 @pytest.mark.asyncio
@@ -279,16 +281,16 @@ async def test_list_slate_passes_live_ids_and_attaches_the_seed(monkeypatch):
     sid = uuid.uuid4()
     monkeypatch.setattr(admin_dashboard, "live_segment_labels",
                         AsyncMock(return_value={"old1": ("live1", "Delhi", "explore")}))
-    loader = AsyncMock(return_value={str(sid): {"atom_id": "a1", "mismatch": True}})
+    loader = AsyncMock(return_value={str(sid): {"atom_id": "a1", "place": "Delhi", "country": "India", "mismatch": True}})
     monkeypatch.setattr(admin_dashboard.seed_audit, "load_subject_seeds", loader)
     conn = AsyncMock()
-    conn.fetch.return_value = [
+    conn.fetch.side_effect = [[{"state": "proposed", "n": 1}], [
         {"subject_id": sid, "tenant_id": uuid.uuid4(), "tenant_name": "WanderLux", "channel": "blog",
          "state": "proposed", "score": 1.0, "segment_id": "old1", "route_id": None, "cleared_bar_reason": "{}",
          "created_at": "2026-10-16T00:00:00", "canonical_place": "stale", "canonical_action": "visit",
          "hub_name": None, "route_tour_name": None, "route_segment_count": None, "segment_tour_names": None,
          "route_tour_id": None, "route_first_segment_id": None, "route_first_place": None, "route_country": None},
-    ]
+    ]]
     pool = MagicMock()
     ctx = MagicMock()
     ctx.__aenter__ = AsyncMock(return_value=conn)
@@ -301,7 +303,7 @@ async def test_list_slate_passes_live_ids_and_attaches_the_seed(monkeypatch):
     assert tenant_arg == TENANT
     assert (subjects[0]["segment_id"], subjects[0]["canonical_place"]) == ("live1", "Delhi")
     row = out["data"][0]
-    assert row["seed"] == {"atom_id": "a1", "mismatch": True}
+    assert row["seed"] == {"place": "Delhi", "country": "India", "mismatch": True}   # the rest is in the drawer
     for internal in ("route_tour_id", "route_first_segment_id", "route_first_place", "route_country"):
         assert internal not in row
 

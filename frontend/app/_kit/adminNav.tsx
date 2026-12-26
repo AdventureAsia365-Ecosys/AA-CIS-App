@@ -17,7 +17,7 @@
 // the current route (no active state, no breadcrumb); a role sees them through lib/rbac.ts canSeeNavItem.
 
 import {
-  Cpu, Gauge, Users, Upload, Wand2, ClipboardList, Library, Settings, Wallet, UserCog, Radio,
+  Cpu, Gauge, Users, Upload, Wand2, ClipboardList, Library, Settings, Wallet, UserCog,
   Puzzle, ListChecks, Scale, Search, Image as ImageIcon, BookOpen, BarChart3, ShieldAlert, ShieldCheck,
   Boxes, ScrollText, ShieldUser, FlaskConical, BellRing, MapPin, Network, Eraser, Building2, FileText, Hotel, Table2, BookMarked, Quote,
   Newspaper, CreditCard, FileStack, PenLine, UserCheck, ChartColumn, Palette, MapPinned,
@@ -81,7 +81,6 @@ const ICONS: Record<NavIcon, React.ReactNode> = {
   seo: <Search size={16} />,
   settings: <Settings size={16} />,
   quality: <ShieldCheck size={16} />,
-  trace: <Radio size={16} />,
   reviewLog: <BarChart3 size={16} />,
   slate: <FileStack size={16} />,
   compliance: <ShieldAlert size={16} />,

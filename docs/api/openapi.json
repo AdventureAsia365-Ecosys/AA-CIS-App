@@ -18183,6 +18183,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "format": "date",
                   "type": "string"
                 },
                 {
@@ -18199,6 +18200,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "format": "date",
                   "type": "string"
                 },
                 {
@@ -18229,6 +18231,25 @@
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "description": "one piece: its lineage and publish record",
+            "in": "query",
+            "name": "piece_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "one piece: its lineage and publish record",
+              "title": "Piece Id"
             }
           },
           {
@@ -18303,6 +18324,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "format": "date",
                   "type": "string"
                 },
                 {
@@ -18321,6 +18343,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "format": "date",
                   "type": "string"
                 },
                 {
@@ -18341,6 +18364,38 @@
               "minimum": 1,
               "title": "Top N",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tenant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tenant Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
             }
           },
           {
@@ -18417,6 +18472,72 @@
               "minimum": 1,
               "title": "Top N",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tenant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tenant Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
             }
           },
           {
@@ -18707,6 +18828,40 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
             }
           },
           {
@@ -27467,6 +27622,60 @@
             }
           },
           {
+            "in": "query",
+            "name": "published",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "yes",
+                    "no"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Published"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
             "in": "header",
             "name": "x-admin-secret",
             "required": false,
@@ -28966,7 +29175,7 @@
     },
     "/admin/content-quality/stats": {
       "get": {
-        "description": "Per-gate runs / fails / blocking fails on final pieces, and per-tenant outcomes.",
+        "description": "Per-gate runs / fails / blocking fails on final pieces, and per-tenant outcomes: of the last `days` days, or of\nthe days asked for (`days` answers null then). `date_from` answers the first day counted, for the pieces list.",
         "operationId": "stats_admin_content_quality_stats_get",
         "parameters": [
           {
@@ -28995,6 +29204,40 @@
                 }
               ],
               "title": "Tenant Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
             }
           },
           {
@@ -32705,7 +32948,7 @@
     },
     "/admin/dashboard/slate": {
       "get": {
-        "description": "acp_shared.subject (the Slate proposal, AA-511) for this tenant — AA-564 2.2 (per AA-563's\ninvestigation): Slate is genuinely per-tenant by design (ADR-0003 confirms this is correct,\nnot tech debt — a Subject is one specific tenant's own proposal/decision, never shared), so\nthis endpoint is scoped by `tenant_id` directly, same as the Tenant Portal's own\n`services/acp_shared/slate.py::fetch_slate()`. It used to be scoped by `tour_id` instead (a\nreal bug — subject has no tour_id column of its own, so that required an awkward OR-based\nlookup through Segment/Route, AND made Admin pick a Tour first even though the UI's own copy\nsaid \"Slate is tenant-specific\"). Each row now also carries the ORIGINATING topic name\n(`place`/`action`/`hub_name`, `tour_name`) via the same LEFT JOINs `fetch_slate()` already\nruns in production (AA-564 2.1) — previously this endpoint returned only raw `segment_id`/\n`route_id`, which the FE could only render as a generic \"Segment\"/\"Route\" label.\n\nAA-556 fix (found live while verifying that issue's own \"cut count rises on the admin\ndashboard\" acceptance criteria): the SQL used to hard-filter `s.state != 'cut'`, which meant\n`by_state[\"cut\"]` below could never be anything but 0 no matter how many Subjects were\nactually cut — the query never even fetched those rows for the Python loop to count. Real,\npre-existing bug (predates AA-556's tenant-facing Cut button; the backend `cut_subject()`\nitself was already correctly writing `state='cut'` since AA-554 H.2, this endpoint just never\nsurfaced it). Confirmed directly against RDS: 2 real `linkedin` Subjects for tenant\nWanderLux Travel had `state='cut'` while this endpoint reported `cut: 0`. Removed the filter\n— cut rows are meant to be visible (SLATE_STATE_COLOR/SLATE_STATE_TOOLTIP on the frontend\nalready have a real `cut` = red entry, and the H.3 comment on the frontend explicitly says\nthe badge \"is NOT hidden (shows the real count)\"), so excluding them was never intentional.",
+        "description": "One page of the tenant's slate (acp_shared.subject, AA-511). A Subject is one tenant's own proposal\n(ADR-0003), so `tenant_id` is required (AA-564). Filters, order and page are the database's; `by_state` counts\nthe same filters without the state (an aggregate, never the rows of the page), `total` the states asked for (no\n`state` = all four; a cut proposal is a real state, never hidden, AA-556). AA-1309.",
         "operationId": "list_slate_admin_dashboard_slate_get",
         "parameters": [
           {
@@ -32731,6 +32974,153 @@
                 }
               ],
               "title": "Channel"
+            }
+          },
+          {
+            "description": "one or more of proposed, picked, used, cut (comma)",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "one or more of proposed, picked, used, cut (comma)",
+              "title": "State"
+            }
+          },
+          {
+            "description": "segment or route",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "segment or route",
+              "title": "Kind"
+            }
+          },
+          {
+            "description": "part of a place, action, hub or tour name",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "part of a place, action, hub or tour name",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "only seeds that do not fit",
+            "in": "query",
+            "name": "seed_fit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "mismatch",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "only seeds that do not fit",
+              "title": "Seed Fit"
+            }
+          },
+          {
+            "description": "one proposal, with every tour name",
+            "in": "query",
+            "name": "subject_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "one proposal, with every tour name",
+              "title": "Subject Id"
+            }
+          },
+          {
+            "description": "channel, state, score, topic or created",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "channel, state, score, topic or created",
+              "title": "Sort"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_dir",
+            "required": false,
+            "schema": {
+              "default": "asc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Sort Dir",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
             }
           },
           {

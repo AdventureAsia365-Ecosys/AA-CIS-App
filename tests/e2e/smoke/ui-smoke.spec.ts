@@ -150,7 +150,6 @@ const ADMIN_PAGES: PageSpec[] = [
   { id: 'ai-gateway-requeue', label: 'AI gateway · Re-queue refused jobs', path: '/admin/ai-gateway?tab=providers', readySelector: '[data-testid="ai-gateway-requeue"]', viewerRefused: true },
   { id: 'ai-gateway-calls', label: 'AI gateway · Calls', path: '/admin/ai-gateway?tab=calls', readySelector: '[data-testid="ai-gateway-calls-ready"]', viewerRefused: true },
   { id: 'spend-ai-data', label: 'Spend · AI & data spend', path: '/admin/spend?tab=spend', readySelector: '[data-testid="cost-spend-view"]', viewerRefused: true },
-  { id: 'tenant-qa-trace', label: 'Content Trace', path: '/admin/tenant-qa/trace', readySelector: '[data-testid="admin-content-ready"]', viewerRefused: true },
   { id: 'tenants', label: 'Tenants', path: '/admin/tenants', viewerRefused: true },
   { id: 'upload', label: 'Upload', path: '/admin/upload', viewerRefused: true },
   { id: 'upload-reconcile', label: 'Sheet reconcile', path: '/admin/upload/reconcile', readySelector: '[data-testid="sheet-reconcile-ready"]', viewerRefused: true },   // AA-1415

@@ -1159,7 +1159,7 @@ function AtomCurationDashboard() {
             description={
               <>
                 {t("descLead")}{" "}
-                <a href="/admin/tenant-qa/trace" style={{ color: K.accentDeep }}>{t("contentTrace")}</a>.
+                <a href="/admin/tenant-qa/quality" style={{ color: K.accentDeep }}>{t("contentQuality")}</a>.
               </>
             }
           />

@@ -80,9 +80,14 @@ async def test_admin_secret_required():
 async def test_list_pieces_filters_by_gate_from_ledger_not_held_reason():
     conn = AsyncMock()
     conn.fetchval.return_value = 1
-    conn.fetch.return_value = [{"piece_id": uuid.uuid4(), "status": "held", "failed_gates": '["F9_cta_fact"]',
-                                "flag_gates": "[]", "cost_usd": None,
-                                "created_at": datetime(2026, 10, 13, tzinfo=timezone.utc)}]
+    piece = {"piece_id": uuid.uuid4(), "status": "held", "failed_gates": '["F9_cta_fact"]',
+             "flag_gates": "[]", "cost_usd": None, "created_at": datetime(2026, 10, 13, tzinfo=timezone.utc)}
+
+    async def fetch(sql, *_):
+        if "GROUP BY 1" in sql:   # AA-1309: the matches per channel
+            return [{"channel": "blog", "n": 1}]
+        return [piece]
+    conn.fetch.side_effect = fetch
     out = await cq.list_pieces(_request(conn), limit=50, offset=0, tenant_id=None, channel="blog", status=None,
                                gate="F9_cta_fact", q=None, sort="cost_usd", sort_dir="asc", x_admin_secret=SECRET)
     sql, *params = conn.fetch.await_args.args
@@ -93,6 +98,9 @@ async def test_list_pieces_filters_by_gate_from_ledger_not_held_reason():
     assert "ORDER BY cost_usd ASC" in sql
     assert params == ["blog", "F9_cta_fact", 50, 0]
     assert out["total"] == 1 and out["data"][0]["failed_gates"] == ["F9_cta_fact"]
+    assert out["by_channel"] == {"blog": 1}
+    counts = [c.args for c in conn.fetch.await_args_list if "GROUP BY 1" in c.args[0]]
+    assert [args[1:] for args in counts] == [("blog", "F9_cta_fact")]   # the same filters as the list, no page
 
 
 @pytest.mark.asyncio

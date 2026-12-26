@@ -51,7 +51,6 @@ export const NAV_MESSAGES = defineMessages(
     "Catalogue settings": "Catalogue settings",
     // Tenant content QA
     "Content quality": "Content quality",
-    "Content Trace": "Content Trace",
     "Review log": "Review log",
     "Slate": "Slate",
     "Compliance": "Compliance",
@@ -128,7 +127,6 @@ export const NAV_MESSAGES = defineMessages(
     "Settings": "Cài đặt",
     "Catalogue settings": "Cài đặt kho nội dung",
     "Content quality": "Chất lượng nội dung",
-    "Content Trace": "Truy vết nội dung",
     "Review log": "Nhật ký duyệt",
     "Slate": "Slate",
     "Compliance": "Tuân thủ",

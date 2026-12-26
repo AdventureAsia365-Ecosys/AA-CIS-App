@@ -600,7 +600,7 @@ reports:
   decision: Which tenants get value; where does the T-series hold or regenerate too much; who is near quota or overage?
   cadence: monthly business day 2 + live
   schedule: monthly
-  channel: /admin/tenant-qa/trace Monthly tab; SES digest to AA admins
+  channel: /admin/tenant-qa/quality Monthly tab; SES digest to AA admins
   automation: auto
   status: partial
   priority: P2

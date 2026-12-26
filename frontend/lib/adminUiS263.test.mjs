@@ -1,6 +1,6 @@
 // frontend/lib/adminUiS263.test.mjs
 // AA-1006 follow-up — the S263 production UI check (four findings). Source guards, so a later edit does not bring a
-// finding back; the logic parts are tested in pageRange.test.mjs and contentTrace.test.mjs. Run: npm run test:unit.
+// finding back; the logic parts are tested in pageRange.test.mjs and tenantQa.test.mjs. Run: npm run test:unit.
 //
 //   F1 /admin/overview Alerts at 390: a long alert key ("tenant_ai_budget:<uuid>") and the date pushed the page frame
 //      65 px wider than the phone → the key wraps anywhere, the row stacks on a phone, the date never breaks inside.
@@ -84,21 +84,11 @@ test("F2: every DataTable of Import tours and of the ready list sits in the card
 
 // ── F3 ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test("F3: Content Trace pages on the server and counts from the API", () => {
-  const src = code("tenant-qa/trace/page.tsx");
-  assert.match(src, /traceQuery\(filterQuery, pageIndex, pageSize\)/);
-  assert.match(src, /serverPagination=\{paging\}/);
-  assert.match(src, /traceStats\(answer\)/);
-  assert.doesNotMatch(src, /total: list\.length/, "the header counts the loaded rows again");
+test("F3: the pieces list (the former Content Trace) pages on the server and counts from the API", () => {
+  const src = code("tenant-qa/quality/PiecesList.tsx");
+  assert.match(src, /piecesQuery\(get\)/);
+  assert.match(src, /serverPagination=\{\{[^}]*pageSize: QA_PAGE_SIZE, total,/);
   assert.doesNotMatch(src, /paginate=\{false\}/, "the table shows every loaded row with no pager again");
-});
-
-test("F3: Content Trace has seven columns, the text ones wrap with a readable minimum", () => {
-  const src = code("tenant-qa/trace/page.tsx");
-  const cols = [...src.matchAll(/\bcol\("(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(cols, ["topic", "tenant", "channel", "angle", "status", "gate", "created_at"]);
-  assert.match(src, /col\("topic"[^\n]*textBox\(150, 220\)/);
-  assert.match(src, /col\("angle"[^\n]*textBox\(140, 200\)/);
 });
 
 // ── F4 ───────────────────────────────────────────────────────────────────────────────────────────────────────────
