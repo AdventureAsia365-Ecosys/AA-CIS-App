@@ -23,7 +23,9 @@ PIPELINE_KINDS: tuple[str, ...] = (
 #   open     queued or running: a derived row may be on its way
 #   parked   a place job that used up the free daily credits put itself off to the next day: it waits for hours and
 #            changes nothing until then (services/places/enqueue.next_credit_reset)
-#   paused   a queued bulk job while an open wave is paused (AA-1025 H2): it waits for a person, perhaps for days
+#   paused   a queued bulk job while an open wave is paused (AA-1025 H2): it waits for a person, perhaps for days. Not
+#            when the hourly database time cap paused it (AA-1474): that holds only the wave's own items, for an hour at
+#            most, so the job is about to move the tour
 # Only ``open`` ones keep a check from proving anything. A parked or paused job moves nothing meanwhile, so what differs
 # then really differs.
 PARKED_KINDS: tuple[str, ...] = ("place_geocode", "place_relocate")
@@ -36,7 +38,8 @@ JOBS_SQL = """
                              AND j.run_after > now() + interval '30 minutes' THEN 'parked'
                         WHEN j.status = 'queued' AND j.kind = ANY($3::text[])
                              AND EXISTS (SELECT 1 FROM shared.rerun_wave w
-                                          WHERE w.status = 'open' AND w.paused_at IS NOT NULL) THEN 'paused'
+                                          WHERE w.status = 'open' AND w.paused_at IS NOT NULL
+                                            AND w.paused_by IS DISTINCT FROM 'db_time') THEN 'paused'
                         ELSE 'open' END AS state
               FROM shared.job j WHERE j.status IN ('queued', 'running') AND j.kind = ANY($1::text[])) x
      GROUP BY x.state, x.kind ORDER BY x.state, x.kind"""

@@ -7,6 +7,7 @@
   claimed, and the next hour the wave goes on; a pause by the cap is not taken for a pause by a person;
 * a job of another kind that waits for a reason of its own (`waiting_for`) is never taken for a held one;
 * a pause whose worker is gone is lifted by a worker that never held;
+* a job queued while the cap holds counts as work under way for the tour sync check;
 * the two settings of the migration are the compiled defaults, and the measuring script's queries run.
 Invented ids only; no model is called."""
 import asyncio
@@ -25,6 +26,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 from scripts.aa1474 import wave_db_time  # noqa: E402
 from services.export import handler  # noqa: E402
+from services.tour_sync import registry as tour_sync  # noqa: E402
 from shared import settings  # noqa: E402
 from shared.jobs import backlog, db_budget, lanes, queue  # noqa: E402
 from shared.llm_client import capacity  # noqa: E402
@@ -221,6 +223,19 @@ async def test_a_wave_a_person_paused_is_left_to_that_person(pool, monkeypatch):
     monkeypatch.setattr(db_budget, "cap_seconds", lambda: 0)
     assert await budget.tick(pool) is False
     assert await pool.fetchval("SELECT paused_by FROM shared.rerun_wave WHERE id = $1::uuid", wave) == "admin:zz"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("paused_by, state", [("db_time", "open"), ("tech lead", "paused")])
+async def test_a_queued_job_is_at_work_for_the_tour_sync_check_while_the_cap_holds(pool, paused_by, state):
+    """The cap holds only the wave's items, for an hour at most: a check must not prove a tour a queued job will move."""
+    wave = await _wave(pool, [TOURS[0]])
+    await _job(pool, TOURS[1], by="admin:review_approve")
+    await pool.execute("UPDATE shared.rerun_wave SET paused_at = now(), paused_by = $2 WHERE id = $1::uuid",
+                       wave, paused_by)
+    async with pool.acquire() as conn:
+        assert [(j["kind"], j["state"]) for j in await tour_sync.pipeline_jobs(conn)] == [("a3_atomize", state)]
+        assert await tour_sync.queue_open(conn) == (1 if state == "open" else 0)
 
 
 @pytest.mark.asyncio
