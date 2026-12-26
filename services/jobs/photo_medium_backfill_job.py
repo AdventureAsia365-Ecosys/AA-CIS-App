@@ -50,9 +50,11 @@ BATCH_SQL = ("SELECT id::text AS id, country, drive_file_id, s3_key_original, s3
      ORDER BY coalesce(sha256, ''), id
      LIMIT $4""")
 SET_SQL = """
-    UPDATE shared.place_photo SET s3_key_medium = $2, updated_at = now()
+    UPDATE shared.place_photo SET s3_key_medium = $2, updated_at = now(),
+           cdn_blocked_at = CASE WHEN status <> 'rejected' THEN cdn_blocked_at END
      WHERE id = $1::uuid AND s3_key_medium IS NULL AND sha256 IS NOT DISTINCT FROM $3
 """
+# AA-1480: a photo rejected while its file was made gets this untagged file too, so it is to do again (reject_tag.py).
 SYNC_RUNNING_SQL = "SELECT 1 FROM shared.job WHERE kind = 'photo_sync' AND status = 'running' LIMIT 1"
 _FIRST_ID = "00000000-0000-0000-0000-000000000000"
 

@@ -88,7 +88,8 @@ ANSWER_SQL = """
 REJECT_SQL = """
     UPDATE shared.place_photo
        SET status = 'rejected', tour_id = NULL, destination_id = NULL, destination_match_source = NULL,
-           match_source = 'manual', tour_match_rule = NULL, photo_kind = NULL, sort_order = NULL, updated_at = now()
+           match_source = 'manual', tour_match_rule = NULL, photo_kind = NULL, sort_order = NULL,
+           cdn_blocked_at = NULL, updated_at = now()
      WHERE id = ANY($1::uuid[]) AND status <> 'gone' RETURNING id"""
 PHOTO_QUESTION_SQL = """SELECT kind FROM shared.photo_place_review WHERE photo_id = $1::uuid AND state = 'open'
                          FOR UPDATE"""
@@ -162,7 +163,7 @@ async def decide_label(conn, *, iso2: str, kind: str, label_key: str, action: st
                        destination_id: Optional[str] = None) -> dict:
     """Answer one label in the caller's transaction. ``expected``: the photos the person saw (409 when there are more
     now); ``destination_id``: the place (set), or the suggestion the person saw (accept).
-    ``rejected_ids`` (reject only) is for the caller's CDN invalidation, not for the answer."""
+    ``rejected_ids`` (reject only) is for the caller's CDN step (reject_tag.py), not for the answer."""
     await conn.execute(PP.LOCK_SQL)                 # no run writes questions meanwhile
     photos = [dict(r) for r in await conn.fetch(GROUP_FOR_UPDATE_SQL, iso2, kind, label_key)]
     if not photos:

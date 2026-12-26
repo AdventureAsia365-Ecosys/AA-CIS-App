@@ -39,9 +39,11 @@
   `photos/` prefix) as `<host>/<slug>/<file>?v=<sha256[:12]>`, cached 1 day; `PHOTO_CDN_BASE=off`
   falls back to a presigned S3 URL (1 h, redirect cached 50 min). The API stays in the image path
   (one hop + one row read per view); CloudFront serves the bytes. A rejected photo is 404 on the
-  route, but a CDN URL handed out earlier keeps working (the object stays in S3)
-  — reject is reversible, so objects are not deleted; a reject invalidates the edge copies after the answer
-  (`services/photos/cdn_invalidation.py`, best effort, inert without `PHOTO_CDN_DISTRIBUTION_ID` on the API). A daily schedule (Infra ops-probe Lambda,
+  route and its CDN URLs answer 403 (AA-1480 slice 5b, `services/photos/reject_tag.py`): the objects stay in S3, because
+  a reject can be undone, but each file gets the tag `aa-photo-access=rejected`, which the bucket policy denies to the
+  CDN, and the edge copies are invalidated; an undo removes the tag and invalidates again. A file that a photo which is
+  not rejected also uses is never tagged. `place_photo.cdn_blocked_at` (CIS 572) says what is still to do, and the last
+  step of every `photo_sync` job repairs it (at most `cis.photos.sync_max_new_per_run` photos; result `reject_tags`). A daily schedule (Infra ops-probe Lambda,
   21:00 UTC = 04:00 ICT) calls `POST /admin/photos/sync/schedule`: one incremental `photo_sync` job
   per active Drive source, key `photo_sync:<source_id>:<day>`, a source skipped while its own job is queued or
   running (not skipped during a rerun wave: no LLM work); `/admin/photos/summary` reports it as

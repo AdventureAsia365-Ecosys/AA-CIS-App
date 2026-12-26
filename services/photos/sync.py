@@ -169,6 +169,8 @@ async def destination_candidates(conn, tour_ids) -> Optional[dict[str, list[tupl
 # comes back: gone_at cleared and its status recomputed (a hand-matched row is 'matched' again).
 # AA-1414 (CIS 548): $27 'manual' when a person linked the photo's folder to the tour (NULL = 'auto'), $28 the Drive
 # folder that holds the file. $19 is false for a photo that only followed its folder's hand link.
+# AA-1480 (CIS 572): files stored again are new S3 objects without a tag, so cdn_blocked_at is cleared with a new $11
+# and the reject-tag step at the end of the job tags a rejected photo again.
 # AA-1414: what a person did to a photo while the run was writing wins over what the run read at its start ($29 its
 # match source, $30 its tour; NULL: no row then). A photo set to a tour (alone or with its folder) or given back to the
 # matcher meanwhile keeps its tour, status and destination; a photo rejected meanwhile stays rejected.
@@ -245,6 +247,7 @@ UPSERT_SQL = f"""
         s3_key_medium = coalesce($22, place_photo.s3_key_medium),
         width = coalesce($13, place_photo.width), height = coalesce($14, place_photo.height),
         bytes = coalesce($15, place_photo.bytes), sha256 = coalesce($16, place_photo.sha256),
+        cdn_blocked_at = CASE WHEN $11::text IS NULL THEN place_photo.cdn_blocked_at END,
         credit = CASE WHEN $11::text IS NOT NULL THEN $23 ELSE place_photo.credit END,
         drive_modified_at = CASE WHEN $18::text IS NULL THEN EXCLUDED.drive_modified_at
                                  ELSE place_photo.drive_modified_at END,
@@ -319,12 +322,13 @@ async def tours_without_sku(conn, country: str) -> int:
 
 
 # AA-1413: the stored renditions of each md5 (the first row stored with it), reused for a new file of the same bytes.
+# AA-1480: never those of a rejected photo, whose files the photos CDN may not read (services/photos/reject_tag.py).
 MD5_STORED_SQL = """
     SELECT DISTINCT ON (md5) md5, s3_key_large, s3_key_small, s3_key_medium, s3_key_original, width, height, bytes,
            sha256, credit
       FROM shared.place_photo
      WHERE md5 = ANY($1::text[]) AND s3_key_large IS NOT NULL AND s3_key_small IS NOT NULL
-       AND s3_key_original IS NOT NULL
+       AND s3_key_original IS NOT NULL AND status <> 'rejected'
      ORDER BY md5, created_at, id"""
 EXISTING_SQL = """SELECT drive_file_id, drive_modified_at, s3_key_small, s3_key_original, match_source, status, tour_id,
                          md5, drive_source_id::text AS drive_source_id, drive_folder_id

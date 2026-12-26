@@ -40,7 +40,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from api.core.staff_authz import staff_policy
 from api.routers.admin import verify_admin_secret
 from api.routers.admin_photos import _uuid
-from services.photos import cdn_invalidation
+from services.photos import reject_tag
 from services.photos import coverage as photo_coverage
 from services.photos import folder_links as FL
 from services.photos import photo_places as PP
@@ -199,7 +199,7 @@ async def decide_place(body: PlaceDecisionRequest, request: Request, x_admin_use
     except PD.DecisionError as e:
         raise HTTPException(status_code=e.status, detail=e.detail) from None
     if rejected and background is not None:   # AA-1480: after the commit and the answer; never fails the reject
-        background.add_task(cdn_invalidation.after_reject, request.app.state.pool, rejected)
+        background.add_task(reject_tag.after_decision, request.app.state.pool, rejected)
     logger.info("admin_photo_place_decided", **answer, photos=done["photos"], left_tour=done["left_tour"], actor=actor)
     return done
 

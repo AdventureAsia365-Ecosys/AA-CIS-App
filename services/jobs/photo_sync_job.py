@@ -31,6 +31,10 @@ rename). The name fallback follows the setting cis.content.photo_sync.name_fallb
 
 AA-1414 (CIS 548): a source with link rows (services/photos/folder_links.py) reports folder_links (folders per state),
 link_changes (every folder whose tour changed, or new in the review list) and links_saved.
+
+AA-1480 (CIS 572): the last step compares the rejected photos with the S3 tags that close them on the photos CDN and
+repairs the difference (services/photos/reject_tag.py), at most cis.photos.sync_max_new_per_run photos a run; the result
+is reject_tags {pending, blocked, opened, failed}, and a failure counts as an error of the run.
 """
 from __future__ import annotations
 
@@ -172,6 +176,7 @@ async def sync_one_source(conn, client, s3, source: dict, *, limit: Optional[int
           expected_seconds=1800, deploy_blocking=True)
 async def run(ctx: JobContext) -> dict:
     from services.photos.drive import DriveClient, load_credentials
+    from services.photos import reject_tag
     from services.photos.place_recheck import enqueue_after_places
     from services.photos.sync import fill_destination_covers
     from shared.secrets import get_database_url
@@ -208,11 +213,15 @@ async def run(ctx: JobContext) -> dict:
         summary["covers_set"] = await fill_destination_covers(conn) if match_dest and not dry_run else 0
         if not dry_run:        # AA-1428: the photo places and the place covers follow what this sync wrote
             summary["recheck_job"] = await enqueue_after_places(ctx.pool, reason=KIND)
+            # AA-1480: the reject tags S3 did not take, and the ones this sync's new files lost
+            summary["reject_tags"] = await reject_tag.reconcile(
+                ctx.pool, limit=(await policy.scale_policy()).max_new_per_run)
     finally:
         await conn.close()
         await client.aclose()
     # AA-1367: the folder rules (sku / name / unmatched / duplicate SKU; AA-1427 two SKUs) and the photos per rule
     totals = {k: sum(int(r.get(k) or 0) for r in summary["folders"]) for k in TOTAL_KEYS}
+    totals["errors"] += summary.get("reject_tags", {}).get("failed", 0)     # shown on Content > Photos
     summary["totals"] = totals
     ctx.set_result(summary)
     await ctx.progress(phase="done", **totals)
