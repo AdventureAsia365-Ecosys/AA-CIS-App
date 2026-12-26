@@ -34,7 +34,7 @@ const FACTS_CSS =
   `.aa-kit-facts--rows>div{display:flex;gap:${SPACE.md};padding:${SPACE.sm} 0;border-bottom:1px solid ${K.line2}}` +
   `.aa-kit-facts--rows>div:first-child{padding-top:0}` +
   `.aa-kit-facts--rows>div:last-child{padding-bottom:0;border-bottom:none}` +
-  `.aa-kit-facts--rows dt{flex:0 0 38%;overflow-wrap:anywhere}` +
+  `.aa-kit-facts--rows dt{flex:0 0 min(38%,180px);overflow-wrap:anywhere}` +
   `.aa-kit-facts--rows dd{flex:1 1 0}` +
   `.aa-kit-facts--rows>[data-wide]{display:block}` +
   `.aa-kit-facts--inline{display:flex;flex-wrap:wrap;gap:${SPACE.xs} ${SPACE.lg}}` +
