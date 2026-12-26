@@ -21,6 +21,7 @@
 // next job, and the zero that is not an all clear. The visual job's needs-you-now spec measures them. AA-1232 adds the
 // chart colours (the eight series slots in order, the chrome) and the kit Sparkline (plain, area, limits, a gap, empty);
 // Tabs v2, Callout, PageHeader v2 and PageNotFound (S300 audit P2-04 / P2-06) have their entries in KitGalleryNav.tsx.
+// RecordLayout, FactList, the KitLink looks and CenteredCard (P2-11 / P2-13) have theirs in KitGalleryRecord.tsx.
 // AA-1240 adds the RoleGate (a readable locked form, a hidden panel); AA-1242 the typed fields (a DateField whose
 // calendar button stays at the box's edge in a narrow wrapper, the CountrySelect with an allowed list and a kept value).
 // AA-1241 adds the propose / approve pattern (KitGalleryPropose.tsx): the PendingBand and the ProposeDrawer.
@@ -40,6 +41,7 @@ import { ConfirmModal, useConfirm } from "./Modal";
 import { ToastProvider, undoableToast, useToast } from "./Toast";
 import { AiNotice } from "./AiNotice";
 import { NavPatternEntries } from "./KitGalleryNav";
+import { RecordPatternEntries } from "./KitGalleryRecord";
 import { Section } from "./Section";
 import { KpiTile } from "./KpiTile";
 import { Sparkline } from "./Sparkline";
@@ -721,10 +723,13 @@ export function KitGallery() {
         <TypedFieldsDemo />
       </Entry>
 
-      {/* AA-1241: last, so the entries above keep their place. */}
+      {/* AA-1241: after the typed fields, so the entries above keep their place. */}
       <Entry id="propose-approve" title={t("proposeTitle")}>
         <ProposeApproveDemo />
       </Entry>
+
+      {/* The record page patterns: last, so the entries above keep their place. */}
+      <RecordPatternEntries Entry={Entry} />
     </div>
   );
 }

@@ -7,7 +7,6 @@
 // route) through PageIaProvider, so the nav, the top bar crumb and the h1 say the same words; and the `back` link of a
 // detail page.
 import { createContext, useContext, type ReactNode } from "react";
-import { ArrowLeft } from "lucide-react";
 import { KitLink } from "./KitLink";
 import { NAV_PATTERN_MESSAGES } from "./navPatterns.messages";
 import { K, SPACE, TYPE } from "./tokens";
@@ -91,15 +90,7 @@ export type PageBack = { href: string; label: string };
 export function HeaderBack({ back }: { back: PageBack }) {
   const t = useT(NAV_PATTERN_MESSAGES);
   return (
-    <KitLink
-      href={back.href}
-      data-testid="kit-page-back"
-      style={{
-        display: "inline-flex", alignItems: "center", gap: SPACE.xs, marginBottom: SPACE.xs, fontSize: TYPE.caption,
-        color: K.muted, textDecoration: "none",
-      }}
-    >
-      <ArrowLeft size={13} aria-hidden="true" />
+    <KitLink look="back" href={back.href} data-testid="kit-page-back" style={{ marginBottom: SPACE.xs }}>
       {t("backTo", back.label)}
     </KitLink>
   );
