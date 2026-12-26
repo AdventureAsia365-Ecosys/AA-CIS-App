@@ -86,7 +86,8 @@ async def list_audit(
     try:
         return await platform_audit.list_audit(
             request.app.state.pool, scope=scope, view=view, q=q, actor=actor, action=action,
-            resource_type=resource_type, resource_id=resource_id, route=route, since=since, until=until, cursor=cursor, limit=limit)
+            resource_type=resource_type, resource_id=resource_id, route=route, since=since, until=until,
+            cursor=cursor, limit=limit)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
