@@ -106,7 +106,7 @@ function RoleRow({ role, view, canEdit, busy, onEdit, onArchive, onRestore }: {
   const t = useT(ROLE_EDITOR);
   const base = view.builtin.find((b) => b.code === role.based_on)?.label ?? role.based_on;
   return (
-    <EditorRow testId={`role-editor-row-${role.code}`} dim={role.archived}
+    <EditorRow testId={`role-editor-row-${role.code}`}
       title={<>
         <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{role.label}</span>
         <Badge tone={role.archived ? "neutral" : "success"}>{role.archived ? t("archived") : t("active")}</Badge>

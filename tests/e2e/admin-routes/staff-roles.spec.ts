@@ -39,7 +39,8 @@ const ROLES = {
   cis: { builtin: [{ code: "admin", label: "Administrator", capabilities: ALL }, role("content_lead", "Content Lead", 11), role("content", "Content Team", 3),
     role("tenant_qa", "Tenant Content QA", 1), role("customer_success", "Customer Success", 1), role("support", "Support", 1),
     role("finance", "Finance", 1), role("ai_ops", "AI Operations", 1), role("viewer", "Viewer (read-only)", 1)],
-  custom: [{ code: "custom_desk", label: "Desk crew", based_on: "content", archived: false, capabilities: ["content.read"] }], custom_available: true },
+  custom: [{ code: "custom_desk", label: "Desk crew", based_on: "content", archived: false, capabilities: ["content.read"] },
+    { code: "custom_old", label: "Old crew", based_on: "content", archived: true, capabilities: ["content.read"] }], custom_available: true },
   booking: { builtin: [{ code: "admin", label: "Administrator" }], custom: [{ code: "custom_ops", label: "Ops crew", based_on: "sales",
     archived: false, capabilities: ["supply.read"] }], custom_available: true },
   crm: { groups: [{ code: "ops", label: "Operations" }] }, tripplanner: { staff_roles: false }, can_view_as: true,
@@ -91,6 +92,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByTestId("directory-findings")).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.dataset.theme ?? "light")).toBe(theme);
       await expect(page.getByRole("button", { name: "Refresh" })).toBeEnabled();
+      await expect(page.getByTestId("role-editor-row-custom_old")).toBeVisible();
       await clean(page, `staff-${theme}-${width}`);
       await page.getByTestId("staff-row").first().click();
       await expect(page.getByTestId("staff-block-record")).toBeVisible();
