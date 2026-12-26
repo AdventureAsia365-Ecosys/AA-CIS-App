@@ -10,9 +10,8 @@ import {
 } from "../../../_kit";
 import { fetchJson } from "../../_components/auditPanels";
 import { countChecks, escalationHref, reviewLogQueries } from "@/lib/tenantQa";
-import { TOUR_FIELD } from "../quality/messages";
 import { useLookup } from "../quality/useCqText";
-import { LOG, REVIEW_STATE } from "./messages";
+import { LOG, REVIEW_STATE, TOUR_PART } from "./messages";
 import { LogSection, tokenBadge } from "./parts";
 import { useCheckName } from "./useCheckName";
 
@@ -70,7 +69,7 @@ function useColumns(): ColumnDef<Escalation, unknown>[] {
 function EscalationDetail({ row }: { row: Escalation }) {
   const t = useT(LOG);
   const name = useCheckName();
-  const field = useLookup(TOUR_FIELD);
+  const field = useLookup(TOUR_PART);
   const items = row.escalate_detail ?? [];
   const repairs = REPAIRS.exec(row.failure_summary ?? "");
   return (

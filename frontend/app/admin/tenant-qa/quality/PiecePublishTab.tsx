@@ -76,15 +76,17 @@ function PublishRecord({ pieceId, trace }: { pieceId: string; trace: PieceTrace 
   );
 }
 
-/** What the piece itself says about its delivery: all a reader without the publish record sees, as before. */
-function Delivered({ piece: p }: { piece: PieceDetail }) {
+/** What the piece itself says about its delivery: all a reader without the publish record sees, as before. `recorded`:
+ *  the publish record above already gives the publish date. */
+function Delivered({ piece: p, recorded }: { piece: PieceDetail; recorded: boolean }) {
   const w = useT(W);
   const { formatDateTime } = useFormat();
   const copy = p.tenant_copy;
   const lines = [
-    copy?.published_at && w("publishedAt", formatDateTime(copy.published_at)),
+    !recorded && copy?.published_at && w("publishedAt", formatDateTime(copy.published_at)),
     copy?.exported_at && w("exportedAt", formatDateTime(copy.exported_at)),
   ].filter(Boolean);
+  if (recorded && lines.length === 0) return null;
   return <Muted>{lines.length ? lines.join(" · ") : w("notDelivered")}</Muted>;
 }
 
@@ -96,7 +98,7 @@ export function PiecePublishTab({ piece: p }: { piece: PieceDetail }) {
       {error && <ErrorLine>{w("publishError", error)}</ErrorLine>}
       {loading && <Muted>{w("loadingTrace")}</Muted>}
       {trace && <PublishRecord pieceId={p.piece_id} trace={trace} />}
-      <div style={{ marginTop: SPACE.sm }}><Delivered piece={p} /></div>
+      <div style={{ marginTop: SPACE.sm }}><Delivered piece={p} recorded={Boolean(trace?.publish_published_at)} /></div>
     </DrawerSection>
   );
 }

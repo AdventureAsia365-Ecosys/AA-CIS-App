@@ -35,6 +35,22 @@ export const CHECK = defineMessages(
   },
 );
 
+/** The part of the tour a finding is in. */
+export const TOUR_PART = defineMessages(
+  {
+    name: "the tour name", subtitle: "the subtitle", summary: "the summary", description: "the description",
+    highlights: "the highlights", itinerary: "the itinerary", itineraries: "the itinerary", inclusions: "the inclusions",
+    exclusions: "the exclusions", seo_title: "the search title", meta_description: "the search description",
+    seo_meta: "the search description", seo_meta_description: "the search description",
+  },
+  {
+    name: "tên tour", subtitle: "phụ đề", summary: "tóm tắt", description: "mô tả", highlights: "điểm nổi bật",
+    itinerary: "lịch trình", itineraries: "lịch trình", inclusions: "phần bao gồm", exclusions: "phần không bao gồm",
+    seo_title: "tiêu đề tìm kiếm", meta_description: "mô tả tìm kiếm", seo_meta: "mô tả tìm kiếm",
+    seo_meta_description: "mô tả tìm kiếm",
+  },
+);
+
 /** Where an escalation stands (review_queue.review_status). */
 export const REVIEW_STATE = defineMessages(
   { pending: "Waiting", approved: "Approved", dismissed: "Dismissed", superseded: "Replaced by a newer version", rejected: "Rejected" },

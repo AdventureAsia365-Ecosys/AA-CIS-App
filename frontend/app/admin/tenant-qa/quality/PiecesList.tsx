@@ -15,6 +15,7 @@ import { useChannelLabel, useQaFilters } from "../_filters";
 import { LabelBadge } from "./PieceLabel";
 import { LABEL_NAME, M, STATUS } from "./messages";
 import { LABEL_NAMES, type PieceLabelValue, type PieceRow, type PiecesPage } from "./shared";
+import { SeedCell } from "./SeedCell";
 import { useCqText, useLookup } from "./useCqText";
 import { VIEW, W } from "./workspace.messages";
 
@@ -32,20 +33,6 @@ function ChecksCell({ row }: { row: PieceRow }) {
   return (
     <span title={[...failed, ...flagged].map(gateLabel).join(", ")}>
       <Badge tone={failed.length ? "danger" : "warning"} dot={false}>{counts({ block: failed.length, warn: flagged.length })}</Badge>
-    </span>
-  );
-}
-
-/** Where the piece was written from: place and country, and whether that fits its subject. */
-function SeedCell({ seed }: { seed: PieceRow["seed"] }) {
-  const w = useT(W);
-  if (!seed) return <span style={{ color: K.muted }}>—</span>;
-  const place = [seed.place, seed.country].filter(Boolean).join(", ") || w("noSeed");
-  return (
-    <span style={{ display: "flex", alignItems: "center", gap: SPACE.xs, maxWidth: 260, minWidth: 0 }}
-      title={[seed.segment_label, place].filter(Boolean).join(" · ")}>
-      <span style={oneLine}>{place}</span>
-      {seed.mismatch && <Badge tone="warning" dot={false}>{w("seedMismatch")}</Badge>}
     </span>
   );
 }

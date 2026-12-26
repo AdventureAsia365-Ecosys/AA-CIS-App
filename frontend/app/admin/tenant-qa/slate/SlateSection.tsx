@@ -11,8 +11,8 @@ import {
 } from "../../../_kit";
 import { QA_PAGE_SIZE, SLATE_STATES, pageIndexOf, slateQuery } from "@/lib/tenantQa";
 import { fetchJson } from "../../_components/auditPanels";
-import { SeedLine } from "../../_components/SeedLine";
 import { useChannelLabel, useQaFilters } from "../_filters";
+import { SeedCell } from "../quality/SeedCell";
 import { useLookup } from "../quality/useCqText";
 import { SlateDrawer } from "./SlateDrawer";
 import { SLATE_PAGE, SLATE_STATE, SLATE_STATE_HINT } from "./messages";
@@ -41,9 +41,9 @@ function useColumns(): ColumnDef<SlateRow, unknown>[] {
         </span>
       ) },
     { id: "kind", accessorFn: (r) => t(r.route_id ? "journey" : "moment"), header: t("colKind"), enableSorting: false,
-      cell: ({ row: { original: r } }) => <span title={t(r.route_id ? "journeyHint" : "momentHint")}>{t(r.route_id ? "journey" : "moment")}</span> },
+      cell: ({ row: { original: r } }) => <span style={{ whiteSpace: "nowrap" }} title={t(r.route_id ? "journeyHint" : "momentHint")}>{t(r.route_id ? "journey" : "moment")}</span> },
     { id: "seed", accessorFn: (r) => r.seed?.place ?? "", header: t("colSeed"), enableSorting: false,
-      cell: ({ row: { original: r } }) => <div style={{ maxWidth: 260, minWidth: 0 }}>{r.seed ? <SeedLine seed={r.seed} /> : "—"}</div> },
+      cell: ({ row: { original: r } }) => <SeedCell seed={r.seed} /> },
     { id: "score", accessorKey: "score", header: t("colScore"), meta: { align: "right" }, sortDescFirst: true,
       cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono }}>{score(r.score)}</span> },
     { id: "created", accessorKey: "created_at", header: t("colProposed"), sortDescFirst: true,
