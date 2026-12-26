@@ -513,12 +513,12 @@ def _apply_schema(conn):
         # AA-1087 (S278): 401 replaces 357's catalog.v_tenant_account_v1 (is_synthetic appended) through the catalog
         # recipe and needs 357 (skipped above). test_aa1087_migration_401 applies 357 + 401 the DB Migrate way on the
         # RDS-like state and undoes both at teardown. S321 565 needs 401 too: test_aa1443_migration_tp_*.
-        and not f.startswith(('401', '565'))
+        and not f.startswith(('401', '565', 'NEXT_cis'))
         # AA-1094 (S278): 404 creates catalog.v_tenant_tour_v1 (catalog recipe; needs 359, 379 and tenant_tour_versions):
         # test_aa1094_migration_404 applies 253 ... 359 + 379 + 404 the DB Migrate way in a rolled-back transaction.
         # S279: 410/415; S281: 429; S282: 432 (test_aa1107_*); 438 / S283 444: test_aa1116_*; S284 452: test_aa1113_*.
         # (S285 456: only its settings row is replayed, see _replay_parts.py.) S297 496/498: test_aa1054_*/test_aa1191_*.
-        # S308 530: test_aa1384_*. S317 557: test_aa1438_*; 558 (AA-1461, recipe over 432): test_aa1461_*.
+        # S308 530: test_aa1384_*. S317 557: test_aa1438_*; 558 (over 432): test_aa1461_*. S324 NEXT_cis: test_aa1483_*.
         and not f.startswith(('404', '410', '415', '429', '432', '438', '444', '452', '496', '498', '530', '557', '558'))
     ])
 
