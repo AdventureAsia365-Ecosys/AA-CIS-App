@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
+import asyncpg
 import pytest
 from fastapi import BackgroundTasks
 
@@ -256,6 +257,10 @@ def test_invalidation_paths():
         "/laos/zz_A-1-*"]
     many = [f"photos/{slug}/zz{n}-600.webp" for slug in ("laos", "nepal") for n in range(CI.MAX_WILDCARDS)]
     assert CI.paths(many) == ["/laos/*", "/nepal/*"]
+    folders = [f"photos/zz{n:02d}/zz-600.webp" for n in range(CI.MAX_WILDCARDS + 1)]
+    assert len(CI.paths(folders[1:])) == CI.MAX_WILDCARDS             # CloudFront refuses a longer list as a whole
+    assert CI.paths(folders) == ["/*"]
+    assert CI.paths([*many, *(f"photos/zz{n:02d}/zz-600.webp" for n in range(CI.MAX_WILDCARDS))]) == ["/*"]
 
 
 def test_invalidate_sends_the_paths_and_raises_what_cloudfront_raises():
@@ -332,3 +337,24 @@ def test_a_label_reject_queues_its_photos_and_keeps_the_answer(monkeypatch):
     want = {k: v for k, v in done.items() if k != "rejected_ids"}
     assert got == want and audited == [want]
     assert [(t.func, t.args) for t in tasks.tasks] == [(RT.after_decision, (pool, [P1]))]
+
+
+def test_a_label_reject_that_loses_a_deadlock_is_done_again(monkeypatch):
+    tries, audited = [], []
+
+    async def decide(*a, **kw):
+        tries.append(1)
+        if len(tries) == 1:
+            raise asyncpg.DeadlockDetectedError("zz")
+        return {"photos": 1, "state": "dismissed", "changed": 1, "left_tour": 0, "rejected_ids": [P1], "place": None}
+
+    async def audit(*a, **kw):
+        audited.append(1)
+    monkeypatch.setattr(admin_photo_folders.PD, "decide_label", decide)
+    monkeypatch.setattr(admin_photo_folders.PD, "audit_label", audit)
+    pool, tasks = RejectConn(), BackgroundTasks()
+    body = admin_photo_folders.PlaceDecisionRequest(country="Laos", kind="place", label_key="zz", action="reject",
+                                                    expected=1)
+    got = run(admin_photo_folders.decide_place(
+        body, SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=pool))), background=tasks))
+    assert got["changed"] == 1 and len(tries) == 2 and len(audited) == 1 and len(tasks.tasks) == 1

@@ -15,6 +15,9 @@ So a file that may be wrong always has a photo that says so, whatever stops half
     files stored again              every photo that uses them, before the first S3 write (:func:`storing`)
     the 960 w file made later       the photo when it was rejected or stored meanwhile (photo_medium_backfill)
 
+The files a photo leaves have no row afterwards, so nothing can close them later. A rejected photo that is still to
+check therefore keeps its files until the check has closed them (:data:`REJECT_WAITS_SQL`, sync._Run.renditions).
+
 NULL = no writer ever marked the photo: its files carry no tag, which is right unless the photo is rejected (the ones
 rejected before this slice). A status change marks only its own photo: that photo still uses the file, so it stands for
 it, and one check of the file reads the statuses of all of them.
@@ -23,13 +26,21 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
-from typing import Any, AsyncIterator, Callable
+from typing import Any, AsyncIterator, Awaitable, Callable, TypeVar
+
+import asyncpg
+
+T = TypeVar("T")
+DEADLOCK_TRIES = 3   # technical-constant: Postgres ends one of two; the other is then done
 
 # The photos whose files are to check ({0}: the row's alias).
 TO_CHECK = "NOT coalesce({0}.cdn_in_sync, {0}.status <> 'rejected')"
 
 # $1 photo ids.
 MARK_SQL = "UPDATE shared.place_photo SET cdn_in_sync = false, updated_at = now() WHERE id = ANY($1::uuid[])"
+# $1 the Drive file id: is the photo rejected, with files nobody checked yet?
+REJECT_WAITS_SQL = f"""SELECT 1 FROM shared.place_photo p
+                        WHERE p.drive_file_id = $1 AND p.status = 'rejected' AND {TO_CHECK.format("p")}"""
 # $1 the Drive file id, $2 the file stem: the photo and every photo that uses a file about to be written.
 MARK_STEM_SQL = """
     UPDATE shared.place_photo SET cdn_in_sync = false, updated_at = now()
@@ -49,15 +60,27 @@ def stem(key: str) -> str:
 
 @asynccontextmanager
 async def storing(conn: Any, file_id: str, file_stem: str) -> AsyncIterator[None]:
-    """Around the S3 writes of a photo that has a row already. A new S3 object has no tag, so the photos are marked
-    first; no tag step can settle one of them before the writes are over, also when the worker dies (the lock belongs
-    to the session of ``conn``, which is not in a transaction here)."""
+    """Around the S3 writes of a photo, also one without a row when the run read its rows: another run may have stored
+    it since, and a person rejected it. A new S3 object has no tag, so the photos are marked first;
+    no tag step can settle one of them before the writes are over, also when the worker dies (the lock belongs to the
+    session of ``conn``, which is not in a transaction here)."""
     await conn.execute(STORE_LOCK_SQL, file_stem)
     try:
-        await conn.execute(MARK_STEM_SQL, file_id, file_stem)
+        await again_after_deadlock(lambda: conn.execute(MARK_STEM_SQL, file_id, file_stem))
         yield
     finally:
         await conn.execute(STORE_UNLOCK_SQL, file_stem)
+
+
+async def again_after_deadlock(work: Callable[[], Awaitable[T]]) -> T:
+    """Do ``work`` (one statement, or one whole transaction, so nothing of it is left) again when Postgres ended it to
+    break a deadlock: photos that share files are marked together, in no fixed order."""
+    for _ in range(DEADLOCK_TRIES - 1):
+        try:
+            return await work()
+        except asyncpg.DeadlockDetectedError:
+            continue
+    return await work()
 
 
 async def run_to_end(func: Callable, *args: Any) -> Any:
@@ -71,4 +94,5 @@ async def run_to_end(func: Callable, *args: Any) -> Any:
         raise
 
 
-__all__ = ["MARK_SQL", "TO_CHECK", "TRY_STEMS_SQL", "run_to_end", "stem", "storing"]
+__all__ = ["MARK_SQL", "REJECT_WAITS_SQL", "TO_CHECK", "TRY_STEMS_SQL", "again_after_deadlock", "run_to_end", "stem",
+           "storing"]

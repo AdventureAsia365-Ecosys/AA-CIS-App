@@ -42,7 +42,6 @@ import os
 import re
 import tempfile
 from collections import Counter
-from contextlib import nullcontext
 from datetime import datetime
 from typing import Awaitable, BinaryIO, Callable, Optional
 from urllib.parse import quote
@@ -57,7 +56,7 @@ from services.photos.render import (SIZES, DecodeBudget, DecodeError, decode_bud
 from shared.aws_client.bronze import bronze_bucket
 from services.content_workspace.sku_alias import alias_rows
 from services.photos import folder_links as FL
-from services.photos.cdn_state import run_to_end, stem, storing
+from services.photos.cdn_state import REJECT_WAITS_SQL, again_after_deadlock, run_to_end, stem, storing
 from services.photos.match import (AMBIGUOUS, NAME, SKU, SKU_CONFLICT, SKU_DUPLICATE, UNMATCHED, WEAK, FolderMatch,
                                    build_sku_index, match_folder,
                                    place_label, resolve_destination, sku_key)
@@ -173,7 +172,8 @@ async def destination_candidates(conn, tour_ids) -> Optional[dict[str, list[tupl
 # folder that holds the file. $19 is false for a photo that only followed its folder's hand link.
 # AA-1480 (CIS 572, services/photos/cdn_state.py): the files are to check when the row takes files ($11; a new row:
 # only files another photo has too) or comes back from gone. The photos that shared the files it had before are marked
-# with it: one of them may be the last one that decides who reads those.
+# with it: one of them may be the last one that decides who reads those. Two of these can deadlock, so the caller does
+# it again (cdn_state.again_after_deadlock).
 # AA-1414: what a person did to a photo while the run was writing wins over what the run read at its start ($29 its
 # match source, $30 its tour; NULL: no row then). A photo set to a tour (alone or with its folder) or given back to the
 # matcher meanwhile keeps its tour, status and destination; a photo rejected meanwhile stays rejected.
@@ -508,25 +508,25 @@ class _Run:
         self.consecutive_errors = 0
 
     async def renditions(self, f, old, modified) -> tuple[Optional[str], dict, Optional[str], Optional[str]]:
-        """(action, renditions, md5 written, error); action None = no row this run (deferred past the cap, or a file
-        over the per-file ceiling: too_large, never downloaded whole)."""
+        """(action, renditions, md5 written, error); action None = no row this run (deferred past the cap or behind the
+        check of a reject, or a file over the per-file ceiling: too_large, never downloaded whole)."""
         if _unchanged(old, f, modified):
             self.c["unchanged"] += 1
             return "unchanged", {}, f.md5, None
+        if await self.conn.fetchval(REJECT_WAITS_SQL, f.id):   # AA-1480: its old files are closed first (cdn_state)
+            return self._deferred("deferred_reject")
         if f.md5 and f.md5 in self.stored:
             self.c["reused"] += 1
             return "reused", dict(self.stored[f.md5]), f.md5, None
         if f.size and f.size > self.memory.max_file_bytes:
             return self._too_large(f, FileTooLarge(f.size, self.memory.max_file_bytes))
         if self.attempts >= self.max_new:
-            self.c["deferred"] += 1
-            self.skipped["deferred_cap"] += 1
-            return None, {}, None, None
+            return self._deferred("deferred_cap")
         if self.dry_run:
             return "dry_run", {}, None, None
         self.attempts += 1
         try:
-            async with (storing(self.conn, f.id, stem(s3_key(self.country, f.id, "small"))) if old else nullcontext()):
+            async with storing(self.conn, f.id, stem(s3_key(self.country, f.id, "small"))):
                 meta = await _download(self.client, self.s3, self.bucket, self.country, f, self.memory)
         except FileTooLarge as e:     # the declared size was missing or wrong: the stream passed the ceiling
             return self._too_large(f, e)
@@ -537,6 +537,11 @@ class _Run:
         self.c["downloaded"] += 1
         self.consecutive_errors = 0
         return "downloaded", meta, f.md5, None
+
+    def _deferred(self, reason: str) -> tuple[None, dict, None, None]:
+        self.c["deferred"] += 1
+        self.skipped[reason] += 1
+        return None, {}, None, None
 
     def _too_large(self, f, e: FileTooLarge) -> tuple[None, dict, None, None]:
         """A file over cis.photos.sync_max_file_mb: counted by reason, no row, not an error (the nightly run stays
@@ -610,7 +615,7 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
     for n, (path, f, tour_folder, tour_id, photo_tour, keep_match, folder_id, found_tour) in enumerate(plan, 1):
         modified, old = _ts(f.modified_time), existing.get(f.id) or {}
         action, sizes_meta, md5_written, error = await run.renditions(f, existing.get(f.id), modified)
-        if action is None:               # past the per-run cap or too large: no row yet, or the row as it is
+        if action is None:               # deferred or too large: no row yet, or the row as it is
             await _fill_folder(conn, f.id, old, folder_id, dry_run)
             continue
         label = place_label(f.name)
@@ -621,8 +626,7 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
         _count_match(c, tour_id, dest_id, found, status)
         if dry_run:
             continue
-        await conn.execute(
-            UPSERT_SQL,
+        row = (
             f.id, root_id, " › ".join(path), country, tour_folder, f.name, label, tour_id, dest_id, status,
             sizes_meta.get("s3_key_large"), sizes_meta.get("s3_key_small"), sizes_meta.get("width"),
             sizes_meta.get("height"), sizes_meta.get("bytes"), sizes_meta.get("sha256"),
@@ -631,6 +635,7 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
             found_tour.rule if found_tour.rule in (SKU, NAME) else None, source_id, md5_written,
             "manual" if found_tour.rule == FL.HAND_RULE and found_tour.tour_id else None, folder_id,
             old.get("match_source"), old.get("tour_id"))
+        await again_after_deadlock(lambda row=row: conn.execute(UPSERT_SQL, *row))
         if progress and (n % 10 == 0 or n == len(plan)):
             await progress(step=country, done=n, total=len(plan))
         if run.consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
@@ -702,7 +707,8 @@ async def mark_gone(conn, *, source_id: str, root_id: str, seen: list[str], skip
     a limited trial run or a dry run). ``skip_paths``: folder paths the walk did not enter because they are other
     registered sources (WalkResult.nested_sources); a row of this source stored under one of them is not gone, it
     moves to that source on that source's next sync. Returns the rows changed."""
-    res = await conn.execute(MARK_GONE_SQL, source_id, root_id, seen, list(skip_paths))
+    res = await again_after_deadlock(
+        lambda: conn.execute(MARK_GONE_SQL, source_id, root_id, seen, list(skip_paths)))
     return int(res.split()[-1])
 
 

@@ -69,6 +69,8 @@ class Cf:
         if self.down:
             raise RuntimeError("CloudFront is down")
         items = InvalidationBatch["Paths"]["Items"]
+        if sum(i.endswith("*") for i in items) > 15:
+            raise RuntimeError("TooManyInvalidationsInProgress")
         self.paths.append(items)
         hit = tuple(f"photos{i.removesuffix('*')}" for i in items)
         self.shut = {k for k in self.shut if not k.startswith(hit)}

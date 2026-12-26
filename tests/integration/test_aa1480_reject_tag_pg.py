@@ -367,3 +367,105 @@ async def test_files_stored_again_are_closed_again_and_rejected_files_are_not_re
     assert s3.closed(fid) == {False} and await _pending(pool, pid) == {pid}
     await _reconcile(pool, s3, cf)
     assert s3.closed(fid) == {True}
+
+
+# ── The sequences of the third review (S323) ────────────────────────────────────────────────────────────────────────
+
+async def _pid(pool, fid):
+    return await pool.fetchval("SELECT id::text FROM shared.place_photo WHERE drive_file_id = $1", fid)
+
+
+class _Meanwhile:
+    """A connection that runs ``then`` once, right after the sync read the rows of its files."""
+
+    def __init__(self, conn, then):
+        self._conn, self._then = conn, then
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+    async def fetch(self, sql, *args):
+        rows = await self._conn.fetch(sql, *args)
+        if sql == S.EXISTING_SQL:
+            await self._then()
+        return rows
+
+
+@pytest.mark.asyncio
+async def test_a_row_made_after_the_run_read_its_rows_is_marked_before_its_files_are_written(pool):
+    s3, cf, fid = *stand_ins(), "zz1480-two-runs"
+
+    async def other_run_and_reject():
+        await sync(pool, s3, {fid: "1" * 32})
+        await _assign(pool, await _pid(pool, fid), "rejected")
+        assert (await _reconcile(pool, s3, cf))["failed"] == 0
+        assert s3.closed(fid) == {True}
+        s3.fail_after = 3                                             # the first run then stores all but the original
+
+    async with pool.acquire() as conn:
+        out = await sync(_Meanwhile(conn, other_run_and_reject), s3, {fid: "1" * 32})
+    _repair(s3, cf)
+    pid = await _pid(pool, fid)
+    assert out["errors"] == 1 and s3.closed(fid) == {True, False} and await _pending(pool, pid) == {pid}
+    await _reconcile(pool, s3, cf)
+    assert s3.closed(fid) == {True} and cf.closed(fid) == {True} and not await _pending(pool, pid)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", ["a copy of a live photo", "edited and in another country"])
+@pytest.mark.parametrize("when", ["before the run", "after the run read its rows"])
+async def test_a_reject_still_to_check_closes_the_old_files_before_the_photo_gets_others(pool, change, when):
+    s3, cf, a, c = *stand_ins(), "zz1480-a", "zz1480-c"
+    await sync(pool, s3, {a: "1" * 32, c: "3" * 32})
+    pid, copy = await _pid(pool, a), change == "a copy of a live photo"
+    files, country = {a: "3" * 32 if copy else "2" * 32}, "Laos" if copy else "Nepal"
+
+    async def reject():                                               # the step after the answer never runs
+        await _assign(pool, pid, "rejected")
+
+    async def nothing():
+        pass
+    if when == "before the run":
+        await reject()
+    async with pool.acquire() as conn:
+        out = await sync(_Meanwhile(conn, nothing if when == "before the run" else reject), s3, files, country=country)
+    assert (out["deferred"], out["skipped"]) == (1, {"deferred_reject": 1})
+    await _reconcile(pool, s3, cf)
+    assert s3.closed(a) == {True} and cf.closed(a) == {True} and not await _pending(pool, pid)
+    out = await sync(pool, s3, files, country=country)                # the next run moves the row
+    assert out["deferred"] == 0 and out["reused" if copy else "downloaded"] == 1
+    await _reconcile(pool, s3, cf)
+    assert s3.closed(a) == {True} and s3.closed(c) == {False} and not await _pending(pool, pid)
+    large = await pool.fetchval("SELECT s3_key_large FROM shared.place_photo WHERE id = $1::uuid", pid)
+    assert large == (f"photos/laos/{c}-1600.webp" if copy else f"photos/nepal/{a}-1600.webp")
+    assert s3.is_closed(large) is (not copy)
+
+
+async def _waiting(pool, n):
+    """Until ``n`` statements that write a photo row wait for a lock."""
+    for _ in range(200):
+        if await pool.fetchval("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
+                               "AND datname = current_database() AND query LIKE '%shared.place_photo%'") >= n:
+            return
+        await asyncio.sleep(0.02)
+    raise AssertionError(f"never saw {n} waiting statements")
+
+
+@pytest.mark.asyncio
+async def test_two_runs_that_move_photos_off_the_same_files_both_finish(pool):
+    s3, cf, a, b, c = *stand_ins(), "zz1480-a", "zz1480-b", "zz1480-c"
+    await sync(pool, s3, {a: "1" * 32, b: "1" * 32, c: "3" * 32})     # b takes the files of a
+    runs = []
+    async with pool.acquire() as holder:
+        async with holder.transaction():
+            await holder.execute("SELECT 1 FROM shared.place_photo WHERE drive_file_id = $1 FOR UPDATE", b)
+            runs.append(asyncio.create_task(sync(pool, s3, {b: "3" * 32})))      # first in line for b, wants a next
+            await _waiting(pool, 1)
+            runs.append(asyncio.create_task(sync(pool, s3, {a: "3" * 32})))      # has a, wants b
+            await _waiting(pool, 2)
+    done = await asyncio.wait_for(asyncio.gather(*runs, return_exceptions=True), 30)
+    assert [isinstance(d, dict) and d["reused"] for d in done] == [1, 1], done
+    keys = await pool.fetch("SELECT s3_key_large FROM shared.place_photo WHERE drive_file_id = ANY($1::text[])", [a, b])
+    assert [r["s3_key_large"] for r in keys] == [f"photos/laos/{c}-1600.webp"] * 2
+    await _reconcile(pool, s3, cf)
+    assert not await _pending(pool, await _pid(pool, a), await _pid(pool, b), await _pid(pool, c))

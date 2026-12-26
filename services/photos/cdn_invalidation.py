@@ -23,7 +23,8 @@ def distribution_id() -> Optional[str]:
 
 def paths(keys: Iterable[str]) -> list[str]:
     """The invalidation paths of stored photo keys. More photos than one invalidation may name: one path per country
-    folder (it also drops good copies, which the CDN reads again)."""
+    folder, and with more folders than that, one path for everything (it also drops good copies, which the CDN reads
+    again)."""
     out = set()
     for key in keys:
         slug, _, name = key[len(PHOTO_KEY_PREFIX):].partition("/")
@@ -32,6 +33,8 @@ def paths(keys: Iterable[str]) -> list[str]:
             out.add(f"/{quote(slug)}/{quote(stem, safe='/')}-*")
     if len(out) > MAX_WILDCARDS:
         out = {f"/{p.split('/')[1]}/*" for p in out}
+    if len(out) > MAX_WILDCARDS:
+        out = {"/*"}
     return sorted(out)
 
 

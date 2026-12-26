@@ -46,6 +46,7 @@ from services.photos import folder_links as FL
 from services.photos import photo_places as PP
 from services.photos import place_decisions as PD
 from services.photos import urls as photo_urls
+from services.photos.cdn_state import again_after_deadlock
 from shared import countries
 from shared import tour_liveness as _tl
 
@@ -187,7 +188,8 @@ async def decide_place(body: PlaceDecisionRequest, request: Request, x_admin_use
     if country is None:
         raise HTTPException(status_code=422, detail="unknown country")
     answer = {"iso2": country.iso2, "kind": body.kind, "label_key": body.label_key, "action": body.action}
-    try:
+
+    async def decide() -> tuple[dict, list]:
         async with request.app.state.pool.acquire() as conn, conn.transaction():
             done = await PD.decide_label(conn, **answer, expected=body.expected, actor=actor,
                                          destination_id=_uuid(body.destination_id, "destination_id"))
@@ -196,6 +198,9 @@ async def decide_place(body: PlaceDecisionRequest, request: Request, x_admin_use
                 from services.photos.sync import fill_destination_covers
                 done["covers_set"] = await fill_destination_covers(conn)
             await PD.audit_label(conn, **answer, done=done, actor=actor)
+        return done, rejected
+    try:
+        done, rejected = await again_after_deadlock(decide)
     except PD.DecisionError as e:
         raise HTTPException(status_code=e.status, detail=e.detail) from None
     if rejected and background is not None:   # AA-1480: after the commit and the answer; never fails the reject

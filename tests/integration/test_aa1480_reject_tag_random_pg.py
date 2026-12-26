@@ -2,7 +2,9 @@
 file leaves Google Drive and comes back, a copy that takes stored files, an edit that is stored again, a move to another
 country, checks that fail in S3 or CloudFront half-way or are overtaken by a decision, a worker that dies.
 
-After EVERY step the rule of services/photos/cdn_state.py holds: a file that is wrong has a photo that is to check.
+After EVERY step the rule of services/photos/cdn_state.py holds: a file that is wrong has a photo that is to check. And
+the files a rejected photo leaves (nothing names them any more, so nothing can check them) are closed when it
+leaves them.
 At the end, checks without a failure bring every file right and leave nothing to do. Fixed seeds; a failure prints the
 steps. Invented names only.
 """
@@ -59,6 +61,12 @@ class World:
         for key, (want, users) in (await self.wrong()).items():
             assert any(not (r["status"] != "rejected" if r["cdn_in_sync"] is None else r["cdn_in_sync"])
                        for r in users), f"{key} should be {'closed' if want else 'open'}, nothing says so: {self.log}"
+
+    async def assert_left_files_closed(self, before):
+        named = {k for r in await self.rows() for k in r["keys"]}
+        for key in {k for r in before for k in r["keys"]} - named:
+            users = {r["status"] for r in before if key in r["keys"]}
+            assert users - {"gone"} != {"rejected"} or self.s3.is_closed(key), f"{key} was left open: {self.log}"
 
     # ── what a person does (database only, so it may also run in the middle of a check) ──
     async def decide(self):
@@ -136,11 +144,13 @@ class World:
     async def run(self):
         self.loop = asyncio.get_running_loop()
         for _ in range(STEPS):
+            before = await self.rows()
             step = self.rnd.choices([self.decide, self.drive_change, self.check], [4, 3, 4])[0]
             self.s3.fail_after, self.cf.down = None, False
             self.log.append(await step())
             self.s3.fail_after, self.cf.down = None, False
             await self.assert_rule()
+            await self.assert_left_files_closed(before)
         ours = {r["id"] for r in await self.rows()}
         for _ in range(2):
             out = await self._check(10_000)

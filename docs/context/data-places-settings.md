@@ -45,7 +45,8 @@
   (neither rejected nor gone from Google Drive) also uses is never tagged. `place_photo.cdn_in_sync` (CIS 572) says which
   photos to check: every change of a status or a file writes `false` first (`services/photos/cdn_state.py` lists the writers),
   and only a check that saw S3 and CloudFront succeed writes `true`. The check runs after a reject or its undo, and as the
-  last step of every `photo_sync` job (at most `cis.photos.sync_max_new_per_run` photos; result `reject_tags`). Exception:
+  last step of every `photo_sync` job (at most `cis.photos.sync_max_new_per_run` photos; result `reject_tags`). A changed
+  file of a rejected photo that is still to check waits for the next run (`deferred_reject`). Exception:
   the TripPlanner host serves photos through its own CloudFront cache (`/photo-cdn/*`), which CIS does not invalidate, so a
   copy already cached there can live for up to one day after the reject (Infra `tripplanner_web_photos`, `max_ttl`).
   A daily schedule (Infra ops-probe Lambda,
