@@ -184,7 +184,7 @@ async def summary(request: Request):
     rows = await request.app.state.pool.fetch(JOB_COST_SUMMARY_SQL)  # AA-1460: one ledger pass
     return {
         "counts": [dict(r) for r in rows],
-        # AA-1474: the running cap in force (a setting can hold it below the registered ceiling), as the worker reads it.
+        # AA-1474: the running cap in force (a setting can hold it below the registered one), as the worker reads it.
         "kinds": [{"kind": k.name, "concurrency": k.cap(), "max_attempts": k.max_attempts,
                    "expected_seconds": k.expected_seconds,
                    # AA-993 G1: what a deploy does to this kind's running job.

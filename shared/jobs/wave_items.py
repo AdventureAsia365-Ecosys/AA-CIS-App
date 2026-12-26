@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Iterable, Mapping
 
 WAVE_SLOT_KINDS = frozenset({"s1_rewrite", "a3_atomize"})   # the two long wave kinds (leave_a_slot)
-WAVE_SLOT_RESERVE = 1  # technical-constant: main slots of a worker the wave kinds never take (a tenant's draft finds one)
+WAVE_SLOT_RESERVE = 1  # technical-constant: main slots of a worker the wave kinds never take (for a tenant's draft)
 
 # AA-1474: an item of an open rerun wave (alias `j` = shared.job): a rewrite or atomize of a tour the wave expects.
 # A publish one person asked for (the `atomize_created_by` of the approve / review / draft / promote routes) is not one,

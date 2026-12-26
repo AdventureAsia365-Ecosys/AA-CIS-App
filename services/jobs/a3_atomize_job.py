@@ -40,7 +40,8 @@ every claim (lanes.atomize_parallel_tours). It was 1 because the chain ran the p
 AA-743 it only enqueues that (one debounced `recompute` job). What makes two chains safe beside each other: each has its
 own thread, event loop, DB pool and tour lock; atom ids carry the tour; the segment stage, which plans on the Segments
 of other tours, runs one tour at a time (a3_segment_lock, shared with the recompute's catch-up). Nothing in the chain
-embeds, so the blocking Cohere pacing is not on this path. Connections: at most 7 per tour (pool 5, tour lock, segment lock).
+embeds, so the blocking Cohere pacing is not on this path. Connections: at most 7 per tour (pool 5, tour lock,
+segment lock).
 
 AA-1428 (S314) — a job follows the version the tour serves, and a step it could not finish is not hidden:
 * a job whose version is no longer the served one (a late retry, a new text published meanwhile) ends succeeded with

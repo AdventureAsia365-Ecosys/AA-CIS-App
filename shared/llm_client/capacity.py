@@ -38,8 +38,8 @@ held, so their jobs **wait in the queue** instead of failing:
 Wave pause (``sync_waves``). While a prod guard circuit refuses or the bulk pause is on, the worker marks every open
 wave paused (``shared.rerun_wave.paused_at``, ``paused_by 'capacity'``, migration 349; the status stays ``open``) with
 one admin bell per wave, and resumes the waves it paused once neither holds. A wave a person paused stays paused until
-a person resumes it. A wave over its DB-time cap is paused by ``shared/jobs/db_budget.py`` (``paused_by 'db_time'``): that
-holds the items of the open waves only, never a line.
+a person resumes it. A wave over its DB-time cap is paused by ``shared/jobs/db_budget.py`` (``paused_by 'db_time'``):
+that holds the items of the open waves only, never a line.
 
 Fail open everywhere: no table (before 348 / 349), an unreadable row or a DB error = no limit, no hold, nothing
 paused (logged). ``LLM_CAPACITY=off`` (ECS env, read per call) turns the limiter and the holds off. The DB-derived hold

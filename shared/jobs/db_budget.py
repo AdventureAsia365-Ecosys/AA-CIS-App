@@ -19,12 +19,12 @@ What happens over the cap (``DbBudget.tick`` -> True):
 - a tour a person publishes is never held (``wave_items.PERSON_PUBLISH_ACTORS``), even when an open wave lists it;
 - the next clock hour, a higher cap, or no cap lifts it. No bell: this is normal pacing, not an exception.
 
-Several workers. Each counts from its own first reading of the hour, so their counts differ. A pause made in this hour by
+Several workers. Each counts from its own first reading of the hour, so the counts differ. A pause made in this hour by
 any worker holds all of them, at every check: its text names the cap that was passed, and the hold lasts until the hour
 ends or the cap in force is higher than that one (or removed). A worker that starts in an hour without a pause counts
 from its start. Any worker lifts a pause that no longer holds, also one whose own worker is gone.
 
-Fail open: a reading that fails holds nothing and logs ``wave_db_budget_unreadable``. Time nobody watched (no cap, failed
+Fail open: a failed reading holds nothing and logs ``wave_db_budget_unreadable``. Time nobody watched (no cap, failed
 readings, a check that came late) is never charged to an hour: the count goes on from the next reading.
 """
 from __future__ import annotations
@@ -91,7 +91,7 @@ def cap_seconds() -> int:
 
 
 def pause_reason(used: Optional[float], cap: int, hour: datetime) -> str:
-    """``used`` None = another worker's count. OPEN_WAVES_SQL reads the cap back from "<cap> seconds": keep that form."""
+    """``used`` None = another worker's count. OPEN_WAVES_SQL reads the cap back from "<cap> seconds": keep that."""
     what = f"{cap} seconds an hour" if used is None else f"CIS used {used:.0f} of {cap} seconds this hour"
     return (f"Database time cap reached: {what}. New tours of the wave start again at "
             f"{hour + timedelta(hours=1):%H:%M} UTC; tours already running finish.")
