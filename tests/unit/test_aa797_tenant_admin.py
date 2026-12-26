@@ -203,7 +203,7 @@ class TestListTenants:
             "country": None, "rate_limit_rpm": 300, "created_at": CANCELLED,
             "api_calls_used": 0, "quota_tours_pct": 0, "quota_calls_pct": 0, "tours_overage": 0,
             "overage_usd": 0, "llm_cost_usd": 0, "tours_quota_monthly": 10, "api_calls_quota_monthly": 0,
-            "price_usd_monthly": 0, "source_active": 0, "source_superseded": 0, "source_trashed": 0,
+            "price_usd_monthly": 0, "tours_rewritten": 0, "source_active": 0, "source_superseded": 0, "source_trashed": 0,
             "master_active": 0, "master_inactive": 0, "master_trashed": 0,
             # AA-993: the full column set list_tenants reads, the AA-819 override read included. Migration 230 is
             # applied (fetchval) so the override read runs and gets the same stub rows: the test no longer depends

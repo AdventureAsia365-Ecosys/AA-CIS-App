@@ -516,7 +516,10 @@ NavGroup, S264; no sections, no footer Settings entry):
 - **Home** — Overview, App health (`/admin/platform/apps`), Reports, Data coverage;
 - **Tenants** — Directory (`/admin/tenants`, a row opens **Tenant 360**, a route since AA-1039 R6 rest:
   `/admin/tenants/<id>[?tab=cost]`, panel in `tenants/_components/TenantDetail.tsx`; an old `?tenant=<id>` link is
-  replaced in the browser by the route), CRM agencies
+  replaced in the browser by the route. Since AA-1308 it is the kit RecordLayout with five tabs, Content, Usage & money,
+  Brand & markets, People and Audit; the fourteen tabs before are sections of these and keep their `?tab=` value, map and
+  role rules in `frontend/lib/tenant360Tabs.ts`. The list filters by status in the URL, `?status=`, and its row menu
+  follows `frontend/lib/tenantDirectory.ts tenantRowActions`), CRM agencies
   (`/admin/tenants/agencies`), Data erasure (`/admin/tenants/data-erasure`), Plans & add-ons
   (`/admin/tenants/plans`, AA-1028 R1 slice 3: the plan catalogue, see "Tenant control plane");
 - **AA Catalogue** — Import tours (`/admin/upload`), Rewrite (S1), Review Queue, Master Content, Atoms & routes (`/admin/atom-curation`),

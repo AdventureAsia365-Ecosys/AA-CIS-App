@@ -165,7 +165,7 @@ class TestNoInventedPlan:
             "overage_usd": 0, "llm_cost_usd": Decimal("1.2345"),
             "tours_quota_monthly": None, "api_calls_quota_monthly": None, "price_usd_monthly": None,
             "plan_key": None,
-            "source_active": 0, "source_superseded": 0, "source_trashed": 0,
+            "tours_rewritten": 7, "source_active": 121, "source_superseded": 0, "source_trashed": 0,
             "master_active": 0, "master_inactive": 0, "master_trashed": 0,
             # AA-993: the full column set list_tenants reads, the AA-819 override read included (see
             # test_aa797_tenant_admin TestListTenants): no dependence on the daily_limit column cache.
@@ -178,6 +178,8 @@ class TestNoInventedPlan:
         assert t["plan"] == {"tours_quota_monthly": None, "api_calls_quota_monthly": None,
                              "price_usd_monthly": None}
         assert t["this_month"]["llm_cost_usd"] == pytest.approx(1.2345)
+        # AA-1308: the rewrites counted against the quota, not the tenant's source tours
+        assert t["this_month"]["tours_rewritten"] == 7
         sql = conn.fetch.call_args_list[0].args[0]
         assert "COALESCE(u.price_usd_monthly" not in sql
         assert "COALESCE(u.llm_cost_usd, 0)" in sql
@@ -217,7 +219,7 @@ async def test_aa1035_directory_money_columns_are_null_for_support(monkeypatch):
         "api_calls_used": 0, "quota_tours_pct": 0, "quota_calls_pct": 0, "tours_overage": 2,
         "overage_usd": Decimal("6.00"), "llm_cost_usd": Decimal("1.2345"),
         "tours_quota_monthly": 200, "api_calls_quota_monthly": 20000, "price_usd_monthly": Decimal("799.00"),
-        "source_active": 0, "source_superseded": 0, "source_trashed": 0,
+        "tours_rewritten": 7, "source_active": 121, "source_superseded": 0, "source_trashed": 0,
         "master_active": 0, "master_inactive": 0, "master_trashed": 0, "daily_publish_limit": None,
     }
 
