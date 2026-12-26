@@ -403,10 +403,13 @@ def _threshold_text(keys: tuple[str, ...]) -> str:
     return "; ".join(parts)
 
 
-def cis_check_rows(as_of: str, last_alerts: dict[str, datetime], now: datetime) -> list[dict]:
+def cis_check_rows(as_of: str, bells: Optional[dict[str, datetime]], now: datetime) -> list[dict]:
     """The CIS in-app checks with their thresholds in force and their last bell (state ALARM while the last bell is
-    within the check's bell window). One row per fixed check, one per per-stage family and digest."""
+    within the check's bell window; no state when the bells could not be read, ``bells`` None). One row per fixed
+    check, one per per-stage family and digest."""
     from shared import ops_checks, ops_thresholds
+
+    last_alerts = bells or {}
 
     rows: list[dict] = []
     entries: list[tuple[str, Any, bool]] = [(name, chk, False) for name, chk in ops_checks.CHECKS.items()]
@@ -444,19 +447,20 @@ def cis_check_rows(as_of: str, last_alerts: dict[str, datetime], now: datetime) 
             threshold=threshold, threshold_source=source, editable_via=editable, edit_href=href,
             channel=["admin bell", "alerts topic e-mail (once per check and UTC day)"], runbook=None,
             open_href=chk.page,
-            state="ALARM" if firing else "OK", last_alert_at=_iso(last), freshness=as_of, coverage_gap=gap,
+            state=None if bells is None else "ALARM" if firing else "OK", last_alert_at=_iso(last), freshness=as_of, coverage_gap=gap,
             description=chk.action[:400]))
     return rows
 
 
-async def last_cis_alerts(pool: Any) -> dict[str, datetime]:
+async def last_cis_alerts(pool: Any) -> Optional[dict[str, datetime]]:
+    """The last bell of each check, or None when the bells cannot be read (never the same as "no bell")."""
     if pool is None:
-        return {}
+        return None
     try:
         rows = await pool.fetch(LAST_ALERTS_SQL)
     except Exception as e:  # noqa: BLE001 — the rows still list without a state
         logger.warning("alerts_catalogue_bells_unreadable", error=type(e).__name__)
-        return {}
+        return None
     return {str(r["check_name"]): r["last_at"] for r in rows}
 
 
@@ -665,13 +669,15 @@ async def build(pool: Any, redis: Any, authorization: Optional[str], *,
                                        needs_cache=False, key_prefix=CACHE_PREFIX)
     budgets = await cache.cached_section(redis, "budgets", CACHE_TTL_S, budgets_section, needs_cache=False,
                                          key_prefix=CACHE_PREFIX)
-    cis_rows = cis_check_rows(now.isoformat(), await last_cis_alerts(pool), now)
+    bells = await last_cis_alerts(pool)
+    cis_rows = cis_check_rows(now.isoformat(), bells, now)
     rows = list(aws.get("rows") or []) + cis_rows + list(peers.get("rows") or []) + list(budgets.get("rows") or [])
     gaps = [dict(g) for g in STATIC_GAPS] + await recipient_gaps(pool)
     freshness = {
         "aws": {"status": aws.get("status"), "as_of": aws.get("as_of"), "reason": aws.get("reason"),
                 "message": aws.get("message"), "tag_mode": aws.get("tag_mode")},
-        "cis": {"status": "ok", "as_of": now.isoformat()},
+        "cis": {"status": "ok", "as_of": now.isoformat()} if bells is not None else
+               {"status": "unavailable", "reason": "bells_unreadable"},
         "budgets": {"status": budgets.get("status"), "as_of": budgets.get("as_of"),
                     "source": budgets.get("source")},
     }

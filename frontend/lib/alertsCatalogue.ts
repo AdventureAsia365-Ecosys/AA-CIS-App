@@ -204,12 +204,14 @@ export function quickOf(f: Pick<CatalogueFilter, "state" | "severity" | "gaps">)
 export interface Receivers {
   bootstrap: { email: string; state: string | null } | null;
   ops_fallback_email: string | null;
+  ops_fallback_is_bootstrap?: boolean;
   recipients: { email: string; status: string; topic?: string }[];
 }
 
 /** The confirmed addresses an alert reaches, or null when this page cannot know (another app's own mail path, a channel
  *  that is no topic of ours). The alerts topic also reaches the fixed address of the infrastructure; the CIS checks mail
- *  the same list through the app's own mail path, with the fallback address instead. */
+ *  the same list through the app's own mail path, with the fallback address instead (which may be the fixed one: then
+ *  its SNS state does not matter). */
 export function receiversOf(r: Pick<CatalogueRow, "channel" | "source">, p: Receivers | undefined): string[] | null {
   if (!p || !["cloudwatch", "eventbridge", "cis"].includes(r.source)) return null;
   const topics = (["alerts", "page"] as const).filter((k) => r.channel.some((c) => c.startsWith(`${k} topic`)));
@@ -218,7 +220,8 @@ export function receiversOf(r: Pick<CatalogueRow, "channel" | "source">, p: Rece
     .map((x) => x.email);
   if (topics.includes("alerts")) {
     if (r.source === "cis") {
-      if (p.ops_fallback_email) out.push(p.ops_fallback_email);
+      const fallback = p.ops_fallback_is_bootstrap ? p.bootstrap?.email : p.ops_fallback_email;
+      if (fallback) out.push(fallback);
     } else if (p.bootstrap?.state === "confirmed") out.push(p.bootstrap.email);
   }
   return [...new Set(out)];

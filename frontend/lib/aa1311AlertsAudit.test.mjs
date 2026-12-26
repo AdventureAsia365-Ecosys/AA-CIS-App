@@ -66,6 +66,12 @@ test("who gets it: confirmed addresses of the row's topics, and no guess about a
   assert.deepEqual(receiversOf(row({ channel: ["page topic"] }), { ...page, recipients: [] }), []);
   assert.deepEqual(receiversOf(row({ source: "cis", channel: ["admin bell", "alerts topic e-mail (once)"] }), page),
     ["all@example.com", "fallback@example.com"]);
+  // The live set-up: the fallback address is the fixed one, so the API sends null for it. SNS state does not matter.
+  const same = { bootstrap: { email: "fixed@example.com", state: null }, ops_fallback_email: null,
+    ops_fallback_is_bootstrap: true, recipients: [] };
+  assert.deepEqual(receiversOf(row({ source: "cis", channel: ["admin bell", "alerts topic e-mail (once)"] }), same),
+    ["fixed@example.com"]);
+  assert.deepEqual(receiversOf(row({}), same), []);
   assert.equal(receiversOf(row({ source: "booking", channel: ["alerts topic e-mail"] }), page), null);
   assert.equal(receiversOf(row({ channel: ["SNS topic other"] }), page), null);
   assert.equal(receiversOf(row({}), undefined), null);

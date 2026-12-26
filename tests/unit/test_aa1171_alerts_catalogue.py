@@ -242,6 +242,35 @@ def test_build_with_peers_and_without_redis(monkeypatch):
     assert view["summary"]["total"] == len(doc["rows"]) and "rows" not in view
 
 
+class _BellsPool:
+    """A pool whose bell read fails (``error``) or finds no bell; the other reads of the build find nothing."""
+
+    def __init__(self, error: bool):
+        self.error = error
+
+    async def fetch(self, sql, *args):
+        if self.error and sql == cat.LAST_ALERTS_SQL:
+            raise ConnectionError("database unreachable")
+        return []
+
+
+@pytest.mark.parametrize("error, state, fresh", [(True, None, "unavailable"), (False, "OK", "ok")])
+def test_unreadable_bells_are_never_an_all_clear(monkeypatch, error, state, fresh):
+    """AA-1311: the page says "nothing is firing" only when every source answered, the CIS bells included."""
+    _env(monkeypatch)
+
+    async def section(*_a, **_k):
+        return {"status": "ok", "rows": [], "freshness": {}}
+
+    for name in ("aws_section", "peers_section", "budgets_section"):
+        monkeypatch.setattr(cat, name, section)
+    doc = asyncio.run(cat.build(_BellsPool(error), None, None))
+    assert doc["freshness"]["cis"]["status"] == fresh
+    assert doc["freshness"]["cis"].get("reason") == ("bells_unreadable" if error else None)
+    assert doc["rows"] and {r["state"] for r in doc["rows"]} == {state}
+    assert cat.summary_view(doc)["freshness"]["cis"]["status"] == fresh
+
+
 def test_routes_are_ops_read():
     assert POLICY[("GET", "/admin/platform/alerts/catalogue")] == OPS_READ
     assert POLICY[("GET", "/admin/platform/alerts/summary")] == OPS_READ
