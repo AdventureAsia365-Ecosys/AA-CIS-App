@@ -208,21 +208,23 @@ export interface Receivers {
   recipients: { email: string; status: string; topic?: string }[];
 }
 
+/** The address from Terraform an alert on the alerts topic also reaches: the bootstrap one once it is confirmed, or for
+ *  a CIS check (the app's own mail path) the fallback one. The fallback may be the bootstrap address, whose SNS state
+ *  does not matter then. */
+function fixedReceiver(source: string, p: Receivers): string | null | undefined {
+  if (source !== "cis") return p.bootstrap?.state === "confirmed" ? p.bootstrap.email : null;
+  return p.ops_fallback_is_bootstrap ? p.bootstrap?.email : p.ops_fallback_email;
+}
+
 /** The confirmed addresses an alert reaches, or null when this page cannot know (another app's own mail path, a channel
- *  that is no topic of ours). The alerts topic also reaches the fixed address of the infrastructure; the CIS checks mail
- *  the same list through the app's own mail path, with the fallback address instead (which may be the fixed one: then
- *  its SNS state does not matter). */
+ *  that is no topic of ours). */
 export function receiversOf(r: Pick<CatalogueRow, "channel" | "source">, p: Receivers | undefined): string[] | null {
   if (!p || !["cloudwatch", "eventbridge", "cis"].includes(r.source)) return null;
   const topics = (["alerts", "page"] as const).filter((k) => r.channel.some((c) => c.startsWith(`${k} topic`)));
   if (topics.length === 0) return null;
   const out = p.recipients.filter((x) => x.status === "confirmed" && topics.some((k) => k === (x.topic ?? "alerts")))
     .map((x) => x.email);
-  if (topics.includes("alerts")) {
-    if (r.source === "cis") {
-      const fallback = p.ops_fallback_is_bootstrap ? p.bootstrap?.email : p.ops_fallback_email;
-      if (fallback) out.push(fallback);
-    } else if (p.bootstrap?.state === "confirmed") out.push(p.bootstrap.email);
-  }
+  const fixed = topics.includes("alerts") ? fixedReceiver(r.source, p) : null;
+  if (fixed) out.push(fixed);
   return [...new Set(out)];
 }
