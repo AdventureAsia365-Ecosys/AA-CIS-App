@@ -1,6 +1,6 @@
 """AA-1480 slice 2b — services/photos/urls.py and the SQL function shared.photo_public_url (CIS 566) give the same URL
 for the same row, over every host, size and fallback; the row read behind the Python builder, the agency pool on both
-pools and the reject read run on real Postgres. Every test is one transaction that is rolled back. Invented names only.
+pools run on real Postgres. Every test is one transaction that is rolled back. Invented names only.
 """
 import itertools
 import os
@@ -15,7 +15,6 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 sys.path.insert(0, os.path.dirname(__file__))
 import test_aa671_pool_facets as t671  # noqa: E402
 import test_aa859_t2_version_reads_pool as t859  # noqa: E402
-from services.photos import cdn_invalidation as CI  # noqa: E402
 from services.photos import policy  # noqa: E402
 from services.photos import urls as U  # noqa: E402
 from test_aa671_pool_facets import ctx  # noqa: E402,F401  (fixture)
@@ -91,8 +90,6 @@ async def test_the_row_read_gives_the_sql_urls_and_leaves_rejected_photos_on_the
         assert built.url(pid, size) == want
     assert built.url(full, "large").startswith("https://img.")
     assert built.url(hidden, "large").endswith(f"/content/photos/{hidden}?size=large")
-    keys = [r["s3_key"] for r in await conn.fetch(CI.KEYS_SQL, [full, hidden])]
-    assert CI.paths(keys) == ["/laos/xx-*"]                                 # only what is rejected now
 
 
 @pytest.mark.asyncio

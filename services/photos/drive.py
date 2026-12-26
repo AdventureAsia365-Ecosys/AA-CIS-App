@@ -118,7 +118,8 @@ _DOC_MIMES = frozenset({"application/vnd.google-apps.document", "application/vnd
                         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
                         "application/vnd.ms-powerpoint", "application/vnd.oasis.opendocument.text"})
 SKIP_REASONS = ("video", "doc", "sheet", "desktop_ini", "other", "too_large", "decode_error", "depth_limit",
-                "shortcut_loop", "shortcut_unreadable", "shortcut_elsewhere", "duplicate_item", "deferred_cap")
+                "shortcut_loop", "shortcut_unreadable", "shortcut_elsewhere", "duplicate_item", "deferred_cap",
+                "deferred_reject")
 
 
 def _extension(name: str) -> str:

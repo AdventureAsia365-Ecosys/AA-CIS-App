@@ -11,6 +11,7 @@ from datetime import date, datetime
 import pytest
 from openpyxl import Workbook, load_workbook
 
+from services.photos import cdn_state as CS
 from services.photos import match as M
 from services.photos import sheet as SH
 from services.photos import sku_report as SR
@@ -92,8 +93,13 @@ class _Conn:
             return [{"sku": s} for _t, s in self.skus] + [{"sku": None}, {"sku": " "}]
         return []
 
+    async def fetchval(self, sql, *a):      # AA-1480: no reject waits for its check
+        return None
+
     async def execute(self, sql, *a):
         if "set_config" in sql:
+            return
+        if sql in (CS.STORE_LOCK_SQL, CS.MARK_STEM_SQL, CS.STORE_UNLOCK_SQL):     # around every store
             return
         self.writes.append(a)
 

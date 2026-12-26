@@ -3,6 +3,7 @@ import io
 
 import pytest
 
+from services.photos import cdn_state as CS
 from services.photos import match as M
 from services.photos import sync as S
 from services.photos.drive import FOLDER_MIME, DriveFile, walk_tree
@@ -118,8 +119,13 @@ class _Conn:
             return self.existing
         return []
 
+    async def fetchval(self, sql, *a):      # AA-1480: no reject waits for its check
+        return None
+
     async def execute(self, sql, *a):
         if "set_config('app.tenant_id'" in sql:      # the candidate read's tenant pin, not a write
+            return
+        if sql in (CS.STORE_LOCK_SQL, CS.MARK_STEM_SQL, CS.STORE_UNLOCK_SQL):     # around every store
             return
         self.writes.append(a)
 

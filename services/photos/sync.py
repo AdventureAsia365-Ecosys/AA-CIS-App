@@ -56,6 +56,7 @@ from services.photos.render import (SIZES, DecodeBudget, DecodeError, decode_bud
 from shared.aws_client.bronze import bronze_bucket
 from services.content_workspace.sku_alias import alias_rows
 from services.photos import folder_links as FL
+from services.photos.cdn_state import REJECT_WAITS_SQL, again_after_deadlock, run_to_end, stem, storing
 from services.photos.match import (AMBIGUOUS, NAME, SKU, SKU_CONFLICT, SKU_DUPLICATE, UNMATCHED, WEAK, FolderMatch,
                                    build_sku_index, match_folder,
                                    place_label, resolve_destination, sku_key)
@@ -169,6 +170,11 @@ async def destination_candidates(conn, tour_ids) -> Optional[dict[str, list[tupl
 # comes back: gone_at cleared and its status recomputed (a hand-matched row is 'matched' again).
 # AA-1414 (CIS 548): $27 'manual' when a person linked the photo's folder to the tour (NULL = 'auto'), $28 the Drive
 # folder that holds the file. $19 is false for a photo that only followed its folder's hand link.
+# AA-1480 (CIS 572, services/photos/cdn_state.py): the files are to check when the row takes files ($11; a new row:
+# only files another photo has too, or files stored for another photo, which may have left them, closed, since this run
+# read what it can reuse) or comes back from gone. The photos that shared the files it had before are marked
+# with it: one of them may be the last one that decides who reads those. Two of these can deadlock, so the caller does
+# it again (cdn_state.again_after_deadlock).
 # AA-1414: what a person did to a photo while the run was writing wins over what the run read at its start ($29 its
 # match source, $30 its tour; NULL: no row then). A photo set to a tour (alone or with its folder) or given back to the
 # matcher meanwhile keeps its tour, status and destination; a photo rejected meanwhile stays rejected.
@@ -178,14 +184,23 @@ DECIDED_MEANWHILE = """((place_photo.match_source = 'manual' OR coalesce($29::te
 # views, until a person decides; a person's answer given while the run writes is seen here too (the live row is read).
 KEEP_ROW = f"($19 OR place_photo.status = 'rejected' OR {DECIDED_MEANWHILE})"
 UPSERT_SQL = f"""
+    WITH shared_before AS (
+        UPDATE shared.place_photo q SET cdn_in_sync = false, updated_at = now() FROM shared.place_photo p
+         WHERE $11::text IS NOT NULL AND p.drive_file_id = $1 AND q.drive_file_id <> $1
+           AND ARRAY[q.s3_key_large, q.s3_key_medium, q.s3_key_small, q.s3_key_original]
+               && array_remove(ARRAY[p.s3_key_large, p.s3_key_medium, p.s3_key_small, p.s3_key_original], NULL))
     INSERT INTO shared.place_photo (drive_file_id, drive_root_id, folder_path, country, tour_folder,
         file_name, place_label, tour_id, destination_id, status, s3_key_large, s3_key_small, width,
-        height, bytes, sha256, drive_modified_at, error, synced_at, s3_key_original, s3_key_medium,
+        height, bytes, sha256, drive_modified_at, error, synced_at, cdn_in_sync,
+        s3_key_original, s3_key_medium,
         destination_match_source, credit, tour_match_rule, drive_source_id, md5,
         match_source, drive_folder_id)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::uuid, $9::uuid,
             CASE WHEN $18::text IS NOT NULL AND $11::text IS NULL THEN 'error' ELSE $10 END,
-            $11, $12, $13, $14, $15, $16, $17, $18, now(), $21, $22,
+            $11, $12, $13, $14, $15, $16, $17, $18, now(),
+            CASE WHEN regexp_replace($11::text, '^.*/|-[^-]*$', '', 'g') <> $1
+                   OR EXISTS (SELECT 1 FROM shared.place_photo q WHERE q.drive_file_id <> $1 AND q.s3_key_large = $11)
+                 THEN false END, $21, $22,
             CASE WHEN $9::uuid IS NULL THEN NULL ELSE 'auto' END, $23, $24, $25::uuid, $26,
             coalesce($27::text, 'auto'), $28)
     ON CONFLICT (drive_file_id) DO UPDATE SET
@@ -245,6 +260,8 @@ UPSERT_SQL = f"""
         s3_key_medium = coalesce($22, place_photo.s3_key_medium),
         width = coalesce($13, place_photo.width), height = coalesce($14, place_photo.height),
         bytes = coalesce($15, place_photo.bytes), sha256 = coalesce($16, place_photo.sha256),
+        cdn_in_sync = CASE WHEN $11::text IS NOT NULL OR place_photo.status = 'gone' THEN false
+                           ELSE place_photo.cdn_in_sync END,
         credit = CASE WHEN $11::text IS NOT NULL THEN $23 ELSE place_photo.credit END,
         drive_modified_at = CASE WHEN $18::text IS NULL THEN EXCLUDED.drive_modified_at
                                  ELSE place_photo.drive_modified_at END,
@@ -319,12 +336,13 @@ async def tours_without_sku(conn, country: str) -> int:
 
 
 # AA-1413: the stored renditions of each md5 (the first row stored with it), reused for a new file of the same bytes.
+# AA-1480: never those of a rejected photo, whose files the photos CDN may not read (services/photos/reject_tag.py).
 MD5_STORED_SQL = """
     SELECT DISTINCT ON (md5) md5, s3_key_large, s3_key_small, s3_key_medium, s3_key_original, width, height, bytes,
            sha256, credit
       FROM shared.place_photo
      WHERE md5 = ANY($1::text[]) AND s3_key_large IS NOT NULL AND s3_key_small IS NOT NULL
-       AND s3_key_original IS NOT NULL
+       AND s3_key_original IS NOT NULL AND status <> 'rejected'
      ORDER BY md5, created_at, id"""
 EXISTING_SQL = """SELECT drive_file_id, drive_modified_at, s3_key_small, s3_key_original, match_source, status, tour_id,
                          md5, drive_source_id::text AS drive_source_id, drive_folder_id
@@ -402,7 +420,7 @@ async def _download(client, s3, bucket: str, country: str, f, memory: MemoryPoli
         size = await client.download_to(f.id, fp, thumbnail_link=f.thumbnail_link, max_bytes=memory.max_file_bytes)
         cost = await asyncio.to_thread(decode_cost, fp)
         async with decode_budget().hold(cost or memory.decode_budget_bytes, memory.decode_budget_bytes):
-            return await asyncio.to_thread(_store, s3, bucket, country, f.id, fp, size)
+            return await run_to_end(_store, s3, bucket, country, f.id, fp, size)
 
 
 def _keep_own_sources(photos, existing: dict, source_id: Optional[str], skipped: Counter) -> list:
@@ -482,8 +500,9 @@ def _unchanged(old: Optional[dict], f, modified) -> bool:
 class _Run:
     """The per-run state of one source's sync: counts, skipped reasons, the md5 index and the download budget."""
 
-    def __init__(self, client, s3, country: str, counts: dict, skipped: Counter, stored: dict, max_new: int,
+    def __init__(self, conn, client, s3, country: str, counts: dict, skipped: Counter, stored: dict, max_new: int,
                  dry_run: bool, memory: MemoryPolicy):
+        self.conn = conn
         self.client, self.s3, self.country, self.c, self.skipped = client, s3, country, counts, skipped
         self.stored, self.max_new, self.dry_run, self.memory = stored, max_new, dry_run, memory
         self.bucket = photo_bucket()
@@ -491,25 +510,26 @@ class _Run:
         self.consecutive_errors = 0
 
     async def renditions(self, f, old, modified) -> tuple[Optional[str], dict, Optional[str], Optional[str]]:
-        """(action, renditions, md5 written, error); action None = no row this run (deferred past the cap, or a file
-        over the per-file ceiling: too_large, never downloaded whole)."""
+        """(action, renditions, md5 written, error); action None = no row this run (deferred past the cap or behind the
+        check of a reject, or a file over the per-file ceiling: too_large, never downloaded whole)."""
         if _unchanged(old, f, modified):
             self.c["unchanged"] += 1
             return "unchanged", {}, f.md5, None
+        if await self.conn.fetchval(REJECT_WAITS_SQL, f.id):   # AA-1480: its old files are closed first (cdn_state)
+            return self._deferred("deferred_reject")
         if f.md5 and f.md5 in self.stored:
             self.c["reused"] += 1
             return "reused", dict(self.stored[f.md5]), f.md5, None
         if f.size and f.size > self.memory.max_file_bytes:
             return self._too_large(f, FileTooLarge(f.size, self.memory.max_file_bytes))
         if self.attempts >= self.max_new:
-            self.c["deferred"] += 1
-            self.skipped["deferred_cap"] += 1
-            return None, {}, None, None
+            return self._deferred("deferred_cap")
         if self.dry_run:
             return "dry_run", {}, None, None
         self.attempts += 1
         try:
-            meta = await _download(self.client, self.s3, self.bucket, self.country, f, self.memory)
+            async with storing(self.conn, f.id, stem(s3_key(self.country, f.id, "small"))):
+                meta = await _download(self.client, self.s3, self.bucket, self.country, f, self.memory)
         except FileTooLarge as e:     # the declared size was missing or wrong: the stream passed the ceiling
             return self._too_large(f, e)
         except Exception as e:  # one bad file must not stop the source
@@ -519,6 +539,11 @@ class _Run:
         self.c["downloaded"] += 1
         self.consecutive_errors = 0
         return "downloaded", meta, f.md5, None
+
+    def _deferred(self, reason: str) -> tuple[None, dict, None, None]:
+        self.c["deferred"] += 1
+        self.skipped[reason] += 1
+        return None, {}, None, None
 
     def _too_large(self, f, e: FileTooLarge) -> tuple[None, dict, None, None]:
         """A file over cis.photos.sync_max_file_mb: counted by reason, no row, not an error (the nightly run stays
@@ -587,12 +612,12 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
          "destination_candidates_unavailable": candidates_read is None, "max_new_per_run": max_new,
          **memory.as_dict(),
          **folder_report(plan), **link_report(links), "tours_without_sku": await tours_without_sku(conn, country)}
-    run = _Run(client, s3, country, c, skipped, stored, max_new, dry_run, memory)
+    run = _Run(conn, client, s3, country, c, skipped, stored, max_new, dry_run, memory)
 
     for n, (path, f, tour_folder, tour_id, photo_tour, keep_match, folder_id, found_tour) in enumerate(plan, 1):
         modified, old = _ts(f.modified_time), existing.get(f.id) or {}
         action, sizes_meta, md5_written, error = await run.renditions(f, existing.get(f.id), modified)
-        if action is None:               # past the per-run cap or too large: no row yet, or the row as it is
+        if action is None:               # deferred or too large: no row yet, or the row as it is
             await _fill_folder(conn, f.id, old, folder_id, dry_run)
             continue
         label = place_label(f.name)
@@ -603,8 +628,7 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
         _count_match(c, tour_id, dest_id, found, status)
         if dry_run:
             continue
-        await conn.execute(
-            UPSERT_SQL,
+        row = (
             f.id, root_id, " › ".join(path), country, tour_folder, f.name, label, tour_id, dest_id, status,
             sizes_meta.get("s3_key_large"), sizes_meta.get("s3_key_small"), sizes_meta.get("width"),
             sizes_meta.get("height"), sizes_meta.get("bytes"), sizes_meta.get("sha256"),
@@ -613,6 +637,7 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
             found_tour.rule if found_tour.rule in (SKU, NAME) else None, source_id, md5_written,
             "manual" if found_tour.rule == FL.HAND_RULE and found_tour.tour_id else None, folder_id,
             old.get("match_source"), old.get("tour_id"))
+        await again_after_deadlock(lambda row=row: conn.execute(UPSERT_SQL, *row))
         if progress and (n % 10 == 0 or n == len(plan)):
             await progress(step=country, done=n, total=len(plan))
         if run.consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
@@ -670,6 +695,7 @@ MARK_GONE_SQL = """
     UPDATE shared.place_photo
        SET status = CASE WHEN status = 'rejected' THEN status ELSE 'gone' END,
            gone_at = coalesce(gone_at, now()), updated_at = now(),
+           cdn_in_sync = CASE WHEN status = 'rejected' THEN cdn_in_sync ELSE false END,
            photo_kind = CASE WHEN photo_kind IN ('tour_cover', 'country_cover') THEN NULL ELSE photo_kind END,
            sort_order = CASE WHEN photo_kind IN ('tour_cover', 'country_cover') THEN NULL ELSE sort_order END
      WHERE (drive_source_id = $1::uuid OR (drive_source_id IS NULL AND drive_root_id = $2))
@@ -683,7 +709,8 @@ async def mark_gone(conn, *, source_id: str, root_id: str, seen: list[str], skip
     a limited trial run or a dry run). ``skip_paths``: folder paths the walk did not enter because they are other
     registered sources (WalkResult.nested_sources); a row of this source stored under one of them is not gone, it
     moves to that source on that source's next sync. Returns the rows changed."""
-    res = await conn.execute(MARK_GONE_SQL, source_id, root_id, seen, list(skip_paths))
+    res = await again_after_deadlock(
+        lambda: conn.execute(MARK_GONE_SQL, source_id, root_id, seen, list(skip_paths)))
     return int(res.split()[-1])
 
 
