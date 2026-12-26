@@ -271,6 +271,10 @@ export const FRAME_INSET = "var(--aa-frame-inset)";
  *  own pane (an editor beside a fixed bar) reuses it so its content keeps the frame's position. */
 export const FRAME_PADDING = `28px ${FRAME_INSET} 56px`;
 
+/** Window widths in px at which a record page (RecordLayout) gets its second and third column: 1024 is the desktop
+ *  cut of tokens.css, 1440 the wide PageFrame. Phones: PHONE_QUERY (useMediaQuery.ts). */
+export const COLUMN_BREAKPOINTS = { two: 1024, three: 1440 } as const;
+
 /** Radii in px, equal to --aa-radius-* in tokens.css: sm 6 (badges, chips), md 8 (inputs, square buttons), lg 12
  *  (cards, drawers, tiles), xl 16 (dialogs, hero cards), 2xl 24 (hero search), pill. */
 export const RADIUS = { sm: 6, md: 8, lg: 12, xl: 16, "2xl": 24, pill: BTN_RADIUS } as const;

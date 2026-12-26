@@ -65,8 +65,7 @@ export function PageNotFound({ homeHref = "/", homeLabel, back, message, frame =
           {homeLabel ?? t("notFoundHome")}
         </KitLink>
         {back && (
-          <KitLink href={back.href} data-testid={`${testId}-back`}
-            style={{ fontSize: TYPE.small, color: K.body, textDecoration: "underline", textUnderlineOffset: 2 }}>
+          <KitLink look="inline" href={back.href} data-testid={`${testId}-back`} style={{ fontSize: TYPE.small }}>
             {t("backTo", back.label)}
           </KitLink>
         )}
