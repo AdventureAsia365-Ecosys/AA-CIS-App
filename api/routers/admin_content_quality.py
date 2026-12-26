@@ -47,7 +47,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from api.core.tenant_scope import tenant_scope_filter
 from api.routers.admin import verify_admin_secret
-from api.services.tenant_qa_filters import GATE_RUNS_FROM, PIECE_CHANNEL, WRITTEN, piece_filters as _piece_filters, stats_window
+from api.services.tenant_qa_filters import GATE_RUNS, PIECE_CHANNEL, piece_filters as _piece_filters, stats_window
 from services.acp_content_writing import f9_policy, hygiene, sentence_repair, text_integrity
 from services.acp_content_writing.generate import SentenceRepairError, repair_sentences_detailed
 from services.acp_shared.token_budget import T9_REPAIR_MAX_TOKENS
@@ -1170,8 +1170,8 @@ async def stats(request: Request, days: int = Query(30, ge=1, le=365), tenant_id
                    count(*) FILTER (WHERE (g->>'passed')::boolean = false) AS failed,
                    count(*) FILTER (WHERE (g->>'passed')::boolean = false
                                       AND COALESCE((g->>'blocking')::boolean, true)) AS blocking_failed
-            {GATE_RUNS_FROM}
-            WHERE {window} AND {WRITTEN}
+            {GATE_RUNS}
+              AND {window}
             GROUP BY 1, 2 ORDER BY failed DESC, gate
             """, *params)
         tenants = await conn.fetch(
@@ -1192,8 +1192,8 @@ async def stats(request: Request, days: int = Query(30, ge=1, le=365), tenant_id
         f9_rows = await conn.fetch(
             f"""
             SELECT COALESCE({PIECE_CHANNEL}, 'unknown') AS channel, g AS entry
-            {GATE_RUNS_FROM}
-            WHERE {window} AND {WRITTEN}
+            {GATE_RUNS}
+              AND {window}
               AND g->>'gate' = '{qr.F9_CTA_FACT}' AND (g->>'passed')::boolean = false
             """, *params)
     gate_rows = [_row(r) for r in gates]

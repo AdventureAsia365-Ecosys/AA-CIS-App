@@ -15,10 +15,11 @@ from shared.repository.jsonb_sql import FLAGS, GATE_LEDGER
 
 PIECE_CHANNEL = "COALESCE(cp.channel, agr.channel)"
 WRITTEN = "cp.status <> 'processing'"
-# /stats: one row per gate that ran on a piece.
-GATE_RUNS_FROM = f"""FROM acp_shared.content_piece cp
+# /stats: one row per gate that ran on a written piece; the caller adds its own conditions with AND.
+GATE_RUNS = f"""FROM acp_shared.content_piece cp
             LEFT JOIN acp_shared.angle_gate_request agr ON agr.request_id = cp.angle_gate_request_id
-            CROSS JOIN LATERAL jsonb_array_elements({GATE_LEDGER}) g"""
+            CROSS JOIN LATERAL jsonb_array_elements({GATE_LEDGER}) g
+            WHERE {WRITTEN}"""
 _PUBLISHED_PIECE = ("EXISTS (SELECT 1 FROM acp_shared.publish_log pub "
                     "WHERE pub.piece_id = cp.piece_id AND pub.status = 'published')")
 
