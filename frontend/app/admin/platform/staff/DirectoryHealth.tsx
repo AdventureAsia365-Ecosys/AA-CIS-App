@@ -1,6 +1,6 @@
 "use client";
 // app/admin/platform/staff/DirectoryHealth.tsx
-// AA-816 (S242 C7) — "Directory health" panel on Platform › Staff: the latest staff directory reconcile
+// AA-816 (S242 C7) — "Directory health" callout on Platform › Staff: the latest staff directory reconcile
 // report (job staff_directory_reconcile, daily + on demand). Report only: it compares the WORKFORCE pool
 // (Cognito sign-in) with the staff rows and shows drift and cutover readiness; nothing here changes
 // Cognito or the directory.
@@ -18,7 +18,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import {
-  Badge, Button, K, RADIUS, ReadOnlyNote, apiGet, apiSend, sans, useCanWrite, useFormat, useT, type Tone, SPACE, TYPE,
+  Badge, Button, Callout, K, ReadOnlyNote, apiGet, apiSend, sans, useCanWrite, useFormat, useT, type CalloutTone, SPACE, TYPE,
 } from "../../../_kit";
 import type { Translator } from "../../../_kit/core/i18n";
 import { HEALTH, HEALTH_KIND, HEALTH_REASON } from "./messages";
@@ -162,134 +162,167 @@ function CheckNow({ running, onCheck, t }: { running: boolean; onCheck: () => vo
   );
 }
 
-export default function DirectoryHealth() {
-  const words = useWords();
-  const { t } = words;
-  const { formatDateTime } = useFormat();
-  const qc = useQueryClient();
-  const health = useQuery({
+function useHealth() {
+  return useQuery({
     queryKey: HEALTH_KEY,
     queryFn: () => apiGet<HealthResp>("/api/admin/platform/staff-directory/health"),
     staleTime: 60_000,
     // While a check is queued or running, look again every 5 s until it finishes.
     refetchInterval: (q) => (q.state.data?.active ? 5_000 : false),
   });
+}
+
+interface Verdict {
+  tone: CalloutTone;
+  /** One line: "Directory health: In sync". */
+  line: string;
+  /** Someone has to look: the callout opens and the page's counts link to it. */
+  attention: boolean;
+}
+
+/** What the callout says in one line. Drift, a failed check and an unreadable report need a look; the rest is quiet. */
+function verdictOf(data: HealthResp | undefined, failed: boolean, t: Words["t"]): Verdict {
+  const drift = data?.latest?.result.drift_total ?? 0;
+  const say = (tone: CalloutTone, state: string, attention: boolean) => ({ tone, line: t("line", state), attention });
+  if (drift) return say("warning", t("toCheck", drift), true);
+  if (failed) return say("danger", t("unread"), true);
+  if (data?.last_failed) return say("warning", t("checkFailed"), true);
+  return data?.latest ? say("neutral", t("inSync"), false) : say("neutral", t("noReport"), false);
+}
+
+const ANCHOR = "directory-health";
+const MUTED = { color: K.muted, overflowWrap: "anywhere" } as const;
+
+/** Next to the page's counts, only when someone has to look: jumps to the callout under the table. */
+export function DirectoryHealthLink() {
+  const t = useT(HEALTH);
+  const health = useHealth();
+  const verdict = verdictOf(health.data, health.isError, t);
+  if (!verdict.attention) return null;
+  return (
+    <a href={`#${ANCHOR}`} data-testid="directory-health-link"
+      style={{ alignSelf: "center", fontSize: TYPE.small, fontWeight: 600, color: K.accentDeep, fontFamily: sans }}>
+      {verdict.line}
+    </a>
+  );
+}
+
+/** A muted line of names under the readiness sentence; nothing without names. */
+function NameLine({ names, line, testId }: { names: string[]; line: (list: string) => string; testId?: string }) {
+  if (!names.length) return null;
+  return <div data-testid={testId} style={MUTED}>{line(names.join(", "))}</div>;
+}
+
+function Readiness({ data, words }: { data: HealthResp; words: Words }) {
+  const { t } = words;
+  const { formatDateTime } = useFormat();
+  const report = data.latest?.result;
+  const live = data.readiness_now;
+  const readiness = live ?? report?.readiness;
+  if (!readiness) return null;
+  return (
+    <div data-testid="directory-readiness">
+      <span style={{ fontWeight: 500 }}>{readiness.ready ? t("ssoReady") : t("ssoNotReady")}</span>{": "}
+      {t("signedInOf", readiness.active_rows - readiness.missing_cognito_sub.length, readiness.active_rows)}
+      <span style={{ color: K.muted }}>{live ? t("asOfList", formatDateTime(live.as_of)) : t("asOfCheck")}</span>
+      <NameLine names={readiness.missing_email} line={(l) => t("noWorkEmail", l)} />
+      <NameLine names={readiness.missing_cognito_sub} line={(l) => t("notSignedIn", l)} />
+      <NameLine names={(report?.pending_first_sign_in ?? []).map((f) => who(f, t("unknown")))}
+        line={(l) => t("noPassword", l)} testId="directory-pending" />
+    </div>
+  );
+}
+
+function KnownAccounts({ known, words }: { known: KnownE2E[]; words: Words }) {
+  const { t } = words;
+  if (!known.length) return null;
+  return (
+    <div data-testid="directory-e2e-exceptions">
+      <span style={{ fontWeight: 500 }}>{t("e2eTitle")}</span>
+      <span style={{ color: K.muted }}>{t("e2eNote")}</span>
+      <ul style={LIST}>
+        {known.map((k) => (
+          <li key={k.email ?? k.username}>
+            <Badge tone="info" dot={false}>{k.clause}</Badge>{" "}
+            {k.email ?? k.username}: {k.reason}{" "}
+            <span style={{ color: K.muted }}>{knownLine(k, words)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const LIST = { margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg, overflowWrap: "anywhere" } as const;
+
+function Findings({ report, words }: { report: Report; words: Words }) {
+  const lines = findingLines(report, words);
+  if (!lines.length) return null;
+  return (
+    <div data-testid="directory-findings">
+      <span style={{ fontWeight: 500 }}>{words.t("findings", lines.length)}</span>
+      <ul style={LIST}>{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+    </div>
+  );
+}
+
+/** What went wrong in words: the read, the start of a check, the last check. */
+function Errors({ read, start, last, t }: { read: Error | null; start: Error | null; last: HealthResp["last_failed"]; t: Words["t"] }) {
+  const { formatDateTime } = useFormat();
+  const lines = [
+    read && (read.message || t("loadError")),
+    start && (start.message || t("startError")),
+    last && t("lastFailed", formatDateTime(last.finished_at), last.error || t("unknownError")),
+  ].filter(Boolean);
+  if (!lines.length) return null;
+  return <div role="alert" style={{ color: K.danger, overflowWrap: "anywhere" }}>{lines.map((l, i) => <div key={i}>{l}</div>)}</div>;
+}
+
+function HealthDetails({ data, open, words }: { data: HealthResp; open: boolean; words: Words }) {
+  const { t } = words;
+  const report = data.latest?.result ?? null;
+  return (
+    <details open={open} data-testid="directory-health-details">
+      <summary style={{ cursor: "pointer", fontWeight: 500 }}>{t("details")}</summary>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, marginTop: SPACE.sm }}>
+        {report && <Findings report={report} words={words} />}
+        <Readiness data={data} words={words} />
+        {report?.crm_compared === false && (
+          <div data-testid="directory-crm-not-compared" style={{ color: K.muted }}>{t("crmNotCompared")}</div>
+        )}
+        <KnownAccounts known={report?.known_e2e_exceptions ?? []} words={words} />
+      </div>
+    </details>
+  );
+}
+
+/** AA-1311: a callout under the staff table: one quiet line while the directory is in sync, open when it is not. */
+export default function DirectoryHealth() {
+  const words = useWords();
+  const { t } = words;
+  const { formatDateTime } = useFormat();
+  const qc = useQueryClient();
+  const health = useHealth();
   const run = useMutation({
     mutationFn: () => apiSend<{ job_id: string }>("/api/admin/platform/staff-directory/reconcile", { method: "POST" }),
     onSettled: () => qc.invalidateQueries({ queryKey: HEALTH_KEY }),
   });
+  if (health.isPending) return null;
 
   const data = health.data;
-  const report = data?.latest?.result ?? null;
-  const running = !!data?.active || run.isPending;
-  const lines = report ? findingLines(report, words) : [];
-  const pending = report?.pending_first_sign_in ?? [];
-  const known = report?.known_e2e_exceptions ?? [];
-  const live = data?.readiness_now ?? null;
-  const readiness: Readiness | null = live ?? report?.readiness ?? null;
-
-  let tone: Tone = "neutral";
-  let label = t("noReport");
-  if (report) {
-    tone = report.drift_total ? "warning" : "success";
-    label = report.drift_total ? t("toCheck", report.drift_total) : t("inSync");
-  }
-
+  const latest = data?.latest;
+  const verdict = verdictOf(data, health.isError, t);
+  const compared = latest
+    ? `${t("lastCompared", formatDateTime(latest.finished_at))}${latest.result.trigger === "schedule" ? t("daily") : ""}${verdict.attention ? t("asOfThen") : "."}`
+    : t("comparesDaily");
   return (
-    <section data-testid="directory-health" style={{
-      background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: `${SPACE.md} ${SPACE.md}`,
-      marginBottom: SPACE.lg, fontFamily: sans, fontSize: TYPE.small, color: K.ink,
-    }}>
-      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
-        <span style={{ fontWeight: 600, fontSize: TYPE.body }}>{t("title")}</span>
-        <Badge tone={tone}>{label}</Badge>
-        {readiness && (
-          <Badge tone={readiness.ready ? "success" : "info"} dot={false}>
-            {readiness.ready ? t("ssoReady") : t("ssoNotReady")}
-          </Badge>
-        )}
-        <span style={{ flex: 1 }} />
-        <CheckNow running={running} onCheck={() => run.mutate()} t={t} />
-      </div>
-
-      <div style={{ color: K.muted, fontSize: TYPE.caption, marginTop: SPACE.xs }}>
-        {data?.latest
-          ? `${t("lastCompared", formatDateTime(data.latest.finished_at))}${report?.trigger === "schedule" ? t("daily") : ""}${t("asOfThen")}`
-          : t("comparesDaily")}
-      </div>
-
-      {health.isError && (
-        <div role="alert" style={{ color: K.danger, marginTop: SPACE.sm }}>
-          {(health.error as Error)?.message || t("loadError")}
-        </div>
-      )}
-      {run.isError && (
-        <div role="alert" style={{ color: K.danger, marginTop: SPACE.sm }}>
-          {(run.error as Error)?.message || t("startError")}
-        </div>
-      )}
-      {data?.last_failed && (
-        <div role="alert" style={{ color: K.danger, marginTop: SPACE.sm, overflowWrap: "anywhere" }}>
-          {t("lastFailed", formatDateTime(data.last_failed.finished_at), data.last_failed.error || t("unknownError"))}
-        </div>
-      )}
-
-      {(report || readiness) && (
-        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, marginTop: SPACE.sm }}>
-          {readiness && (
-          <div data-testid="directory-readiness" style={{ lineHeight: 1.5 }}>
-            <span style={{ fontWeight: 500 }}>{t("readiness")}</span>
-            {t("signedInOf", readiness.active_rows - readiness.missing_cognito_sub.length, readiness.active_rows)}
-            <span style={{ color: K.muted }}>
-              {live ? t("asOfList", formatDateTime(live.as_of)) : t("asOfCheck")}
-            </span>
-            {readiness.missing_email.length > 0 && (
-              <div style={{ color: K.muted, overflowWrap: "anywhere" }}>
-                {t("noWorkEmail", readiness.missing_email.join(", "))}
-              </div>
-            )}
-            {readiness.missing_cognito_sub.length > 0 && (
-              <div style={{ color: K.muted, overflowWrap: "anywhere" }}>
-                {t("notSignedIn", readiness.missing_cognito_sub.join(", "))}
-              </div>
-            )}
-            {pending.length > 0 && (
-              <div data-testid="directory-pending" style={{ color: K.muted, overflowWrap: "anywhere" }}>
-                {t("noPassword", pending.map((f) => who(f, t("unknown"))).join(", "))}
-              </div>
-            )}
-          </div>
-          )}
-          {report?.crm_compared === false && (
-            <div data-testid="directory-crm-not-compared" style={{ color: K.muted }}>{t("crmNotCompared")}</div>
-          )}
-          {known.length > 0 && (
-            <div data-testid="directory-e2e-exceptions" style={{ lineHeight: 1.5 }}>
-              <span style={{ fontWeight: 500 }}>{t("e2eTitle")}</span>
-              <span style={{ color: K.muted }}>{t("e2eNote")}</span>
-              <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg, overflowWrap: "anywhere" }}>
-                {known.map((k) => (
-                  <li key={k.email ?? k.username}>
-                    <Badge tone="info" dot={false}>{k.clause}</Badge>{" "}
-                    {k.email ?? k.username}: {k.reason}{" "}
-                    <span style={{ color: K.muted }}>{knownLine(k, words)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {lines.length > 0 && (
-            <details data-testid="directory-findings">
-              <summary style={{ cursor: "pointer", fontWeight: 500 }}>
-                {t("findings", lines.length)}
-              </summary>
-              <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg, lineHeight: 1.6, overflowWrap: "anywhere" }}>
-                {lines.map((l, i) => <li key={i}>{l}</li>)}
-              </ul>
-            </details>
-          )}
-        </div>
-      )}
-    </section>
+    <div id={ANCHOR} style={{ marginTop: SPACE.lg }}>
+      <Callout tone={verdict.tone} testId="directory-health" title={verdict.line}
+        actions={<CheckNow running={!!data?.active || run.isPending} onCheck={() => run.mutate()} t={t} />}>
+        <div style={{ color: K.muted }}>{compared}</div>
+        <Errors read={health.error} start={run.error} last={data?.last_failed ?? null} t={t} />
+        {data && <HealthDetails data={data} open={verdict.attention} words={words} />}
+      </Callout>
+    </div>
   );
 }
