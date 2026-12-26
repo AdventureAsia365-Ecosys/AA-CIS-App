@@ -110,6 +110,7 @@ def test_aws_rows_from_tags_without_arns_or_dimensions(monkeypatch):
     assert api["channel"] == ["alerts topic (ALARM + OK)"] and api["editable_via"] == "terraform"
     assert api["edit_href"].startswith("https://github.com/search?") and "api-no-healthy-task" in api["edit_href"]
     assert api["runbook"].endswith("/docs/ops/a.md") and api["coverage_gap"] is None
+    assert api["open_href"].endswith("#alarmsV2:alarm/aa-cis-dev-api-no-healthy-task")
     assert rows["aa-cis-dev-rds-cpu-high"]["app"] == "shared" and rows["aa-cis-dev-rds-cpu-high"]["state"] == "ALARM"
     untagged = rows["aa-cis-dev-untagged"]
     assert untagged["severity"] is None and "Severity" in untagged["coverage_gap"] and untagged["app"] == "cis"
@@ -239,6 +240,35 @@ def test_build_with_peers_and_without_redis(monkeypatch):
     assert sources == {"cis", "booking", "budgets"}
     view = cat.summary_view(doc)
     assert view["summary"]["total"] == len(doc["rows"]) and "rows" not in view
+
+
+class _BellsPool:
+    """A pool whose bell read fails (``error``) or finds no bell; the other reads of the build find nothing."""
+
+    def __init__(self, error: bool):
+        self.error = error
+
+    async def fetch(self, sql, *args):
+        if self.error and sql == cat.LAST_ALERTS_SQL:
+            raise ConnectionError("database unreachable")
+        return []
+
+
+@pytest.mark.parametrize("error, state, fresh", [(True, None, "unavailable"), (False, "OK", "ok")])
+def test_unreadable_bells_are_never_an_all_clear(monkeypatch, error, state, fresh):
+    """AA-1311: the page says "nothing is firing" only when every source answered, the CIS bells included."""
+    _env(monkeypatch)
+
+    async def section(*_a, **_k):
+        return {"status": "ok", "rows": [], "freshness": {}}
+
+    for name in ("aws_section", "peers_section", "budgets_section"):
+        monkeypatch.setattr(cat, name, section)
+    doc = asyncio.run(cat.build(_BellsPool(error), None, None))
+    assert doc["freshness"]["cis"]["status"] == fresh
+    assert doc["freshness"]["cis"].get("reason") == ("bells_unreadable" if error else None)
+    assert doc["rows"] and {r["state"] for r in doc["rows"]} == {state}
+    assert cat.summary_view(doc)["freshness"]["cis"]["status"] == fresh
 
 
 def test_routes_are_ops_read():

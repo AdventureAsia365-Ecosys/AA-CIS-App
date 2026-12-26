@@ -62,7 +62,6 @@
   "api/services/llm_route_control.py::chain_problems": 12,
   "api/services/llm_route_control.py::preview_world": 11,
   "api/services/ops_overview/cache.py::cached_section": 19,
-  "api/services/platform_audit.py::build_list_query": 12,
   "api/services/platform_audit.py::verify_chain": 11,
   "api/services/platform_cost.py::cost_by_app": 15,
   "api/services/staff_directory.py::change_roles": 27,
