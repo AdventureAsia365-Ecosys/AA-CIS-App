@@ -15,8 +15,9 @@ Source: the stored original (JPEGs decoded at a reduced scale, sync.make_sizes),
 original is missing or can not be decoded (HEIC, TIFF Pillow can not open).
 
 The photo sync also writes these keys. To not overwrite a fresh rendition with one from older bytes, a run stops
-(``stopped: photo_sync_running``, success) while a photo_sync job is running, checked before every batch, and the
-UPDATE only lands when the row still has the sha256 the rendition was made from and no medium key yet.
+(``stopped: photo_sync_running``, success) while a photo_sync job is running, checked before every batch, and a file is
+written, and its UPDATE lands, only while the row still has the sha256 the rendition was made from and no medium key.
+The write follows the rule of services/photos/cdn_state.py (AA-1480): the photo is marked first, under the store lock.
 
 Background kind, concurrency 1, 2 attempts. Observable: the Jobs page (progress, result: written, reused, from_large,
 errors, remaining) and /admin/photos/summary (`with_medium`). Enqueue: POST /admin/photos/medium-backfill.
@@ -24,10 +25,12 @@ errors, remaining) and /admin/photos/summary (`with_medium`). Enqueue: POST /adm
 from __future__ import annotations
 
 import asyncio
+from functools import partial
 from typing import Any, Optional
 
 import structlog
 
+from services.photos.cdn_state import run_to_end, stem, storing
 from shared.jobs.registry import JobContext, NonRetryable, job_kind
 
 logger = structlog.get_logger()
@@ -49,8 +52,15 @@ BATCH_SQL = ("SELECT id::text AS id, country, drive_file_id, s3_key_original, s3
        AND (coalesce(sha256, ''), id) > ($2::text, $3::uuid)
      ORDER BY coalesce(sha256, ''), id
      LIMIT $4""")
+# Read again just before the file is written: a photo changed or rejected since the batch was read gets none.
+STILL_MISSING_SQL = """
+    SELECT 1 FROM shared.place_photo
+     WHERE id = $1::uuid AND s3_key_medium IS NULL AND sha256 IS NOT DISTINCT FROM $2 AND status <> 'rejected'"""
+# AA-1480: a photo rejected while its file was written has this untagged file too: its files are to check again, also
+# when a check settled it meanwhile (its other files may be another photo's, which the store lock does not cover).
 SET_SQL = """
-    UPDATE shared.place_photo SET s3_key_medium = $2, updated_at = now()
+    UPDATE shared.place_photo SET s3_key_medium = $2, updated_at = now(),
+           cdn_in_sync = CASE WHEN status = 'rejected' THEN false ELSE cdn_in_sync END
      WHERE id = $1::uuid AND s3_key_medium IS NULL AND sha256 IS NOT DISTINCT FROM $3
 """
 SYNC_RUNNING_SQL = "SELECT 1 FROM shared.job WHERE kind = 'photo_sync' AND status = 'running' LIMIT 1"
@@ -99,9 +109,23 @@ def render(s3, bucket: str, row: dict) -> tuple[bytes, str]:
     raise error or ValueError("no stored file to render from")
 
 
+async def _write(pool: Any, s3: Any, bucket: str, row: dict, body: bytes) -> bool:
+    """Store the 960 w file and name it in the row. False: a sync or a reject changed the row since it was read."""
+    from services.photos.sync import s3_key
+
+    key = s3_key(row["country"], row["drive_file_id"], "medium")
+    async with pool.acquire() as conn, storing(conn, row["drive_file_id"], stem(key)):
+        if not await conn.fetchval(STILL_MISSING_SQL, row["id"], row["sha256"]):
+            return False
+        await run_to_end(partial(s3.put_object, Bucket=bucket, Key=key, Body=body, ContentType="image/webp",
+                                 CacheControl="public, max-age=31536000"))
+        updated = await conn.execute(SET_SQL, row["id"], key, row["sha256"])
+    return updated.split()[-1] == "1"
+
+
 @job_kind(KIND, concurrency=1, max_attempts=2, expected_seconds=1800, background=True)
 async def run(ctx: JobContext, *, s3: Any = None) -> dict:
-    from services.photos.sync import photo_bucket, s3_key
+    from services.photos.sync import photo_bucket
 
     payload = ctx.payload or {}
     limit = _limit(payload)
@@ -144,14 +168,7 @@ async def run(ctx: JobContext, *, s3: Any = None) -> dict:
                     body, source = await asyncio.to_thread(render, s3, bucket, row)
                     res[f"from_{source}"] += 1
                     last = (sha, body) if sha else None
-                key = s3_key(row["country"], row["drive_file_id"], "medium")
-                await asyncio.to_thread(s3.put_object, Bucket=bucket, Key=key, Body=body, ContentType="image/webp",
-                                        CacheControl="public, max-age=31536000")
-                updated = await pool.execute(SET_SQL, row["id"], key, sha)
-                if updated.split()[-1] == "1":
-                    res["written"] += 1
-                else:
-                    res["changed"] += 1     # the sync rewrote the row meanwhile (new bytes, its own medium key)
+                res["written" if await _write(pool, s3, bucket, row, body) else "changed"] += 1
                 consecutive = 0
             except Exception as exc:
                 consecutive += 1

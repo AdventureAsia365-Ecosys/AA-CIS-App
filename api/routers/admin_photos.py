@@ -33,8 +33,8 @@ the TripPlanner (`cover_image_url`, `og:image`) and the Booking admin use (API G
 has no auth). AA-844: it answers a 302 to the photos CDN (`https://img.lumiguides.it.com/<slug>/<file>
 ?v=<sha256[:12]>`, CloudFront in front of the bucket's photos/ prefix), cacheable for a day; with
 PHOTO_CDN_BASE=off it falls back to a 1-hour presigned S3 URL (cacheable 50 min). A rejected photo is
-404 here and its CDN copies are invalidated (AA-1480, services/photos/cdn_invalidation.py), but the object stays in
-S3, so a CDN URL handed out before the reject still works.
+404 here, and a CDN URL handed out before the reject stops working: its files get an S3 tag the CDN may not read, and
+its CDN copies are invalidated (AA-1480, services/photos/reject_tag.py). Undoing the reject opens both again.
 AA-995: `medium` is the 960 w file (phone heroes); a photo stored before it exists falls back to the large file until
 photo_medium_backfill has rendered it (sync.SIZE_FALLBACK).
 """
@@ -55,7 +55,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.routers.admin import verify_admin_secret
-from services.photos import cdn_invalidation
+from services.photos import reject_tag
 from services.photos import urls as photo_urls
 from services.photos.folder_links import open_flag
 from services.places.names import name_norm
@@ -486,11 +486,15 @@ FOLDER_ASSIGN_SQL = f"""
 # photo and its order) is cleared when the tour changes, and a cover role (tour or country) when the photo is rejected
 # or brought back from a rejection, so the one-cover-per-tour / per-country indexes can never refuse an assignment.
 # sort_order is cleared exactly when photo_kind is (the same rule as FOLDER_ASSIGN_SQL and the sync's UPSERT_SQL).
+# AA-1480 (CIS 572): a reject and its undo leave the photo's files to check, whatever S3 answers later
+# (services/photos/cdn_state.py).
 ASSIGN_SQL = """
     UPDATE shared.place_photo
        SET tour_id = $2::uuid, destination_id = $3::uuid, status = $4,
            destination_match_source = CASE WHEN $3::uuid IS NULL THEN NULL ELSE 'manual' END,
            match_source = 'manual', tour_match_rule = NULL, updated_at = now(),
+           cdn_in_sync = CASE WHEN status = 'gone' OR ($4 = 'rejected') <> (status = 'rejected') THEN false
+                              ELSE cdn_in_sync END,
            photo_kind = CASE WHEN photo_kind IN ('tour_cover', 'country_cover')
                                   AND (status = 'rejected' OR $4 = 'rejected') THEN NULL
                              WHEN photo_kind IN ('tour_cover', 'body') AND tour_id IS DISTINCT FROM $2::uuid THEN NULL
@@ -597,8 +601,9 @@ async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_s
         if decision:
             from services.photos.folder_links import audit_decision
             await audit_decision(conn, photo["drive_folder_id"], "link", decision, actor)
-    if body.reject and background is not None:   # AA-1480: after the commit and the answer; never fails the reject
-        background.add_task(cdn_invalidation.after_reject, pool, [pid])
+    if (body.reject or photo["status"] == "rejected") and background is not None:
+        # AA-1480: a reject or its undo, after the commit and the answer; never fails it
+        background.add_task(reject_tag.after_decision, pool, [pid])
     return {"id": pid, "status": status, "tour_id": tour_id, "destination_id": dest_id,
             "photos_updated": folder_count if not body.reject else 1, "covers_set": covers}
 

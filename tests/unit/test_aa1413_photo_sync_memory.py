@@ -31,6 +31,7 @@ from pathlib import Path
 
 import pytest
 
+from services.photos import cdn_state as CS
 from services.photos import drive as D
 from services.photos import policy as P
 from services.photos import render as R
@@ -313,7 +314,12 @@ class _Conn:
     async def fetch(self, sql, *a):
         return []
 
+    async def fetchval(self, sql, *a):      # AA-1480: no reject waits for its check
+        return None
+
     async def execute(self, sql, *a):
+        if sql in (CS.STORE_LOCK_SQL, CS.MARK_STEM_SQL, CS.STORE_UNLOCK_SQL):     # around every store
+            return
         self.writes.append(a)
 
 

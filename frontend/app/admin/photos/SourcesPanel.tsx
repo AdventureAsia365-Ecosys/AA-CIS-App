@@ -53,7 +53,7 @@ const REASON_LABEL: Record<string, ReasonKey> = {
   too_large: "reasonOversize", oversize: "reasonOversize", decode_error: "reasonDecode", depth_limit: "reasonDepth",
   shortcut_loop: "reasonLoop",
   shortcut_unreadable: "reasonShortcut", shortcut_elsewhere: "reasonElsewhere", duplicate_item: "reasonDuplicate",
-  deferred_cap: "reasonDeferred", other_source: "reasonOtherSource",
+  deferred_cap: "reasonDeferred", deferred_reject: "reasonDeferred", other_source: "reasonOtherSource",
 };
 const JOB_TONE: Record<string, Tone> = { succeeded: "success", failed: "danger", queued: "warning", running: "info" };
 

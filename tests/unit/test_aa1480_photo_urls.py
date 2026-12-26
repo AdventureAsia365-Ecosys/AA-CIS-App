@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
+import asyncpg
 import pytest
 from fastapi import BackgroundTasks
 
@@ -21,6 +22,7 @@ from api.routers import admin_photo_folders, admin_photos, admin_place_cover, v1
 from services.catalog_http import mapping
 from services.content_workspace import images
 from services.photos import cdn_invalidation as CI
+from services.photos import reject_tag as RT
 from services.photos import place_cover, policy, tour_cover
 from services.photos import urls as U
 
@@ -249,40 +251,26 @@ class Cf:
         return {"Invalidation": {"Id": "IZZ"}}
 
 
-class Keys:
-    def __init__(self, *keys):
-        self.keys, self.reads = keys, 0
-
-    async def fetch(self, sql, *args):
-        assert sql == CI.KEYS_SQL
-        self.reads += 1
-        return [{"s3_key": k} for k in self.keys]
-
-
 def test_invalidation_paths():
     assert CI.paths(["photos/laos/zz_A-1-1600.webp", "photos/laos/zz_A-1-600.webp", "photos/laos/zz_A-1-orig.jpg",
                      "elsewhere/zz-1.webp", "photos/loose.webp", "photos//x-1.webp", "photos/laos/nodash"]) == [
         "/laos/zz_A-1-*"]
     many = [f"photos/{slug}/zz{n}-600.webp" for slug in ("laos", "nepal") for n in range(CI.MAX_WILDCARDS)]
     assert CI.paths(many) == ["/laos/*", "/nepal/*"]
+    folders = [f"photos/zz{n:02d}/zz-600.webp" for n in range(CI.MAX_WILDCARDS + 1)]
+    assert len(CI.paths(folders[1:])) == CI.MAX_WILDCARDS             # CloudFront refuses a longer list as a whole
+    assert CI.paths(folders) == ["/*"]
+    assert CI.paths([*many, *(f"photos/zz{n:02d}/zz-600.webp" for n in range(CI.MAX_WILDCARDS))]) == ["/*"]
 
 
-def test_without_a_distribution_nothing_happens():
-    db, cf = Keys("photos/laos/zz-600.webp"), Cf()
-    assert run(CI.after_reject(db, [P1], cf=cf)) is None
-    assert (db.reads, cf.calls) == (0, [])
-
-
-def test_a_reject_invalidates_and_an_error_is_only_logged(monkeypatch):
-    monkeypatch.setenv("PHOTO_CDN_DISTRIBUTION_ID", "EZZ")
-    db, cf = Keys("photos/laos/zz-600.webp"), Cf()
-    assert run(CI.after_reject(db, [P1], cf=cf)) == "IZZ"
+def test_invalidate_sends_the_paths_and_raises_what_cloudfront_raises():
+    cf = Cf()
+    assert run(CI.invalidate("EZZ", ["photos/laos/zz-600.webp"], cf=cf)) == "IZZ"
     assert cf.calls[0]["DistributionId"] == "EZZ"
     assert cf.calls[0]["InvalidationBatch"]["Paths"] == {"Quantity": 1, "Items": ["/laos/zz-*"]}
-    warnings = []
-    monkeypatch.setattr(CI, "logger", SimpleNamespace(warning=lambda e, **kw: warnings.append((e, kw))))
-    assert run(CI.after_reject(db, [P1], cf=Cf(RuntimeError("AccessDenied")))) is None
-    assert warnings == [("photo_reject_invalidation_failed", {"photos": 1, "error": "RuntimeError: AccessDenied"})]
+    assert run(CI.invalidate("EZZ", ["elsewhere/zz-1.webp"], cf=cf)) is None and len(cf.calls) == 1
+    with pytest.raises(RuntimeError):
+        run(CI.invalidate("EZZ", ["photos/laos/zz-600.webp"], cf=Cf(RuntimeError("AccessDenied"))))
 
 
 class Tx:
@@ -294,6 +282,9 @@ class Tx:
 
 
 class RejectConn(Tx):
+    def __init__(self, status="matched"):
+        self.status = status
+
     def transaction(self):
         return Tx()
 
@@ -301,14 +292,15 @@ class RejectConn(Tx):
         return self
 
     async def fetchrow(self, sql, *args):
-        return {"country": "Laos", "folder_path": "Laos/zz", "status": "matched", "drive_folder_id": None}
+        return {"country": "Laos", "folder_path": "Laos/zz", "status": self.status, "drive_folder_id": None}
 
     async def execute(self, sql, *args):
         return "UPDATE 1"
 
 
-@pytest.mark.parametrize("reject", [True, False])
-def test_the_assign_route_queues_the_invalidation_only_for_a_reject(monkeypatch, reject):
+@pytest.mark.parametrize("reject, before, queued", [(True, "matched", True), (False, "rejected", True),
+                                                    (False, "matched", False)])
+def test_the_assign_route_queues_the_cdn_step_for_a_reject_and_its_undo(monkeypatch, reject, before, queued):
     from services.photos import place_decisions, sync
 
     async def nothing(*a, **kw):
@@ -317,12 +309,12 @@ def test_the_assign_route_queues_the_invalidation_only_for_a_reject(monkeypatch,
     monkeypatch.setattr(admin_photos, "_check_country", nothing)
     monkeypatch.setattr(place_decisions, "answer_for_photo", nothing)
     monkeypatch.setattr(sync, "fill_destination_covers", nothing)
-    pool, tasks = RejectConn(), BackgroundTasks()
+    pool, tasks = RejectConn(before), BackgroundTasks()
     body = admin_photos.AssignRequest(reject=reject, destination_id=None if reject else P2, whole_folder=False)
     done = run(admin_photos.assign(P1, body, SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=pool))),
                                    x_admin_secret="zz", x_admin_user_id="zz1480", background=tasks))
     assert done["status"] == ("rejected" if reject else "matched")
-    assert [(t.func, t.args) for t in tasks.tasks] == ([(CI.after_reject, (pool, [P1]))] if reject else [])
+    assert [(t.func, t.args) for t in tasks.tasks] == ([(RT.after_decision, (pool, [P1]))] if queued else [])
 
 
 def test_a_label_reject_queues_its_photos_and_keeps_the_answer(monkeypatch):
@@ -344,4 +336,25 @@ def test_a_label_reject_queues_its_photos_and_keeps_the_answer(monkeypatch):
         background=tasks))
     want = {k: v for k, v in done.items() if k != "rejected_ids"}
     assert got == want and audited == [want]
-    assert [(t.func, t.args) for t in tasks.tasks] == [(CI.after_reject, (pool, [P1]))]
+    assert [(t.func, t.args) for t in tasks.tasks] == [(RT.after_decision, (pool, [P1]))]
+
+
+def test_a_label_reject_that_loses_a_deadlock_is_done_again(monkeypatch):
+    tries, audited = [], []
+
+    async def decide(*a, **kw):
+        tries.append(1)
+        if len(tries) == 1:
+            raise asyncpg.DeadlockDetectedError("zz")
+        return {"photos": 1, "state": "dismissed", "changed": 1, "left_tour": 0, "rejected_ids": [P1], "place": None}
+
+    async def audit(*a, **kw):
+        audited.append(1)
+    monkeypatch.setattr(admin_photo_folders.PD, "decide_label", decide)
+    monkeypatch.setattr(admin_photo_folders.PD, "audit_label", audit)
+    pool, tasks = RejectConn(), BackgroundTasks()
+    body = admin_photo_folders.PlaceDecisionRequest(country="Laos", kind="place", label_key="zz", action="reject",
+                                                    expected=1)
+    got = run(admin_photo_folders.decide_place(
+        body, SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=pool))), background=tasks))
+    assert got["changed"] == 1 and len(tries) == 2 and len(audited) == 1 and len(tasks.tasks) == 1
