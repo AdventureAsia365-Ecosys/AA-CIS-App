@@ -67,7 +67,7 @@ function brandBlocks(rules: Rules, t: Tr): { label: string; body: React.ReactNod
   ].filter((x) => !!x.body);
 }
 
-function BrandView({ rules, saved, onEdit }: { rules: Rules; saved: boolean; onEdit: () => void }) {
+function BrandView({ rules, saved, reading, onEdit }: { rules: Rules; saved: boolean; reading: boolean; onEdit: () => void }) {
   const t = useT(TEN);
   const { formatDate } = useFormat();
   const blocks = brandBlocks(rules, t);
@@ -78,7 +78,7 @@ function BrandView({ rules, saved, onEdit }: { rules: Rules; saved: boolean; onE
           <span>{t("versions", rules.version_count)}</span>
           {rules.last_updated && <span>{t("lastUpdated", formatDate(rules.last_updated))}</span>}
         </div>
-        <Button variant="secondary" size="sm" onClick={onEdit}>{t("edit")}</Button>
+        <Button variant="secondary" size="sm" disabled={reading} onClick={onEdit}>{t("edit")}</Button>
       </div>
       {saved && <span role="status" style={{ fontSize: TYPE.caption, color: K.success }}>{t("saved")}</span>}
       {blocks.length === 0
@@ -119,7 +119,7 @@ const FIELDS: readonly { key: keyof BrandForm; label: (t: Tr) => string; rows?: 
 const words = (csv: string) => csv.split(",").map((w) => w.trim()).filter(Boolean);
 
 function BrandEdit({ rules, tenantId, onCancel, onSaved }: {
-  rules: Rules; tenantId: string; onCancel: () => void; onSaved: () => void;
+  rules: Rules; tenantId: string; onCancel: () => void; onSaved: () => Promise<void>;
 }) {
   const t = useT(TEN);
   const [form, setForm] = useState<BrandForm>(() => formOf(rules));
@@ -142,7 +142,7 @@ function BrandEdit({ rules, tenantId, onCancel, onSaved }: {
         setError(typeof d.detail === "string" ? d.detail : t("saveFailed"));
         return;
       }
-      onSaved();
+      await onSaved();
     } catch { setError(t("connectionError")); } finally { setSaving(false); }
   }
 
@@ -171,16 +171,18 @@ function BrandEdit({ rules, tenantId, onCancel, onSaved }: {
 
 // ── The section ───────────────────────────────────────────────────────────────
 
-function BrandRules({ rules, tenantId }: { rules: Rules; tenantId: string }) {
+/** The form takes its values once and a save writes every field, so it must open on the rules in force: a save stays in
+ *  "Saving" until they are read again, and Edit waits while they are being read (`reading`). */
+function BrandRules({ rules, tenantId, reading }: { rules: Rules; tenantId: string; reading: boolean }) {
   const qc = useQueryClient();
   const [mode, setMode] = useState<"view" | "edit" | "saved">("view");
   if (mode === "edit") {
     return (
       <BrandEdit rules={rules} tenantId={tenantId} onCancel={() => setMode("view")}
-        onSaved={() => { setMode("saved"); void qc.invalidateQueries({ queryKey: tenantDetailsKey(tenantId) }); }} />
+        onSaved={async () => { await qc.invalidateQueries({ queryKey: tenantDetailsKey(tenantId) }); setMode("saved"); }} />
     );
   }
-  return <BrandView rules={rules} saved={mode === "saved"} onEdit={() => setMode("edit")} />;
+  return <BrandView rules={rules} saved={mode === "saved"} reading={reading} onEdit={() => setMode("edit")} />;
 }
 
 /** AA-921 (S300, tech lead S265): the learned voice sits with the brand it serves: the voice summary per writer, then
@@ -192,7 +194,7 @@ export function TenantBrand({ tenantId, voice }: { tenantId: string; voice: bool
     <>
       {q.isPending ? <PanelLoading label={t("loading")} cols={2} />
         : q.isError ? <PanelError message={t("detailsLoadError")} onRetry={() => q.refetch()} />
-          : <BrandRules rules={q.data.brand_rules} tenantId={tenantId} />}
+          : <BrandRules rules={q.data.brand_rules} tenantId={tenantId} reading={q.isFetching} />}
       {voice && <Tenant360VoiceSections tenantId={tenantId} />}
     </>
   );
