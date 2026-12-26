@@ -136,6 +136,11 @@ export {
 } from "./core/RecordLayout";
 export { Fact, FactList, isEmptyFact, type FactListLayout, type FactProps } from "./core/FactList";
 export { CenteredCard, type CenteredCardProps } from "./core/CenteredCard";
+// AA-1346 — the layout of a legal page and its generated AI facts (server-safe).
+export {
+  LegalAiFacts, LegalDocument, LegalSection, legalContents,
+  type LegalAiFact, type LegalBrief, type LegalDocumentProps, type LegalSectionProps,
+} from "./core/LegalDocument";
 export { NAV_PATTERN_MESSAGES } from "./core/navPatterns.messages";
 export {
   AI_BADGE_MESSAGES, AI_NOTICE_MESSAGES, AI_NOTICE_VARIANTS, aiBadgeText, aiNoticeText, type AiNoticeVariant,
