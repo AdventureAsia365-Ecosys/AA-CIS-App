@@ -125,7 +125,10 @@ class _JobPool:
         rows = sorted(self._missing(country), key=lambda r: (r["sha256"] or "", r["id"]))
         return [r for r in rows if (r["sha256"] or "", r["id"]) > (sha, last_id)][:n]
 
-    async def execute(self, sql, pid, key, sha):
+    async def execute(self, sql, pid, key=None, sha=None):
+        if sql == B.MARK_SQL:                  # AA-1480: the file was written, the row was not
+            self.marked = pid
+            return "UPDATE 1"
         assert sql == B.SET_SQL
         self.updates.append((pid, key, sha))
         if self.update_result == "UPDATE 1":
@@ -245,8 +248,9 @@ def test_stops_while_a_photo_sync_runs():
 def test_row_rewritten_by_the_sync_meanwhile_counts_as_changed():
     rows = [_photo(1)]
     s3 = _S3({rows[0]["s3_key_original"]: _image()})
-    res, _ = _run(_JobPool(rows, update_result="UPDATE 0"), s3=s3)
-    assert res["changed"] == 1 and res["written"] == 0
+    pool = _JobPool(rows, update_result="UPDATE 0")
+    res, _ = _run(pool, s3=s3)
+    assert res["changed"] == 1 and res["written"] == 0 and pool.marked == [rows[0]["id"]]
 
 
 def test_dry_run_counts_only():

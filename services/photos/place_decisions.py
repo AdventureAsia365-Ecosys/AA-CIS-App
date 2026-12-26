@@ -89,7 +89,7 @@ REJECT_SQL = """
     UPDATE shared.place_photo
        SET status = 'rejected', tour_id = NULL, destination_id = NULL, destination_match_source = NULL,
            match_source = 'manual', tour_match_rule = NULL, photo_kind = NULL, sort_order = NULL,
-           cdn_blocked_at = NULL, updated_at = now()
+           cdn_in_sync = false, updated_at = now()
      WHERE id = ANY($1::uuid[]) AND status <> 'gone' RETURNING id"""
 PHOTO_QUESTION_SQL = """SELECT kind FROM shared.photo_place_review WHERE photo_id = $1::uuid AND state = 'open'
                          FOR UPDATE"""

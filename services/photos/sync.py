@@ -42,6 +42,7 @@ import os
 import re
 import tempfile
 from collections import Counter
+from contextlib import nullcontext
 from datetime import datetime
 from typing import Awaitable, BinaryIO, Callable, Optional
 from urllib.parse import quote
@@ -56,6 +57,7 @@ from services.photos.render import (SIZES, DecodeBudget, DecodeError, decode_bud
 from shared.aws_client.bronze import bronze_bucket
 from services.content_workspace.sku_alias import alias_rows
 from services.photos import folder_links as FL
+from services.photos.cdn_state import run_to_end, stem, storing
 from services.photos.match import (AMBIGUOUS, NAME, SKU, SKU_CONFLICT, SKU_DUPLICATE, UNMATCHED, WEAK, FolderMatch,
                                    build_sku_index, match_folder,
                                    place_label, resolve_destination, sku_key)
@@ -169,8 +171,9 @@ async def destination_candidates(conn, tour_ids) -> Optional[dict[str, list[tupl
 # comes back: gone_at cleared and its status recomputed (a hand-matched row is 'matched' again).
 # AA-1414 (CIS 548): $27 'manual' when a person linked the photo's folder to the tour (NULL = 'auto'), $28 the Drive
 # folder that holds the file. $19 is false for a photo that only followed its folder's hand link.
-# AA-1480 (CIS 572): files stored again are new S3 objects without a tag, so cdn_blocked_at is cleared with a new $11
-# and the reject-tag step at the end of the job tags a rejected photo again.
+# AA-1480 (CIS 572, services/photos/cdn_state.py): the files are to check when the row takes files ($11; a new row:
+# only files another photo has too) or comes back from gone. The photos that shared the files it had before are marked
+# with it: one of them may be the last one that decides who reads those.
 # AA-1414: what a person did to a photo while the run was writing wins over what the run read at its start ($29 its
 # match source, $30 its tour; NULL: no row then). A photo set to a tour (alone or with its folder) or given back to the
 # matcher meanwhile keeps its tour, status and destination; a photo rejected meanwhile stays rejected.
@@ -180,14 +183,22 @@ DECIDED_MEANWHILE = """((place_photo.match_source = 'manual' OR coalesce($29::te
 # views, until a person decides; a person's answer given while the run writes is seen here too (the live row is read).
 KEEP_ROW = f"($19 OR place_photo.status = 'rejected' OR {DECIDED_MEANWHILE})"
 UPSERT_SQL = f"""
+    WITH shared_before AS (
+        UPDATE shared.place_photo q SET cdn_in_sync = false, updated_at = now() FROM shared.place_photo p
+         WHERE $11::text IS NOT NULL AND p.drive_file_id = $1 AND q.drive_file_id <> $1
+           AND ARRAY[q.s3_key_large, q.s3_key_medium, q.s3_key_small, q.s3_key_original]
+               && array_remove(ARRAY[p.s3_key_large, p.s3_key_medium, p.s3_key_small, p.s3_key_original], NULL))
     INSERT INTO shared.place_photo (drive_file_id, drive_root_id, folder_path, country, tour_folder,
         file_name, place_label, tour_id, destination_id, status, s3_key_large, s3_key_small, width,
-        height, bytes, sha256, drive_modified_at, error, synced_at, s3_key_original, s3_key_medium,
+        height, bytes, sha256, drive_modified_at, error, synced_at, cdn_in_sync,
+        s3_key_original, s3_key_medium,
         destination_match_source, credit, tour_match_rule, drive_source_id, md5,
         match_source, drive_folder_id)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::uuid, $9::uuid,
             CASE WHEN $18::text IS NOT NULL AND $11::text IS NULL THEN 'error' ELSE $10 END,
-            $11, $12, $13, $14, $15, $16, $17, $18, now(), $21, $22,
+            $11, $12, $13, $14, $15, $16, $17, $18, now(),
+            CASE WHEN EXISTS (SELECT 1 FROM shared.place_photo q WHERE q.drive_file_id <> $1 AND q.s3_key_large = $11)
+                 THEN false END, $21, $22,
             CASE WHEN $9::uuid IS NULL THEN NULL ELSE 'auto' END, $23, $24, $25::uuid, $26,
             coalesce($27::text, 'auto'), $28)
     ON CONFLICT (drive_file_id) DO UPDATE SET
@@ -247,7 +258,8 @@ UPSERT_SQL = f"""
         s3_key_medium = coalesce($22, place_photo.s3_key_medium),
         width = coalesce($13, place_photo.width), height = coalesce($14, place_photo.height),
         bytes = coalesce($15, place_photo.bytes), sha256 = coalesce($16, place_photo.sha256),
-        cdn_blocked_at = CASE WHEN $11::text IS NULL THEN place_photo.cdn_blocked_at END,
+        cdn_in_sync = CASE WHEN $11::text IS NOT NULL OR place_photo.status = 'gone' THEN false
+                           ELSE place_photo.cdn_in_sync END,
         credit = CASE WHEN $11::text IS NOT NULL THEN $23 ELSE place_photo.credit END,
         drive_modified_at = CASE WHEN $18::text IS NULL THEN EXCLUDED.drive_modified_at
                                  ELSE place_photo.drive_modified_at END,
@@ -406,7 +418,7 @@ async def _download(client, s3, bucket: str, country: str, f, memory: MemoryPoli
         size = await client.download_to(f.id, fp, thumbnail_link=f.thumbnail_link, max_bytes=memory.max_file_bytes)
         cost = await asyncio.to_thread(decode_cost, fp)
         async with decode_budget().hold(cost or memory.decode_budget_bytes, memory.decode_budget_bytes):
-            return await asyncio.to_thread(_store, s3, bucket, country, f.id, fp, size)
+            return await run_to_end(_store, s3, bucket, country, f.id, fp, size)
 
 
 def _keep_own_sources(photos, existing: dict, source_id: Optional[str], skipped: Counter) -> list:
@@ -486,8 +498,9 @@ def _unchanged(old: Optional[dict], f, modified) -> bool:
 class _Run:
     """The per-run state of one source's sync: counts, skipped reasons, the md5 index and the download budget."""
 
-    def __init__(self, client, s3, country: str, counts: dict, skipped: Counter, stored: dict, max_new: int,
+    def __init__(self, conn, client, s3, country: str, counts: dict, skipped: Counter, stored: dict, max_new: int,
                  dry_run: bool, memory: MemoryPolicy):
+        self.conn = conn
         self.client, self.s3, self.country, self.c, self.skipped = client, s3, country, counts, skipped
         self.stored, self.max_new, self.dry_run, self.memory = stored, max_new, dry_run, memory
         self.bucket = photo_bucket()
@@ -513,7 +526,8 @@ class _Run:
             return "dry_run", {}, None, None
         self.attempts += 1
         try:
-            meta = await _download(self.client, self.s3, self.bucket, self.country, f, self.memory)
+            async with (storing(self.conn, f.id, stem(s3_key(self.country, f.id, "small"))) if old else nullcontext()):
+                meta = await _download(self.client, self.s3, self.bucket, self.country, f, self.memory)
         except FileTooLarge as e:     # the declared size was missing or wrong: the stream passed the ceiling
             return self._too_large(f, e)
         except Exception as e:  # one bad file must not stop the source
@@ -591,7 +605,7 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
          "destination_candidates_unavailable": candidates_read is None, "max_new_per_run": max_new,
          **memory.as_dict(),
          **folder_report(plan), **link_report(links), "tours_without_sku": await tours_without_sku(conn, country)}
-    run = _Run(client, s3, country, c, skipped, stored, max_new, dry_run, memory)
+    run = _Run(conn, client, s3, country, c, skipped, stored, max_new, dry_run, memory)
 
     for n, (path, f, tour_folder, tour_id, photo_tour, keep_match, folder_id, found_tour) in enumerate(plan, 1):
         modified, old = _ts(f.modified_time), existing.get(f.id) or {}
@@ -674,6 +688,7 @@ MARK_GONE_SQL = """
     UPDATE shared.place_photo
        SET status = CASE WHEN status = 'rejected' THEN status ELSE 'gone' END,
            gone_at = coalesce(gone_at, now()), updated_at = now(),
+           cdn_in_sync = CASE WHEN status = 'rejected' THEN cdn_in_sync ELSE false END,
            photo_kind = CASE WHEN photo_kind IN ('tour_cover', 'country_cover') THEN NULL ELSE photo_kind END,
            sort_order = CASE WHEN photo_kind IN ('tour_cover', 'country_cover') THEN NULL ELSE sort_order END
      WHERE (drive_source_id = $1::uuid OR (drive_source_id IS NULL AND drive_root_id = $2))

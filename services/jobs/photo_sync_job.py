@@ -32,9 +32,10 @@ rename). The name fallback follows the setting cis.content.photo_sync.name_fallb
 AA-1414 (CIS 548): a source with link rows (services/photos/folder_links.py) reports folder_links (folders per state),
 link_changes (every folder whose tour changed, or new in the review list) and links_saved.
 
-AA-1480 (CIS 572): the last step compares the rejected photos with the S3 tags that close them on the photos CDN and
-repairs the difference (services/photos/reject_tag.py), at most cis.photos.sync_max_new_per_run photos a run; the result
-is reject_tags {pending, blocked, opened, failed}, and a failure counts as an error of the run.
+AA-1480 (CIS 572): the last step checks the files of the photos marked since the last run (place_photo.cdn_in_sync)
+against the S3 tag that closes a rejected photo on the photos CDN (services/photos/reject_tag.py), at most
+cis.photos.sync_max_new_per_run photos a run; the result is reject_tags {pending, checked, closed, failed}, and a
+failure counts as an error of the run.
 """
 from __future__ import annotations
 
@@ -213,7 +214,7 @@ async def run(ctx: JobContext) -> dict:
         summary["covers_set"] = await fill_destination_covers(conn) if match_dest and not dry_run else 0
         if not dry_run:        # AA-1428: the photo places and the place covers follow what this sync wrote
             summary["recheck_job"] = await enqueue_after_places(ctx.pool, reason=KIND)
-            # AA-1480: the reject tags S3 did not take, and the ones this sync's new files lost
+            # AA-1480: what S3 or CloudFront did not take, and the photos this sync marked
             summary["reject_tags"] = await reject_tag.reconcile(
                 ctx.pool, limit=(await policy.scale_policy()).max_new_per_run)
     finally:

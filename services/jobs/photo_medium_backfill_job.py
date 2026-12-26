@@ -28,6 +28,7 @@ from typing import Any, Optional
 
 import structlog
 
+from services.photos.cdn_state import MARK_SQL
 from shared.jobs.registry import JobContext, NonRetryable, job_kind
 
 logger = structlog.get_logger()
@@ -51,10 +52,11 @@ BATCH_SQL = ("SELECT id::text AS id, country, drive_file_id, s3_key_original, s3
      LIMIT $4""")
 SET_SQL = """
     UPDATE shared.place_photo SET s3_key_medium = $2, updated_at = now(),
-           cdn_blocked_at = CASE WHEN status <> 'rejected' THEN cdn_blocked_at END
+           cdn_in_sync = CASE WHEN status = 'rejected' THEN false ELSE cdn_in_sync END
      WHERE id = $1::uuid AND s3_key_medium IS NULL AND sha256 IS NOT DISTINCT FROM $3
 """
-# AA-1480: a photo rejected while its file was made gets this untagged file too, so it is to do again (reject_tag.py).
+# AA-1480: a photo rejected or stored again while its file was made has this untagged file too: its files are to check
+# again (services/photos/cdn_state.py).
 SYNC_RUNNING_SQL = "SELECT 1 FROM shared.job WHERE kind = 'photo_sync' AND status = 'running' LIMIT 1"
 _FIRST_ID = "00000000-0000-0000-0000-000000000000"
 
@@ -154,6 +156,7 @@ async def run(ctx: JobContext, *, s3: Any = None) -> dict:
                     res["written"] += 1
                 else:
                     res["changed"] += 1     # the sync rewrote the row meanwhile (new bytes, its own medium key)
+                    await pool.execute(MARK_SQL, [row["id"]])
                 consecutive = 0
             except Exception as exc:
                 consecutive += 1

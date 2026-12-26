@@ -486,16 +486,15 @@ FOLDER_ASSIGN_SQL = f"""
 # photo and its order) is cleared when the tour changes, and a cover role (tour or country) when the photo is rejected
 # or brought back from a rejection, so the one-cover-per-tour / per-country indexes can never refuse an assignment.
 # sort_order is cleared exactly when photo_kind is (the same rule as FOLDER_ASSIGN_SQL and the sync's UPSERT_SQL).
-# AA-1480 (CIS 572): a reject leaves the files to tag (NULL), an undo leaves them to untag (a time), whatever S3 answers
-# later (services/photos/reject_tag.py).
+# AA-1480 (CIS 572): a reject and its undo leave the photo's files to check, whatever S3 answers later
+# (services/photos/cdn_state.py).
 ASSIGN_SQL = """
     UPDATE shared.place_photo
        SET tour_id = $2::uuid, destination_id = $3::uuid, status = $4,
            destination_match_source = CASE WHEN $3::uuid IS NULL THEN NULL ELSE 'manual' END,
            match_source = 'manual', tour_match_rule = NULL, updated_at = now(),
-           cdn_blocked_at = CASE WHEN $4 = 'rejected' THEN NULL
-                                 WHEN status = 'rejected' THEN coalesce(cdn_blocked_at, now())
-                                 ELSE cdn_blocked_at END,
+           cdn_in_sync = CASE WHEN status = 'gone' OR ($4 = 'rejected') <> (status = 'rejected') THEN false
+                              ELSE cdn_in_sync END,
            photo_kind = CASE WHEN photo_kind IN ('tour_cover', 'country_cover')
                                   AND (status = 'rejected' OR $4 = 'rejected') THEN NULL
                              WHEN photo_kind IN ('tour_cover', 'body') AND tour_id IS DISTINCT FROM $2::uuid THEN NULL
