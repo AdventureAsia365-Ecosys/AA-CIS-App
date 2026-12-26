@@ -1,5 +1,51 @@
 # Changelog
 
+## [0.31.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.30.0...v0.31.0) (2026-12-26)
+
+
+### Features
+
+* a rejected photo cannot be read through the photos CDN ([#1984](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1984)) ([b4aac1c](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/b4aac1c862eec6755cad3d411538479f3f6acef6))
+* accept the new tour SKU format, keep old SKUs as aliases and propose each live tour's new SKU as a dry run ([#1973](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1973)) ([2cd7da7](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/2cd7da7c453a15b173b17a2387472ece026c40aa))
+* agency copies of a tour follow the published version when its facts change ([#1968](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1968)) ([821bbcb](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/821bbcb7541ac00a1e3942715184406a10656378))
+* broaden the gateway PII scrub and fence judge and filter calls on tenant content ([#1970](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1970)) ([2fb8804](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/2fb880422a533f63eedea96dd4ef97512bf18653))
+* cheap publish gate: sample each auto-published wave and every pilot tour into the Review Queue ([#1961](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1961)) ([6d3bf78](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/6d3bf78b8939c906c875fa2a45eb38bd628d873b))
+* CIS migration appends is_synthetic to the TripPlanner tenant view (migration only) ([#1971](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1971)) ([65d7040](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/65d7040c6879d456cb711fd7a5819dd14f83126a))
+* CIS weekly stratified place card sample with sampled verdicts, one exception per stratum and a sample read ([#1957](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1957)) ([51d1f4a](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/51d1f4a36c74ac6a1edbf55900d3d2c04da44e4b))
+* content waves read up to four tours at once and stay inside a database time cap, both as settings ([#1983](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1983)) ([af2c2cf](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/af2c2cf3e8dd7da3416c9a7e7c1814f722ef6734))
+* Import tours only imports, with its limits as settings, and the ready list moves to Rewrite ([#1976](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1976)) ([bc6f340](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/bc6f34021f35c2afae1d69e2634b39f907840e23))
+* kit LegalDocument, the one layout of a legal page ([#1987](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1987)) ([dddc92d](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/dddc92de68b4a850089cd0acb1a237c8532f96cd))
+* kit NeedsYouNow takes one clock formatter for the source chips' checked-at time ([#1956](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1956)) ([a614eb0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/a614eb019adc511ae9caa7412a75ebb8569027cf))
+* kit RecordLayout, FactList, KitLink looks and CenteredCard ([#1981](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1981)) ([18a94ae](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/18a94ae3d85862c99921bc128eac7240f921af35))
+* make the wording of the shared trip page an admin setting ([#1974](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1974)) ([c606703](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/c606703b4cd5420ba87e634882702e43eea67c32))
+* one budget strip on Spend and AI gateway, five AI gateway tabs ([#1978](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1978)) ([9a6a172](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/9a6a1720a0edd3d7f3bdd740af9492ad2d3115bb))
+* one builder for every public photo URL, and a reject empties the CDN copies ([#1975](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1975)) ([231a86c](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/231a86c90970abcd9b221b551883bf6193a207f9))
+* photo and catalog views hand out the final URL of each photo size, behind one setting ([#1972](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1972)) ([cc9a6bb](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/cc9a6bb0ec161be5f00a370864995f94d572abbe))
+* photo follow-ups: wrong-country flags know the unlocated tour-day names, nightly sync run marker, synthetic hand-link test ([#1969](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1969)) ([385c9d9](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/385c9d9ec7353557556b2547c98cf76302d83ecf))
+* place cover chosen by staff, kept by the refill (migration) ([#1963](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1963)) ([a05f70f](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/a05f70fe8356a998d74af117b2d765f91812c37a))
+* planning chat switch per agency and the pilot marker on the TripPlanner tenant view ([#1959](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1959)) ([76e54f2](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/76e54f25e6b34032ee52c6873fa80aeb54c09719))
+* record which photos to check against the photos CDN ([#1980](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1980)) ([37ffa5e](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/37ffa5e29686f09351295aff88aa5ba838b7ca0f))
+* staff choose a place's cover photo in Content &gt; Places, with undo ([#1964](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1964)) ([420cb5b](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/420cb5b052d9e10fbde82c30ca2e5cfc188bf5e8))
+* staff page opens on its table and the roles matrix reads in words ([#1992](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1992)) ([fad6f6d](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/fad6f6d7022176d1510bf1130fd295cfe8ac94d2))
+* tenant content QA is one pieces workspace with a gate pivot and a paged slate ([#1988](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1988)) ([3c8d502](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/3c8d50248943f4c5121e8facdbe05a1e0793cf96))
+* tenant list with status tabs, usage vs quota and a row menu; Tenant 360 in five tabs ([#1985](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1985)) ([8845d45](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/8845d45c5ec116d80a6a92ea0a4b1b5e85e1ca2d))
+* the Alerts page opens on what fires now and the Audit log on changes in plain words ([#1982](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1982)) ([58157b3](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/58157b3524cbd84f8d63dc7f4b88898ea936db8e))
+* the Dev-only E2E owner may also hold crm-platform-admin (A10h-2), CRM agency writes on synthetic tenants only ([#1966](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1966)) ([0e5b0bc](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/0e5b0bc483925f9bb66f8cd55c63f74f0e525a4b))
+* the limits of the CIS admin pages are settings the API enforces ([#1979](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1979)) ([22be364](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/22be3641fa5764de9f37deb54f1736f8307e905b))
+
+
+### Bug Fixes
+
+* a number in the gate view opens exactly its pieces ([#1990](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1990)) ([ddacc12](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/ddacc12308e21b757336bac8ec053a87f99c0183))
+* a read of catalog.v_tour that does not take the cover no longer ranks every photo ([#1991](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1991)) ([b08a9b2](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/b08a9b27f24dcdf07a3636fb4929ed82956111d7))
+* CI passes again (Pillow, mammoth, pinned lint tools), migration PR rule in the guide ([#1958](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1958)) ([a581d21](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/a581d211ee7a4a6c1f4a84ccaa7626e24b81dd5e))
+* CI runs every frontend unit test, and the not-allowed page has its header ([#1977](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1977)) ([09636ee](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/09636eed931dad115b7ae54b1f85654e7d626ede))
+* make the aa1173 review check and aa1410 race integration tests deterministic ([#1967](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1967)) ([023954e](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/023954ece2a62eb14d461654e7371b0028a4d16f))
+* no budget alert for an LLM connection that is switched off ([#1954](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1954)) ([b8ece38](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/b8ece3806e5019ba1df75a26a0f572b0111130d6))
+* plan the duplicate-place merge off the worker's event loop ([#1989](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1989)) ([de4fe2e](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/de4fe2e0c669e38e5f927af52030d4959af277ae))
+* the place validity report no longer stops the API while it reads the catalog ([#1993](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1993)) ([179380c](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/179380c4d7a94eabc8a793e543e74d1411d4c727))
+* the wave report reads its arguments from the environment too ([#1986](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1986)) ([b234397](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/b2343970174c98a02c277f0a841e0ab69e9431bc))
+
 ## [0.30.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.29.0...v0.30.0) (2026-12-20)
 
 
