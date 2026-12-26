@@ -247,6 +247,9 @@ async def test_a_failed_flag_that_is_not_in_the_ledger_is_counted_and_listed(ctx
         "twice in the ledger": ("blog", [_entry("F13_hygiene", **warn), _entry("F13_hygiene", blocking=True)], []),
         "passed": ("blog", [_entry("F13_hygiene", True), _entry("F9_cta_fact", True)], None),
         "ledger only": ("linkedin", [_entry("F13_hygiene", **warn), _entry("F9_cta_fact", **outage)], None),
+        # the writer stores this flag without "passed"; a ledger entry without it is no failure
+        "no passed key": ("facebook", [{"gate": "F2_lexicon"}],
+                          [{"gate": "within_tenant_reuse", "blocking": False, "similarity": 0.95}]),
     }
     ids = {}
     for name, (channel, ledger, flags) in pieces.items():
@@ -259,12 +262,15 @@ async def test_a_failed_flag_that_is_not_in_the_ledger_is_counted_and_listed(ctx
     rows = {(g["gate"], g["channel"]): g for g in stats["gates"]}
     assert {k: (g["runs"], g["failed"], g["blocking_failed"]) for k, g in rows.items()} == {
         ("F13_hygiene", "blog"): (5, 4, 2), ("F13_hygiene", "linkedin"): (1, 1, 0),
-        ("F9_cta_fact", "blog"): (3, 2, 1), ("F9_cta_fact", "linkedin"): (1, 1, 1)}
+        ("F9_cta_fact", "blog"): (3, 2, 1), ("F9_cta_fact", "linkedin"): (1, 1, 1),
+        ("within_tenant_reuse", "facebook"): (1, 1, 0), ("F2_lexicon", "facebook"): (1, 0, 0)}
     for (gate, channel), g in rows.items():
         opened = await _pieces(pool, tenant, gate=gate, channel=channel, date_from=stats["date_from"])
         assert opened["total"] == len(opened["data"]) == g["failed"], (gate, channel)
     hygiene = await _pieces(pool, tenant, gate="F13_hygiene", date_from=stats["date_from"])
-    assert {p["piece_id"] for p in hygiene["data"]} == set(ids.values()) - {ids["passed"]}
+    assert {p["piece_id"] for p in hygiene["data"]} == set(ids.values()) - {ids["passed"], ids["no passed key"]}
+    reuse = await _pieces(pool, tenant, gate="within_tenant_reuse", date_from=stats["date_from"])
+    assert [p["piece_id"] for p in reuse["data"]] == [ids["no passed key"]]
     assert hygiene["by_channel"] == {"blog": 4, "linkedin": 1}
 
     blog, linkedin = rows[("F9_cta_fact", "blog")], rows[("F9_cta_fact", "linkedin")]

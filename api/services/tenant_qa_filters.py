@@ -17,10 +17,11 @@ PIECE_CHANNEL = "COALESCE(cp.channel, agr.channel)"
 WRITTEN = "cp.status <> 'processing'"
 # The one source of what the gates found on piece ``cp``: one row per gate, from the ledger and the flags together (a
 # warning can be kept in the flags only). A gate recorded more than once counts once: a failed entry before a passed
-# one, then a blocking one, then the ledger's. A flag never blocks. /stats counts these rows, the pieces list filters
-# on them, so a number and the list it opens can not differ.
+# one, then a blocking one, then the ledger's. A flag is a failure unless it says it passed (within_tenant_reuse stores
+# no "passed") and never blocks. /stats counts these rows, the pieces list filters on them, so a number and the list it
+# opens can not differ.
 GATE_RESULTS = f"""(SELECT DISTINCT ON (gate) e->>'gate' AS gate, e AS entry,
-                    COALESCE((e->>'passed')::boolean = false, false) AS failed,
+                    NOT COALESCE((e->>'passed')::boolean, ord <= jsonb_array_length({GATE_LEDGER})) AS failed,
                     COALESCE((e->>'passed')::boolean = false, false) AND COALESCE((e->>'blocking')::boolean, true)
                         AND ord <= jsonb_array_length({GATE_LEDGER}) AS blocking_failed
              FROM jsonb_array_elements({GATE_LEDGER} || {FLAGS}) WITH ORDINALITY AS x(e, ord)
