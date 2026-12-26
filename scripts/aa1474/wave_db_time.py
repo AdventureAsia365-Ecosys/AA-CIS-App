@@ -1,7 +1,7 @@
 """AA-1474 — what a content wave costs the database, how long A3 atomize takes, and whether it wrote doubles. READ ONLY.
 
 Runs in the CIS worker (or api) container (python3 + asyncpg, DATABASE_URL = cis_app) through the root ECS exec tool.
-Arguments:
+Arguments (on the command line, or as environment variables, which is how that tool passes them):
 
     (none)                                        a DB-time reading
     FROM='2026-12-28T02:00:05+00:00=81234.5'      + seconds per hour since that reading (its `mark`)
@@ -90,11 +90,20 @@ ESTIMATE_SQL = """
 """
 
 
+KEYS = ("FROM", "WAVE", "ESTIMATE")
+
+
+def given(argv, env) -> list[str]:
+    """The arguments of the command line, else the same names from the environment: the root ECS exec tool hands
+    ``VAR=value`` pairs over as environment variables."""
+    return list(argv) or [f"{key}={env[key]}" for key in KEYS if env.get(key)]
+
+
 def parse_args(argv) -> dict:
     out = {}
     for a in argv:
         key, _, value = a.partition("=")
-        if key not in ("FROM", "WAVE", "ESTIMATE") or not value:
+        if key not in KEYS or not value:
             raise SystemExit(f"unknown argument {a!r}: FROM=<time>=<seconds> | WAVE=<id> | ESTIMATE=<tours>")
         out[key] = value
     return out
@@ -179,4 +188,4 @@ async def main(argv) -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main(sys.argv[1:]))
+    asyncio.run(main(given(sys.argv[1:], os.environ)))
