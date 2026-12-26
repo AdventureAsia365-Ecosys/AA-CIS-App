@@ -117,6 +117,24 @@ function ContentsList({ entries, label }: { entries: Entry[]; label: string }) {
   );
 }
 
+function ContentsRail({ entries, label }: { entries: Entry[]; label: string }) {
+  return (
+    <div className="aa-kit-legal__rail">
+      <p className="aa-kit-legal__railtitle" aria-hidden="true">{label}</p>
+      <ContentsList entries={entries} label={label} />
+    </div>
+  );
+}
+
+function FoldedContents({ entries, label }: { entries: Entry[]; label: string }) {
+  return (
+    <details className="aa-kit-legal__fold">
+      <summary>{label}</summary>
+      <ContentsList entries={entries} label={label} />
+    </details>
+  );
+}
+
 function InBrief({ items, title }: { items: readonly LegalBrief[]; title: string }) {
   return (
     <section aria-labelledby="legal-in-brief-title" className="aa-kit-legal__brief" data-testid="legal-in-brief">
@@ -157,41 +175,43 @@ export type LegalDocumentProps = {
   testId?: string;
 };
 
+function layoutClass(size: LegalDocumentProps["size"], wide: boolean, contents: boolean): string {
+  const extra = [size === "reading" && "reading", wide && "wide", contents && "contents"].filter(Boolean);
+  return ["aa-kit-legal", ...extra.map((x) => `aa-kit-legal--${x}`)].join(" ");
+}
+
+function Head({ title, status, meta, notice, intro }: Pick<LegalDocumentProps, "title" | "status" | "meta" | "notice" | "intro">) {
+  return (
+    <>
+      {title && (
+        <div className="aa-kit-legal__head">
+          <h1>{title}</h1>
+          {status && <span className="aa-kit-legal__status">{status}</span>}
+        </div>
+      )}
+      {meta && <p className="aa-kit-legal__meta">{meta}</p>}
+      {notice && <div className="aa-kit-legal__notice">{notice}</div>}
+      {intro && <div className="aa-kit-legal__intro">{intro}</div>}
+    </>
+  );
+}
+
 export function LegalDocument({
-  children, lang = "en", title, status, meta, notice, intro, inBrief, footer, size = "compact", wide = false,
+  children, lang = "en", title, status, meta, notice, intro, inBrief = [], footer, size = "compact", wide = false,
   stickyTop = SPACE.xl, testId = "legal-document",
 }: LegalDocumentProps) {
   const t = translator(LEGAL_DOCUMENT_MESSAGES, lang);
   const entries = legalContents(children);
   const contents = entries.length > 1;
-  const cls = ["aa-kit-legal", size === "reading" && "aa-kit-legal--reading", wide && "aa-kit-legal--wide", contents && "aa-kit-legal--contents"];
   return (
     <>
       <style href="aa-kit-legal" precedence="default">{LEGAL_CSS}</style>
-      <div className={cls.filter(Boolean).join(" ")} data-testid={testId} style={{ "--aa-kit-legal-top": stickyTop } as CSSProperties}>
-        {contents && (
-          <div className="aa-kit-legal__rail">
-            <p className="aa-kit-legal__railtitle" aria-hidden="true">{t("onThisPage")}</p>
-            <ContentsList entries={entries} label={t("onThisPage")} />
-          </div>
-        )}
+      <div className={layoutClass(size, wide, contents)} data-testid={testId} style={{ "--aa-kit-legal-top": stickyTop } as CSSProperties}>
+        {contents && <ContentsRail entries={entries} label={t("onThisPage")} />}
         <div className="aa-kit-legal__main">
-          {title && (
-            <div className="aa-kit-legal__head">
-              <h1>{title}</h1>
-              {status && <span className="aa-kit-legal__status">{status}</span>}
-            </div>
-          )}
-          {meta && <p className="aa-kit-legal__meta">{meta}</p>}
-          {notice && <div className="aa-kit-legal__notice">{notice}</div>}
-          {intro && <div className="aa-kit-legal__intro">{intro}</div>}
-          {inBrief && inBrief.length > 0 && <InBrief items={inBrief} title={t("inBrief")} />}
-          {contents && (
-            <details className="aa-kit-legal__fold">
-              <summary>{t("onThisPage")}</summary>
-              <ContentsList entries={entries} label={t("onThisPage")} />
-            </details>
-          )}
+          <Head title={title} status={status} meta={meta} notice={notice} intro={intro} />
+          {inBrief.length > 0 && <InBrief items={inBrief} title={t("inBrief")} />}
+          {contents && <FoldedContents entries={entries} label={t("onThisPage")} />}
           {children}
           {footer}
         </div>
