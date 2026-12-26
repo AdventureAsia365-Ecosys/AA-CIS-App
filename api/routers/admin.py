@@ -405,6 +405,7 @@ async def list_tenants(
             SELECT
                 t.tenant_id, t.name, t.slug, t.plan_tier::text, t.posts_per_week,
                 t.country, t.rate_limit_rpm, t.is_active, t.created_at, t.cancelled_at,
+                COALESCE(u.tours_rewritten, 0)         AS tours_rewritten,
                 COALESCE(u.api_calls_used, 0)          AS api_calls_used,
                 COALESCE(u.quota_tours_pct, 0)         AS quota_tours_pct,
                 COALESCE(u.quota_calls_pct, 0)         AS quota_calls_pct,
@@ -484,7 +485,8 @@ async def list_tenants(
                     "price_usd_monthly": _usd(r["price_usd_monthly"]),
                 },
                 "this_month": {
-                    "tours_rewritten":  r["source_active"],
+                    # AA-1308: the view's own count, the one quota_tours_pct is computed from (was source_active)
+                    "tours_rewritten":  r["tours_rewritten"],
                     "api_calls_used":   r["api_calls_used"],
                     "quota_tours_pct":  float(r["quota_tours_pct"]),
                     "quota_calls_pct":  float(r["quota_calls_pct"]),
@@ -505,6 +507,7 @@ async def list_tenants(
             for r in rows
         ],
         "total": len(rows),
+        "quota_levels": admin_limits.api_quota_levels(),   # AA-1308: the colours of quota_calls_pct, as in /details
     }
 
 # ── GET /admin/tenant-names — the tenant picker (AA-1035) ────────────────────

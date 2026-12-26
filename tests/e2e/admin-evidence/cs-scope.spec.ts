@@ -102,17 +102,16 @@ test.describe('AA-1035 — customer_success E2E staff sees only its book', () =>
     await page.goto('/admin/tenants', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('table tbody tr')).toHaveCount(1, { timeout: 30000 });
     const row = page.locator('table tbody tr').first();
-    await expect(row.getByRole('button', { name: /^detail$/i })).toBeVisible();
+    await expect(row.getByTestId('tenant-row-menu')).toBeVisible();
     await page.waitForTimeout(2000);   // let the page's other reads settle before counting
     await expect(page.getByRole('button', { name: /new tenant/i }), 'no create for customer_success').toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^(offboard|restore)$/i }), 'no offboard / restore').toHaveCount(0);
-    await expect(row.getByRole('button', { name: /^(active|suspended|offboarded)$/i }), 'status pill read-only')
-      .toHaveCount(0);
+    await row.getByTestId('tenant-row-menu').getByRole('button').first().click();
+    await expect(page.getByRole('menuitem'), 'Open only: no suspend, offboard or restore').toHaveText([/^open$/i]);
     page.off('response', onResponse);
     expect(dirErrors, 'the Directory made no 4xx call (no unmapped-market-requests)').toEqual([]);
     await shot(page, 'tenants-directory');
-    // Detail still opens Tenant 360 of the own tenant
-    await row.getByRole('button', { name: /^detail$/i }).click();
+    // Open leads to Tenant 360 of the own tenant
+    await page.getByRole('menuitem', { name: /^open$/i }).click();
     await page.waitForURL((u) => u.pathname === `/admin/tenants/${A}`, { timeout: 30000 });
     await page.goto(`/admin/tenants/${A}`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-testid="tenant360-ready"]').first()).toBeVisible({ timeout: 30000 });
