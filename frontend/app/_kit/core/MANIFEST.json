@@ -38,6 +38,9 @@
     "Callout.tsx": {
       "sha256": "49762ffd1ff802536294e07bb26db93e1bc2e30937b659a6e0c59d649621e299"
     },
+    "CenteredCard.tsx": {
+      "sha256": "7ee6259556c7ca6d439b23a938e1ed726553711487832ddf030f9c0e8671887b"
+    },
     "ChangeDiff.tsx": {
       "sha256": "1537e9aaa6c246d57ba238e78bbd07fff0aceb06658b4ed103db57d4cdfadf97"
     },
@@ -59,6 +62,9 @@
     "Drawer.tsx": {
       "sha256": "7c59434dd990e46b3dd5e8d3f8f32ab3de49a42fd2b4a0c6226c2a0b132d7e02"
     },
+    "FactList.tsx": {
+      "sha256": "d67b318c3a613ed57a3e621e8839d26755fac38f217bce3463b89e9332d65f85"
+    },
     "FilterBar.tsx": {
       "sha256": "a117d614bf97062228ae4a3af9558443eabe8888083f6ee470f14367880805a8"
     },
@@ -72,7 +78,7 @@
       "sha256": "999fadc13a84e0826eaa317097fdf36da90ce039db3f02c9df407adf04fce41b"
     },
     "KitGallery.tsx": {
-      "sha256": "92932768c17211dac6eb4a3ce931ca74f63950063a030528278b3fb5382a6a84"
+      "sha256": "6ce0ae630eab520dd5d6a619414ec4ff3268aabbc0e39581aae3904a231245fb"
     },
     "KitGalleryForms.tsx": {
       "sha256": "abaee68eb0d49972f3d2a5c1bb3d8d0440e3efcee768546bf19773e17c50e5ae"
@@ -83,8 +89,11 @@
     "KitGalleryPropose.tsx": {
       "sha256": "6c3cc7afabcd8b01263ae7219f45b2b93e1b436c063cb243c408bc9608e7137e"
     },
+    "KitGalleryRecord.tsx": {
+      "sha256": "41f14f6daa0011f7ac044ddfa469a1ba4a0fbc9b92f18902ea97df555da62aa3"
+    },
     "KitLink.tsx": {
-      "sha256": "bde85f0b3ba941a383e82d1da25df16105794a0bcca65bc3ddc4ab2d1a456fc8"
+      "sha256": "8163b2dab1a24fc140a8e4e355b79c01446e028bbf7ae16157cd82ac517f8e58"
     },
     "KpiTile.tsx": {
       "sha256": "7969f3ca62f358041b3cd97fb20e3c14cfa50fcacdfd2f5fcab2d5b59b702bef"
@@ -114,13 +123,13 @@
       "sha256": "2c9d169793001988c16eed0d8ebdcb6d1aa6495785e8cc7d598954055634bb46"
     },
     "PageHeaderParts.tsx": {
-      "sha256": "fef27c7d7ad866699b721044b2eaeca115046002d12c214078c0c4dc1bba3d09"
+      "sha256": "c82051c387ca318db24cbc81e74ff5b5461d114a343864a076376800b66c3a62"
     },
     "PageHeaderStyles.tsx": {
       "sha256": "12621644a3073b02238ecb02f0b7f507af67e902884d929f035d404279c16a02"
     },
     "PageNotFound.tsx": {
-      "sha256": "48334a5ede1a65855f7e60a5b2cc62b1bc01b58bbdf194efd4acbbc0144112be"
+      "sha256": "97d953079148e04be90027d18dbbe40304432d2aa0a6ec0853320484f47f8822"
     },
     "PendingBand.tsx": {
       "sha256": "2de43b2aa906a5488ce12c354682a5038867e996a1c75ed5585558ff059fcc5c"
@@ -133,6 +142,9 @@
     },
     "ReadOnly.tsx": {
       "sha256": "c7a01cfb2d8da5ecc21d7736d162352d2339515bb7566ac9f1b8fa285d8f6c60"
+    },
+    "RecordLayout.tsx": {
+      "sha256": "20783d4d447662538b5f756793378ef05cd23d4217b33a28169480c41802b6f4"
     },
     "RoleGate.tsx": {
       "sha256": "7c65dbcd3d4a921d967e859a4045d54e83e57ef1c135119df9fba80ecef0b9d1"
@@ -266,6 +278,9 @@
     "kitGalleryNav.messages.ts": {
       "sha256": "6ad62dbb355f295a912b61d09751e76b4a90cd04d1510d02b346d8673273a229"
     },
+    "kitGalleryRecord.messages.ts": {
+      "sha256": "0c7c8dd10d4470a941a903508ae39c605fbd2417db9a56974e0ab2a7132cbc41"
+    },
     "kitGalleryTables.tsx": {
       "sha256": "7db830bf5e58f318495ec03bb374908484f0fa97554c802318aafb35885ed4a6"
     },
@@ -283,6 +298,9 @@
     },
     "propose.messages.ts": {
       "sha256": "8d35a5ea9060c8d428b1a76474feb85ab6b5e0b653a0fd1cb6e076ee940956b5"
+    },
+    "record.messages.ts": {
+      "sha256": "1497b84a0f1c66b889b216211cb3a66dfd7ba62991380b853737c762f92ccaa7"
     },
     "roleGate.messages.ts": {
       "sha256": "ee3addd15f7ad374f00bf9455ff55560f64ae0d3e44e2321a4d29bbc7f4313aa"
@@ -303,7 +321,7 @@
       "sha256": "5c90df304a18655492ab461c306e7cf0ba14ccac38793deeb890576992e81248"
     },
     "tokens.ts": {
-      "sha256": "311cde518a996cb1e709c19c9f506cc577e4caa262b0f6f3985409d57c57d75d"
+      "sha256": "a1e40f217d2f815791f03a91d6cc27322f4ab926160f431844f379a499efe765"
     },
     "undoable.ts": {
       "sha256": "b85c15195c7bb4b3cbd05ab985bccc5e828a493cb99d41f557ab7c77bd7a4b66"
