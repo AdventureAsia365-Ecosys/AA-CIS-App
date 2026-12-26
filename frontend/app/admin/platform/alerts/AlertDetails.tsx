@@ -28,6 +28,18 @@ function ChangeIn({ r }: { r: CatalogueRow }) {
   );
 }
 
+/** The rows only some alerts have. */
+function OptionalFields({ r }: { r: CatalogueRow }) {
+  const t = useT(CATALOGUE);
+  return (
+    <>
+      {r.component && <Field label={t("fComponent")}>{r.component}</Field>}
+      {r.source === "budgets" && <Field label={t("fAccount")}>{r.account_id ?? t("accountMissing")}</Field>}
+      {r.coverage_gap && <Field label={t("fGap")}>{r.coverage_gap}</Field>}
+    </>
+  );
+}
+
 function Fields({ r, receivers }: { r: CatalogueRow; receivers: Receivers | undefined }) {
   const t = useT(CATALOGUE);
   const { formatDateTime } = useFormat();
@@ -49,10 +61,8 @@ function Fields({ r, receivers }: { r: CatalogueRow; receivers: Receivers | unde
       <Field label={t("fChange")}><ChangeIn r={r} /></Field>
       <Field label={t("colApp")}>{r.app_label}</Field>
       <Field label={t("type")}>{t(`type_${r.type}` as "type_metric")}</Field>
-      {r.component && <Field label={t("fComponent")}>{r.component}</Field>}
       <Field label={t("fOwner")}>{r.owner_role}</Field>
-      {r.source === "budgets" && <Field label={t("fAccount")}>{r.account_id ?? t("accountMissing")}</Field>}
-      {r.coverage_gap && <Field label={t("fGap")}>{r.coverage_gap}</Field>}
+      <OptionalFields r={r} />
       <Field label={t("fName")}><span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{r.name}</span></Field>
     </dl>
   );

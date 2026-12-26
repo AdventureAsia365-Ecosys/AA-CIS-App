@@ -26,7 +26,7 @@ import base64
 import hashlib
 import json
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import structlog
 
@@ -83,6 +83,20 @@ def _like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def _row_set(scope: str, view: str, p: Callable[[Any], str]) -> list[str]:
+    """The conditions of the two row sets: whose rows (``scope``), and with or without the request rows (``view``)."""
+    if scope not in ("staff", "all"):
+        raise ValueError("scope must be staff or all")
+    if view not in ("changes", "all"):
+        raise ValueError("view must be changes or all")
+    where = []
+    if scope == "staff":
+        where.append("(a.actor_type::text IN ('staff', 'machine') OR a.actor LIKE 'admin:%')")
+    if view == "changes":
+        where.append(f"(a.action IS NULL OR a.action <> ALL({p(list(REQUEST_ACTIONS))}::text[]))")
+    return where
+
+
 def build_list_query(*, scope: str = "staff", view: str = "all", q: Optional[str] = None,
                      actor: Optional[str] = None, action: Optional[str] = None,
                      resource_type: Optional[str] = None, resource_id: Optional[str] = None,
@@ -96,27 +110,15 @@ def build_list_query(*, scope: str = "staff", view: str = "all", q: Optional[str
         args.append(value)
         return f"${len(args)}"
 
-    if scope == "staff":
-        where.append("(a.actor_type::text IN ('staff', 'machine') OR a.actor LIKE 'admin:%')")
-    elif scope != "all":
-        raise ValueError("scope must be staff or all")
-    if view == "changes":
-        where.append(f"(a.action IS NULL OR a.action <> ALL({p(list(REQUEST_ACTIONS))}::text[]))")
-    elif view != "all":
-        raise ValueError("view must be changes or all")
+    where += _row_set(scope, view, p)
     if q and q.strip():
         term = p(f"%{_like(q.strip())}%")
         where.append("(" + " OR ".join(f"{col} ILIKE {term}" for col in _SEARCH_COLS) + ")")
-    if actor:
-        where.append(f"a.actor = {p(actor)}")
-    if action:
-        where.append(f"a.action LIKE {p(_like(action) + '%')}")
-    if resource_type:
-        where.append(f"a.resource_type = {p(resource_type)}")
-    if resource_id:
-        where.append(f"a.resource_id = {p(resource_id)}")
-    if route:
-        where.append(f"a.route = {p(route)}")
+    prefix = f"{_like(action)}%" if action else None
+    for test, value in (("a.actor =", actor), ("a.action LIKE", prefix), ("a.resource_type =", resource_type),
+                        ("a.resource_id =", resource_id), ("a.route =", route)):
+        if value:
+            where.append(f"{test} {p(value)}")
     if since:
         where.append(f"a.created_at >= {p(since)}")
     if until:

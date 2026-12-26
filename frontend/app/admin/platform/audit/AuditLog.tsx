@@ -86,30 +86,10 @@ function actorLabel(r: AuditRow): string {
   return r.actor_name || r.actor_email || shortActor(r.actor);
 }
 
-export default function AuditLog() {
+/** The columns of the list: two on a phone, else one per fact; the request column only with the request rows. */
+function useAuditColumns(phone: boolean, everything: boolean): ColumnDef<AuditRow, unknown>[] {
   const t = useT(AUDIT);
   const { formatDateTime } = useFormat();
-  const { filters, everything, narrowed, setEverything, clear } = useAuditFilters();
-  const [openId, setOpenId] = useState<string | null>(null);
-  const phone = useIsPhone();
-  const limit = phone ? PHONE_PAGE_LIMIT : PAGE_LIMIT;
-
-  const list = useInfiniteQuery({
-    queryKey: ["platform-audit", filters],
-    queryFn: ({ pageParam }) =>
-      apiGet<AuditListResp>(`/api/admin/platform/audit?${auditQuery(filters, pageParam, pageLimitNow())}`),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last) => last.next_cursor,
-    staleTime: 60_000,
-  });
-  const verify = useQuery({
-    queryKey: ["platform-audit-verify"],
-    queryFn: () => apiGet<AuditVerifyResp>("/api/admin/platform/audit/verify"),
-    staleTime: 60_000,
-  });
-
-  const rows = useMemo(() => list.data?.pages.flatMap((p) => p.rows) ?? [], [list.data]);
-  const open = rows.find((r) => r.id === openId) ?? null;
 
   // Phone: two compact columns (the kit renders each row as a card: title + one line) instead of six label rows.
   const phoneColumns = useMemo<ColumnDef<AuditRow, unknown>[]>(() => [
@@ -127,7 +107,7 @@ export default function AuditLog() {
     },
   ], [t, everything]);
 
-  const columns = useMemo<ColumnDef<AuditRow, unknown>[]>(() => [
+  const wideColumns = useMemo<ColumnDef<AuditRow, unknown>[]>(() => [
     {
       accessorKey: "created_at",
       header: t("colWhen"),
@@ -166,6 +146,35 @@ export default function AuditLog() {
     },
   ], [t, formatDateTime, everything]);
 
+  return phone ? phoneColumns : wideColumns;
+}
+
+export default function AuditLog() {
+  const t = useT(AUDIT);
+  const { filters, everything, narrowed, setEverything, clear } = useAuditFilters();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const phone = useIsPhone();
+  const limit = phone ? PHONE_PAGE_LIMIT : PAGE_LIMIT;
+
+  const list = useInfiniteQuery({
+    queryKey: ["platform-audit", filters],
+    queryFn: ({ pageParam }) =>
+      apiGet<AuditListResp>(`/api/admin/platform/audit?${auditQuery(filters, pageParam, pageLimitNow())}`),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
+    staleTime: 60_000,
+  });
+  const verify = useQuery({
+    queryKey: ["platform-audit-verify"],
+    queryFn: () => apiGet<AuditVerifyResp>("/api/admin/platform/audit/verify"),
+    staleTime: 60_000,
+  });
+
+  const rows = useMemo(() => list.data?.pages.flatMap((p) => p.rows) ?? [], [list.data]);
+  const open = rows.find((r) => r.id === openId) ?? null;
+
+  const columns = useAuditColumns(phone, everything);
+
   // A broken or unread chain is news and comes first; a verified one is a note under the list.
   const chainAlarm = verify.isError || verify.data?.ok === false;
   const chain = (
@@ -200,12 +209,7 @@ export default function AuditLog() {
         <AuditFilterBar everything={everything} onEverything={setEverything} />
       </div>
 
-      <div style={{ fontSize: TYPE.caption, color: K.muted, margin: `0 0 ${SPACE.sm}`, fontFamily: sans, lineHeight: 1.5 }}>
-        {everything ? t("everythingNote") : t("changesNote")}
-        {rows.some((r) => isLegacyUnverified(r.details)) && (
-          <> {t("legacyA")} <Badge tone="warning" dot={false}>{t("legacy")}</Badge> {t("legacyNote")}</>
-        )}
-      </div>
+      <ViewNote everything={everything} rows={rows} />
 
       {list.isError ? (
         <ErrorState message={(list.error as Error)?.message || t("loadError")} onRetry={() => list.refetch()} />
@@ -216,7 +220,7 @@ export default function AuditLog() {
           caption={t("title")}
           tableId="platform-audit"
           data={rows}
-          columns={phone ? phoneColumns : columns}
+          columns={columns}
           getRowId={(r) => r.id}
           loading={list.isLoading}
           paginate={false}
@@ -233,27 +237,51 @@ export default function AuditLog() {
         />
       )}
 
-      {!list.isLoading && !list.isError && rows.length > 0 && (
-        <div data-testid="platform-audit-more" style={{
-          display: "flex", justifyContent: "center", alignItems: "center", gap: SPACE.md, flexWrap: "wrap", marginTop: SPACE.md,
-          fontSize: TYPE.caption, color: K.muted, fontFamily: sans,
-        }}>
-          <span>
-            {t("showing", rows.length.toLocaleString("en-US"), rows.length)}
-            {list.hasNextPage ? "" : t("allOfThem")}.
-          </span>
-          {list.hasNextPage && (
-            <Button variant="secondary" size="sm" onClick={() => list.fetchNextPage()} disabled={list.isFetchingNextPage}>
-              {list.isFetchingNextPage ? t("loading") : t("loadOlder", limit)}
-            </Button>
-          )}
-        </div>
+      {!list.isError && rows.length > 0 && (
+        <OlderRows shown={rows.length} limit={limit} hasMore={list.hasNextPage} loading={list.isFetchingNextPage}
+          onMore={() => void list.fetchNextPage()} />
       )}
 
       {!chainAlarm && <div style={{ marginTop: SPACE.lg }}>{chain}</div>}
 
       <AuditDrawer row={open} onClose={() => setOpenId(null)} />
     </PageFrame>
+  );
+}
+
+/** What the view leaves out, and what a Legacy badge means once a row carries one. */
+function ViewNote({ everything, rows }: { everything: boolean; rows: AuditRow[] }) {
+  const t = useT(AUDIT);
+  return (
+    <div style={{ fontSize: TYPE.caption, color: K.muted, margin: `0 0 ${SPACE.sm}`, fontFamily: sans, lineHeight: 1.5 }}>
+      {everything ? t("everythingNote") : t("changesNote")}
+      {rows.some((r) => isLegacyUnverified(r.details)) && (
+        <> {t("legacyA")} <Badge tone="warning" dot={false}>{t("legacy")}</Badge> {t("legacyNote")}</>
+      )}
+    </div>
+  );
+}
+
+/** The one paging mechanism: how many rows are shown and the button that asks the server for the next page. */
+function OlderRows({ shown, limit, hasMore, loading, onMore }: {
+  shown: number; limit: number; hasMore: boolean; loading: boolean; onMore: () => void;
+}) {
+  const t = useT(AUDIT);
+  return (
+    <div data-testid="platform-audit-more" style={{
+      display: "flex", justifyContent: "center", alignItems: "center", gap: SPACE.md, flexWrap: "wrap", marginTop: SPACE.md,
+      fontSize: TYPE.caption, color: K.muted, fontFamily: sans,
+    }}>
+      <span>
+        {t("showing", shown.toLocaleString("en-US"), shown)}
+        {hasMore ? "" : t("allOfThem")}.
+      </span>
+      {hasMore && (
+        <Button variant="secondary" size="sm" onClick={onMore} disabled={loading}>
+          {loading ? t("loading") : t("loadOlder", limit)}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -454,9 +482,8 @@ function RequestCell({ r }: { r: AuditRow }) {
 function AuditDrawer({ row, onClose }: { row: AuditRow | null; onClose: () => void }) {
   const t = useT(AUDIT);
   const { formatDateTime } = useFormat();
-  const lang = useLang();
   return (
-    <Drawer open={!!row} onClose={onClose} title={eventLabel(row?.action ?? null, lang) ?? row?.action ?? t("auditRow")}>
+    <Drawer open={!!row} onClose={onClose} title={row ? <EventCell action={row.action} /> : t("auditRow")}>
       {row && (
         <div data-testid="platform-audit-detail" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, fontFamily: sans }}>
           <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: `${SPACE.sm} ${SPACE.lg}`, margin: 0, fontSize: TYPE.small }}>
