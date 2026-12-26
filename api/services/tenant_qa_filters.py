@@ -6,7 +6,7 @@ this repo writes. An empty value (None or "") is no filter.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional
 
 from fastapi import HTTPException
@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from shared.repository.jsonb_sql import FLAGS, GATE_LEDGER
 
 PIECE_CHANNEL = "COALESCE(cp.channel, agr.channel)"
+WRITTEN = "cp.status <> 'processing'"
 _PUBLISHED_PIECE = ("EXISTS (SELECT 1 FROM acp_shared.publish_log pub "
                     "WHERE pub.piece_id = cp.piece_id AND pub.status = 'published')")
 
@@ -67,6 +68,8 @@ def piece_filters(tenant_id, channel, status, gate, q, *, published=None, date_f
         w.conditions.append(
             f"EXISTS (SELECT 1 FROM jsonb_array_elements({GATE_LEDGER} || {FLAGS}) g "
             f"WHERE g->>'gate' = {w.bind(gate)} AND (g->>'passed')::boolean = false)")
+        if not status:   # what a gate found counts once the piece is written: the same pieces /stats counts
+            w.conditions.append(WRITTEN)
     if q:
         n = w.bind(f"%{q}%")
         w.conditions.append(f"(cp.seo_title ILIKE {n} OR ago.name ILIKE {n} OR cp.content_text ILIKE {n})")
@@ -86,12 +89,10 @@ def content_log_filters(*, piece_id, tenant_id, tour_id, status, channel, publis
     return w
 
 
-def stats_window(days: int, tenant_id, date_from, date_to) -> tuple[str, list]:
-    """The gate statistics' period: the chosen days when there are any, else the last ``days`` days."""
-    w = Where()
-    if date_from or date_to:
-        w.days("cp.created_at", date_from, date_to)
-    else:
-        w.conditions.append(f"cp.created_at > now() - make_interval(days => {w.bind(days)})")
-    w.eq("cp.tenant_id", tenant_id, "::uuid")
-    return w.sql, w.params
+def stats_window(days: int, tenant_id, date_from, date_to) -> tuple[str, list, Optional[date]]:
+    """The gate statistics' period and its first day: the chosen days when there are any, else whole days from ``days``
+    days ago (UTC, as the database). The pieces list given that first day reads exactly the same period."""
+    if not (date_from or date_to):
+        date_from = datetime.now(timezone.utc).date() - timedelta(days=days)
+    w = Where().days("cp.created_at", date_from, date_to).eq("cp.tenant_id", tenant_id, "::uuid")
+    return w.sql, w.params, as_day(date_from, "date_from")

@@ -9,14 +9,14 @@ import { SeedLine } from "../../_components/SeedLine";
 import { useChannelLabel } from "../_filters";
 import { DrawerSection, Muted } from "../quality/pieceParts";
 import { SLATE_PAGE } from "./messages";
-import { StateBadge, useScore, useTopic, type SlatePage, type SlateRow } from "./shared";
+import { StateBadge, useScore, useTopic, type SlateProposal } from "./shared";
 
-function Proposal({ row }: { row: SlateRow }) {
+function Proposal({ row }: { row: SlateProposal }) {
   const t = useT(SLATE_PAGE);
   const channel = useChannelLabel();
   const score = useScore();
   const { formatDateTime } = useFormat();
-  const tours = row.tour_names ?? [];
+  const tours = row.tour_names;
   const facts = [channel(row.channel), t(row.route_id ? "journeyHint" : "momentHint"),
     row.segment_count != null && t("moments", row.segment_count), formatDateTime(row.created_at)].filter(Boolean);
   return (
@@ -41,7 +41,7 @@ export function SlateDrawer({ tenantId, subjectId, onClose }: { tenantId: string
   const topic = useTopic();
   const q = useQuery({
     queryKey: ["tenant-qa", "slate-proposal", tenantId, subjectId],
-    queryFn: () => fetchJson<SlatePage>(`/api/admin/dashboard/slate?${new URLSearchParams({ tenant_id: tenantId, subject_id: subjectId })}`)
+    queryFn: () => fetchJson<{ data: SlateProposal[] }>(`/api/admin/dashboard/slate?${new URLSearchParams({ tenant_id: tenantId, subject_id: subjectId })}`)
       .then((d) => d.data[0] ?? null),
   });
   return (

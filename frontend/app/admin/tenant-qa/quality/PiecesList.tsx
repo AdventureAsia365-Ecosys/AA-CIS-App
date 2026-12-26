@@ -65,7 +65,7 @@ function useColumns(labelsEnabled: boolean): ColumnDef<PieceRow, unknown>[] {
       { id: "title", accessorKey: "title", header: t("colTitle"), enableSorting: false,
         cell: (c) => <span style={{ ...oneLine, maxWidth: 260 }} title={c.row.original.title ?? ""}>{c.row.original.title ?? "—"}</span> },
       { id: "seed", accessorFn: (r) => r.seed?.place ?? "", header: w("colSeed"), enableSorting: false,
-        cell: (c) => <SeedCell seed={c.row.original.seed} /> },
+        cell: (c) => <SeedCell seed={c.row.original.seed} topic={c.row.original.seed?.segment_label} /> },
       { id: "status", accessorKey: "status", header: t("colStatus"),
         cell: (c) => <StatusBadge status={PIECE_BADGE[c.row.original.status] ?? c.row.original.status} label={status(c.row.original.status)} /> },
       ...(labelsEnabled ? [label] : []),

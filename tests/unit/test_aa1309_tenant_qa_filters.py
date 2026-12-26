@@ -2,7 +2,7 @@
 import os
 import sys
 import uuid
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -42,9 +42,12 @@ def test_a_day_that_is_not_one_is_refused():
 
 
 def test_statistics_use_the_chosen_days_else_the_last_days():
-    assert f.stats_window(30, None, None, None)[1] == [30]
-    sql, params = f.stats_window(30, "t1", date(2026, 12, 1), None)
-    assert "make_interval" not in sql and params == [date(2026, 12, 1), "t1"]
+    first_day = datetime.now(timezone.utc).date() - timedelta(days=30)
+    sql, params, day = f.stats_window(30, None, None, None)
+    assert params == [first_day] and day == first_day
+    assert sql in f.piece_filters(None, None, None, None, None, date_from=first_day)[0]   # the list's own condition
+    assert f.stats_window(30, "t1", date(2026, 12, 1), None)[1:] == ([date(2026, 12, 1), "t1"], date(2026, 12, 1))
+    assert f.stats_window(30, None, None, date(2026, 12, 2))[1:] == ([date(2026, 12, 2)], None)
 
 
 @pytest.mark.asyncio

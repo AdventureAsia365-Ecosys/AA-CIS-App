@@ -281,7 +281,7 @@ async def test_list_slate_passes_live_ids_and_attaches_the_seed(monkeypatch):
     sid = uuid.uuid4()
     monkeypatch.setattr(admin_dashboard, "live_segment_labels",
                         AsyncMock(return_value={"old1": ("live1", "Delhi", "explore")}))
-    loader = AsyncMock(return_value={str(sid): {"atom_id": "a1", "mismatch": True}})
+    loader = AsyncMock(return_value={str(sid): {"atom_id": "a1", "place": "Delhi", "country": "India", "mismatch": True}})
     monkeypatch.setattr(admin_dashboard.seed_audit, "load_subject_seeds", loader)
     conn = AsyncMock()
     conn.fetch.side_effect = [[{"state": "proposed", "n": 1}], [
@@ -303,7 +303,7 @@ async def test_list_slate_passes_live_ids_and_attaches_the_seed(monkeypatch):
     assert tenant_arg == TENANT
     assert (subjects[0]["segment_id"], subjects[0]["canonical_place"]) == ("live1", "Delhi")
     row = out["data"][0]
-    assert row["seed"] == {"atom_id": "a1", "mismatch": True}
+    assert row["seed"] == {"place": "Delhi", "country": "India", "mismatch": True}   # the rest is in the drawer
     for internal in ("route_tour_id", "route_first_segment_id", "route_first_place", "route_country"):
         assert internal not in row
 

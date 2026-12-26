@@ -5,7 +5,7 @@ import json
 import os
 import sys
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
@@ -14,7 +14,7 @@ import pytest_asyncio
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
+from conftest import BATCH_ID, DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER, TENANT_ID  # noqa: E402
 from api.routers import admin_a4, admin_content_quality, admin_dashboard  # noqa: E402
 from services.acp_shared import seed_audit  # noqa: E402
 from services.acp_shared.seed_audit import Member  # noqa: E402
@@ -44,7 +44,11 @@ async def ctx():
     yield pool, tenants, tag
     for table in ("publish_log", "subject", "angle_gate_request"):
         await pool.execute(f"DELETE FROM acp_shared.{table} WHERE tenant_id = ANY($1::uuid[])", tenants)
+    await pool.execute("DELETE FROM acp_contract.atom_segment_member WHERE segment_id LIKE $1", f"aa1309-{tag}-%")
     await pool.execute("DELETE FROM acp_contract.atom_segment WHERE segment_id LIKE $1", f"aa1309-{tag}-%")
+    tours = await pool.fetch("DELETE FROM acp_contract.tour_atoms WHERE atom_id LIKE $1 RETURNING tour_id", f"aa1309-{tag}-%")
+    await pool.execute("DELETE FROM silver_aa_internal.raw_tours WHERE tour_id = ANY($1::uuid[])",
+                       [t["tour_id"] for t in tours])
     await pool.execute("DELETE FROM shared.tenants WHERE tenant_id = ANY($1::uuid[])", tenants)
     await pool.close()
 
@@ -64,6 +68,22 @@ async def _subjects(pool, tenant, tag, state, count, *, place="Amber Ford", chan
         await pool.execute(
             "INSERT INTO acp_shared.subject (tenant_id, segment_id, channel, state, score, cleared_bar_reason) "
             "VALUES ($1, $2, $3, $4, $5, $6::jsonb)", tenant, segment, channel, state, i, json.dumps({"why": LONG * 5}))
+
+
+async def _long_named_tours(pool, tag):
+    """Two tours with long names behind every Segment of the test, as a Segment is usually built from several tours."""
+    for n in range(2):
+        tour, atom = uuid.uuid4(), f"aa1309-{tag}-atom-{n}"
+        await pool.execute(
+            "INSERT INTO silver_aa_internal.raw_tours (tour_id, tenant_id, batch_id, src_name, country, source_group_id, "
+            "source_status) VALUES ($1, $2, $3, $4, 'Freedonia', $5, 'active')",
+            tour, uuid.UUID(TENANT_ID), uuid.UUID(BATCH_ID), f"{n} {LONG}", uuid.uuid4())
+        await pool.execute(
+            "INSERT INTO acp_contract.tour_atoms (atom_id, tour_id, text, itinerary_day, place, activity_type) "
+            "VALUES ($1, $2, 'atom text', 2, 'Amber Ford', 'sightseeing')", atom, tour)
+        await pool.execute(
+            "INSERT INTO acp_contract.atom_segment_member (segment_id, atom_id) "
+            "SELECT segment_id, $1 FROM acp_contract.atom_segment WHERE segment_id LIKE $2", atom, f"aa1309-{tag}-%")
 
 
 async def _slate(pool, tenant, **kw):
@@ -102,18 +122,22 @@ async def test_a_full_page_of_long_rows_stays_under_100_kb(ctx, monkeypatch):
     async def long_seeds(conn, tenant_id, subjects):   # the replayed test schema has no tour versions to pick one from
         return {str(x["subject_id"]): seed_audit._seed_object(
             seed=Member(atom_id="a" * 64, tour_id=str(uuid.uuid4()), place=LONG, country="Freedonia"),
-            source="computed", skip_reason=None, kind="segment", segment_id=x["segment_id"], label=LONG,
+            source="computed", skip_reason=None, kind="segment", segment_id=x["segment_id"],
+            label=seed_audit._label(x["canonical_place"], x["canonical_action"]),
             subject_place=x["canonical_place"], countries=["Freedonia", "Sylvania"], alias_cards={}) for x in subjects}
 
     monkeypatch.setattr(admin_dashboard.seed_audit, "load_subject_seeds", long_seeds)
     await _subjects(pool, tenant, tag, "proposed", 55, place=LONG)
+    await _long_named_tours(pool, tag)
     page = await _slate(pool, tenant)
     assert len(page["data"]) == 50 and page["total"] == 55
-    assert all(r["seed"] is not None for r in page["data"])
+    assert all(set(r["seed"]) == {"place", "country", "mismatch"} for r in page["data"])
+    assert all(LONG.strip() in r["tour_name"] and r["tour_count"] == 2 for r in page["data"])
     size = len(json.dumps(page, ensure_ascii=False).encode())
     assert size < MAX_RESPONSE_BYTES, size
     one = await _slate(pool, tenant, subject_id=uuid.UUID(page["data"][0]["subject_id"]))
     assert one["total"] == 1 and "cleared_bar_reason" in one["data"][0]
+    assert len(one["data"][0]["tour_names"]) == 2 and one["data"][0]["seed"]["segment_countries"]
 
 
 async def _piece(pool, tenant, channel, status, days_ago, *, published=False):
@@ -173,3 +197,32 @@ async def test_one_filter_bar_means_the_same_in_every_read(ctx):
     wide = await admin_content_quality.stats(
         _request(pool), days=30, tenant_id=str(tenant), x_admin_secret=SECRET, date_from=date.today() - timedelta(90))
     assert wide["days"] is None and {g["channel"] for g in wide["gates"]} == {"blog", "email"}
+
+
+@pytest.mark.asyncio
+async def test_a_number_of_the_gate_pivot_is_the_total_of_the_list_it_opens(ctx):
+    """The page links a number with its gate, its channel and the first day /stats answers: nothing before that day, and
+    no piece that is still being written, is in one and not in the other."""
+    pool, (tenant, other), _ = ctx
+    first_day = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=30)
+    at = {"start of the first day": first_day, "end of the first day": first_day + timedelta(hours=23, minutes=59),
+          "the day before": first_day - timedelta(minutes=1)}
+    for moment in at.values():
+        piece = await _piece(pool, tenant, "blog", "held", 0)
+        await pool.execute("UPDATE acp_shared.content_piece SET created_at = $2 WHERE piece_id = $1::uuid", piece, moment)
+    await _piece(pool, tenant, "blog", "processing", 1)
+    await _piece(pool, tenant, "email", "approved", 1)
+    of_request = await _piece(pool, tenant, "email", "approved", 2)   # an old piece: only its request knows the channel
+    await pool.execute("UPDATE acp_shared.content_piece SET channel = NULL WHERE piece_id = $1::uuid", of_request)
+    await _piece(pool, other, "blog", "held", 1)
+
+    stats = await admin_content_quality.stats(_request(pool), days=30, tenant_id=str(tenant), x_admin_secret=SECRET)
+    assert stats["date_from"] == first_day.date()
+    assert {g["channel"]: g["failed"] for g in stats["gates"]} == {"blog": 2, "email": 2}
+    for g in stats["gates"]:
+        opened = await _pieces(pool, tenant, gate=g["gate"], channel=g["channel"], date_from=stats["date_from"])
+        assert opened["total"] == g["failed"], g["channel"]
+    everything = await _pieces(pool, tenant, gate="F2_lexicon", date_from=stats["date_from"])
+    assert everything["total"] == sum(g["failed"] for g in stats["gates"])
+    asked = await _pieces(pool, tenant, gate="F2_lexicon", status="processing")
+    assert asked["total"] == 1

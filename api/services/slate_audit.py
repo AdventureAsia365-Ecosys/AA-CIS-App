@@ -12,6 +12,8 @@ from fastapi import HTTPException
 
 from api.services.tenant_qa_filters import Where
 
+# What a list row shows of its seed; the rest repeats the row's own topic or belongs to one opened proposal.
+_SEED_BRIEF = ("place", "country", "mismatch")
 STATES = ("proposed", "picked", "used", "cut")
 KINDS = {"segment": "s.segment_id IS NOT NULL", "route": "s.route_id IS NOT NULL"}
 _TOPIC = "COALESCE(r.hub_name, concat_ws(' ', asg.canonical_place, asg.canonical_action))"
@@ -119,7 +121,7 @@ def live(row: Any, moved: dict[str, tuple]) -> dict:
 
 def compact(row: dict, seed: Optional[dict], *, full: bool) -> dict:
     """The answer's row: the first tour by name with the number of tours; ``full`` (one proposal asked for by id) adds
-    every tour name and the reason it cleared the bar."""
+    every tour name, the reason it cleared the bar and the whole seed (seed_audit)."""
     out = {k: v for k, v in row.items() if k not in _INTERNAL}
     if row["route_id"]:
         names, out["segment_count"] = [row["route_tour_name"]], row["route_segment_count"]
@@ -131,5 +133,5 @@ def compact(row: dict, seed: Optional[dict], *, full: bool) -> dict:
         out["tour_names"] = names
     else:
         out.pop("cleared_bar_reason", None)
-    out["seed"] = seed
+    out["seed"] = seed if full or seed is None else {k: seed.get(k) for k in _SEED_BRIEF}
     return out

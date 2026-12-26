@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   SAVED_VIEWS, countChecks, escalationHref, failRate, groupByGate, pageIndexOf, piecesQuery, reviewLogQueries,
-  savedViewOf, slateQuery, statsQuery, windowStart,
+  savedViewOf, slateQuery, statsQuery,
 } from "./tenantQa.ts";
 
 const url = (query) => { const p = new URLSearchParams(query); return (k) => p.get(k) ?? ""; };
@@ -35,7 +35,6 @@ test("gates: one row per gate, channels in their usual order, the most failures 
   assert.deepEqual(groups.map((g) => [g.gate, g.runs, g.failed, g.blocking_failed]), [["B", 4, 3, 2], ["A", 20, 2, 0]]);
   assert.equal(failRate(groups[0]), 0.75);
   assert.equal(failRate(undefined), 0);
-  assert.equal(windowStart(30, new Date("2026-12-26T10:00:00Z")), "2026-11-26");
   assert.equal(statsQuery(url("tenant=t1&channel=blog")).toString(), "tenant_id=t1");
 });
 

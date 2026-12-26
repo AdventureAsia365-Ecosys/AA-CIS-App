@@ -4,6 +4,7 @@
 
 import { Badge, useT, type Tone } from "../../../_kit";
 import type { SeedInfo } from "../../_components/SeedLine";
+import type { SeedBrief } from "../quality/SeedCell";
 import { SLATE_STATES } from "@/lib/tenantQa";
 import { useLookup } from "../quality/useCqText";
 import { SLATE_PAGE, SLATE_STATE, SLATE_STATE_HINT } from "./messages";
@@ -16,10 +17,11 @@ export interface SlateRow {
   canonical_place: string | null; canonical_action: string | null; hub_name: string | null;
   /** The first tour by name, and how many tours the topic comes from. */
   tour_name: string; tour_count: number; segment_count: number | null;
-  /** Every tour, only when one proposal is read by its id. */
-  tour_names?: string[];
-  seed: SeedInfo | null;
+  seed: SeedBrief | null;
 }
+
+/** One proposal read by its id: every tour and the whole seed. */
+export interface SlateProposal extends Omit<SlateRow, "seed"> { tour_names: string[]; seed: SeedInfo | null }
 
 export interface SlatePage { data: SlateRow[]; total: number; by_state: Record<SlateState, number> }
 
@@ -32,7 +34,7 @@ export function StateBadge({ state }: { state: SlateState }) {
 }
 
 /** The topic as the tenant reads it in its own slate. */
-export function useTopic(): (r: SlateRow) => string {
+export function useTopic(): (r: SlateRow | SlateProposal) => string {
   const t = useT(SLATE_PAGE);
   return (r) => r.route_id ? (r.hub_name ?? t("untitledJourney"))
     : [r.canonical_place, r.canonical_action].filter(Boolean).join(" — ") || t("untitledMoment");

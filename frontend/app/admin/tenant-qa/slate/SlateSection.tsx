@@ -43,7 +43,7 @@ function useColumns(): ColumnDef<SlateRow, unknown>[] {
     { id: "kind", accessorFn: (r) => t(r.route_id ? "journey" : "moment"), header: t("colKind"), enableSorting: false,
       cell: ({ row: { original: r } }) => <span style={{ whiteSpace: "nowrap" }} title={t(r.route_id ? "journeyHint" : "momentHint")}>{t(r.route_id ? "journey" : "moment")}</span> },
     { id: "seed", accessorFn: (r) => r.seed?.place ?? "", header: t("colSeed"), enableSorting: false,
-      cell: ({ row: { original: r } }) => <SeedCell seed={r.seed} /> },
+      cell: ({ row: { original: r } }) => <SeedCell seed={r.seed} topic={topic(r)} /> },
     { id: "score", accessorKey: "score", header: t("colScore"), meta: { align: "right" }, sortDescFirst: true,
       cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono }}>{score(r.score)}</span> },
     { id: "created", accessorKey: "created_at", header: t("colProposed"), sortDescFirst: true,

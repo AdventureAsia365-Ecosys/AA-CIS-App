@@ -112,11 +112,6 @@ export function failRate(c: { runs: number; failed: number } | undefined): numbe
   return c?.runs ? c.failed / c.runs : 0;
 }
 
-/** The first day of a window of `days` days, so a number of the statistics opens the pieces it counted. */
-export function windowStart(days: number, now: Date): string {
-  return new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
-}
-
 // ── escalations ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Where a person acts on an escalation: the tour rewrite's drawer, which lists the sentences to correct. */

@@ -8,14 +8,15 @@ import {
   DataTable, ErrorState, FilterBar, K, LinkButton, SPACE, TYPE, apiGet, formatUsd, mono, useT, useUrlFilters,
   type ColumnDef,
 } from "../../../_kit";
-import { failRate, groupByGate, statsQuery, windowStart, type GateGroup } from "@/lib/tenantQa";
+import { failRate, groupByGate, statsQuery, type GateGroup } from "@/lib/tenantQa";
 import { useChannelLabel, useQaFilters } from "../_filters";
 import { M } from "./messages";
 import type { GateStat, TenantStat } from "./shared";
 import { useCqText } from "./useCqText";
 import { W } from "./workspace.messages";
 
-interface Stats { days: number | null; gates: GateStat[]; tenants: TenantStat[] }
+/** `date_from`: the first day counted, which the pieces list takes so it opens the same pieces. */
+interface Stats { days: number | null; date_from: string | null; gates: GateStat[]; tenants: TenantStat[] }
 
 const EMPTY: GateStat[] = [];
 const num: React.CSSProperties = { fontFamily: mono, whiteSpace: "nowrap" };
@@ -84,7 +85,7 @@ export function GatePivot() {
   const days = q.data?.days ?? null;
   const open = (gate: string, channel: string | null) => setMany({
     group: null, tab: null, gate, channel, status: null, published: null, label: null, q: null,
-    from: get("from") || (days ? windowStart(days, new Date()) : null) });
+    from: get("from") || (q.data?.date_from ?? null) });
   const gateColumns = useGateColumns(channels, open);
   const tenantColumns = useTenantColumns();
   return (
