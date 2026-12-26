@@ -1,4 +1,5 @@
 // UI kit core (root ADR 0016). Canonical: AA-CIS-App frontend/app/_kit/core. Edit only there; copies are checked byte for byte (kit.lock.json).
+"use client";
 // app/_kit/core/CenteredCard.tsx
 // S300 UI audit P2-11: one card in the middle of its area, for the pages that are a single message or a short form:
 // sign-in, an error, an empty first page. A logo or icon, the h1, a sentence, the content, the buttons, a footer line.
@@ -8,7 +9,8 @@
 //   </CenteredCard>
 //
 // `fullPage` fills the window (a page outside the app shell); without it the card sits in the page's own frame. The kit
-// 404 stays PageNotFound; a list with no rows stays EmptyState. No hooks: a server component may render it.
+// 404 stays PageNotFound; a list with no rows stays EmptyState. "use client" because it calls titleHooks, which a server
+// component cannot call; a server page can still render the card.
 
 import type { ReactNode } from "react";
 import { titleHooks } from "./PageHeaderParts";
