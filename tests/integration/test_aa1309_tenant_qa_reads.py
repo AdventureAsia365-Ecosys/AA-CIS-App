@@ -1,0 +1,174 @@
+"""AA-1309 — the reads of Tenant content QA against real Postgres: the slate answers one page with the counts of an
+aggregate and stays small on long rows; one tenant / channel / day range means the same in the pieces list, the content
+log, the statistics, the gate telemetry and the review log. All names here are invented."""
+import json
+import os
+import sys
+import uuid
+from datetime import date, timedelta
+from unittest.mock import AsyncMock, MagicMock
+
+import asyncpg
+import pytest
+import pytest_asyncio
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+
+from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
+from api.routers import admin_a4, admin_content_quality, admin_dashboard  # noqa: E402
+
+DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+SECRET = "aa1309-test-secret"
+LONG = "a very long description of one place that a writer kept adding words to " * 3   # 216 characters
+MAX_RESPONSE_BYTES = 100 * 1024
+
+
+@pytest.fixture(autouse=True)
+def _admin(monkeypatch):
+    monkeypatch.setattr("api.routers.admin.ADMIN_SECRET", SECRET)
+    monkeypatch.setattr(admin_content_quality, "tenant_scope_filter", AsyncMock(return_value=None))
+
+
+@pytest_asyncio.fixture
+async def ctx():
+    pool = await asyncpg.create_pool(DSN, min_size=1, max_size=3)
+    # The two columns of migration 124 (pgvector) that does not apply in the test DB (as test_aa1006 does).
+    await pool.execute("ALTER TABLE acp_shared.content_piece ADD COLUMN IF NOT EXISTS angle_gate_option_id UUID")
+    await pool.execute("ALTER TABLE acp_shared.content_piece ADD COLUMN IF NOT EXISTS channel TEXT")
+    tag, tenants = uuid.uuid4().hex[:8], [uuid.uuid4(), uuid.uuid4()]
+    for i, tid in enumerate(tenants):
+        await pool.execute("INSERT INTO shared.tenants (tenant_id, name, slug, posts_per_week) VALUES ($1, $2, $3, 3)",
+                           tid, f"Lantern Trails {i}", f"aa1309-{i}-{tag}")
+    yield pool, tenants, tag
+    for table in ("publish_log", "subject", "angle_gate_request"):
+        await pool.execute(f"DELETE FROM acp_shared.{table} WHERE tenant_id = ANY($1::uuid[])", tenants)
+    await pool.execute("DELETE FROM acp_contract.atom_segment WHERE segment_id LIKE $1", f"aa1309-{tag}-%")
+    await pool.execute("DELETE FROM shared.tenants WHERE tenant_id = ANY($1::uuid[])", tenants)
+    await pool.close()
+
+
+def _request(pool):
+    req = MagicMock()
+    req.app.state.pool = pool
+    return req
+
+
+async def _subjects(pool, tenant, tag, state, count, *, place="Amber Ford", channel="blog"):
+    for i in range(count):
+        segment = f"aa1309-{tag}-{state}-{channel}-{i}"
+        await pool.execute(
+            "INSERT INTO acp_contract.atom_segment (segment_id, canonical_place, canonical_action) VALUES ($1, $2, $3)",
+            segment, f"{place} {i:03d}", f"walk {LONG}")
+        await pool.execute(
+            "INSERT INTO acp_shared.subject (tenant_id, segment_id, channel, state, score, cleared_bar_reason) "
+            "VALUES ($1, $2, $3, $4, $5, $6::jsonb)", tenant, segment, channel, state, i, json.dumps({"why": LONG * 5}))
+
+
+async def _slate(pool, tenant, **kw):
+    return await admin_dashboard.list_slate(_request(pool), tenant_id=str(tenant), channel=kw.pop("channel", None),
+                                            x_admin_secret=SECRET, **kw)
+
+
+@pytest.mark.asyncio
+async def test_slate_pages_filters_and_counts_in_the_database(ctx):
+    pool, (tenant, other), tag = ctx
+    await _subjects(pool, tenant, tag, "proposed", 60, place="Birch Landing")
+    await _subjects(pool, tenant, tag, "picked", 4)
+    await _subjects(pool, tenant, tag, "used", 3)
+    await _subjects(pool, other, tag, "cut", 2, channel="ads")
+
+    first = await _slate(pool, tenant, state="picked,used", limit=5)
+    rest = await _slate(pool, tenant, state="picked,used", limit=5, offset=5)
+    assert first["total"] == rest["total"] == 7
+    assert first["by_state"] == {"proposed": 60, "picked": 4, "used": 3, "cut": 0}
+    ids = [r["subject_id"] for r in first["data"] + rest["data"]]
+    assert len(ids) == len(set(ids)) == 7
+    assert {r["state"] for r in first["data"] + rest["data"]} == {"picked", "used"}
+
+    found = await _slate(pool, tenant, q="birch landing 007")
+    assert (found["total"], found["by_state"]["proposed"], found["by_state"]["picked"]) == (1, 1, 0)
+    scores = [r["score"] for r in (await _slate(pool, tenant, sort="score", sort_dir="desc", limit=3))["data"]]
+    assert scores == [59, 58, 57]
+    assert (await _slate(pool, tenant, kind="route"))["total"] == 0
+    assert (await _slate(pool, tenant, channel="ads"))["total"] == 0
+
+
+@pytest.mark.asyncio
+async def test_a_full_page_of_long_rows_stays_under_100_kb(ctx):
+    pool, (tenant, _), tag = ctx
+    await _subjects(pool, tenant, tag, "proposed", 55, place=LONG)
+    page = await _slate(pool, tenant)
+    assert len(page["data"]) == 50 and page["total"] == 55
+    assert all(r["seed"] is not None for r in page["data"])
+    size = len(json.dumps(page, ensure_ascii=False).encode())
+    assert size < MAX_RESPONSE_BYTES, size
+    one = await _slate(pool, tenant, subject_id=uuid.UUID(page["data"][0]["subject_id"]))
+    assert one["total"] == 1 and "cleared_bar_reason" in one["data"][0]
+
+
+async def _piece(pool, tenant, channel, status, days_ago, *, published=False):
+    request = await pool.fetchval(
+        "INSERT INTO acp_shared.angle_gate_request (tenant_id, atom_id, channel, status) "
+        "VALUES ($1, 'a1309', $2, 'approved') RETURNING request_id", tenant, channel)
+    piece = await pool.fetchval(
+        "INSERT INTO acp_shared.content_piece (tenant_id, angle_gate_request_id, attempt_number, content_text, status, "
+        "gate_ledger, repair_log, channel, created_at) VALUES ($1, $2, 1, 'Mist over the ford', $3, "
+        "'[{\"gate\": \"F2_lexicon\", \"passed\": false, \"blocking\": true}]'::jsonb, '[]'::jsonb, $4, "
+        "now() - make_interval(days => $5)) RETURNING piece_id", tenant, request, status, channel, days_ago)
+    if published:
+        await pool.execute(
+            "INSERT INTO acp_shared.publish_log (tenant_id, piece_id, channel, status, published_at) "
+            "VALUES ($1, $2, $3, 'published', now() - make_interval(days => $4))", tenant, piece, channel, days_ago)
+    return str(piece)
+
+
+async def _pieces(pool, tenant, **kw):
+    args = {"limit": 50, "offset": 0, "tenant_id": str(tenant), "channel": None, "status": None, "gate": None,
+            "q": None, "label": None, "sort": "created_at", "sort_dir": "desc", "x_admin_secret": SECRET, **kw}
+    return await admin_content_quality.list_pieces(_request(pool), **args)
+
+
+@pytest.mark.asyncio
+async def test_one_filter_bar_means_the_same_in_every_read(ctx):
+    pool, (tenant, other), _ = ctx
+    live = await _piece(pool, tenant, "blog", "approved", 2, published=True)
+    waiting = await _piece(pool, tenant, "blog", "approved", 1)
+    old = await _piece(pool, tenant, "email", "held", 40)
+    await _piece(pool, other, "blog", "approved", 1)
+    days = {"date_from": date.today() - timedelta(days=7), "date_to": date.today() + timedelta(days=1)}
+
+    everything = await _pieces(pool, tenant)
+    assert everything["total"] == 3 and everything["by_channel"] == {"blog": 2, "email": 1}
+    assert [p["piece_id"] for p in (await _pieces(pool, tenant, published="yes"))["data"]] == [live]
+    assert [p["piece_id"] for p in (await _pieces(pool, tenant, published="no", status="approved"))["data"]] == [waiting]
+    assert {p["piece_id"] for p in (await _pieces(pool, tenant, **days))["data"]} == {live, waiting}
+
+    log = await admin_a4.get_content_log(_request(pool), piece_id=uuid.UUID(live), x_admin_secret=SECRET, limit=200)
+    assert log["total"] == 1 and log["data"][0]["publish_status"] == "published"
+    ranged = await admin_a4.get_content_log(_request(pool), tenant_id=str(tenant), x_admin_secret=SECRET, limit=200,
+                                            **days)
+    assert old not in {p["piece_id"] for p in ranged["data"]} and ranged["total"] == 2
+
+    scope = {"tenant_id": str(tenant), "channel": "blog", "x_admin_secret": SECRET, **days}
+    stats = (await admin_a4.get_platform_stats(_request(pool), top_n=15, **scope))["data"]
+    assert (stats["total_pieces"], stats["published_count"]) == (2, 1)
+    assert stats["by_channel"] == [{"channel": "blog", "count": 2}]
+    assert stats["top_gate_failures"] == [{"gate": "F2_lexicon", "fail_count": 2}]
+    telemetry = (await admin_a4.get_gate_telemetry(_request(pool), top_n=20, **scope))["data"]
+    assert [(r["tenant_id"], r["total"], r["publish_count"]) for r in telemetry["by_tenant_channel"]] == [
+        (str(tenant), 2, 1)]
+
+    window = await admin_content_quality.stats(_request(pool), days=30, tenant_id=str(tenant), x_admin_secret=SECRET)
+    assert window["days"] == 30 and {g["channel"] for g in window["gates"]} == {"blog"}
+    wide = await admin_content_quality.stats(
+        _request(pool), days=30, tenant_id=str(tenant), x_admin_secret=SECRET, date_from=date.today() - timedelta(90))
+    assert wide["days"] is None and {g["channel"] for g in wide["gates"]} == {"blog", "email"}
+
+
+@pytest.mark.asyncio
+async def test_review_log_by_day(ctx):
+    pool, (tenant, _), _ = ctx
+    for bounds in ({}, {"date_from": date.today()}, {"date_from": date.today(), "date_to": date.today()}):
+        out = await admin_a4.get_review_log(_request(pool), tenant_id=str(tenant), limit=100, x_admin_secret=SECRET,
+                                            **bounds)
+        assert out["total"] == 0

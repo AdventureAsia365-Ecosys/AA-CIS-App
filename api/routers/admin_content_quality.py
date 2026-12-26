@@ -33,6 +33,7 @@ import asyncio
 import hashlib
 import json
 import re
+from datetime import date
 from decimal import Decimal
 from typing import Any, Literal, Optional
 from uuid import UUID
@@ -46,6 +47,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from api.core.tenant_scope import tenant_scope_filter
 from api.routers.admin import verify_admin_secret
+from api.services.tenant_qa_filters import PIECE_CHANNEL, piece_filters as _piece_filters, stats_window
 from services.acp_content_writing import f9_policy, hygiene, sentence_repair, text_integrity
 from services.acp_content_writing.generate import SentenceRepairError, repair_sentences_detailed
 from services.acp_shared.token_budget import T9_REPAIR_MAX_TOKENS
@@ -152,29 +154,6 @@ _COST_SQL = """
 """
 
 
-def _piece_filters(tenant_id, channel, status, gate, q) -> tuple[str, list]:
-    where, params = ["true"], []
-    if tenant_id:
-        params.append(tenant_id)
-        where.append(f"cp.tenant_id = ${len(params)}::uuid")
-    if channel:
-        params.append(channel)
-        where.append(f"COALESCE(cp.channel, agr.channel) = ${len(params)}")
-    if status:
-        params.append(status)
-        where.append(f"cp.status = ${len(params)}")
-    if gate:
-        params.append(gate)
-        where.append(
-            f"EXISTS (SELECT 1 FROM jsonb_array_elements({_LEDGER} || {_FLAGS}) g "
-            f"WHERE g->>'gate' = ${len(params)} AND (g->>'passed')::boolean = false)")
-    if q:
-        params.append(f"%{q}%")
-        where.append(f"(cp.seo_title ILIKE ${len(params)} OR ago.name ILIKE ${len(params)} "
-                     f"OR cp.content_text ILIKE ${len(params)})")
-    return " AND ".join(where), params
-
-
 # ── AA-791: human labels (acp_shared.content_piece_label, migration 231) ──────────────────────
 
 _LABEL_TABLE = "acp_shared.content_piece_label"
@@ -215,6 +194,7 @@ async def list_pieces(
     gate: Optional[str] = None, q: Optional[str] = None, label: Optional[str] = None,
     sort: str = "created_at", sort_dir: str = "desc",
     x_admin_secret: str = Header(None),
+    published: Optional[Literal["yes", "no"]] = None, date_from: Optional[date] = None, date_to: Optional[date] = None,
 ):
     """Every tenant's T9 pieces: final status, the blocking gates that failed (from gate_ledger),
     the warn flags, attempts and the LLM cost of the write job. AA-791: the latest human label and
@@ -223,7 +203,8 @@ async def list_pieces(
     verify_admin_secret(x_admin_secret)
     if label and label not in _LABEL_FILTERS:
         raise HTTPException(status_code=422, detail=f"label must be one of {', '.join(_LABEL_FILTERS)}")
-    where, params = _piece_filters(tenant_id, channel, status, gate, q)
+    where, params = _piece_filters(tenant_id, channel, status, gate, q, published=published,
+                                   date_from=date_from, date_to=date_to)
     order = _PIECE_SORTS.get(sort, "cp.created_at")
     direction = "ASC" if sort_dir == "asc" else "DESC"
     pool = request.app.state.pool
@@ -234,6 +215,8 @@ async def list_pieces(
         if labels_enabled and label:
             where, params = _label_filter(where, params, label)
         total = await conn.fetchval(f"SELECT count(*) {_PIECE_FROM} WHERE {where}", *params)
+        by_channel = await conn.fetch(   # AA-1309: how many of the matches each channel has
+            f"SELECT {PIECE_CHANNEL} AS channel, count(*) AS n {_PIECE_FROM} WHERE {where} GROUP BY 1", *params)
         rows = await conn.fetch(
             f"""
             SELECT cp.piece_id, cp.tenant_id, t.name AS tenant_name,
@@ -255,7 +238,7 @@ async def list_pieces(
     for d in data:
         d["seed"] = seeds.get(str(d.get("piece_id")))
     return {"data": data, "total": total, "limit": limit, "offset": offset,
-            "labels_enabled": labels_enabled}
+            "labels_enabled": labels_enabled, "by_channel": {(r["channel"] or ""): r["n"] for r in by_channel}}
 
 
 # Highlights: where in the final text each flagged sentence / phrase sits.
@@ -1171,17 +1154,15 @@ async def set_a1_content_label(content_id: str, body: PieceLabelBody, request: R
 
 @router.get("/stats")
 async def stats(request: Request, days: int = Query(30, ge=1, le=365), tenant_id: Optional[str] = None,
-                x_admin_secret: str = Header(None)):
-    """Per-gate runs / fails / blocking fails on final pieces, and per-tenant outcomes."""
+                x_admin_secret: str = Header(None),
+                date_from: Optional[date] = None, date_to: Optional[date] = None):
+    """Per-gate runs / fails / blocking fails on final pieces, and per-tenant outcomes: of the last `days` days, or of
+    the days asked for (`days` answers null then)."""
     verify_admin_secret(x_admin_secret)
-    params: list = [days]
-    tenant_clause = ""
-    if tenant_id:
-        params.append(tenant_id)
-        tenant_clause = "AND cp.tenant_id = $2::uuid"
+    window, params = stats_window(days, tenant_id, date_from, date_to)
     pool = request.app.state.pool
     async with pool.acquire() as conn:
-        tenant_clause += _scope_clause(await tenant_scope_filter(request, conn), "cp.tenant_id", params)   # AA-1035
+        window += _scope_clause(await tenant_scope_filter(request, conn), "cp.tenant_id", params)   # AA-1035
         gates = await conn.fetch(
             f"""
             SELECT g->>'gate' AS gate, COALESCE(cp.channel, 'unknown') AS channel,
@@ -1190,7 +1171,7 @@ async def stats(request: Request, days: int = Query(30, ge=1, le=365), tenant_id
                    count(*) FILTER (WHERE (g->>'passed')::boolean = false
                                       AND COALESCE((g->>'blocking')::boolean, true)) AS blocking_failed
             FROM acp_shared.content_piece cp, jsonb_array_elements({_LEDGER}) g
-            WHERE cp.created_at > now() - make_interval(days => $1) AND cp.status <> 'processing' {tenant_clause}
+            WHERE {window} AND cp.status <> 'processing'
             GROUP BY 1, 2 ORDER BY failed DESC, gate
             """, *params)
         tenants = await conn.fetch(
@@ -1203,7 +1184,7 @@ async def stats(request: Request, days: int = Query(30, ge=1, le=365), tenant_id
                    COALESCE(sum((SELECT sum(l.cost_usd) FROM shared.llm_call_log l WHERE l.job_id = cp.job_id)), 0)
                        AS cost_usd
             FROM acp_shared.content_piece cp JOIN shared.tenants t ON t.tenant_id = cp.tenant_id
-            WHERE cp.created_at > now() - make_interval(days => $1) {tenant_clause}
+            WHERE {window}
             GROUP BY 1, 2 ORDER BY pieces DESC
             """, *params)
         # AA-1047 W1 (W0 review #1356): the failed F9_cta_fact entries, split by the classes the entry recorded
@@ -1212,7 +1193,7 @@ async def stats(request: Request, days: int = Query(30, ge=1, le=365), tenant_id
             f"""
             SELECT COALESCE(cp.channel, 'unknown') AS channel, g AS entry
             FROM acp_shared.content_piece cp, jsonb_array_elements({_LEDGER}) g
-            WHERE cp.created_at > now() - make_interval(days => $1) AND cp.status <> 'processing' {tenant_clause}
+            WHERE {window} AND cp.status <> 'processing'
               AND g->>'gate' = '{qr.F9_CTA_FACT}' AND (g->>'passed')::boolean = false
             """, *params)
     gate_rows = [_row(r) for r in gates]
@@ -1220,7 +1201,7 @@ async def stats(request: Request, days: int = Query(30, ge=1, le=365), tenant_id
     for g in gate_rows:
         if g.get("gate") == qr.F9_CTA_FACT:
             g.update(split["by_channel"].get(g.get("channel"), {}))
-    return {"days": days, "gates": gate_rows, "tenants": [_row(r) for r in tenants],
+    return {"days": None if date_from or date_to else days, "gates": gate_rows, "tenants": [_row(r) for r in tenants],
             "f9_classes": split["classes"]}
 
 
