@@ -20,8 +20,9 @@ in the same pass):
      every atom is transit or an unnamed place by rule has no Segment by design and is only counted (`all_excluded`);
   3. run `run_segment_matching(tour_id)` for at most SEGMENT_CATCHUP_MAX of them (env, default 10; 0 = off), each under
      the tour's A3 lock taken without waiting (`a3_tour_lock`, max wait 0): a tour an `a3_atomize` job is working on is
-     skipped (`busy`), that job runs its own segment step. A failure is counted per exception class and never fails the
-     pass (the next pass tries again).
+     skipped (`busy`), that job runs its own segment step. AA-1474: then the segment lock, also without waiting
+     (`a3_segment_lock`): while another tour is in its segment stage the tour is `busy` too and the next pass takes it.
+     A failure is counted per exception class and never fails the pass (the next pass tries again).
      The stored brand-fit scores of the Segments a run changes go with its write (AA-1428).
 Cost: the same as the segment step of an atomize (Jev same-place pairs, mostly cached); no new LLM stage.
 The Segments the run touched are handed to `landing` (ctx.data `catchup_segment_ids`); brand-new ones are landed anyway
@@ -108,6 +109,7 @@ async def run_segment_catchup(pool, *, max_tours: Optional[int] = None, scope_to
     if cap == 0:
         return {"status": "off"}
     from services.acp_contract.segment_matching import run_segment_matching
+    from services.export.a3_segment_lock import a3_segment_lock
     from services.export.handler import TourLockTimeout, a3_tour_lock
 
     async with pool.acquire() as conn:
@@ -123,7 +125,7 @@ async def run_segment_catchup(pool, *, max_tours: Optional[int] = None, scope_to
     segmented: list[str] = []
     for tour_id in chosen:
         try:
-            async with a3_tour_lock(tour_id, poll_seconds=0, max_wait_seconds=0):
+            async with a3_tour_lock(tour_id, poll_seconds=0, max_wait_seconds=0), a3_segment_lock(tour_id, wait=False):
                 result = await run_segment_matching(tour_id, pool, clear_brand_fit=True)
         except TourLockTimeout:
             out["busy"] += 1

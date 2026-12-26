@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Optional, Sequence
 
 import asyncpg
+from .wave_items import HOLD_WAVE_ITEMS_SQL, WAITING_KEY
 
 TERMINAL = ("succeeded", "failed", "stopped_budget", "cancelled")
 
@@ -126,25 +127,24 @@ async def enqueue(pool, kind: str, payload: dict, *, idempotency_key: Optional[s
 
 
 async def claim(pool, worker_id: str, caps: dict[str, int], lease_seconds: int, *,
-                exclude: Sequence[str] = ()) -> Optional[Job]:
+                exclude: Sequence[str] = (), hold_wave_items: bool = False) -> Optional[Job]:
     """Claims the next due job of a kind in `caps` whose running count is below its cap.
 
     `exclude` (AA-1428): the jobs whose handler still runs on this worker, never run a second time beside itself.
-
-    `started_at` keeps the FIRST attempt's start; AA-751 (plan F18) also merges
-    `progress.attempt_started_at` = now() on every claim, so the overdue-running metric
-    (shared/jobs/backlog.py) measures the current attempt, not a re-claimed job's first one."""
+    `hold_wave_items` (AA-1474): the items of the open rerun waves stay queued (the DB-time cap, db_budget.py).
+    `started_at` keeps the FIRST attempt's start; AA-751 (plan F18): `progress.attempt_started_at` = now() on every
+    claim, so the overdue-running metric (shared/jobs/backlog.py) measures the current attempt."""
     if not caps:
         return None
     async with pool.acquire() as conn:
         async with conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock($1)", _CLAIM_LOCK_KEY)
             row = await conn.fetchrow(
-                """
+                f"""
                 UPDATE shared.job SET status = 'running', attempt = attempt + 1,
                        locked_by = $1, locked_until = now() + make_interval(secs => $3),
                        started_at = coalesce(started_at, now()), updated_at = now(),
-                       progress = coalesce(progress, '{}'::jsonb)
+                       progress = (coalesce(progress, '{{}}'::jsonb) - '{WAITING_KEY}')
                                   || jsonb_build_object('attempt_started_at', now())
                 WHERE id = (
                     SELECT j.id FROM shared.job j
@@ -153,7 +153,7 @@ async def claim(pool, worker_id: str, caps: dict[str, int], lease_seconds: int, 
                       AND j.kind = ANY(SELECT jsonb_object_keys($2::jsonb))
                       AND (SELECT count(*) FROM shared.job r
                            WHERE r.kind = j.kind AND r.status = 'running')
-                          < ($2::jsonb ->> j.kind)::int
+                          < ($2::jsonb ->> j.kind)::int {HOLD_WAVE_ITEMS_SQL if hold_wave_items else ''}
                     ORDER BY j.run_after, j.created_at
                     LIMIT 1
                     FOR UPDATE SKIP LOCKED

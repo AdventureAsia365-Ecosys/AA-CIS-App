@@ -12,6 +12,7 @@ from shared.tour_liveness import SOURCE_NOT_LIVE, SourceNotLiveError, SourceStat
 from services.content_generation import human_lock as _human_lock   # AA-1146: the hand-edit lock of a Master
 from services.content_workspace.store import export_guard as _required_list_guard   # AA-1148: hand-made tours
 from services.export.a3_follow_steps import REDO_SEGMENTS, place_steps
+from services.export.a3_segment_lock import a3_segment_lock
 from services.export.single_conn import _SingleConnAsPool
 
 logger = structlog.get_logger()
@@ -280,7 +281,7 @@ async def _run_a3_atomize_background(tour_id: str, rewritten: dict, country: str
         return await _a3_atomize_chain(tour_id, rewritten, country, version_id, **kw)
     try:
         async with a3_tour_lock(tour_id, should_stop):
-            return await _a3_atomize_chain(tour_id, rewritten, country, version_id, **kw)
+            return await _a3_atomize_chain(tour_id, rewritten, country, version_id, segment_lock=True, **kw)
     except TourLockTimeout as exc:
         logger.error("a3_atomize_failed", tour_id=tour_id, error=str(exc))
         if reraise:
@@ -292,7 +293,7 @@ async def _a3_atomize_chain(tour_id: str, rewritten: dict, country: str, version
                             reraise: bool = False, progress=None, force: bool = False,
                             retry_failed_days: bool = False,
                             should_stop: Optional[Callable[[], bool]] = None, force_since=None,
-                            redo_segment_ids: Optional[list] = None) -> dict:
+                            redo_segment_ids: Optional[list] = None, segment_lock: bool = False) -> dict:
     """AA-526 — the actual A3 atomize call, launched fire-and-forget from process_export() so a
     slow multi-day LLM atomize run (services.acp_contract.a3_atomize.run_a3_atomize(), up to
     one LLM call per itinerary day) never adds latency to — or risks an API Gateway
@@ -386,7 +387,8 @@ async def _a3_atomize_chain(tour_id: str, rewritten: dict, country: str, version
             except Exception:
                 states_before = None
                 logger.warning("a3_segment_states_failed", tour_id=tour_id, exc_info=True)
-            await run_stages(["segment"], RecomputeScope(tour_id=tour_id), pool=pool)
+            async with a3_segment_lock(tour_id, should_stop, on=segment_lock):   # AA-1474
+                await run_stages(["segment"], RecomputeScope(tour_id=tour_id), pool=pool)
             segment_ids = sorted(set(segment_ids_before) | set(await tour_segment_ids(pool, tour_id)))
             outcome[REDO_SEGMENTS] = segment_ids
             # AA-645 step 0 (T13): the T7 Debate brand-fit cache scored these Segments (and the Routes through
@@ -415,6 +417,8 @@ async def _a3_atomize_chain(tour_id: str, rewritten: dict, country: str, version
             outcome["segments"] = len(segment_ids)
             outcome["score_route_job"] = job_id
             outcome["score_route_job_reused"] = not created
+        except AtomizeStopped:
+            raise   # AA-1474: stopped while it waited for the segment lock
         except Exception as exc:
             # Best-effort, same precedent as every other step in this function — a Segment/Score/
             # Route failure must never be mistaken for atomize (already logged done above) or the

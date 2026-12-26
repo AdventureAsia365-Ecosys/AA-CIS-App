@@ -227,6 +227,13 @@
     and thread executor for the setting's upper bound. Both caps are read through `shared/jobs/lanes.py`
     (the seeded default when the settings reader cannot answer); `GET /admin/job-runner/summary` lists each
     kind's `lane` (main, background, monitor). Guarded by `test_aa1178_monitor_lane`.
+  - **Waves and the database (AA-1474)**: `a3_atomize` runs `cis.ops.wave_atomize_parallel_tours` tours at once (1 to 4,
+    default 1, read at every claim); one tour never twice at once (tour lock) and the segment stage of these jobs and of
+    the recompute's catch-up one tour at a time (`services/export/a3_segment_lock.py`). `s1_rewrite` and `a3_atomize` together never take a worker's last main slot. Over
+    `cis.ops.wave_db_seconds_per_hour` (0 = no cap, the default) of `cis_app` statement time in a UTC hour, the worker
+    claims no new item of an open wave until the next hour (`shared/jobs/db_budget.py`: the wave gets `paused_by
+    'db_time'`, each waiting job `progress.wave_db_hold`); a tour a person publishes is never held. Measured with
+    `scripts/aa1474/wave_db_time.py`.
   - **Retention (AA-825, migration 233, data standards DM-7 / C5.4)**: one background kind per log
     table in `services/jobs/retention_job.py` — `retention_llm_call_log` (180 d, daily rollup
     `shared.llm_call_daily`), `retention_tenant_api_usage` (90 d, monthly rollup

@@ -185,7 +185,8 @@ async def test_approve_null_token_exports_once_then_409_on_second_call(decision_
         assert first["status"] == "approved"
         assert first["exported"] is True
         assert first["sf_notified"] is False
-        mock_export.assert_awaited_once_with(str(GCID), contract_exit="approve", lock_by="admin")
+        mock_export.assert_awaited_once_with(str(GCID), contract_exit="approve", lock_by="admin",
+                                             atomize_created_by="admin:review_approve")
         assert decision_audit.await_args.args[1:] == (REVIEW_ID, "sell")
         assert decision_audit.await_args.kwargs["actor"] == f"jwt:{MASTER_TENANT}"
 
