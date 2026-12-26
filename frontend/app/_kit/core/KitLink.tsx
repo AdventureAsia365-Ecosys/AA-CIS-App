@@ -6,7 +6,17 @@
 // link with <KitLinkProvider component={NextLink}> (client navigation, prefetch), and a single component can still
 // take its own with `linkAs`. Either way it stays a real link: open in a new tab and the status bar keep working.
 
+//
+// `look` gives the link one of the kit's three text looks; without it the link has no style of its own (a tab, a row):
+//   inline    a link in text or a fact value: the accent colour, underlined
+//   back      the way back to a list: a left arrow, quiet ("Back to Suppliers", the PageHeader `back`)
+//   external  the inline look with an arrow; opens in a new tab and says so to a screen reader. Always a plain <a>.
+
 import { createContext, createElement, useContext, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
+import { RECORD_MESSAGES } from "./record.messages";
+import { K, SPACE, TYPE } from "./tokens";
+import { useT } from "./useI18n";
 
 export type KitLinkProps = {
   href: string;
@@ -40,8 +50,37 @@ export function useKitLink(override?: KitLinkComponent): KitLinkComponent {
   return override ?? fromContext;
 }
 
+export type KitLinkLook = "inline" | "back" | "external";
+
+const INLINE_LOOK: CSSProperties = {
+  color: K.accentDeep, textDecoration: "underline", textUnderlineOffset: 2, overflowWrap: "anywhere",
+};
+const LOOK: Record<KitLinkLook, CSSProperties> = {
+  inline: INLINE_LOOK,
+  external: INLINE_LOOK,
+  back: { display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption, color: K.muted, textDecoration: "none" },
+};
+
+/** An external link: a new tab without access to this window, an arrow, and the words a screen reader needs. */
+function OutsideLink({ children, "aria-label": name, ...props }: KitLinkProps) {
+  const t = useT(RECORD_MESSAGES);
+  const note = t("newTab");
+  return (
+    <a {...props} target="_blank" rel="noopener noreferrer" aria-label={name ? `${name} ${note}` : undefined}>
+      {children}
+      <ExternalLink size={12} role="img" aria-label={note} aria-hidden={name ? true : undefined}
+        style={{ display: "inline", marginLeft: SPACE.xs, verticalAlign: "baseline" }} />
+    </a>
+  );
+}
+
 /** A kit link: renders `linkAs`, else the provider's component, else a plain <a>. Kit components render this (never
- *  a component taken from a hook during render). */
-export function KitLink({ linkAs, ...props }: KitLinkProps & { linkAs?: KitLinkComponent }) {
-  return createElement(useKitLink(linkAs), props);
+ *  a component taken from a hook during render). `look` styles it (see the top of the file); `style` still wins. */
+export function KitLink({ linkAs, look, ...props }: KitLinkProps & { linkAs?: KitLinkComponent; look?: KitLinkLook }) {
+  const component = useKitLink(linkAs);
+  if (!look) return createElement(component, props);
+  const styled = { ...props, style: { ...LOOK[look], ...props.style } };
+  if (look === "external") return <OutsideLink {...styled} />;
+  if (look === "back") styled.children = <><ArrowLeft size={13} aria-hidden="true" />{props.children}</>;
+  return createElement(component, styled);
 }
