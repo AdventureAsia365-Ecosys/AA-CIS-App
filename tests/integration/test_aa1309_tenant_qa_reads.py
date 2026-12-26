@@ -76,7 +76,7 @@ async def _long_named_tours(pool, tag):
         tour, atom = uuid.uuid4(), f"aa1309-{tag}-atom-{n}"
         await pool.execute(
             "INSERT INTO silver_aa_internal.raw_tours (tour_id, tenant_id, batch_id, src_name, country, source_group_id, "
-            "source_status) VALUES ($1, $2, $3, $4, 'Freedonia', $5, 'active')",
+            "source_status) VALUES ($1, $2, $3, $4, 'Laos', $5, 'active')",
             tour, uuid.UUID(TENANT_ID), uuid.UUID(BATCH_ID), f"{n} {LONG}", uuid.uuid4())
         await pool.execute(
             "INSERT INTO acp_contract.tour_atoms (atom_id, tour_id, text, itinerary_day, place, activity_type) "
