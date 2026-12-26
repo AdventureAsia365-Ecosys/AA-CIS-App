@@ -110,6 +110,7 @@ def test_aws_rows_from_tags_without_arns_or_dimensions(monkeypatch):
     assert api["channel"] == ["alerts topic (ALARM + OK)"] and api["editable_via"] == "terraform"
     assert api["edit_href"].startswith("https://github.com/search?") and "api-no-healthy-task" in api["edit_href"]
     assert api["runbook"].endswith("/docs/ops/a.md") and api["coverage_gap"] is None
+    assert api["open_href"].endswith("#alarmsV2:alarm/aa-cis-dev-api-no-healthy-task")
     assert rows["aa-cis-dev-rds-cpu-high"]["app"] == "shared" and rows["aa-cis-dev-rds-cpu-high"]["state"] == "ALARM"
     untagged = rows["aa-cis-dev-untagged"]
     assert untagged["severity"] is None and "Severity" in untagged["coverage_gap"] and untagged["app"] == "cis"

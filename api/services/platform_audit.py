@@ -1,7 +1,9 @@
 """AA-884 (S241 GĐ8) — read side of the staff audit trail: list rows and verify the hash chain (CIS 248).
 
 - ``list_audit(pool, filters, cursor, limit)``: newest first, keyset on (created_at, id), staff scope by default
-  (actor_type staff/machine or an ``admin:`` actor). Joins ``shared.admin_users`` for a display name / email when the
+  (actor_type staff/machine or an ``admin:`` actor). ``view='changes'`` (AA-1311, what the Audit log page opens on)
+  leaves out the raw request rows of the staff-audit middleware (:data:`REQUEST_ACTIONS`); ``q`` finds a row by who,
+  event key, route or object id. Joins ``shared.admin_users`` for a display name / email when the
   actor is ``admin:<uuid>``; never selects password_hash or cognito_*.
 - ``verify_chain(pool, from_seq=None)``: recomputes every chained row's ``row_hash`` in Python with EXACTLY the
   canonical text of ``acp_shared.audit_log_chain()`` (migration 248) and checks each ``prev_hash`` against the row
@@ -36,9 +38,14 @@ VERIFY_CACHE_TTL_S = 60  # technical-constant: cache refresh of a read (Redis TT
 VERIFY_BATCH = 2000
 UNCHAINED_SAMPLE = 10
 
+# One row per staff / machine HTTP call (api/middleware/staff_audit.py), written beside the row of the event itself.
+REQUEST_ACTIONS = ("staff.request", "machine.request")
+
 _COLS = """a.id, a.tenant_id, a.actor, a.actor_type::text AS actor_type, a.action, a.resource_type, a.resource_id,
            a.details::text AS details_text, a.created_at, a.http_method, a.route, a.status, a.chain_seq,
            a.prev_hash, a.row_hash"""
+
+_SEARCH_COLS = ("a.actor", "u.display_name", "u.username", "u.email", "a.action", "a.route", "a.resource_id")
 
 
 def canonical_text(r: Any) -> str:
@@ -71,7 +78,13 @@ def decode_cursor(cursor: str) -> tuple[datetime, str]:
         raise ValueError("invalid cursor")
 
 
-def build_list_query(*, scope: str = "staff", actor: Optional[str] = None, action: Optional[str] = None,
+def _like(text: str) -> str:
+    """``text`` with the LIKE wildcards escaped."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def build_list_query(*, scope: str = "staff", view: str = "all", q: Optional[str] = None,
+                     actor: Optional[str] = None, action: Optional[str] = None,
                      resource_type: Optional[str] = None, resource_id: Optional[str] = None,
                      route: Optional[str] = None, since: Optional[datetime] = None, until: Optional[datetime] = None,
                      cursor: Optional[str] = None, limit: int = 50) -> tuple[str, list]:
@@ -87,11 +100,17 @@ def build_list_query(*, scope: str = "staff", actor: Optional[str] = None, actio
         where.append("(a.actor_type::text IN ('staff', 'machine') OR a.actor LIKE 'admin:%')")
     elif scope != "all":
         raise ValueError("scope must be staff or all")
+    if view == "changes":
+        where.append(f"(a.action IS NULL OR a.action <> ALL({p(list(REQUEST_ACTIONS))}::text[]))")
+    elif view != "all":
+        raise ValueError("view must be changes or all")
+    if q and q.strip():
+        term = p(f"%{_like(q.strip())}%")
+        where.append("(" + " OR ".join(f"{col} ILIKE {term}" for col in _SEARCH_COLS) + ")")
     if actor:
         where.append(f"a.actor = {p(actor)}")
     if action:
-        pattern = action.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        where.append(f"a.action LIKE {p(pattern)}")
+        where.append(f"a.action LIKE {p(_like(action) + '%')}")
     if resource_type:
         where.append(f"a.resource_type = {p(resource_type)}")
     if resource_id:

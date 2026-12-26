@@ -134,6 +134,22 @@ def test_list_query_binds_every_filter_and_escapes_the_prefix():
         pa.build_list_query(scope="tenants")
 
 
+def test_changes_view_leaves_out_the_request_rows_and_search_is_one_escaped_bind():
+    sql, args = pa.build_list_query(view="changes", q=" 50%_off ", limit=10)
+    assert "a.action <> ALL($1::text[])" in sql and args[0] == ["staff.request", "machine.request"]
+    assert args[1] == "%50\\%\\_off%" and sql.count("ILIKE $2") == len(pa._SEARCH_COLS)
+    assert "a.action <> ALL" not in pa.build_list_query()[0]  # the API default stays every row
+    assert "ILIKE" not in pa.build_list_query(q="  ")[0]
+    with pytest.raises(ValueError):
+        pa.build_list_query(view="requests")
+
+
+def test_request_actions_are_the_ones_the_middleware_writes():
+    from api.middleware import staff_audit
+
+    assert set(pa.REQUEST_ACTIONS) == {staff_audit.STAFF_ACTION, staff_audit.MACHINE_ACTION}
+
+
 def test_cursor_round_trip_and_garbage():
     c = pa.encode_cursor(T0, uuid.UUID(int=5))
     assert pa.decode_cursor(c) == (T0, str(uuid.UUID(int=5)))

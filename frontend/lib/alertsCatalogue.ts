@@ -36,6 +36,9 @@ export interface CatalogueRow {
   freshness: string | null;
   coverage_gap: string | null;
   description: string | null;
+  /** AA-1311: where the condition itself is seen (an admin page, the alarm in the AWS console); a cached answer of an
+   *  older API has no such key. */
+  open_href?: string | null;
 }
 
 export interface SourceFreshness {
@@ -85,6 +88,12 @@ export function isFiring(r: Pick<CatalogueRow, "state">): boolean {
   return r.state === "ALARM";
 }
 
+/** AA-1311: a row whose own set-up has a gap. The in-app checks all carry the same standing note ("runs in the API
+ *  process"), which is no gap of the row: the API's summary counts them the same way. */
+export function hasGap(r: Pick<CatalogueRow, "coverage_gap" | "source">): boolean {
+  return Boolean(r.coverage_gap) && (r.source === "cloudwatch" || r.source === "eventbridge");
+}
+
 function severityOk(r: CatalogueRow, want: string): boolean {
   if (!want) return true;
   return want === "untagged" ? r.severity === null : r.severity === want;
@@ -110,20 +119,107 @@ export function matchesRow(r: CatalogueRow, f: CatalogueFilter): boolean {
     severityOk(r, f.severity),
     stateOk(r, f.state),
     !f.edit || r.editable_via === f.edit,
-    f.gaps !== "1" || Boolean(r.coverage_gap),
+    f.gaps !== "1" || hasGap(r),
     textOk(r, f.q),
   ];
   return checks.every(Boolean);
 }
 
-/** The app filter's options, in the order the catalogue lists them. */
+/** The app filter's options with their row counts, by name. */
 export function appOptions(rows: CatalogueRow[]): { value: string; label: string }[] {
-  const seen = new Map<string, string>();
-  for (const r of rows) if (r.app && !seen.has(r.app)) seen.set(r.app, r.app_label);
-  return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }));
+  const seen = new Map<string, { label: string; n: number }>();
+  for (const r of rows) if (r.app) seen.set(r.app, { label: r.app_label, n: (seen.get(r.app)?.n ?? 0) + 1 });
+  return [...seen.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label))
+    .map(([value, { label, n }]) => ({ value, label: `${label} (${n})` }));
 }
 
 /** A source that did not answer, for the notice above the table. */
 export function staleSources(freshness: Record<string, SourceFreshness>): string[] {
   return Object.entries(freshness).filter(([, f]) => f && f.status && f.status !== "ok").map(([k]) => k);
+}
+
+// ── AA-1311: the on-call view ─────────────────────────────────────────────────────────────────
+
+const SEVERITY_ORDER: Record<string, number> = { page: 0, ticket: 1 };
+
+/** When the alert started, else its last alert (an in-app check only knows that). */
+export function firingSince(r: Pick<CatalogueRow, "state_since" | "last_alert_at">): { at: string | null; exact: boolean } {
+  return r.state_since ? { at: r.state_since, exact: true } : { at: r.last_alert_at, exact: false };
+}
+
+/** What fires now: page severity first, then ticket, then untagged; the newest first inside each. */
+export function firingRows(rows: CatalogueRow[]): CatalogueRow[] {
+  const rank = (r: CatalogueRow) => SEVERITY_ORDER[r.severity ?? ""] ?? 2;
+  const at = (r: CatalogueRow) => Date.parse(firingSince(r).at ?? "") || 0;
+  return rows.filter(isFiring).sort((a, b) => rank(a) - rank(b) || at(b) - at(a) || a.name.localeCompare(b.name));
+}
+
+/** The first sentence of a text ("e.g. 5.2 s" does not end one: a sentence ends at a stop before a capital letter). */
+export function firstSentence(text: string): string {
+  const m = /^([\s\S]+?[.!?])\s+(?=[A-Z])/.exec(text.trim());
+  return m ? m[1] : text.trim();
+}
+
+/** What an alert means, in one plain sentence: an in-app check's title is that sentence (its description is what to
+ *  do); an alarm, rule or budget says it at the start of its description. */
+export function meaning(r: CatalogueRow): string {
+  if (r.type === "in_app_check") return r.condition || r.name;
+  return r.description ? firstSentence(r.description) : r.condition || r.name;
+}
+
+/** What to do next, when the row says it: an in-app check's action, or the rest of an alarm's description. */
+export function nextStep(r: CatalogueRow): string | null {
+  if (!r.description) return null;
+  if (r.type === "in_app_check") return r.description;
+  return r.description.trim().slice(firstSentence(r.description).length).trim() || null;
+}
+
+/** The counted chips over the table. Each count is the number of rows its chip leaves in the table. */
+export const QUICK = ["all", "firing", "page", "untagged", "gaps"] as const;
+export type Quick = (typeof QUICK)[number];
+const QUICK_KEYS: Record<Quick, Partial<CatalogueFilter>> = {
+  all: {}, firing: { state: "firing" }, page: { severity: "page" }, untagged: { severity: "untagged" }, gaps: { gaps: "1" },
+};
+const NO_FILTER: CatalogueFilter = { q: "", app: "", type: "", severity: "", state: "", edit: "", gaps: "" };
+
+export function quickCount(rows: CatalogueRow[], quick: Quick): number {
+  return rows.filter((r) => matchesRow(r, { ...NO_FILTER, ...QUICK_KEYS[quick] })).length;
+}
+
+/** The URL change of a chip: its own key, the keys of the other chips cleared (search, app and type stay). */
+export function quickChange(quick: Quick): Record<string, string | null> {
+  return { state: null, severity: null, gaps: null, ...QUICK_KEYS[quick] };
+}
+
+/** The chip the filters stand for, or null (a combination no chip has). */
+export function quickOf(f: Pick<CatalogueFilter, "state" | "severity" | "gaps">): Quick | null {
+  const now = { state: f.state, severity: f.severity, gaps: f.gaps };
+  return QUICK.find((k) => {
+    const want = { state: "", severity: "", gaps: "", ...QUICK_KEYS[k] };
+    return want.state === now.state && want.severity === now.severity && want.gaps === now.gaps;
+  }) ?? null;
+}
+
+/** The part of the recipients page (lib/alertRecipients.ts AlertRecipientsPage) the cards read. */
+export interface Receivers {
+  bootstrap: { email: string; state: string | null } | null;
+  ops_fallback_email: string | null;
+  recipients: { email: string; status: string; topic?: string }[];
+}
+
+/** The confirmed addresses an alert reaches, or null when this page cannot know (another app's own mail path, a channel
+ *  that is no topic of ours). The alerts topic also reaches the fixed address of the infrastructure; the CIS checks mail
+ *  the same list through the app's own mail path, with the fallback address instead. */
+export function receiversOf(r: Pick<CatalogueRow, "channel" | "source">, p: Receivers | undefined): string[] | null {
+  if (!p || !["cloudwatch", "eventbridge", "cis"].includes(r.source)) return null;
+  const topics = (["alerts", "page"] as const).filter((k) => r.channel.some((c) => c.startsWith(`${k} topic`)));
+  if (topics.length === 0) return null;
+  const out = p.recipients.filter((x) => x.status === "confirmed" && topics.some((k) => k === (x.topic ?? "alerts")))
+    .map((x) => x.email);
+  if (topics.includes("alerts")) {
+    if (r.source === "cis") {
+      if (p.ops_fallback_email) out.push(p.ops_fallback_email);
+    } else if (p.bootstrap?.state === "confirmed") out.push(p.bootstrap.email);
+  }
+  return [...new Set(out)];
 }

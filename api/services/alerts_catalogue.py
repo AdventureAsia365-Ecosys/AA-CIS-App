@@ -121,6 +121,12 @@ def terraform_search_url(name: str, env: str) -> str:
     return f"https://github.com/search?q={q}&type=code"
 
 
+def alarm_console_url(name: str) -> str:
+    """The alarm in the AWS console (its graph and history); the name only, never the ARN."""
+    r = cw.region()
+    return f"https://{r}.console.aws.amazon.com/cloudwatch/home?region={r}#alarmsV2:alarm/{quote(name, safe='')}"
+
+
 def settings_href(app: str, key: str) -> str:
     return f"{SETTINGS_PAGE}?app={app}&key={quote(key)}"
 
@@ -326,8 +332,8 @@ def aws_rows(raw: dict, env: str, as_of: str, *, alerts_arn: Optional[str], page
             severity=t.get("Severity"), mutable=(t.get("Mutable") == "true") if t.get("Mutable") else None,
             condition=condition, threshold=threshold, threshold_source="Terraform (AA-CIS-Infra)",
             editable_via=EDIT_TERRAFORM, edit_href=terraform_search_url(name, env), channel=channels,
-            runbook=runbook, state=a.get("StateValue"), state_since=_iso(a.get("StateUpdatedTimestamp")),
-            freshness=as_of, coverage_gap=gap, description=desc[:400]))
+            runbook=runbook, open_href=alarm_console_url(name), state=a.get("StateValue"),
+            state_since=_iso(a.get("StateUpdatedTimestamp")), freshness=as_of, coverage_gap=gap, description=desc[:400]))
     for r in raw.get("rules") or []:
         name = r.get("Name", "")
         t = tags.get(r.get("Arn", ""), {})
@@ -437,6 +443,7 @@ def cis_check_rows(as_of: str, last_alerts: dict[str, datetime], now: datetime) 
             type=TYPE_IN_APP, source="cis", severity="ticket", mutable=False, condition=chk.title,
             threshold=threshold, threshold_source=source, editable_via=editable, edit_href=href,
             channel=["admin bell", "alerts topic e-mail (once per check and UTC day)"], runbook=None,
+            open_href=chk.page,
             state="ALARM" if firing else "OK", last_alert_at=_iso(last), freshness=as_of, coverage_gap=gap,
             description=chk.action[:400]))
     return rows

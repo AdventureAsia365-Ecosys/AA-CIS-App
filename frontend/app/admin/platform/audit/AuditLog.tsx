@@ -5,11 +5,13 @@
 //
 // API (backend api/routers/admin_platform_ops.py → services/platform_audit.py; audit.read = admin; BFF
 // API_READ_RULES "platform"):
-//   GET /api/admin/platform/audit?scope&actor&action&route&since&until&cursor&limit — newest first, keyset cursor.
+//   GET /api/admin/platform/audit?view&scope&q&action&since&until&cursor&limit — newest first, keyset cursor.
 //     Filters run on the server; "Load older rows" follows next_cursor (no offset paging, no client filter).
 //   GET /api/admin/platform/audit/verify — recomputes the hash chain (cached 60 s on the backend): the badge.
-// Scope "staff" (default) = staff and machine actions (actor_type staff/machine or an admin:<id> actor); "all"
-// adds tenant and system rows.
+// AA-1311: the page opens on "Changes": the events themselves, in plain words (lib/auditEvents.ts; an unknown key shows
+// as it is) with a link to the object. The raw request rows (staff.request, machine.request) come with "Everything", one
+// click away. Every filter is in the URL (kit FilterBar). Scope "" (default) = staff and machine actions; "all" adds
+// tenant and system rows.
 //
 // Rows a legacy password session wrote name the actor from the unverified x-admin-user-id header
 // (details.auth = legacy_unverified); they carry a "Legacy" badge until the AA-816 cutover.
@@ -20,6 +22,7 @@
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ExternalLink, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   Badge,
@@ -39,8 +42,7 @@ import {
   useT,
   type ColumnDef,
   type Tone, PageFrame,
-  Input, Select,
-  LinkButton, SPACE, TYPE, DateField,
+  FilterBar, LinkButton, SegmentedControl, SPACE, TYPE, useLang, useUrlFilters,
 } from "../../../_kit";
 import { BOOKING_AUDIT_LOG_URL } from "@/lib/apps";
 import { TenantName } from "../../_components/TenantSelect";
@@ -53,6 +55,7 @@ import {
   type AuditRow,
   type AuditVerifyResp,
 } from "@/lib/platform";
+import { AREAS, eventLabel, objectHref, objectKind } from "@/lib/auditEvents";
 import { AUDIT } from "./messages";
 
 const PAGE_LIMIT = 50;   // technical-constant: page size
@@ -86,9 +89,7 @@ function actorLabel(r: AuditRow): string {
 export default function AuditLog() {
   const t = useT(AUDIT);
   const { formatDateTime } = useFormat();
-  // Draft (the form) vs applied (the query): a query per keystroke would hit the DB for nothing.
-  const [draft, setDraft] = useState<AuditFilters>(EMPTY_AUDIT_FILTERS);
-  const [filters, setFilters] = useState<AuditFilters>(EMPTY_AUDIT_FILTERS);
+  const { filters, everything, narrowed, setEverything, clear } = useAuditFilters();
   const [openId, setOpenId] = useState<string | null>(null);
   const phone = useIsPhone();
   const limit = phone ? PHONE_PAGE_LIMIT : PAGE_LIMIT;
@@ -119,12 +120,12 @@ export default function AuditLog() {
       cell: (c) => <PhoneSummary r={c.row.original} />,
     },
     {
-      id: "request",
-      accessorFn: (r) => `${r.http_method ?? ""} ${r.route ?? ""}`,
-      header: t("colRequest"),
-      cell: (c) => <RequestCell r={c.row.original} />,
+      id: "resource",
+      accessorFn: (r) => `${r.resource_type ?? ""} ${r.resource_id ?? ""}`,
+      header: t("colResource"),
+      cell: (c) => everything && c.row.original.route ? <RequestCell r={c.row.original} /> : <ObjectCell r={c.row.original} />,
     },
-  ], [t]);
+  ], [t, everything]);
 
   const columns = useMemo<ColumnDef<AuditRow, unknown>[]>(() => [
     {
@@ -141,31 +142,21 @@ export default function AuditLog() {
     {
       accessorKey: "action",
       header: t("colAction"),
-      cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{c.row.original.action ?? "—"}</span>,
-    },
-    {
-      id: "request",
-      accessorFn: (r) => `${r.http_method ?? ""} ${r.route ?? ""}`,
-      header: t("colRequest"),
-      cell: (c) => <RequestCell r={c.row.original} />,
+      cell: (c) => <EventCell action={c.row.original.action} />,
     },
     {
       id: "resource",
       accessorFn: (r) => `${r.resource_type ?? ""} ${r.resource_id ?? ""}`,
       header: t("colResource"),
-      cell: (c) => {
-        const r = c.row.original;
-        if (!r.resource_type && !r.resource_id) return <span style={{ color: K.muted }}>—</span>;
-        return (
-          <span title={r.resource_id ?? ""} style={{
-            display: "inline-block", maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis",
-            whiteSpace: "nowrap", verticalAlign: "bottom", fontSize: TYPE.caption,
-          }}>
-            <span style={{ color: K.muted }}>{r.resource_type}</span>{r.resource_id ? ` ${r.resource_id}` : ""}
-          </span>
-        );
-      },
+      cell: (c) => <ObjectCell r={c.row.original} />,
     },
+    // An event has no HTTP request of its own: the column comes with the request rows.
+    ...(everything ? [{
+      id: "request",
+      accessorFn: (r: AuditRow) => `${r.http_method ?? ""} ${r.route ?? ""}`,
+      header: t("colRequest"),
+      cell: (c: { row: { original: AuditRow } }) => <RequestCell r={c.row.original} />,
+    }] : []),
     {
       accessorKey: "chain_seq",
       header: t("colChain"),
@@ -173,16 +164,7 @@ export default function AuditLog() {
         ? <span style={{ color: K.muted }} title={t("preChainTitle")}>{t("preChain")}</span>
         : <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{c.row.original.chain_seq}</span>,
     },
-  ], [t, formatDateTime]);
-
-  const apply = (e: React.FormEvent) => {
-    e.preventDefault();
-    setFilters(draft);
-  };
-  const reset = () => {
-    setDraft(EMPTY_AUDIT_FILTERS);
-    setFilters(EMPTY_AUDIT_FILTERS);
-  };
+  ], [t, formatDateTime, everything]);
 
   return (
     <PageFrame>
@@ -206,18 +188,26 @@ export default function AuditLog() {
       />
 
       <ChainStatus verify={verify.data} loading={verify.isLoading} error={verify.error as Error | null}
-        onRetry={() => verify.refetch()} filtered={JSON.stringify(filters) !== JSON.stringify({ ...EMPTY_AUDIT_FILTERS, scope: "all" })} />
+        onRetry={() => verify.refetch()} filtered={narrowed || !everything || filters.scope !== "all"} />
 
-      <FilterForm draft={draft} setDraft={setDraft} onSubmit={apply} onReset={reset} />
+      <div style={{ marginBottom: SPACE.md }}>
+        <AuditFilterBar everything={everything} onEverything={setEverything} />
+      </div>
 
       <div style={{ fontSize: TYPE.caption, color: K.muted, margin: `0 0 ${SPACE.sm}`, fontFamily: sans, lineHeight: 1.5 }}>
-        {t("legacyA")} <Badge tone="warning" dot={false}>{t("legacy")}</Badge> {t("legacyNote")}
+        {everything ? t("everythingNote") : t("changesNote")}
+        {rows.some((r) => isLegacyUnverified(r.details)) && (
+          <> {t("legacyA")} <Badge tone="warning" dot={false}>{t("legacy")}</Badge> {t("legacyNote")}</>
+        )}
       </div>
 
       {list.isError ? (
         <ErrorState message={(list.error as Error)?.message || t("loadError")} onRetry={() => list.refetch()} />
       ) : (
         <DataTable<AuditRow>
+          // Its own search box would only look through the rows already loaded: the FilterBar asks the server.
+          searchable={false}
+          caption={t("title")}
           tableId="platform-audit"
           data={rows}
           columns={phone ? phoneColumns : columns}
@@ -229,9 +219,9 @@ export default function AuditLog() {
           enableCsv={!phone}
           csvFilename="cis-audit-log.csv"
           emptyTitle={t("emptyTitle")}
-          emptyDescription={JSON.stringify(filters) === JSON.stringify(EMPTY_AUDIT_FILTERS)
-            ? t("emptyNone")
-            : t("emptyFiltered")}
+          emptyDescription={t("emptyNone")}
+          filtered={narrowed}
+          onClearFilters={clear}
           onRowClick={(r) => setOpenId(r.id)}
           tableMinWidth={980}
         />
@@ -333,63 +323,42 @@ function ChainStatus({ verify, loading, error, onRetry, filtered }: {
 
 // ── filters ─────────────────────────────────────────────────────────────────────────────────
 
-const inputStyle: React.CSSProperties = {
-  padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: RADIUS.md, border: `1px solid ${K.line}`, background: K.card, color: K.ink,
-  fontSize: TYPE.small, fontFamily: sans, width: "100%", maxWidth: "100%", minWidth: 0, boxSizing: "border-box",
-};
+/** The filters as the URL holds them, and the one-click switch between changes and everything. */
+function useAuditFilters() {
+  const { get, set, setMany } = useUrlFilters();
+  const filters: AuditFilters = {
+    view: get("view"), scope: get("scope"), q: get("q"), action: get("action"), since: get("since"), until: get("until"),
+  };
+  return {
+    filters,
+    everything: filters.view === "all",
+    // Something hides rows beyond the two views (the view itself is not a filter to clear).
+    narrowed: [filters.q, filters.action, filters.since, filters.until].some(Boolean),
+    setEverything: (on: boolean) => set("view", on ? "all" : null),
+    clear: () => setMany(Object.fromEntries(Object.keys(EMPTY_AUDIT_FILTERS).filter((k) => k !== "view").map((k) => [k, null]))),
+  };
+}
 
-const labelStyle: React.CSSProperties = {
-  display: "flex", flexDirection: "column", gap: SPACE.xs, fontSize: TYPE.caption, color: K.muted, fontFamily: sans, minWidth: 0,
-};
-
-function FilterForm({ draft, setDraft, onSubmit, onReset }: {
-  draft: AuditFilters;
-  setDraft: (f: AuditFilters) => void;
-  onSubmit: (e: React.FormEvent) => void;
-  onReset: () => void;
-}) {
+function AuditFilterBar({ everything, onEverything }: { everything: boolean; onEverything: (on: boolean) => void }) {
   const t = useT(AUDIT);
-  const set = <K2 extends keyof AuditFilters>(k: K2, v: AuditFilters[K2]) => setDraft({ ...draft, [k]: v });
   return (
-    <form data-testid="platform-audit-filters" onSubmit={onSubmit} style={{
-      display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: SPACE.sm,
-      alignItems: "end", marginBottom: SPACE.md,
-    }}>
-      <label style={labelStyle}>
-        {t("scope")}
-        <Select value={draft.scope} onChange={(e) => set("scope", e.target.value === "all" ? "all" : "staff")} style={inputStyle}>
-          <option value="staff">{t("scopeStaff")}</option>
-          <option value="all">{t("scopeAll")}</option>
-        </Select>
-      </label>
-      <label style={labelStyle}>
-        {t("actor")}
-        <Input value={draft.actor} onChange={(e) => set("actor", e.target.value)} placeholder="admin:<id>"
-          maxLength={64} style={inputStyle} />
-      </label>
-      <label style={labelStyle}>
-        {t("actionStarts")}
-        <Input value={draft.action} onChange={(e) => set("action", e.target.value)} placeholder="staff."
-          maxLength={64} style={inputStyle} />
-      </label>
-      <label style={labelStyle}>
-        {t("route")}
-        <Input value={draft.route} onChange={(e) => set("route", e.target.value)} placeholder="/admin/…"
-          maxLength={512} style={inputStyle} />
-      </label>
-      <label style={labelStyle}>
-        {t("from")}
-        <DateField value={draft.since} onChange={(v) => set("since", v)} style={inputStyle} />
-      </label>
-      <label style={labelStyle}>
-        {t("to")}
-        <DateField value={draft.until} onChange={(v) => set("until", v)} style={inputStyle} />
-      </label>
-      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
-        <Button type="submit" variant="primary" size="sm">{t("apply")}</Button>
-        <Button variant="ghost" size="sm" onClick={onReset}>{t("reset")}</Button>
-      </div>
-    </form>
+    <FilterBar
+      testId="platform-audit-filters"
+      search={{ placeholder: t("search") }}
+      selects={[
+        { key: "action", label: t("area"), allLabel: t("allAreas"),
+          options: AREAS.map((a) => ({ value: a.value, label: t(a.key) })), width: 180 },
+        { key: "scope", label: t("scope"), allLabel: t("scopeStaff"),
+          options: [{ value: "all", label: t("scopeAll") }], width: 180 },
+      ]}
+      dateRange={{ fromKey: "since", toKey: "until", label: t("days") }}
+      // In the tools slot, not the filter sheet: on a phone too, everything is one click away.
+      tools={
+        <SegmentedControl<"changes" | "all"> label={t("view")} size="sm" testId="platform-audit-view"
+          value={everything ? "all" : "changes"} onChange={(v) => onEverything(v === "all")}
+          options={[{ value: "changes", label: t("viewChanges") }, { value: "all", label: t("viewAll") }]} />
+      }
+    />
   );
 }
 
@@ -412,13 +381,41 @@ function ActorCell({ r }: { r: AuditRow }) {
   );
 }
 
+/** What happened in plain words; an event the page does not know shows its raw key. */
+function EventCell({ action }: { action: string | null }) {
+  const label = eventLabel(action, useLang());
+  if (!label) return <span style={{ fontFamily: mono, fontSize: TYPE.caption, overflowWrap: "anywhere" }}>{action ?? "—"}</span>;
+  return <span title={action ?? undefined} style={{ fontWeight: 600, color: K.ink }}>{label}</span>;
+}
+
+const oneLine: React.CSSProperties = {
+  display: "inline-block", maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+  verticalAlign: "bottom",
+};
+
+/** The object of a row: its kind, and a link to its admin page when it has one. */
+function ObjectCell({ r }: { r: AuditRow }) {
+  if (!r.resource_type && !r.resource_id) return <span style={{ color: K.muted }}>—</span>;
+  const href = objectHref(r);
+  const id = r.resource_type === "tenant" && r.resource_id ? <TenantName id={r.resource_id} /> : r.resource_id;
+  return (
+    <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0, fontSize: TYPE.caption }}>
+      <span style={{ color: K.muted }}>{objectKind(r.resource_type)}</span>
+      {href
+        ? <Link href={href} title={r.resource_id ?? undefined} onClick={(e) => e.stopPropagation()}
+          style={{ ...oneLine, color: K.accentDeep, fontWeight: 600 }}>{id}</Link>
+        : r.resource_id && <span title={r.resource_id} style={oneLine}>{id}</span>}
+    </span>
+  );
+}
+
 /** Phone card title: action, who and when on two short lines. */
 function PhoneSummary({ r }: { r: AuditRow }) {
   const t = useT(AUDIT);
   const { formatDateTime } = useFormat();
   return (
     <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
-      <span style={{ fontFamily: mono, fontSize: TYPE.small }}>{r.action ?? "—"}</span>
+      <EventCell action={r.action} />
       <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, flexWrap: "wrap", fontSize: TYPE.caption, fontWeight: 400, color: K.muted }}>
         <span style={{ color: K.ink, fontWeight: 600 }}>{actorLabel(r)}</span>
         {r.actor_type === "machine" && <Badge tone="info" dot={false}>{t("machine")}</Badge>}
@@ -449,8 +446,9 @@ function RequestCell({ r }: { r: AuditRow }) {
 function AuditDrawer({ row, onClose }: { row: AuditRow | null; onClose: () => void }) {
   const t = useT(AUDIT);
   const { formatDateTime } = useFormat();
+  const lang = useLang();
   return (
-    <Drawer open={!!row} onClose={onClose} title={row ? (row.action ?? t("auditRow")) : t("auditRow")}>
+    <Drawer open={!!row} onClose={onClose} title={eventLabel(row?.action ?? null, lang) ?? row?.action ?? t("auditRow")}>
       {row && (
         <div data-testid="platform-audit-detail" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, fontFamily: sans }}>
           <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: `${SPACE.sm} ${SPACE.lg}`, margin: 0, fontSize: TYPE.small }}>
@@ -462,7 +460,7 @@ function AuditDrawer({ row, onClose }: { row: AuditRow | null; onClose: () => vo
             <DField label={t("fMethod")} value={row.http_method ?? "—"} />
             <DField label={t("fRoute")} value={row.route ? <code style={codeStyle}>{row.route}</code> : "—"} />
             <DField label={t("fStatus")} value={row.status ?? "—"} />
-            <DField label={t("colResource")} value={row.resource_type ? `${row.resource_type}${row.resource_id ? ` · ${row.resource_id}` : ""}` : "—"} />
+            <DField label={t("colResource")} value={<ObjectCell r={row} />} />
             <DField label={t("fTenant")} value={row.tenant_id ? (
               <><TenantName id={row.tenant_id} /> <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{row.tenant_id}</span></>
             ) : "—"} />
