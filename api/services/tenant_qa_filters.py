@@ -11,15 +11,31 @@ from typing import Any, Optional
 
 from fastapi import HTTPException
 
+from services.quality import registry as qr
 from shared.repository.jsonb_sql import FLAGS, GATE_LEDGER
 
 PIECE_CHANNEL = "COALESCE(cp.channel, agr.channel)"
 WRITTEN = "cp.status <> 'processing'"
-# /stats: one row per gate that ran on a written piece; the caller adds its own conditions with AND.
+# The one source of what the gates found on piece ``cp``: one row per gate, from the ledger and the flags together (a
+# warning can be kept in the flags only). A gate recorded more than once counts once: a failed entry before a passed
+# one, then a blocking one, then the ledger's. A flag is a failure unless it says it passed (within_tenant_reuse stores
+# no "passed") and never blocks. /stats counts these rows, the pieces list filters on them, so a number and the list it
+# opens can not differ.
+GATE_RESULTS = f"""(SELECT DISTINCT ON (gate) e->>'gate' AS gate, e AS entry,
+                    NOT COALESCE((e->>'passed')::boolean, ord <= jsonb_array_length({GATE_LEDGER})) AS failed,
+                    COALESCE((e->>'passed')::boolean = false, false) AND COALESCE((e->>'blocking')::boolean, true)
+                        AND ord <= jsonb_array_length({GATE_LEDGER}) AS blocking_failed
+             FROM jsonb_array_elements({GATE_LEDGER} || {FLAGS}) WITH ORDINALITY AS x(e, ord)
+             ORDER BY gate, failed DESC, blocking_failed DESC, ord)"""
+# Flags that are no finding about the text: the edit logs, and the marker of a run that was degraded. The gate numbers
+# leave them out (and a flag without a gate name); the pieces list still takes them as a filter.
+NOT_A_FINDING = (*qr.EDIT_LOG_FLAGS, "degraded")
+_NOT_A_FINDING_SQL = ", ".join(f"'{g}'" for g in NOT_A_FINDING)
+# /stats: one row per gate with a result on a written piece; the caller adds its own conditions with AND.
 GATE_RUNS = f"""FROM acp_shared.content_piece cp
             LEFT JOIN acp_shared.angle_gate_request agr ON agr.request_id = cp.angle_gate_request_id
-            CROSS JOIN LATERAL jsonb_array_elements({GATE_LEDGER}) g
-            WHERE {WRITTEN}"""
+            CROSS JOIN LATERAL {GATE_RESULTS} g
+            WHERE {WRITTEN} AND g.gate NOT IN ({_NOT_A_FINDING_SQL})"""
 _PUBLISHED_PIECE = ("EXISTS (SELECT 1 FROM acp_shared.publish_log pub "
                     "WHERE pub.piece_id = cp.piece_id AND pub.status = 'published')")
 
@@ -71,8 +87,7 @@ def piece_filters(tenant_id, channel, status, gate, q, *, published=None, date_f
     w = Where("true").eq("cp.tenant_id", tenant_id, "::uuid").eq(PIECE_CHANNEL, channel).eq("cp.status", status)
     if gate:
         w.conditions.append(
-            f"EXISTS (SELECT 1 FROM jsonb_array_elements({GATE_LEDGER} || {FLAGS}) g "
-            f"WHERE g->>'gate' = {w.bind(gate)} AND (g->>'passed')::boolean = false)")
+            f"EXISTS (SELECT 1 FROM {GATE_RESULTS} g WHERE g.gate = {w.bind(gate)} AND g.failed)")
         if not status:   # what a gate found counts once the piece is written: the same pieces /stats counts
             w.conditions.append(WRITTEN)
     if q:

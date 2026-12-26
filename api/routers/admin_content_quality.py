@@ -1165,11 +1165,10 @@ async def stats(request: Request, days: int = Query(30, ge=1, le=365), tenant_id
         window += _scope_clause(await tenant_scope_filter(request, conn), "cp.tenant_id", params)   # AA-1035
         gates = await conn.fetch(
             f"""
-            SELECT g->>'gate' AS gate, COALESCE({PIECE_CHANNEL}, 'unknown') AS channel,
+            SELECT g.gate, COALESCE({PIECE_CHANNEL}, 'unknown') AS channel,
                    count(*) AS runs,
-                   count(*) FILTER (WHERE (g->>'passed')::boolean = false) AS failed,
-                   count(*) FILTER (WHERE (g->>'passed')::boolean = false
-                                      AND COALESCE((g->>'blocking')::boolean, true)) AS blocking_failed
+                   count(*) FILTER (WHERE g.failed) AS failed,
+                   count(*) FILTER (WHERE g.blocking_failed) AS blocking_failed
             {GATE_RUNS}
               AND {window}
             GROUP BY 1, 2 ORDER BY failed DESC, gate
@@ -1188,13 +1187,14 @@ async def stats(request: Request, days: int = Query(30, ge=1, le=365), tenant_id
             GROUP BY 1, 2 ORDER BY pieces DESC
             """, *params)
         # AA-1047 W1 (W0 review #1356): the failed F9_cta_fact entries, split by the classes the entry recorded
-        # (f9_policy.classes) — a judge outage or TEXT_INTEGRITY is not a fidelity failure.
+        # (f9_policy.classes) — a judge outage or TEXT_INTEGRITY is no fidelity failure. AA-1309: `failed` stays whole.
         f9_rows = await conn.fetch(
             f"""
-            SELECT COALESCE({PIECE_CHANNEL}, 'unknown') AS channel, g AS entry
+            SELECT COALESCE({PIECE_CHANNEL}, 'unknown') AS channel,
+                   g.entry || jsonb_build_object('blocking', g.blocking_failed) AS entry
             {GATE_RUNS}
               AND {window}
-              AND g->>'gate' = '{qr.F9_CTA_FACT}' AND (g->>'passed')::boolean = false
+              AND g.gate = '{qr.F9_CTA_FACT}' AND g.failed
             """, *params)
     gate_rows = [_row(r) for r in gates]
     split = f9_stats_split([(r["channel"], _j(r["entry"])) for r in f9_rows])
@@ -1210,8 +1210,8 @@ _F9_NOT_FIDELITY = frozenset({f9_policy.JUDGE_UNAVAILABLE, f9_policy.TEXT_INTEGR
 
 
 def f9_stats_split(entries: list[tuple[str, Any]]) -> dict:
-    """AA-1047 W1: /stats' view of the failed F9_cta_fact entries. Per channel, ``failed`` / ``blocking_failed``
-    count only the entries with a class other than a judge outage or TEXT_INTEGRITY (the content failures);
+    """AA-1047 W1: /stats' view of the failed F9_cta_fact entries. Per channel, ``failed_content`` and
+    ``blocking_failed_content`` count only the entries with a class other than a judge outage or TEXT_INTEGRITY;
     ``failed_judge_unavailable`` / ``failed_text_integrity`` count the rest (an entry with both counts in both);
     ``classes`` sums every class over the window ({channel: {class: n}})."""
     by_channel: dict[str, dict] = {}
@@ -1220,11 +1220,11 @@ def f9_stats_split(entries: list[tuple[str, Any]]) -> dict:
         if not isinstance(g, dict):
             continue
         cls = f9_policy.entry_classes(g)
-        row = by_channel.setdefault(channel, {"failed": 0, "blocking_failed": 0, "failed_judge_unavailable": 0,
-                                              "failed_text_integrity": 0})
+        row = by_channel.setdefault(channel, {"failed_content": 0, "blocking_failed_content": 0,
+                                              "failed_judge_unavailable": 0, "failed_text_integrity": 0})
         if set(cls) - _F9_NOT_FIDELITY or not cls:
-            row["failed"] += 1
-            row["blocking_failed"] += 1 if g.get("blocking", True) else 0
+            row["failed_content"] += 1
+            row["blocking_failed_content"] += 1 if g.get("blocking", True) else 0
         if f9_policy.JUDGE_UNAVAILABLE in cls:
             row["failed_judge_unavailable"] += 1
         if f9_policy.TEXT_INTEGRITY in cls:
