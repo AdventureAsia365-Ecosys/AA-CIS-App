@@ -29175,7 +29175,7 @@
     },
     "/admin/content-quality/stats": {
       "get": {
-        "description": "Per-gate runs / fails / blocking fails on final pieces, and per-tenant outcomes: of the last `days` days, or of\nthe days asked for (`days` answers null then). `date_from` answers the first day counted: the pieces list with that\nday, a gate and a channel reads the pieces the numbers count.",
+        "description": "Per-gate runs / fails / blocking fails on final pieces, and per-tenant outcomes: of the last `days` days, or of\nthe days asked for (`days` answers null then). `date_from` answers the first day counted, for the pieces list.",
         "operationId": "stats_admin_content_quality_stats_get",
         "parameters": [
           {

@@ -47,7 +47,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from api.core.tenant_scope import tenant_scope_filter
 from api.routers.admin import verify_admin_secret
-from api.services.tenant_qa_filters import PIECE_CHANNEL, WRITTEN, piece_filters as _piece_filters, stats_window
+from api.services.tenant_qa_filters import GATE_RUNS_FROM, PIECE_CHANNEL, WRITTEN, piece_filters as _piece_filters, stats_window
 from services.acp_content_writing import f9_policy, hygiene, sentence_repair, text_integrity
 from services.acp_content_writing.generate import SentenceRepairError, repair_sentences_detailed
 from services.acp_shared.token_budget import T9_REPAIR_MAX_TOKENS
@@ -111,11 +111,6 @@ _PIECE_FROM = """
         ON ago.option_id = cp.angle_gate_option_id
         OR (cp.angle_gate_option_id IS NULL AND ago.request_id = agr.request_id AND ago.chosen = true)
 """
-
-# /stats: one row per gate that ran on a piece.
-_STATS_FROM = f"""FROM acp_shared.content_piece cp
-            LEFT JOIN acp_shared.angle_gate_request agr ON agr.request_id = cp.angle_gate_request_id
-            CROSS JOIN LATERAL jsonb_array_elements({_LEDGER}) g"""
 
 _FAILED_GATES_SQL = f"""
     COALESCE((SELECT jsonb_agg(DISTINCT g->>'gate') FROM jsonb_array_elements({_LEDGER}) g
@@ -1162,8 +1157,7 @@ async def stats(request: Request, days: int = Query(30, ge=1, le=365), tenant_id
                 x_admin_secret: str = Header(None),
                 date_from: Optional[date] = None, date_to: Optional[date] = None):
     """Per-gate runs / fails / blocking fails on final pieces, and per-tenant outcomes: of the last `days` days, or of
-    the days asked for (`days` answers null then). `date_from` answers the first day counted: the pieces list with that
-    day, a gate and a channel reads the pieces the numbers count."""
+    the days asked for (`days` answers null then). `date_from` answers the first day counted, for the pieces list."""
     verify_admin_secret(x_admin_secret)
     window, params, first_day = stats_window(days, tenant_id, date_from, date_to)
     pool = request.app.state.pool
@@ -1176,7 +1170,7 @@ async def stats(request: Request, days: int = Query(30, ge=1, le=365), tenant_id
                    count(*) FILTER (WHERE (g->>'passed')::boolean = false) AS failed,
                    count(*) FILTER (WHERE (g->>'passed')::boolean = false
                                       AND COALESCE((g->>'blocking')::boolean, true)) AS blocking_failed
-            {_STATS_FROM}
+            {GATE_RUNS_FROM}
             WHERE {window} AND {WRITTEN}
             GROUP BY 1, 2 ORDER BY failed DESC, gate
             """, *params)
@@ -1198,7 +1192,7 @@ async def stats(request: Request, days: int = Query(30, ge=1, le=365), tenant_id
         f9_rows = await conn.fetch(
             f"""
             SELECT COALESCE({PIECE_CHANNEL}, 'unknown') AS channel, g AS entry
-            {_STATS_FROM}
+            {GATE_RUNS_FROM}
             WHERE {window} AND {WRITTEN}
               AND g->>'gate' = '{qr.F9_CTA_FACT}' AND (g->>'passed')::boolean = false
             """, *params)
