@@ -7,8 +7,8 @@ undo removes the tag and invalidates again, because the edge may keep the refusa
 
 A file is tagged when a rejected photo uses it and no live one does: photos with the same bytes share their files
 (sync.MD5_STORED_SQL), so rejecting one of two never takes the other one down. A photo that is gone from Google Drive
-(status ``gone``) is not live: nothing shows it, so it never keeps a file open. When it comes back, the reconcile step of
-that sync opens the file.
+(status ``gone``) is not live: nothing shows it, so it never keeps a file open. When it comes back, the reconcile step
+of that sync opens the file.
 
 ``shared.place_photo.cdn_blocked_at`` (CIS 572) is what the database knows about the tags: rejected and NULL = to tag,
 not rejected and set = to untag. The reject and undo statements write it in their own transaction, the photo sync
