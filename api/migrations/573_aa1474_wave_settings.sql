@@ -1,4 +1,4 @@
--- Migration 572: AA-1474 (S323) — two settings of the content waves (CIS 407; tech lead S279: a limit is a setting on
+-- Migration 573: AA-1474 (S323) — two settings of the content waves (CIS 407; tech lead S279: a limit is a setting on
 -- Platform › Settings, never a code literal or an env var alone).
 --
 -- Why. A3 atomize read one tour at a time (a code literal), and a wave doubles the database time of the shared instance
@@ -10,7 +10,7 @@
 --        cis.ops.wave_atomize_parallel_tours   int 1-4, default 1 (today's behaviour)
 --        cis.ops.wave_db_seconds_per_hour      int 0-7200, default 0 = no cap (today's behaviour)
 --      Each row carries its plain label and its EN + VI operator guide (CIS 416 rule).
---   2. A post-check of the two rows, and register 572.
+--   2. A post-check of the two rows, and register 573.
 --
 -- Behaviour on apply. None: both defaults are what runs today, and the compiled defaults ship in this PR. No data changes.
 -- DM-6.1: no personal data. DM-7.1: no new table.
@@ -32,7 +32,7 @@ DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration 572: shared.setting_definition.guide missing (apply 407 and 416 first)';
+        RAISE EXCEPTION 'migration 573: shared.setting_definition.guide missing (apply 407 and 416 first)';
     END IF;
 END $$;
 
@@ -61,12 +61,12 @@ BEGIN
          WHERE key IN ('cis.ops.wave_atomize_parallel_tours', 'cis.ops.wave_db_seconds_per_hour')
            AND app = 'cis' AND approval = 'single' AND enforced
            AND shared.setting_guide_complete(guide)) <> 2 THEN
-        RAISE EXCEPTION 'migration 572: the two wave settings are not the rows of this file';
+        RAISE EXCEPTION 'migration 573: the two wave settings are not the rows of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('572', now(), 'AA-1474: two settings of the content waves (cis.ops.wave_atomize_parallel_tours, '
+VALUES ('573', now(), 'AA-1474: two settings of the content waves (cis.ops.wave_atomize_parallel_tours, '
                       'cis.ops.wave_db_seconds_per_hour)')
 ON CONFLICT (version) DO NOTHING;
 
