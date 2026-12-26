@@ -179,7 +179,7 @@ test("7. next.config.ts serves the moves; no link still points at an old URL", (
   const linkRe = new RegExp(`["'\`](${old.join("|")})(?![\\w/-])`);
   const slateRe = /atom-curation\?section=slate/;
   // Tenant 360 still links /admin/tenant-qa/trace?tenant= (the 307 keeps the tenant): its next change drops this line.
-  const redirected = ["app/admin/tenants/_components/TenantDetail.tsx"];
+  const redirected = ["app/admin/tenants/_components/Tenant360Content.tsx"];
   const offenders = [];
   const walk = (dir) => {
     for (const d of readdirSync(dir, { withFileTypes: true })) {

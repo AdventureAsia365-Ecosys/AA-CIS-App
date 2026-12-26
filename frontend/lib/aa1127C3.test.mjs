@@ -102,7 +102,7 @@ test("copy: Overview AI note, Tenant 360 notes, Slate path, SEO title and deep l
   const ten = read("app/admin/tenants/messages.ts");
   assert.doesNotMatch(ten, /06\/07\/08|llm_call_log/);
   assert.doesNotMatch(read("app/admin/tenants/_components/tenant360.messages.ts"), /llm_call_log/);
-  assert.match(read("app/admin/tenants/_components/TenantDetail.tsx"), /\/admin\/tenant-qa\/(quality|trace)\?tenant=/);
+  assert.match(read("app/admin/tenants/_components/Tenant360Content.tsx"), /\/admin\/tenant-qa\/(quality|trace)\?tenant=/);
   const slate = read("app/admin/tenant-qa/slate/SlateSection.tsx");
   assert.doesNotMatch(slate, /t7-planning/);
   assert.match(slate, /<FilterBar /, "the kit bar names every select");

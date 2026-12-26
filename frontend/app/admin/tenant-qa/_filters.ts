@@ -4,17 +4,12 @@
 // one stays offered because its content is still here.
 
 import { useCallback, useMemo } from "react";
-import { defineMessages } from "../../_kit/core/i18n";
 import { useT, type FilterSelect } from "../../_kit";
 import { CHANNELS } from "@/lib/tenantQa";
 import { tenantOptionText } from "@/lib/tenants";
 import { CHANNEL } from "../_components/channel.messages";
 import { useTenants } from "../_components/TenantSelect";
-
-const F = defineMessages(
-  { tenant: "Tenant", allTenants: "All tenants", channel: "Channel", dates: "Dates" },
-  { tenant: "Tenant", allTenants: "Mọi tenant", channel: "Kênh", dates: "Ngày" },
-);
+import { F } from "./_filters.messages";
 
 /** A select grows with its longest option: a fixed width keeps the bar still when the names arrive. */
 const TENANT_WIDTH = 220;
