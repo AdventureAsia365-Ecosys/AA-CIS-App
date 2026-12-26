@@ -22,6 +22,7 @@ import difflib
 import re
 import unicodedata
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from typing import Optional
 
 # Generic words dropped before the name similarity — the bake-off's STOP set, unchanged (changing it changes
@@ -170,15 +171,14 @@ PHRASE_KINDS: dict[tuple[str, str], str] = {
 LINEAR_SUBTYPES = frozenset({"river", "road", "trail", "rail", "canal"})
 
 
+@lru_cache(maxsize=8192)
 def feature_kind(name: Optional[str], result_type: Optional[str] = None) -> Optional[str]:
     """'linear' | 'area' | None (a point). Name words first; the geocoder's result_type only confirms a street."""
     words = _words(name or "")
     if words & POINT_ON_FEATURE_WORDS:
         return None
     joined = " ".join(_TOKENS.findall(_strip(_PARENS.sub(" ", (name or "").lower()))))
-    if words & LINEAR_FEATURE_WORDS:
-        return LINEAR
-    if (result_type or "") in LINEAR_RESULT_TYPES and words & STREET_WORDS:
+    if words & LINEAR_FEATURE_WORDS or ((result_type or "") in LINEAR_RESULT_TYPES and words & STREET_WORDS):
         return LINEAR
     if words & AREA_FEATURE_WORDS or any(p in joined for p in AREA_FEATURE_PHRASES):
         return AREA

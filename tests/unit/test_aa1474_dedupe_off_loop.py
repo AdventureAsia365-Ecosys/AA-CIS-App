@@ -1,4 +1,4 @@
-"""AA-1474: a place_dedupe run plans outside the event loop.
+"""AA-1474: a place_dedupe run and the place validity report read their pairs outside the event loop.
 
 On Dev the planning ran in the coroutine and the worker claimed no job for about a minute. Here one large made-up
 country goes through the real dedupe_run.run (database reads stubbed, no model, dry run) while a ticker counts on the
@@ -16,7 +16,7 @@ import time
 import pytest
 
 from services.places import dedupe as dd
-from services.places import dedupe_run, merges
+from services.places import dedupe_run, merges, validity, validity_cache, validity_fix
 
 COUNTRY = "zedland"
 ROWS = 150
@@ -129,3 +129,64 @@ def test_the_result_is_the_one_of_a_run_on_the_loop(run_country, monkeypatch):
     country = in_threads["countries"][COUNTRY]
     assert country["merges"] and country["embedding_promoted"] and country["band_unasked"]
     assert [u["merge_id"] for u in country["undos"]] == [f"merge-{_id(0)}"]
+
+
+def _catalog(tours=12, stops=24):
+    rows, _, _ = _country()
+    live = [{"source_id": f"s{i}", "tour_id": _id(i), "title": f"Trip {i}", "country": "Zedland",
+             "duration_raw": "3 days", "itinerary": "Day 1 — Velo\nA walk.\nDay 2 — Marun\nA rest."}
+            for i in range(tours)]
+    comps = [{"source_id": t["source_id"], "day_index": 1, "name": r.name, "name_norm": r.name.lower(),
+              "destination_id": r.id, "destination_name": r.name, "country": "Zedland", "lat": r.lat, "lng": r.lng,
+              "located_by": "llm", "precision": "point"}
+             for n, t in enumerate(live) for r in rows[n:n + stops]]
+    return live, comps
+
+
+def test_the_validity_report_and_its_fix_plan_read_off_the_loop_thread(monkeypatch):
+    seen, real = [], validity.evaluate
+
+    def watched(*a):
+        seen.append(threading.get_ident())
+        return real(*a)
+
+    async def load(_conn, _country=None):
+        return _catalog()
+
+    async def no_rows(_conn, _ids):
+        return {}
+    monkeypatch.setattr(validity, "evaluate", watched)
+    monkeypatch.setattr(validity, "load", load)
+    monkeypatch.setattr(validity_fix, "_destinations", no_rows)
+    summary, items = asyncio.run(validity.report(object()))
+    assert items == real(*_catalog()) and summary == validity.summarize(_catalog()[0], items)
+    assert {i.reason for i in items} >= {"near_duplicate", "possible_duplicate"}
+    asyncio.run(validity_fix.plan(object(), "not_a_pin"))
+    assert len(seen) == 2 and threading.get_ident() not in seen
+
+
+def test_two_callers_share_one_validity_read_and_a_fix_meanwhile_is_not_hidden(monkeypatch):
+    loads = []
+
+    async def load(_conn, _country=None):
+        loads.append(1)
+        return _catalog(2, 4)
+
+    monkeypatch.setattr(validity, "load", load)
+    monkeypatch.setattr(validity_cache, "_lock", asyncio.Lock())
+    monkeypatch.setattr(validity_cache, "_answers", {})
+
+    async def main():
+        a, b = await asyncio.gather(validity_cache.read(_Pool(), None), validity_cache.read(_Pool(), None))
+        assert a == b and len(loads) == 1
+        validity_cache.clear()
+        real = validity.findings
+
+        async def fixed_meanwhile(*rows):
+            validity_cache.clear()
+            return await real(*rows)
+        monkeypatch.setattr(validity, "findings", fixed_meanwhile)
+        await validity_cache.read(_Pool(), None)
+        await validity_cache.read(_Pool(), None)
+        assert len(loads) == 3   # the answer read before the fix was not kept
+    asyncio.run(main())
