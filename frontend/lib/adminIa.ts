@@ -30,7 +30,7 @@ export type NavIcon =
   | "upload" | "sheetReconcile" | "rewrite" | "review" | "master" | "atoms" | "places" | "placeCards" | "photos" | "facts" | "supply"
   | "aaContent" | "referencePrices" | "contentWorkspace"
   | "seo" | "settings"
-  | "quality" | "trace" | "reviewLog" | "slate" | "compliance"
+  | "quality" | "reviewLog" | "slate" | "compliance"
   | "aiGateway" | "spend" | "usage"
   | "lab" | "writingMemory" | "evalRuns" | "decisions"
   | "staff" | "roles" | "security" | "audit" | "jobs" | "alerts" | "infra" | "apiDocs" | "dataModel" | "docs" | "uiKit" | "productMap"
@@ -116,7 +116,6 @@ export const ADMIN_IA: IaGroup[] = [
   ] },
   { label: "Tenant content QA", items: [
     { href: "/admin/tenant-qa/quality", label: "Content quality", icon: "quality" },
-    { href: "/admin/tenant-qa/trace", label: "Content Trace", icon: "trace" },
     { href: "/admin/tenant-qa/review-log", label: "Review log", icon: "reviewLog" },
     { href: "/admin/tenant-qa/slate", label: "Slate", icon: "slate" },
     // AA-1039 R6 slice 2: the AA-subject gate holds and the retired-tour flags of live posts (root ADR 0019 d20 / d21).
@@ -202,7 +201,9 @@ export const ADMIN_ROUTE_MOVES: RouteMove[] = [
   { from: "/admin/content-quality", query: { key: "tab", value: "cards" }, to: "/admin/places/cards" },
   { from: "/admin/tenant-qa/quality", query: { key: "tab", value: "cards" }, to: "/admin/places/cards" },
   { from: "/admin/content-quality", to: "/admin/tenant-qa/quality" },
-  { from: "/admin/tenant-activity", to: "/admin/tenant-qa/trace" },
+  // AA-1309: Content Trace became the drawer of Content quality; its links keep their query (tenant, q, channel, …).
+  { from: "/admin/tenant-activity", to: "/admin/tenant-qa/quality" },
+  { from: "/admin/tenant-qa/trace", to: "/admin/tenant-qa/quality" },
   { from: "/admin/platform-stats", to: "/admin/tenant-qa/review-log" },
   // Slate was section 05 of the atom-curation page; it is tenant content, so it moved to Tenant content QA.
   { from: "/admin/atom-curation", query: { key: "section", value: "slate" }, to: "/admin/tenant-qa/slate" },

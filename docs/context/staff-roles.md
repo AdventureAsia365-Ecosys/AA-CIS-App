@@ -89,7 +89,7 @@ gone (CIS 375, S269: the A10 E2E row is `content`, `admin_users_role_not_alias_c
 root `docs/audits/2026-11-03-S265-ecosystem-restructure/clarifications.md` section 3), deny by default: a POLICY entry
 is one capability or `any_of(...)`; a GET with no entry needs `content.read` (so `customer_success`, `support` and
 `finance` reach only their listed routes). `tenant.read` still means "every tenant" (admin); the split adds
-`tenant_content.read` (tenant text: Tenant QA, Content Trace, A4 logs, Writing Lab text), `catalog.read` (the atom
+`tenant_content.read` (tenant text: Tenant QA, A4 logs, Writing Lab text), `catalog.read` (the atom
 store), `tenant.book.read` / `tenant.member.write` (the tenant desk: directory and the non-money Tenant 360 tabs;
 member actions customer_success only), `tenant.member.resend` (support: send an editor / viewer invitation again,
 nothing else), `tenant.book.write` (customer_success: config, brand identity, RPM and publish limit of its book; plan,
@@ -524,7 +524,9 @@ NavGroup, S264; no sections, no footer Settings entry):
   admin, content_lead, tenant_qa, before the admin-only `/admin/places` rule; API `/admin/content-quality/place-cards*`
   unchanged), Photos, Facts, Supply copy, AA content, SEO Intelligence (no Spend tab since R6 rest: DataForSEO spend is
   Spend › DataForSEO; `GET /admin/seo-intelligence` no longer sends `spend`), Catalogue settings (`/admin/settings`);
-- **Tenant content QA** — Content quality, Content Trace, Review log, Slate (`/admin/tenant-qa/*`, admin only);
+- **Tenant content QA** — Content quality (the one Pieces workspace since AA-1309: list, saved views, group by gate, drawer
+  with Text · Lineage · Gates · Publish; Content Trace became that drawer), Review log, Slate, Compliance
+  (`/admin/tenant-qa/*`; capabilities in `lib/rbac.ts PAGE_RULES`);
 - **AI & spend** — AI gateway (`/admin/ai-gateway`, was "AI providers": tabs Providers, Routing incl. "Routing by data
   class", Models & trials, Budgets, Calls, Guide), Spend (`/admin/spend`, R6 slice 3: was Cost Operations at
   `/admin/cost-ops` and Cost per app at `/admin/platform/cost`, now its By app tab `?tab=apps`);
@@ -543,7 +545,7 @@ NavGroup, S264; no sections, no footer Settings entry):
 
 Moved pages answer **307** from their old URL with the query string kept (`ADMIN_ROUTE_MOVES`, served by
 `next.config.ts` before `proxy.ts`): `/admin/content-quality` → `/admin/tenant-qa/quality`, `/admin/tenant-activity`
-→ `/admin/tenant-qa/trace`, `/admin/platform-stats` → `/admin/tenant-qa/review-log`,
+and `/admin/tenant-qa/trace` (AA-1309) → `/admin/tenant-qa/quality`, `/admin/platform-stats` → `/admin/tenant-qa/review-log`,
 `/admin/atom-curation?section=slate` → `/admin/tenant-qa/slate`, `/admin/platform/agencies` →
 `/admin/tenants/agencies`, `/admin/data-erasure` → `/admin/tenants/data-erasure`; R6 slice 3: `/admin/writing-memory`
 → `/admin/lab/writing-memory`, `/admin/cost-ops` → `/admin/spend`, `/admin/platform/cost` → `/admin/spend?tab=apps`; R6 rest:
@@ -871,7 +873,7 @@ crash in the page's data views fails CI, not only one in its "unavailable" state
 |---|---|---|---|---|---|
 | Content work pages: Import tours, Rewrite (S1) | ✓ | ✓ | ✓ | — | — |
 | Content pages: Review Queue, Master Content, Settings (viewer: read only, write controls hidden by `can()`) | ✓ | ✓ | ✓ | read | — |
-| Overview, Photos, Atoms & routes (atom curation), Tenant content QA (`/admin/tenant-qa/*`: Content quality, Content Trace, Review log, Slate), SEO Intelligence, Tenants (`/admin/tenants/*`), Cost Operations, Jobs, Jev Decisions, API Docs | ✓ | — | — | — | — |
+| Overview, Photos, Atoms & routes (atom curation), Tenant content QA (`/admin/tenant-qa/*`: Content quality, Review log, Slate, Compliance), SEO Intelligence, Tenants (`/admin/tenants/*`), Cost Operations, Jobs, Jev Decisions, API Docs | ✓ | — | — | — | — |
 | Platform pages `/admin/platform/*` (AA-883 Staff directory; writes need `staff.write`, owners only; AA-913 Alert recipients, changes need `alerts.write` + Cognito) | ✓ | — | — | — | — |
 | BFF `/api/admin/openapi.json` and `/api/admin/platform/*` (any method; `lib/rbac.ts` API_READ_RULES, backend re-checks the role) | ✓ | — | — | — | — |
 | Backend docs `openapi.json`, `docs`, `redoc` through the staff branch of `/api/tenant/*` (`lib/rbac.ts` isApiDocsPath) | ✓ | — | — | — | — |

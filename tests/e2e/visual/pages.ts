@@ -126,7 +126,6 @@ export const PAGES: VisualPage[] = [
   { slug: "tenant-qa-quality", route: "/admin/tenant-qa/quality", path: "/admin/tenant-qa/quality", auth: "staff" },
   { slug: "tenant-qa-review-log", route: "/admin/tenant-qa/review-log", path: "/admin/tenant-qa/review-log", auth: "staff" },
   { slug: "tenant-qa-slate", route: "/admin/tenant-qa/slate", path: "/admin/tenant-qa/slate", auth: "staff" },
-  { slug: "tenant-qa-trace", route: "/admin/tenant-qa/trace", path: "/admin/tenant-qa/trace", auth: "staff" },
   { slug: "tenants", route: "/admin/tenants", path: "/admin/tenants", auth: "staff" },
   // AA-1148: Tenant 360 of one agency, from the Directory's first row.
   { slug: "tenants-360", route: "/admin/tenants/[id]", path: "/admin/tenants", auth: "staff",

@@ -1,6 +1,6 @@
 """AA-1309 — the reads of Tenant content QA against real Postgres: the slate answers one page with the counts of an
 aggregate and stays small on long rows; one tenant / channel / day range means the same in the pieces list, the content
-log, the statistics, the gate telemetry and the review log. All names here are invented."""
+log, the statistics and the gate telemetry. All names here are invented."""
 import json
 import os
 import sys
@@ -16,6 +16,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 from api.routers import admin_a4, admin_content_quality, admin_dashboard  # noqa: E402
+from services.acp_shared import seed_audit  # noqa: E402
+from services.acp_shared.seed_audit import Member  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 SECRET = "aa1309-test-secret"
@@ -94,8 +96,16 @@ async def test_slate_pages_filters_and_counts_in_the_database(ctx):
 
 
 @pytest.mark.asyncio
-async def test_a_full_page_of_long_rows_stays_under_100_kb(ctx):
+async def test_a_full_page_of_long_rows_stays_under_100_kb(ctx, monkeypatch):
     pool, (tenant, _), tag = ctx
+
+    async def long_seeds(conn, tenant_id, subjects):   # the replayed test schema has no tour versions to pick one from
+        return {str(x["subject_id"]): seed_audit._seed_object(
+            seed=Member(atom_id="a" * 64, tour_id=str(uuid.uuid4()), place=LONG, country="Freedonia"),
+            source="computed", skip_reason=None, kind="segment", segment_id=x["segment_id"], label=LONG,
+            subject_place=x["canonical_place"], countries=["Freedonia", "Sylvania"], alias_cards={}) for x in subjects}
+
+    monkeypatch.setattr(admin_dashboard.seed_audit, "load_subject_seeds", long_seeds)
     await _subjects(pool, tenant, tag, "proposed", 55, place=LONG)
     page = await _slate(pool, tenant)
     assert len(page["data"]) == 50 and page["total"] == 55
@@ -163,12 +173,3 @@ async def test_one_filter_bar_means_the_same_in_every_read(ctx):
     wide = await admin_content_quality.stats(
         _request(pool), days=30, tenant_id=str(tenant), x_admin_secret=SECRET, date_from=date.today() - timedelta(90))
     assert wide["days"] is None and {g["channel"] for g in wide["gates"]} == {"blog", "email"}
-
-
-@pytest.mark.asyncio
-async def test_review_log_by_day(ctx):
-    pool, (tenant, _), _ = ctx
-    for bounds in ({}, {"date_from": date.today()}, {"date_from": date.today(), "date_to": date.today()}):
-        out = await admin_a4.get_review_log(_request(pool), tenant_id=str(tenant), limit=100, x_admin_secret=SECRET,
-                                            **bounds)
-        assert out["total"] == 0

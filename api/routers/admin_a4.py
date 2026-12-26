@@ -132,11 +132,12 @@ async def get_review_log(
         rows = await conn.fetch(f"""
             SELECT
                 rq.id::text, rq.tour_id::text, rq.tenant_id::text,
-                t.name AS tenant_name, t.slug AS tenant_slug,
+                t.name AS tenant_name, t.slug AS tenant_slug, rt.src_name AS tour_name,
                 rq.tenant_tour_version_id::text, rq.failure_summary,
                 rq.escalate_detail, rq.review_status, rq.created_at
             FROM silver_aa_internal.review_queue rq
             LEFT JOIN shared.tenants t ON t.tenant_id = rq.tenant_id
+            LEFT JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id
             WHERE {where}
             ORDER BY rq.created_at DESC
             LIMIT ${len(params)}
@@ -146,6 +147,7 @@ async def get_review_log(
         {
             "id": r["id"],
             "tour_id": r["tour_id"],
+            "tour_name": r.get("tour_name"),
             "tenant_id": r["tenant_id"],
             "tenant_name": r["tenant_name"],
             "tenant_slug": r["tenant_slug"],

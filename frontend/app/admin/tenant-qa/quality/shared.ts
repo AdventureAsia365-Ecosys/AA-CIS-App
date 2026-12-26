@@ -289,7 +289,7 @@ export interface PieceLabelBody {
   minutes_to_fix: number | null;
   reason: string | null;
 }
-export type PiecesPage = Paged<PieceRow> & { labels_enabled?: boolean };
+export type PiecesPage = Paged<PieceRow> & { labels_enabled?: boolean; by_channel?: Record<string, number> };
 
 export const fmtTime = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
