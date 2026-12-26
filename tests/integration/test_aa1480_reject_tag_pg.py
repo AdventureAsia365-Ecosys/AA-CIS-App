@@ -117,6 +117,59 @@ async def test_a_shared_file_is_closed_only_when_every_photo_of_it_is_rejected(p
     assert s3.closed("bb") == {False} and not await _state(pool, two) and not await _pending(pool, one, two)
 
 
+async def _gone(pool, pid):
+    await pool.execute("UPDATE shared.place_photo SET status = 'gone', gone_at = now(), updated_at = now() "
+                       "WHERE id = $1::uuid", pid)
+
+
+@pytest.mark.asyncio
+async def test_a_gone_photo_does_not_keep_the_files_of_a_rejected_one_open(pool):
+    s3, cf = S3(), Cf()
+    old, new = await _photo(pool, "ii"), await _photo(pool, "ii")     # deleted in Drive, then uploaded again
+    await _gone(pool, old)
+    await _assign(pool, new, "rejected")
+    assert await _pending(pool, old, new) == {new}                    # found even if the step after the answer is lost
+    assert await RT.after_decision(pool, [new], s3=s3, cf=cf) == {"blocked": 1, "opened": 0, "failed": 0}
+    assert s3.closed("ii") == {True} and await _state(pool, new) and not await _pending(pool, old, new)
+    await _assign(pool, old, "matched")                               # the first file is back in Drive
+    assert await _pending(pool, old, new) == {new}
+    await RT.reconcile(pool, limit=10_000, s3=s3, cf=cf)
+    assert s3.closed("ii") == {False} and not await _pending(pool, old, new)
+    await _gone(pool, old)                                            # and leaves again: closed again
+    await RT.reconcile(pool, limit=10_000, s3=s3, cf=cf)
+    assert s3.closed("ii") == {True} and not await _pending(pool, old, new)
+
+
+@pytest.mark.asyncio
+async def test_a_new_photo_that_reuses_the_closed_files_of_a_gone_one_opens_them(pool):
+    s3, cf, md5 = S3(), Cf(), uuid.uuid4().hex
+    old, new = await _photo(pool, "jj", md5=md5), await _photo(pool, "jj", md5=md5)
+    await _gone(pool, old)
+    await _assign(pool, new, "rejected")
+    await RT.after_decision(pool, [new], s3=s3, cf=cf)
+    assert set(await S._stored_by_md5(pool, [md5])) == {md5}          # the sync takes the files of the gone row
+    third = await _photo(pool, "jj", md5=md5)
+    await RT.reconcile(pool, limit=10_000, s3=s3, cf=cf)              # the last step of the same job
+    assert s3.closed("jj") == {False} and not await _pending(pool, old, new, third)
+
+
+@pytest.mark.asyncio
+async def test_a_photo_that_goes_before_its_undo_is_settled_waits_and_is_opened_when_it_is_back(pool):
+    s3, cf, pid = S3(), Cf(), await _photo(pool, "kk")
+    await _assign(pool, pid, "rejected")
+    await RT.after_decision(pool, [pid], s3=s3, cf=cf)
+    await _assign(pool, pid, "matched")                               # the step after the undo never ran
+    await _gone(pool, pid)
+    assert await _state(pool, pid) and not await _pending(pool, pid)  # not queued every night
+    await _assign(pool, pid, "matched")
+    assert await _pending(pool, pid) == {pid}
+    await RT.reconcile(pool, limit=10_000, s3=s3, cf=cf)
+    assert s3.closed("kk") == {False} and not await _state(pool, pid)
+    await _gone(pool, pid)                                            # a file only gone photos use is never tagged
+    await RT.after_decision(pool, [pid], s3=s3, cf=cf)
+    assert s3.closed("kk") == {False}
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("broken", ["s3", "cf"])
 async def test_a_failure_stays_to_do_and_the_reconcile_step_repairs_it(pool, broken):

@@ -5,8 +5,10 @@ The files stay in S3. Each file of a rejected photo gets the object tag ``aa-pho
 policy denies to the CDN (AA-CIS-Infra modules/s3 DenyPhotosCdnReadRejected); then its edge copies are invalidated. An
 undo removes the tag and invalidates again, because the edge may keep the refusal for a minute.
 
-A file is tagged only when EVERY photo that uses it is rejected: photos with the same bytes share their files
-(sync.MD5_STORED_SQL), so rejecting one of two never takes the other one down.
+A file is tagged when a rejected photo uses it and no live one does: photos with the same bytes share their files
+(sync.MD5_STORED_SQL), so rejecting one of two never takes the other one down. A photo that is gone from Google Drive
+(status ``gone``) is not live: nothing shows it, so it never keeps a file open. When it comes back, the reconcile step of
+that sync opens the file.
 
 ``shared.place_photo.cdn_blocked_at`` (CIS 572) is what the database knows about the tags: rejected and NULL = to tag,
 not rejected and set = to untag. The reject and undo statements write it in their own transaction, the photo sync
@@ -41,11 +43,13 @@ RECONCILE_UNLOCK_SQL = "SELECT pg_advisory_unlock(hashtext('photo_reject_tag:rec
 
 _KEYS = "(VALUES ({0}.s3_key_large), ({0}.s3_key_medium), ({0}.s3_key_small), ({0}.s3_key_original))"
 _SAME_FILE = "k.s3_key IN (q.s3_key_large, q.s3_key_medium, q.s3_key_small, q.s3_key_original)"
+_LIVE = "q.status NOT IN ('rejected', 'gone')"
 PHOTO_SQL = "SELECT status, updated_at FROM shared.place_photo WHERE id = $1::uuid"
-# The files of one photo; in_use: a photo that is not rejected uses the file too (or is this one).
+# The files of one photo (closed: a rejected photo uses the file and no live one does; this photo counts too).
 FILES_SQL = f"""
     SELECT DISTINCT k.s3_key,
-           EXISTS (SELECT 1 FROM shared.place_photo q WHERE q.status <> 'rejected' AND {_SAME_FILE}) AS in_use
+           EXISTS (SELECT 1 FROM shared.place_photo q WHERE q.status = 'rejected' AND {_SAME_FILE})
+           AND NOT EXISTS (SELECT 1 FROM shared.place_photo q WHERE {_LIVE} AND {_SAME_FILE}) AS closed
       FROM shared.place_photo p CROSS JOIN LATERAL {_KEYS.format("p")} AS k(s3_key)
      WHERE p.id = $1::uuid AND k.s3_key IS NOT NULL"""
 # Settled only while the row is still the one that was read: a decision or a re-sync made meanwhile stays to do.
@@ -58,10 +62,11 @@ UNSETTLE_SQL = f"""
     UPDATE shared.place_photo q SET cdn_blocked_at = NULL
      WHERE q.status = 'rejected' AND q.cdn_blocked_at IS NOT NULL
        AND EXISTS (SELECT 1 FROM unnest($1::text[]) AS k(s3_key) WHERE {_SAME_FILE})"""
-# Photos to open come first (a live photo that does not load), then the oldest rejected ones.
+# Photos to open come first (a live photo that does not load), then the oldest rejected ones. A gone photo with a time
+# is not to do while no live photo uses its files; it is found again when it, or a new photo of the same bytes, is live.
 PENDING_SQL = f"""
     WITH used AS (SELECT DISTINCT k.s3_key FROM shared.place_photo q CROSS JOIN LATERAL {_KEYS.format("q")} AS k(s3_key)
-                   WHERE q.status <> 'rejected' AND k.s3_key IS NOT NULL)
+                   WHERE {_LIVE} AND k.s3_key IS NOT NULL)
     SELECT p.id::text AS id, count(*) OVER () AS total
       FROM shared.place_photo p
      WHERE (p.status = 'rejected' AND p.cdn_blocked_at IS NULL
@@ -105,15 +110,15 @@ async def _tag_photo(pool: Any, s3: Any, bucket: str, photo_id: str) -> Optional
     async with pool.acquire() as conn, conn.transaction():
         await conn.execute(LOCK_SQL)
         photo = await conn.fetchrow(PHOTO_SQL, photo_id)
-        files = {r["s3_key"]: r["in_use"] for r in await conn.fetch(FILES_SQL, photo_id)
+        files = {r["s3_key"]: r["closed"] for r in await conn.fetch(FILES_SQL, photo_id)
                  if r["s3_key"].startswith(PHOTO_KEY_PREFIX)}
         if photo is None or not files:
             return None
-        for key, in_use in files.items():
-            await asyncio.to_thread(set_tag, s3, bucket, key, not in_use)
+        for key, closed in files.items():
+            await asyncio.to_thread(set_tag, s3, bucket, key, closed)
     return {"id": photo_id, "seen": photo["updated_at"], "keys": list(files),
-            "opened": [k for k, in_use in files.items() if in_use],
-            "blocked": photo["status"] == "rejected" and not any(files.values())}
+            "opened": [k for k, closed in files.items() if not closed],
+            "blocked": photo["status"] == "rejected" and all(files.values())}
 
 
 def _warn(exc: Exception, **fields: Any) -> str:
