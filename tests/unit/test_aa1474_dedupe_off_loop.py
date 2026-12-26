@@ -1,0 +1,131 @@
+"""AA-1474: a place_dedupe run plans outside the event loop.
+
+On Dev the planning ran in the coroutine and the worker claimed no job for about a minute. Here one large made-up
+country goes through the real dedupe_run.run (database reads stubbed, no model, dry run) while a ticker counts on the
+same loop. A thread still shares the interpreter lock, so the test bounds the longest stall as a share of the run and
+does not ask for none.
+"""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import random
+import threading
+import time
+
+import pytest
+
+from services.places import dedupe as dd
+from services.places import dedupe_run, merges
+
+COUNTRY = "zedland"
+ROWS = 150
+NAMES = ("Velo", "Marun", "Tasik", "Ondra", "Kesh", "Bolun", "Farai", "Quill", "Sorben", "Lumet")
+KINDS = ("Temple", "Market", "Bridge", "Beach", "Old Quarter", "Village", "Museum", "Waterfall", "Town")
+
+
+def _id(n: int) -> str:
+    return f"{n:08d}-0000-4000-8000-000000000000"
+
+
+def _country():
+    """(usable rows, {keeper id: merged rows}, active merges): all within reach of each other, so every pair is read."""
+    rnd = random.Random(1474)
+    rows = [dd.Row(_id(i), f"{rnd.choice(NAMES)} {rnd.choice(NAMES)} {rnd.choice(KINDS)}", "Zedland",
+                   10 + rnd.random() * 0.05, 100 + rnd.random() * 0.05, located_by="llm", precision="point")
+            for i in range(ROWS)]
+    merged = {r.id: [dd.Row(_id(9000 + i), r.name, "Zedland", r.lat, r.lng, located_by="llm")]
+              for i, r in enumerate(rows[:10])}
+    # one merged row moved far away since: the re-check undoes that merge
+    far = merged[rows[0].id][0]
+    merged[rows[0].id] = [dd.Row(far.id, far.name, "Zedland", 20.0, 110.0, located_by="llm")]
+    active = [{"id": f"merge-{k}", "merged_id": m.id, "keeper_id": k, "decided_by": "rule"}
+              for k, ms in merged.items() for m in ms]
+    return rows, merged, active
+
+
+class _Pool:
+    @contextlib.asynccontextmanager
+    async def acquire(self):
+        yield object()
+
+
+@pytest.fixture
+def run_country(monkeypatch):
+    rows, merged, active = _country()
+
+    def answer(value):
+        async def read(*_a, **_k):
+            return value
+        return read
+
+    async def cosines(_conn, pairs):
+        return {p: 0.99 for p in pairs}
+
+    monkeypatch.setattr(merges, "allow_list", answer({}))
+    monkeypatch.setattr(merges, "load_rows", answer((rows, merged)))
+    monkeypatch.setattr(merges, "verdicts", answer(({}, {})))
+    monkeypatch.setattr(merges, "embedding_cosines", cosines)
+    monkeypatch.setattr(dedupe_run, "_active_merges", answer(active))
+    return lambda: dedupe_run.run(_Pool(), mode="dry_run")
+
+
+def test_the_loop_keeps_ticking_while_a_large_country_is_planned(run_country):
+    async def main():
+        gaps, done = [], asyncio.Event()
+
+        async def ticker():
+            last = time.perf_counter()
+            while not done.is_set():
+                await asyncio.sleep(0.001)
+                now = time.perf_counter()
+                gaps.append(now - last)
+                last = now
+
+        task = asyncio.create_task(ticker())
+        await asyncio.sleep(0)
+        started = time.perf_counter()
+        out = await run_country()
+        took = time.perf_counter() - started
+        done.set()
+        await task
+        return out, took, gaps
+
+    out, took, gaps = asyncio.run(main())
+    assert out["countries"][COUNTRY]["pairs"] > 10_000, "the country is too small to prove anything"
+    # on the loop the longest gap was the whole run
+    assert max(gaps) < took / 3, f"the loop stood still for {max(gaps):.2f} s of a {took:.2f} s run"
+    assert len(gaps) > 20
+
+
+def test_every_planning_step_runs_off_the_loop_thread(run_country, monkeypatch):
+    seen: dict[str, set] = {}
+
+    def watch(name):
+        real = getattr(dd, name)
+
+        def wrapper(*a, **k):
+            seen.setdefault(name, set()).add(threading.get_ident())
+            return real(*a, **k)
+        monkeypatch.setattr(dd, name, wrapper)
+
+    steps = ("localities_of", "plan_country", "recheck", "input_hash")
+    for name in steps:
+        watch(name)
+    asyncio.run(run_country())
+    assert set(seen) == set(steps)
+    assert all(threading.get_ident() not in threads for threads in seen.values())
+
+
+def test_the_result_is_the_one_of_a_run_on_the_loop(run_country, monkeypatch):
+    in_threads = asyncio.run(run_country())
+
+    async def inline(fn, *a, **k):
+        return fn(*a, **k)
+
+    monkeypatch.setattr(dedupe_run.asyncio, "to_thread", inline)
+    on_loop = asyncio.run(run_country())
+    assert in_threads == on_loop
+    country = in_threads["countries"][COUNTRY]
+    assert country["merges"] and country["embedding_promoted"] and country["band_unasked"]
+    assert [u["merge_id"] for u in country["undos"]] == [f"merge-{_id(0)}"]
