@@ -50,7 +50,7 @@ test("the messages carry no issue id (the Vietnamese rows are checked by tsc: de
 test("the section is in the Billing tab above the meters, read only, linking through lib/apps.ts", () => {
   const detail = read("app/admin/tenants/_components/TenantDetail.tsx");
   const at = detail.indexOf("<Tenant360BookingBilling");
-  assert.ok(at > 0 && at < detail.indexOf("<BillingTabContent  tenantId"), "above the AA-666 meters");
+  assert.ok(at > 0 && at < detail.indexOf("<TenantBilling tenantId"), "above the AA-666 meters");
   const src = read("app/admin/tenants/_components/Tenant360BookingBilling.tsx");
   assert.match(src, /bookingAgencyInvoicesUrl\(tenantId\)/);
   assert.doesNotMatch(src, /booking\.lumiguides|BOOKING_ADMIN_URL|agency-billing/);

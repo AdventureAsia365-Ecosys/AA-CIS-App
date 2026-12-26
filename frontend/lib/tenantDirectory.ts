@@ -9,14 +9,15 @@
 // UI only: the backend stays the authority and re-checks every call. Dependency-free apart from rbac.ts, so node --test
 // loads it (lib/tenantDirectory.test.mjs).
 
+import { AA_INTERNAL_TENANT_ID } from "./adminIa.ts";
 import { can } from "./rbac.ts";
 
 export interface TenantDirectoryControls {
   /** "New tenant" in the page header and its create dialog. */
   create: boolean;
-  /** Offboard / Restore in each row (and their dialogs); Detail is shown to everyone. */
+  /** Offboard / Restore in the row menu (and their dialogs); Open is shown to everyone. */
   offboardRestore: boolean;
-  /** The status pill toggles active <-> suspended; otherwise it is read-only text. */
+  /** Suspend / Resume in the row menu (AA-1308; the status itself is a read-only badge). */
   statusToggle: boolean;
   /** The "tenants waiting on a market" banner and its GET /admin/unmapped-market-requests call. */
   unmappedMarkets: boolean;
@@ -37,4 +38,21 @@ export function tenantDirectoryControls(role: string | null | undefined, mayWrit
     statusToggle: mayWrite && canPatchBillingFields(role),
     unmappedMarkets: can(role, "tenant.read"),
   };
+}
+
+export type TenantRowAction = "open" | "suspend" | "resume" | "offboard" | "restore";
+
+/** AA-1308: the row menu of one tenant, in order. An offboarded tenant can only be restored; AA's own internal tenant
+ *  is never offered Offboard. */
+export function tenantRowActions(
+  tenant: { tenant_id: string; plan_tier: string; status: "active" | "suspended" | "offboarded" },
+  controls: Pick<TenantDirectoryControls, "offboardRestore" | "statusToggle">,
+): TenantRowAction[] {
+  if (tenant.status === "offboarded") return controls.offboardRestore ? ["open", "restore"] : ["open"];
+  const internal = tenant.plan_tier === "internal" || tenant.tenant_id === AA_INTERNAL_TENANT_ID;
+  return [
+    "open",
+    ...(controls.statusToggle ? [tenant.status === "active" ? "suspend" as const : "resume" as const] : []),
+    ...(controls.offboardRestore && !internal ? ["offboard" as const] : []),
+  ];
 }
