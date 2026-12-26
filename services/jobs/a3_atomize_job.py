@@ -35,8 +35,12 @@ AA-993 G3 (ADR 0016 D1) — drain-safe on a deploy, so a released job never runs
   so a re-claimed attempt waits until the old thread let go (or its process, and so its connection, ended);
 * `release_delay_seconds = 120` (the worker's ECS stopTimeout): the released row is due again only after the old
   task is gone, so the lock wait above is the exception, not the rule.
-Concurrency 1: the Segment/Score/Route recompute is platform-wide, and one tour at a time is what
-the admin trigger already did.
+Tours side by side (AA-1474): `cis.ops.wave_atomize_parallel_tours` (Platform › Settings, 1 to 4, default 1), read at
+every claim (lanes.atomize_parallel_tours). It was 1 because the chain ran the platform-wide Score / Route itself; since
+AA-743 it only enqueues that (one debounced `recompute` job). What makes two chains safe beside each other: each has its
+own thread, event loop, DB pool and tour lock; atom ids carry the tour; the segment stage, which plans on the Segments
+of other tours, runs one tour at a time (handler.a3_segment_lock). Nothing in the chain embeds, so the blocking Cohere
+pacing is not on this path. Connections: at most 7 per tour (pool 5, tour lock, segment lock).
 
 AA-1428 (S314) — a job follows the version the tour serves, and a step it could not finish is not hidden:
 * a job whose version is no longer the served one (a late retry, a new text published meanwhile) ends succeeded with
@@ -58,6 +62,7 @@ from typing import Optional
 
 import structlog
 
+from shared.jobs import lanes
 from shared.jobs.registry import WORKER_STOP_TIMEOUT_SECONDS, JobContext, NonRetryable, enqueue, job_kind
 from shared.llm_client import batch_lane
 
@@ -111,7 +116,8 @@ RELEASE_DELAY_SECONDS = WORKER_STOP_TIMEOUT_SECONDS
 
 
 # Platform-wide recompute ≈ 5 min after AA-688 (first run after a reset embeds more).
-@job_kind(KIND, concurrency=1, max_attempts=2, expected_seconds=1800, release_delay_seconds=RELEASE_DELAY_SECONDS)
+@job_kind(KIND, concurrency=lanes.atomize_parallel_bound(), concurrency_cap=lanes.atomize_parallel_tours,
+          max_attempts=2, expected_seconds=1800, release_delay_seconds=RELEASE_DELAY_SECONDS)
 async def run(ctx: JobContext) -> Optional[dict]:
     from services.acp_contract.a3_atomize import AtomizeIncomplete
     from services.export.a3_follow_steps import REDO_SEGMENTS, A3StepsIncomplete, failed_steps

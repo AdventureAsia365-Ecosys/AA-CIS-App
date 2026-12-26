@@ -38,7 +38,8 @@ held, so their jobs **wait in the queue** instead of failing:
 Wave pause (``sync_waves``). While a prod guard circuit refuses or the bulk pause is on, the worker marks every open
 wave paused (``shared.rerun_wave.paused_at``, ``paused_by 'capacity'``, migration 349; the status stays ``open``) with
 one admin bell per wave, and resumes the waves it paused once neither holds. A wave a person paused stays paused until
-a person resumes it.
+a person resumes it. A wave over its DB-time cap is paused by ``shared/jobs/db_budget.py`` (``paused_by 'db_time'``): that
+holds the items of the open waves only, never a line.
 
 Fail open everywhere: no table (before 348 / 349), an unreadable row or a DB error = no limit, no hold, nothing
 paused (logged). ``LLM_CAPACITY=off`` (ECS env, read per call) turns the limiter and the holds off. The DB-derived hold
@@ -78,6 +79,7 @@ HOLD_TTL_S = 10.0                   # the worker's claim hold (the breaker's sna
 TPM_MAX = 100_000_000
 NOTES_MAX = 500
 WAVE_PAUSED_BY = "capacity"
+WAVE_PAUSED_BY_DB_TIME = "db_time"    # AA-1474: shared/jobs/db_budget.py; it holds the wave items, not a line
 WAVE_PAUSED_EVENT = "platform.rerun_wave.paused"
 _PLATFORM_TENANT_ID = "00000000-0000-0000-0000-000000000001"
 
@@ -597,7 +599,7 @@ def held_kinds(lines: Iterable[str], kinds: Iterable[str]) -> frozenset:
 
 
 _STAFF_PAUSED_SQL = ("SELECT count(*)::int AS n FROM shared.rerun_wave "
-                     "WHERE status = 'open' AND paused_at IS NOT NULL AND paused_by <> $1")
+                     "WHERE status = 'open' AND paused_at IS NOT NULL AND paused_by <> ALL($1::text[])")
 _hold: Optional[Hold] = None
 _hold_at = 0.0
 
@@ -617,7 +619,7 @@ async def _read_hold(pool) -> Hold:
     paused = app_profile.profile(APP, await app_profile.profiles_async(pool)).bulk_paused
     staff = 0
     try:
-        staff = int(await pool.fetchval(_STAFF_PAUSED_SQL, WAVE_PAUSED_BY) or 0)
+        staff = int(await pool.fetchval(_STAFF_PAUSED_SQL, [WAVE_PAUSED_BY, WAVE_PAUSED_BY_DB_TIME]) or 0)
     except (asyncpg.exceptions.UndefinedColumnError, asyncpg.exceptions.UndefinedTableError):
         staff = 0                       # before migration 349: no wave can be paused
     return hold_of(rows, health, bulk_paused=paused, waves_paused_by_staff=staff)

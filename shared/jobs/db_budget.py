@@ -1,0 +1,170 @@
+"""AA-1474 — the DB-time cap of the AI waves: over it the worker starts no new wave item until the next hour.
+
+Why: a content wave doubles the database time of the shared RDS instance and slows TripPlanner's pages. The setting
+``cis.ops.wave_db_seconds_per_hour`` (Platform › Settings, read at every check, 0 = no cap) says how many seconds of
+statement time the CIS login may use in one clock hour (UTC, the database's clock) while a wave is open.
+
+What is measured. ``sum(total_exec_time)`` of this login's rows in ``pg_stat_statements``, read without the query texts:
+the same number the weekly DB review reports per role, so a cap can be compared with its history. It covers everything
+CIS runs, not only the wave. ``pg_stat_database.active_time`` is cheaper, but it also counts the other apps' work and
+connection waits and has no history here. The sum only falls when Postgres drops rarely used entries (or on a reset):
+a fall counts as 0, never as time given back. One reading scans about 20,000 entries, so it runs once a minute, and
+only while a cap is set and a wave is open.
+
+What happens over the cap (``DbBudget.tick`` -> True):
+
+- the open waves are marked paused (``paused_by 'db_time'``, the reason names the numbers and the hour it goes on), the
+  queued wave items carry the same text in ``progress.waiting_for``, and ``queue.claim(hold_wave_items=True)`` leaves
+  the wave items (``wave_items.WAVE_ITEM_SQL``) in the queue. Running items finish; every other job is claimed as usual;
+- a tour a person publishes is never held (``wave_items.PERSON_PUBLISH_ACTORS``), even when an open wave lists it;
+- the next clock hour, a higher cap, or no cap lifts it. No bell: this is normal pacing, not an exception.
+
+A worker that starts inside a paused hour has no reading of that hour, so it keeps the pause until the hour ends or an
+administrator changes the cap. A worker that starts in an hour without a pause counts from its start.
+
+Fail open: a reading that fails holds nothing and logs ``wave_db_budget_unreadable``.
+"""
+from __future__ import annotations
+
+import time
+from datetime import datetime, timedelta
+from typing import Callable, Optional
+
+import structlog
+
+from shared import settings
+from shared.llm_client.capacity import WAVE_PAUSED_BY_DB_TIME
+
+from .wave_items import WAITING_KEY, WAVE_ITEM_SQL
+
+CAP_KEY = "cis.ops.wave_db_seconds_per_hour"
+CHECK_EVERY_S = 60.0  # technical-constant: how often the counter is read (a reading itself costs DB time)
+
+logger = structlog.get_logger()
+
+OPEN_WAVES_SQL = """
+    SELECT date_trunc('hour', now(), 'UTC') AS hour, count(*)::int AS open_waves,
+           coalesce(bool_or(paused_by = $1 AND paused_at >= date_trunc('hour', now(), 'UTC')), false)
+               AS paused_this_hour
+      FROM shared.rerun_wave WHERE status = 'open'
+"""
+DB_SECONDS_SQL = """
+    SELECT coalesce(sum(total_exec_time), 0)::float / 1000.0 AS seconds
+      FROM public.pg_stat_statements(false)
+     WHERE userid = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+       AND dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+"""
+PAUSE_SQL = """
+    UPDATE shared.rerun_wave SET paused_at = now(), paused_by = $1, pause_reason = left($2, 500)
+     WHERE status = 'open' AND paused_at IS NULL
+ RETURNING id::text AS id
+"""
+RESUME_SQL = """
+    UPDATE shared.rerun_wave SET paused_at = NULL, paused_by = NULL, pause_reason = NULL
+     WHERE paused_by = $1
+ RETURNING id::text AS id
+"""
+MARK_JOBS_SQL = f"""
+    UPDATE shared.job j
+       SET progress = coalesce(j.progress, '{{}}'::jsonb) || jsonb_build_object('{WAITING_KEY}', $1::text)
+     WHERE j.status = 'queued' AND NOT coalesce(j.progress ? '{WAITING_KEY}', false) AND {WAVE_ITEM_SQL}
+"""
+CLEAR_JOBS_SQL = f"""
+    UPDATE shared.job SET progress = progress - '{WAITING_KEY}'
+     WHERE status = 'queued' AND progress ? '{WAITING_KEY}'
+"""
+
+
+def cap_seconds() -> int:
+    """The cap in force, 0 = none. Never raises: a setting that cannot be read is no cap."""
+    try:
+        return max(0, int(settings.get(CAP_KEY)))
+    except Exception as e:  # noqa: BLE001 — a cap read never stops the claim loop
+        logger.warning("wave_db_budget_unreadable", step="setting", error=f"{type(e).__name__}: {str(e)[:200]}")
+        return 0
+
+
+def pause_reason(used: float, cap: int, hour: datetime) -> str:
+    return (f"Database time cap reached: CIS used {used:.0f} of {cap} seconds this hour. New tours of the wave start "
+            f"again at {hour + timedelta(hours=1):%H:%M} UTC; tours already running finish.")
+
+
+class DbBudget:
+    """One worker's count of the DB seconds used in the current clock hour, and the hold that follows from it."""
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic):
+        self._clock = clock
+        self._checked_at: Optional[float] = None
+        self._cap: Optional[int] = None
+        self._hour: Optional[datetime] = None
+        self._total: Optional[float] = None    # the counter at the last reading
+        self._used = 0.0                       # seconds since the start of _hour (or since the first reading in it)
+        self._inherited = False                # paused in this hour by a worker that is gone: its count is unknown
+        self.holding = False
+
+    async def tick(self, pool) -> bool:
+        """True while the wave items must stay in the queue. Reads at most once per CHECK_EVERY_S, or at once when the
+        cap changed. Never raises."""
+        cap, now = cap_seconds(), self._clock()
+        if self._checked_at is not None and cap == self._cap and now - self._checked_at < CHECK_EVERY_S:
+            return self.holding
+        first, was = self._checked_at is None, self.holding
+        changed = not first and cap != self._cap
+        self._checked_at, self._cap = now, cap
+        if not cap and not (first or changed or was):
+            return False
+        try:
+            async with pool.acquire() as conn:
+                reason = await self._over(conn, cap, first=first, changed=changed) if cap else None
+                self.holding = reason is not None
+                if reason:
+                    async with conn.transaction():
+                        await conn.fetch(PAUSE_SQL, WAVE_PAUSED_BY_DB_TIME, reason)
+                        await conn.execute(MARK_JOBS_SQL, reason)
+                elif was or first or changed:
+                    await self._lift(conn)
+        except Exception as e:  # noqa: BLE001 — fail open: a failed reading holds nothing
+            logger.warning("wave_db_budget_unreadable", step="reading", error=f"{type(e).__name__}: {str(e)[:200]}")
+            self.holding = False
+            if was:
+                await self._lift_safe(pool)
+        if self.holding != was:
+            logger.info("wave_db_budget_hold" if self.holding else "wave_db_budget_released", cap_seconds=cap,
+                        used_seconds=round(self._used, 1))
+        return self.holding
+
+    async def _over(self, conn, cap: int, *, first: bool, changed: bool) -> Optional[str]:
+        """Why the wave items wait now, None when they may start."""
+        waves = await conn.fetchrow(OPEN_WAVES_SQL, WAVE_PAUSED_BY_DB_TIME)
+        hour = waves["hour"]
+        if first:
+            self._inherited = bool(waves["paused_this_hour"])
+        if changed or (self._hour is not None and hour != self._hour):
+            self._inherited = False
+        if hour != self._hour:
+            self._hour, self._used = hour, 0.0
+        if not waves["open_waves"]:
+            self._total, self._inherited = None, False   # nothing to hold: the next wave starts a new count
+            return None
+        total = float(await conn.fetchval(DB_SECONDS_SQL))
+        if self._total is not None:
+            self._used += max(0.0, total - self._total)
+        self._total = total
+        if self._inherited:
+            return (f"Database time cap reached: {cap} seconds an hour. New tours of the wave start again at "
+                    f"{hour + timedelta(hours=1):%H:%M} UTC; tours already running finish.")
+        return pause_reason(self._used, cap, hour) if self._used >= cap else None
+
+    @staticmethod
+    async def _lift(conn) -> None:
+        async with conn.transaction():
+            await conn.fetch(RESUME_SQL, WAVE_PAUSED_BY_DB_TIME)
+            await conn.execute(CLEAR_JOBS_SQL)
+
+    async def _lift_safe(self, pool) -> None:
+        try:
+            async with pool.acquire() as conn:
+                await self._lift(conn)
+        except Exception as e:  # noqa: BLE001 — the claim no longer holds anything; the next check clears the text
+            logger.warning("wave_db_budget_lift_failed", error=f"{type(e).__name__}: {str(e)[:200]}")
+            self._checked_at = None

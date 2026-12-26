@@ -21,8 +21,8 @@ def test_s1_rewrite_at_cap_still_leaves_a_slot_for_atomize():
     # S217: s1_rewrite filled every slot and starved a3_atomize for ~1h. With the default budget,
     # s1_rewrite at its cap plus a3_atomize at its cap must fit, with one slot to spare.
     load_kinds()
-    caps = {name: k.concurrency for name, k in kinds().items()}
-    assert caps["a3_atomize"] == 1  # deliberate cap (platform-wide recompute + Cohere pacing)
+    caps = {name: k.cap() for name, k in kinds().items()}
+    assert caps["a3_atomize"] == 1  # the default of cis.ops.wave_atomize_parallel_tours (AA-1474)
     assert caps["s1_rewrite"] + caps["a3_atomize"] < WORKER_MAX_PARALLEL_DEFAULT
 
 

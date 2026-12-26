@@ -38,6 +38,7 @@ from datetime import datetime
 from typing import Any, Iterable, Mapping, Optional
 
 from . import lanes, queue
+from .wave_items import WAITING_KEY, leave_a_slot
 from .worker import claim_caps_for
 
 DEFAULT_EXPECTED_SECONDS = 600
@@ -59,10 +60,12 @@ CLOCK_SQL = """
                AS last_freed_at
 """
 
-QUEUED_DUE_SQL = """
+# AA-1474: a wave item the DB-time cap holds (shared/jobs/db_budget.py) waits by design, it is not starved.
+QUEUED_DUE_SQL = f"""
     SELECT kind, count(*)::int AS n, min(run_after) AS oldest_run_after
       FROM shared.job
      WHERE status = 'queued' AND run_after <= now() AND NOT cancel_requested
+       AND NOT coalesce(progress ? '{WAITING_KEY}', false)
      GROUP BY kind
 """
 
@@ -162,6 +165,7 @@ def backlog_sample(queued: Iterable[Mapping], running: Iterable[Mapping], worker
         claim_caps = claim_caps_for(int(w["max_parallel"]), _caps(w["caps"]), free, running_bg, background,
                                     running_monitor=running_mon, monitor=monitor,
                                     background_max=background_max, monitor_max=monitor_max)
+        claim_caps = leave_a_slot(claim_caps, int(w["max_parallel"]), [r["kind"] for r in mine])   # AA-1474
         if not claim_caps:
             continue
         claimers.append((w, claim_caps, _latest(last_freed_at, _ts(w.get("started_at")))))
