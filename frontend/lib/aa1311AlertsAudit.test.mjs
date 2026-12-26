@@ -71,10 +71,11 @@ test("who gets it: confirmed addresses of the row's topics, and no guess about a
     ops_fallback_is_bootstrap: true, recipients: [] };
   assert.deepEqual(receiversOf(row({ source: "cis", channel: ["admin bell", "alerts topic e-mail (once)"] }), same),
     ["fixed@example.com"]);
-  assert.deepEqual(receiversOf(row({}), same), []);
   assert.equal(receiversOf(row({ source: "booking", channel: ["alerts topic e-mail"] }), page), null);
   assert.equal(receiversOf(row({ channel: ["SNS topic other"] }), page), null);
   assert.equal(receiversOf(row({}), undefined), null);
+  const unread = { ...page, recipients: [], bootstrap: { email: "fixed@example.com", state: null } };
+  assert.equal(receiversOf(row({}), unread), null, "an unread subscription state is not 'nobody'");
 });
 
 test("audit query: changes and staff rows by default; the URL's values are checked", () => {

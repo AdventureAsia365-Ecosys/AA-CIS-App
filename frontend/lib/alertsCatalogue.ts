@@ -217,7 +217,7 @@ function fixedReceiver(source: string, p: Receivers): string | null | undefined 
 }
 
 /** The confirmed addresses an alert reaches, or null when this page cannot know (another app's own mail path, a channel
- *  that is no topic of ours). */
+ *  that is no topic of ours, a subscription state nobody could read). */
 export function receiversOf(r: Pick<CatalogueRow, "channel" | "source">, p: Receivers | undefined): string[] | null {
   if (!p || !["cloudwatch", "eventbridge", "cis"].includes(r.source)) return null;
   const topics = (["alerts", "page"] as const).filter((k) => r.channel.some((c) => c.startsWith(`${k} topic`)));
@@ -226,5 +226,7 @@ export function receiversOf(r: Pick<CatalogueRow, "channel" | "source">, p: Rece
     .map((x) => x.email);
   const fixed = topics.includes("alerts") ? fixedReceiver(r.source, p) : null;
   if (fixed) out.push(fixed);
+  // SNS did not say whether the Terraform address is confirmed: "cannot tell", never "nobody".
+  if (out.length === 0 && topics.includes("alerts") && r.source !== "cis" && p.bootstrap?.state === null) return null;
   return [...new Set(out)];
 }
