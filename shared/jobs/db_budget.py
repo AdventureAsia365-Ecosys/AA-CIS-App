@@ -22,7 +22,8 @@ What happens over the cap (``DbBudget.tick`` -> True):
 A worker that starts inside a paused hour has no reading of that hour, so it keeps the pause until the hour ends or an
 administrator changes the cap. A worker that starts in an hour without a pause counts from its start.
 
-Fail open: a reading that fails holds nothing and logs ``wave_db_budget_unreadable``.
+Fail open: a reading that fails holds nothing and logs ``wave_db_budget_unreadable``. Time nobody watched (no cap, failed
+readings, a check that came late) is never charged to an hour: the count goes on from the next reading.
 """
 from __future__ import annotations
 
@@ -39,6 +40,7 @@ from .wave_items import WAITING_KEY, WAVE_ITEM_SQL
 
 CAP_KEY = "cis.ops.wave_db_seconds_per_hour"
 CHECK_EVERY_S = 60.0  # technical-constant: how often the counter is read (a reading itself costs DB time)
+STALE_AFTER_S = 3 * CHECK_EVERY_S  # technical-constant: an older reading is no baseline, its time may be another hour's
 
 logger = structlog.get_logger()
 
@@ -97,7 +99,8 @@ class DbBudget:
         self._checked_at: Optional[float] = None
         self._cap: Optional[int] = None
         self._hour: Optional[datetime] = None
-        self._total: Optional[float] = None    # the counter at the last reading
+        self._total: Optional[float] = None    # the counter at the last reading, None = start from the next one
+        self._read_at = 0.0                    # when that reading was made
         self._used = 0.0                       # seconds since the start of _hour (or since the first reading in it)
         self._inherited = False                # paused in this hour by a worker that is gone: its count is unknown
         self.holding = False
@@ -111,6 +114,8 @@ class DbBudget:
         first, was = self._checked_at is None, self.holding
         changed = not first and cap != self._cap
         self._checked_at, self._cap = now, cap
+        if not cap or now - self._read_at > STALE_AFTER_S:
+            self._total = None
         if not cap and not (first or changed or was):
             return False
         try:
@@ -125,7 +130,7 @@ class DbBudget:
                     await self._lift(conn)
         except Exception as e:  # noqa: BLE001 — fail open: a failed reading holds nothing
             logger.warning("wave_db_budget_unreadable", step="reading", error=f"{type(e).__name__}: {str(e)[:200]}")
-            self.holding = False
+            self.holding, self._total = False, None
             if was:
                 await self._lift_safe(pool)
         if self.holding != was:
@@ -149,7 +154,7 @@ class DbBudget:
         total = float(await conn.fetchval(DB_SECONDS_SQL))
         if self._total is not None:
             self._used += max(0.0, total - self._total)
-        self._total = total
+        self._total, self._read_at = total, self._clock()
         if self._inherited:
             return (f"Database time cap reached: {cap} seconds an hour. New tours of the wave start again at "
                     f"{hour + timedelta(hours=1):%H:%M} UTC; tours already running finish.")

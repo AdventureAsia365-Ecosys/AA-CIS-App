@@ -28,7 +28,7 @@ from shared.llm_client import capacity  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 TOURS = [f"00000000-0000-4000-8000-00000a1474{n:02d}" for n in range(6)]
-CAPS = {"a3_atomize": 4, "s1_rewrite": 6, "t9_write": 1}
+CAPS = {"a3_atomize": 4, "s1_rewrite": 6, "revalidate": 1, "t9_write": 1}
 
 
 @pytest_asyncio.fixture
@@ -117,7 +117,8 @@ async def test_over_the_cap_the_wave_waits_and_everything_else_runs(pool, monkey
 
     wave = await _wave(pool, TOURS[:3])
     held = {await _job(pool, TOURS[0]), await _job(pool, TOURS[1], kind="s1_rewrite", by="admin:zz")}
-    free = {await _job(pool, TOURS[2], by="admin:review_publish"), await _job(pool, TOURS[4]),
+    free = {await _job(pool, TOURS[2], by="admin:review_publish"), await _job(pool, TOURS[0], by="admin:review_approve"),
+            await _job(pool, TOURS[1], kind="revalidate", by="admin:revalidate"), await _job(pool, TOURS[4]),
             await _job(pool, kind="t9_write")}
     assert await tick(seconds[0]) is False
     assert await tick("1150") is True

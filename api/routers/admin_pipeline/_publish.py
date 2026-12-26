@@ -281,7 +281,8 @@ async def approve_export(pool: Any, request: Request, review_id: str, version_id
 
     log = structlog.get_logger()
     try:
-        await process_export(version_id, contract_exit="approve", **lock_kw(request))
+        await process_export(version_id, contract_exit="approve", atomize_created_by="admin:review_approve",
+                             **lock_kw(request))
         return
     except RequiredMissingError as e:
         log.warning("approve_export_required_missing", review_id=review_id, version_id=version_id,

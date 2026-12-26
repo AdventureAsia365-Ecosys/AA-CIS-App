@@ -1,6 +1,7 @@
 """AA-1474 — tours atomized side by side (a setting read at claim time) and the DB-time cap of the AI waves."""
 from __future__ import annotations
 
+import ast
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -14,7 +15,7 @@ from shared.jobs import db_budget, lanes, wave_items, worker
 from shared.jobs.registry import get_kind
 
 HOUR = datetime(2027, 1, 5, 10, tzinfo=timezone.utc)
-ROUTES = Path(__file__).resolve().parents[3] / "api" / "routers" / "admin_pipeline"
+API = Path(__file__).resolve().parents[3] / "api"
 
 
 # ── the parallel setting ─────────────────────────────────────────────────────────────────────
@@ -35,10 +36,24 @@ def test_an_unreadable_setting_means_one_tour_and_no_cap(monkeypatch):
     assert db_budget.cap_seconds() == 0
 
 
-def test_the_person_publish_actors_are_the_ones_the_routes_write():
-    routes = "".join(p.read_text(encoding="utf-8") for p in sorted(ROUTES.glob("*.py")))
-    for actor in wave_items.PERSON_PUBLISH_ACTORS:
-        assert f'"{actor}"' in routes, actor
+def test_every_person_publish_names_an_actor_the_cap_never_holds():
+    """Every process_export call of the API but the automatic publish passes one of PERSON_PUBLISH_ACTORS."""
+    seen = set()
+    for path in sorted(API.rglob("*.py")):
+        for call in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(call, ast.Call) or getattr(call.func, "id", getattr(call.func, "attr", "")) != "process_export":
+                continue
+            kw = {k.arg: k.value for k in call.keywords}
+            if getattr(kw.get("contract_exit"), "value", None) == "auto_publish":
+                continue
+            where = f"{path.name}:{call.lineno}"
+            assert "atomize_created_by" in kw, where
+            value = kw["atomize_created_by"]
+            branches = [value.body, value.orelse] if isinstance(value, ast.IfExp) else [value]
+            actors = {getattr(b, "value", None) for b in branches}
+            assert actors <= set(wave_items.PERSON_PUBLISH_ACTORS), (where, actors)
+            seen |= actors
+    assert seen == set(wave_items.PERSON_PUBLISH_ACTORS)
 
 
 # ── the cap ──────────────────────────────────────────────────────────────────────────────────
@@ -138,6 +153,41 @@ async def test_a_failed_reading_holds_nothing_and_lifts_the_pause(world):
     world.conn.sql.clear()
     assert await world.tick() is False
     assert world.conn.last(db_budget.RESUME_SQL) == ("db_time",)
+
+
+@pytest.mark.asyncio
+async def test_time_used_while_no_cap_was_set_is_not_charged_to_the_hour_of_the_next_cap(world):
+    await world.tick()
+    world.cap = 0
+    for n in range(1, 4):
+        world.conn.hour = HOUR + timedelta(hours=n)
+        assert await world.tick(used=1000) is False
+    world.cap = 300
+    assert await world.tick(used=1000) is False
+    assert await world.tick(used=290) is False
+    assert await world.tick(used=15) is True
+    assert "305 of 300 seconds" in world.conn.last(db_budget.PAUSE_SQL)[1]
+
+
+@pytest.mark.asyncio
+async def test_failed_readings_over_an_hour_boundary_leave_no_old_baseline(world):
+    await world.tick()
+    seconds, world.conn.seconds = world.conn.seconds, RuntimeError("no reading")
+    assert await world.tick() is False
+    world.conn.hour = HOUR + timedelta(hours=1)
+    assert await world.tick() is False
+    world.conn.seconds = seconds + 500
+    assert await world.tick() is False
+    assert await world.tick(used=101) is True
+
+
+@pytest.mark.asyncio
+async def test_a_check_that_comes_late_starts_from_a_new_reading(world):
+    await world.tick()
+    await world.tick(used=60)
+    world.now += db_budget.STALE_AFTER_S
+    assert await world.tick(used=500) is False
+    assert await world.tick(used=45) is True                  # the 60 s of this hour still count
 
 
 @pytest.mark.asyncio

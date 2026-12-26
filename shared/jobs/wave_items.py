@@ -5,12 +5,13 @@ from typing import Iterable, Mapping
 
 WAVE_SLOT_KINDS = frozenset({"s1_rewrite", "a3_atomize"})   # the two long wave kinds (leave_a_slot)
 
-# AA-1474: an item of an open rerun wave (alias `j` = shared.job): a tour job of a tour the wave expects. A publish one
-# person asked for (the `atomize_created_by` of the review / draft / promote routes) is not one.
+# AA-1474: an item of an open rerun wave (alias `j` = shared.job): a rewrite or atomize of a tour the wave expects.
+# A publish one person asked for (the `atomize_created_by` of the approve / review / draft / promote routes) is not one,
+# nor is a `revalidate`: only a person starts it, after a hand edit, and the version cannot go live before it ran.
 WAITING_KEY = "waiting_for"      # progress key: why a queued wave item waits (shared/jobs/db_budget.py)
-PERSON_PUBLISH_ACTORS = ("admin:review_publish", "admin:publish_draft", "admin:promote_version")
+PERSON_PUBLISH_ACTORS = ("admin:review_approve", "admin:review_publish", "admin:publish_draft", "admin:promote_version")
 WAVE_ITEM_SQL = f"""(
-                          j.kind IN ('s1_rewrite', 'a3_atomize', 'revalidate')
+                          j.kind IN ('s1_rewrite', 'a3_atomize')
                           AND coalesce(j.created_by, '') NOT IN ({", ".join(f"'{a}'" for a in PERSON_PUBLISH_ACTORS)})
                           AND j.payload ->> 'tour_id' IN (SELECT unnest(w.expected_tour_ids)::text
                                                             FROM shared.rerun_wave w WHERE w.status = 'open'))"""
