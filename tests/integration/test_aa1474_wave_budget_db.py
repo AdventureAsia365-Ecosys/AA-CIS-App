@@ -124,6 +124,7 @@ async def test_over_the_cap_the_wave_waits_and_everything_else_runs(pool, monkey
     assert await tick("1150") is True
     late = await _job(pool, TOURS[2])                              # queued after the check: held too
     assert {j.id for j in await _claim_all(pool, hold_wave_items=True)} == free
+    await pool.execute("UPDATE shared.job SET status = 'succeeded', finished_at = now() WHERE status = 'running'")
 
     row = await pool.fetchrow("SELECT * FROM shared.rerun_wave WHERE id = $1::uuid", wave)
     assert row["paused_by"] == "db_time" and "150 of 100 seconds" in row["pause_reason"]
