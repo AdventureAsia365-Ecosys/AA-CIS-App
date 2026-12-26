@@ -53,7 +53,7 @@ export {
   type NeedsQueue, type NeedsRow, type NeedsSource, type NeedsSourceState, type NeedsTotal,
 } from "./core/needsYouNow";
 export { NEEDS_MESSAGES } from "./core/needsYouNow.messages";
-export { KitLink, KitLinkProvider, useKitLink, type KitLinkComponent, type KitLinkProps } from "./core/KitLink";
+export { KitLink, KitLinkProvider, useKitLink, type KitLinkComponent, type KitLinkLook, type KitLinkProps } from "./core/KitLink";
 export {
   FilterBar, FilterField, useUrlFilters, filterControlStyle, FILTER_CONTROL_CLASS, type FilterSelect, type FilterSegment,
 } from "./core/FilterBar";
@@ -130,6 +130,12 @@ export { AiNotice, type AiNoticeForm } from "./core/AiNotice";
 export { tabFromSearch, searchWithTab, splitOverflow } from "./core/tabsUrl";
 export { Callout, type CalloutProps, type CalloutRole, type CalloutTone } from "./core/Callout";
 export { PageNotFound, type PageNotFoundProps } from "./core/PageNotFound";
+// S300 UI audit P2-11 / P2-13 — the record page frame, its label / value rows, and the one-card page.
+export {
+  RecordLayout, type RecordFact, type RecordLayoutProps, type RecordTabs,
+} from "./core/RecordLayout";
+export { Fact, FactList, isEmptyFact, type FactListLayout, type FactProps } from "./core/FactList";
+export { CenteredCard, type CenteredCardProps } from "./core/CenteredCard";
 export { NAV_PATTERN_MESSAGES } from "./core/navPatterns.messages";
 export {
   AI_BADGE_MESSAGES, AI_NOTICE_MESSAGES, AI_NOTICE_VARIANTS, aiBadgeText, aiNoticeText, type AiNoticeVariant,
