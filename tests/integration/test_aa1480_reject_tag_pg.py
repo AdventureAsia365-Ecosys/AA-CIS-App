@@ -2,6 +2,7 @@
 CloudFront failures, decisions made while a run works, photos rejected before the slice, and files stored again.
 Invented names only.
 """
+import glob
 import os
 import sys
 import uuid
@@ -19,6 +20,12 @@ from services.photos import sync as S  # noqa: E402
 
 ROOT = "zz1480-reject"
 OURS = [{"Key": RT.TAG_KEY, "Value": RT.TAG_VALUE}]
+# The code PR is built without its migration (MIG-4: the migration PR merges first). The skip asks for the file, not
+# for the column: once the migration is in the tree, a missing column is a failure.
+MIGRATIONS = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations")
+pytestmark = pytest.mark.skipif(
+    not glob.glob(os.path.join(MIGRATIONS, "*_aa1480_photo_cdn_blocked_at.sql")),
+    reason="the cdn_blocked_at migration is not in this tree yet (the wave's migration PR merges first)")
 SIZES = ("1600.webp", "960.webp", "600.webp", "orig.jpg")
 
 
