@@ -137,7 +137,7 @@ function PresetRow({ preset, canEdit, busy, onEdit, onArchive }: {
   const summary = usePresetSummary();
   const action = preset.archived ? "restore" : "archive";
   return (
-    <EditorRow testId={`preset-editor-row-${preset.code}`} dim={preset.archived}
+    <EditorRow testId={`preset-editor-row-${preset.code}`}
       title={<>
         <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{preset.label}</span>
         {preset.additive_only && <Badge tone="info">{t("additive")}</Badge>}
