@@ -310,6 +310,12 @@ def test_the_estimate_uses_the_catalogue_price_and_the_ledger_where_there_is_non
         wave_db_time.parse_args(["APPLY=1"])
 
 
+def test_the_report_takes_its_arguments_from_the_environment_too():
+    env = {"ESTIMATE": "10", "WAVE": "", "HOME": "/x"}
+    assert wave_db_time.given([], env) == ["ESTIMATE=10"]
+    assert wave_db_time.given(["WAVE=w1"], env) == ["WAVE=w1"]
+
+
 # ── the slots ────────────────────────────────────────────────────────────────────────────────
 
 def test_rewrites_and_atomizes_leave_one_slot_to_other_work():
