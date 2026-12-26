@@ -197,3 +197,78 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     expect(own()).toEqual([`/api/admin/tenants/${id(2)}/details`, `/api/admin/tenants/${id(2)}/audit`]);
   });
 }
+
+test("the API quota has one colour in the list, the facts and the API Usage section, from the levels of the answer", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  const levels = { warn_pct: 70, red_pct: 90 };
+  for (const [pct, tone] of [[70, "ok"], [75.4, "warning"], [95, "danger"]] as const) {
+    const used = pct * 100;
+    const row = tenant(2, "Corran Ridge Travel");
+    await page.route("**/api/admin/tenants?*", (r) => r.fulfill({ json: { quota_levels: levels,
+      tenants: [{ ...row, this_month: { ...row.this_month, api_calls_used: used, quota_calls_pct: pct, quota_tours_pct: 95 } }] } }));
+    await page.route("**/api/admin/tenants/*/details*", (r) => r.fulfill({ json: { ...DETAILS,
+      summary: { ...DETAILS.summary, api_calls_this_month: used, quota_pct: pct },
+      api_usage: { ...DETAILS.api_usage, total_calls: used, quota_used: used, quota_levels: levels } } }));
+    await page.goto("/admin/tenants", { waitUntil: "load" });
+    const shown = page.getByTestId("tenant-usage").locator("[data-tone]");
+    await expect(shown, `list at ${pct}%`).toHaveCount(2, { timeout: 20_000 });
+    await expect(shown.nth(0), "tours: marked only when all of the quota is used").toHaveAttribute("data-tone", "ok");
+    await expect(shown.nth(1), `list at ${pct}%`).toHaveAttribute("data-tone", tone);
+    await noAxe(page, '[data-testid="tenant-usage"]');
+    await page.goto(`/admin/tenants/${id(2)}?tab=api`, { waitUntil: "load" });
+    const section = page.getByTestId("api-quota");
+    await expect(section, `section at ${pct}%`).toHaveAttribute("data-tone", tone, { timeout: 20_000 });
+    const fact = page.getByTestId("tenant-record").locator("[data-tone]").filter({ hasText: "of 10,000" })
+      .and(page.locator(':not([data-testid="api-quota"])'));
+    await expect(fact, `facts at ${pct}%`).toHaveAttribute("data-tone", tone);
+    if (tone !== "ok") {
+      const color = (l: typeof fact) => l.evaluate((e) => getComputedStyle(e).color);
+      expect(await color(fact)).toBe(await color(section));
+    }
+  }
+});
+
+test("Brand & voice: a second edit right after a save starts from the saved values", async ({ page }) => {
+  await serve(page);
+  let brand = DETAILS.brand_rules;
+  let hold: Promise<void> | null = null;
+  let release = () => {};
+  await page.route("**/api/admin/tenants/*/details*", async (r) => {
+    const answer = brand;
+    await hold;
+    await r.fulfill({ json: { ...DETAILS, brand_rules: answer } });
+  });
+  await page.route("**/api/admin/tenants/*/brand-identity", async (r) => {
+    brand = { ...brand, core_idea: r.request().postDataJSON().core_idea };
+    hold = new Promise((done) => { release = done; });   // the read after the save is slow
+    await r.fulfill({ json: {} });
+  });
+  await page.goto(`/admin/tenants/${id(2)}?tab=brand`, { waitUntil: "load" });
+  const section = page.getByTestId("tenant-section-brand");
+  const edit = section.getByRole("button", { name: "Edit", exact: true });
+  await edit.click({ timeout: 20_000 });
+  await section.getByLabel(/core idea/i).fill("Slow walks by the canal");
+  await section.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(section.getByRole("button", { name: /saving/i })).toBeDisabled();
+  await expect(edit, "no Edit over the old text").toHaveCount(0);
+
+  // Leaving the section and coming back while the read still runs: the old text is there, Edit waits.
+  await page.getByTestId("tenant-sections").getByRole("tab", { name: "Markets" }).click();
+  await page.getByTestId("tenant-sections").getByRole("tab", { name: /brand/i }).click();
+  await expect(edit).toBeDisabled();
+  release();
+  await edit.click();
+  await expect(section.getByLabel(/core idea/i)).toHaveValue("Slow walks by the canal");
+
+  // Staying on the page: "Saved" comes with the new text.
+  hold = null;
+  await section.getByLabel(/core idea/i).fill("Quiet mornings");
+  await section.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(section.getByRole("button", { name: /saving/i })).toBeDisabled();
+  release();
+  await expect(section.getByRole("status").filter({ hasText: /saved/i })).toBeVisible();
+  await expect(section).toContainText("Quiet mornings");
+  await edit.click();
+  await expect(section.getByLabel(/core idea/i)).toHaveValue("Quiet mornings");
+});

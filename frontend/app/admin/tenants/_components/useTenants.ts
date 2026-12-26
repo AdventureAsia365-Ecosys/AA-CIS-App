@@ -5,6 +5,7 @@
 // from the list shows it at once; each page still asks again when it opens.
 
 import { useQuery } from "@tanstack/react-query";
+import type { ColourLevels } from "@/lib/pageLimits";
 import type { Tenant } from "./tenantRow";
 
 export function useTenants() {
@@ -14,7 +15,8 @@ export function useTenants() {
     queryFn: async () => {
       const res = await fetch("/api/admin/tenants?include_inactive=true");
       if (!res.ok) throw new Error(String(res.status));
-      return ((await res.json()).tenants ?? []) as Tenant[];
+      const d = (await res.json()) as { tenants?: Tenant[]; quota_levels?: ColourLevels };
+      return (d.tenants ?? []).map((x): Tenant => ({ ...x, quota_levels: d.quota_levels }));
     },
   });
 }

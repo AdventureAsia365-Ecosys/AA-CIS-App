@@ -11,19 +11,20 @@ import { PanelError, PanelLoading } from "./PanelState";
 import { quotaTone } from "./tenant360";
 import { useTenantDetails, type TenantDetails } from "./useTenantDetails";
 
-function ApiUsage({ usage }: { usage: TenantDetails["api_usage"] }) {
+/** `pct`: the API's own share of the quota, the number (and colour) of the facts and the list. */
+function ApiUsage({ usage, pct }: { usage: TenantDetails["api_usage"]; pct: number }) {
   const t = useT(TEN);
-  const pct      = usage.quota_total > 0 ? Math.min(100, Math.round((usage.quota_used / usage.quota_total) * 100)) : 0;
-  const barColor = { danger: K.danger, warning: K.amber, ok: K.success }[quotaTone(pct, usage.quota_levels)];
+  const tone = quotaTone(pct, usage.quota_levels);
+  const barColor = { danger: K.danger, warning: K.amber, ok: K.success }[tone];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: TYPE.caption, marginBottom: SPACE.xs }}>
           <span style={{ color: K.muted }}>{t("apiQuota")}</span>
-          <span style={{ fontWeight: 700, color: barColor }}>{usage.quota_used.toLocaleString()} / {usage.quota_total.toLocaleString()} ({pct}%)</span>
+          <span data-testid="api-quota" data-tone={tone} style={{ fontWeight: 700, color: barColor }}>{usage.quota_used.toLocaleString()} / {usage.quota_total.toLocaleString()} ({pct}%)</span>
         </div>
         <div style={{ height: 8, background: K.line2, borderRadius: 4, overflow: "hidden" }}>
-          <div style={{ height: "100%", width: `${pct}%`, background: barColor, borderRadius: 4, transition: "width .4s" }} />
+          <div style={{ height: "100%", width: `${Math.min(100, pct)}%`, background: barColor, borderRadius: 4, transition: "width .4s" }} />
         </div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: SPACE.sm }}>
@@ -43,7 +44,7 @@ export function TenantApiUsage({ tenantId }: { tenantId: string }) {
   const q = useTenantDetails(tenantId);
   if (q.isPending) return <PanelLoading label={t("loading")} rows={2} cols={3} />;
   if (q.isError) return <PanelError message={t("detailsLoadError")} onRetry={() => q.refetch()} />;
-  return <ApiUsage usage={q.data.api_usage} />;
+  return <ApiUsage usage={q.data.api_usage} pct={q.data.summary.quota_pct} />;
 }
 
 // AA-666 — Usage & Billing: quota meters + overage + LLM cost, from GET /admin/billing?tenant_id=

@@ -507,6 +507,7 @@ async def list_tenants(
             for r in rows
         ],
         "total": len(rows),
+        "quota_levels": admin_limits.api_quota_levels(),   # AA-1308: the colours of quota_calls_pct, as in /details
     }
 
 # ── GET /admin/tenant-names — the tenant picker (AA-1035) ────────────────────

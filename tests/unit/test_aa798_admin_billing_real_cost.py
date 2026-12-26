@@ -21,6 +21,7 @@ from fastapi import HTTPException
 
 from api.routers import _billing, admin, admin_overview, admin_pipeline, admin_settings, admin_tenant360, v1_tours
 from api.services import llm_cost_split
+from shared import admin_limits
 
 # AA-1028 R1 slice 3: the plan readers that replaced PLAN_LIMITS answer with the CIS 355 seed (tests/unit/conftest.py)
 pytestmark = pytest.mark.usefixtures("seeded_plans")
@@ -180,6 +181,8 @@ class TestNoInventedPlan:
         assert t["this_month"]["llm_cost_usd"] == pytest.approx(1.2345)
         # AA-1308: the rewrites counted against the quota, not the tenant's source tours
         assert t["this_month"]["tours_rewritten"] == 7
+        # the colour levels of the API quota are the Platform settings /details sends, never a number of the page
+        assert out["quota_levels"] == admin_limits.api_quota_levels()
         sql = conn.fetch.call_args_list[0].args[0]
         assert "COALESCE(u.price_usd_monthly" not in sql
         assert "COALESCE(u.llm_cost_usd, 0)" in sql

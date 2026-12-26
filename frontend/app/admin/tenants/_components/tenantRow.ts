@@ -2,6 +2,8 @@
 // AA-1039 R6 rest: the tenant row of GET /admin/tenants, shared by the Directory (../page.tsx) and the Tenant 360
 // route (../[id]/page.tsx, TenantDetail.tsx). Moved out of the Directory page unchanged.
 
+import type { ColourLevels } from "@/lib/pageLimits";
+
 export interface Lifecycle {
   source_active: number;
   source_superseded: number;
@@ -34,6 +36,8 @@ export interface Tenant {
     // AA-1035: null for a role that reaches the tenant without its money (support)
     tours_overage: number; overage_usd: number | null; llm_cost_usd: number | null;
   };
+  /** AA-1308: the colour levels of quota_calls_pct (Platform settings, one pair for the whole answer; useTenants.ts) */
+  quota_levels?: ColourLevels;
   lifecycle: Lifecycle;
 }
 

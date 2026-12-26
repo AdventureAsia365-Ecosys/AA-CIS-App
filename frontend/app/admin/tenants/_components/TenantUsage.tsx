@@ -5,16 +5,21 @@
 
 import { K, RADIUS, SPACE, TYPE, useLang, useT } from "../../../_kit";
 import { fmtCount } from "@/lib/numberFormat";
-import { quotaUse, type QuotaUse } from "@/lib/tenantUsage";
+import { fullTone, quotaUse, type QuotaUse } from "@/lib/tenantUsage";
 import { TEN } from "../messages";
+import { quotaTone } from "./tenant360";
 import type { Tenant } from "./tenantRow";
 
 export function toursUse(x: Tenant): QuotaUse {
-  return quotaUse(x.plan_attached, x.this_month.tours_rewritten, x.plan.tours_quota_monthly, x.this_month.quota_tours_pct);
+  return quotaUse(x.plan_attached, x.this_month.tours_rewritten, x.plan.tours_quota_monthly, x.this_month.quota_tours_pct, fullTone);
 }
+/** Coloured by the same Platform settings as the API Usage section (quotaTone). */
 export function callsUse(x: Tenant): QuotaUse {
-  return quotaUse(x.plan_attached, x.this_month.api_calls_used, x.plan.api_calls_quota_monthly, x.this_month.quota_calls_pct);
+  return quotaUse(x.plan_attached, x.this_month.api_calls_used, x.plan.api_calls_quota_monthly, x.this_month.quota_calls_pct,
+    (pct) => quotaTone(pct, x.quota_levels));
 }
+
+const TONE_COLOR = { danger: K.danger, warning: K.amber, ok: undefined };
 
 /** "12 of 50 (24%)", "12, no quota", "12, unlimited", "No plan, so no quota". */
 export function QuotaText({ use }: { use: QuotaUse }) {
@@ -24,15 +29,15 @@ export function QuotaText({ use }: { use: QuotaUse }) {
   const used = fmtCount(use.used, lang);
   if (use.kind === "no_quota") return <>{t("useNoQuota", used)}</>;
   if (use.kind === "unlimited") return <>{t("useUnlimited", used)}</>;
-  const over = use.pct >= 100;   // all of the quota is used
-  return <span style={over ? { color: K.danger, fontWeight: 600 } : undefined}>{t("useOfQuota", used, fmtCount(use.quota, lang), use.pct)}</span>;
+  const color = TONE_COLOR[use.tone];
+  return <span data-tone={use.tone} style={color && { color, fontWeight: 600 }}>{t("useOfQuota", used, fmtCount(use.quota, lang), use.pct)}</span>;
 }
 
 function QuotaBar({ use }: { use: QuotaUse }) {
   if (use.kind !== "quota") return null;
   return (
     <div aria-hidden="true" style={{ height: 6, background: K.line2, borderRadius: RADIUS.pill, overflow: "hidden", margin: `${SPACE["2xs"]} 0 ${SPACE.xs}` }}>
-      <div style={{ width: `${Math.min(100, use.pct)}%`, height: "100%", background: use.pct >= 100 ? K.danger : K.accent }} />
+      <div style={{ width: `${Math.min(100, use.pct)}%`, height: "100%", background: TONE_COLOR[use.tone] ?? K.accent }} />
     </div>
   );
 }
