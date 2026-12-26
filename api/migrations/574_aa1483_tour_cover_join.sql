@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1483 — a read of catalog.v_tour that does not take the cover photo no longer ranks every photo.
+-- Migration 574: AA-1483 — a read of catalog.v_tour that does not take the cover photo no longer ranks every photo.
 -- Speed only: the view gives the same rows and values.
 --
 -- Why. 566 (as 225 before it) joins shared.v_tour_photos ON tour_id AND position = 1. position is a row_number() over
@@ -35,10 +35,10 @@ SET LOCAL lock_timeout = '10s';
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM shared.schema_versions WHERE version = '566') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: apply 566 first';
+        RAISE EXCEPTION 'migration 574: apply 566 first';
     END IF;
     IF (SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'catalog') IS DISTINCT FROM 'cis_owner' THEN
-        RAISE EXCEPTION 'migration NEXT_cis: schema catalog is not owned by cis_owner (apply 245 first)';
+        RAISE EXCEPTION 'migration 574: schema catalog is not owned by cis_owner (apply 245 first)';
     END IF;
 END $$;
 
@@ -57,9 +57,9 @@ BEGIN
       JOIN v b ON b.tour_id = a.tour_id AND b.path <> a.path
               AND (b.by_hand, b.chosen, b.file_name) IS NOT DISTINCT FROM (a.by_hand, a.chosen, a.file_name)
      WHERE a.position = 1;
-    PERFORM set_config('aa.mNEXT_cis_tied', tied::text, true);
+    PERFORM set_config('aa.m574_tied', tied::text, true);
     IF cardinality(tied) > 0 THEN
-        RAISE NOTICE 'migration NEXT_cis: % tours have two files tied for the cover', cardinality(tied);
+        RAISE NOTICE 'migration 574: % tours have two files tied for the cover', cardinality(tied);
     END IF;
 END $$;
 
@@ -74,18 +74,18 @@ BEGIN
     PERFORM set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', true);
     SELECT count(*)::text || ':' || coalesce(md5(string_agg(x.r, ',' ORDER BY x.r)), '')
       INTO v
-      FROM (SELECT md5((CASE WHEN t.tour_id = ANY (current_setting('aa.mNEXT_cis_tied')::uuid[])
+      FROM (SELECT md5((CASE WHEN t.tour_id = ANY (current_setting('aa.m574_tied')::uuid[])
                              THEN to_jsonb(t) - ARRAY['cover_photo_path', 'content_hash', 'cover_url_large',
                                                       'cover_url_medium', 'cover_url_small']
                              ELSE to_jsonb(t) END)::text) AS r
               FROM catalog.v_tour t) x;
-    PERFORM set_config('aa.mNEXT_cis_rows', v, true);
+    PERFORM set_config('aa.m574_rows', v, true);
     PERFORM set_config('app.tenant_id', '', true);
-    PERFORM set_config('aa.mNEXT_cis_cols',
+    PERFORM set_config('aa.m574_cols',
            (SELECT string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod), ',' ORDER BY a.attnum)
               FROM pg_attribute a
              WHERE a.attrelid = 'catalog.v_tour'::regclass AND a.attnum > 0 AND NOT a.attisdropped), true);
-    PERFORM set_config('aa.mNEXT_cis_meta',
+    PERFORM set_config('aa.m574_meta',
            (SELECT pg_get_userbyid(c.relowner) || ' ' || COALESCE(c.reloptions::text, '') || ' ' || COALESCE(c.relacl::text, '')
                    || ' ' || COALESCE(obj_description(c.oid, 'pg_class'), '')
               FROM pg_class c WHERE c.oid = 'catalog.v_tour'::regclass), true);
@@ -177,26 +177,26 @@ BEGIN
     PERFORM set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', true);
     SELECT count(*)::text || ':' || coalesce(md5(string_agg(x.r, ',' ORDER BY x.r)), '')
       INTO v
-      FROM (SELECT md5((CASE WHEN t.tour_id = ANY (current_setting('aa.mNEXT_cis_tied')::uuid[])
+      FROM (SELECT md5((CASE WHEN t.tour_id = ANY (current_setting('aa.m574_tied')::uuid[])
                              THEN to_jsonb(t) - ARRAY['cover_photo_path', 'content_hash', 'cover_url_large',
                                                       'cover_url_medium', 'cover_url_small']
                              ELSE to_jsonb(t) END)::text) AS r
               FROM catalog.v_tour t) x;
     PERFORM set_config('app.tenant_id', '', true);
-    IF v IS DISTINCT FROM current_setting('aa.mNEXT_cis_rows') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: catalog.v_tour changed (% -> %)', current_setting('aa.mNEXT_cis_rows'), v;
+    IF v IS DISTINCT FROM current_setting('aa.m574_rows') THEN
+        RAISE EXCEPTION 'migration 574: catalog.v_tour changed (% -> %)', current_setting('aa.m574_rows'), v;
     END IF;
     IF (SELECT string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod), ',' ORDER BY a.attnum)
               FROM pg_attribute a
              WHERE a.attrelid = 'catalog.v_tour'::regclass AND a.attnum > 0 AND NOT a.attisdropped)
-       IS DISTINCT FROM current_setting('aa.mNEXT_cis_cols') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the columns of catalog.v_tour changed';
+       IS DISTINCT FROM current_setting('aa.m574_cols') THEN
+        RAISE EXCEPTION 'migration 574: the columns of catalog.v_tour changed';
     END IF;
     IF (SELECT pg_get_userbyid(c.relowner) || ' ' || COALESCE(c.reloptions::text, '') || ' ' || COALESCE(c.relacl::text, '')
                    || ' ' || COALESCE(obj_description(c.oid, 'pg_class'), '')
               FROM pg_class c WHERE c.oid = 'catalog.v_tour'::regclass)
-       IS DISTINCT FROM current_setting('aa.mNEXT_cis_meta') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: owner, options, grants or comment of catalog.v_tour changed';
+       IS DISTINCT FROM current_setting('aa.m574_meta') THEN
+        RAISE EXCEPTION 'migration 574: owner, options, grants or comment of catalog.v_tour changed';
     END IF;
 END $$;
 
@@ -206,12 +206,12 @@ REVOKE CREATE ON SCHEMA catalog FROM catalog_owner;
 DO $$
 BEGIN
     IF has_schema_privilege('catalog_owner', 'catalog', 'CREATE') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: catalog_owner still has CREATE on schema catalog';
+        RAISE EXCEPTION 'migration 574: catalog_owner still has CREATE on schema catalog';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1483: catalog.v_tour drops the cover join when no cover column is read (same rows and values)')
+VALUES ('574', now(), 'AA-1483: catalog.v_tour drops the cover join when no cover column is read (same rows and values)')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;

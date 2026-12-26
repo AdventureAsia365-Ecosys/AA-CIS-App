@@ -1,4 +1,4 @@
-"""AA-1483 — migration NEXT_cis: a read of catalog.v_tour that does not take the cover plans no photo table.
+"""AA-1483 — migration 574: a read of catalog.v_tour that does not take the cover plans no photo table.
 
 The conftest replay skips the file (catalog recipe over 566's Part B). Each test runs in ONE transaction on the RDS-like
 state of test_aa860_migration_245, as test_aa1480_photo_public_url_pg does: 253 ... 359 and 566, then this file, all as
@@ -25,7 +25,7 @@ import test_aa1480_photo_public_url_pg as t1480  # noqa: E402  (helpers: _as, _p
 from test_aa860_migration_245 import rds_like_245  # noqa: E402,F401  (module fixture: Dev after 244 + 245)
 from test_aa990_migration_289 import migration_255  # noqa: E402,F401  (module autouse fixture)
 
-MIGRATION = "NEXT_cis_aa1483_tour_cover_join.sql"
+MIGRATION = "574_aa1483_tour_cover_join.sql"
 BEFORE = t1480.BEFORE + (t1480.MIGRATION,)
 TITLE_ONLY = "SELECT title, country, duration_days FROM catalog.v_tour WHERE source_system = 'cis' AND source_id = %s"
 
@@ -119,7 +119,7 @@ def test_rerunnable_and_owned_as_before(cur):
     t289._apply(cur, MIGRATION)
     cur.execute(meta)
     assert cur.fetchone() == before and before[0] == "catalog_owner"
-    cur.execute("SELECT count(*) FROM shared.schema_versions WHERE version = 'NEXT_cis'")
+    cur.execute("SELECT count(*) FROM shared.schema_versions WHERE version = '574'")
     assert cur.fetchone()[0] == 1
     cur.execute("SELECT has_schema_privilege('catalog_owner', 'catalog', 'CREATE')")
     assert cur.fetchone()[0] is False
@@ -148,7 +148,7 @@ def test_a_tie_between_two_files_does_not_stop_the_file(cur):
     pair = {f"/content/photos/{t1480._photo(cur, tour=tour, name='same.jpg')}" for _ in range(2)}
     before = _rows(cur)
     t289._apply(cur, MIGRATION)
-    cur.execute("SELECT current_setting('aa.mNEXT_cis_tied')")
+    cur.execute("SELECT current_setting('aa.m574_tied')")
     assert cur.fetchone()[0] == "{" + tour + "}"
     after = _rows(cur)
     assert after[tour]["cover_photo_path"] in pair and after[tour]["photo_count"] == 2
