@@ -25,7 +25,9 @@ from shared import settings
 BACKGROUND_RUNNING_KEY = "cis.ops.jobs_background_max_running"
 MONITOR_RUNNING_KEY = "cis.ops.jobs_monitor_max_running"
 
-ALL = (BACKGROUND_RUNNING_KEY, MONITOR_RUNNING_KEY)
+ATOMIZE_PARALLEL_KEY = "cis.ops.wave_atomize_parallel_tours"
+
+ALL = (BACKGROUND_RUNNING_KEY, MONITOR_RUNNING_KEY)   # the keys of CIS 489
 
 logger = structlog.get_logger()
 _warned: set[str] = set()
@@ -54,6 +56,20 @@ def background_max_running() -> int:
 def monitor_max_running() -> int:
     """Monitoring jobs one worker runs at once, in their own slots (cis.ops.jobs_monitor_max_running)."""
     return _read(MONITOR_RUNNING_KEY, 2)
+
+
+def atomize_parallel_tours() -> int:
+    """AA-1474: tours the `a3_atomize` kind reads at once, over every worker (cis.ops.wave_atomize_parallel_tours)."""
+    return _read(ATOMIZE_PARALLEL_KEY, 1)
+
+
+def atomize_parallel_bound() -> int:
+    """The most an administrator can set (the definition's upper bound); 1 when the definition cannot be read."""
+    try:
+        return max(1, int(settings.definition(ATOMIZE_PARALLEL_KEY).max_value))
+    except Exception as e:  # noqa: BLE001 — the import of the kind must not fail on a settings problem
+        _warn_once(ATOMIZE_PARALLEL_KEY + ":bound", 1, e)
+        return 1
 
 
 def monitor_slots_bound() -> int:

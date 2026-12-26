@@ -139,6 +139,22 @@ async def test_list_audit_filters_joins_and_pages(env):
 
 
 @pytest.mark.asyncio
+async def test_changes_view_and_search(env):
+    p, tag = env.pool, env.tag
+    await staff_audit._write(_scope(p, f"/admin/aa884-{tag}/c", route="/admin/x",
+                                    headers={"x-admin-role": "admin", "x-admin-user-id": str(env.admin_id)}), 200)
+    async with p.acquire() as c:
+        await c.execute("INSERT INTO acp_shared.audit_log (actor, action, resource_type, resource_id, created_at) "
+                        "VALUES ($1, 'tour.sku_changed', 'tour', $2, now())", f"admin:{env.admin_id}", f"aa884-{tag}")
+    everything = await platform_audit.list_audit(p, q=f"aa884-{tag}")
+    assert {r["action"] for r in everything["rows"]} == {"staff.request", "tour.sku_changed"}
+    changes = await platform_audit.list_audit(p, view="changes", q=f"aa884-{tag}")
+    assert [r["action"] for r in changes["rows"]] == ["tour.sku_changed"]
+    by_name = await platform_audit.list_audit(p, view="changes", q="audit tester")
+    assert f"aa884-{tag}" in {r["resource_id"] for r in by_name["rows"]}
+
+
+@pytest.mark.asyncio
 async def test_list_audit_tolerates_non_uuid_admin_actors(env):
     # Live S243: rows written before AA-884 carry actors like 'admin:claude-code-s222'; the staff-name join must
     # not cast them to uuid (500 "invalid input syntax for type uuid").

@@ -211,6 +211,8 @@ async def page(pool: Any, client: Any, *, redis: Any = None, refresh: bool = Fal
         "topics": list(cfg.topics()) if cfg is not None else [],
         "bootstrap": {"email": bootstrap, "locked": True, "state": locked_state} if bootstrap else None,
         "ops_fallback_email": fallback if fallback and fallback != bootstrap else None,
+        # AA-1311: the CIS checks mail the fallback address even when it is the bootstrap one (hidden above).
+        "ops_fallback_is_bootstrap": bool(fallback) and fallback == bootstrap,
         "ops_mail_configured": sender_config() is not None,
         "recipients": active,
         "unmanaged": (reconciled.unmanaged if reconciled is not None else []),

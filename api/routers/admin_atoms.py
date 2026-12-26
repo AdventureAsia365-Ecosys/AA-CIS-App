@@ -640,7 +640,7 @@ async def trigger_atomize(
         raise HTTPException(status_code=404, detail="No un-atomized Master Content tour matches this request")
 
     # AA-652 — one durable `a3_atomize` job per tour (was one in-process task looping over every
-    # tour, lost on any deploy). The kind's concurrency of 1 keeps them sequential, as before.
+    # tour, lost on any deploy). cis.ops.wave_atomize_parallel_tours (1 to 4) says how many run at once (AA-1474).
     from services.jobs.a3_atomize_job import enqueue_a3_atomize
     job_ids = []
     for r in rows:

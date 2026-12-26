@@ -737,7 +737,7 @@ entries; no deploy/scale button, no AWS/Vercel/GitHub write token):
   read returns that total as `totals.llm_month_usd`. A Bedrock row's account follows `cost_ops.ledger_account` (acc2,
   acc3, a live registry satellite, else `retired`) in the forecast split and in FI-02, and `ce.account_key()` names a
   live satellite's Cost Explorer rows by its key, so the forecast and the AWS bill tab show it as its own account.
-- **Alerts catalogue (AA-1171, S287 decisions D1–D7).** Platform › Alerts (`/admin/platform/alerts`, tabs Catalogue —
+- **Alerts catalogue (AA-1171, S287 decisions D1–D7).** Platform › Alerts (`/admin/platform/alerts`, tabs On call —
   the default — and Recipients) is the one full list of what the platform watches: one row per alert condition
   (CloudWatch alarm, EventBridge rule that notifies a topic, budget / cost anomaly alert, CIS / Booking / CRM in-app
   check) with app, component, type, severity (`page` / `ticket`, the Infra `Severity` tag), condition and threshold,
@@ -753,6 +753,10 @@ entries; no deploy/scale button, no AWS/Vercel/GitHub write token):
   static (D7), account IDs at run time (`shared/aws_client/accounts.py`, env `AWS_MGMT_ACCOUNT_ID`). Overview ›
   Apps health groups alarms by the `App` tag (name prefix as fallback) and shows the account total per type
   (`alarm_totals`). Notes: `docs/implementation-notes/AA-1171.md`.
+  AA-1311: the tab opens on what fires now, one card each (page severity first): the meaning in one sentence, since
+  when, what to do, the runbook, `open_href` (the admin page of a CIS check, the alarm in the AWS console) and the
+  confirmed recipients; "Nothing is firing" shows only when every source answered. Below it the whole list: counted
+  chips, six columns, details in a drawer, every filter and the open row (`?alert=`) in the URL.
 - **Alert recipients (AA-913).** Who gets the platform alert e-mails, chosen on the admin page instead of a
   Terraform variable. One list for everything: the CIS api manages the **e-mail subscriptions of the SNS alerts
   topic** (CloudWatch alarms of CIS, Booking, TripPlanner and shared; security EventBridge rules; cost anomalies;
@@ -775,8 +779,8 @@ entries; no deploy/scale button, no AWS/Vercel/GitHub write token):
   clicked later is unsubscribed again — the api's ops metrics sampler reconciles every 5 minutes, so that happens
   without a page view; an address removed while still pending is listed as "leaving" until AWS drops it; other topic
   subscriptions are listed read-only ("unmanaged"). A 429 carries `retry_after_s` in the body (the BFF forwards only
-  Content-Type). Limits: 10
-  active, 10 adds / 24 h, resend 1 per 10 min and 3 per 24 h per row, test e-mail 1 per 5 min (429 + Retry-After).
+  Content-Type). Limits: the settings
+  `cis.ops.alert_recipients_max` and `cis.ops.alert_recipient_adds_per_day`, resend 1 per 10 min and 3 per 24 h per row, test e-mail 1 per 5 min (429 + Retry-After).
   IAM (AA-CIS-Infra): Subscribe (e-mail protocol), ListSubscriptionsByTopic, Unsubscribe, GetSubscriptionAttributes
   on that topic only; no `sns:Publish`, so the test e-mail tests the SES path and SNS delivery is checked with
   `aws cloudwatch set-alarm-state`. Page `/admin/platform/alerts?tab=recipients` (Platform › **Alerts** ›
@@ -787,7 +791,9 @@ entries; no deploy/scale button, no AWS/Vercel/GitHub write token):
 - **Pages** (admin only, kit + react-query, no polling; types in `frontend/lib/platform.ts`, links from
   `frontend/lib/apps.ts` `APP_REGISTRY`): `/admin/platform/apps` (nav group **Apps**; one card per app, Refresh =
   `?refresh=1`), `/admin/platform/audit` (People & access › **Audit log**; server filters, keyset "load older", chain
-  badge, Legacy badge for `legacy_unverified` rows, link to Booking's own audit log) and Cost per app (since AA-1039
+  badge; AA-1311: opens on **Changes** = `view=changes`, without the raw `staff.request` / `machine.request` rows, which
+  are one click away under Everything; events in words and object links from `frontend/lib/auditEvents.ts`, an unknown key
+  shown as it is; filters in the URL, one search `q` over who, event key, route and object id; Legacy badge for `legacy_unverified` rows, link to Booking's own audit log) and Cost per app (since AA-1039
   R6 slice 3 the By app tab of AI & spend › **Spend**, `/admin/spend?tab=apps`, `?month=YYYY-MM` opens a month; month picker, "Refresh from AWS" = `POST /admin/cost-explorer/check` for the month,
   ~$0.04). Notes: `docs/implementation-notes/AA-884-ui.md`.
 
