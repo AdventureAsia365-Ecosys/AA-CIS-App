@@ -22,6 +22,8 @@
       "eslint-kit-money.mjs",
       "axe-gate.mjs",
       "axe-gate.d.mts",
+      "LegalDocument.tsx",
+      "legalDocument.messages.ts",
       "MANIFEST.json"
     ]
   },
@@ -78,10 +80,13 @@
       "sha256": "999fadc13a84e0826eaa317097fdf36da90ce039db3f02c9df407adf04fce41b"
     },
     "KitGallery.tsx": {
-      "sha256": "6ce0ae630eab520dd5d6a619414ec4ff3268aabbc0e39581aae3904a231245fb"
+      "sha256": "3bb6bf818f1f18bb892ccb600752b6701784932679179e1cbb6cc2a83fa2a22f"
     },
     "KitGalleryForms.tsx": {
       "sha256": "abaee68eb0d49972f3d2a5c1bb3d8d0440e3efcee768546bf19773e17c50e5ae"
+    },
+    "KitGalleryLegal.tsx": {
+      "sha256": "89927c7c6dda1d503a2ff639a418ad9a5f55e745ec21162397d942234a0410fb"
     },
     "KitGalleryNav.tsx": {
       "sha256": "60b98c26866b96b3ba16b944bc2b0e3fdb5af01d03df69e451b939e26338e0fb"
@@ -103,6 +108,9 @@
     },
     "LatencyStrip.tsx": {
       "sha256": "85024c787948f9b6b9ace870491d953f8c3bbda96e2c2641426161124e11ea94"
+    },
+    "LegalDocument.tsx": {
+      "sha256": "d011c64179463e9415cbc4df0ff7ec7571358824282e7c2ff1d5b4fe7d84ef77"
     },
     "LoadError.tsx": {
       "sha256": "615afe0614b4a07effba39adffd855c1c40b810faf130de3bb35e202b08501a4"
@@ -207,7 +215,7 @@
       "sha256": "644a79f3cc494d6d79dd6f7655c756397086bd4b917cca16342d6359aa35bb11"
     },
     "check-kit-copy.mjs": {
-      "sha256": "35b9dd99138408ba9fe7925e61af90c95a94f752231b6bae56f24c664f000753"
+      "sha256": "2a46befc6a19dd3caadb09e69eab424f4cf9959579e132fad91b4dbdd4de2efc"
     },
     "country.messages.ts": {
       "sha256": "8c254000313683acbd5d55d91ae94f5fffacfb705f69c6bedffe33351b3ed62a"
@@ -275,6 +283,9 @@
     "kitGallery.messages.ts": {
       "sha256": "45df716178853410b672ebeb64a5b0a111f18e9f30869a441295a3e066d9471c"
     },
+    "kitGalleryLegal.messages.ts": {
+      "sha256": "1cc81905503439446f9998cae57cca932f506430ce36ac9a7d50fb127e8cdc0b"
+    },
     "kitGalleryNav.messages.ts": {
       "sha256": "6ad62dbb355f295a912b61d09751e76b4a90cd04d1510d02b346d8673273a229"
     },
@@ -283,6 +294,9 @@
     },
     "kitGalleryTables.tsx": {
       "sha256": "7db830bf5e58f318495ec03bb374908484f0fa97554c802318aafb35885ed4a6"
+    },
+    "legalDocument.messages.ts": {
+      "sha256": "eec147b1a541a167ad7e0d0ee7517a192313ae285705c75f375f7c147c7a85f5"
     },
     "navPatterns.messages.ts": {
       "sha256": "91a03ff2e20e35b085119a6a33befa8959d9164d2822bf3f5c52f90e04a2b521"

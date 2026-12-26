@@ -68,11 +68,12 @@ export const MANIFEST = "MANIFEST.json";
  * tenant's planner. AA-1201 adds the Web Vitals reporter (`webVitals.ts` and `WebVitalsReporter.tsx`, which imports only
  * it, react and next), so TripPlanner reports its Web Vitals with the same code as the other apps, and `axe-gate.mjs`
  * (+ its `.d.mts`, node-only): the accessibility ratchet of every app's UI smoke, TripPlanner's visual run included.
- * AA-1248 adds `eslint-kit-money.mjs`, the module of lint rule 15 that eslint-kit.mjs imports. */
+ * AA-1248 adds `eslint-kit-money.mjs`, the module of lint rule 15 that eslint-kit.mjs imports. AA-1346 adds
+ * `LegalDocument.tsx` and its messages, the one layout of the legal pages (server-only markup, tokens and i18n). */
 export const TOKENS_PROFILE = [
   "tokens.css", "tokens.ts", "brand.ts", "theme.ts", "i18n.ts", "aiNotice.messages.ts", "brandTheme.ts",
   "webVitals.ts", "WebVitalsReporter.tsx", "check-kit-copy.mjs", "eslint-kit.mjs", "eslint-kit-money.mjs",
-  "axe-gate.mjs", "axe-gate.d.mts", MANIFEST,
+  "axe-gate.mjs", "axe-gate.d.mts", "LegalDocument.tsx", "legalDocument.messages.ts", MANIFEST,
 ];
 /** ADR 0016 decision 1: the only packages a core file may import (plus `next/*` and, in .mjs scripts, `node:*`). */
 export const ALLOWED_PACKAGES = [

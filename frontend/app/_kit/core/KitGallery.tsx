@@ -22,6 +22,7 @@
 // chart colours (the eight series slots in order, the chrome) and the kit Sparkline (plain, area, limits, a gap, empty);
 // Tabs v2, Callout, PageHeader v2 and PageNotFound (S300 audit P2-04 / P2-06) have their entries in KitGalleryNav.tsx.
 // RecordLayout, FactList, the KitLink looks and CenteredCard (P2-11 / P2-13) have theirs in KitGalleryRecord.tsx.
+// AA-1346: LegalDocument, the layout of the legal pages, has its entry in KitGalleryLegal.tsx.
 // AA-1240 adds the RoleGate (a readable locked form, a hidden panel); AA-1242 the typed fields (a DateField whose
 // calendar button stays at the box's edge in a narrow wrapper, the CountrySelect with an allowed list and a kept value).
 // AA-1241 adds the propose / approve pattern (KitGalleryPropose.tsx): the PendingBand and the ProposeDrawer.
@@ -41,6 +42,7 @@ import { ConfirmModal, useConfirm } from "./Modal";
 import { ToastProvider, undoableToast, useToast } from "./Toast";
 import { AiNotice } from "./AiNotice";
 import { NavPatternEntries } from "./KitGalleryNav";
+import { LegalDocumentEntry } from "./KitGalleryLegal";
 import { RecordPatternEntries } from "./KitGalleryRecord";
 import { Section } from "./Section";
 import { KpiTile } from "./KpiTile";
@@ -728,8 +730,11 @@ export function KitGallery() {
         <ProposeApproveDemo />
       </Entry>
 
-      {/* The record page patterns: last, so the entries above keep their place. */}
+      {/* The record page patterns: here, so the entries above keep their place. */}
       <RecordPatternEntries Entry={Entry} />
+
+      {/* AA-1346: after the record entries, so the entries above keep their place. */}
+      <LegalDocumentEntry Entry={Entry} />
     </div>
   );
 }
