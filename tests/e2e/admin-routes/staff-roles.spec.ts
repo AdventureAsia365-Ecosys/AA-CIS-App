@@ -39,12 +39,15 @@ const ROLES = {
   cis: { builtin: [{ code: "admin", label: "Administrator", capabilities: ALL }, role("content_lead", "Content Lead", 11), role("content", "Content Team", 3),
     role("tenant_qa", "Tenant Content QA", 1), role("customer_success", "Customer Success", 1), role("support", "Support", 1),
     role("finance", "Finance", 1), role("ai_ops", "AI Operations", 1), role("viewer", "Viewer (read-only)", 1)],
-  custom: [{ code: "custom_desk", label: "Desk crew", based_on: "content", archived: false, capabilities: ["content.read"] },
-    { code: "custom_old", label: "Old crew", based_on: "content", archived: true, capabilities: ["content.read"] }], custom_available: true },
+  custom: [{ code: "custom_desk", label: "Desk crew", based_on: "content", archived: false, capabilities: ["content.read"] }], custom_available: true },
   booking: { builtin: [{ code: "admin", label: "Administrator" }], custom: [{ code: "custom_ops", label: "Ops crew", based_on: "sales",
     archived: false, capabilities: ["supply.read"] }], custom_available: true },
   crm: { groups: [{ code: "ops", label: "Operations" }] }, tripplanner: { staff_roles: false }, can_view_as: true,
 };
+// The Staff page's role editor: an archived role stays readable (it was faded once, below the AA contrast ratio).
+const EDITOR = { builtin: [{ code: "content", label: "Content Team", capabilities: ["content.read"], assignable: true, clonable: true }],
+  custom: [{ code: "custom_old", label: "Old crew", based_on: "content", archived: true, capabilities: ["content.read"], holders: 0 }],
+  custom_available: true, capabilities: [{ name: "content.read", assignable: true }], can_edit: true };
 const TABS = { tabs: ["review", "platform/staff"], roles: ["content_lead", "content"], matrix: { content_lead: ["review"], content: [] },
   defaults: { content_lead: ["review"], content: [] }, version: 1, stored: true, available: true, can_edit: true };
 
@@ -61,6 +64,7 @@ test.beforeEach(async ({ context, page, baseURL }) => {
   await answer("staff-directory/health", health());
   await answer("presets", { presets: [], available: true, can_edit: false });
   await answer("roles", ROLES);
+  await answer("roles/cis", EDITOR);
   await answer("role-tabs", TABS);
 });
 
