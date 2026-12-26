@@ -37,6 +37,8 @@ export interface AlertRecipientsPage {
   topics?: RecipientTopic[];
   bootstrap: { email: string; locked: true; state: SnsState | null } | null;
   ops_fallback_email: string | null;
+  /** AA-1311: the fallback address is the bootstrap one, so `ops_fallback_email` is null but still gets the CIS mails. */
+  ops_fallback_is_bootstrap?: boolean;
   ops_mail_configured: boolean;
   recipients: AlertRecipient[];
   unmanaged: { email: string; state: SnsState }[];
