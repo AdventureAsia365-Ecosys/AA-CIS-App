@@ -17,10 +17,17 @@ SIZES = ("1600.webp", "960.webp", "600.webp", "orig.jpg")
 
 
 class S3:
-    """``fail_after``: that many calls work, the rest raise. ``on_tag`` / ``on_put`` run once per call, before it."""
+    """``fail_after``: that many calls work, the rest raise. ``on_tag`` / ``on_put`` / ``on_get`` run once per call,
+    before it; ``on_stored`` after a put was applied (it may raise: S3 stored the file, the answer got lost)."""
 
     def __init__(self):
         self.tags, self.puts, self.fail_after, self.on_tag, self.on_put = {}, [], None, None, None
+        self.on_get, self.on_stored = None, None
+
+    def get_object(self, Bucket, Key):
+        if self.on_get:
+            self.on_get()
+        return {"Body": io.BytesIO(BYTES)}
 
     def _call(self):
         if self.fail_after is not None:
@@ -48,6 +55,8 @@ class S3:
         self._call()
         self.puts.append(Key)
         self.tags.pop(Key, None)               # a new object has no tag
+        if self.on_stored:
+            self.on_stored()
 
     def is_closed(self, key):
         return self.tags.get(key) == OURS

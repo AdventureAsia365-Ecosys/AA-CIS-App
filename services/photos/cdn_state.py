@@ -13,7 +13,7 @@ So a file that may be wrong always has a photo that says so, whatever stops half
     stored files taken by md5       the photo that takes them (sync.UPSERT_SQL)
     a photo gets other files        the photo and every photo that shared its old ones (sync.UPSERT_SQL)
     files stored again              every photo that uses them, before the first S3 write (:func:`storing`)
-    the 960 w file made later       the photo when it was rejected or stored meanwhile (photo_medium_backfill)
+    the 960 w file made later       the same, one photo at a time (photo_medium_backfill, :func:`storing`)
 
 The files a photo leaves have no row afterwards, so nothing can close them later. A rejected photo that is still to
 check therefore keeps its files until the check has closed them (:data:`REJECT_WAITS_SQL`, sync._Run.renditions).
@@ -36,8 +36,6 @@ DEADLOCK_TRIES = 3   # technical-constant: Postgres ends one of two; the other i
 # The photos whose files are to check ({0}: the row's alias).
 TO_CHECK = "NOT coalesce({0}.cdn_in_sync, {0}.status <> 'rejected')"
 
-# $1 photo ids.
-MARK_SQL = "UPDATE shared.place_photo SET cdn_in_sync = false, updated_at = now() WHERE id = ANY($1::uuid[])"
 # $1 the Drive file id: is the photo rejected, with files nobody checked yet?
 REJECT_WAITS_SQL = f"""SELECT 1 FROM shared.place_photo p
                         WHERE p.drive_file_id = $1 AND p.status = 'rejected' AND {TO_CHECK.format("p")}"""
@@ -46,7 +44,8 @@ MARK_STEM_SQL = """
     UPDATE shared.place_photo SET cdn_in_sync = false, updated_at = now()
      WHERE drive_file_id = $1 OR starts_with(s3_key_large, $2 || '-') OR starts_with(s3_key_medium, $2 || '-')
         OR starts_with(s3_key_small, $2 || '-') OR starts_with(s3_key_original, $2 || '-')"""
-# Held by the sync while it writes the files of a stem; the tag step only tries it (shared) and leaves the photo to do.
+# Held by the sync and the 960 w backfill while they write the files of a stem; the tag step only tries it (shared) and
+# leaves the photo to do.
 STORE_LOCK_SQL = "SELECT pg_advisory_lock(hashtext('photo_store'), hashtext($1))"
 STORE_UNLOCK_SQL = "SELECT pg_advisory_unlock(hashtext('photo_store'), hashtext($1))"
 TRY_STEMS_SQL = """SELECT bool_and(pg_try_advisory_xact_lock_shared(hashtext('photo_store'), hashtext(s)))
@@ -94,5 +93,5 @@ async def run_to_end(func: Callable, *args: Any) -> Any:
         raise
 
 
-__all__ = ["MARK_SQL", "REJECT_WAITS_SQL", "TO_CHECK", "TRY_STEMS_SQL", "again_after_deadlock", "run_to_end", "stem",
+__all__ = ["REJECT_WAITS_SQL", "TO_CHECK", "TRY_STEMS_SQL", "again_after_deadlock", "run_to_end", "stem",
            "storing"]

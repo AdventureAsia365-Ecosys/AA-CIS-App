@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -21,6 +22,7 @@ from api.core.staff_authz import PHOTOS_BULK, POLICY
 from api.routers import admin_photos
 from services.jobs import photo_medium_backfill_job as B
 from services.photos import sync as S
+from services.photos.cdn_state import MARK_STEM_SQL, STORE_LOCK_SQL, STORE_UNLOCK_SQL
 from shared.jobs.registry import NonRetryable, get_kind
 
 SHA = "0123456789abcdef" * 4
@@ -108,7 +110,7 @@ class _JobPool:
         self.rows = rows
         self.sync_running = sync_running
         self.update_result = update_result
-        self.updates = []
+        self.updates, self.steps, self.changed = [], [], False
 
     def _missing(self, country):
         return [r for r in self.rows if r.get("medium") is None and r["s3_key_large"]
@@ -125,15 +127,32 @@ class _JobPool:
         rows = sorted(self._missing(country), key=lambda r: (r["sha256"] or "", r["id"]))
         return [r for r in rows if (r["sha256"] or "", r["id"]) > (sha, last_id)][:n]
 
-    async def execute(self, sql, pid, key=None, sha=None):
-        if sql == B.MARK_SQL:                  # AA-1480: the file was written, the row was not
-            self.marked = pid
-            return "UPDATE 1"
-        assert sql == B.SET_SQL
+    @asynccontextmanager
+    async def acquire(self):
+        yield _JobConn(self)
+
+    def set_medium(self, pid, key, sha):
         self.updates.append((pid, key, sha))
         if self.update_result == "UPDATE 1":
             next(r for r in self.rows if r["id"] == pid)["medium"] = key
         return self.update_result
+
+
+class _JobConn:
+    """The connection a file is written under (cdn_state.storing): ``steps`` keeps the order."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    async def fetchval(self, sql, pid, sha):
+        assert sql == B.STILL_MISSING_SQL
+        return None if self.pool.changed else 1
+
+    async def execute(self, sql, *args):
+        if sql == B.SET_SQL:
+            self.pool.steps.append("set")
+            return self.pool.set_medium(*args)
+        self.pool.steps.append({STORE_LOCK_SQL: "lock", MARK_STEM_SQL: "mark", STORE_UNLOCK_SQL: "unlock"}[sql])
 
 
 class _S3:
@@ -245,12 +264,29 @@ def test_stops_while_a_photo_sync_runs():
     assert res["stopped"] == "photo_sync_running" and res["written"] == 0 and s3.puts == {}
 
 
+def test_the_photo_is_marked_under_the_store_lock_before_its_file_is_written():
+    row = _photo(1)
+    s3, pool = _S3({row["s3_key_original"]: _image()}), _JobPool([row])
+    put = s3.put_object
+    s3.put_object = lambda **kw: (pool.steps.append("put"), put(**kw))
+    _run(pool, s3=s3)
+    assert pool.steps == ["lock", "mark", "put", "set", "unlock"]
+
+
+def test_row_changed_before_the_write_gets_no_file():
+    row = _photo(1)
+    s3, pool = _S3({row["s3_key_original"]: _image()}), _JobPool([row])
+    pool.changed = True
+    res, _ = _run(pool, s3=s3)
+    assert res["changed"] == 1 and res["written"] == 0 and s3.puts == {} and pool.steps == ["lock", "mark", "unlock"]
+
+
 def test_row_rewritten_by_the_sync_meanwhile_counts_as_changed():
     rows = [_photo(1)]
     s3 = _S3({rows[0]["s3_key_original"]: _image()})
     pool = _JobPool(rows, update_result="UPDATE 0")
     res, _ = _run(pool, s3=s3)
-    assert res["changed"] == 1 and res["written"] == 0 and pool.marked == [rows[0]["id"]]
+    assert res["changed"] == 1 and res["written"] == 0
 
 
 def test_dry_run_counts_only():

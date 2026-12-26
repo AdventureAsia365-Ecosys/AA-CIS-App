@@ -171,7 +171,8 @@ async def destination_candidates(conn, tour_ids) -> Optional[dict[str, list[tupl
 # AA-1414 (CIS 548): $27 'manual' when a person linked the photo's folder to the tour (NULL = 'auto'), $28 the Drive
 # folder that holds the file. $19 is false for a photo that only followed its folder's hand link.
 # AA-1480 (CIS 572, services/photos/cdn_state.py): the files are to check when the row takes files ($11; a new row:
-# only files another photo has too) or comes back from gone. The photos that shared the files it had before are marked
+# only files another photo has too, or files stored for another photo, which may have left them, closed, since this run
+# read what it can reuse) or comes back from gone. The photos that shared the files it had before are marked
 # with it: one of them may be the last one that decides who reads those. Two of these can deadlock, so the caller does
 # it again (cdn_state.again_after_deadlock).
 # AA-1414: what a person did to a photo while the run was writing wins over what the run read at its start ($29 its
@@ -197,7 +198,8 @@ UPSERT_SQL = f"""
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::uuid, $9::uuid,
             CASE WHEN $18::text IS NOT NULL AND $11::text IS NULL THEN 'error' ELSE $10 END,
             $11, $12, $13, $14, $15, $16, $17, $18, now(),
-            CASE WHEN EXISTS (SELECT 1 FROM shared.place_photo q WHERE q.drive_file_id <> $1 AND q.s3_key_large = $11)
+            CASE WHEN regexp_replace($11::text, '^.*/|-[^-]*$', '', 'g') <> $1
+                   OR EXISTS (SELECT 1 FROM shared.place_photo q WHERE q.drive_file_id <> $1 AND q.s3_key_large = $11)
                  THEN false END, $21, $22,
             CASE WHEN $9::uuid IS NULL THEN NULL ELSE 'auto' END, $23, $24, $25::uuid, $26,
             coalesce($27::text, 'auto'), $28)

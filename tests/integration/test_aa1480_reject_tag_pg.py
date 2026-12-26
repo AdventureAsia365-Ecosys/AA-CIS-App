@@ -16,6 +16,7 @@ import pytest_asyncio
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 sys.path.insert(0, os.path.dirname(__file__))
 from api.routers import admin_photos as AP  # noqa: E402
+from services.jobs import photo_medium_backfill_job as MB  # noqa: E402
 from services.photos import place_decisions as PD  # noqa: E402
 from services.photos import reject_tag as RT  # noqa: E402
 from services.photos import sync as S  # noqa: E402
@@ -376,17 +377,17 @@ async def _pid(pool, fid):
 
 
 class _Meanwhile:
-    """A connection that runs ``then`` once, right after the sync read the rows of its files."""
+    """A connection that runs ``then`` right after the sync read the rows of its files (or ran ``after``)."""
 
-    def __init__(self, conn, then):
-        self._conn, self._then = conn, then
+    def __init__(self, conn, then, after=S.EXISTING_SQL):
+        self._conn, self._then, self._after = conn, then, after
 
     def __getattr__(self, name):
         return getattr(self._conn, name)
 
     async def fetch(self, sql, *args):
         rows = await self._conn.fetch(sql, *args)
-        if sql == S.EXISTING_SQL:
+        if sql == self._after:
             await self._then()
         return rows
 
@@ -469,3 +470,110 @@ async def test_two_runs_that_move_photos_off_the_same_files_both_finish(pool):
     assert [r["s3_key_large"] for r in keys] == [f"photos/laos/{c}-1600.webp"] * 2
     await _reconcile(pool, s3, cf)
     assert not await _pending(pool, await _pid(pool, a), await _pid(pool, b), await _pid(pool, c))
+
+
+# ── The last two findings (S323): the 960 w backfill, and files taken from an index read earlier ───────────────────
+
+class _Job:
+    def __init__(self, pool):
+        self.pool, self.payload = pool, {"country": "Laos"}
+
+    async def progress(self, **_f):
+        pass
+
+    def set_result(self, _r):
+        pass
+
+
+async def _without_medium(pool, s3, fid):
+    """A photo stored before the 960 w size existed."""
+    await sync(pool, s3, {fid: "1" * 32})
+    pid = await _pid(pool, fid)
+    await pool.execute("UPDATE shared.place_photo SET s3_key_medium = NULL WHERE id = $1::uuid", pid)
+    s3.puts.clear()
+    return pid
+
+
+def _once(s3, hook, work):
+    """Run ``work`` on the test's loop the first time the S3 ``hook`` is called (from the job's thread)."""
+    loop = asyncio.get_running_loop()
+
+    def call():
+        setattr(s3, hook, None)
+        asyncio.run_coroutine_threadsafe(work(), loop).result(20)
+    setattr(s3, hook, call)
+
+
+def _lose_the_answer(s3):
+    def lost():
+        s3.on_stored = None
+        raise RuntimeError("read timeout: S3 stored the file, the job does not know")
+    s3.on_stored = lost
+
+
+@pytest.mark.asyncio
+async def test_a_backfill_does_not_reopen_a_photo_stored_again_and_rejected_after_it_read_the_row(pool):
+    s3, cf, fid = *stand_ins(), "zz1480-medium"
+    pid = await _without_medium(pool, s3, fid)
+
+    async def stored_again_and_rejected():
+        await sync(pool, s3, {fid: "2" * 32})
+        await _assign(pool, pid, "rejected")
+        await _reconcile(pool, s3, cf)
+        assert s3.closed(fid) == {True} and not await _pending(pool, pid)
+        _lose_the_answer(s3)                                          # of the next put: the job's own
+
+    _once(s3, "on_get", stored_again_and_rejected)
+    await MB.run(_Job(pool), s3=s3)
+    assert s3.closed(fid) == {True} or await _pending(pool, pid) == {pid}
+    s3.on_stored = None
+    await _reconcile(pool, s3, cf)
+    assert s3.closed(fid) == {True} and cf.closed(fid) == {True} and not await _pending(pool, pid)
+
+
+@pytest.mark.asyncio
+async def test_a_check_made_while_the_backfill_writes_does_not_settle_the_photo(pool):
+    s3, cf, fid = *stand_ins(), "zz1480-medium"
+    pid = await _without_medium(pool, s3, fid)
+
+    async def named_and_rejected():                                   # a sync that stored the files writes its row now
+        await pool.execute("UPDATE shared.place_photo SET s3_key_medium = $2, sha256 = 'new', cdn_in_sync = false, "
+                           "updated_at = now() WHERE id = $1::uuid", pid, f"photos/laos/{fid}-960.webp")
+        await _assign(pool, pid, "rejected")
+        await _reconcile(pool, s3, cf)
+        _lose_the_answer(s3)
+
+    _once(s3, "on_put", named_and_rejected)
+    assert (await MB.run(_Job(pool), s3=s3))["failed"] == 1
+    assert s3.puts == [f"photos/laos/{fid}-960.webp"] and await _pending(pool, pid) == {pid}
+    await _reconcile(pool, s3, cf)
+    assert s3.closed(fid) == {True} and cf.closed(fid) == {True} and not await _pending(pool, pid)
+
+
+@pytest.mark.asyncio
+async def test_a_backfill_writes_no_file_for_a_photo_rejected_after_it_read_the_row(pool):
+    """If the job then died, the row would not name the file, so no check would ever close it."""
+    s3, fid = stand_ins()[0], "zz1480-medium"
+    pid = await _without_medium(pool, s3, fid)
+    _once(s3, "on_get", lambda: _assign(pool, pid, "rejected"))
+    out = await MB.run(_Job(pool), s3=s3)
+    assert (out["changed"], out["written"], out["failed"], s3.puts) == (1, 0, 0, [])
+
+
+@pytest.mark.asyncio
+async def test_a_new_photo_that_takes_files_their_photo_left_meanwhile_is_opened(pool):
+    s3, cf, c, f, md5 = *stand_ins(), "zz1480-c", "zz1480-f", "1" * 32
+    await sync(pool, s3, {c: md5})
+
+    async def rejected_and_moved():                                   # after the run read which files it may reuse
+        await _assign(pool, await _pid(pool, c), "rejected")
+        await _reconcile(pool, s3, cf)
+        assert s3.closed(c) == {True}
+        await sync(pool, s3, {c: "2" * 32}, country="Nepal")          # no row names the closed files now
+
+    async with pool.acquire() as conn:
+        out = await sync(_Meanwhile(conn, rejected_and_moved, after=S.MD5_STORED_SQL), s3, {f: md5})
+    pid = await _pid(pool, f)
+    assert out["reused"] == 1 and await _pending(pool, pid) == {pid}
+    await _reconcile(pool, s3, cf)
+    assert s3.closed(c) == {False} and cf.closed(c) == {False} and not await _pending(pool, pid)
