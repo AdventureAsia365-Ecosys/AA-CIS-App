@@ -23,11 +23,11 @@ people / tasks / tags right.
 </RecordLayout>
 ```
 
-| Window | Normal | `wideTab` |
-|---|---|---|
-| from 1440 px | facts, tab, side | facts with the side under them, tab |
-| from 1024 px | facts with the side under them, tab | one column |
-| below 1024 px | one column | one column |
+| Window | Columns |
+|---|---|
+| from 1440 px | facts, tab, side |
+| from 1024 px | facts with the side under them, tab |
+| below 1024 px, or `wideTab` at any width | one column |
 
 - The two widths are `COLUMN_BREAKPOINTS` in `core/tokens.ts`. The columns are CSS only, so the server HTML is right.
 - One column: the facts fold into a short strip (`factsSummary`, two to four facts, and "Show all facts") above the
@@ -35,7 +35,7 @@ people / tasks / tags right.
 - `tabs` takes the kit `Tabs` props. Use `urlParam` when the page keeps the tab in state; leave it out when the page
   already reads the tab from its router (Booking), or its links to `?tab=` on the same page would not switch the tab.
   `variant="links"` is for tabs that are routes.
-- `wideTab`: set it while the open tab holds a wide table.
+- `wideTab`: set it while the open tab holds a wide table; the table gets the whole width.
 
 Do not wrap a record page in a CSS container (`container-type`): in some browsers it becomes the containing block of
 the `position: fixed` menus and drawers inside a tab.

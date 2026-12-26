@@ -1,8 +1,8 @@
 // tests/e2e/visual/kit-record-layout.spec.ts
 // S300 UI audit P2-13 (RecordLayout) — where the columns of a record page sit, on the kit gallery's record entries
 // (core/KitGalleryRecord.tsx), in the visual job's per-PR run (a KIT_GALLERY=1 build, no session, no backend):
-//   - 1440: facts | tab | side; with a wide tab the side sits under the facts;
-//   - 1100: facts | tab with the side under the facts; a wide tab gets one column;
+//   - 1440: facts | tab | side; a wide tab gets one column, its facts folded;
+//   - 1100: facts | tab with the side under the facts;
 //   - 390: one column; the facts are folded into a short strip above the tabs ("Show all facts" opens them), so the
 //     open tab starts on the first screen.
 // Runs only where the gallery exists (VISUAL_GALLERY=1, public, not the self-test).
@@ -50,16 +50,14 @@ test('kit RecordLayout: columns by width, folded facts on a phone', async ({ pag
   expect(b.tab.x + b.tab.width).toBeLessThan(b.side.x);
   expect(b.side.y).toBe(b.facts.y);
   b = await boxes(wide);
-  expect(b.side.x).toBe(b.facts.x);
-  expect(b.side.y).toBeGreaterThan(b.facts.y);
-  expect(b.tab.x).toBeGreaterThan(b.facts.x);
+  expect(b.tab.x).toBe(b.facts.x);
+  expect(b.side.y).toBeGreaterThan(b.tab.y);
+  await expect(wide.locator('.aa-kit-record__facts')).toBeHidden();
 
   await open(page, 1100);
   b = await boxes(normal);
   expect(b.side.x).toBe(b.facts.x);
   expect(b.tab.x).toBeGreaterThan(b.facts.x + b.facts.width);
-  b = await boxes(wide);
-  expect(b.tab.x).toBe(b.facts.x);
 
   await open(page, 390);
   b = await boxes(normal);

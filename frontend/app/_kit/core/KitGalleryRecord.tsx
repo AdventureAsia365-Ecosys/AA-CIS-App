@@ -1,8 +1,8 @@
 // UI kit core (root ADR 0016). Canonical: AA-CIS-App frontend/app/_kit/core. Edit only there; copies are checked byte for byte (kit.lock.json).
 "use client";
 // app/_kit/core/KitGalleryRecord.tsx
-// The kit gallery entries of the record page patterns (S300 UI audit P2-11 / P2-13): RecordLayout (three columns, and a
-// tab with a wide table), FactList (grid and rows; an empty, a long and a copied value), the KitLink looks and
+// The kit gallery entries of the record page patterns (S300 UI audit P2-11 / P2-13): RecordLayout (three columns, and one
+// column for a tab with a wide table), FactList (grid and rows; an empty, a long and a copied value), the KitLink looks and
 // CenteredCard. KitGallery passes its Entry frame in, like KitGalleryNav.tsx. Invented names only.
 
 import { useState, type ReactNode } from "react";

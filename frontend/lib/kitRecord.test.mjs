@@ -93,12 +93,13 @@ test("RecordLayout: the open tab is a named tabpanel; link tabs have no tab role
 });
 
 test("RecordLayout: side and wideTab set the hooks the column rules read", () => {
-  assert.ok(!/data-side|data-wide-tab/.test(htmlOf(layout())));
-  assert.match(htmlOf(layout({ side: "SIDE", wideTab: true })), /class="aa-kit-record" data-side="" data-wide-tab=""/);
+  assert.ok(!/data-side|data-one-column/.test(htmlOf(layout())));
+  assert.match(htmlOf(layout({ side: "SIDE", wideTab: true })), /class="aa-kit-record" data-side="" data-one-column=""/);
   const css = render(layout());
   const { two, three } = P2.COLUMN_BREAKPOINTS;
-  assert.ok(css.includes(`@media (min-width: ${two}px){.aa-kit-record:not([data-wide-tab])`), "two columns from the first cut");
-  assert.ok(css.includes(`@media (min-width: ${three}px){.aa-kit-record[data-wide-tab]`), "a wide tab waits for the second");
+  for (const px of [two, three]) {
+    assert.ok(css.includes(`@media (min-width: ${px}px){.aa-kit-record:not([data-one-column])`), `columns at ${px}, never for a wide tab`);
+  }
   assert.ok(!/@container|container-type/.test(css), "a container would trap the fixed menus and drawers of a tab");
 });
 

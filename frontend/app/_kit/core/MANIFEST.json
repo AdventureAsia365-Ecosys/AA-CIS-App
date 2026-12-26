@@ -90,7 +90,7 @@
       "sha256": "6c3cc7afabcd8b01263ae7219f45b2b93e1b436c063cb243c408bc9608e7137e"
     },
     "KitGalleryRecord.tsx": {
-      "sha256": "41f14f6daa0011f7ac044ddfa469a1ba4a0fbc9b92f18902ea97df555da62aa3"
+      "sha256": "f802bca9950d85eacf67cc9ae09aadbc0dd27eb771cfaa6aa761c16adaca3b21"
     },
     "KitLink.tsx": {
       "sha256": "8163b2dab1a24fc140a8e4e355b79c01446e028bbf7ae16157cd82ac517f8e58"
@@ -144,7 +144,7 @@
       "sha256": "c7a01cfb2d8da5ecc21d7736d162352d2339515bb7566ac9f1b8fa285d8f6c60"
     },
     "RecordLayout.tsx": {
-      "sha256": "20783d4d447662538b5f756793378ef05cd23d4217b33a28169480c41802b6f4"
+      "sha256": "3f93711022b8b5fc6481b378d04910791ba36523820ce878bfd11f53e3e94719"
     },
     "RoleGate.tsx": {
       "sha256": "7c65dbcd3d4a921d967e859a4045d54e83e57ef1c135119df9fba80ecef0b9d1"
@@ -279,7 +279,7 @@
       "sha256": "6ad62dbb355f295a912b61d09751e76b4a90cd04d1510d02b346d8673273a229"
     },
     "kitGalleryRecord.messages.ts": {
-      "sha256": "0c7c8dd10d4470a941a903508ae39c605fbd2417db9a56974e0ab2a7132cbc41"
+      "sha256": "791d67dce002375fcb86a2a11438e24140fe7c1195b1a02d78699780cdf4b16d"
     },
     "kitGalleryTables.tsx": {
       "sha256": "7db830bf5e58f318495ec03bb374908484f0fa97554c802318aafb35885ed4a6"

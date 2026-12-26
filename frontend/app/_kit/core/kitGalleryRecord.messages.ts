@@ -7,7 +7,7 @@ import { defineMessages } from "./i18n";
 export const GALLERY_RECORD_MESSAGES = defineMessages(
   {
     recordTitle: "RecordLayout",
-    recordWideTitle: "RecordLayout, wide tab (the side column moves under the facts)",
+    recordWideTitle: "RecordLayout, wide tab (one column, the facts folded)",
     suppliers: "Suppliers",
     edit: "Edit",
     country: "Country",
@@ -44,7 +44,7 @@ export const GALLERY_RECORD_MESSAGES = defineMessages(
   },
   {
     recordTitle: "RecordLayout",
-    recordWideTitle: "RecordLayout, tab rộng (cột bên phải chuyển xuống dưới thông tin)",
+    recordWideTitle: "RecordLayout, tab rộng (một cột, thông tin thu gọn)",
     suppliers: "Nhà cung cấp",
     edit: "Sửa",
     country: "Quốc gia",

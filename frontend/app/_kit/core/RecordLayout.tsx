@@ -15,10 +15,9 @@
 //
 // Columns (CSS only, so the server HTML is right at every width; no container query, which would make the layout the
 // containing block of the position: fixed menus and drawers inside a tab):
-//   window            normal                                   `wideTab` (the open tab is a wide table)
-//   from 1440 px      facts | tab | side                       facts, side under them | tab
-//   from 1024 px      facts, side under them | tab             one column
-//   below             one column                               one column
+//   from 1440 px   facts | tab | side
+//   from 1024 px   facts, side under them | tab
+//   below, and at any width while `wideTab` (the open tab holds a wide table): one column
 // One column = header, a short strip of the summary facts with "Show all facts", tabs, tab, side: the record's
 // content starts on the first screen of a phone.
 
@@ -33,24 +32,25 @@ import { useT } from "./useI18n";
 const SIDE_COLUMN = "256px";
 const ROOT = ".aa-kit-record";
 
-/** Two columns: the facts, and the side under them, beside the tab. */
-const twoColumns = (root: string) =>
-  `${root}{grid-template-columns:${SIDE_COLUMN} minmax(0,1fr);grid-template-rows:auto 1fr}` +
-  `${root}>.aa-kit-record__main{grid-column:2;grid-row:1/span 2}` +
-  `${root}>.aa-kit-record__side{grid-column:1;grid-row:2}` +
-  `${root} .aa-kit-record__strip{display:none}` +
-  `${root} .aa-kit-record__facts{display:flex}`;
+const COLUMNS = `${ROOT}:not([data-one-column])`;
 
 const RECORD_CSS =
   `${ROOT}{display:grid;gap:${space(5)};grid-template-columns:minmax(0,1fr);align-items:start;font-family:${sans}}` +
   `${ROOT}>*{min-width:0}` +
   `.aa-kit-record__facts,.aa-kit-record__side{display:flex;flex-direction:column;gap:${space(5)}}` +
   `.aa-kit-record__facts:not([data-open]){display:none}` +
-  `@media (min-width: ${COLUMN_BREAKPOINTS.two}px){${twoColumns(`${ROOT}:not([data-wide-tab])`)}}` +
-  `@media (min-width: ${COLUMN_BREAKPOINTS.three}px){${twoColumns(`${ROOT}[data-wide-tab]`)}` +
-  `${ROOT}[data-side]:not([data-wide-tab]){grid-template-columns:${SIDE_COLUMN} minmax(0,1fr) ${SIDE_COLUMN};grid-template-rows:auto}` +
-  `${ROOT}[data-side]:not([data-wide-tab])>.aa-kit-record__main{grid-row:1}` +
-  `${ROOT}[data-side]:not([data-wide-tab])>.aa-kit-record__side{grid-column:3;grid-row:1}}`;
+  // A strip wider than a phone scrolls; the Tabs fade its edge, so no scroll bar under the labels.
+  `.aa-kit-record__tabs *{scrollbar-width:none}` +
+  `@media (min-width: ${COLUMN_BREAKPOINTS.two}px){` +
+  `${COLUMNS}{grid-template-columns:${SIDE_COLUMN} minmax(0,1fr);grid-template-rows:auto 1fr}` +
+  `${COLUMNS}>.aa-kit-record__main{grid-column:2;grid-row:1/span 2}` +
+  `${COLUMNS}>.aa-kit-record__side{grid-column:1;grid-row:2}` +
+  `${COLUMNS} .aa-kit-record__strip{display:none}` +
+  `${COLUMNS} .aa-kit-record__facts{display:flex}}` +
+  `@media (min-width: ${COLUMN_BREAKPOINTS.three}px){` +
+  `${COLUMNS}[data-side]{grid-template-columns:${SIDE_COLUMN} minmax(0,1fr) ${SIDE_COLUMN};grid-template-rows:auto}` +
+  `${COLUMNS}[data-side]>.aa-kit-record__main{grid-row:1}` +
+  `${COLUMNS}[data-side]>.aa-kit-record__side{grid-column:3;grid-row:1}}`;
 
 export type RecordFact = { label: string; value: ReactNode };
 
@@ -71,7 +71,7 @@ export type RecordLayoutProps = {
   /** People, tasks, tags, recent activity. */
   side?: ReactNode;
   sideLabel?: string;
-  /** The open tab holds a wide table: give it the side column's room too. */
+  /** The open tab holds a wide table: one column at every width, the facts folded. */
   wideTab?: boolean;
   /** The open tab. */
   children: ReactNode;
@@ -113,7 +113,7 @@ function RecordTabPanel({ tabs, children }: { tabs: RecordTabs; children: ReactN
   const links = tabs.variant === "links";
   return (
     <>
-      <div style={{ borderBottom: `1px solid ${K.line}`, marginBottom: space(5) }}>
+      <div className="aa-kit-record__tabs" style={{ borderBottom: `1px solid ${K.line}`, marginBottom: space(5) }}>
         <Tabs {...tabs} variant={tabs.variant ?? "underline"} style={{ marginBottom: NEG_HAIRLINE }} />
       </div>
       {links ? children : <div role="tabpanel" aria-label={activeLabel(tabs.tabs, tabs.active) ?? tabs.ariaLabel}>{children}</div>}
@@ -133,7 +133,7 @@ export function RecordLayout({
       <style href="aa-kit-record" precedence="default">{RECORD_CSS}</style>
       {header}
       {band != null && <div style={{ marginBottom: space(5), minWidth: 0 }}>{band}</div>}
-      <div className="aa-kit-record" data-side={present(hasSide)} data-wide-tab={present(wideTab)}>
+      <div className="aa-kit-record" data-side={present(hasSide)} data-one-column={present(wideTab)}>
         <RecordFacts facts={facts} summary={factsSummary} label={factsLabel} />
         <div className="aa-kit-record__main">{tabs ? <RecordTabPanel tabs={tabs}>{children}</RecordTabPanel> : children}</div>
         {hasSide && (
