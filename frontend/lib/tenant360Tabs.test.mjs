@@ -56,6 +56,6 @@ test("who sees what is as before the five tabs", () => {
 
 test("the page draws every section, and no section is loaded by the page itself", () => {
   const src = readFileSync(new URL("../app/admin/tenants/_components/TenantDetail.tsx", import.meta.url), "utf8");
-  for (const v of Object.keys(OLD)) assert.match(src, new RegExp(`case "${v}": return`), v);
+  for (const v of Object.keys(OLD)) assert.match(src, new RegExp(`\\n  ${v}: \\(.*\\) =>`), v);
   assert.doesNotMatch(src, /useQuery|fetch\(|useTenantDetails/);
 });

@@ -1,7 +1,7 @@
 "use client";
 // app/admin/tenants/page.tsx — the tenant list. AA-1308: the status counts are filter tabs (in the URL, `?status=`), a
 // "Usage vs quota" column, and the actions of a row in one kit menu; the activity of the last 7 days is under the list,
-// so on a phone the first tenant is on the first screen (tests/e2e/admin-routes/tenants-list.spec.ts measures it).
+// so on a phone the first tenant is on the first screen (measured by the browser test tenants-list.spec.ts).
 // AA-473: Gate A removed entirely (ADR-2026-038 §0.2) — a new tenant is is_active=true
 // immediately, no onboarding approval step left.
 // AA-797: three states (active / suspended / offboarded). Suspend <-> resume is a confirmed PATCH; Offboard (reason
@@ -271,6 +271,37 @@ function StatusTabs({ tenants, active }: { tenants: Tenant[] | undefined; active
   );
 }
 
+/** The card of the list: loading, failed (Retry), or the tenants of the open status tab. */
+function TenantList({ q, status, onOpen, menu }: {
+  q: ReturnType<typeof useTenants>; status: StatusFilter; onOpen: (tenantId: string) => void; menu: (x: Tenant) => React.ReactNode;
+}) {
+  const t = useT(TEN);
+  const shown = q.data?.filter((x) => status === "all" || tenantStatus(x) === status);
+  return (
+    <Section padded={false} style={{ overflow: "hidden", marginBottom: SPACE.lg }} bodyStyle={{ padding: SPACE.md }}>
+      {shown ? <TenantsTable tenants={shown} filtered={status !== "all"} onOpen={onOpen} menu={menu} />
+        : q.isError ? <PanelError message={t("loadError")} onRetry={() => q.refetch()} />
+          : <PanelLoading label={t("loadingTenants")} rows={6} cols={5} />}
+    </Section>
+  );
+}
+
+/** What went wrong while the list stays on screen: a refused status change, a refresh that failed. */
+function ListProblems({ stale, actionError }: { stale: boolean; actionError: string }) {
+  const t = useT(TEN);
+  return (
+    <>
+      {stale && <Callout tone="danger" style={{ marginBottom: SPACE.md }}>{t("refreshFailed")}</Callout>}
+      {actionError && <Callout tone="danger" testId="tenant-action-error" style={{ marginBottom: SPACE.md }}>{actionError}</Callout>}
+    </>
+  );
+}
+
+function listSummary(rows: Tenant[], t: ReturnType<typeof useT<typeof TEN.en>>): string {
+  return t("description", rows.filter((x) => tenantStatus(x) === "active").length,
+    sumOf(rows, (lc) => lc.source_active), sumOf(rows, (lc) => lc.master_active));
+}
+
 const sumOf = (rows: Tenant[], pick: (lc: Lifecycle) => number) =>
   rows.reduce((n, x) => n + pick(x.lifecycle ?? NO_LIFECYCLE), 0).toLocaleString();
 
@@ -301,14 +332,12 @@ function TenantsPageInner() {
     reload();
   }
 
-  const shown = (tenants ?? []).filter((x) => status === "all" || tenantStatus(x) === status);
   return (
     <>
       <PageFrame>
         <PageHeader
           title={tr("title")}
-          description={tenants && tr("description", tenants.filter((x) => tenantStatus(x) === "active").length,
-            sumOf(tenants, (lc) => lc.source_active), sumOf(tenants, (lc) => lc.master_active))}
+          description={tenants && listSummary(tenants, tr)}
           actions={
             <>
               <Button variant="secondary" onClick={reload} disabled={listQ.isFetching}><RefreshCw size={13} /> {tr("refresh")}</Button>
@@ -319,21 +348,14 @@ function TenantsPageInner() {
           }
         />
 
-        {listQ.isError && tenants && <Callout tone="danger" style={{ marginBottom: SPACE.md }}>{tr("refreshFailed")}</Callout>}
-        {actionError && <Callout tone="danger" testId="tenant-action-error" style={{ marginBottom: SPACE.md }}>{actionError}</Callout>}
+        <ListProblems stale={listQ.isError && !!tenants} actionError={actionError} />
         {controls.unmappedMarkets && <UnmappedMarkets />}
 
         <StatusTabs tenants={tenants} active={status} />
-        <Section padded={false} style={{ overflow: "hidden", marginBottom: SPACE.lg }} bodyStyle={{ padding: SPACE.md }}>
-          {listQ.isError && !tenants ? <PanelError message={tr("loadError")} onRetry={reload} />
-            : !tenants ? <PanelLoading label={tr("loadingTenants")} rows={6} cols={5} />
-              : (
-                <TenantsTable tenants={shown} filtered={status !== "all"} onOpen={openTenant} menu={(x) => (
-                  <TenantRowMenu tenant={x} controls={controls} onOpen={openTenant} onChanged={reload} onRestored={restored}
-                    onError={setActionError} />
-                )} />
-              )}
-        </Section>
+        <TenantList q={listQ} status={status} onOpen={openTenant} menu={(x) => (
+          <TenantRowMenu tenant={x} controls={controls} onOpen={openTenant} onChanged={reload} onRestored={restored}
+            onError={setActionError} />
+        )} />
 
         {/* AA-1140: tenant activity of the last 7 days and the quota outliers (ops.read only) */}
         <TenantActivity />

@@ -65,39 +65,43 @@ function TenantFacts({ tenant }: { tenant: Tenant }) {
   );
 }
 
-function TenantSection({ view, tenant, access, fresh, onChanged }: {
-  view: TenantView; tenant: Tenant; access: TenantAccess; fresh: boolean; onChanged: () => void;
-}) {
-  const t = useT(TEN);
-  const tenantId = tenant.tenant_id;
-  switch (view) {
-    case "tours": return <TenantTours tenantId={tenantId} />;
-    case "pipeline": return <TenantPipeline tenantId={tenantId} />;
-    case "activity": return <TenantRewriteActivity tenantId={tenantId} />;
-    case "social_content": return <TenantSocial tenantId={tenantId} />;
-    case "quality": return <Tenant360Quality tenantId={tenantId} byChannel={<ChannelGateTelemetry tenantId={tenantId} />} />;
-    // AA-1037 (root ADR 0019 d9): Booking's agency billing status above the usage meters (not for AA itself)
-    case "billing": return (
-      <>
-        {tenant.plan_tier !== "internal" && <Tenant360BookingBilling tenantId={tenantId} />}
-        <TenantBilling tenantId={tenantId} />
-      </>
-    );
-    case "subscription": return <Tenant360Subscription tenantId={tenantId} />;
-    case "cost": return <Tenant360Cost tenantId={tenantId} />;
-    case "api": return <TenantApiUsage tenantId={tenantId} />;
-    // The forms take their values once, so they wait for the row this page asked for, never a cached one.
-    case "settings": return !fresh ? <PanelLoading label={t("loading")} cols={2} /> : (
-      <Tenant360Settings tenantId={tenantId} planTier={tenant.plan_tier} rateLimitRpm={tenant.rate_limit_rpm}
-        dailyPublishLimit={tenant.daily_publish_limit} dailyPublishDefault={dailyPublishDefault(tenant)}
-        status={tenantStatus(tenant)} onChanged={onChanged} />
-    );
-    case "brand": return <TenantBrand tenantId={tenantId} voice={access.account} />;
-    case "markets": return <Tenant360Markets tenantId={tenantId} />;
-    case "members": return <Tenant360Members tenantId={tenantId} />;
-    case "audit": return <TenantAudit tenantId={tenantId} />;
-  }
+interface SectionProps {
+  tenant: Tenant; access: TenantAccess; fresh: boolean; onChanged: () => void;
 }
+
+/** The forms take their values once, so they wait for the row this page asked for, never a cached one. */
+function SettingsSection({ tenant, fresh, onChanged }: SectionProps) {
+  const t = useT(TEN);
+  if (!fresh) return <PanelLoading label={t("loading")} cols={2} />;
+  return (
+    <Tenant360Settings tenantId={tenant.tenant_id} planTier={tenant.plan_tier} rateLimitRpm={tenant.rate_limit_rpm}
+      dailyPublishLimit={tenant.daily_publish_limit} dailyPublishDefault={dailyPublishDefault(tenant)}
+      status={tenantStatus(tenant)} onChanged={onChanged} />
+  );
+}
+
+const SECTION: Record<TenantView, (p: SectionProps) => React.ReactNode> = {
+  tours: ({ tenant: x }) => <TenantTours tenantId={x.tenant_id} />,
+  pipeline: ({ tenant: x }) => <TenantPipeline tenantId={x.tenant_id} />,
+  activity: ({ tenant: x }) => <TenantRewriteActivity tenantId={x.tenant_id} />,
+  social_content: ({ tenant: x }) => <TenantSocial tenantId={x.tenant_id} />,
+  quality: ({ tenant: x }) => <Tenant360Quality tenantId={x.tenant_id} byChannel={<ChannelGateTelemetry tenantId={x.tenant_id} />} />,
+  // AA-1037 (root ADR 0019 d9): Booking's agency billing status above the usage meters (not for AA itself)
+  billing: ({ tenant: x }) => (
+    <>
+      {x.plan_tier !== "internal" && <Tenant360BookingBilling tenantId={x.tenant_id} />}
+      <TenantBilling tenantId={x.tenant_id} />
+    </>
+  ),
+  subscription: ({ tenant: x }) => <Tenant360Subscription tenantId={x.tenant_id} />,
+  cost: ({ tenant: x }) => <Tenant360Cost tenantId={x.tenant_id} />,
+  api: ({ tenant: x }) => <TenantApiUsage tenantId={x.tenant_id} />,
+  settings: (p) => <SettingsSection {...p} />,
+  brand: ({ tenant: x, access }) => <TenantBrand tenantId={x.tenant_id} voice={access.account} />,
+  markets: ({ tenant: x }) => <Tenant360Markets tenantId={x.tenant_id} />,
+  members: ({ tenant: x }) => <Tenant360Members tenantId={x.tenant_id} />,
+  audit: ({ tenant: x }) => <TenantAudit tenantId={x.tenant_id} />,
+};
 
 export function TenantDetail({ tenant, fresh, onChanged }: {
   tenant: Tenant;
@@ -142,7 +146,7 @@ export function TenantDetail({ tenant, fresh, onChanged }: {
         </div>
       )}
       <div data-testid={`tenant-section-${view}`} style={{ minWidth: 0 }}>
-        <TenantSection view={view} tenant={tenant} access={access} fresh={fresh} onChanged={onChanged} />
+        {SECTION[view]({ tenant, access, fresh, onChanged })}
       </div>
     </RecordLayout>
   );
