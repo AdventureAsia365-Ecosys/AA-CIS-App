@@ -9678,7 +9678,7 @@
    "app": "cis",
    "area": "ops",
    "label": "Content waves: tours read into activities at once",
-   "description": "How many tours the job runner reads into activities (job kind a3_atomize) at the same time, over all workers. Read at every claim, no deploy needed. The same tour is never read twice at once, and the matching of activities between tours still runs one tour at a time. Read by shared/jobs/lanes.py.",
+   "description": "How many tours the job runner reads into activities (job kind a3_atomize) at the same time, over all workers. Read at every claim, no deploy needed. The same tour is never read twice at once, and these jobs match activities between tours one tour at a time. Read by shared/jobs/lanes.py.",
    "value_type": "int",
    "unit": "tours",
    "min_value": 1,

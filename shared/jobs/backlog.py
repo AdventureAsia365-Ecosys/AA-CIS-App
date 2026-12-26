@@ -38,7 +38,7 @@ from datetime import datetime
 from typing import Any, Iterable, Mapping, Optional
 
 from . import lanes, queue
-from .wave_items import WAITING_KEY, leave_a_slot
+from .wave_items import HELD_SQL, leave_a_slot
 from .worker import claim_caps_for
 
 DEFAULT_EXPECTED_SECONDS = 600
@@ -63,9 +63,9 @@ CLOCK_SQL = """
 # AA-1474: a wave item the DB-time cap holds (shared/jobs/db_budget.py) waits by design, it is not starved.
 QUEUED_DUE_SQL = f"""
     SELECT kind, count(*)::int AS n, min(run_after) AS oldest_run_after
-      FROM shared.job
+      FROM shared.job j
      WHERE status = 'queued' AND run_after <= now() AND NOT cancel_requested
-       AND NOT coalesce(progress ? '{WAITING_KEY}', false)
+       AND NOT {HELD_SQL}
      GROUP BY kind
 """
 

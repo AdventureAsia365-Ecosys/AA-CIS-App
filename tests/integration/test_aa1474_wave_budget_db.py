@@ -5,6 +5,8 @@
   runs one tour at a time;
 * over the cap the items of an open wave stay queued and say why, a tour a person publishes and any other job are
   claimed, and the next hour the wave goes on; a pause by the cap is not taken for a pause by a person;
+* a job of another kind that waits for a reason of its own (`waiting_for`) is never taken for a held one;
+* a pause whose worker is gone is lifted by a worker that never held;
 * the two settings of the migration are the compiled defaults, and the measuring script's queries run.
 Invented ids only; no model is called."""
 import asyncio
@@ -132,8 +134,8 @@ async def test_over_the_cap_the_wave_waits_and_everything_else_runs(pool, monkey
 
     row = await pool.fetchrow("SELECT * FROM shared.rerun_wave WHERE id = $1::uuid", wave)
     assert row["paused_by"] == "db_time" and "150 of 100 seconds" in row["pause_reason"]
-    waiting = await pool.fetch("SELECT id::text AS id, progress ->> 'waiting_for' AS why FROM shared.job "
-                               "WHERE progress ? 'waiting_for'")
+    waiting = await pool.fetch("SELECT id::text AS id, progress ->> 'wave_db_hold' AS why FROM shared.job "
+                               "WHERE progress ? 'wave_db_hold'")
     assert {r["id"] for r in waiting} == held and {r["why"] for r in waiting} == {row["pause_reason"]}
     staff = await pool.fetchval(capacity._STAFF_PAUSED_SQL, ["capacity", "db_time"])
     assert staff == 0                                              # not a person's pause: no line is held
@@ -157,7 +159,51 @@ async def test_over_the_cap_the_wave_waits_and_everything_else_runs(pool, monkey
     assert await pool.fetchval("SELECT paused_at FROM shared.rerun_wave WHERE id = $1::uuid", wave) is None
     taken = await _claim_all(pool)
     assert {j.id for j in taken} == held | {late}
-    assert all("waiting_for" not in (j.progress or {}) for j in taken)
+    assert all("wave_db_hold" not in (j.progress or {}) for j in taken)
+
+
+@pytest.mark.asyncio
+async def test_a_job_that_waits_for_its_own_reason_is_not_held(pool, monkeypatch):
+    """The research lane and the erasure saga write `waiting_for` on the job they put back in the queue."""
+    caps = {"segment_research": 1, "tenant_erasure_saga": 1, "a3_atomize": 4}
+    own = {"segment_research": {"phase": "waiting_research_lane", "waiting_for": "tour_paa"},
+           "tenant_erasure_saga": {"phase": "apply", "waiting_for": ["tripplanner"]}}
+    for kind in own:
+        await _job(pool, kind=kind)
+    for _ in own:
+        job = await queue.claim(pool, "zz1474-w", caps, 60)
+        assert await queue.reschedule(pool, job.id, "zz1474-w", 0, own[job.kind], None, max_count=9) == "queued"
+    await _wave(pool, TOURS[:1])
+    await _job(pool, TOURS[0])
+
+    monkeypatch.setattr(db_budget, "cap_seconds", lambda: 0)
+    assert await db_budget.DbBudget(clock=lambda: 0.0).tick(pool) is False      # the first check of a worker, no cap
+    rows = await pool.fetch("SELECT kind, progress -> 'waiting_for' AS why FROM shared.job WHERE kind <> 'a3_atomize'")
+    assert {r["kind"]: json.loads(r["why"]) for r in rows} == {k: p["waiting_for"] for k, p in own.items()}
+    due = {r["kind"] for r in await pool.fetch(backlog.QUEUED_DUE_SQL)}
+    assert due == {"segment_research", "tenant_erasure_saga", "a3_atomize"}     # a starved one is still seen
+    taken = {(await queue.claim(pool, "zz1474-w", caps, 60, hold_wave_items=True)).kind for _ in own}
+    assert taken == set(own)
+    assert await queue.claim(pool, "zz1474-w", caps, 60, hold_wave_items=True) is None      # the wave item stays
+
+
+@pytest.mark.asyncio
+async def test_a_pause_whose_worker_is_gone_is_lifted_in_the_next_hour(pool, monkeypatch):
+    monkeypatch.setattr(db_budget, "cap_seconds", lambda: 100)
+    monkeypatch.setattr(db_budget, "DB_SECONDS_SQL", "SELECT 0::float")
+    wave, now = await _wave(pool, TOURS[:1]), [0.0]
+    job = await _job(pool, TOURS[0])
+    survivor = db_budget.DbBudget(clock=lambda: now[0])
+    assert await survivor.tick(pool) is False
+    hour = await pool.fetchval("SELECT date_trunc('hour', now(), 'UTC')")
+    await pool.fetch(db_budget.PAUSE_SQL, "db_time", db_budget.pause_reason(150, 100, hour), hour)
+    await pool.execute(db_budget.MARK_JOBS_SQL, "zz")
+    await pool.execute("UPDATE shared.rerun_wave SET paused_at = paused_at - interval '1 hour' "
+                       "WHERE id = $1::uuid", wave)
+    now[0] += db_budget.CHECK_EVERY_S
+    assert await survivor.tick(pool) is False
+    assert await pool.fetchval("SELECT paused_by FROM shared.rerun_wave WHERE id = $1::uuid", wave) is None
+    assert not await pool.fetchval("SELECT progress ? 'wave_db_hold' FROM shared.job WHERE id = $1::uuid", job)
 
 
 @pytest.mark.asyncio

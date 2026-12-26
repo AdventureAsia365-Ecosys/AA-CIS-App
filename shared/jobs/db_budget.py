@@ -14,7 +14,7 @@ only while a cap is set and a wave is open.
 What happens over the cap (``DbBudget.tick`` -> True):
 
 - the open waves are marked paused (``paused_by 'db_time'``, the reason names the numbers and the hour it goes on), the
-  queued wave items carry the same text in ``progress.waiting_for``, and ``queue.claim(hold_wave_items=True)`` leaves
+  queued wave items carry the same text in ``progress.wave_db_hold``, and ``queue.claim(hold_wave_items=True)`` leaves
   the wave items (``wave_items.WAVE_ITEM_SQL``) in the queue. Running items finish; every other job is claimed as usual;
 - a tour a person publishes is never held (``wave_items.PERSON_PUBLISH_ACTORS``), even when an open wave lists it;
 - the next clock hour, a higher cap, or no cap lifts it. No bell: this is normal pacing, not an exception.
@@ -22,7 +22,7 @@ What happens over the cap (``DbBudget.tick`` -> True):
 Several workers. Each counts from its own first reading of the hour, so their counts differ. A pause made in this hour by
 any worker holds all of them, at every check: its text names the cap that was passed, and the hold lasts until the hour
 ends or the cap in force is higher than that one (or removed). A worker that starts in an hour without a pause counts
-from its start.
+from its start. Any worker lifts a pause that no longer holds, also one whose own worker is gone.
 
 Fail open: a reading that fails holds nothing and logs ``wave_db_budget_unreadable``. Time nobody watched (no cap, failed
 readings, a check that came late) is never charged to an hour: the count goes on from the next reading.
@@ -38,7 +38,7 @@ import structlog
 from shared import settings
 from shared.llm_client.capacity import WAVE_PAUSED_BY_DB_TIME
 
-from .wave_items import WAITING_KEY, WAVE_ITEM_SQL
+from .wave_items import HELD_SQL, WAITING_KEY, WAVE_ITEM_SQL
 
 CAP_KEY = "cis.ops.wave_db_seconds_per_hour"
 CHECK_EVERY_S = 60.0  # technical-constant: how often the counter is read (a reading itself costs DB time)
@@ -49,7 +49,8 @@ logger = structlog.get_logger()
 OPEN_WAVES_SQL = """
     SELECT date_trunc('hour', now(), 'UTC') AS hour, count(*)::int AS open_waves,
            coalesce(max(substring(pause_reason FROM '([0-9]+) seconds')::int)
-                    FILTER (WHERE paused_by = $1 AND paused_at >= date_trunc('hour', now(), 'UTC')), 0) AS passed_cap
+                    FILTER (WHERE paused_by = $1 AND paused_at >= date_trunc('hour', now(), 'UTC')), 0) AS passed_cap,
+           EXISTS (SELECT 1 FROM shared.rerun_wave p WHERE p.paused_by = $1) AS any_pause
       FROM shared.rerun_wave WHERE status = 'open'
 """
 DB_SECONDS_SQL = """
@@ -72,11 +73,11 @@ RESUME_SQL = """
 MARK_JOBS_SQL = f"""
     UPDATE shared.job j
        SET progress = coalesce(j.progress, '{{}}'::jsonb) || jsonb_build_object('{WAITING_KEY}', $1::text)
-     WHERE j.status = 'queued' AND NOT coalesce(j.progress ? '{WAITING_KEY}', false) AND {WAVE_ITEM_SQL}
+     WHERE j.status = 'queued' AND NOT {HELD_SQL} AND {WAVE_ITEM_SQL}
 """
 CLEAR_JOBS_SQL = f"""
-    UPDATE shared.job SET progress = progress - '{WAITING_KEY}'
-     WHERE status = 'queued' AND progress ? '{WAITING_KEY}'
+    UPDATE shared.job j SET progress = j.progress - '{WAITING_KEY}'
+     WHERE j.status = 'queued' AND {HELD_SQL}
 """
 
 
@@ -108,6 +109,7 @@ class DbBudget:
         self._read_at = 0.0                    # when that reading was made
         self._used = 0.0                       # seconds since the start of _hour (or since the first reading in it)
         self._passed_cap = 0                   # the highest cap a pause of this hour names (any worker's), 0 = none
+        self._any_pause = False                # a wave carries a pause of the cap (any worker's, any hour)
         self.holding = False
 
     async def tick(self, pool) -> bool:
@@ -131,7 +133,7 @@ class DbBudget:
                     async with conn.transaction():
                         await conn.fetch(PAUSE_SQL, WAVE_PAUSED_BY_DB_TIME, reason, self._hour)
                         await conn.execute(MARK_JOBS_SQL, reason)
-                elif was or first or changed:
+                elif was or first or changed or self._any_pause:
                     await self._lift(conn)
         except Exception as e:  # noqa: BLE001 — fail open: a failed reading holds nothing
             logger.warning("wave_db_budget_unreadable", step="reading", error=f"{type(e).__name__}: {str(e)[:200]}")
@@ -146,7 +148,7 @@ class DbBudget:
     async def _over(self, conn, cap: int) -> Optional[str]:
         """Why the wave items wait now, None when they may start."""
         waves = await conn.fetchrow(OPEN_WAVES_SQL, WAVE_PAUSED_BY_DB_TIME)
-        hour = waves["hour"]
+        hour, self._any_pause = waves["hour"], waves["any_pause"]
         if hour != self._hour:
             self._hour, self._used, self._passed_cap = hour, 0.0, 0
         if not waves["open_waves"]:

@@ -9,14 +9,17 @@ WAVE_SLOT_RESERVE = 1  # technical-constant: main slots of a worker the wave kin
 # AA-1474: an item of an open rerun wave (alias `j` = shared.job): a rewrite or atomize of a tour the wave expects.
 # A publish one person asked for (the `atomize_created_by` of the approve / review / draft / promote routes) is not one,
 # nor is a `revalidate`: only a person starts it, after a hand edit, and the version cannot go live before it ran.
-WAITING_KEY = "waiting_for"      # progress key: why a queued wave item waits (shared/jobs/db_budget.py)
+# The progress key belongs to the cap alone: `waiting_for` is written by other kinds (the research lane, the tenant
+# erasure saga), whose jobs must never look held.
+WAITING_KEY = "wave_db_hold"     # progress key: why a queued wave item waits (shared/jobs/db_budget.py)
+HELD_SQL = f"(j.kind IN ('s1_rewrite', 'a3_atomize') AND coalesce(j.progress ? '{WAITING_KEY}', false))"
 PERSON_PUBLISH_ACTORS = ("admin:review_approve", "admin:review_publish", "admin:publish_draft", "admin:promote_version")
 WAVE_ITEM_SQL = f"""(
                           j.kind IN ('s1_rewrite', 'a3_atomize')
                           AND coalesce(j.created_by, '') NOT IN ({", ".join(f"'{a}'" for a in PERSON_PUBLISH_ACTORS)})
                           AND j.payload ->> 'tour_id' IN (SELECT unnest(w.expected_tour_ids)::text
                                                             FROM shared.rerun_wave w WHERE w.status = 'open'))"""
-HOLD_WAVE_ITEMS_SQL = f"""AND NOT (coalesce(j.progress ? '{WAITING_KEY}', false)
+HOLD_WAVE_ITEMS_SQL = f"""AND NOT ({HELD_SQL}
                                OR {WAVE_ITEM_SQL})"""
 
 

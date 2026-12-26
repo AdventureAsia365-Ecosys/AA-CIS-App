@@ -63,11 +63,12 @@ def test_every_person_publish_names_an_actor_the_cap_never_holds():
 
 class _Conn:
     def __init__(self):
-        self.hour, self.open, self.passed_cap, self.seconds = HOUR, 1, 0, 1000.0
+        self.hour, self.open, self.passed_cap, self.any_pause, self.seconds = HOUR, 1, 0, False, 1000.0
         self.readings, self.sql = 0, []
 
     async def fetchrow(self, sql, *args):
-        return {"hour": self.hour, "open_waves": self.open, "passed_cap": self.passed_cap}
+        return {"hour": self.hour, "open_waves": self.open, "passed_cap": self.passed_cap,
+                "any_pause": self.any_pause}
 
     async def fetchval(self, sql, *args):
         self.readings += 1
@@ -245,6 +246,17 @@ async def test_a_removed_cap_ends_the_pause_of_another_worker(world):
     world.cap = 0
     assert await world.tick() is False
     assert world.conn.last(db_budget.RESUME_SQL) == ("db_time",)
+
+
+@pytest.mark.asyncio
+async def test_a_pause_left_by_a_worker_that_is_gone_is_lifted(world):
+    assert await world.tick() is False
+    world.conn.sql.clear()
+    assert await world.tick() is False
+    assert world.conn.sql == []                               # nothing to lift: no write every minute
+    world.conn.hour, world.conn.any_pause = HOUR + timedelta(hours=1), True     # paused late in the last hour
+    assert await world.tick() is False
+    assert world.conn.last(db_budget.RESUME_SQL) == ("db_time",) and world.conn.last(db_budget.CLEAR_JOBS_SQL) == ()
 
 
 # ── the cap other readers show ───────────────────────────────────────────────────────────────
