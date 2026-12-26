@@ -79,6 +79,10 @@ test.beforeEach(async ({ context, page, baseURL }) => {
 });
 
 async function clean(page: Page, what: string) {
+  // Refresh fades back in when the reads end: axe would measure the half-faded text.
+  await expect(page.getByRole("button", { name: "Refresh" })).toBeEnabled();
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity)
+    .map((a) => a.finished.catch(() => null))));
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(wide, `${what}: sideways scroll`).toBeLessThanOrEqual(0);
   const { violations } = await new AxeBuilder({ page }).include("main").analyze();

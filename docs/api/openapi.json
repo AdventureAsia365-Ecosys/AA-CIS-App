@@ -48620,6 +48620,38 @@
             }
           },
           {
+            "description": "changes = without the raw request rows (staff.request, machine.request)",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "description": "changes = without the raw request rows (staff.request, machine.request)",
+              "pattern": "^(changes|all)$",
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "description": "who, event key, route or object id contains",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "who, event key, route or object id contains",
+              "title": "Q"
+            }
+          },
+          {
             "in": "query",
             "name": "actor",
             "required": false,

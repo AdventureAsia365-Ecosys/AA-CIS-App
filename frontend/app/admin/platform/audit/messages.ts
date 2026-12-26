@@ -34,7 +34,7 @@ export const AUDIT = defineMessages(
     retry: "Retry",
     verified: "Chain verified",
     covers: (n: string, rows: number, last: string) =>
-      `The chain covers every audit row, whatever the list below shows: ${n} chained row${rows === 1 ? "" : "s"} recomputed, up to #${last}.`,
+      `The chain covers every audit row, whatever the list shows: ${n} chained row${rows === 1 ? "" : "s"} recomputed, up to #${last}.`,
     filteredNote: " The list is filtered (scope or filters), so some chain numbers are not in it.",
     noChained: "No chained row yet.",
     broken: "Chain broken",
@@ -116,7 +116,7 @@ export const AUDIT = defineMessages(
     retry: "Thử lại",
     verified: "Chuỗi đã được xác minh",
     covers: (n: string, _rows: number, last: string) =>
-      `Chuỗi bao phủ mọi dòng nhật ký, bất kể danh sách bên dưới hiển thị gì: đã tính lại ${n} dòng có chuỗi, đến #${last}.`,
+      `Chuỗi bao phủ mọi dòng nhật ký, bất kể danh sách hiển thị gì: đã tính lại ${n} dòng có chuỗi, đến #${last}.`,
     filteredNote: " Danh sách đang được lọc (phạm vi hoặc bộ lọc), nên một số số chuỗi không có trong đó.",
     noChained: "Chưa có dòng nào được nối chuỗi.",
     broken: "Chuỗi bị đứt",

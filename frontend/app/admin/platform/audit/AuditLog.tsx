@@ -166,6 +166,13 @@ export default function AuditLog() {
     },
   ], [t, formatDateTime, everything]);
 
+  // A broken or unread chain is news and comes first; a verified one is a note under the list.
+  const chainAlarm = verify.isError || verify.data?.ok === false;
+  const chain = (
+    <ChainStatus verify={verify.data} loading={verify.isLoading} error={verify.error as Error | null}
+      onRetry={() => verify.refetch()} filtered={narrowed || !everything || filters.scope !== "all"} />
+  );
+
   return (
     <PageFrame>
       <PageHeader
@@ -187,8 +194,7 @@ export default function AuditLog() {
         }
       />
 
-      <ChainStatus verify={verify.data} loading={verify.isLoading} error={verify.error as Error | null}
-        onRetry={() => verify.refetch()} filtered={narrowed || !everything || filters.scope !== "all"} />
+      {chainAlarm && chain}
 
       <div style={{ marginBottom: SPACE.md }}>
         <AuditFilterBar everything={everything} onEverything={setEverything} />
@@ -243,6 +249,8 @@ export default function AuditLog() {
           )}
         </div>
       )}
+
+      {!chainAlarm && <div style={{ marginTop: SPACE.lg }}>{chain}</div>}
 
       <AuditDrawer row={open} onClose={() => setOpenId(null)} />
     </PageFrame>
