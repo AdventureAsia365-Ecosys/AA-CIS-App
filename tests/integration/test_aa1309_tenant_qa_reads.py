@@ -250,13 +250,17 @@ async def test_a_failed_flag_that_is_not_in_the_ledger_is_counted_and_listed(ctx
         # the writer stores this flag without "passed"; a ledger entry without it is no failure
         "no passed key": ("facebook", [{"gate": "F2_lexicon"}],
                           [{"gate": "within_tenant_reuse", "blocking": False, "similarity": 0.95}]),
+        # edit logs, the degraded marker and a flag without a name are no finding: no number, but still a list filter
+        "edited": ("blog", None, [_entry("F13_autofix", **warn), _entry("F7_faq_autofix", **warn),
+                                  _entry("F13_final_pass", **warn), _entry("F15_stock_cut", **warn),
+                                  _entry("degraded", **warn), {"passed": False}]),
     }
     ids = {}
     for name, (channel, ledger, flags) in pieces.items():
         ids[name] = await _piece(pool, tenant, channel, "approved", 1)
         await pool.execute(
             "UPDATE acp_shared.content_piece SET gate_ledger = $2::jsonb, flags = $3::jsonb WHERE piece_id = $1::uuid",
-            ids[name], json.dumps(ledger), None if flags is None else json.dumps(flags))
+            ids[name], json.dumps(ledger or []), None if flags is None else json.dumps(flags))
 
     stats = await admin_content_quality.stats(_request(pool), days=30, tenant_id=str(tenant), x_admin_secret=SECRET)
     rows = {(g["gate"], g["channel"]): g for g in stats["gates"]}
@@ -268,9 +272,12 @@ async def test_a_failed_flag_that_is_not_in_the_ledger_is_counted_and_listed(ctx
         opened = await _pieces(pool, tenant, gate=gate, channel=channel, date_from=stats["date_from"])
         assert opened["total"] == len(opened["data"]) == g["failed"], (gate, channel)
     hygiene = await _pieces(pool, tenant, gate="F13_hygiene", date_from=stats["date_from"])
-    assert {p["piece_id"] for p in hygiene["data"]} == set(ids.values()) - {ids["passed"], ids["no passed key"]}
+    assert {p["piece_id"] for p in hygiene["data"]} == set(ids.values()) - {ids["passed"], ids["no passed key"], ids["edited"]}
     reuse = await _pieces(pool, tenant, gate="within_tenant_reuse", date_from=stats["date_from"])
     assert [p["piece_id"] for p in reuse["data"]] == [ids["no passed key"]]
+    for gate in ("F13_autofix", "degraded"):
+        edited = await _pieces(pool, tenant, gate=gate, date_from=stats["date_from"])
+        assert [p["piece_id"] for p in edited["data"]] == [ids["edited"]], gate
     assert hygiene["by_channel"] == {"blog": 4, "linkedin": 1}
 
     blog, linkedin = rows[("F9_cta_fact", "blog")], rows[("F9_cta_fact", "linkedin")]

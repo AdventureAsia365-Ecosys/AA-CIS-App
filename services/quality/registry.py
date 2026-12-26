@@ -90,6 +90,10 @@ GATE_CONSTANTS: dict[str, str] = {k: v for k, v in dict(globals()).items()
                                   if k.isupper() and isinstance(v, str) and k not in
                                   ("TAXONOMY_VERSION",)}
 
+# AA-1309 — flags that say an automatic edit was made. The text was corrected, so they are no finding and the gate
+# numbers leave them out.
+EDIT_LOG_FLAGS: tuple[str, ...] = (F7_FAQ_AUTOFIX, F13_AUTOFIX, F13_FINAL_PASS, F15_STOCK_CUT)
+
 # AA-924 — merged T10 ledger entries: each one folds these legacy gates ("sources"), in legacy ledger order. A
 # finding of a merged entry names its source; quality_gates.expand_ledger rebuilds one legacy entry per source.
 # F15_voice is in both: its stock findings (STOCK_PATTERNS, template lines) sit in F2_lexicon, the rest in F15_voice.
