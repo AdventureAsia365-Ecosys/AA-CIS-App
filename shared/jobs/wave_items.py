@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Iterable, Mapping
 
 WAVE_SLOT_KINDS = frozenset({"s1_rewrite", "a3_atomize"})   # the two long wave kinds (leave_a_slot)
+WAVE_SLOT_RESERVE = 1  # technical-constant: main slots of a worker the wave kinds never take (a tenant's draft finds one)
 
 # AA-1474: an item of an open rerun wave (alias `j` = shared.job): a rewrite or atomize of a tour the wave expects.
 # A publish one person asked for (the `atomize_created_by` of the approve / review / draft / promote routes) is not one,
@@ -20,10 +21,10 @@ HOLD_WAVE_ITEMS_SQL = f"""AND NOT (coalesce(j.progress ? '{WAITING_KEY}', false)
 
 
 def leave_a_slot(caps: Mapping[str, int], max_parallel: int, running_kinds: Iterable[str]) -> dict[str, int]:
-    """``caps`` of a claim without the two wave kinds when they already run in all of a worker's main slots but one:
-    a tenant's draft must find a slot whatever the atomize setting is. With atomize at 1 their own caps (6 + 1 of 8
-    slots) already do this. Used by the worker and by the backlog sample, so the two cannot drift."""
+    """``caps`` of a claim without the two wave kinds when they already run in all of a worker's main slots but
+    WAVE_SLOT_RESERVE: a tenant's draft must find a slot whatever the atomize setting is. With atomize at 1 their own
+    caps (6 + 1 of 8 slots) already do this. Used by the worker and by the backlog sample, so the two cannot drift."""
     running = sum(1 for kind in running_kinds if kind in WAVE_SLOT_KINDS)
-    if running < max(1, max_parallel - 1):
+    if running < max(1, max_parallel - WAVE_SLOT_RESERVE):
         return dict(caps)
     return {name: cap for name, cap in caps.items() if name not in WAVE_SLOT_KINDS}

@@ -5,13 +5,16 @@ import ast
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
 import services.jobs  # noqa: F401 — registers the kinds
+from api.routers import admin_job_runner
 from scripts.aa1474 import wave_db_time
 from shared import settings
-from shared.jobs import db_budget, lanes, wave_items, worker
+from shared.jobs import backlog, db_budget, lanes, wave_items, worker
 from shared.jobs.registry import get_kind
 
 HOUR = datetime(2027, 1, 5, 10, tzinfo=timezone.utc)
@@ -60,11 +63,11 @@ def test_every_person_publish_names_an_actor_the_cap_never_holds():
 
 class _Conn:
     def __init__(self):
-        self.hour, self.open, self.paused_this_hour, self.seconds = HOUR, 1, False, 1000.0
+        self.hour, self.open, self.passed_cap, self.seconds = HOUR, 1, 0, 1000.0
         self.readings, self.sql = 0, []
 
     async def fetchrow(self, sql, *args):
-        return {"hour": self.hour, "open_waves": self.open, "paused_this_hour": self.paused_this_hour}
+        return {"hour": self.hour, "open_waves": self.open, "passed_cap": self.passed_cap}
 
     async def fetchval(self, sql, *args):
         self.readings += 1
@@ -212,11 +215,66 @@ async def test_a_counter_that_falls_gives_no_time_back(world):
 
 @pytest.mark.asyncio
 async def test_a_new_worker_keeps_the_pause_of_this_hour(world):
-    world.conn.paused_this_hour = True
+    world.conn.passed_cap = 100
     assert await world.tick() is True
     assert await world.tick() is True
-    world.conn.hour = HOUR + timedelta(hours=1)
+    world.conn.hour, world.conn.passed_cap = HOUR + timedelta(hours=1), 0
     assert await world.tick() is False
+
+
+@pytest.mark.asyncio
+async def test_a_running_worker_honours_a_pause_another_worker_makes_later(world):
+    assert await world.tick() is False
+    assert await world.tick(used=20) is False                 # its own count is far below the cap
+    world.conn.passed_cap = 100
+    assert await world.tick(used=5) is True
+    assert "100 seconds an hour" in world.conn.last(db_budget.MARK_JOBS_SQL)[0]
+    assert await world.tick(used=5) is True
+    world.cap = 60                                            # lower: that much was used, it still holds
+    assert await world.tick() is True
+    world.cap = 200
+    assert await world.tick() is False
+    world.conn.passed_cap = 100                               # a worker that has not read the new cap yet pauses again
+    assert await world.tick() is False
+
+
+@pytest.mark.asyncio
+async def test_a_removed_cap_ends_the_pause_of_another_worker(world):
+    world.conn.passed_cap = 100
+    assert await world.tick() is True
+    world.cap = 0
+    assert await world.tick() is False
+    assert world.conn.last(db_budget.RESUME_SQL) == ("db_time",)
+
+
+# ── the cap other readers show ───────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("stored, in_force, starved", [(4, 1, False), (1, 4, True), (1, 1, False)])
+def test_the_backlog_sample_uses_the_cap_in_force_not_the_one_of_the_worker_start(monkeypatch, stored, in_force, starved):
+    monkeypatch.setattr(lanes.settings, "get", lambda key, tenant_id=None: in_force)
+    kind = {"a3_atomize": get_kind("a3_atomize")}
+    monkeypatch.setattr(backlog, "overdue_factor", lambda: 2.0)
+    ago = {n: HOUR - timedelta(seconds=n) for n in (5, 60, 900, 3600)}
+    w = {"worker_id": "w", "alive": True, "fresh": True, "max_parallel": 8, "caps": {"a3_atomize": stored},
+         "started_at": ago[3600], "last_seen_at": ago[5], "task_revision": None}
+    running = [{"id": "r", "kind": "a3_atomize", "locked_by": "w", "started_at": ago[60], "attempt_started_at": None}]
+    queued = [{"kind": "a3_atomize", "n": 1, "oldest_run_after": ago[900]}]
+    out = backlog.backlog_sample(queued, running, [w], kind, HOUR, ago[900])
+    assert bool(out["starved"]) is starved
+
+
+@pytest.mark.asyncio
+async def test_the_jobs_page_shows_the_cap_in_force(monkeypatch):
+    pool = SimpleNamespace(fetch=AsyncMock(return_value=[]))
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=pool)))
+
+    async def shown():
+        out = await admin_job_runner.summary(request)
+        return {k["kind"]: k["concurrency"] for k in out["kinds"]}
+
+    assert (await shown())["a3_atomize"] == 1
+    monkeypatch.setattr(lanes.settings, "get", lambda key, tenant_id=None: 3)
+    assert (await shown())["a3_atomize"] == 3
 
 
 # ── the measuring script ─────────────────────────────────────────────────────────────────────

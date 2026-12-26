@@ -11,6 +11,7 @@ import asyncio
 import json
 import os
 import sys
+from datetime import timedelta
 from unittest.mock import patch
 
 import asyncpg
@@ -121,6 +122,9 @@ async def test_over_the_cap_the_wave_waits_and_everything_else_runs(pool, monkey
             await _job(pool, TOURS[1], kind="revalidate", by="admin:revalidate"), await _job(pool, TOURS[4]),
             await _job(pool, kind="t9_write")}
     assert await tick(seconds[0]) is False
+    other_now = [0.0]
+    other = db_budget.DbBudget(clock=lambda: other_now[0])          # a second live worker, no pause yet
+    assert await other.tick(pool) is False
     assert await tick("1150") is True
     late = await _job(pool, TOURS[2])                              # queued after the check: held too
     assert {j.id for j in await _claim_all(pool, hold_wave_items=True)} == free
@@ -138,6 +142,15 @@ async def test_over_the_cap_the_wave_waits_and_everything_else_runs(pool, monkey
     assert due == {}                                               # they wait by design, not starved
 
     assert await db_budget.DbBudget(clock=lambda: 0.0).tick(pool) is True      # a new worker keeps the pause
+    other_now[0] += db_budget.CHECK_EVERY_S
+    monkeypatch.setattr(db_budget, "DB_SECONDS_SQL", "SELECT 1010::float")
+    assert await other.tick(pool) is True                          # so does a running one that counted only 10 s
+    cap[0] = 200
+    assert await other.tick(pool) is False                         # a higher cap: its own count decides again
+    hour = await pool.fetchval("SELECT date_trunc('hour', now(), 'UTC')")
+    assert await pool.fetch(db_budget.PAUSE_SQL, "db_time", "zz", hour - timedelta(hours=1)) == []   # a late pause
+    cap[0] = 100
+    assert await tick("1152") is True
     await pool.execute("UPDATE shared.rerun_wave SET paused_at = paused_at - interval '1 hour' "
                        "WHERE id = $1::uuid", wave)
     assert await db_budget.DbBudget(clock=lambda: 0.0).tick(pool) is False     # the hour is over
@@ -168,8 +181,10 @@ async def test_a_wave_a_person_paused_is_left_to_that_person(pool, monkeypatch):
 async def test_the_counter_grows_with_the_work_of_this_login(pool):
     try:
         before = await pool.fetchval(db_budget.DB_SECONDS_SQL)
-    except asyncpg.PostgresError as e:
-        pytest.skip(f"pg_stat_statements is not loaded here: {type(e).__name__}")
+    except asyncpg.ObjectNotInPrerequisiteStateError as e:
+        # The extension exists but the server does not preload it (CI). The query was still parsed and planned against
+        # the real function, so a wrong column or name fails here instead of skipping.
+        pytest.skip(f"pg_stat_statements is not preloaded here: {e}")
     await pool.execute("SELECT pg_sleep(0.2)")
     assert await pool.fetchval(db_budget.DB_SECONDS_SQL) >= before + 0.2
 

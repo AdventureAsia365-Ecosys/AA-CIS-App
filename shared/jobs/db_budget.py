@@ -19,8 +19,10 @@ What happens over the cap (``DbBudget.tick`` -> True):
 - a tour a person publishes is never held (``wave_items.PERSON_PUBLISH_ACTORS``), even when an open wave lists it;
 - the next clock hour, a higher cap, or no cap lifts it. No bell: this is normal pacing, not an exception.
 
-A worker that starts inside a paused hour has no reading of that hour, so it keeps the pause until the hour ends or an
-administrator changes the cap. A worker that starts in an hour without a pause counts from its start.
+Several workers. Each counts from its own first reading of the hour, so their counts differ. A pause made in this hour by
+any worker holds all of them, at every check: its text names the cap that was passed, and the hold lasts until the hour
+ends or the cap in force is higher than that one (or removed). A worker that starts in an hour without a pause counts
+from its start.
 
 Fail open: a reading that fails holds nothing and logs ``wave_db_budget_unreadable``. Time nobody watched (no cap, failed
 readings, a check that came late) is never charged to an hour: the count goes on from the next reading.
@@ -46,8 +48,8 @@ logger = structlog.get_logger()
 
 OPEN_WAVES_SQL = """
     SELECT date_trunc('hour', now(), 'UTC') AS hour, count(*)::int AS open_waves,
-           coalesce(bool_or(paused_by = $1 AND paused_at >= date_trunc('hour', now(), 'UTC')), false)
-               AS paused_this_hour
+           coalesce(max(substring(pause_reason FROM '([0-9]+) seconds')::int)
+                    FILTER (WHERE paused_by = $1 AND paused_at >= date_trunc('hour', now(), 'UTC')), 0) AS passed_cap
       FROM shared.rerun_wave WHERE status = 'open'
 """
 DB_SECONDS_SQL = """
@@ -56,9 +58,10 @@ DB_SECONDS_SQL = """
      WHERE userid = (SELECT oid FROM pg_roles WHERE rolname = current_user)
        AND dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
 """
+# Only inside the hour the reading was made in: a pause written after the turn of the hour would hold the next one.
 PAUSE_SQL = """
     UPDATE shared.rerun_wave SET paused_at = now(), paused_by = $1, pause_reason = left($2, 500)
-     WHERE status = 'open' AND paused_at IS NULL
+     WHERE status = 'open' AND paused_at IS NULL AND date_trunc('hour', now(), 'UTC') = $3
  RETURNING id::text AS id
 """
 RESUME_SQL = """
@@ -86,9 +89,11 @@ def cap_seconds() -> int:
         return 0
 
 
-def pause_reason(used: float, cap: int, hour: datetime) -> str:
-    return (f"Database time cap reached: CIS used {used:.0f} of {cap} seconds this hour. New tours of the wave start "
-            f"again at {hour + timedelta(hours=1):%H:%M} UTC; tours already running finish.")
+def pause_reason(used: Optional[float], cap: int, hour: datetime) -> str:
+    """``used`` None = another worker's count. OPEN_WAVES_SQL reads the cap back from "<cap> seconds": keep that form."""
+    what = f"{cap} seconds an hour" if used is None else f"CIS used {used:.0f} of {cap} seconds this hour"
+    return (f"Database time cap reached: {what}. New tours of the wave start again at "
+            f"{hour + timedelta(hours=1):%H:%M} UTC; tours already running finish.")
 
 
 class DbBudget:
@@ -102,7 +107,7 @@ class DbBudget:
         self._total: Optional[float] = None    # the counter at the last reading, None = start from the next one
         self._read_at = 0.0                    # when that reading was made
         self._used = 0.0                       # seconds since the start of _hour (or since the first reading in it)
-        self._inherited = False                # paused in this hour by a worker that is gone: its count is unknown
+        self._passed_cap = 0                   # the highest cap a pause of this hour names (any worker's), 0 = none
         self.holding = False
 
     async def tick(self, pool) -> bool:
@@ -120,11 +125,11 @@ class DbBudget:
             return False
         try:
             async with pool.acquire() as conn:
-                reason = await self._over(conn, cap, first=first, changed=changed) if cap else None
+                reason = await self._over(conn, cap) if cap else None
                 self.holding = reason is not None
                 if reason:
                     async with conn.transaction():
-                        await conn.fetch(PAUSE_SQL, WAVE_PAUSED_BY_DB_TIME, reason)
+                        await conn.fetch(PAUSE_SQL, WAVE_PAUSED_BY_DB_TIME, reason, self._hour)
                         await conn.execute(MARK_JOBS_SQL, reason)
                 elif was or first or changed:
                     await self._lift(conn)
@@ -138,27 +143,23 @@ class DbBudget:
                         used_seconds=round(self._used, 1))
         return self.holding
 
-    async def _over(self, conn, cap: int, *, first: bool, changed: bool) -> Optional[str]:
+    async def _over(self, conn, cap: int) -> Optional[str]:
         """Why the wave items wait now, None when they may start."""
         waves = await conn.fetchrow(OPEN_WAVES_SQL, WAVE_PAUSED_BY_DB_TIME)
         hour = waves["hour"]
-        if first:
-            self._inherited = bool(waves["paused_this_hour"])
-        if changed or (self._hour is not None and hour != self._hour):
-            self._inherited = False
         if hour != self._hour:
-            self._hour, self._used = hour, 0.0
+            self._hour, self._used, self._passed_cap = hour, 0.0, 0
         if not waves["open_waves"]:
-            self._total, self._inherited = None, False   # nothing to hold: the next wave starts a new count
+            self._total, self._passed_cap = None, 0   # nothing to hold: the next wave starts a new count
             return None
+        self._passed_cap = max(self._passed_cap, waves["passed_cap"])
         total = float(await conn.fetchval(DB_SECONDS_SQL))
         if self._total is not None:
             self._used += max(0.0, total - self._total)
         self._total, self._read_at = total, self._clock()
-        if self._inherited:
-            return (f"Database time cap reached: {cap} seconds an hour. New tours of the wave start again at "
-                    f"{hour + timedelta(hours=1):%H:%M} UTC; tours already running finish.")
-        return pause_reason(self._used, cap, hour) if self._used >= cap else None
+        if self._used >= cap:
+            return pause_reason(self._used, cap, hour)
+        return pause_reason(None, cap, hour) if self._passed_cap >= cap else None
 
     @staticmethod
     async def _lift(conn) -> None:

@@ -18,7 +18,7 @@ when it is starved:
       (max_parallel - running rows locked_by it outside the monitoring lane; a monitoring kind: a free slot of that
       lane, AA-1178), the kind survives that worker's claim rule
       (worker.claim_caps_for, the same function Worker.claim_caps runs), and the kind's global
-      running count is below that worker's cap for it.
+      running count is below that worker's cap for it (AA-1474: the cap in force for a settings-driven kind).
 
 How long it has been starved: (a) since the last worker was seen alive (or since run_after when no
 worker row exists; since run_after for an unregistered kind); (b) since the capacity last freed up
@@ -91,6 +91,12 @@ def _caps(v: Any) -> dict[str, int]:
     return {str(k): int(c) for k, c in (v or {}).items()}
 
 
+def _caps_in_force(w: Mapping, now_caps: Mapping[str, int]) -> dict[str, int]:
+    """AA-1474: a worker's caps as its next claim reads them. shared.job_worker holds the caps of the worker's start;
+    a kind with a settings-driven cap (JobKind.concurrency_cap) takes the cap in force now instead."""
+    return {kind: now_caps.get(kind, cap) for kind, cap in _caps(w["caps"]).items()}
+
+
 def _ts(v: Any) -> Optional[datetime]:
     """A timestamptz from the row, or the ISO string jsonb_build_object wrote; None if unparsable."""
     if v is None or isinstance(v, datetime):
@@ -150,6 +156,7 @@ def backlog_sample(queued: Iterable[Mapping], running: Iterable[Mapping], worker
     # force are read once per sample, so every worker of this sample is judged on the same values.
     monitor = frozenset(name for name in background if getattr(kinds[name], "monitor", False))
     background_max, monitor_max = lanes.background_max_running(), lanes.monitor_max_running()
+    now_caps = {name: k.cap() for name, k in kinds.items() if getattr(k, "concurrency_cap", None) is not None}
     running_by_kind: dict[str, int] = {}
     for r in running:
         running_by_kind[r["kind"]] = running_by_kind.get(r["kind"], 0) + 1
@@ -162,7 +169,7 @@ def backlog_sample(queued: Iterable[Mapping], running: Iterable[Mapping], worker
         running_mon = sum(1 for r in mine if r["kind"] in monitor)
         running_bg = sum(1 for r in mine if r["kind"] in background and r["kind"] not in monitor)
         free = int(w["max_parallel"]) - (len(mine) - running_mon)      # main slots (AA-1178: monitors have their own)
-        claim_caps = claim_caps_for(int(w["max_parallel"]), _caps(w["caps"]), free, running_bg, background,
+        claim_caps = claim_caps_for(int(w["max_parallel"]), _caps_in_force(w, now_caps), free, running_bg, background,
                                     running_monitor=running_mon, monitor=monitor,
                                     background_max=background_max, monitor_max=monitor_max)
         claim_caps = leave_a_slot(claim_caps, int(w["max_parallel"]), [r["kind"] for r in mine])   # AA-1474
