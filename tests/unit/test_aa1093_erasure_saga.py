@@ -229,6 +229,12 @@ def test_latest_report_per_mode_wins():
 
 # ── guards and the approval ─────────────────────────────────────────────────────────────────────────────────────────
 
+@pytest.mark.parametrize("environment", ["dev", "", "staging", "production"])
+def test_request_guard_keeps_the_synthetic_rule_everywhere_but_prod(environment):
+    assert saga.request_guard(_request(), environment=environment) == []
+    assert any("synthetic" in r for r in saga.request_guard(_request(is_synthetic=False), environment=environment))
+
+
 def test_request_guard_refuses_the_pilot_and_non_synthetic_on_dev_and_in_a_drill():
     assert saga.request_guard(_request(), environment="dev") == []
     assert saga.request_guard(_request(is_synthetic=False), environment="prod") == []
