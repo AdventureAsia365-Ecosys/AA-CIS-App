@@ -96,8 +96,8 @@ SELECT count(*)::int AS eligible,
   FROM e"""
 
 # Master of each live tour: current writer, quality score, newer generated version waiting / rejected. The kept set
-# of AA-645 (masters kept on the v1 writer on purpose) is read from one shared.rerun_wave row; NULL when it is not
-# recorded (the row then shows "expected gap unavailable").
+# of AA-645 (masters kept on the v1 writer on purpose) is read from one shared.rerun_wave row; without that row no tour
+# is kept, so every tour on another writer counts as a gap.
 KEPT_WAVE_NAME = "aa645-kept-on-v1"
 MASTER = f"""
 WITH {LIVE},
@@ -116,8 +116,7 @@ nw AS (
       FROM cur c)
 SELECT count(*)::int AS live,
        count(*) FILTER (WHERE writer_version = 'v2')::int AS writer_v2,
-       CASE WHEN EXISTS (SELECT 1 FROM kept)
-            THEN count(*) FILTER (WHERE tour_id IN (SELECT tour_id FROM kept_ids))::int END AS kept_live,
+       count(*) FILTER (WHERE tour_id IN (SELECT tour_id FROM kept_ids))::int AS kept_live,
        count(*) FILTER (WHERE quality_score_id IS NOT NULL)::int AS with_quality_score,
        count(*) FILTER (WHERE newest_status IN ('pending', 'hitl'))::int AS newer_waiting_review,
        count(*) FILTER (WHERE newest_status IN ('rejected', 'failed'))::int AS newer_rejected,
