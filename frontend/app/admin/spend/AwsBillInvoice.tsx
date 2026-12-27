@@ -303,7 +303,7 @@ function RecordModal({ b, onClose, onDone }: {
     setTouched(true);
     if (Object.keys(errors).length === 0) save.mutate();
   };
-  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged(form, EMPTY_FORM), { saving: save.isPending });
+  const { ifClean, unsavedDialog } = useUnsavedClose(file !== null || draftChanged(form, EMPTY_FORM), { saving: save.isPending });
   const close = () => ifClean(onClose);
   return (
     <Modal open onClose={save.isPending ? () => {} : close} width={480}

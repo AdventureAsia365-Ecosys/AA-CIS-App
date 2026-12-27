@@ -13,6 +13,7 @@ import {
   Badge, Button, DataTable, Drawer, Field, Input, K, LinkButton, Modal, Select, Textarea, apiErrorMessage, apiGet,
   apiSend, useFormat, useToast, useUnsavedClose, type ColumnDef, type Tone, SPACE, TYPE,
 } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import { levelTone, type AttentionItem, type StatusResp } from "@/lib/opsStatus";
 import {
   INCIDENTS_QUERY_KEY, INCIDENT_STATUSES, SEVERITIES, incidentTone, titleFromItem, titleOk, type Incident,
@@ -44,21 +45,23 @@ function DeclareDialog({ items, range, onClose }: { items: AttentionItem[]; rang
   const first = items[0];
   const [itemId, setItemId] = useState<string>(first ? first.id : BY_HAND);
   const item = items.find((i) => i.id === itemId);
-  // The title an alert fills in is not typed: only a title the person changed counts as unsaved.
-  const [filled, setFilled] = useState(titleFromItem(first?.title));
-  const [title, setTitle] = useState(filled);
-  const [sev, setSev] = useState<string>(first && SEVERITIES.includes(first.severity as never) ? first.severity : "sev2");
-  const [app, setApp] = useState<string>(first?.app ?? "shared");
+  // What an alert fills in is not typed: only what the person changed after that counts as unsaved.
+  const [filled, setFilled] = useState({ title: titleFromItem(first?.title), app: first?.app ?? "shared",
+    sev: first && SEVERITIES.includes(first.severity as never) ? first.severity as string : "sev2" });
+  const [title, setTitle] = useState(filled.title);
+  const [sev, setSev] = useState(filled.sev);
+  const [app, setApp] = useState<string>(filled.app);
   const [summary, setSummary] = useState("");
   const [busy, setBusy] = useState(false);
   const pick = (id: string) => {
     setItemId(id);
     const it = items.find((i) => i.id === id);
     if (it) {
-      setTitle(titleFromItem(it.title));
-      setFilled(titleFromItem(it.title));
-      if (SEVERITIES.includes(it.severity as never)) setSev(it.severity);
-      setApp(it.app);
+      const next = { title: titleFromItem(it.title), app: it.app as string, sev: SEVERITIES.includes(it.severity as never) ? it.severity as string : sev };
+      setFilled(next);
+      setTitle(next.title);
+      setSev(next.sev);
+      setApp(next.app);
     }
   };
   const save = async () => {
@@ -77,7 +80,7 @@ function DeclareDialog({ items, range, onClose }: { items: AttentionItem[]; rang
       setBusy(false);
     }
   };
-  const { ifClean, unsavedDialog } = useUnsavedClose(title.trim() !== filled.trim() || !!summary.trim(), { saving: busy });
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged({ title, app, sev, summary }, { ...filled, summary: "" }), { saving: busy });
   const close = () => ifClean(onClose);
   return (
     <Modal open onClose={close} title={t("declareTitle")} testId="status-incident-declare-dialog"
