@@ -9,7 +9,7 @@
   POST /admin/job-runner/erasure/requests/{request_id}/approve  {"fingerprint", "snapshot_id"}: approve the combined
                                                               fingerprint (Cognito administrator only, within 24 h
                                                               of the fingerprint, apply switch on, never the pilot,
-                                                              outside prod: synthetic only); the apps then apply, CIS last
+                                                              outside prod synthetic only); then all apply, CIS last
   POST /admin/job-runner/erasure/requests/{request_id}/new-round  start a new DRY RUN round (in failed: after an
                                                               expired approval, a plan_changed, a failed step or a
                                                               census above 0; refused once the CIS apply job started)
