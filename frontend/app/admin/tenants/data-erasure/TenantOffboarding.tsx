@@ -35,6 +35,9 @@ function stepTone(s: string): "neutral" | "info" | "success" | "danger" {
   return s === "done" ? "success" : s === "failed" ? "danger" : s === "active" ? "info" : "neutral";
 }
 
+/** A failed call interrupts a screen reader; an accepted one is read when it is idle. */
+const noteRole = (tone: string) => (tone === "danger" ? "alert" : "status");
+
 type Sent = { ok: true; data: Record<string, unknown> } | { ok: false; status: number; message: string };
 
 async function post(path: string, body: Record<string, unknown>, noAnswer: string): Promise<Sent> {
@@ -276,7 +279,7 @@ function RequestDetail({ id, onChanged }: { id: string; onChanged: () => void })
     <div data-testid="tenant-erasure-detail">
       <Section style={SECTION_GAP} title={<>{t("detailTitle")} · <TenantName id={req.tenant_id} /></>}
         actions={<DetailActions req={req} busy={busy} act={act} />}>
-        {note && <Callout tone={note.tone} role={note.tone === "danger" ? "alert" : "status"} style={NOTICE_GAP}>{note.text}</Callout>}
+        {note && <Callout tone={note.tone} role={noteRole(note.tone)} style={NOTICE_GAP}>{note.text}</Callout>}
         <DetailFacts req={req} />
         <BlockerList req={req} />
       </Section>
@@ -374,7 +377,7 @@ function DrillSection({ onStarted }: { onStarted: (requestId: string | undefined
   return (
     <Section style={SECTION_GAP} title={t("drillTitle")} testId="tenant-erasure-drill">
       <p style={{ ...hintStyle, margin: `0 0 ${SPACE.sm}` }}>{t("drillHelp")}</p>
-      {drillNote && <Callout tone={drillNote.tone} role={drillNote.tone === "danger" ? "alert" : "status"} style={NOTICE_GAP}>{drillNote.text}</Callout>}
+      {drillNote && <Callout tone={drillNote.tone} role={noteRole(drillNote.tone)} style={NOTICE_GAP}>{drillNote.text}</Callout>}
       <div style={{ display: "flex", gap: SPACE.sm, alignItems: "flex-end", flexWrap: "wrap" }}>
         <div style={{ minWidth: 260, flex: "1 1 260px" }}>
           <TenantSelect value={drillTenant} onChange={(id) => setDrillTenant(id)} includeInactive
