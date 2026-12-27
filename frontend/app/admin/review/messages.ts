@@ -194,6 +194,7 @@ export const M = defineMessages(
     // API errors
     revalStartFailed: (status: number) => `Could not start re-validation (${status})`,
     regenStartFailed: (status: number) => `Could not start regeneration (${status})`,
+    regenInProgress: "this tour is already being rewritten. Try again when that rewrite has ended.",
   },
   {
     untitledTour: "Tour chưa có tên",
@@ -343,5 +344,6 @@ export const M = defineMessages(
     markUnsupported: "Đánh dấu không có căn cứ",
     revalStartFailed: (status: number) => `Không bắt đầu được việc kiểm tra lại (${status})`,
     regenStartFailed: (status: number) => `Không bắt đầu được việc viết lại (${status})`,
+    regenInProgress: "tour này đang được viết lại. Hãy thử lại khi lần viết đó kết thúc.",
   },
 );

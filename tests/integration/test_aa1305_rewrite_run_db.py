@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("JWT_SECRET", "test-secret-not-used-to-sign-anything-real")
 from conftest import BATCH_ID, DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 from api.core.staff_authz import principal_from_role  # noqa: E402
-from api.routers.admin_pipeline import _publish, rewrite_runs as api  # noqa: E402
+from api.routers.admin_pipeline import TourRunRequest, _publish, rewrite_runs as api, runs  # noqa: E402
 from services.content_generation import human_lock, s1_daily_cap, s1_rewrite_run as service  # noqa: E402
 from shared import settings  # noqa: E402
 from shared.jobs import backlog, lanes, queue  # noqa: E402
@@ -37,6 +37,7 @@ CAPS = {"s1_rewrite": 6, "t9_write": 1}
 @pytest_asyncio.fixture
 async def pool(monkeypatch):
     monkeypatch.setattr(api, "verify_admin_secret", lambda _s: None)
+    monkeypatch.setattr(runs, "verify_admin_secret", lambda _s: None)
     monkeypatch.setattr(_publish, "_principal", lambda r: principal_from_role(r.role))
     monkeypatch.setattr(lanes, "rewrite_run_parallel", lambda: 3)
     p = await asyncpg.create_pool(DSN, min_size=1, max_size=8)
@@ -153,6 +154,68 @@ async def test_two_people_cannot_take_the_same_tour(pool):
     refused = [g for g in got if isinstance(g, HTTPException)]
     assert len(refused) == 1 and [t["tour_id"] for t in refused[0].detail["tours"]] == [TOURS[2]]
     assert await pool.fetchval("SELECT count(*) FROM shared.job WHERE payload ->> 'tour_id' = $1", TOURS[2]) == 1
+
+
+async def _regenerate(pool, tour, batch="b-1", **who):
+    req = TourRunRequest(tour_id=tour, batch_id=batch, tenant_id=MASTER)
+    return json.loads((await runs.run_tour_async(req, _request(pool, **who), x_admin_secret="s")).body)
+
+
+async def _regenerate_refused(pool, tour, **kw):
+    with pytest.raises(HTTPException) as e:
+        await _regenerate(pool, tour, **kw)
+    assert e.value.status_code == 409 and e.value.detail["code"] == "tours_refused"
+    [refused] = e.value.detail["tours"]
+    assert refused["reason"] == "in_progress" and refused["name"].startswith("zz1305 Quenna Walk")
+
+
+@pytest.mark.asyncio
+async def test_regenerate_refuses_a_tour_a_run_holds_and_allows_it_when_the_run_is_over(pool):
+    run_id = (await _start(pool, TOURS[:4], seo="minimal"))["run"]["run_id"]
+    taken = await _claim_all(pool)                              # three at work, the fourth waits
+    for tour in (TOURS[0], TOURS[3], TOURS[0].upper(), TOURS[0].replace("-", "")):
+        await _regenerate_refused(pool, tour)
+    assert await _queued(pool) == 4
+    assert (await _regenerate(pool, TOURS[7]))["dedup"] is False                            # a tour of no run
+    await _finish(pool, taken[0])
+    assert await queue.fail(pool, taken[1], "zz1305-w", "boom", retryable=False, cost_usd=0.0) == "failed"
+    await api.stop_rewrite_run(uuid.UUID(run_id), _request(pool))
+    await _regenerate_refused(pool, TOURS[2])                   # the run was stopped, this tour is still at work
+    for tour in (TOURS[0], TOURS[1], TOURS[3]):                 # done, failed, cancelled
+        assert (await _regenerate(pool, tour))["status"] == "queued"
+
+
+@pytest.mark.asyncio
+async def test_regenerate_refuses_a_tour_of_a_batch_or_of_another_regenerate_but_not_its_own_double_click(pool):
+    await queue.enqueue(pool, "s1_batch_ingest", {"tour_ids": [TOURS[3]]})                  # a job without a key
+    await _regenerate_refused(pool, TOURS[3])
+    both = await asyncio.gather(_regenerate(pool, TOURS[0]), _regenerate(pool, TOURS[0]))
+    assert sorted(o["dedup"] for o in both) == [False, True] and both[0]["job_id"] == both[1]["job_id"]
+    await _regenerate_refused(pool, TOURS[0], batch="b-2")
+    assert await _queued(pool) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_regenerate_with_another_spelling_of_the_id_still_holds_the_tour(pool):
+    for tour, spelled in ((TOURS[0], TOURS[0].upper()), (TOURS[1], TOURS[1].replace("-", ""))):
+        first = await _regenerate(pool, spelled)
+        assert (await _regenerate(pool, tour))["job_id"] == first["job_id"]                 # its own double click
+        await _regenerate_refused(pool, tour, batch="b-2")
+        with pytest.raises(HTTPException) as e:
+            await _start(pool, [tour], seo="minimal")
+        assert e.value.detail["code"] == "tours_refused"
+    assert await _queued(pool) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("who", [{}, {"person": WRITER, "role": "content"}], ids=["lead", "limited_writer"])
+async def test_a_regenerate_and_a_run_start_at_the_same_moment_queue_one_rewrite(pool, who):
+    for n, tour in enumerate(TOURS[:4]):
+        got = await asyncio.gather(_start(pool, [tour], key=TOURS[n], seo="minimal"), _regenerate(pool, tour, **who),
+                                   _regenerate(pool, tour, batch="b-2"), return_exceptions=True)
+        refused = [g for g in got if isinstance(g, HTTPException)]
+        assert len(refused) == 2 and {g.detail["code"] for g in refused} == {"tours_refused"}, got
+        assert await pool.fetchval("SELECT count(*) FROM shared.job WHERE payload ->> 'tour_id' = $1", tour) == 1
 
 
 @pytest.mark.asyncio
