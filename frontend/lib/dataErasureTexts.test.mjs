@@ -1,7 +1,8 @@
 // frontend/lib/dataErasureTexts.test.mjs
 // AA-839 — the texts of the Data erasure page's Apply panel (app/admin/tenants/data-erasure/messages.ts), EN and VI:
 //   1. the approver is the tech lead, as the DSAR runbook (section 3 step 2) and data standard DM-7.2 say;
-//   2. the confirm line reads right for no row, one row and several rows.
+//   2. the confirm line reads right for no row, one row and several rows;
+//   3. a DRY RUN over data that is not synthetic, outside production, locks the panel with the reason.
 // The message files import without an extension (the bundler's way); the hook below adds ".ts" for node.
 // Run: npm run test:unit.
 
@@ -17,7 +18,7 @@ registerHooks({
 });
 const { ER } = await import("../app/admin/tenants/data-erasure/messages.ts");
 const { ERASURE_WORDS_MESSAGES } = await import("./dataErasure.messages.ts");
-const { totalsRows, totalsSentence } = await import("./dataErasure.ts");
+const { applyGate, totalsRows, totalsSentence } = await import("./dataErasure.ts");
 
 test("1. the approver is the tech lead", () => {
   for (const lang of ["en", "vi"]) {
@@ -41,4 +42,32 @@ test("2. the confirm line for no row, one row and several", () => {
   assert.equal(line("vi", {}), `không có dòng nào, ${vi}`);
   assert.equal(line("vi", { delete: 1 }), `delete 1 dòng, ${vi}`);
   assert.equal(line("vi", { delete: 12, cascade: 40 }), `delete 12 · cascade 40 dòng, ${vi}`);
+});
+
+// Outside production an apply touches synthetic data only: the DRY RUN says it would be refused and the panel locks.
+const HASH = "a".repeat(64);
+const SETTINGS = { apply_enabled: true, dry_run_max_age_hours: 24, tenant_retention_days: 30 };
+const NOW = Date.parse("2026-12-27T12:00:00Z");
+const dryRun = (synthetic_only) => ({
+  id: "j1", kind: "data_erasure", status: "succeeded", error: null, progress: null, created_by: null, started_at: null,
+  created_at: "2026-12-27T11:00:00Z", finished_at: "2026-12-27T11:00:00Z",
+  payload: { subject: "traveller", mode: "dry_run", email_sha256: HASH },
+  result: { subject: "traveller", mode: "dry_run", fingerprint: HASH, blocked: false,
+    apply: { enabled: true, tenant_retention_days: null, needs: [], synthetic_only } },
+});
+const refused = (reason, rows = null) => ({ required: true, refused: true, code: "not_synthetic", reason, rows });
+
+test("3. a DRY RUN over data that is not synthetic locks the Apply panel and says why", () => {
+  const reasons = (v, lang) => applyGate(dryRun(v), SETTINGS, NOW, [], ERASURE_WORDS_MESSAGES[lang]).reasons;
+  for (const lang of ["en", "vi"]) {
+    const w = ERASURE_WORDS_MESSAGES[lang];
+    assert.deepEqual(reasons(refused("tenant"), lang), [w.notSyntheticTenant]);
+    assert.deepEqual(reasons(refused("rows", { synthetic: 5, not_synthetic: 2, no_tenant: 1 }), lang),
+      [w.notSyntheticRows(2, 1)]);
+    assert.deepEqual(reasons(refused("unreadable"), lang), [w.notSyntheticUnread]);
+    assert.match(w.notSyntheticRows(2, 1), /: 2; .*: 1\.$/);
+    assert.deepEqual(reasons({ required: true, refused: false, code: null, reason: null, rows: null }, lang), []);
+    assert.deepEqual(reasons(undefined, lang), []);
+  }
+  assert.equal(applyGate(dryRun(refused("tenant")), SETTINGS, NOW).open, false);
 });

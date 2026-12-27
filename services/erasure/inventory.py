@@ -341,6 +341,9 @@ class TravellerScan:
     exact: bool = False        # True: the whole value is the address; False: e-mail-shaped tokens inside text
     # redact: the SET clause used by the apply (alias-free column assignments)
     redact_set: Optional[str] = None
+    # SQL expression on alias t naming the row's tenant; None = the table has none, so outside prod a delete / redact
+    # of its rows is refused (synthetic.py)
+    tenant: Optional[str] = None
 
 
 TRAVELLER_EXACT: tuple[TravellerScan, ...] = (
@@ -352,13 +355,16 @@ TRAVELLER_EXACT: tuple[TravellerScan, ...] = (
 
 TRAVELLER_TEXT: tuple[TravellerScan, ...] = (
     TravellerScan("shared.notifications", "id", "t.payload::text", "delete",
-                  "a bell notification that carries the address"),
+                  "a bell notification that carries the address", tenant="t.tenant_id"),
     TravellerScan("shared.job", "id", "t.payload::text", "redact",
                   "a job payload must hold ids only (DM-6.3)",
+                  tenant="t.payload ->> 'tenant_id'",
                   redact_set="payload = jsonb_build_object('redacted', 'erasure')"),
     TravellerScan("shared.job", "id", "t.result::text", "redact", "a job result with the address",
+                  tenant="t.payload ->> 'tenant_id'",
                   redact_set="result = jsonb_build_object('redacted', 'erasure')"),
     TravellerScan("shared.job", "id", "t.error", "redact", "a job error with the address",
+                  tenant="t.payload ->> 'tenant_id'",
                   redact_set="error = 'redacted'"),
     TravellerScan("acp_shared.audit_log", "id", "t.details::text", "manual",
                   "append-only audit chain: needs a reviewed migration to redact, never an UPDATE"),
