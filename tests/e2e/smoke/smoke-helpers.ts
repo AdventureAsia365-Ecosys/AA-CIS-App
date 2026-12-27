@@ -9,6 +9,7 @@ import fs from 'fs';
 import path from 'path';
 import { canSeePage } from '../../../frontend/lib/rbac';
 import { recordAxe } from './axe';
+import { isTelemetryNoise } from '../helpers/telemetryNoise';
 
 export const SMOKE_RESULTS_DIR = 'tests/e2e/results/smoke';
 // Auth storage state holds LIVE session cookies — keep it OUT of the results dir that CI uploads
@@ -162,6 +163,7 @@ export function watchPage(page: Page): PageWatcher {
     if (msg.type() !== 'error') return;
     const text = msg.text();
     if (CONSOLE_ALLOWLIST.some((a) => text.includes(a))) return;
+    if (isTelemetryNoise(text, msg.location()?.url)) return;
     consoleErrors.push({ url: page.url(), text, source: msg.location()?.url || undefined });
   });
   page.on('pageerror', (err) => {
