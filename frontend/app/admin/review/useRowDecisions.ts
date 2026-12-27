@@ -22,7 +22,9 @@ export function useRowDecisions({ onApproved, onRejected, onRefused }: {
   const approveM = useMutation({
     mutationFn: approveReview,
     onSuccess: (r) => {
-      toast.success(t("approved"));
+      // The approval is saved even when the publish after it failed: then nothing went live.
+      if (r.exported === true) toast.success(t("approved"));
+      else toast.error(t("approvedNotLive"));
       onApproved(r);
     },
     onError: (e) => refused(e, t("approveFailed")),

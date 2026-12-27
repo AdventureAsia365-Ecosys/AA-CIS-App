@@ -40,6 +40,7 @@ export const M = defineMessages(
     unknownCountry: "Unknown",
     // page
     approved: "Approved",
+    approvedNotLive: "Approved, but publishing it to Master did not finish. Check the live version in Master Content.",
     approveFailed: "Approve failed",
     rejected: "Rejected",
     rejectFailed: "Reject failed",
@@ -200,6 +201,7 @@ export const M = defineMessages(
     untitledTour: "Tour chưa có tên",
     unknownCountry: "Không rõ",
     approved: "Đã duyệt",
+    approvedNotLive: "Đã duyệt nhưng bước đưa lên Master chưa hoàn tất. Hãy kiểm tra bản đang chạy ở Master Content.",
     approveFailed: "Duyệt thất bại",
     rejected: "Đã từ chối",
     rejectFailed: "Từ chối thất bại",

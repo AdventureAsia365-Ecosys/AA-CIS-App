@@ -32,9 +32,9 @@ FAKE_ARN = "arn:aws:iam::123456789012:role/FAKE-Task-Role"
 
 
 def _elapsed(fn) -> float:
-    t = time.perf_counter()
+    t = time.process_time()   # CPU time: a busy CI machine does not count as a slow scan
     fn()
-    return time.perf_counter() - t
+    return time.process_time() - t
 
 
 # ---------------------------------------------------------------- hygiene.py

@@ -27,9 +27,9 @@ FIXTURES = Path(__file__).parent
 
 
 def _elapsed(fn) -> float:
-    t = time.perf_counter()
+    t = time.process_time()   # CPU time: a busy CI machine does not count as a slow scan
     fn()
-    return time.perf_counter() - t
+    return time.process_time() - t
 
 
 def _old_matches(line: str, pos: int = 0) -> list[tuple[int, int]]:

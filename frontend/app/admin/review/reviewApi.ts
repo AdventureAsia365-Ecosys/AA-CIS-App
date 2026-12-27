@@ -79,7 +79,8 @@ export function reopenReview(id: string): Promise<unknown> {
 }
 
 // AA-1410: approve the ticked rows that would have published, one approve per row (the same checks as Approve)
-export type BatchApproveResult = { approved: number; refused: number;
+/** `not_live`: approved rows whose publish to Master failed after the approval was saved (counted in `approved` too). */
+export type BatchApproveResult = { approved: number; refused: number; not_live?: number;
   results: { review_id: string; approved: boolean; code: string | null; message: string | null }[] };
 
 export function approveReviewBatch(ids: string[]): Promise<BatchApproveResult> {

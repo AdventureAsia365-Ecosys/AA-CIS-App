@@ -77,24 +77,27 @@ async def admin_approve_review_batch(request: Request, body: ApproveBatchBody = 
     for review_id in ids:
         results.append(await _approve_one(review_id, request, x_admin_secret, eligible))
     approved = [r["review_id"] for r in results if r["approved"]]
+    # approved and saved, but the publish to Master after it failed (the approve route answers exported: false)
+    not_live = [r["review_id"] for r in results if r["approved"] and not r["exported"]]
     async with pool.acquire() as conn:
         await write_audit_log(conn, tenant_id=MASTER_TENANT_ID, actor=request_actor(request), action=AUDIT_ACTION,
                               resource_type="review_queue", resource_id=f"batch:{len(ids)}",
-                              details={"approved": approved, "rule_version": auto.RULE_VERSION,
+                              details={"approved": approved, "not_live": not_live, "rule_version": auto.RULE_VERSION,
                                        "refused": {r["review_id"]: r["code"] for r in results if not r["approved"]}})
-    logger.info("review_batch_approved", requested=len(ids), approved=len(approved))
-    return {"approved": len(approved), "refused": len(results) - len(approved), "results": results}
+    logger.info("review_batch_approved", requested=len(ids), approved=len(approved), not_live=len(not_live))
+    return {"approved": len(approved), "refused": len(results) - len(approved), "not_live": len(not_live),
+            "results": results}
 
 
 async def _approve_one(review_id: str, request: Request, secret: Optional[str], eligible: set) -> dict:
     if review_id not in eligible:
-        return {"review_id": review_id, "approved": False, "code": NOT_WOULD_PUBLISH,
+        return {"review_id": review_id, "approved": False, "exported": False, "code": NOT_WOULD_PUBLISH,
                 "message": NOT_WOULD_PUBLISH_MESSAGE}
     try:
         out = await admin_approve_review(review_id, request, None, secret)
     except HTTPException as exc:
         code, message = _refusal_of(exc)
-        return {"review_id": review_id, "approved": False, "code": code, "message": message}
+        return {"review_id": review_id, "approved": False, "exported": False, "code": code, "message": message}
     ok = (out or {}).get("status") == "approved"
-    return {"review_id": review_id, "approved": ok, "code": None if ok else str((out or {}).get("status")),
-            "message": None}
+    return {"review_id": review_id, "approved": ok, "exported": ok and (out or {}).get("exported") is True,
+            "code": None if ok else str((out or {}).get("status")), "message": None}
