@@ -49,7 +49,9 @@ export function ApproveWouldPublish({ rows, hidden, toast, onDone }: {
   const m = useMutation({
     mutationFn: () => approveReviewBatch(ids),
     onSuccess: (r) => {
-      if (r.approved > 0) toast.success(t("approved", r.approved));
+      const notLive = r.not_live ?? 0;
+      if (r.approved > notLive) toast.success(t("approved", r.approved - notLive));
+      if (notLive > 0) toast.error(t("notLive", notLive));
       if (r.refused > 0) toast.info(t("refused", r.refused));
       onDone();
     },
