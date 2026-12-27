@@ -15,7 +15,7 @@ import type { CutNote } from "@/lib/sentenceCut";
 export type Busy = "save" | "publish" | "checks" | null;
 
 export function useReviewActions(ws: ReviewWorkspace, onChanged: () => Promise<void>, queryKey: readonly unknown[],
-  onPublished: () => Promise<void>) {
+  onPublished: () => Promise<void>, onRefused?: (message: string) => void) {
   const t = useT(D);
   const toast = useToast();
   const qc = useQueryClient();
@@ -54,6 +54,7 @@ export function useReviewActions(ws: ReviewWorkspace, onChanged: () => Promise<v
       ok = true;
     } catch (e) {
       fail(e, t("publishFailed"));
+      onRefused?.(e instanceof Error ? e.message : t("publishFailed"));   // AA-1304: the tour workspace keeps the words
     } finally {
       setBusy(null);
     }

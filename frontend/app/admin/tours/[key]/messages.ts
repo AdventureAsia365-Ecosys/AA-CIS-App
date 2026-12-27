@@ -7,7 +7,7 @@ export const TW = defineMessages(
   {
     documentTitle: "Tour workspace",
     back: "Back to Master Content",
-    description: "Everything about this tour on one page, read only. Each Edit button opens the page where that part is changed; its approval rules stay as they are.",
+    description: "Everything about this tour on one page. Each Edit button opens the page where that part is changed; a version that waits for review is decided under History & approvals.",
     loading: "Loading the tour…",
     notFound: "No AA tour has this key.",
     loadFailed: "The tour could not be loaded.",
@@ -83,7 +83,8 @@ export const TW = defineMessages(
     providerText: "Provider named in the sheet",
     agencies: "Agencies holding this tour",
     // history
-    historyTitle: "History",
+    historyTitle: "History & approvals",
+    waitingBadge: "Waiting for review",
     versions: "Versions",
     reviews: "Review Queue",
     lifecycleEvents: "Lifecycle",
@@ -92,7 +93,7 @@ export const TW = defineMessages(
   {
     documentTitle: "Không gian tour",
     back: "Về Master Content",
-    description: "Mọi thứ của tour này trên một trang, chỉ đọc. Mỗi nút Sửa mở trang dùng để sửa phần đó; luật duyệt giữ nguyên.",
+    description: "Mọi thứ của tour này trên một trang. Mỗi nút Sửa mở trang dùng để sửa phần đó; phiên bản đang chờ duyệt được quyết định ở mục Lịch sử và duyệt.",
     loading: "Đang tải tour…",
     notFound: "Không có tour AA nào có mã này.",
     loadFailed: "Không tải được tour.",
@@ -160,7 +161,8 @@ export const TW = defineMessages(
     supplierNone: "Chưa nối nhà cung cấp.",
     providerText: "Nhà cung cấp ghi trong sheet",
     agencies: "Đại lý đang có tour này",
-    historyTitle: "Lịch sử",
+    historyTitle: "Lịch sử và duyệt",
+    waitingBadge: "Đang chờ duyệt",
     versions: "Phiên bản",
     reviews: "Review Queue",
     lifecycleEvents: "Vòng đời",

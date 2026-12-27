@@ -1,9 +1,10 @@
 "use client";
-// app/admin/tours/[key]/TourWorkspace.tsx — AA-1436 slice 1: the read-only tour workspace (one page per tour, design
+// app/admin/tours/[key]/TourWorkspace.tsx — AA-1436 slice 1: the tour workspace (one page per tour, design
 // option B of AA-1417): summary, missing data, days, places, photos, prices, supplier and history from ONE read
 // (backend GET /admin/tour-workspace/{key}, api/services/tour_workspace.py). The missing-data list uses the Data
-// coverage report's own rules (api/services/data_coverage/tour.py). Read only: each Edit / Open button goes to the
+// coverage report's own rules (api/services/data_coverage/tour.py). Each Edit / Open button goes to the
 // existing editor of that part (lib/tourWorkspace.ts editLink), whose route keeps its own POLICY and approval routing.
+// AA-1304 (slice 5): History & approvals starts with the version that waits for review and its decision (HeldReview.tsx).
 // Who: lib/rbac.ts PAGE_RULES /admin/tours (content.read), re-checked by the backend. No polling (S240).
 
 import { useQuery } from "@tanstack/react-query";
@@ -11,13 +12,14 @@ import { RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   ApiError, Badge, Button, Callout, DateText, EmptyState, FONT_MONO, K, KitLink, Money, PageFrame, PageHeader,
-  SPACE, Section, Spinner, TYPE, apiGet, useAdminIdentity, useT, Fact, FactList,
+  SPACE, Section, Spinner, ToastProvider, TYPE, apiGet, useAdminIdentity, useT, Fact, FactList,
 } from "../../../_kit";
 import { can } from "@/lib/rbac";
 import {
   dayLabel, editLink, gapCount, itemTone, placesByDay, sortedItems, stateTone, workspaceApi,
   type MissingItem, type Part, type Section as WsSection, type Workspace,
 } from "@/lib/tourWorkspace";
+import { HeldReview } from "./HeldReview";
 import { TW } from "./messages";
 
 type T = ReturnType<typeof useT<typeof TW.en>>;
@@ -240,7 +242,10 @@ function SupplierSection({ w, t }: { w: Workspace; t: T }) {
   );
 }
 
-function HistorySection({ w, t }: { w: Workspace; t: T }) {
+/** The anchor of History & approvals (the header's "Waiting for review" link). */
+const HISTORY_ID = "history-approvals";
+
+function HistorySection({ w, t, tourKey }: { w: Workspace; t: T; tourKey: string }) {
   const h = w.history;
   const list = (rows: { key: string; text: string; at: string | null }[]) =>
     rows.length === 0
@@ -256,6 +261,7 @@ function HistorySection({ w, t }: { w: Workspace; t: T }) {
       );
   return (
     <Section title={t("historyTitle")} actions={<EditButton section="history" w={w} t={t} />} testId="tw-history">
+      <HeldReview w={w} tourKey={tourKey} />
       <PartState part={h} t={t}>
         <FactList minColumn={220}>
           <Fact label={t("versions")}>{list((h.versions ?? []).map((v) => ({ key: v.id, at: v.created_at,
@@ -270,7 +276,23 @@ function HistorySection({ w, t }: { w: Workspace; t: T }) {
   );
 }
 
-export default function TourWorkspace({ tourKey }: { tourKey: string }) {
+/** The tour's state, and the way to the version that waits for review. */
+function HeaderBadges({ w, t }: { w: Workspace; t: T }) {
+  const s = w.summary;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
+      <Badge tone={stateTone(s.state)}>{t(STATE_LABEL[s.state])}</Badge>
+      {s.locked && <Badge tone="warning">{t("locked")}</Badge>}
+      {s.entry_origin === "manual" && <Badge tone="info">{t("handMade")}</Badge>}
+      {(w.history.waiting?.reviews?.length ?? 0) > 0 && (
+        <KitLink href={`#${HISTORY_ID}`} style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.accentDeep }}>
+          {t("waitingBadge")}</KitLink>
+      )}
+    </div>
+  );
+}
+
+function TourPage({ tourKey }: { tourKey: string }) {
   const t = useT(TW);
   const q = useQuery({
     queryKey: ["tour-workspace", tourKey],
@@ -288,7 +310,8 @@ export default function TourWorkspace({ tourKey }: { tourKey: string }) {
       </PageFrame>
     );
   }
-  if (q.isError || !q.data) {
+  // A failed re-read after a decision keeps the page (and what was just said) on screen.
+  if (!q.data) {
     const notFound = q.error instanceof ApiError && q.error.status === 404;
     return (
       <PageFrame width="wide">
@@ -307,13 +330,7 @@ export default function TourWorkspace({ tourKey }: { tourKey: string }) {
         documentTitle={`${s.name} · ${t("documentTitle")}`}
         back={back}
         description={t("description")}
-        actions={(
-          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
-            <Badge tone={stateTone(s.state)}>{t(STATE_LABEL[s.state])}</Badge>
-            {s.locked && <Badge tone="warning">{t("locked")}</Badge>}
-            {s.entry_origin === "manual" && <Badge tone="info">{t("handMade")}</Badge>}
-          </div>
-        )}
+        actions={<HeaderBadges w={w} t={t} />}
       />
       <div style={{ display: "grid", gap: SPACE.lg }}>
         <MissingSection w={w} t={t} />
@@ -329,8 +346,16 @@ export default function TourWorkspace({ tourKey }: { tourKey: string }) {
           <PricesSection w={w} t={t} />
           <SupplierSection w={w} t={t} />
         </div>
-        <HistorySection w={w} t={t} />
+        <div id={HISTORY_ID}><HistorySection w={w} t={t} tourKey={tourKey} /></div>
       </div>
     </PageFrame>
+  );
+}
+
+export default function TourWorkspace({ tourKey }: { tourKey: string }) {
+  return (
+    <ToastProvider>
+      <TourPage tourKey={tourKey} />
+    </ToastProvider>
   );
 }
