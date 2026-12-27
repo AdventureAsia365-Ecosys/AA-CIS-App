@@ -201,7 +201,7 @@ async def start(db: Any, req: RunRequest, *, fallback_batch: str) -> bool:
     return True
 
 
-def _canonical(tour_id: str) -> str:
+def canonical(tour_id: str) -> str:
     """The one spelling of an id a run queues; a text that is no UUID stays as it is."""
     try:
         return str(uuid.UUID(tour_id))
@@ -216,9 +216,9 @@ async def one_tour(db: Any, tour_id: str, *, own_key: str) -> AsyncIterator[Any]
     job is rewriting; a tour whose job ended, failed or was cancelled is free."""
     async with _transaction(db) as conn:
         await conn.execute(_LOCK_SQL)
-        if await in_progress(conn, sorted({tour_id, _canonical(tour_id)}), own_key):
+        if await in_progress(conn, sorted({tour_id, canonical(tour_id)}), own_key):
             name = await conn.fetchval("SELECT src_name FROM silver_aa_internal.raw_tours WHERE tour_id::text = $1",
-                                       _canonical(tour_id))
+                                       canonical(tour_id))
             raise RunRefused("tours_refused", "This tour is already being rewritten, so nothing was started. Try again "
                                               "when that rewrite has ended.",
                              extra={"tours": [{"tour_id": tour_id, "name": name, "reason": IN_PROGRESS}]})

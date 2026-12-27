@@ -196,6 +196,18 @@ async def test_regenerate_refuses_a_tour_of_a_batch_or_of_another_regenerate_but
 
 
 @pytest.mark.asyncio
+async def test_a_regenerate_with_another_spelling_of_the_id_still_holds_the_tour(pool):
+    for tour, spelled in ((TOURS[0], TOURS[0].upper()), (TOURS[1], TOURS[1].replace("-", ""))):
+        first = await _regenerate(pool, spelled)
+        assert (await _regenerate(pool, tour))["job_id"] == first["job_id"]                 # its own double click
+        await _regenerate_refused(pool, tour, batch="b-2")
+        with pytest.raises(HTTPException) as e:
+            await _start(pool, [tour], seo="minimal")
+        assert e.value.detail["code"] == "tours_refused"
+    assert await _queued(pool) == 2
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("who", [{}, {"person": WRITER, "role": "content"}], ids=["lead", "limited_writer"])
 async def test_a_regenerate_and_a_run_start_at_the_same_moment_queue_one_rewrite(pool, who):
     for n, tour in enumerate(TOURS[:4]):

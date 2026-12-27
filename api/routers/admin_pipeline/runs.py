@@ -101,7 +101,9 @@ async def run_tour_async(req: TourRunRequest, request: Request, x_admin_secret: 
     actor = request_actor(request)
     # AA-1393: the server decides whether the run waits for approval (never the body); the job carries it.
     # AA-1410: and who started it (the auto-publish switch's audit row names them).
+    # AA-1305: one spelling of the tour id in the job and its key, so a later run start or Regenerate finds this job.
     payload = {**req.model_dump(exclude={"review_id", "reason_code"}),
+               "tour_id": s1_rewrite_run.canonical(req.tour_id),
                "hold_for_approval": hold_for_approval_of(request), "started_by": actor}
     # AA-993 follow-up: the job carries the platform tenant's UUID, never its slug. The worker binds the payload's
     # tenant for every LLM log row and Jev decision of the job; the slug made each llm_call_log write fail.
