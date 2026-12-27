@@ -81,14 +81,16 @@ function Progress({ run }: { run: RewriteRun }) {
   );
 }
 
-export function RunCard({ run, onChanged, onLive }: {
-  run: RewriteRun; onChanged: () => void; onLive: (tour: RunTour) => void;
-}) {
+/** Who started the run, in words. */
+function useStarter(run: RewriteRun): string {
   const t = useT(RR);
-  const { stop, busy, confirmDialog } = useStop(run, onChanged);
-  const [open, setOpen] = useState(run.active);
-  const starter = run.mine ? t("startedByYou") : run.started_by ? t("startedBy", run.started_by) : t("startedByUnknown");
-  const columns: ColumnDef<RunTour, unknown>[] = [
+  if (run.mine) return t("startedByYou");
+  return run.started_by ? t("startedBy", run.started_by) : t("startedByUnknown");
+}
+
+function useColumns(onLive: (tour: RunTour) => void): ColumnDef<RunTour, unknown>[] {
+  const t = useT(RR);
+  return [
     { id: "tour", header: t("colTour"), accessorFn: (x) => x.name ?? "",
       cell: ({ row: { original: x } }) => <span style={{ fontWeight: 500, color: K.ink }}>{x.name ?? t("unknownTour")}</span> },
     { id: "status", header: t("colStatus"), accessorKey: "status", cell: ({ row: { original: x } }) => (
@@ -106,6 +108,32 @@ export function RunCard({ run, onChanged, onLive }: {
     { id: "result", header: t("colResult"), enableSorting: false,
       cell: ({ row: { original: x } }) => <TourResult tour={x} /> },
   ];
+}
+
+/** How far the run is: the bar, the counts, the keyword data, and that the page may be closed. */
+function RunState({ run }: { run: RewriteRun }) {
+  const t = useT(RR);
+  return (
+    <>
+      <Progress run={run} />
+      <div data-testid="s1-run-counts" style={{ ...note, display: "flex", gap: SPACE.md, flexWrap: "wrap" }}>
+        <strong style={{ color: K.ink }}>{t("ended", endedCount(run), run.total)}</strong>
+        {COUNTS.filter(([s]) => run.counts[s] > 0).map(([s, key]) => <span key={s}>{t(key, run.counts[s])}</span>)}
+      </div>
+      {run.active && run.seo_data && <div style={{ ...note, marginTop: SPACE.xs }}>{t(SEO[run.seo_data] ?? "seoOther")}</div>}
+      {run.active && <div style={{ ...note, marginTop: SPACE.xs }}>{t("closeNote")}</div>}
+    </>
+  );
+}
+
+export function RunCard({ run, onChanged, onLive }: {
+  run: RewriteRun; onChanged: () => void; onLive: (tour: RunTour) => void;
+}) {
+  const t = useT(RR);
+  const { stop, busy, confirmDialog } = useStop(run, onChanged);
+  const [open, setOpen] = useState(run.active);
+  const starter = useStarter(run);
+  const columns = useColumns(onLive);
   return (
     <Section
       testId="s1-run-card" style={{ marginBottom: SPACE.lg }}
@@ -122,13 +150,7 @@ export function RunCard({ run, onChanged, onLive }: {
         </>
       }
     >
-      <Progress run={run} />
-      <div data-testid="s1-run-counts" style={{ ...note, display: "flex", gap: SPACE.md, flexWrap: "wrap" }}>
-        <strong style={{ color: K.ink }}>{t("ended", endedCount(run), run.total)}</strong>
-        {COUNTS.filter(([s]) => run.counts[s] > 0).map(([s, key]) => <span key={s}>{t(key, run.counts[s])}</span>)}
-      </div>
-      {run.active && run.seo_data && <div style={{ ...note, marginTop: SPACE.xs }}>{t(SEO[run.seo_data] ?? "seoOther")}</div>}
-      {run.active && <div style={{ ...note, marginTop: SPACE.xs }}>{t("closeNote")}</div>}
+      <RunState run={run} />
       <LinkButton size="sm" aria-expanded={open} style={{ marginTop: SPACE.sm }} onClick={() => setOpen(!open)}>
         {open ? t("hideTours") : t("showTours", run.total)}
       </LinkButton>

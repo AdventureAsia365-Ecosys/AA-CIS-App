@@ -58121,7 +58121,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Stop a rewrite run: tours still waiting are cancelled, running ones finish",
+        "summary": "Stop a rewrite run: waiting tours are cancelled, running ones finish",
         "tags": [
           "admin-pipeline"
         ]

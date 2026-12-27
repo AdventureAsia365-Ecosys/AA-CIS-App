@@ -31,6 +31,13 @@ function Refused({ tours, onTakeOut }: { tours: RefusedTour[]; onTakeOut: () => 
   );
 }
 
+const refusedBy = (e: ApiError | null) => (e?.code === "tours_refused" ? refusedTours(e.detail) : []);
+
+const runBody = (key: string, choice: RunChoice) => ({
+  client_key: key, tour_ids: choice.tourIds, seo_mode: choice.seoMode,
+  brand_identity_id: choice.brandId || undefined, brand_name: choice.brandName || undefined,
+});
+
 function useStart(choice: RunChoice, onStarted: (run: RewriteRun) => void) {
   const t = useT(RR);
   const key = useRef<string>("");
@@ -44,15 +51,15 @@ function useStart(choice: RunChoice, onStarted: (run: RewriteRun) => void) {
     setError(null);
     setRefused([]);
     try {
-      const out = await apiSend<{ run: RewriteRun }>("/api/admin/s1/runs", { admin: true, body: {
-        client_key: key.current, tour_ids: choice.tourIds, seo_mode: choice.seoMode,
-        brand_identity_id: choice.brandId || undefined, brand_name: choice.brandName || undefined,
-      } });
+      const out = await apiSend<{ run: RewriteRun }>("/api/admin/s1/runs", {
+        admin: true, body: runBody(key.current, choice),
+      });
       onStarted(out.run);
     } catch (e) {
-      const tours = e instanceof ApiError && e.code === "tours_refused" ? refusedTours(e.detail) : [];
+      const known = e instanceof ApiError && e.code ? e : null;
+      const tours = refusedBy(known);
       setRefused(tours);
-      if (!tours.length) setError(e instanceof ApiError && e.code ? e.message : t("startFailed"));
+      if (!tours.length) setError(known ? known.message : t("startFailed"));
       setBusy(false);
     }
   };

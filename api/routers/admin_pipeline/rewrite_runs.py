@@ -81,7 +81,7 @@ async def list_rewrite_runs(request: Request, x_admin_secret: str = Header(None)
                                                  may_stop_any=_may_stop_any(request))}
 
 
-@router.post("/s1/runs/{run_id}/stop", summary="Stop a rewrite run: tours still waiting are cancelled, running ones finish")
+@router.post("/s1/runs/{run_id}/stop", summary="Stop a rewrite run: waiting tours are cancelled, running ones finish")
 async def stop_rewrite_run(run_id: UUID, request: Request, x_admin_secret: str = Header(None)):
     verify_admin_secret(x_admin_secret)
     run = await _run_out(request, str(run_id))
@@ -89,5 +89,6 @@ async def stop_rewrite_run(run_id: UUID, request: Request, x_admin_secret: str =
         raise HTTPException(status_code=403, headers={"X-Error-Code": "not_your_run"}, detail={
             "code": "not_your_run", "message": "Only the person who started this run, or a content lead, may stop it."})
     stopped = await run_slots.stop_waiting(request.app.state.pool, str(run_id))
-    s1_rewrite_run.logger.info("s1_rewrite_run_stopped", run_id=str(run_id), stopped=stopped, actor=request_actor(request))
+    s1_rewrite_run.logger.info("s1_rewrite_run_stopped", run_id=str(run_id), stopped=stopped,
+                               actor=request_actor(request))
     return {"stopped": stopped, "run": await _run_out(request, str(run_id))}

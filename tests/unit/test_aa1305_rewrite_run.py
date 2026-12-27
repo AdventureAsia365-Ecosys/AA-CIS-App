@@ -1,4 +1,4 @@
-"""AA-1305: how the job rows of a tour rewrite run read on the page (pure), and its limits when settings do not answer."""
+"""AA-1305: how the job rows of a tour rewrite run read on the page (pure), and its limits without settings."""
 from datetime import datetime, timedelta, timezone
 
 import pytest

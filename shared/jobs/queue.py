@@ -14,9 +14,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Optional, Sequence
 
 import asyncpg
-
-from . import lanes
-from .run_slots import hold_full_runs_sql
+from . import lanes, run_slots
 from .wave_items import HOLD_WAVE_ITEMS_SQL, WAITING_KEY
 
 TERMINAL = ("succeeded", "failed", "stopped_budget", "cancelled")
@@ -135,9 +133,8 @@ async def claim(pool, worker_id: str, caps: dict[str, int], lease_seconds: int, 
 
     `exclude` (AA-1428): the jobs whose handler still runs on this worker, never run a second time beside itself.
     `hold_wave_items` (AA-1474): the items of the open rerun waves stay queued (the DB-time cap, db_budget.py).
-    A tour of a rewrite run waits while its run already runs as many tours as the setting says (AA-1305, run_slots.py).
-    `started_at` keeps the FIRST attempt's start; AA-751 (plan F18): `progress.attempt_started_at` = now() on every
-    claim, so the overdue-running metric (shared/jobs/backlog.py) measures the current attempt."""
+    A tour of a rewrite run waits while its run has as many running as the setting says (AA-1305, run_slots.py).
+    `started_at` = the FIRST attempt's start; `progress.attempt_started_at` = this one's (AA-751, for backlog.py)."""
     if not caps:
         return None
     async with pool.acquire() as conn:
@@ -158,9 +155,7 @@ async def claim(pool, worker_id: str, caps: dict[str, int], lease_seconds: int, 
                       AND (SELECT count(*) FROM shared.job r
                            WHERE r.kind = j.kind AND r.status = 'running')
                           < ($2::jsonb ->> j.kind)::int {HOLD_WAVE_ITEMS_SQL if hold_wave_items else ''}
-                      {hold_full_runs_sql('$5::int')}
-                    ORDER BY j.run_after, j.created_at
-                    LIMIT 1
+                      {run_slots.hold_full_runs_sql('$5::int')} ORDER BY j.run_after, j.created_at LIMIT 1
                     FOR UPDATE SKIP LOCKED
                 )
                 RETURNING *

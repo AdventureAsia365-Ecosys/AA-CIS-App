@@ -83,6 +83,24 @@ async def _human_lock_skip(ctx: JobContext, tour_id: str) -> Optional[dict]:
     return {"skipped": True, "reason": human_lock.SKIP_REASON, "tour_id": tour_id, "lock": lock}
 
 
+def _writer_retries(prior: dict, checkpoint: S1Checkpoint) -> int:
+    """AA-1305: how often the checks sent the draft back to the writer; a resumed job keeps counting."""
+    return int(prior.get("writer_retries") or 0) if checkpoint.resumed_from else 0
+
+
+def _stage_reporter(ctx: JobContext, retries: int):
+    """AA-250 B2 stage bar — on the worker, each completed LangGraph node goes into shared.job.progress.current_stage
+    (the old in-process path wrote pipeline_jobs instead); AA-1305: with the count of the writer's retries."""
+    async def report(node_name: str) -> None:
+        nonlocal retries
+        if node_name == "increment_retry":
+            retries += 1
+            await ctx.progress(current_stage=node_name, writer_retries=retries)
+        else:
+            await ctx.progress(current_stage=node_name)
+    return report
+
+
 @job_kind(KIND, concurrency=6, max_attempts=1, expected_seconds=600)
 async def run(ctx: JobContext) -> dict:
     # Imported here (not at module import) so registering the kind never drags the heavy
@@ -120,20 +138,10 @@ async def run(ctx: JobContext) -> dict:
     # GET /admin/progress/s1/{job_id}. On the worker we reuse the client it owns
     # (ctx.resources["redis"]) instead of opening our own — same precedent as t2_rewrite_job.
     progress = _build_s1_progress_sink(ctx.resources.get("redis"), ctx.job_id)
-    # AA-1305: how often the checks sent the draft back to the writer, so the page reads it from the server.
-    writer_retries = int(prior.get("writer_retries") or 0) if checkpoint.resumed_from else 0
+    writer_retries = _writer_retries(prior, checkpoint)
     await ctx.progress(phase="writing", tour_id=tour_id, resumed_from=checkpoint.resumed_from,
                        writer_retries=writer_retries)
-
-    # AA-250 B2 stage bar — on the worker, each completed LangGraph node goes into
-    # shared.job.progress.current_stage (the old in-process path wrote pipeline_jobs instead).
-    async def _stage_cb(node_name: str) -> None:
-        nonlocal writer_retries
-        if node_name == "increment_retry":
-            writer_retries += 1
-            await ctx.progress(current_stage=node_name, writer_retries=writer_retries)
-        else:
-            await ctx.progress(current_stage=node_name)
+    _stage_cb = _stage_reporter(ctx, writer_retries)
 
     result = None
     denied: Optional[BaseException] = None
@@ -194,7 +202,7 @@ async def run(ctx: JobContext) -> dict:
         "publishable":   result.get("publishable"),
         "hard_block_codes": result.get("hard_block_codes", []),
         "failure_codes": result.get("failure_codes", []),
-        # AA-1410 / AA-1305: what happened to the version (published / held, s1_custom_role_auto.OUTCOMES), for the page.
+        # AA-1410 / AA-1305: what happened to the version (s1_custom_role_auto.OUTCOMES), for the page.
         "outcome":       result.get("outcome"),
         "outcome_detail": result.get("outcome_detail"),
     }

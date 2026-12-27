@@ -90,10 +90,13 @@ _CURRENT_SQL = f"""
 class RunRefused(Exception):
     """The run was not started and nothing was queued. ``tours``: the tours at fault, each with its reason."""
 
-    def __init__(self, code: str, message: str, *, status: int = 409, **extra: Any) -> None:
-        super().__init__(message)
+    def __init__(self, code: str, message: str, status: int = 409, extra: Optional[dict] = None) -> None:
+        super().__init__(code, message, status, extra)    # every arg, so pickle / copy rebuild it (B042)
         self.status = status
-        self.detail = {"code": code, "message": message, **extra}
+        self.detail = {"code": code, "message": message, **(extra or {})}
+
+    def __str__(self) -> str:
+        return self.detail["message"]
 
 
 @dataclass(frozen=True)
@@ -122,7 +125,7 @@ def check_size(n: int, max_tours: int) -> None:
         raise RunRefused("no_tours", "Choose at least one tour.", status=422)
     if n > max_tours:
         raise RunRefused("too_many_tours", f"One run takes at most {max_tours} tours. Choose fewer tours.", status=422,
-                         max_tours=max_tours, setting=MAX_TOURS_SETTING)
+                         extra={"max_tours": max_tours, "setting": MAX_TOURS_SETTING})
 
 
 async def existing(db: Any, req: RunRequest) -> bool:
@@ -186,7 +189,7 @@ async def start(db: Any, req: RunRequest, *, fallback_batch: str) -> bool:
         refused, rows = await refusals(conn, req.tour_ids)
         if refused:
             raise RunRefused("tours_refused", f"{len(refused)} of {len(req.tour_ids)} tours cannot be rewritten now, "
-                                              "so the run was not started.", tours=refused)
+                                              "so the run was not started.", extra={"tours": refused})
         await _queue(conn, req, rows, fallback_batch)
     logger.info("s1_rewrite_run_started", run_id=req.run_id, tours=len(req.tour_ids), actor=req.actor)
     return True

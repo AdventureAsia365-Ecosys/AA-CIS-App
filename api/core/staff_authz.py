@@ -475,9 +475,8 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/raw-tours/{tour_id}/set-active"): CONTENT_WRITE, ("POST", "/admin/raw-tours/sheet-backfill"): MASTER_ADMIN,  # noqa: E501  AA-1415
     ("DELETE", "/admin/raw-tours/{tour_id}"): CONTENT_WRITE,
     # admin_pipeline — S1 rewrite, every staff role
-    ("POST", "/admin/run-tour"): CONTENT_WRITE, ("POST", "/admin/run-tour-async"): CONTENT_WRITE,
-    ("POST", "/admin/s1-batch/submit"): CONTENT_WRITE, ("POST", "/admin/s1/seo-prefetch"): CONTENT_WRITE,
-    ("POST", "/admin/s1/runs"): CONTENT_WRITE, ("POST", "/admin/s1/runs/{run_id}/stop"): CONTENT_WRITE,   # AA-1305
+    **{("POST", f"/admin/{p}"): CONTENT_WRITE for p in (
+        "run-tour", "run-tour-async", "s1-batch/submit", "s1/seo-prefetch", "s1/runs", "s1/runs/{run_id}/stop")},
     # admin_pipeline — Review Queue + tour edits, every staff role
     **{("POST", f"/admin/review-queue/{{review_id}}/{a}"): any_of(CONTENT_PUBLISH, REVIEW_ACT)  # publish: AA-1377
        for a in ("approve", "publish")}, ("GET", "/admin/review-queue/reviewers"): REVIEW_ACT,  # AA-1368: picker
