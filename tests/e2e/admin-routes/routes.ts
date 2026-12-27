@@ -102,13 +102,7 @@ const BOUNDARY_TEXTS = ["Something went wrong", "Application error: a client-sid
  * happens, with its reason and the follow-up that removes it. An entry that no longer matches fails the run (stale),
  * so the fix PR deletes the entry with the fix. Never add an entry for a crash that takes the page down.
  */
-export const KNOWN_PROBLEMS: Record<string, { match: RegExp; reason: string }[]> = {
-  "/admin/s1-rewrite": [{
-    match: /^uncaught error: \{"detail":"admin_route_check_stub"/,
-    reason: "the tour list read (fetchTours) rethrows a failed answer and nothing catches it: an unhandled rejection "
-      + "while the API is unavailable; the page itself still renders. Follow-up: catch it and show the kit ErrorState.",
-  }],
-};
+export const KNOWN_PROBLEMS: Record<string, { match: RegExp; reason: string }[]> = {};
 
 /** Split the problems of `path` into new ones (fail the run), tolerated known ones, and stale known entries. */
 export function triage(path: string, problems: string[]): { fresh: string[]; known: string[]; stale: string[] } {
