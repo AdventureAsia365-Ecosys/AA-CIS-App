@@ -8,10 +8,10 @@
 // status answer's viewer.can_ack says whether to show the controls). Every write is audited by the API. Kit only.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Badge, Button, DataTable, Drawer, Field, Input, K, LinkButton, Modal, Select, Textarea, apiErrorMessage, apiGet,
-  apiSend, useFormat, useToast, type ColumnDef, type Tone, SPACE, TYPE,
+  apiSend, useFormat, useToast, useUnsavedClose, type ColumnDef, type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import { levelTone, type AttentionItem, type StatusResp } from "@/lib/opsStatus";
 import {
@@ -44,7 +44,9 @@ function DeclareDialog({ items, range, onClose }: { items: AttentionItem[]; rang
   const first = items[0];
   const [itemId, setItemId] = useState<string>(first ? first.id : BY_HAND);
   const item = items.find((i) => i.id === itemId);
-  const [title, setTitle] = useState(titleFromItem(first?.title));
+  // The title an alert fills in is not typed: only a title the person changed counts as unsaved.
+  const [filled, setFilled] = useState(titleFromItem(first?.title));
+  const [title, setTitle] = useState(filled);
   const [sev, setSev] = useState<string>(first && SEVERITIES.includes(first.severity as never) ? first.severity : "sev2");
   const [app, setApp] = useState<string>(first?.app ?? "shared");
   const [summary, setSummary] = useState("");
@@ -54,6 +56,7 @@ function DeclareDialog({ items, range, onClose }: { items: AttentionItem[]; rang
     const it = items.find((i) => i.id === id);
     if (it) {
       setTitle(titleFromItem(it.title));
+      setFilled(titleFromItem(it.title));
       if (SEVERITIES.includes(it.severity as never)) setSev(it.severity);
       setApp(it.app);
     }
@@ -74,10 +77,12 @@ function DeclareDialog({ items, range, onClose }: { items: AttentionItem[]; rang
       setBusy(false);
     }
   };
+  const { ifClean, unsavedDialog } = useUnsavedClose(title.trim() !== filled.trim() || !!summary.trim(), { saving: busy });
+  const close = () => ifClean(onClose);
   return (
-    <Modal open onClose={onClose} title={t("declareTitle")} testId="status-incident-declare-dialog"
+    <Modal open onClose={close} title={t("declareTitle")} testId="status-incident-declare-dialog"
       footer={<span style={rowWrap}>
-        <Button variant="ghost" onClick={onClose}>{t("cancel")}</Button>
+        <Button variant="ghost" onClick={close}>{t("cancel")}</Button>
         <Button disabled={!titleOk(title) || busy} onClick={save} testId="status-incident-declare-save">
           {busy ? t("saving") : t("declareSave")}</Button>
       </span>}>
@@ -105,6 +110,7 @@ function DeclareDialog({ items, range, onClose }: { items: AttentionItem[]; rang
           <Textarea rows={3} value={summary} maxLength={2000} onChange={(e) => setSummary(e.target.value)} />
         </Field>
       </div>
+      {unsavedDialog}
     </Modal>
   );
 }
@@ -129,13 +135,23 @@ function timelineText(r: TimelineRow, t: PT, when: When): string {
   return build ? build(r, t, by) : `${t("tlNote", by)}: ${r.note ?? ""}`;
 }
 
-function UpdateForm({ inc, onDone }: { inc: IncidentDetail; onDone: () => void }) {
+function UpdateForm({ inc, onDone, onUnsaved }: {
+  inc: IncidentDetail; onDone: () => Promise<void>; onUnsaved: (unsaved: boolean) => void;
+}) {
   const t = useP2();
   const toast = useToast();
   const [status, setStatus] = useState<IncidentStatus>(inc.status);
   const [sev, setSev] = useState<string>(inc.severity);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  // A status or severity somebody else changed meanwhile shows here too, unless this person has picked another one:
+  // the old one would be sent back with the next note.
+  const [server, setServer] = useState({ status: inc.status, severity: inc.severity });
+  if (server.status !== inc.status || server.severity !== inc.severity) {
+    setServer({ status: inc.status, severity: inc.severity });
+    if (status === server.status) setStatus(inc.status);
+    if (sev === server.severity) setSev(inc.severity);
+  }
   const send = async (takeOver: boolean) => {
     setBusy(true);
     try {
@@ -144,7 +160,7 @@ function UpdateForm({ inc, onDone }: { inc: IncidentDetail; onDone: () => void }
         take_over: takeOver, note: note.trim() || null } });
       toast.success(t("updated"));
       setNote("");
-      onDone();
+      await onDone();   // the saved status is read back before the form counts as changed again
     } catch (e) {
       toast.error(t("failed", errorOf(e).text));
     } finally {
@@ -152,6 +168,11 @@ function UpdateForm({ inc, onDone }: { inc: IncidentDetail; onDone: () => void }
     }
   };
   const changed = status !== inc.status || sev !== inc.severity || note.trim().length > 0;
+  const unsaved = changed && !busy;
+  useEffect(() => {
+    onUnsaved(unsaved);
+    return () => onUnsaved(false);
+  }, [unsaved, onUnsaved]);
   return (
     <div style={{ display: "grid", gap: SPACE.sm, borderTop: `1px solid ${K.line}`, paddingTop: SPACE.sm }}>
       <b style={{ color: K.ink }}>{t("update")}</b>
@@ -188,6 +209,8 @@ function IncidentDrawer({ id, canWrite, onClose }: { id: number; canWrite: boole
   const res = useQuery({ queryKey: [INCIDENTS_QUERY_KEY, id],
     queryFn: () => apiGet<IncidentDetail>(`/api/admin/overview/incidents/${id}`, { admin: true }) });
   const inc = res.data;
+  const [unsaved, setUnsaved] = useState(false);
+  const { ifClean, unsavedDialog } = useUnsavedClose(unsaved);
   const when = (s: string | null | undefined) => (s ? formatDateTime(s) : "—");
   const copy = async () => {
     if (!inc) return;
@@ -199,7 +222,7 @@ function IncidentDrawer({ id, canWrite, onClose }: { id: number; canWrite: boole
     }
   };
   return (
-    <Drawer open onClose={onClose} width={560} testId="status-incident-drawer"
+    <Drawer open onClose={() => ifClean(onClose)} width={560} testId="status-incident-drawer"
       title={inc ? t("incHeading", inc.incident_id, inc.title) : t("incTitle")}>
       {!inc ? <span style={small}>{res.isError ? t("loadFailed") : "…"}</span> : (
         <div style={{ display: "grid", gap: SPACE.md }}>
@@ -225,10 +248,11 @@ function IncidentDrawer({ id, canWrite, onClose }: { id: number; canWrite: boole
           </span>
           <span style={small}>{t("lessonHint")}</span>
           <code style={{ ...small, overflowWrap: "anywhere" }}>{inc.lesson_draft}</code>
-          {canWrite && <UpdateForm inc={inc} onDone={async () => {
+          {canWrite && <UpdateForm inc={inc} onUnsaved={setUnsaved} onDone={async () => {
             await qc.invalidateQueries({ queryKey: [INCIDENTS_QUERY_KEY] });
           }} />}
         </div>)}
+      {unsavedDialog}
     </Drawer>
   );
 }

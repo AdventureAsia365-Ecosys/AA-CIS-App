@@ -11,8 +11,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  Badge, Button, Checkbox, ConfirmModal, Field, Input, K, Modal, Section, Select, apiGet, mono, useT, SPACE, TYPE,
+  Badge, Button, Checkbox, ConfirmModal, Field, Input, K, Modal, Section, Select, apiGet, mono, useT, useUnsavedClose,
+  SPACE, TYPE,
 } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import {
   CIS_ROLE_EDITOR_PATH, CUSTOM_ROLE_CODE_RE, assignableByArea, cloneCapabilities, roleEditBody, roleFormOk,
   type EditorRole, type RoleEditorView,
@@ -163,6 +165,9 @@ function initialRoleForm(view: RoleEditorView, role?: EditorRole): { label: stri
   return { label: "", basedOn, capabilities: cloneCapabilities(view, basedOn) };
 }
 
+/** A new custom role's code starts with this. */
+const NEW_CODE = "custom_";
+
 /** Create (code, name, copy-from, capabilities) or edit (name, capabilities) one custom role. */
 function RoleForm({ view, role, busy, onClose, onSubmit }: {
   view: RoleEditorView;
@@ -173,18 +178,21 @@ function RoleForm({ view, role, busy, onClose, onSubmit }: {
 }) {
   const t = useT(ROLE_EDITOR);
   const isNew = role === undefined;
-  const start = initialRoleForm(view, role);
-  const [code, setCode] = useState("custom_");
+  const [start] = useState(() => initialRoleForm(view, role));
+  const [code, setCode] = useState(NEW_CODE);
   const [label, setLabel] = useState(start.label);
   const [basedOn, setBasedOn] = useState(start.basedOn);
   const [caps, setCaps] = useState<string[]>(start.capabilities);
   const ok = roleFormOk({ code: isNew ? code : undefined, label, capabilities: caps });
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    code !== NEW_CODE || draftChanged({ label, basedOn, capabilities: caps }, start), { saving: busy });
+  const close = () => ifClean(onClose);
   const pickBase = (b: string) => { setBasedOn(b); setCaps(cloneCapabilities(view, b)); };
   return (
-    <Modal open onClose={onClose} width={620} pinFooter testId="role-editor-form"
+    <Modal open onClose={close} width={620} pinFooter testId="role-editor-form"
       title={isNew ? t("createTitle") : t("editTitle", role.label)}
       footer={<>
-        <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+        <Button variant="ghost" onClick={close} disabled={busy}>{t("cancel")}</Button>
         <Button variant="primary" testId="role-editor-submit" disabled={!ok || busy}
           onClick={() => void onSubmit({ code, label, based_on: basedOn, capabilities: caps })}>
           {busy ? t("saving") : t(isNew ? "create" : "save")}
@@ -198,6 +206,7 @@ function RoleForm({ view, role, busy, onClose, onSubmit }: {
         </Field>
         <CapabilityChecks view={view} value={caps} onChange={setCaps} />
       </div>
+      {unsavedDialog}
     </Modal>
   );
 }
@@ -215,7 +224,7 @@ function NewRoleFields({ code, onCode, basedOn, onBase, view }: {
     <>
       <Field label={t("code")} hint={t("codeHint")} required>
         <Input data-testid="role-editor-code" value={code} maxLength={54} autoComplete="off"
-          invalid={code !== "custom_" && !CUSTOM_ROLE_CODE_RE.test(code)}
+          invalid={code !== NEW_CODE && !CUSTOM_ROLE_CODE_RE.test(code)}
           onChange={(e) => onCode(e.target.value.trim().toLowerCase())} />
       </Field>
       <Field label={t("base")} hint={t("baseHint")}>

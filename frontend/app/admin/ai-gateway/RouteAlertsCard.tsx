@@ -19,8 +19,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FlaskConical, Pencil, Play } from "lucide-react";
 import {
   formatUsd, Badge, Button, Checkbox, ConfirmModal, DataTable, Drawer, Field, Input, K, LinkButton, Section, Select, Spinner,
-  Textarea, apiGet, apiSend, mono, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
+  Textarea, apiGet, apiSend, mono, useT, useToast, useUnsavedClose, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import { holdChangeNeedsEvidence } from "@/lib/editGate";
 import { isReadOnlyRefusal } from "@/lib/aiGateway";
 import {
@@ -45,7 +46,8 @@ function PolicyEditor({ row, onClose }: { row: Row; onClose: () => void }) {
   const rule = useReasonRule("high_impact");
   const toast = useToast();
   const qc = useQueryClient();
-  const [draft, setDraft] = useState<PolicyDraft>(() => policyDraft(row.row));
+  const [start] = useState<PolicyDraft>(() => policyDraft(row.row));
+  const [draft, setDraft] = useState<PolicyDraft>(start);
   const [apiError, setApiError] = useState("");
   const [evidence, setEvidence] = useState<ChangeEvidence>(EMPTY_EVIDENCE);
   const body = policyBody(draft);
@@ -65,16 +67,19 @@ function PolicyEditor({ row, onClose }: { row: Row; onClose: () => void }) {
     },
     onError: (e) => setApiError(isReadOnlyRefusal(e) ? t("readOnly") : e instanceof Error ? e.message : String(e)),
   });
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    draftChanged({ draft, evidence }, { draft: start, evidence: EMPTY_EVIDENCE }), { saving: mut.isPending });
+  const close = () => ifClean(onClose);
   const bad = typeof body === "string" ? body : null;
   const tri = (on: string, off: string) => [
     { value: "inherit", label: t("inherit") }, { value: "on", label: on }, { value: "off", label: off },
   ];
   return (
-    <Drawer open onClose={onClose} width={520}
+    <Drawer open onClose={close} width={520}
       title={row.isDefault ? t("editDefaultsTitle") : t("editTitle", row.stage)}
       footer={
         <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
-          <Button variant="ghost" onClick={onClose} disabled={mut.isPending}>{t("cancel")}</Button>
+          <Button variant="ghost" onClick={close} disabled={mut.isPending}>{t("cancel")}</Button>
           <Button variant="primary" disabled={bad != null || mut.isPending} testId="route-policy-save"
             onClick={() => {
               if (askEvidence && !evidenceReady(evidence, rule)) {
@@ -130,6 +135,7 @@ function PolicyEditor({ row, onClose }: { row: Row; onClose: () => void }) {
         )}
         {apiError && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{apiError}</span>}
       </div>
+      {unsavedDialog}
     </Drawer>
   );
 }
@@ -170,7 +176,7 @@ function RouteTestDrawer({ stages, onClose, onOpenRequest }: {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))",
           gap: SPACE.md }}>
           <Field label={t("testStage")}>
-            <Select value={stage} onChange={(e) => setStage(e.target.value)} disabled={mut.isPending}
+            <Select value={stage} onChange={(e) => { setStage(e.target.value); mut.reset(); }} disabled={mut.isPending}
               options={stages.map((s) => ({ value: s, label: s }))} style={{ maxWidth: "100%", minWidth: 0 }}
               data-testid="route-test-stage" />
           </Field>

@@ -14,7 +14,7 @@
 // its own field.
 
 import { useState } from "react";
-import { Button, Checkbox, Field, Input, K, Modal, Select, Textarea, mono, useT, useToast, SPACE, TYPE } from "../../../_kit";
+import { Button, Checkbox, Field, Input, K, Modal, Select, Textarea, mono, useT, useToast, useUnsavedClose, SPACE, TYPE } from "../../../_kit";
 import {
   approvesByDefault, boundsText, canApplyAtOnce, draftProblems, draftText, effectiveInPast, localMinute, loosens, openProposal, parseDraft,
   initialScope, proposalBody, proposalPath, scheduledOf, scopeReady, scopeTarget, scopeTenant, type ProposalDraft, type ScopeChoice,
@@ -116,6 +116,8 @@ function useProposeForm(item: SettingItem, twoPerson: boolean, canWrite: boolean
   const tenant = scopeTenant(scope);
   const target = scopeTarget(item, tenant);
   const blocked = Object.keys(problems).length > 0 || busy || !canWrite || !scopeReady(scope) || !!openProposal(item, tenant);
+  const unsaved = !!draft.evidence.trim() || !!draft.reason.trim() || !!draft.effectiveFrom
+    || draft.text !== draftText(item, target.value);
   const touched = !!draft.reason || !!draft.effectiveFrom || draft.text !== draftText(item, target.value);
   // AA-1410: a raise of a key whose raise needs a second person is sent as a proposal, never approved here
   const loosening = loosens(item, target.value, parseDraft(item, draft.text).value);
@@ -126,7 +128,8 @@ function useProposeForm(item: SettingItem, twoPerson: boolean, canWrite: boolean
     setScope(c);
     set({ text: draftText(item, scopeTarget(item, scopeTenant(c)).value) });
   };
-  return { rule, draft: sent, set, scope, pickScope, busy, setBusy, problems: touched ? problems : {}, tenant, target, blocked, loosening };
+  return { rule, draft: sent, set, scope, pickScope, busy, setBusy, problems: touched ? problems : {}, tenant, target, blocked, loosening,
+    unsaved };
 }
 
 export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDone }: {
@@ -135,7 +138,7 @@ export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDo
   const t = useT(SETTINGS);
   const toast = useToast();
   const { problem: problemText } = useSettingWords();
-  const { rule, draft, set, scope, pickScope, busy, setBusy, problems, tenant, target, blocked, loosening } =
+  const { rule, draft, set, scope, pickScope, busy, setBusy, problems, tenant, target, blocked, loosening, unsaved } =
     useProposeForm(item, twoPerson, canWrite);
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
@@ -152,10 +155,12 @@ export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDo
     toast.success(draft.apply ? t("applied", item.label) : t("proposed", item.label), 6000);
     onDone();
   };
+  const { ifClean, unsavedDialog } = useUnsavedClose(unsaved, { saving: busy });
+  const close = () => ifClean(onClose);
   return (
-    <Modal open onClose={onClose} title={t("proposeTitle", item.label)} width={560} pinFooter testId="settings-propose"
+    <Modal open onClose={close} title={t("proposeTitle", item.label)} width={560} pinFooter testId="settings-propose"
       footer={<>
-        <Button variant="secondary" onClick={onClose}>{t("cancel")}</Button>
+        <Button variant="secondary" onClick={close}>{t("cancel")}</Button>
         <Button variant="primary" disabled={blocked} onClick={() => void submit()} testId="settings-propose-submit">
           {busy ? t("saving") : draft.apply ? t("proposeApply") : t("propose")}
         </Button>
@@ -185,6 +190,7 @@ export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDo
           onApply={(apply) => set({ apply })} />
         {error && <div role="alert" style={{ ...small, color: K.danger }}>{error}</div>}
       </div>
+      {unsavedDialog}
     </Modal>
   );
 }

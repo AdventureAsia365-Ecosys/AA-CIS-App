@@ -37,8 +37,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Mail, RefreshCw, XCircle } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  Button, ConfirmModal, Field, K, Modal, RADIUS, apiGet, sans, useT, Checkbox, Input, Select, SPACE, TYPE,
+  Button, ConfirmModal, Field, K, Modal, RADIUS, apiGet, sans, useT, useUnsavedClose, Checkbox, Input, Select,
+  SPACE, TYPE,
 } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import {
   ROLES_PATH, cisRoleOf, customRoleLabel, customRoleOptions, type RolesCatalogue,
 } from "@/lib/rolesMatrix";
@@ -350,6 +352,11 @@ function sameRoles(a: readonly string[], b: readonly string[]): boolean {
 
 // ── Create ───────────────────────────────────────────────────────────────────────────────────────
 
+/** The Add staff form as it opens. */
+const NEW_STAFF = {
+  email: "", name: "", access: "custom", role: "content", booking: "", crmRoles: [] as CrmRole[], sendInvite: true,
+};
+
 export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }: {
   open: boolean;
   onClose: () => void;
@@ -360,15 +367,15 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }:
   const m = useT(MANAGE);
   const w = useWriteWords();
   const refresh = useRefreshStaff();
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
+  const [email, setEmail] = useState(NEW_STAFF.email);
+  const [name, setName] = useState(NEW_STAFF.name);
   // AA-1150: least privilege by default (CIS content, no Booking / CRM role, as before); a preset is a deliberate choice.
-  const [access, setAccess] = useState<string>("custom");   // a preset code (AA-1155 T14: data) or "custom"
+  const [access, setAccess] = useState<string>(NEW_STAFF.access);   // a preset code (AA-1155 T14: data) or "custom"
   const { presets } = useActivePresets();
-  const [role, setRole] = useState<string>("content");
-  const [booking, setBooking] = useState<string>("");
-  const [crmRoles, setCrmRoles] = useState<CrmRole[]>([]);
-  const [sendInvite, setSendInvite] = useState(true);
+  const [role, setRole] = useState<string>(NEW_STAFF.role);
+  const [booking, setBooking] = useState<string>(NEW_STAFF.booking);
+  const [crmRoles, setCrmRoles] = useState<CrmRole[]>(NEW_STAFF.crmRoles);
+  const [sendInvite, setSendInvite] = useState(NEW_STAFF.sendInvite);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -377,10 +384,12 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }:
   const canSubmit = domainOk && name.trim().length > 0 && !busy;
 
   const reset = () => {
-    setEmail(""); setName(""); setAccess("custom"); setRole("content"); setBooking(""); setCrmRoles([]);
-    setSendInvite(true); setError(null);
+    setEmail(NEW_STAFF.email); setName(NEW_STAFF.name); setAccess(NEW_STAFF.access); setRole(NEW_STAFF.role);
+    setBooking(NEW_STAFF.booking); setCrmRoles(NEW_STAFF.crmRoles); setSendInvite(NEW_STAFF.sendInvite); setError(null);
   };
-  const close = () => { if (!busy) { reset(); onClose(); } };
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    draftChanged({ email, name, access, role, booking, crmRoles, sendInvite }, NEW_STAFF), { saving: busy, open });
+  const close = () => { if (!busy) ifClean(() => { reset(); onClose(); }); };
 
   const submit = async () => {
     if (!canSubmit) return;
@@ -438,6 +447,7 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }:
         {error && <OutcomeBanner outcome={{ kind: "error", message: error }} onRetried={() => {}} />}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>
+      {unsavedDialog}
     </Modal>
   );
 }

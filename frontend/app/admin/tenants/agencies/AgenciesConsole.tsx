@@ -24,7 +24,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Plus, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  ApiError, Badge, Button, DataTable, ErrorState, K, Modal, PageHeader, apiGet, useFormat, useT, useToast,
+  ApiError, Badge, Button, DataTable, ErrorState, K, Modal, PageHeader, apiGet, useFormat, useT, useToast, useUnsavedClose,
   type ColumnDef, PageFrame, Checkbox, Input, Radio, Select, SPACE, TYPE, Callout, Field,
 } from "../../../_kit";
 import {
@@ -247,7 +247,8 @@ function CreateAgencyModal({ open, forceSynthetic, agencies, onClose, onCreated 
   const reset = () => {
     setSource("cis"); setTenantId(""); setName(""); setLocale("en-AU"); setSynthetic(true); setTicket(""); setError(null);
   };
-  const close = () => { if (!busy) { reset(); onClose(); } };
+  const { ifClean, unsavedDialog } = useUnsavedClose(!!name.trim() || !!tenantId || !!ticket.trim(), { saving: busy, open });
+  const close = () => { if (!busy) ifClean(() => { reset(); onClose(); }); };
 
   const pickTenant = (id: string, t?: TenantRef) => {
     setTenantId(id);
@@ -334,6 +335,7 @@ function CreateAgencyModal({ open, forceSynthetic, agencies, onClose, onCreated 
         </div>
         {error && <Callout tone="danger" role="alert">{error}</Callout>}
       </form>
+      {unsavedDialog}
     </Modal>
   );
 }

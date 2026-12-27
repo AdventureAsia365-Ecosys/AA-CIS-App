@@ -7,8 +7,10 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Badge, Button, Checkbox, ConfirmModal, Drawer, Field, Input, K, Select, Switch, Textarea, mono, useT, useToast, SPACE, TYPE,
+  Badge, Button, Checkbox, ConfirmModal, Drawer, Field, Input, K, Select, Switch, Textarea, mono, useT, useToast, useUnsavedClose, SPACE,
+  TYPE,
 } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import {
   DEFAULT_UNIT, PLANS_API, PLANS_KEY, PRICE_UNITS, PRODUCTS, TIERS, featuresFor, lockedLimitKeys, planBody, planDraftOf, sendJson,
   limitRangeText, unitText,
@@ -52,7 +54,8 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
   };
   const toast = useToast();
   const qc = useQueryClient();
-  const [draft, setDraft] = useState<PlanDraft>(() => planDraftOf(plan, product));
+  const [start] = useState<PlanDraft>(() => planDraftOf(plan, product));
+  const [draft, setDraft] = useState<PlanDraft>(start);
   const [retiring, setRetiring] = useState(false);
   const [apiError, setApiError] = useState("");
   const { frozen, noWrite } = writeState(plan, readOnly);
@@ -89,6 +92,8 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
   });
   const busy = save.isPending || retire.isPending;
   const lock = busy || noWrite;
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged(draft, start), { saving: busy });
+  const close = () => ifClean(onClose);
 
   function toggle(key: string, on: boolean) {
     setDraft((d) => {
@@ -100,7 +105,7 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
   }
 
   return (
-    <Drawer open onClose={onClose} width={600} title={plan ? t("editTitle", plan.plan_key) : t("createTitle")}
+    <Drawer open onClose={close} width={600} title={plan ? t("editTitle", plan.plan_key) : t("createTitle")}
       footer={
         <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "space-between", flexWrap: "wrap" }}>
           <span>
@@ -109,7 +114,7 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
             )}
           </span>
           <span style={{ display: "inline-flex", gap: SPACE.sm }}>
-            <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+            <Button variant="ghost" onClick={close} disabled={busy}>{t("cancel")}</Button>
             {!noWrite && (
               <Button variant="primary" disabled={!body || busy} onClick={() => { setApiError(""); save.mutate(); }}>
                 {save.isPending ? t("saving") : plan ? t("save") : t("create")}
@@ -230,6 +235,7 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
           confirmLabel={t("retire")} destructive busy={retire.isPending} testId="plan-retire-confirm"
           reason={{ label: t("retireReason"), maxLength: 500 }} />
       )}
+      {unsavedDialog}
     </Drawer>
   );
 }

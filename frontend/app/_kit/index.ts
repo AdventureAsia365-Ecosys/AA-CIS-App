@@ -74,6 +74,7 @@ export {
 } from "./core/useKitForm";
 export type { FieldErrors } from "./core/formState";
 export { useLeaveGuard } from "./core/useLeaveGuard";
+export { useUnsavedClose, type UnsavedClose } from "./core/useUnsavedClose";
 export { SettingsPage, SettingsSection, type SettingsPageProps, type SettingsSectionProps } from "./core/SettingsPage";
 export { Money } from "./core/Money";
 // AA-1219 — the enabled currencies (CIS Platform › Settings, AA-1191): one provider, one hook, one currency picker.
