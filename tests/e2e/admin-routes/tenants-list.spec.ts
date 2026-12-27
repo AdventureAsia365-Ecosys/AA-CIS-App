@@ -198,7 +198,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
   });
 }
 
-test("the API quota has one colour in the list, the facts and the API Usage section, from the levels of the answer", async ({ page }) => {
+test("the API quota has one colour in the list, the facts, API Usage and Usage & Billing, from the levels of the answer", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await serve(page);
   const levels = { warn_pct: 70, red_pct: 90 };
@@ -226,6 +226,15 @@ test("the API quota has one colour in the list, the facts and the API Usage sect
       const color = (l: typeof fact) => l.evaluate((e) => getComputedStyle(e).color);
       expect(await color(fact)).toBe(await color(section));
     }
+    await page.route("**/api/admin/billing?*", (r) => r.fulfill({ json: { plan_attached: true, plan_tier: "starter",
+      price_usd_monthly: 299, llm_cost_usd: 1.2, overage_usd: 0, tours_overage: 0, tours_quota_monthly: 50, tours_rewritten: 47,
+      quota_tours_pct: 95, api_calls_quota_monthly: 10000, api_calls_used: used, quota_calls_pct: pct } }));
+    await page.goto(`/admin/tenants/${id(2)}?tab=billing`, { waitUntil: "load" });
+    const meter = page.getByTestId("billing-meter-calls");
+    await expect(meter, `billing at ${pct}%`).toHaveAttribute("data-tone", tone, { timeout: 20_000 });
+    await expect(meter, "the state is said in words too").toContainText(
+      { ok: `(${pct}%)`, warning: `(${pct}%), high use`, danger: `(${pct}%), almost used up` }[tone]);
+    await expect(page.getByTestId("billing-meter-tours"), "no levels for tours").toHaveAttribute("data-tone", "ok");
   }
 });
 

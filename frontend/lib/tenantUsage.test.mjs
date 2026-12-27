@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { UNLIMITED_QUOTA, fullTone, quotaUse as quotaUseWith } from "./tenantUsage.ts";
+import { UNLIMITED_QUOTA, fullTone, quotaUse as quotaUseWith, quotaWord } from "./tenantUsage.ts";
 
 const quotaUse = (...a) => quotaUseWith(...a, fullTone);
 
@@ -22,4 +22,12 @@ test("no plan, a plan without this quota, and unlimited are kinds of their own",
 test("the colour of a quota: tours only when all of it is used; another rule (API calls: Platform settings) is passed in", () => {
   assert.deepEqual([95, 99.9, 100, 140].map((p) => quotaUse(true, 1, 50, p).tone), ["ok", "ok", "danger", "danger"]);
   assert.equal(quotaUseWith(true, 1, 50, 95, () => "warning").tone, "warning");
+});
+
+test("a coloured quota is also said in words", () => {
+  assert.equal(quotaWord(50, "ok"), null);
+  assert.equal(quotaWord(75, "warning"), "high");
+  assert.equal(quotaWord(95, "danger"), "near");
+  assert.equal(quotaWord(100, "danger"), "full");
+  assert.equal(quotaWord(120, "warning"), "full");
 });
