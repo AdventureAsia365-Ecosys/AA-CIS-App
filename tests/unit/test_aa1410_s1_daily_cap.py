@@ -5,8 +5,7 @@
 2. Who is limited: a custom role, and (AA-1429) every role without content.publish; administrators, content leads and
    the machine never read the ledger. A custom role without a
    verified person, or with an unreadable ledger, is refused (fail closed).
-3. The five S1 entry points refuse an over-limit caller before anything is queued, written or paid; the sync run
-   refuses a custom role even under the limit (async_only); jobs carry the verified person, never a forged header.
+3. The S1 entry points refuse an over-limit caller before anything is queued, written or paid; jobs carry the verified person, never a forged header.
 4. The usage query counts only the person's S1 jobs of today.
 
 No DB, no model call: fake pools and requests; invented ids only."""
@@ -168,7 +167,7 @@ def test_custom_role_reads_its_own_usage_of_today(as_caller):
     assert args == (f"admin:{WRITER_ID}", list(cap.KINDS), datetime(2026, 12, 12, tzinfo=timezone.utc))
 
 
-# ── 3. The five entry points ──────────────────────────────────────────────────────────────────────────────────────
+# ── 3. The entry points ──────────────────────────────────────────────────────────────────────────────────────────
 
 @pytest.fixture
 def over_limit(monkeypatch, as_caller):
@@ -230,30 +229,6 @@ def test_over_cap_refused_on_seo_prefetch(over_limit):
                                          x_admin_secret="s", x_admin_user_id=None))
     _assert_limit(e)
     enqueue.assert_not_called()
-
-
-def test_over_cap_refused_on_run_tour_sync(over_limit, monkeypatch):
-    execute = AsyncMock()
-    monkeypatch.setattr(runs, "_execute_run_tour", execute)
-    req = admin_pipeline.TourRunRequest(tour_id=TOUR, batch_id="b-1410", tenant_id="aa_internal")
-    with pytest.raises(HTTPException) as e:
-        asyncio.run(runs.run_tour(req, _writer_request(), x_admin_secret="s"))
-    _assert_limit(e)
-    execute.assert_not_called()
-
-
-def test_sync_run_tour_refuses_capped_caller_async_only(as_caller, monkeypatch):
-    async def usage(_conn, _actor, _since):
-        return cap.Usage(0, 0.0)
-
-    monkeypatch.setattr(cap, "read_usage", usage)
-    execute = AsyncMock()
-    monkeypatch.setattr(runs, "_execute_run_tour", execute)
-    req = admin_pipeline.TourRunRequest(tour_id=TOUR, batch_id="b-1410", tenant_id="aa_internal")
-    with pytest.raises(HTTPException) as e:
-        asyncio.run(runs.run_tour(req, _writer_request(), x_admin_secret="s"))
-    assert e.value.status_code == 409 and e.value.detail["code"] == cap.ASYNC_ONLY
-    execute.assert_not_called()
 
 
 def test_created_by_is_the_verified_actor_not_the_header(as_caller, monkeypatch):

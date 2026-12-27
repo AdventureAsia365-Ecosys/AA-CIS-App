@@ -12,7 +12,7 @@ S1 runs had no daily AI limit. Now:
    business owner (an administrator with the owner flag) and content leads go through.
 3. Its S1 runs are held for approval (the server decides, never the body).
 4. The daily AI limit (services/content_generation/s1_daily_cap.py) applies to it: the ledger is read and an
-   over-limit start is refused before anything is queued; the sync run answers 409 async_only. A custom role, with or
+   over-limit start is refused before anything is queued. A custom role, with or
    without content.publish, stays capped (AA-1410 unchanged); an administrator, a content lead and the machine never
    read the ledger.
 5. The session hint and Today's bands follow the same rule.
@@ -233,6 +233,8 @@ def test_the_built_in_content_roles_async_run_carries_the_hold(as_caller, monkey
         asyncio.run(runs.run_tour_async(req, _request(CONTENT, pool=_Pool(_Conn())), x_admin_secret="s",
                                         x_admin_user_id=None))
     assert enqueue.call_args.args[2]["hold_for_approval"] is True
+    # under the limit the run is a job in the person's name, so its spend counts for them
+    assert enqueue.call_args.kwargs["created_by"] == f"admin:{PERSON_ID}"
 
 
 # ── 4. The daily AI limit ───────────────────────────────────────────────────────────────────────────────────────────
@@ -265,17 +267,6 @@ def test_the_built_in_content_role_over_the_limit_is_refused_before_queueing(as_
                                         x_admin_user_id=None))
     assert e.value.status_code == 409 and e.value.detail["code"] == cap.CODE
     enqueue.assert_not_called()
-
-
-def test_the_built_in_content_role_has_no_sync_run(as_caller, monkeypatch):
-    async def usage(_conn, _actor, _since):
-        return cap.Usage(0, 0.0)
-
-    monkeypatch.setattr(cap, "read_usage", usage)
-    req = admin_pipeline.TourRunRequest(tour_id=TOUR, batch_id="b-1429", tenant_id="aa_internal")
-    with pytest.raises(HTTPException) as e:
-        asyncio.run(runs.run_tour(req, _request(CONTENT, pool=_Pool(_Conn())), x_admin_secret="s"))
-    assert e.value.status_code == 409 and e.value.headers["X-Error-Code"] == cap.ASYNC_ONLY
 
 
 @pytest.mark.parametrize("principal", [ADMIN, LEAD, None], ids=["admin", "content_lead", "machine"])

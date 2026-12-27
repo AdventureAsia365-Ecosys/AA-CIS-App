@@ -565,7 +565,7 @@ class CountryUpdateRequest(BaseModel):
     country: str
 
 
-# ── POST /admin/run-tour ──────────────────────────────────────────────────────
+# ── S1 tour rewrite ──────────────────────────────────────────────────────
 
 _BRAND_RULE_COLS = (
     "id, brand_name, system_prompt, style_guide, forbidden_words, version, "

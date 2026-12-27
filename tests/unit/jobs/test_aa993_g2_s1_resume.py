@@ -351,8 +351,8 @@ async def test_forget_rewrite_never_raises():
 
 
 @pytest.mark.asyncio
-async def test_without_checkpoint_the_sync_path_is_unchanged():
-    """/admin/run-tour (no job): no marker, no resume kwargs to _rewrite_tour."""
+async def test_without_checkpoint_the_engine_is_unchanged():
+    """No checkpoint (the Bedrock Batch ingest): no marker, no resume kwargs to _rewrite_tour."""
     db, rewrite = FakeDB(), FakeRewrite()
     with _patches(db, rewrite):
         out = await admin_pipeline._execute_run_tour(admin_pipeline.TourRunRequest(

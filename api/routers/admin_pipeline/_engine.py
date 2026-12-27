@@ -39,12 +39,13 @@ async def _execute_run_tour(
     stage_cb: "Callable[[str], Awaitable[None]] | None" = None,  # AA-723
     checkpoint: "_ckpt.S1Checkpoint | None" = None,  # AA-993 G2: resumable persist stages (s1_rewrite job only)
 ) -> dict:
-    """Core tour rewrite — called by HTTP endpoint and background retry task.
+    """Core tour rewrite — called by the s1_rewrite job (_run_tour_safe) and the Bedrock Batch ingest,
+    never by a route.
 
     AA-993 G2: `checkpoint` (the s1_rewrite job passes it) records each finished step in the job's progress and,
     when a released job is re-claimed, resumes from the last one: no new writer call after the writer finished, no
     rewrite at all after the rewrite finished, one generated_content row (found again by its metadata.s1_job_id
-    marker), one quality_scores row, one review entry. Without it (sync /admin/run-tour, Bedrock Batch ingest) the
+    marker), one quality_scores row, one review entry. Without it (Bedrock Batch ingest) the
     behaviour is unchanged. Stage list: services/content_generation/s1_checkpoint.py.
 
     AA-606: when batch_text is set, the writer's attempt-1 came from a Bedrock Batch job, so
@@ -53,7 +54,7 @@ async def _execute_run_tour(
 
     AA-250 B2 / AA-723: `on_stage` persists each completed LangGraph node name so the S1 job poll
     can drive a stage-progress bar. The s1_rewrite worker kind passes `stage_cb`, which writes it
-    into shared.job.progress; the sync /admin/run-tour path passes neither (no stage tracking).
+    into shared.job.progress; the Bedrock Batch ingest passes neither (no stage tracking).
 
     AA-735 (ADR 0003 nac 5): the old `job_id`-only branch (jobs_repo.update_stage -> pipeline_jobs)
     is gone — pipeline_jobs is read-only history now. `job_id` is still accepted (the worker kind

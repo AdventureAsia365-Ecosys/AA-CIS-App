@@ -45,7 +45,7 @@ plus `places.read` and `place_cards.review`), Booking custom role `custom_b2b_de
 only". A custom role without `content.publish` (since AA-1429, S314: any staff role without it, the built-in `content`
 role included) never publishes tour content, whatever the two-person switch: every
 publish route answers 403 `approval_required` (`api/services/content_publish_gate.py`), the supply content unpublish
-too, and an S1 run it starts (run-tour, run-tour-async, s1-batch/submit) is held: the server sets
+too, and an S1 run it starts (s1/runs, run-tour-async, s1-batch/submit) is held: the server sets
 `hold_for_approval` from the caller's role, and an approved version goes to the Review Queue instead of the S1 auto
 publish (`admin_pipeline/_engine._route_approved`). AA-1410 (CIS 538): a custom role's S1 runs (AA-1429: and those
 of any role without `content.publish`) have a daily AI limit

@@ -387,8 +387,9 @@
     person's publish of a hand-edited version (`process_export` exits approve / promote / human_publish) sets
     `published_tours.human_lock_*`; a writer's version published by a person lifts it. Automatic exits (auto_publish,
     recompose, lambda) over a locked Master are refused (`HumanLockedError`, the version → hitl), the `s1_rewrite` job
-    skips a locked tour before any paid call (result `{skipped, reason: human_locked}`), `run-tour` answers 409
-    `human_locked` and the S1 batch submit leaves locked tours out (`services/content_generation/human_lock.py`).
+    skips a locked tour before any paid call (result `{skipped, reason: human_locked}`), a run start (`POST
+    /admin/s1/runs`) refuses it (`409 tours_refused`, reason `locked`) and the S1 batch submit leaves locked tours
+    out (`services/content_generation/human_lock.py`).
     **Source tour history**: every raw edit writes `silver_aa_internal.raw_tour_revision` (append-only, before / after,
     actor, optional reason) and an audit row (`raw_tour.fields_edited`); `price_raw` needs `reference_price.write`
     (admin, customer_success; AA-1146 D5 — content_lead lost the reference price write). **Excel re-import (T1)**: the
