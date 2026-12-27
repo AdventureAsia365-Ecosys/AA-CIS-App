@@ -58,3 +58,10 @@ function legacyLabel(name: string, word: string, opts: { kind?: string | null; s
   if (kind) return `${word} · ${words(kind)}`;
   return legacy === SEVERAL ? `${word} · ${opts.several ?? "several jobs"}` : word;
 }
+
+/** "admin:<uuid>" → "admin:9d8c7b6a…" for a table cell (the page keeps the full value in the cell's tooltip). */
+export function shortActor(actor: string | null): string {
+  if (!actor) return "—";
+  const m = /^(admin:)([0-9a-f]{8})-[0-9a-f-]{27}$/i.exec(actor);
+  return m ? `${m[1]}${m[2]}…` : actor;
+}

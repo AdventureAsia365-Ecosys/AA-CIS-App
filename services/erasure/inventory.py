@@ -381,6 +381,11 @@ class ChecklistItem:
     how: str
 
 
+# The window is owned by Terraform: AA-CIS-Infra modules/rds/main.tf `backup_retention_period` (14 days on Dev since
+# 2026-11-06; the root DSAR runbook section 3 step 8 repeats it). CIS cannot read it, so change this text with it.
+RDS_BACKUPS_ITEM = ("automated backups age out in 14 days (backup_retention_period in Terraform); "
+                    "delete the manual pre-erasure snapshot")
+
 TRAVELLER_CHECKLIST: tuple[ChecklistItem, ...] = (
     ChecklistItem("AA-Booking", "inbox_events.payload, b2c trip_cases (+ children, kept as history), "
                   "notifications, retired_b2c_record (archived customer invoices and payments: redact the free text, "
@@ -395,7 +400,7 @@ TRAVELLER_CHECKLIST: tuple[ChecklistItem, ...] = (
     ChecklistItem("S3", "Booking inbox archives (archive/booking/)", "runbook section 3 step 6"),
     ChecklistItem("Staff mailbox", "bk_notify_email copies and the request thread", "runbook section 3 step 9"),
     ChecklistItem("Sentry", "events holding the address (CIS project)", "runbook section 3 step 9"),
-    ChecklistItem("RDS backups", "automated backups age out in 7 days; delete the manual pre-erasure snapshot",
+    ChecklistItem("RDS backups", RDS_BACKUPS_ITEM,
                   "runbook section 3 step 8"),
 )
 
@@ -427,7 +432,7 @@ TENANT_CHECKLIST: tuple[ChecklistItem, ...] = (
                   "and reports its census to CIS; cis_app has no grant on crm.*"),
     ChecklistItem("Cognito", "tenant portal users (once built)", "runbook section 4"),
     ChecklistItem("Sentry", "events tagged with the tenant id", "runbook section 4"),
-    ChecklistItem("RDS backups", "automated backups age out in 7 days; delete the manual pre-erasure snapshot",
+    ChecklistItem("RDS backups", RDS_BACKUPS_ITEM,
                   "runbook section 4"),
 )
 

@@ -11,7 +11,7 @@ import { useState } from "react";
 import { Button, K, mono, useT, Checkbox, Input, SPACE, TYPE } from "../../../_kit";
 import {
   FINGERPRINT_CONFIRM_CHARS, applyBody, applyFormProblems, applyGate, jobSubject, suggestedSnapshotId,
-  totalsSentence, type ApplyForm, type ErasureJob, type ErasureSettings,
+  totalsRows, totalsSentence, type ApplyForm, type ErasureJob, type ErasureSettings,
 } from "@/lib/dataErasure";
 import { Notice, Section, hintStyle, inputStyle, labelStyle, useErasureWords } from "./erasureUi";
 import { ER } from "./messages";
@@ -41,7 +41,8 @@ export default function ApplyPanel({ job, settings, now, history, subjectName, s
   const [error, setError] = useState<string | null>(null);
   const problems = gate.open ? applyFormProblems(fp, form, w) : [];
   const set = (patch: Partial<ApplyForm>) => setForm((f) => ({ ...f, ...patch }));
-  const sentence = totalsSentence(job.result?.totals, w);
+  const totals = job.result?.totals;
+  const sentence = totalsSentence(totals, w);
 
   const submit = async () => {
     if (!gate.open || problems.length || busy) return;
@@ -130,7 +131,7 @@ export default function ApplyPanel({ job, settings, now, history, subjectName, s
             />
             <span>
               {t("confirmLead")} <strong style={{ overflowWrap: "anywhere" }}>{subjectName}</strong> {t("confirmFrom")}{" "}
-              <strong>{sentence}</strong> {t("confirmTail")}
+              <strong>{sentence}</strong>{t("confirmTail", totalsRows(totals))}
             </span>
           </label>
           {problems.length > 0 && (

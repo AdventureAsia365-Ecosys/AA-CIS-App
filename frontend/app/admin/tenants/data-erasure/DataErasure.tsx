@@ -45,7 +45,7 @@ import ErasurePlan from "./ErasurePlan";
 import SubjectForm from "./SubjectForm";
 import { Facts, Notice, Section, useErasureWords } from "./erasureUi";
 import { ER } from "./messages";
-import { principalLabel } from "@/lib/jobPrincipal";
+import { principalLabel, shortActor } from "@/lib/jobPrincipal";
 import { TO } from "./offboarding.messages";
 import TenantOffboarding from "./TenantOffboarding";
 
@@ -279,8 +279,10 @@ export default function DataErasure() {
     {
       accessorKey: "created_by",
       header: t("colBy"),
-      cell: (c) => <span style={{ fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }} title={c.row.original.created_by ?? undefined}>
-        {principalLabel(c.row.original.created_by, { kind: c.row.original.kind, scheduler: t("scheduler") })}</span>,
+      // A staff id is cut like the Audit log's actor and stays on one line; "overflow-wrap: anywhere" let the table
+      // squeeze this column to one character a line.
+      cell: (c) => <span style={{ fontSize: TYPE.caption, color: K.muted }} title={c.row.original.created_by ?? undefined}>
+        {shortActor(principalLabel(c.row.original.created_by, { kind: c.row.original.kind, scheduler: t("scheduler") }))}</span>,
     },
     {
       id: "open",
