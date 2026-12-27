@@ -365,7 +365,7 @@
     is a round: dry_run (each active app's plan hash; CIS = its own `data_erasure` DRY RUN, hashed without the tables
     the saga writes) → awaiting_approval (combined fingerprint = sha256(request, tenant, round, app:hash)) → approval
     by a **Cognito administrator** within `cis.erasure.saga_approval_valid_hours` (24 h; admin secret alone refused;
-    never the pilot; on Dev synthetic only; apply switch setting `cis.erasure.saga_apply_enabled`, default off; the
+    never the pilot; outside prod synthetic only; apply switch setting `cis.erasure.saga_apply_enabled`, default off; the
     three keys come with CIS 411) → apply (the other apps in
     parallel, CIS **last**: `tenant_backup`, a fresh DRY RUN matched to the approved hash, the `data_erasure` apply
     with the approval's snapshot id and approver) → verify (each app's `pii:` census must be 0) → next stage or done

@@ -294,7 +294,7 @@ async def _apply(pool, conn, req: dict, tenant: Optional[dict], now: datetime, e
 
 
 async def _apply_refused(conn, req: dict, env: Optional[dict]) -> Optional[dict]:
-    """The apply switch (settings registry) and the request guards (pilot, Dev synthetic only)."""
+    """The apply switch (settings registry) and the request guards (pilot, synthetic only outside prod)."""
     if not policy.apply_enabled():
         return await _stopped(conn, req, [{"app": "cis", "kind": "apply_disabled",
                                            "detail": f"the setting {policy.APPLY_SETTING} is off"}])
