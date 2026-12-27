@@ -1,16 +1,16 @@
 "use client";
-// app/admin/review/useRowDecisions.ts — AA-1304: Approve and Reject of one waiting review (moved out of page.tsx
-// unchanged), so the Review Queue and the tour workspace send the same two calls and say the same words. What is read
-// again after a decision is the page's own (onApproved, onRejected); onRefused gets the API's message.
+// app/admin/review/useRowDecisions.ts — AA-1304: Approve and Reject of one waiting review (moved out of
+// page.tsx), so the Review Queue and the tour workspace send the same two calls and say the same words. What is read
+// again after a decision is the page's own (onApproved with the API's answer, onRejected); onRefused gets the API's message.
 
 import { useMutation } from "@tanstack/react-query";
 import { useT, useToast } from "../../_kit";
 import type { ReasonCode } from "@/lib/writingReasons";
 import { M } from "./messages";
-import { approveReview, rejectReview } from "./reviewApi";
+import { approveReview, rejectReview, type ApproveResult } from "./reviewApi";
 
 export function useRowDecisions({ onApproved, onRejected, onRefused }: {
-  onApproved: () => void; onRejected: () => void; onRefused?: (message: string) => void;
+  onApproved: (r: ApproveResult) => void; onRejected: () => void; onRefused?: (message: string) => void;
 }) {
   const toast = useToast();
   const t = useT(M);
@@ -21,9 +21,9 @@ export function useRowDecisions({ onApproved, onRejected, onRefused }: {
   };
   const approveM = useMutation({
     mutationFn: approveReview,
-    onSuccess: () => {
+    onSuccess: (r) => {
       toast.success(t("approved"));
-      onApproved();
+      onApproved(r);
     },
     onError: (e) => refused(e, t("approveFailed")),
   });

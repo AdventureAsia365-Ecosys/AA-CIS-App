@@ -41,7 +41,8 @@ const RIDE = { day: 2, day_index: 1, field: "aa_itineraries", item: null, start:
 type Refusal = { status: number; detail: unknown };
 /** The API in the browser. A decision closes the review; `refuse` answers the next one with a refusal instead. */
 async function api(page: Page, ws: Review, row: Record<string, unknown> = {}, mode = "publishes") {
-  const state = { ws, open: true, sent: [] as { path: string; body: unknown }[], refuse: null as Refusal | null, gone: false };
+  const state = { ws, open: true, sent: [] as { path: string; body: unknown }[], refuse: null as Refusal | null, gone: false,
+    exported: true };
   await page.route("**/api/admin/session", (r) => r.fulfill({ json: { role: "admin", read_only: false, reason: null, content_publish: mode } }));
   await page.route("**/api/admin/quality/thresholds*", (r) => r.fulfill({ json: { pass_line: 7, score_bands: null, seo_bands: null } }));
   await page.route(`**/api/admin/tour-workspace/${KEY}`, (r) => r.fulfill({ json: tour(state.open) }));
@@ -57,7 +58,7 @@ async function api(page: Page, ws: Review, row: Record<string, unknown> = {}, mo
       return r.fulfill({ status, json: { detail } });
     }
     state.open = false;
-    return r.fulfill({ json: { status: "ok" } });
+    return r.fulfill({ json: { status: "ok", exported: state.exported } });
   });
   return state;
 }
@@ -105,6 +106,21 @@ test("approve in three clicks at most; the new state shows without a reload", as
   await expect(page.getByRole("link", { name: "Waiting for review" })).toHaveCount(0);
   await expect.poll(() => focusedInSection(page)).toBe(true);
   expect(s.sent).toEqual([{ path: "approve", body: null }]);
+});
+
+test("an approval whose publish did not finish is not called live", async ({ page, context, baseURL }) => {
+  for (const [lang, said] of [["en", "the approval of v4 is saved, but publishing it to Master did not finish"],
+    ["vi", "đã lưu quyết định duyệt v4, nhưng bước đưa lên Master chưa hoàn tất"]] as const) {
+    await page.unrouteAll();
+    await signIn(context, baseURL ?? "http://localhost:3001", "admin", lang);
+    const s = await api(page, clean());
+    s.exported = false;
+    await open(page);
+    await page.getByTestId("tw-held-approve").click();
+    await page.getByRole("dialog").getByRole("button", { name: lang === "en" ? "Approve" : "Duyệt" }).click();
+    await expect(outcome(page)).toContainText(said);
+    await expect(outcome(page)).not.toContainText(/is now the live text|giờ là nội dung đang chạy/);
+  }
 });
 
 test("publish an edited draft with its confirmation in three clicks, through the queue's dialog", async ({ page }) => {
@@ -170,6 +186,31 @@ test("a content lead decides; a writer reads who does, without a button", async 
   await open(page);
   await expect(page.getByTestId("tw-held-note")).toContainText("an administrator or a content lead publishes this");
   await expect(held(page)).toContainText("Waiting for Lan Vo");
+  for (const id of ["tw-held-approve", "tw-held-publish", "tw-held-reject"]) await expect(page.getByTestId(id)).toHaveCount(0);
+});
+
+test("an open edit based on another version: decided in the review, and the sent draft is named", async ({ page }) => {
+  await api(page, clean({ draft_conflict: { version_num: 6, base_version_num: 3 } }));
+  const t = tour(true);
+  const mark = { version_num: 6, base_version_num: 3, sent_at: SENT, sent_by: "Lan Vo", current: true };
+  await page.route(`**/api/admin/tour-workspace/${KEY}`, (r) => r.fulfill({ json: { ...t, history: { ...t.history,
+    waiting: { ...t.history.waiting, draft: mark } } } }));
+  await open(page);
+  await expect(page.getByTestId("tw-held-conflict")).toContainText("This tour has another open edit (v6, from v3).");
+  await expect(page.getByTestId("tw-held-in-queue")).toBeVisible();
+  await expect(page.getByTestId("tw-held-approve")).toHaveCount(0);
+  await expect(page.getByTestId("tw-held-publish")).toHaveCount(0);
+  await expect(page.getByTestId("tw-sent-draft")).toContainText("Edited by a person as draft v6 · sent for approval by Lan Vo");
+});
+
+test("a custom role without review decisions reads who approves a clean version", async ({ page, context, baseURL }) => {
+  const url = baseURL ?? "http://localhost:3001";
+  await signIn(context, url, "custom_desk");
+  await context.addCookies([{ name: "cis_caps", value: encodeURIComponent("content.read,content.write,content.publish"), url,
+    sameSite: "Lax" }]);
+  await api(page, clean());
+  await open(page);
+  await expect(page.getByTestId("tw-held-note")).toContainText("waits for an administrator or a content lead");
   for (const id of ["tw-held-approve", "tw-held-publish", "tw-held-reject"]) await expect(page.getByTestId(id)).toHaveCount(0);
 });
 

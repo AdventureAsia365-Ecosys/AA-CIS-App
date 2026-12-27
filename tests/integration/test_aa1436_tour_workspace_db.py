@@ -69,7 +69,8 @@ async def test_one_tour_statement_runs_as_cis_app(conn, name):  # noqa: F811 —
 WORKSPACE_STATEMENTS = [("TOUR", TW.TOUR_SQL, (KEY, MASTER_TENANT)), ("PLACES", TW.PLACES_SQL, (KEY,)),
                         ("BUILD", TW.BUILD_SQL, (KEY,)), ("VERSIONS", TW.VERSIONS_SQL, (KEY, MASTER_TENANT)),
                         ("REVIEWS", TW.REVIEWS_SQL, (KEY,)), ("LIFECYCLE", TW.LIFECYCLE_SQL, (KEY,)),
-                        ("PENDING", WT.PENDING_SQL, (KEY,)), ("DRAFT", WT.DRAFT_SQL, (KEY,))]
+                        ("PENDING", WT.PENDING_SQL, (KEY, MASTER_TENANT)),
+                        ("DRAFT", WT.DRAFT_SQL, (KEY, MASTER_TENANT))]
 
 
 @pytest.mark.asyncio
@@ -214,3 +215,25 @@ async def test_a_waiting_review_names_who_started_it(conn, monkeypatch):  # noqa
     waiting = out["history"]["waiting"]
     assert waiting["available"] and waiting["draft"] is None
     assert [(r["id"], r["sent_by"]) for r in waiting["reviews"]] == [(rid, "Lan Vo")]
+
+
+@pytest.mark.asyncio
+async def test_a_row_of_another_tenant_does_not_wait_here(conn):  # noqa: F811 — the imported fixture
+    """AA-1304: the review page and its decisions read the master tenant only, so nothing else is announced."""
+    tid = await _tour(conn, "AA1304 Orsk Ridge", seo=False)
+    other = await conn.fetchval("INSERT INTO shared.tenants (tenant_id, name, slug, posts_per_week) VALUES "
+                                "(gen_random_uuid(), 'AA1304 Other', $1, 3) RETURNING tenant_id::text",
+                                f"aa1304-{uuid.uuid4().hex[:8]}")
+    found = {}
+    for n, tenant in ((4, other), (6, MASTER_TENANT)):
+        version = await conn.fetchval(
+            "INSERT INTO silver_aa_internal.generated_content (tour_id, tenant_id, version_num, aa_name, status) VALUES "
+            "($1::uuid, $2::uuid, $3, 'AA1304 Orsk Ridge', 'hitl') RETURNING id::text", tid, tenant, n)
+        await conn.execute("INSERT INTO silver_aa_internal.review_queue (tour_id, generated_content_id, tenant_id, "
+                           "review_status) VALUES ($1::uuid, $2::uuid, $3::uuid, 'pending')", tid, version, tenant)
+        await conn.execute("INSERT INTO silver_aa_internal.generated_content (tour_id, tenant_id, version_num, aa_name, "
+                           "status, origin, parent_version_num) VALUES ($1::uuid, $2::uuid, $3, 'AA1304 Orsk Ridge', "
+                           "'draft', 'human', $4)", tid, tenant, n + 1, n)
+        found[tenant] = (len(await conn.fetch(WT.PENDING_SQL, tid, MASTER_TENANT)),
+                         await conn.fetchval(WT.DRAFT_SQL, tid, MASTER_TENANT))
+    assert found == {other: (0, None), MASTER_TENANT: (1, 7)}

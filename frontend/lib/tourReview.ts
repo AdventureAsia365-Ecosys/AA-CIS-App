@@ -31,16 +31,27 @@ export function openChecks(findings: Pick<ReviewFinding, "severity" | "check">[]
 export type HeldAction = "publish" | "approve" | "queue";
 
 /** `canApprove`: the queue's own rule for the row. An edited draft always wins: approving the older text beside it would
- *  put the text the person replaced on sale. */
-export function heldAction(a: { open: OpenChecks; hasDraft: boolean; canApprove: boolean }): HeldAction {
-  if (a.open.mustFix > 0 || a.open.source > 0) return "queue";
+ *  put the text the person replaced on sale. `hasConflict`: the tour's open edit is based on another version (the API's
+ *  `draft_conflict`), so releasing this one would pass over a colleague's work: decided in the review. */
+export function heldAction(a: { open: OpenChecks; hasDraft: boolean; hasConflict: boolean; canApprove: boolean }): HeldAction {
+  if (a.hasConflict || a.open.mustFix > 0 || a.open.source > 0) return "queue";
   if (a.hasDraft) return "publish";
   return a.canApprove && a.open.confirm === 0 ? "approve" : "queue";
 }
 
+/** The tour's draft that was sent for approval and belongs to none of the waiting versions (`held`: their numbers,
+ *  undefined while they load), or null. One based on a waiting version is shown with that version. */
+export function sentApart<M extends { current: boolean; base_version_num: number | null }>(
+  mark: M | null | undefined, held: (number | null)[] | undefined): M | null {
+  if (!mark?.current || !held) return null;
+  return mark.base_version_num !== null && held.includes(mark.base_version_num) ? null : mark;
+}
+
 export type Decider = {
-  /** Approve or publish may be offered (when the text is ready for it). */
+  /** Publishing may be offered (when the text is ready for it). */
   release: boolean;
+  /** Approve may be offered: the queue's Approve also needs review.act, which a custom role may lack. */
+  approve: boolean;
   /** Send back (the queue's Reject) may be offered. */
   reject: boolean;
   /** Who decides instead: the refusal code to explain (ApprovalNote), or null when the caller releases it. */
@@ -54,7 +65,15 @@ export function decider(a: { canWrite: boolean; canAct: boolean; mayPublish: boo
   mode: string | null }): Decider {
   const code = a.refusal ?? a.mode;
   const holds = a.canWrite && a.canAct;
-  if (!a.canWrite || (!a.canAct && !a.mayPublish)) return { release: false, reject: false, note: code ?? "held_for_approval" };
-  if (code) return { release: false, reject: holds && code === "same_person", note: code };
-  return { release: a.mayPublish, reject: holds, note: null };
+  if (!a.canWrite || (!a.canAct && !a.mayPublish)) {
+    return { release: false, approve: false, reject: false, note: code ?? "held_for_approval" };
+  }
+  if (code) return { release: false, approve: false, reject: holds && code === "same_person", note: code };
+  return { release: a.mayPublish, approve: a.mayPublish && holds, reject: holds, note: null };
+}
+
+/** The refusal to explain beside `action`: the caller's own, or that an approver decides when the only thing left is an
+ *  Approve this caller may not give. */
+export function decisionNote(who: Decider, action: HeldAction): string | null {
+  return who.note ?? (action === "approve" && !who.approve ? "held_for_approval" : null);
 }

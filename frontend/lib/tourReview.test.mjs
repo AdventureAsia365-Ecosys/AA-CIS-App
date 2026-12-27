@@ -21,19 +21,36 @@ test("open checks: must fix, confirmations and unanswered sentences; a riding se
 
 test("a tour with open checks is never released from the workspace", () => {
   for (const open of [{ ...NONE, mustFix: 1 }, { ...NONE, source: 1 }]) {
-    for (const hasDraft of [true, false]) assert.equal(R.heldAction({ open, hasDraft, canApprove: true }), "queue");
+    for (const hasDraft of [true, false]) assert.equal(R.heldAction({ open, hasDraft, hasConflict: false, canApprove: true }), "queue");
   }
-  assert.equal(R.heldAction({ open: { ...NONE, confirm: 1 }, hasDraft: false, canApprove: true }), "queue");
+  assert.equal(R.heldAction({ open: { ...NONE, confirm: 1 }, hasDraft: false, hasConflict: false, canApprove: true }), "queue");
 });
 
 test("an edited draft goes through the publish dialog; a clean version through the queue's own Approve rule", () => {
-  assert.equal(R.heldAction({ open: { ...NONE, confirm: 2 }, hasDraft: true, canApprove: false }), "publish");
-  assert.equal(R.heldAction({ open: NONE, hasDraft: true, canApprove: true }), "publish");
-  assert.equal(R.heldAction({ open: NONE, hasDraft: false, canApprove: true }), "approve");
-  assert.equal(R.heldAction({ open: NONE, hasDraft: false, canApprove: false }), "queue");
+  assert.equal(R.heldAction({ open: { ...NONE, confirm: 2 }, hasDraft: true, hasConflict: false, canApprove: false }), "publish");
+  assert.equal(R.heldAction({ open: NONE, hasDraft: true, hasConflict: false, canApprove: true }), "publish");
+  assert.equal(R.heldAction({ open: NONE, hasDraft: false, hasConflict: false, canApprove: true }), "approve");
+  assert.equal(R.heldAction({ open: NONE, hasDraft: false, hasConflict: false, canApprove: false }), "queue");
 });
 
-/** The decider of a built-in role, with the API's refusal for it, through the review page's own access rule. */
+test("an open edit based on another version: decided in the review, whatever else is ready", () => {
+  for (const hasDraft of [true, false]) {
+    assert.equal(R.heldAction({ open: NONE, hasDraft, hasConflict: true, canApprove: true }), "queue");
+  }
+});
+
+test("a sent draft of another version is shown while a review waits; one of the waiting version is shown with it", () => {
+  const mark = { current: true, base_version_num: 3 };
+  assert.equal(R.sentApart(mark, [4]), mark);
+  assert.equal(R.sentApart(mark, []), mark);
+  assert.equal(R.sentApart(mark, [4, 3]), null);
+  assert.equal(R.sentApart({ ...mark, base_version_num: null }, [null])?.current, true);   // an unknown base matches nothing
+  assert.equal(R.sentApart({ ...mark, current: false }, [4]), null);
+  assert.equal(R.sentApart(mark, undefined), null);
+  assert.equal(R.sentApart(null, []), null);
+});
+
+/** The decider of a role (built-in, or a session with its own capabilities), with the API's refusal for it, through the review page's own access rule. */
 const of = (role, refusal, over = {}) => {
   const access = workspaceAccess({ canWrite: can(role, "content.write"), canAct: can(role, "review.act"),
     canPublish: can(role, "content.publish"), draftConflict: false, reviewStatus: "pending", publishRefusal: refusal });
@@ -43,14 +60,23 @@ const of = (role, refusal, over = {}) => {
 
 test("roles: an administrator and a content lead decide, a writer and a reader see who does", () => {
   for (const role of ["admin", "content_lead"]) {
-    assert.deepEqual(of(role, null), { release: true, reject: true, note: null }, role);
-    assert.deepEqual(of(role, "same_person"), { release: false, reject: true, note: "same_person" }, role);
+    assert.deepEqual(of(role, null), { release: true, approve: true, reject: true, note: null }, role);
+    assert.deepEqual(of(role, "same_person"), { release: false, approve: false, reject: true, note: "same_person" }, role);
     // an owner's view-as session, or the read-only E2E identity
-    assert.deepEqual(of(role, null, { canWrite: false }), { release: false, reject: false, note: "held_for_approval" }, role);
+    assert.deepEqual(of(role, null, { canWrite: false }), { release: false, approve: false, reject: false, note: "held_for_approval" }, role);
   }
-  assert.deepEqual(of("content", "approval_required"), { release: false, reject: false, note: "approval_required" });
-  assert.deepEqual(of("content", null, { mode: "approval_required" }), { release: false, reject: false, note: "approval_required" });
-  assert.deepEqual(of("viewer", null), { release: false, reject: false, note: "held_for_approval" });
+  assert.deepEqual(of("content", "approval_required"), { release: false, approve: false, reject: false, note: "approval_required" });
+  assert.deepEqual(of("content", null, { mode: "approval_required" }), { release: false, approve: false, reject: false, note: "approval_required" });
+  assert.deepEqual(of("viewer", null), { release: false, approve: false, reject: false, note: "held_for_approval" });
+});
+
+test("a custom role that publishes and writes but does not decide reviews reads who approves a clean version", () => {
+  const who = of({ role: "custom_desk", capabilities: ["content.read", "content.write", "content.publish"] }, null);
+  assert.deepEqual(who, { release: true, approve: false, reject: false, note: null });
+  assert.equal(R.decisionNote(who, "approve"), "held_for_approval");
+  for (const action of ["publish", "queue"]) assert.equal(R.decisionNote(who, action), null, action);
+  assert.equal(R.decisionNote(of("admin", null), "approve"), null);
+  assert.equal(R.decisionNote(of("admin", "same_person"), "approve"), "same_person");
 });
 
 test("one rule and one route: the workspace calls the Review Queue's hooks and dialogs, no API path of its own", () => {

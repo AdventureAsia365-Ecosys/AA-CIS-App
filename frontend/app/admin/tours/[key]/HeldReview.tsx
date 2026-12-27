@@ -17,11 +17,12 @@ import { can } from "@/lib/rbac";
 import { modeRefusal } from "@/lib/publishRefusal";
 import { confirmCodes, type ReviewWorkspace } from "@/lib/reviewDays";
 import { publishBlock, workspaceAccess } from "@/lib/reviewWorkspace";
-import { decider, heldAction, openChecks, type OpenChecks } from "@/lib/tourReview";
+import { decider, decisionNote, heldAction, openChecks, sentApart, type OpenChecks } from "@/lib/tourReview";
 import type { Workspace } from "@/lib/tourWorkspace";
 import { ApprovalNote } from "../../_components/ApprovalNote";
 import { usePassLine } from "../../_components/useQualityThresholds";
 import { ApproverWait } from "../../review/AssignModal";
+import { D } from "../../review/days.messages";
 import { M } from "../../review/messages";
 import { PolicyCell, RewordedCopyNote } from "../../review/PolicyPassages";
 import { PublishDialog } from "../../review/PublishDialog";
@@ -39,7 +40,7 @@ import { HR } from "./heldReview.messages";
 
 type Waiting = NonNullable<Workspace["history"]["waiting"]>;
 /** What the last decision did: said in the section, not only in a toast, and focused. */
-type Outcome = { tone: "success" | "danger"; title: string; text: string };
+type Outcome = { tone: "success" | "warning" | "danger"; title: string; text: string };
 
 const PENDING_ROWS = 20;   // technical-constant: response bound (a tour has one or two waiting versions)
 const ROW = { display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" } as const;
@@ -64,15 +65,10 @@ function DraftLine({ version, mark }: { version: number; mark: SentMark | null }
   );
 }
 
-/** The send mark of the tour's open draft, or null when it was never sent or changed since. */
-function currentMark(waiting: Waiting | undefined): SentMark | null {
-  const mark = waiting?.draft;
-  return mark?.current ? mark : null;
-}
-
+/** The send mark of the draft `version`, or null when it was never sent or changed since. */
 function markOf(waiting: Waiting | undefined, version: number): SentMark | null {
-  const mark = currentMark(waiting);
-  return mark?.version_num === version ? mark : null;
+  const mark = waiting?.draft;
+  return mark?.current && mark.version_num === version ? mark : null;
 }
 
 function SentLine({ item, draft, waiting }: { item: ReviewItem; draft: ReviewWorkspace["draft"]; waiting: Waiting | undefined }) {
@@ -173,7 +169,10 @@ function RowDecision({ item, approve, reject, report }: { item: ReviewItem; appr
   const [refused, setRefused] = useState<string | null>(null);
   const tell = (message: string) => report({ tone: "danger", title: t("notDone"), text: message });
   const { approveM, rejectM } = useRowDecisions({
-    onApproved: () => void report({ tone: "success", title: tm("approved"), text: t("approvedBody", item.name, item.version_num) }),
+    // Live only when the API says so: the approval is saved even when the publish after it failed.
+    onApproved: ({ exported }) => void report(exported === true
+      ? { tone: "success", title: tm("approved"), text: t("approvedBody", item.name, item.version_num) }
+      : { tone: "warning", title: t("notLiveTitle"), text: t("notLiveBody", item.name, item.version_num) }),
     onRejected: () => {
       setAsking(false);
       void report({ tone: "success", title: tm("rejected"), text: t("rejectedBody", item.name, item.version_num) });
@@ -223,27 +222,40 @@ function useDecider(ws: ReviewWorkspace) {
   return decider({ canWrite, canAct, mayPublish: access.mayPublish, refusal: access.refusal, mode });
 }
 
+/** The tour's open edit is based on another version: the review page's own words. */
+function ConflictNote({ conflict }: { conflict: ReviewWorkspace["draft_conflict"] }) {
+  const td = useT(D);
+  if (!conflict) return null;
+  return (
+    <Callout tone="warning" testId="tw-held-conflict">
+      {td("draftConflict", conflict.version_num, conflict.base_version_num)}</Callout>
+  );
+}
+
 function Decision({ item, ws, report }: { item: ReviewItem; ws: ReviewWorkspace; report: Report }) {
   const t = useT(HR);
   const { userName } = useAdminIdentity();
   const who = useDecider(ws);
   const passLine = usePassLine();
   const open = openChecks(ws.findings);
-  const action = heldAction({ open, hasDraft: !!ws.draft, canApprove: canApproveRow(item, passLine) });
+  const action = heldAction({ open, hasDraft: !!ws.draft, hasConflict: !!ws.draft_conflict,
+    canApprove: canApproveRow(item, passLine) });
+  const note = decisionNote(who, action);
   const release = who.release ? action : "queue";
   return (
     <div style={{ display: "grid", gap: SPACE.sm }}>
+      <ConflictNote conflict={ws.draft_conflict} />
       <OpenList open={open} />
       {who.release && action === "queue" && <p style={NOTE} data-testid="tw-held-in-queue">{t("decideThere")}</p>}
-      {who.note && (
+      {note && (
         <div>
-          <ApprovalNote code={who.note} serverMessage={ws.publish_refusal_message} testId="tw-held-note" />
+          <ApprovalNote code={note} serverMessage={ws.publish_refusal_message} testId="tw-held-note" />
           {item.assignment && <ApproverWait a={item.assignment} viewerName={userName} />}
         </div>
       )}
       <div style={ROW}>
         {release === "publish" && <PublishDraft item={item} ws={ws} report={report} />}
-        <RowDecision item={item} approve={release === "approve" && who.reject} reject={who.reject} report={report} />
+        <RowDecision item={item} approve={release === "approve" && who.approve} reject={who.reject} report={report} />
         <ReviewLink item={item} />
       </div>
     </div>
@@ -278,7 +290,7 @@ function Failed({ onRetry, children }: { onRetry: () => void; children?: ReactNo
   );
 }
 
-/** A draft a writer sent for approval on a tour with no waiting review: it is published where it was written. */
+/** A draft a writer sent for approval that belongs to no waiting version: it is published where it was written. */
 function SentDraft({ mark, tourId }: { mark: SentMark; tourId: string }) {
   const t = useT(HR);
   return (
@@ -323,7 +335,7 @@ function useWaitingRows(tourId: string) {
 function OutcomeNote({ outcome }: { outcome: Outcome | null }) {
   if (!outcome) return null;
   return (
-    <Callout tone={outcome.tone} role={outcome.tone === "danger" ? "alert" : "status"} title={outcome.title}
+    <Callout tone={outcome.tone} role={outcome.tone === "success" ? "status" : "alert"} title={outcome.title}
       testId="tw-held-outcome">{outcome.text}</Callout>
   );
 }
@@ -333,7 +345,7 @@ export function HeldReview({ w, tourKey }: { w: Workspace; tourKey: string }) {
   const waiting = w.history.waiting;
   const { outcome, said, report } = useOutcome(tourKey);
   const { items, failed, retry } = useWaitingRows(tourId);
-  const sent = items?.length === 0 ? currentMark(waiting) : null;
+  const sent = sentApart(waiting?.draft, items?.map((item) => item.version_num));
   const shown = [outcome, failed, sent, items?.length].some(Boolean);
   return (
     <div style={shown ? { display: "grid", gap: SPACE.md, marginBottom: SPACE.lg } : undefined} data-testid="tw-held">

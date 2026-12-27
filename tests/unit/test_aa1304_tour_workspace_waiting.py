@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import pytest
 
 from api.services import tour_workspace_waiting as WT
+from api.services.data_coverage.defs import MASTER_TENANT
 from services.content_generation import tour_draft as td
 from services.quality import human_attest
 
@@ -28,12 +29,12 @@ class _Conn:
 
     async def fetch(self, sql, *args):
         if sql is WT.PENDING_SQL:
-            assert args == (TOUR,)
+            assert args == (TOUR, MASTER_TENANT)
             return self.pending
         return [{"id": i, "username": "lan", "email": None, "display_name": "Lan Vo"} for i in args[0] if i == LAN]
 
     async def fetchrow(self, sql, *args):
-        assert sql is WT.DRAFT_SQL
+        assert sql is WT.DRAFT_SQL and args == (TOUR, MASTER_TENANT)
         return self.draft
 
 
