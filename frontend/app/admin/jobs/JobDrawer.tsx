@@ -7,17 +7,20 @@
 // queued/running; a finished job is fetched once (S241, Vercel Fluid CPU). The LLM-calls query
 // carries the job's active flag in its key, so the running→finished transition triggers one last
 // fetch of the calls and then it stops too.
+// AA-1311: a failed, retrying, held or stuck job opens with why, and the one thing to do next (lib/jobDiagnosis.ts), then
+// the error as recorded, before every technical block. Retry is not offered for a job that failed on a NonRetryable error.
 
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  Button, DataTable, Drawer, StatusBadge, apiGet, formatUsd, useFormat, useT, type ColumnDef, Eyebrow, K, mono, serif, SPACE, TYPE, space,
+  Button, Callout, DataTable, Drawer, KitLink, StatusBadge, apiGet, formatUsd, useFormat, useT, type ColumnDef, Eyebrow, K, mono, serif, SPACE, TYPE, space,
 } from "../../_kit";
 import { TenantName } from "../_components/TenantSelect";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
 import { tenant360Href } from "@/lib/adminIa";
 import { traceHref } from "@/lib/aiGateway";
 import { accountName, withAccountNames } from "@/lib/awsAccounts";
+import { canRetry, diagnoseJob, retryBlocked, runnerHold, stepHref, type Diagnosis } from "@/lib/jobDiagnosis";
 import { principalLabel } from "@/lib/jobPrincipal";
 import {
   canCancel, fmtSeconds, isJevHeld, jevBlock, releases, runSeconds, stepProgress, type Job, type JobAction, type JevBlock,
@@ -120,10 +123,45 @@ function JevSection({ jev }: { jev: JevBlock }) {
   );
 }
 
-export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleases, eta, onClose, onAct, busy }: {
+/** AA-1311: why the job did not simply succeed and the one thing to do next. */
+function JobDiagnosis({ job, d }: { job: Job; d: Diagnosis }) {
+  const t = useT(JOBS);
+  const { formatDateTime: fmtTime } = useFormat();
+  const tenant = job.payload?.tenant_id;
+  const href = stepHref(d.next, typeof tenant === "string" ? tenant360Href(tenant, "cost") : null);
+  return (
+    <Callout tone={d.state === "failed" ? "danger" : "warning"} testId="job-drawer-diagnosis" style={{ marginBottom: SPACE.md }}
+      title={t(`state_${d.state}`)}>
+      <div data-testid="job-drawer-why">{t(`why_${d.cause}`)}</div>
+      <div style={{ marginTop: SPACE.sm, fontWeight: 600, color: K.ink }}>{t("nextTitle")}</div>
+      <div data-testid="job-drawer-next">
+        {t(`next_${d.next}`)}
+        {d.next === "waitQueued" && job.run_after && <> {t("nextRunAt", fmtTime(job.run_after), job.attempt, job.max_attempts)}</>}
+        {href && <> <KitLink look="inline" href={href}>{t("nextOpen")}</KitLink></>}
+      </div>
+      {retryBlocked(job) && <div data-testid="job-drawer-no-retry" style={{ marginTop: SPACE.sm }}>{t("noRetry")}</div>}
+    </Callout>
+  );
+}
+
+/** The error as recorded (or the runner's own words for a tour it keeps back), whatever the diagnosis says. */
+function RecordedError({ job }: { job: Job }) {
+  const t = useT(JOBS);
+  const text = job.status === "succeeded" ? null : runnerHold(job) ?? job.error;
+  if (!text) return null;
+  return (
+    <div style={{ marginBottom: SPACE.md }} data-testid="job-drawer-error">
+      <Eyebrow>{t("recordedError")}</Eyebrow>
+      <div style={{ fontSize: TYPE.small, color: K.ink3, background: K.bg, border: `1px solid ${K.line}`, borderRadius: 8, padding: SPACE.sm, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{text}</div>
+    </div>
+  );
+}
+
+export default function JobDrawer({ jobId, refetchMs, expectedOf, workerAlive, maxReleases, eta, onClose, onAct, busy }: {
   jobId: string;
   refetchMs: number;
-  expectedSeconds?: number;
+  expectedOf: (kind: string) => number | undefined;
+  workerAlive: boolean | null;   // null = the worker panel did not load
   maxReleases: number;
   eta: string | null;
   onClose: () => void;
@@ -134,7 +172,7 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
   const { formatDateTime: fmtTime } = useFormat();
   const awsAccounts = useAwsAccounts();
   const accountText = useAccountText();
-  const { data: job, isError, error } = useQuery({
+  const { data: job, isError, error, dataUpdatedAt } = useQuery({
     queryKey: ["job", jobId],
     queryFn: () => apiGet<Job>(`/api/admin/job-runner/jobs/${jobId}`, { admin: true }),
     // Before the first response (no data) keep polling so a transient error still retries.
@@ -155,6 +193,8 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
     placeholderData: (prev) => prev,
   });
 
+  const expectedSeconds = job ? expectedOf(job.kind) : undefined;
+  const diagnosis = job ? diagnoseJob(job, { now: dataUpdatedAt, expectedSeconds, workerAlive }) : null;
   const secs = job ? runSeconds(job) : null;
   const rel = job ? releases(job) : 0;
   const prog = job ? stepProgress(job) : null;
@@ -201,12 +241,12 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
     </span>
   );
 
-  const footer = job && (
+  const footer = job && (canCancel(job) || canRetry(job)) && (   // a held recompute can be both
     <>
       {canCancel(job) && (
         <Button size="sm" variant="danger" disabled={busy} onClick={() => onAct(job, "cancel")}>{t("cancel")}</Button>
       )}
-      {(job.status === "failed" || job.status === "stopped_budget" || job.status === "cancelled") && (
+      {canRetry(job) && (
         <Button size="sm" disabled={busy} onClick={() => onAct(job, "retry")}>{t("retry")}</Button>
       )}
       {isJevHeld(job) && (
@@ -221,12 +261,8 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
       {isError && <div style={{ fontSize: TYPE.small, color: K.danger, marginBottom: SPACE.sm }}>{t("loadJobError", error instanceof Error ? error.message : String(error))}</div>}
       {!job ? <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("loadingShort")}</div> : (
         <>
-          {job.error && job.status !== "succeeded" && (
-            <div style={{ fontSize: TYPE.small, color: K.danger, background: K.dangerSoft, border: `1px solid ${K.dangerBorder}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`, marginBottom: SPACE.md, whiteSpace: "pre-wrap" }}>{job.error}</div>
-          )}
-          {isJevHeld(job) && (
-            <div style={{ fontSize: TYPE.small, color: K.body, marginBottom: SPACE.md }}>{t("jevHeld")}</div>
-          )}
+          {diagnosis && <JobDiagnosis job={job} d={diagnosis} />}
+          <RecordedError job={job} />
 
           {prog && (
             <div style={{ marginBottom: SPACE.md }}>

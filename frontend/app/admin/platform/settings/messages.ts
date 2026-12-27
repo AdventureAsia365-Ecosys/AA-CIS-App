@@ -62,6 +62,7 @@ export const SETTINGS = defineMessages(
     effectiveHint: "Leave empty to apply it when it is approved. A future time keeps the value in force until then; a past time is refused.",
     applyNow: "Approve it now",
     applySelf: "Approve it now (recorded as a self-approval with your reason)",
+    applyOther: "Not ticked: the change is sent as a proposal, and another administrator approves it.",
     applyTwoPerson: "Two-person approval is on: a second staff member approves it.",
     applySecondPerson: "This raises a daily AI limit or the automatic publishing switch: it is sent as a proposal, "
       + "and a second administrator approves it.",
@@ -265,6 +266,7 @@ export const SETTINGS = defineMessages(
     effectiveHint: "Để trống để áp dụng khi được duyệt. Một thời điểm trong tương lai giữ giá trị đang áp dụng đến lúc đó; thời điểm đã qua sẽ bị từ chối.",
     applyNow: "Duyệt ngay",
     applySelf: "Duyệt ngay (ghi nhận là tự duyệt kèm lý do của bạn)",
+    applyOther: "Không đánh dấu: thay đổi được gửi thành đề xuất, và một quản trị viên khác duyệt.",
     applyTwoPerson: "Duyệt hai người đang bật: một nhân viên khác sẽ duyệt.",
     applySecondPerson: "Thay đổi này nới trần AI hằng ngày hoặc công tắc đăng tự động: nó được gửi thành đề xuất, "
       + "và một quản trị viên thứ hai sẽ duyệt.",

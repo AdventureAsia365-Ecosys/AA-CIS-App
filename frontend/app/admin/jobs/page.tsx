@@ -310,7 +310,6 @@ function JobsPageInner() {
     () => Array.from(new Set(jobs.map(j => j.created_by).filter((x): x is string => !!x))).sort(),
     [jobs],
   );
-  const openJob = jobs.find(j => j.id === open);
 
   // First load only: show the full-page spinner. Later refetches keep the UI visible.
   if (isLoading && !data) return <PageFrame><LoadingScreen message={t("loading")} /></PageFrame>;
@@ -432,7 +431,8 @@ function JobsPageInner() {
         <JobDrawer
           jobId={open}
           refetchMs={REFRESH_MS}
-          expectedSeconds={openJob ? expected(openJob.kind) : undefined}
+          expectedOf={expected}
+          workerAlive={health ? health.workers.some((w) => w.alive) : null}
           maxReleases={maxReleases}
           eta={etas[open] ?? null}
           onClose={() => update({ job: null })}
