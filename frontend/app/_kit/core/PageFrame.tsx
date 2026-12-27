@@ -42,7 +42,7 @@ type FrameProps = { children: ReactNode; style?: CSSProperties; testId?: string;
  *  a number: at most that many px. */
 export type PageFrameWidth = "full" | "wide" | "narrow" | number;
 
-const FRAME_MAX: Record<"wide" | "narrow", number> = { wide: 1440, narrow: 880 };
+export const FRAME_MAX: Record<"wide" | "narrow", number> = { wide: 1440, narrow: 880 };
 
 type PageHeaderProps = {
   /** Draws the kit PageHeader at the top of the column. */

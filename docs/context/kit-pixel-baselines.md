@@ -27,6 +27,7 @@ The opened states today:
 | `needs-retried` | NeedsYouNow after Retry on the failed source |
 | `tabs-more-open` | Tabs v2: the "More" list of the track strip, open, first item focused |
 | `propose-open` | The ProposeDrawer opened from "Propose a change" |
+| `settings-invalid` | The settings page after a Save with an empty name: the error at its field, the footer |
 | `pending-withdraw` | The PendingBand's Withdraw confirm |
 
 All files live in `tests/e2e/visual/kit-baselines/`. A new gallery entry is picked up from the page, so it needs a

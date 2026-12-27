@@ -80,10 +80,10 @@
       "sha256": "999fadc13a84e0826eaa317097fdf36da90ce039db3f02c9df407adf04fce41b"
     },
     "KitGallery.tsx": {
-      "sha256": "3bb6bf818f1f18bb892ccb600752b6701784932679179e1cbb6cc2a83fa2a22f"
+      "sha256": "d73664b25f7fe24319dc57185a6d7d7ab754ee2b1d36e0d56b8b75f060cd9159"
     },
     "KitGalleryForms.tsx": {
-      "sha256": "abaee68eb0d49972f3d2a5c1bb3d8d0440e3efcee768546bf19773e17c50e5ae"
+      "sha256": "8b1428a74306155da8ca2758b366218c6bb2c6260a134c7cea46b42369e4200a"
     },
     "KitGalleryLegal.tsx": {
       "sha256": "89927c7c6dda1d503a2ff639a418ad9a5f55e745ec21162397d942234a0410fb"
@@ -128,7 +128,7 @@
       "sha256": "fb357225106861183c5adfaccf8a252fbb9fbecf50f429b085fb78b1226ea976"
     },
     "PageFrame.tsx": {
-      "sha256": "2c9d169793001988c16eed0d8ebdcb6d1aa6495785e8cc7d598954055634bb46"
+      "sha256": "f0d2bc94a4fc96d273cbb6abe79ce7efad7e3d7506380a4c5d69835e35eb89db"
     },
     "PageHeaderParts.tsx": {
       "sha256": "c82051c387ca318db24cbc81e74ff5b5461d114a343864a076376800b66c3a62"
@@ -165,6 +165,9 @@
     },
     "Section.tsx": {
       "sha256": "180030c87047daaa20e93f13a3aa9def8315527557797c9bd294cfe02965e0f0"
+    },
+    "SettingsPage.tsx": {
+      "sha256": "1201c8efe3fe18d9d7036f4f882694098e26fbe41ba8a0263dd4865c5b1f2314"
     },
     "ShellFrame.tsx": {
       "sha256": "2b63a31b8ea026a70b6eca591195ad93f7bb8072b86416822cf44f58437f6220"
@@ -268,6 +271,12 @@
     "fontsVietnamese.ts": {
       "sha256": "91731eae35119804cd80c44ac25f876e77eff926452e4032512340421585a169"
     },
+    "form.messages.ts": {
+      "sha256": "d4fe13512362e07f400de284d7aeb801863cd5197beebbd75ad898c2fa72e231"
+    },
+    "formState.ts": {
+      "sha256": "ce105cc7bfc5db243b3d048432de7e2490a9dd7e4334f2250a71071bcca9ef18"
+    },
     "format.ts": {
       "sha256": "a14a37cf63913e41a9ec7ca674a4f1808c1cd78ad28ddb57929063f61cad1c71"
     },
@@ -291,6 +300,9 @@
     },
     "kitGalleryRecord.messages.ts": {
       "sha256": "791d67dce002375fcb86a2a11438e24140fe7c1195b1a02d78699780cdf4b16d"
+    },
+    "kitGallerySettings.messages.ts": {
+      "sha256": "eb9508a2c8558ead5be3dbe96fb1a31c8206f9d9b99c5da89c6c82f4bb3c54e1"
     },
     "kitGalleryTables.tsx": {
       "sha256": "7db830bf5e58f318495ec03bb374908484f0fa97554c802318aafb35885ed4a6"
@@ -348,6 +360,12 @@
     },
     "useI18n.ts": {
       "sha256": "eab93fbaeeb0b3fe976692421852bd0473fc4e74b96ef54f10744ab1fbab483e"
+    },
+    "useKitForm.ts": {
+      "sha256": "78b9ab6c979eea63ca1d8ef00af572438d307e4652f0b85feed22536b11bbab9"
+    },
+    "useLeaveGuard.tsx": {
+      "sha256": "64d2d60db8de17b73a94ede32ae474b7a4c48abd6994c38ba14ed284c862f6d8"
     },
     "useMediaQuery.ts": {
       "sha256": "df0174679a66288ff2343bc45b797b08dea342cbff09d940f60287e45f66d96f"

@@ -88,6 +88,15 @@ const STATES: State[] = [
     open: (m) => m.getByTestId('kit-gallery-pending-row-withdraw').first().click(),
     target: (page) => page.locator('[data-kit-modal="box"]'),
   },
+  // AA-1238: the settings page after a Save with an empty name: the error at its field, the footer with the one Save.
+  {
+    id: 'settings-invalid',
+    open: async (m) => {
+      await m.locator('[name="name"]').fill('');
+      await m.getByTestId('kit-settings-save').click();
+    },
+    target: (page) => page.getByTestId('kit-gallery-settings'),
+  },
 ];
 
 // Playwright turns every run of non-alphanumerics in a snapshot name into one '-', so the names use '-' only.

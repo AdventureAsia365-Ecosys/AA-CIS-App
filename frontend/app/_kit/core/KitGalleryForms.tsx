@@ -2,7 +2,8 @@
 "use client";
 // app/_kit/core/KitGalleryForms.tsx
 // The kit gallery's form entries (core/KitGallery.tsx renders them): the form controls in their states (AA-994 S6a),
-// the RoleGate (AA-1240) and the typed fields (AA-1242: the DateField read-back, the CountrySelect). Split out of
+// the RoleGate (AA-1240), the typed fields (AA-1242: the DateField read-back, the CountrySelect) and the settings frame
+// with the form hook (AA-1238: two sections, one Save in the sticky footer). Split out of
 // KitGallery.tsx to keep it under the file-size limit (AA-1097 code health). Local state only, nothing is sent.
 
 import { useState } from "react";
@@ -12,8 +13,11 @@ import { DateField } from "./DateField";
 import { Checkbox, Field, Input, Radio, Select, Textarea } from "./FormControls";
 import { WriteOnly } from "./ReadOnly";
 import { RoleGate } from "./RoleGate";
+import { SettingsPage, SettingsSection } from "./SettingsPage";
+import { useKitForm } from "./useKitForm";
 import { K, RADIUS, SPACE, TYPE } from "./tokens";
 import { GALLERY_MESSAGES } from "./kitGallery.messages";
+import { GALLERY_SETTINGS_MESSAGES } from "./kitGallerySettings.messages";
 import { useT } from "./useI18n";
 
 const GRID: React.CSSProperties = {
@@ -139,6 +143,40 @@ export function TypedFieldsDemo() {
           <CountrySelect value="JP" onChange={() => {}} allowed={["KH", "LA", "TH", "VN"]} />
         </Field>
       </div>
+    </div>
+  );
+}
+
+/** AA-1238: two sections on one Save. The server refuses the code "TAKEN" at its own field; an action keeps its button.
+ *  Local state only, nothing is sent. */
+export function SettingsPageDemo() {
+  const t = useT(GALLERY_SETTINGS_MESSAGES);
+  const [initial] = useState(() => ({ name: t("nameValue"), code: "RIVER-01" }));
+  const agency = useKitForm({
+    initial,
+    validate: (v) => ({ name: v.name.trim() ? undefined : t("nameError"), code: v.code.trim() ? undefined : t("codeError") }),
+    onSubmit: async (v) => (v.code === "TAKEN"
+      ? { ok: false, errors: { code: t("codeTaken") }, message: t("refused") }
+      : { ok: true, message: t("saved") }),
+  });
+  const [notices] = useState({ weekly: true });
+  const mail = useKitForm({ initial: notices, onSubmit: async () => ({ ok: true, message: t("saved") }) });
+  return (
+    <div data-kit-gallery-state="settings-invalid">
+      <SettingsPage testId="kit-gallery-settings">
+        <SettingsSection title={t("agencyTitle")} description={t("agencyHelp")} form={agency}>
+          <Field label={t("name")} required error={agency.errors.name}>
+            <Input {...agency.field("name")} />
+          </Field>
+          <Field label={t("code")} required hint={t("codeHint")} error={agency.errors.code}>
+            <Input {...agency.field("code")} />
+          </Field>
+        </SettingsSection>
+        <SettingsSection title={t("mailTitle")} form={mail}
+          actions={<Button size="sm" variant="secondary">{t("sendTest")}</Button>}>
+          <Checkbox {...mail.check("weekly")} label={t("weekly")} />
+        </SettingsSection>
+      </SettingsPage>
     </div>
   );
 }

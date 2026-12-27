@@ -216,6 +216,8 @@ body {
     border-top: 1px solid var(--aa-line);
     box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.08);
   }
+  /* AA-1238: the kit SettingsPage keeps its sticky Save above this bar. */
+  :root:has(.aa-bottom-nav) { --kit-bottom-inset: 60px; }
 
   /* Topbar element swap: hide the full search pill + the "Admin /" crumb root, show the mobile
      hamburger + search icon + the flex spacer that keeps the right cluster right-aligned. Tighten
