@@ -7,11 +7,12 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
-const item = (id: string, label: string, kind: string, missing: number | null, unknown = 0) => ({
-  id, label, group: "places", kind, drill: null, missing, expected: 0, unknown, reason: unknown ? "timeout" : null });
+const item = (id: string, label: string, kind: string, missing: number | null, unknown = 0, expected = 0) => ({
+  id, label, group: "places", kind, drill: null, missing, expected, unknown, reason: unknown ? "timeout" : null });
 const ITEMS = [
   item("master.quality_score", "No quality score", "must", 2), item("photo.tours", "No photo", "backlog", 3),
   item("geo.built", "Places not built", "backlog", null, 4), item("card.tours", "No place card", "info", 1),
+  item("master.writer_v2", "Older wording", "must", 0, 0, 2),
 ];
 const tour = (i: number, country: string, items: string[]) => ({
   catalog_key: `6b0f4c1e-1316-4a00-9000-00000000aa0${i}`, tour_id: `t${i}`, name: `Velmora canal and Corran Ridge walk ${i}`,
@@ -26,16 +27,21 @@ const country = (name: string, live: number, score: number, photo: number, card:
 
 function answer(url: URL) {
   const c = url.searchParams.get("country"), i = url.searchParams.get("item");
+  const countries = [country("Corranland", 2, 2, 2, 1), country("Orskland", 2, 0, 1, 0)];
   const rows = TOURS.filter((t) => (!c || t.country === c) && (!i || t.items.includes(i)));
   return { as_of: "2026-12-27T08:00:00+00:00", stale: false, live: c ? 2 : 4, with_gap: rows.length, items: ITEMS,
     country_names: ["Corranland", "Orskland"],
-    countries: [country("Corranland", 2, 2, 2, 1), country("Orskland", 2, 0, 1, 0)],
+    countries: i === "master.writer_v2" ? [] : countries,
     tours: { total: rows.length, page: 1, page_size: 50, rows } };
 }
 
-async function open(page: Page, path = "/admin/tours") {
+async function visit(page: Page, path: string) {
   await page.route("**/api/admin/tours-missing-data*", (r) => r.fulfill({ json: answer(new URL(r.request().url())) }));
   await page.goto(path, { waitUntil: "load" });
+}
+
+async function open(page: Page, path = "/admin/tours") {
+  await visit(page, path);
   await expect(page.getByTestId("tours-missing-open").first()).toBeVisible({ timeout: 20_000 });
 }
 
@@ -79,6 +85,23 @@ test("a country opens its tours, the item filter comes from the link, and the CS
   const lines = readFileSync(await file.path(), "utf8").trim().split("\n");
   expect(lines).toHaveLength(3);
   expect(lines[1]).toContain("No quality score; No photo; No place card");
+});
+
+test("an item that could not be read is not known, never 0 tours", async ({ page }) => {
+  await visit(page, "/admin/tours?item=geo.built");
+  const list = page.getByTestId("tours-missing-list");
+  await expect(list).toContainText("Tours · not known", { timeout: 20_000 });
+  await expect(list).toContainText("This check could not be read");
+  await expect(page.getByText("0 tours")).toHaveCount(0);
+  await expect(page.getByText("No tour misses this")).toHaveCount(0);
+});
+
+test("an item whose gaps are all accepted says how many tours keep it on purpose", async ({ page }) => {
+  await visit(page, "/admin/tours?item=master.writer_v2");
+  const list = page.getByTestId("tours-missing-list");
+  await expect(list).toContainText("2 tours have this gap on purpose (accepted)", { timeout: 20_000 });
+  await expect(list).toContainText("Only accepted gaps are left");
+  await expect(page.getByText("No tour misses this")).toHaveCount(0);
 });
 
 test("a failed read says so and offers a retry, never an empty list", async ({ page }) => {

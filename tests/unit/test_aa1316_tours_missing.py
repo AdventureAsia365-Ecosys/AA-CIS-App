@@ -121,6 +121,12 @@ def test_an_accepted_gap_is_counted_apart_and_not_listed():
     assert (i["missing"], i["expected"], i["unknown"]) == (0, 1, 0)
 
 
+def test_the_filter_of_an_item_with_accepted_gaps_only_still_tells_how_many():
+    out = _view(item="master.writer_v2")
+    assert out["tours"]["total"] == 0 and out["countries"] == []
+    assert _item(out, "master.writer_v2")["expected"] == 1              # the page says it next to the empty list
+
+
 def test_country_filter_scopes_the_counts_and_the_tours():
     out = _view(country="Orskland")
     assert out["live"] == 2 and out["tours"]["total"] == 2
@@ -162,6 +168,14 @@ def test_a_source_that_failed_is_not_known_never_zero():
         assert out["countries"][0]["missing"][i] is None
     assert _item(out, "photo.tours")["missing"] == 2                    # the others keep their numbers
     assert "geo.built" in out["tours"]["rows"][0]["unknown"]
+
+
+def test_the_filter_of_an_item_that_could_not_be_read_is_told_by_its_count():
+    """No tour can be listed, so the page needs ``missing: null`` of the chosen item to say "not known", not 0 tours."""
+    for country in (None, "Orskland"):
+        out = _view(_report(geo=_source(status="timeout", reason="timeout")), item="geo.built", country=country)
+        assert out["tours"]["rows"] == [] and _item(out, "geo.built")["missing"] is None
+        assert out["countries"] and all(c["missing"]["geo.built"] is None for c in out["countries"])
 
 
 @pytest.mark.parametrize("name,ids", [

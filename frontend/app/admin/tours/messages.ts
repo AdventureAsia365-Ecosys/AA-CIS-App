@@ -43,6 +43,12 @@ export const TMD = defineMessages(
     noneText: "Every live tour has everything the checks ask for.",
     noMatch: "No tour misses this",
     noMatchText: "Choose another country or item, or clear the filters.",
+    unreadTitle: "Not known just now",
+    unreadText: "This check could not be read, so the tours that miss it cannot be listed. Refresh in a minute.",
+    onlyAccepted: "Only accepted gaps are left",
+    acceptedNote: (n: number) =>
+      (n === 1 ? "1 tour has this gap on purpose (accepted) and is not listed." : `${n} tours have this gap on purpose (accepted) and are not listed.`),
+    unknownNote: (n: number) => (n === 1 ? "Not known for 1 more tour." : `Not known for ${n} more tours.`),
   },
   {
     description: "Các tour đang bán còn thiếu dữ liệu, thiếu nhiều nhất ở trên. Cách kiểm giống hệt trang riêng của từng tour.",
@@ -83,5 +89,10 @@ export const TMD = defineMessages(
     noneText: "Mọi tour đang bán đã có đủ các mục cần kiểm.",
     noMatch: "Không tour nào thiếu mục này",
     noMatchText: "Chọn quốc gia hoặc mục khác, hoặc xoá bộ lọc.",
+    unreadTitle: "Hiện chưa biết",
+    unreadText: "Chưa kiểm được mục này nên không liệt kê được các tour còn thiếu. Hãy làm mới sau một phút.",
+    onlyAccepted: "Chỉ còn các chỗ thiếu đã chấp nhận",
+    acceptedNote: (n: number) => `${n} tour cố ý để thiếu mục này (đã chấp nhận) nên không liệt kê.`,
+    unknownNote: (n: number) => `Chưa biết với ${n} tour khác.`,
   },
 );

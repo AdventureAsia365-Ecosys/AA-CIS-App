@@ -102,6 +102,14 @@ export function unknownItems(data: Pick<ToursMissing, "items">): MissingItemCoun
   return data.items.filter((i) => i.unknown > 0);
 }
 
+/** What the list of the chosen item may claim: `unread` = its check could not be read, so an empty list means "not
+ *  known", never "0 tours"; `accepted` = tours left out because their gap is kept on purpose; `unknown` = tours of a
+ *  readable item it is not known for. */
+export function listClaim(item: MissingItemCount | undefined): { unread: boolean; accepted: number; unknown: number } {
+  const unread = item?.missing === null;
+  return { unread, accepted: item?.expected ?? 0, unknown: unread ? 0 : item?.unknown ?? 0 };
+}
+
 /** The badge colour of an item: a defect red, known work amber, information grey (as the tour workspace). */
 export function kindTone(kind: MissingItemCount["kind"]): "danger" | "warning" | "neutral" {
   return ({ must: "danger", backlog: "warning", info: "neutral" } as const)[kind];

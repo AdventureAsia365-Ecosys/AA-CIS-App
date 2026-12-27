@@ -270,8 +270,8 @@ const buildColumns = (t: T, w: DcWords): ColumnDef<CoverageRow, unknown>[] => [
     cell: ({ row: { original: r } }) => (
       <span style={numStyle}>
         {r.per_tour && r.missing
-          ? <KitLink look="inline" href={toursMissingHref({ item: r.id })} aria-label={t("missingTours", r.missing, r.label)}
-              data-testid={`dc-tours-${r.id}`}>{formatCount(r.missing)}</KitLink>
+          ? <KitLink look="inline" href={toursMissingHref({ item: r.id })} aria-label={t("missingTours", r.missing, r.label, r.expected_gap ?? 0)}
+              title={r.expected_gap ? t("missingTours", r.missing, r.label, r.expected_gap) : undefined} data-testid={`dc-tours-${r.id}`}>{formatCount(r.missing)}</KitLink>
           : formatCount(r.missing)}
       </span>
     ),

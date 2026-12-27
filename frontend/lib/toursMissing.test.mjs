@@ -31,6 +31,14 @@ test("a country's top items: largest first, no information rows, none for zero o
   assert.deepEqual(M.unknownItems(DATA).map((i) => i.id), ["d"]);
 });
 
+test("an item that could not be read is not known, and accepted gaps are said apart", () => {
+  assert.deepEqual(M.listClaim(item("d", "must", null, 4)), { unread: true, accepted: 0, unknown: 0 });
+  assert.deepEqual(M.listClaim({ ...item("a", "must", 0), expected: 2 }), { unread: false, accepted: 2, unknown: 0 });
+  assert.deepEqual(M.listClaim(item("a", "must", 3, 1)), { unread: false, accepted: 0, unknown: 1 });
+  assert.deepEqual(M.listClaim(item("a", "must", 0)), { unread: false, accepted: 0, unknown: 0 });
+  assert.deepEqual(M.listClaim(undefined), { unread: false, accepted: 0, unknown: 0 });
+});
+
 test("the CSV holds every page of the filter, with labels instead of ids", async () => {
   const tours = Array.from({ length: 5 }, (_, i) => ({ catalog_key: `k${i}`, tour_id: `t${i}`, name: `Tour ${i}`,
     country: "X", gaps: 1, items: ["a", "b"], unknown: ["d"] }));

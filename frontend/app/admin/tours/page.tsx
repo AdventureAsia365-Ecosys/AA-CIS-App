@@ -60,7 +60,7 @@ export default function ToursMissingPage() {
           <Totals data={data} />
           {data && <Notices data={data} />}
           {!filter.country && <CountriesTable data={data} item={filter.item} />}
-          <ToursTable data={data} items={items} filtered={!!(filter.country || filter.item)}
+          <ToursTable data={data} items={items} item={items.get(filter.item ?? "")} filtered={!!(filter.country || filter.item)}
             onClearFilters={() => setMany({ country: null, item: null })}
             onPage={(index, nextSize) => {
               setSize(nextSize);

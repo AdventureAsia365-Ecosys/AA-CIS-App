@@ -5,7 +5,7 @@
 import { useMemo } from "react";
 import { Badge, DataTable, KitLink, SPACE, Section, useT, type ColumnDef } from "../../_kit";
 import {
-  NO_COUNTRY, itemsById, kindTone, topItems, toursMissingHref, type CountryGaps, type ToursMissing,
+  NO_COUNTRY, itemsById, kindTone, listClaim, topItems, toursMissingHref, type CountryGaps, type ToursMissing,
 } from "@/lib/toursMissing";
 import { TMD } from "./messages";
 
@@ -43,11 +43,12 @@ export function CountriesTable({ data, item }: { data: ToursMissing | undefined;
         ) },
     ];
   }, [t, item, items]);
+  const noTour = t(listClaim(items.get(item ?? "")).accepted > 0 ? "onlyAccepted" : "noMatch");
   return (
     <Section title={t("countriesTitle")}>
       <DataTable<CountryGaps> tableId="tours-missing-countries" caption={t("countriesTitle")} data={data?.countries ?? []}
         columns={columns} getRowId={(c) => c.country} loading={!data} searchable={false} compact pageSize={10}
-        pageSizeOptions={[10, 25, 50]} emptyTitle={item ? t("noMatch") : t("none")} emptyDescription="" />
+        pageSizeOptions={[10, 25, 50]} emptyTitle={item ? noTour : t("none")} emptyDescription="" />
     </Section>
   );
 }
