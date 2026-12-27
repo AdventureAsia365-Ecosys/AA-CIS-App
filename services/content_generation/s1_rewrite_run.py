@@ -291,5 +291,5 @@ async def current(db: Any, *, actor: str, may_stop_any: bool) -> list[dict]:
 
 
 __all__ = ["IN_PROGRESS", "LOCKED", "MAX_TOURS_SETTING", "NOT_AVAILABLE", "NO_SEO_MODE", "RunRefused", "RunRequest",
-           "check_size", "current", "existing", "in_progress", "limits", "one_tour", "refusals", "run_id_of", "run_view", "start", "tour_status",
-           "views"]
+           "check_size", "current", "existing", "in_progress", "limits", "one_tour", "refusals", "run_id_of",
+           "run_view", "start", "tour_status", "views"]

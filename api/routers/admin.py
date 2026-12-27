@@ -676,6 +676,11 @@ def _refuse_internal_tenant(detail: str, tenant_id: str, tenant=None) -> None:
         raise HTTPException(status_code=400, detail=detail)
 
 
+def _refuse_internal_suspend(body: UpdateTenantRequest, tenant_id: UUID, tenant=None) -> None:
+    if body.is_active is False:
+        _refuse_internal_tenant(INTERNAL_NOT_SUSPENDED, str(tenant_id), tenant)
+
+
 @router.patch("/tenants/{tenant_id}", summary="Update tenant plan, rate limit, publish limit or status",
               dependencies=TENANT_SCOPED)
 async def update_tenant(
@@ -699,8 +704,7 @@ async def update_tenant(
     if body.plan_tier is None and body.is_active is None and body.rate_limit_rpm is None and not set_publish_limit:
         raise HTTPException(status_code=422, detail="Nothing to update: send plan_tier, rate_limit_rpm, "
                                                     "daily_publish_limit and/or is_active")
-    if body.is_active is False:
-        _refuse_internal_tenant(INTERNAL_NOT_SUSPENDED, str(tenant_id))
+    _refuse_internal_suspend(body, tenant_id)
 
     actor = _admin_actor(x_admin_user_id)
     changed: list[str] = []
@@ -719,8 +723,7 @@ async def update_tenant(
         """, tenant_id)
         if not before:
             raise HTTPException(status_code=404, detail="Tenant not found")
-        if body.is_active is False:
-            _refuse_internal_tenant(INTERNAL_NOT_SUSPENDED, str(tenant_id), before)
+        _refuse_internal_suspend(body, tenant_id, before)
         if before["cancelled_at"] is not None:
             raise HTTPException(
                 status_code=409,
