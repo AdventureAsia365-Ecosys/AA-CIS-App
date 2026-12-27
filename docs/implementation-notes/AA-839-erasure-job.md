@@ -195,3 +195,34 @@ not say which subject it approved.
   backend refuses it with the message above. Run a new DRY RUN after deploying this change.
 - `subject_salt` is visible in the full job view (tenant.read callers) while the hash is also there; it is not in
   the redacted view.
+
+## Outside prod an apply touches synthetic data only (S325, follow-up of the GL-28 drill)
+
+Finding: with the apply switch on, an approved apply on Dev would have erased the rows of any traveller address or
+offboarded tenant. Booking already refused that; CIS did not.
+
+### Decisions
+- **Only `ENVIRONMENT` exactly `prod` lifts the rule.** Unset, `Prod`, `production`, `staging` all keep it.
+- **One definition of synthetic**: `api.core.e2e_staff.is_synthetic_tenant` (`is_canary`, not the pilot).
+- **A traveller row's tenant** is named per scan in the inventory (`TravellerScan.tenant`): `notifications.tenant_id`,
+  `job.payload ->> 'tenant_id'`. No tenant, an unknown one, a value that is not a uuid, or a failed read refuses. Rows
+  the job never writes (`manual`, `keep`) do not count; a plan that writes 0 rows is allowed.
+- **Judged twice.** Before the DRY RUN is claimed (so a refused apply writes nothing and does not use the approval up),
+  and again in the apply transaction after the recount. There the traveller rows are locked (`FOR UPDATE`) and their
+  number must equal the recount, so the rows judged are the rows written.
+- The refusal is a job error that starts with `not_synthetic: `. The DRY RUN carries the verdict in
+  `result.apply.synthetic_only` (counts only) and the Apply panel lists it as a reason. The fingerprint is unchanged.
+
+### Changed
+- New `services/erasure/synthetic.py`; `inventory.py`, `services/jobs/erasure_job.py`, `frontend/lib/dataErasure.ts` and
+  its messages; tests in the two AA-839 test files and `frontend/lib/dataErasureTexts.test.mjs`.
+
+### Tradeoffs
+- A traveller address in a job that names no tenant (most platform jobs) cannot be erased on Dev by the job. That is the
+  fail-closed side: such a row is handled by hand or by its own retention.
+
+### Should know
+- Runbook: a Dev drill needs `is_canary` tenants for every row of the drill address; read the Apply panel (or
+  `result.apply.synthetic_only`) of the DRY RUN before asking for the approval.
+- A DRY RUN made before this change has no verdict; the page does not lock on it, the job still refuses.
+- The offboarding saga applies through the same job, so it is covered too (its own guard compares with `dev` only).

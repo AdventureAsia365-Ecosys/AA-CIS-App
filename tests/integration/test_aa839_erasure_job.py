@@ -15,7 +15,8 @@ makes its own tenants (random ids) and its own traveller hash. Covers:
 - blockers: another tenant's rows (FK and self FK), a child job outside the erasure, a revoked privilege, and an
   unreadable foreign-owner table (one savepoint per check: the later checks still run);
 - a traveller DRY RUN finds the address in a notification and a job payload by hash, the apply deletes / redacts
-  them and strips the hash from every erasure job row; a verification DRY RUN and a failed job strip their own.
+  them and strips the hash from every erasure job row; a verification DRY RUN and a failed job strip their own;
+- outside prod an apply touches synthetic tenants only: the DRY RUN says so, a refused apply writes nothing.
 """
 import hashlib
 import json
@@ -166,15 +167,16 @@ async def _run(pools, payload, env=None, now=None, resources=None):
     return job_id, result
 
 
-async def _tenant(pools, offboarded_days=None) -> str:
+async def _tenant(pools, offboarded_days=None, canary=True) -> str:
+    """A synthetic tenant (is_canary) unless ``canary`` says otherwise: the suite runs outside prod."""
     admin, _ = pools
     tid = str(uuid.uuid4())
     await admin.execute("""
         INSERT INTO shared.tenants (tenant_id, name, slug, plan_tier, rate_limit_rpm, is_active, posts_per_week,
-                                    cancelled_at)
+                                    cancelled_at, is_canary)
         VALUES ($1::uuid, 'AA-839 synthetic', $2, 'starter', 60, $3, 3,
-                CASE WHEN $4::int IS NULL THEN NULL ELSE now() - make_interval(days => $4::int) END)""",
-                        tid, f"aa839-{tid[:8]}", offboarded_days is None, offboarded_days)
+                CASE WHEN $4::int IS NULL THEN NULL ELSE now() - make_interval(days => $4::int) END, $5)""",
+                        tid, f"aa839-{tid[:8]}", offboarded_days is None, offboarded_days, canary)
     return tid
 
 
@@ -708,6 +710,8 @@ async def test_traveller_dry_run_then_apply(pool):
     assert rows["shared.notifications:payload"]["ids"] == [str(notif)]
     assert rows["shared.job:payload"]["ids"] == [bad_job] and rows["shared.job:payload"]["action"] == "redact"
     assert rows["shared.admin_users:email"]["rows"] == 0 and not dry["blocked"]
+    assert dry["apply"]["synthetic_only"] == {"required": True, "refused": False, "code": None, "reason": None,
+                                              "rows": {"synthetic": 2, "not_synthetic": 0, "no_tenant": 0}}
     assert address.lower() not in json.dumps(dry) and address not in json.dumps(dry)
     assert any(i["owner"] == "AA-Booking" for i in dry["checklist"])
 
@@ -823,6 +827,113 @@ async def test_now_is_checked_against_the_dry_run_age(pool):
         await _run(pool, {"subject": "tenant", "tenant": tid, "mode": "apply", "dry_run_job_id": dry_id,
                           "approved_fingerprint": dry["fingerprint"], "approved_by": "N", "snapshot_id": "s"},
                    env=ON, now=later)
+
+
+# ── outside prod: synthetic data only ───────────────────────────────────────────────────────────────────────────────
+
+PROD_ON = {**ON, "ENVIRONMENT": "prod"}
+
+
+def _apply_of(subject: dict, dry_id: str, dry: dict) -> dict:
+    return {**subject, "mode": "apply", "dry_run_job_id": dry_id, "approved_fingerprint": dry["fingerprint"],
+            "approved_by": "N", "snapshot_id": "s"}
+
+
+async def _notify(admin, tid, address: str):
+    return await admin.fetchval(
+        """INSERT INTO shared.notifications (tenant_id, actor_type, event_type, payload, target_roles)
+           VALUES ($1::uuid, 'system', 'aa839.test', jsonb_build_object('from', $2::text), ARRAY['admin'])
+           RETURNING id""", tid, address)
+
+
+async def _unused(admin, dry_id: str) -> bool:
+    return not await admin.fetchval("SELECT result ? 'used_by_apply' FROM shared.job WHERE id = $1::uuid", dry_id)
+
+
+def _traveller() -> tuple[str, dict]:
+    address = f"guest.{uuid.uuid4().hex[:8]}@example.com"
+    return address, {"subject": "traveller", "email_sha256": hashlib.sha256(address.encode()).hexdigest()}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("canary", [False, None])
+async def test_a_tenant_that_is_not_synthetic_is_refused_outside_prod(pool, canary):
+    admin, _ = pool
+    tid = await _tenant(pool, offboarded_days=40, canary=canary)
+    subject = {"subject": "tenant", "tenant": tid}
+    dry_id, dry = await _run(pool, subject)
+    assert dry["apply"]["synthetic_only"] == {"required": True, "refused": True, "code": "not_synthetic",
+                                              "reason": "tenant", "rows": None}
+    for env in (ON, {**ON, "ENVIRONMENT": "dev"}, {**ON, "ENVIRONMENT": "production"}):
+        with pytest.raises(NonRetryable, match="^not_synthetic: "):
+            await _run(pool, _apply_of(subject, dry_id, dry), env=env)
+    assert await _unused(admin, dry_id)
+    assert await admin.fetchval("SELECT count(*) FROM shared.tenants WHERE tenant_id = $1::uuid", tid) == 1
+    # prod is unchanged, and the plan has the same fingerprint there
+    prod_id, prod = await _run(pool, subject, env=PROD_ON)
+    assert prod["fingerprint"] == dry["fingerprint"] and prod["apply"]["synthetic_only"]["refused"] is False
+    _, res = await _run(pool, _apply_of(subject, prod_id, prod), env=PROD_ON)
+    assert res["verified"] is True
+    # nothing is left to write: the verification DRY RUN is not a refusal
+    _, again = await _run(pool, subject)
+    assert again["apply"]["synthetic_only"]["refused"] is False
+
+
+@pytest.mark.asyncio
+async def test_a_tenant_that_stops_being_synthetic_is_refused_inside_the_transaction(pool, monkeypatch):
+    admin, _ = pool
+    tid = await _tenant(pool, offboarded_days=40, canary=False)
+    subject = {"subject": "tenant", "tenant": tid}
+    dry_id, dry = await _run(pool, subject)
+    real, locked = ej.synthetic.verdict, []
+
+    async def stale_first(*a, lock=False, **k):
+        locked.append(lock)
+        v = await real(*a, lock=lock, **k)
+        return v if lock else {**v, "refused": False}
+    monkeypatch.setattr(ej.synthetic, "verdict", stale_first)
+    with pytest.raises(NonRetryable, match="^not_synthetic: "):
+        await _run(pool, _apply_of(subject, dry_id, dry), env=ON)
+    assert locked == [False, True]
+    assert await admin.fetchval("SELECT count(*) FROM shared.tenants WHERE tenant_id = $1::uuid", tid) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", ["real_tenant", "no_tenant", "job_without_tenant", "job_bad_tenant"])
+async def test_a_traveller_row_outside_the_synthetic_tenants_refuses_the_whole_apply(pool, case):
+    admin, _ = pool
+    address, subject = _traveller()
+    mine = await _notify(admin, await _tenant(pool), address)
+    if case == "real_tenant":
+        await _notify(admin, await _tenant(pool, canary=False), address)
+    elif case == "no_tenant":
+        await _notify(admin, None, address)
+    else:
+        extra = {"tenant_id": "not-a-uuid"} if case == "job_bad_tenant" else {}
+        await queue.enqueue(admin, "t9_write", {"note": address, **extra})
+    dry_id, dry = await _run(pool, subject)
+    v = dry["apply"]["synthetic_only"]
+    none = 1 if case in ("no_tenant", "job_without_tenant") else 0
+    assert v == {"required": True, "refused": True, "code": "not_synthetic", "reason": "rows",
+                 "rows": {"synthetic": 1, "not_synthetic": 1 - none, "no_tenant": none}}
+    with pytest.raises(NonRetryable, match="^not_synthetic: "):
+        await _run(pool, _apply_of(subject, dry_id, dry), env=ON)
+    assert await _unused(admin, dry_id)
+    assert await admin.fetchval("SELECT count(*) FROM shared.notifications WHERE id = $1", mine) == 1
+    # prod is unchanged: the same rows are erased there
+    prod_id, prod = await _run(pool, subject, env=PROD_ON)
+    _, res = await _run(pool, _apply_of(subject, prod_id, prod), env=PROD_ON)
+    assert res["verified"] is True and res["totals"] == {k: n for k, n in prod["totals"].items() if k != "manual"}
+
+
+@pytest.mark.asyncio
+async def test_a_traveller_with_no_row_is_not_refused(pool):
+    _, subject = _traveller()
+    dry_id, dry = await _run(pool, subject)
+    assert dry["apply"]["synthetic_only"] == {"required": True, "refused": False, "code": None, "reason": None,
+                                              "rows": None}
+    _, res = await _run(pool, _apply_of(subject, dry_id, dry), env=ON)
+    assert res["verified"] is True
 
 
 # ── AA-923 WM-33: offboarding deletion of the learned writing data ─────────────────────────────────────────────────

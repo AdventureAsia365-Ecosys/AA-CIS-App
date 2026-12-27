@@ -26,6 +26,12 @@ export const ERASURE_WORDS_MESSAGES = defineMessages(ERASURE_WORDS, {
   hashGone: "Job không còn giữ hash của khách; hãy chạy một DRY RUN mới.",
   tooOld: (hours: number) => `DRY RUN đã cũ hơn ${hours} giờ; hãy chạy DRY RUN mới và duyệt nó.`,
   applyOff: "Môi trường này đang tắt áp dụng (ERASURE_APPLY_ENABLED không phải true trên API và worker).",
+  notSyntheticTenant: "Ngoài môi trường production chỉ được xoá dữ liệu giả lập, và tenant này không phải tenant giả lập.",
+  notSyntheticRows: (real: number, none: number) =>
+    `Ngoài môi trường production chỉ được xoá dữ liệu giả lập: số dòng của tenant không phải giả lập: ${real}; `
+    + `số dòng không thuộc tenant nào: ${none}.`,
+  notSyntheticUnread:
+    "Ngoài môi trường production chỉ được xoá dữ liệu giả lập, và job không kiểm tra được các dòng này thuộc về ai.",
   tenantNotOffboarded: (state: string | null) =>
     `Tenant đang ở trạng thái ${state ?? "không tồn tại"}, chưa offboard.`,
   retention: (days: number, window: number) =>
