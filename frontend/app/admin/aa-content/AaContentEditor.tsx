@@ -21,24 +21,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 import {
-  Badge,
-  Button,
-  ConfirmModal,
-  Drawer,
-  ErrorState,
-  K,
-  RADIUS,
-  SkeletonBar,
-  apiGet,
-  mono,
-  sans,
-  useAdminIdentity,
-  useCanWrite,
-  useFormat,
-  useT,
-  useToast,
-  Input, Textarea,
-  ChipButton, Pressable, useConfirm, SPACE, TYPE,
+  Badge, Button, ConfirmModal, Drawer, ErrorState, K, RADIUS, SkeletonBar, apiGet, mono, sans, useAdminIdentity,
+  useCanWrite, useFormat, useT, useToast, Input, Textarea, ChipButton, Pressable, useConfirm, SPACE, TYPE,
+  Callout, Field,
 } from "../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -76,32 +61,6 @@ export const fieldStyle: React.CSSProperties = {
 };
 
 export const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5, fontFamily: sans };
-
-export function Field({ label, htmlFor, hint, error, children }: {
-  label: string; htmlFor: string; hint?: React.ReactNode; error?: string | null; children: React.ReactNode;
-}) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 }}>
-      <label htmlFor={htmlFor} style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{label}</label>
-      {children}
-      {error ? <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>
-        : hint ? <span style={{ fontSize: TYPE.caption, color: K.muted }}>{hint}</span> : null}
-    </div>
-  );
-}
-
-export function InlineError({ message, action }: { message: string; action?: React.ReactNode }) {
-  return (
-    <div role="alert" style={{
-      display: "flex", gap: SPACE.sm, alignItems: "flex-start", padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: RADIUS.md,
-      background: K.dangerSoft, color: K.danger, fontSize: TYPE.small, lineHeight: 1.45, fontFamily: sans, flexWrap: "wrap",
-    }}>
-      <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: SPACE["2xs"] }} />
-      <span style={{ color: K.ink, overflowWrap: "anywhere", flex: "1 1 200px", minWidth: 0 }}>{message}</span>
-      {action}
-    </div>
-  );
-}
 
 // ── the drawer ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -289,12 +248,12 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
         </div>
       )}
 
-      <Field label={t("fieldTitle")} htmlFor={fid("title")} error={(dirty && problems.title) || fieldError("title")}>
+      <Field label={t("fieldTitle")} error={(dirty && problems.title) || fieldError("title")}>
         <Input id={fid("title")} type="text" autoComplete="off" value={form.title} readOnly={!editable}
           onChange={(e) => edit({ title: e.target.value })} style={fieldStyle} maxLength={400} />
       </Field>
 
-      <Field label={t("text")} htmlFor={fid("body")}
+      <Field as="div" label={t("text")}
         error={problems.body_markdown ?? fieldError("body_markdown")}
         hint={t("textHint", form.body_markdown.length.toLocaleString("en"), BODY_MAX.toLocaleString("en"))}>
         <div style={{ display: "flex", gap: SPACE.xs }} role="tablist" aria-label={t("textView")}>
@@ -309,7 +268,7 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
             {form.body_markdown || <span style={{ color: K.muted }}>{t("empty")}</span>}
           </div>
         ) : (
-          <Textarea id={fid("body")} value={form.body_markdown} readOnly={!editable} rows={14}
+          <Textarea id={fid("body")} aria-label={t("text")} value={form.body_markdown} readOnly={!editable} rows={14}
             onChange={(e) => edit({ body_markdown: e.target.value })}
             style={{ ...fieldStyle, fontFamily: mono, fontSize: TYPE.small, lineHeight: 1.5, resize: "vertical", minHeight: 260 }} />
         )}
@@ -331,7 +290,7 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
         )
       )}
 
-      <Field label={t("countries")} htmlFor={fid("countries")} error={fieldError("applies_to.country_codes")}
+      <Field as="div" label={t("countries")} error={fieldError("applies_to.country_codes")}
         hint={form.country_codes.length ? null : t("noCountries")}>
         <div id={fid("countries")} role="group" aria-label={t("countries")} style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
           {countryOptions(form.country_codes, tx.lang).map((c) => {
@@ -348,7 +307,7 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
         </div>
       </Field>
 
-      <Field label={t("tours")} htmlFor={fid("tours")}
+      <Field label={t("tours")}
         error={problems["applies_to.tours"] ?? fieldError("applies_to.tours")}
         hint={t("toursHint")}>
         <Textarea id={fid("tours")} value={form.tours_text} readOnly={!editable} rows={2}
@@ -357,13 +316,13 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
       </Field>
 
       {refusal && !refusal.field && (
-        <InlineError message={refusal.message}
-          action={refusal.code === "stale" ? (
+        <Callout tone="danger" role="alert"
+          actions={refusal.code === "stale" ? (
             <Button size="sm" variant="secondary" onClick={onReload}><RefreshCw size={12} /> {t("reload")}</Button>
-          ) : undefined} />
+          ) : undefined}>{refusal.message}</Callout>
       )}
       {refusal?.field && refusal.field !== "title" && refusal.field !== "body_markdown"
-        && !refusal.field.startsWith("applies_to") && <InlineError message={refusal.message} />}
+        && !refusal.field.startsWith("applies_to") && <Callout tone="danger" role="alert">{refusal.message}</Callout>}
 
       {(canWrite || canAdmin) && (
         <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
@@ -529,7 +488,7 @@ function MissingLocale({ locale, sibling, canWrite, onCreated }: {
       {canWrite && (
         <form onSubmit={(e) => { e.preventDefault(); void create(); }}
           style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
-          <Field label={t("localeTitle", label)} htmlFor={`aa-missing-${locale}`}>
+          <Field label={t("localeTitle", label)}>
             <Input id={`aa-missing-${locale}`} type="text" autoComplete="off" maxLength={300} value={title}
               onChange={(e) => setTitle(e.target.value)} style={fieldStyle} />
           </Field>
@@ -538,7 +497,7 @@ function MissingLocale({ locale, sibling, canWrite, onCreated }: {
               {busy ? t("creating") : t("createLocaleDraft", label)}
             </Button>
           </div>
-          {error && <InlineError message={error} />}
+          {error && <Callout tone="danger" role="alert">{error}</Callout>}
         </form>
       )}
     </section>

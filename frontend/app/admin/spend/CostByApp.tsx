@@ -28,25 +28,9 @@ import { ArrowRight, ChevronRight, CloudDownload, Info } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
-  formatUsd, Badge,
-  Button,
-  DataTable,
-  Drawer,
-  ErrorState,
-  K,
-  RADIUS,
-  SkeletonBar,
-  SkeletonStyle,
-  apiGet,
-  apiSend,
-  mono,
-  sans,
-  useFormat,
-  useLang,
-  useT,
-  type ColumnDef,
-  type Tone,
-  Input, LinkButton, WriteOnly, SPACE, TYPE,
+  formatUsd, Badge, Button, DataTable, Drawer, ErrorState, K, RADIUS, SkeletonBar, SkeletonStyle, apiGet,
+  apiSend, mono, sans, useFormat, useLang, useT, type ColumnDef, type Tone, Input, LinkButton, WriteOnly, SPACE,
+  TYPE, KpiTile,
 } from "../../_kit";
 import { shownSum } from "@/lib/costWording";
 import { COST_WORDING } from "@/lib/costWording.messages";
@@ -203,22 +187,15 @@ function CheckOutcome({ r }: { r: CeCheckResp }) {
   );
 }
 
-function Stat({ label, value, title, testId, op, strong }: {
-  label: string; value: string; title?: string; testId?: string; op?: string; strong?: boolean;
+/** One term of the sum: its sign, then the kit tile (`-value` marks the number for the live check). */
+function SumTerm({ label, value, title, testId, op, strong }: {
+  label: string; value: string; title?: string; testId: string; op?: string; strong?: boolean;
 }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, minWidth: 0 }}>
       {op && <span aria-hidden style={{ fontSize: TYPE.h3, fontWeight: 600, color: K.muted, width: 12, textAlign: "center" }}>{op}</span>}
-      <div data-testid={testId} title={title} style={{
-        ...panelStyle, display: "flex", flexDirection: "column", gap: SPACE["2xs"], padding: `${SPACE.sm} ${SPACE.md}`, flex: 1,
-        background: strong ? K.bg : K.card,
-      }}>
-        <span style={{ fontSize: TYPE.caption, color: K.muted, display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
-          {label} {title && <Info size={11} />}
-        </span>
-        <span data-testid={testId ? `${testId}-value` : undefined}
-          style={{ fontSize: TYPE.h3, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{value}</span>
-      </div>
+      <KpiTile size="sm" label={label} info={title} testId={testId} tone={strong ? "accent" : "neutral"} style={{ flex: 1 }}
+        value={<span data-testid={`${testId}-value`}>{value}</span>} />
     </div>
   );
 }
@@ -235,12 +212,12 @@ function Summary({ data }: { data: CostResp }) {
       <div data-testid="platform-cost-kpis" style={{
         display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: SPACE.sm,
       }}>
-        <Stat label={cw("awsBill")} value={aws == null ? "—" : formatUsd(shownSum(aws), { form: "whole" })} title={cw("awsBillSrc")} testId="platform-cost-aws" />
-        <Stat op="+" label={cw("aiEstimate")} value={formatUsd(shownSum(data.totals.ai_usd), { form: "whole" })}
+        <SumTerm label={cw("awsBill")} value={aws == null ? "—" : formatUsd(shownSum(aws), { form: "whole" })} title={cw("awsBillSrc")} testId="platform-cost-aws" />
+        <SumTerm op="+" label={cw("aiEstimate")} value={formatUsd(shownSum(data.totals.ai_usd), { form: "whole" })}
           title={t("aiEstimateTitle")} testId="platform-cost-ai" />
-        <Stat op="−" label={cw("aiOnBill")} value={formatUsd(shownSum(data.totals.ai_in_aws_acc2_usd), { form: "whole" })} title={cw("aiOnBillSrc")}
+        <SumTerm op="−" label={cw("aiOnBill")} value={formatUsd(shownSum(data.totals.ai_in_aws_acc2_usd), { form: "whole" })} title={cw("aiOnBillSrc")}
           testId="platform-cost-ai-on-bill" />
-        <Stat op="=" strong label={t("total", monthLabel(data.month, lang))}
+        <SumTerm op="=" strong label={t("total", monthLabel(data.month, lang))}
           value={formatUsd(shownSum(data.aws.total_usd, data.totals.ai_usd, -(data.totals.ai_in_aws_acc2_usd ?? 0)))}
           testId="platform-cost-total" />
       </div>

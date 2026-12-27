@@ -27,25 +27,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Lock, RefreshCw, Unlock } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import {
-  formatUsd, ApiError,
-  Badge,
-  Button,
-  DataTable,
-  Drawer,
-  K,
-  RADIUS,
-  SkeletonBar,
-  SkeletonStyle,
-  apiGet,
-  apiSend,
-  mono,
-  sans,
-  useFormat,
-  useAdminIdentity,
-  useT,
-  useToast,
-  type ColumnDef,
-  Checkbox, Input, Select, SPACE, TYPE,
+  formatUsd, ApiError, Badge, Button, DataTable, Drawer, K, RADIUS, SkeletonBar, SkeletonStyle, apiGet, apiSend,
+  mono, sans, useFormat, useAdminIdentity, useT, useToast, type ColumnDef, Checkbox, Input, Select, SPACE, TYPE,
+  Callout, Field, Section,
 } from "../../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -89,7 +73,7 @@ import {
 import { useTenants } from "../../_components/TenantSelect";
 import { useMembersAccess } from "../../_components/useMembersAccess";
 import { mayInviteAs } from "@/lib/tenantMembers";
-import { Field, InlineError, Section, WriteModal, fieldStyle, noteStyle } from "./consoleUi";
+import { WriteModal, noteStyle, sectionBody } from "./consoleUi";
 import { DRAWER } from "./messages";
 import { useCrmText } from "./useCrmText";
 
@@ -184,7 +168,7 @@ export default function AgencyDrawer({ agency, canWrite, onClose, onChanged }: P
       <SkeletonStyle />
       <div data-testid="crm-agency-drawer" style={{ display: "flex", flexDirection: "column", gap: SPACE.md, fontFamily: sans }}>
         <div style={{ ...noteStyle, fontFamily: mono }}>{t("agencyId", tid)}</div>
-        {summary.isError && <InlineError message={errText(summary.error)} />}
+        {summary.isError && <Callout tone="danger" role="alert">{errText(summary.error)}</Callout>}
         {a.state === "locked" && (
           <div style={{ ...noteStyle, color: K.amber }}>{t("lockedNote")}</div>
         )}
@@ -243,9 +227,9 @@ function UsageSection({ q }: { q: Q<AgencyUsage> }) {
   const errText = useErrText();
   const u = q.data;
   return (
-    <Section title={t("usage")} testId="crm-usage"
-      aside={u ? <span style={noteStyle}>{t("period", u.period_start?.slice(0, 10) ?? "", u.period_end?.slice(0, 10) ?? "")}</span> : undefined}>
-      {q.isLoading ? <Loading /> : q.isError ? <InlineError message={errText(q.error)} /> : u ? (
+    <Section title={t("usage")} testId="crm-usage" bodyStyle={sectionBody}
+      actions={u ? <span style={noteStyle}>{t("period", u.period_start?.slice(0, 10) ?? "", u.period_end?.slice(0, 10) ?? "")}</span> : undefined}>
+      {q.isLoading ? <Loading /> : q.isError ? <Callout tone="danger" role="alert">{errText(q.error)}</Callout> : u ? (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))", gap: SPACE.sm }}>
           <Tile label={t("seats")} value={`${u.seats_used} / ${u.seats_allowed}`}>
             <Bar value={pct(u.seats_used, u.seats_allowed)} warn={u.seats_used >= u.seats_allowed} />
@@ -277,7 +261,7 @@ function AccessSection({ agency, canWrite, base, onDone }: { agency: TenantSumma
   const feed = crm.feed(agency);
   const path = base.slice(CRM_API.length);
   return (
-    <Section title={t("access")} testId="crm-access">
+    <Section title={t("access")} testId="crm-access" bodyStyle={sectionBody}>
       <div style={noteStyle}>
         {agency.state === "active" && t("isActive")}
         {(agency.state === "offboarding" || agency.state === "offboarded") && t("isOffboarded")}
@@ -316,8 +300,8 @@ function AccessSection({ agency, canWrite, base, onDone }: { agency: TenantSumma
         submit={(ticket) => crm.write<TenantSummary>("POST", `${path}/lock`, { ticket_ref: ticket, reason_code: reason })}
         onDone={(r) => { setOpen(null); onDone(t("locked"), r.body); }}>
         <div style={noteStyle}>{t("lockNote")}</div>
-        <Field label={t("reason")} htmlFor="crm-lock-reason">
-          <Select id="crm-lock-reason" value={reason} onChange={(e) => setReason(e.target.value)} style={fieldStyle}>
+        <Field label={t("reason")}>
+          <Select id="crm-lock-reason" value={reason} onChange={(e) => setReason(e.target.value)}>
             {crm.lockReasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
           </Select>
         </Field>
@@ -395,7 +379,7 @@ function FirstOwnerSection({ agency, canWrite, base, onDone }: { agency: TenantS
           : t("resultStudioFailed", s.why);
 
   return (
-    <Section title={t("firstOwner")} testId="crm-first-owner">
+    <Section title={t("firstOwner")} testId="crm-first-owner" bodyStyle={sectionBody}>
       <div style={noteStyle}>{t("firstOwnerNote")}</div>
       {blocked && <div style={{ ...noteStyle, color: K.ink3 }}>{blocked}</div>}
       {canWrite && (
@@ -438,10 +422,10 @@ function FirstOwnerSection({ agency, canWrite, base, onDone }: { agency: TenantS
           close();
           onDone(studioOk ? t("inviteSent", expiresText(r.body?.expires_at)) : t("studioProblem"));
         }}>
-        <Field label={t("ownerEmail")} htmlFor="crm-owner-email"
+        <Field label={t("ownerEmail")}
           hint={email && !emailOk ? t("emailBad") : t("emailHint")}>
           <Input id="crm-owner-email" type="email" autoComplete="off" value={email} maxLength={254}
-            onChange={(e) => setEmail(e.target.value)} style={fieldStyle} />
+            onChange={(e) => setEmail(e.target.value)} />
         </Field>
         {studioOffered && (
           <div style={{ display: "grid", gap: SPACE.xs }}>
@@ -477,7 +461,7 @@ function DeleteTestAgencySection({ agency, members, canWrite, base, onDeleted }:
   const close = () => { setTyped(""); setOpen(false); };
   const nameOk = agencyNameMatches(typed, agency.agency_name);
   return (
-    <Section title={t("deleteSection")} testId="crm-delete-test-agency">
+    <Section title={t("deleteSection")} testId="crm-delete-test-agency" bodyStyle={sectionBody}>
       <div style={noteStyle}>{t("deleteNote")}</div>
       {why && <div style={{ ...noteStyle, color: K.ink3 }}>{why}</div>}
       {canWrite && (
@@ -491,10 +475,10 @@ function DeleteTestAgencySection({ agency, members, canWrite, base, onDeleted }:
         submit={(ticket) => crm.write<AgencyDeleted>("POST", `${path}/delete`, { agency_name: typed, ticket_ref: ticket })}
         onDone={() => { const name = agency.agency_name; close(); onDeleted(t("deleted", name)); }}>
         <div style={noteStyle}>{t("deleteNote")}</div>
-        <Field label={t("deleteName")} htmlFor="crm-delete-name"
+        <Field label={t("deleteName")}
           hint={typed && !nameOk ? t("deleteNameBad") : t("deleteNameHint", agency.agency_name)}>
           <Input id="crm-delete-name" data-testid="crm-delete-name" type="text" autoComplete="off" value={typed}
-            maxLength={200} onChange={(e) => setTyped(e.target.value)} style={fieldStyle} aria-invalid={!!typed && !nameOk} />
+            maxLength={200} onChange={(e) => setTyped(e.target.value)} aria-invalid={!!typed && !nameOk} />
         </Field>
       </WriteModal>
     </Section>
@@ -525,10 +509,10 @@ function FeaturesSection({ q, canWrite, base, onDone }: { q: Q<AgencyEntitlement
       return list.includes(code) ? list.filter((c) => c !== code) : [...list, code];
     });
   return (
-    <Section title={t("features")} testId="crm-features"
-      aside={q.data ? <span style={noteStyle}>{t("planSeats", q.data.plan, q.data.seats_allowed)}</span> : undefined}>
+    <Section title={t("features")} testId="crm-features" bodyStyle={sectionBody}
+      actions={q.data ? <span style={noteStyle}>{t("planSeats", q.data.plan, q.data.seats_allowed)}</span> : undefined}>
       <div style={noteStyle}>{managedByCis ? t("featuresManaged") : t("featuresNote")}</div>
-      {q.isLoading ? <Loading /> : q.isError ? <InlineError message={errText(q.error)} /> : (
+      {q.isLoading ? <Loading /> : q.isError ? <Callout tone="danger" role="alert">{errText(q.error)}</Callout> : (
         <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: SPACE.xs }}>
             {crm.features.map((f) => (
@@ -568,10 +552,10 @@ function InsightsSection({ q, canWrite, base, onDone }: { q: Q<AgencyEntitlement
   const optedOut = !!q.data?.insights_opt_out;
   const path = base.slice(CRM_API.length);
   return (
-    <Section title={t("insights")} testId="crm-insights"
-      aside={q.data ? <Badge tone={optedOut ? "neutral" : "success"}>{optedOut ? t("optedOut") : t("included")}</Badge> : undefined}>
+    <Section title={t("insights")} testId="crm-insights" bodyStyle={sectionBody}
+      actions={q.data ? <Badge tone={optedOut ? "neutral" : "success"}>{optedOut ? t("optedOut") : t("included")}</Badge> : undefined}>
       <div style={noteStyle}>{t("insightsNote")}</div>
-      {q.isError && <InlineError message={errText(q.error)} />}
+      {q.isError && <Callout tone="danger" role="alert">{errText(q.error)}</Callout>}
       {canWrite && q.data && (
         <div>
           <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
@@ -604,9 +588,9 @@ function DataRequestsSection({ q, canWrite, active, base, onDone }: {
   const rows = q.data ?? [];
   const openOne = rows.find((r) => r.status === "awaiting_owner_confirmation" || r.status === "confirmed");
   return (
-    <Section title={t("dataRequests")} testId="crm-data-requests">
+    <Section title={t("dataRequests")} testId="crm-data-requests" bodyStyle={sectionBody}>
       <div style={noteStyle}>{t("dataNote")}</div>
-      {q.isLoading ? <Loading /> : q.isError ? <InlineError message={errText(q.error)} /> : rows.length === 0 ? (
+      {q.isLoading ? <Loading /> : q.isError ? <Callout tone="danger" role="alert">{errText(q.error)}</Callout> : rows.length === 0 ? (
         <div style={noteStyle}>{t("noRequests")}</div>
       ) : (
         <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: SPACE.xs }}>
@@ -634,8 +618,8 @@ function DataRequestsSection({ q, canWrite, active, base, onDone }: {
         destructive={kind === "agency_deletion"}
         submit={(ticket) => crm.write<DataRequestRaised>("POST", `${path}/data-requests`, { kind, ticket_ref: ticket })}
         onDone={() => { setOpen(false); onDone(t("raised")); }}>
-        <Field label={t("request")} htmlFor="crm-dr-kind">
-          <Select id="crm-dr-kind" value={kind} onChange={(e) => setKind(e.target.value as DataRequestKind)} style={fieldStyle}>
+        <Field label={t("request")}>
+          <Select id="crm-dr-kind" value={kind} onChange={(e) => setKind(e.target.value as DataRequestKind)}>
             {crm.dataKinds.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}
           </Select>
         </Field>
@@ -683,10 +667,10 @@ function RecoverySection({ q, canWrite, active, base, onDone }: {
     } as ColumnDef<AgencyMember, unknown>] : []),
   ], [canWrite, active, t, formatDateTime]);
   return (
-    <Section title={t("recovery")} testId="crm-recovery"
-      aside={data ? <span style={noteStyle}>{t("activeOwners", data.active_owners)}</span> : undefined}>
+    <Section title={t("recovery")} testId="crm-recovery" bodyStyle={sectionBody}
+      actions={data ? <span style={noteStyle}>{t("activeOwners", data.active_owners)}</span> : undefined}>
       <div style={noteStyle}>{t("recoveryNote")}</div>
-      {q.isLoading ? <Loading /> : q.isError ? <InlineError message={errText(q.error)} /> : data ? (
+      {q.isLoading ? <Loading /> : q.isError ? <Callout tone="danger" role="alert">{errText(q.error)}</Callout> : data ? (
         <>
           <DataTable<AgencyMember>
             tableId="crm-agency-members"
@@ -726,13 +710,13 @@ function RecoverySection({ q, canWrite, active, base, onDone }: {
           const when = typeof r.body?.eligible_at === "string" ? formatDateTime(r.body.eligible_at) : t("in14Days");
           onDone(t("recoveryStarted", when));
         }}>
-        <Field label={t("promote")} htmlFor="crm-rec-candidate">
-          <Select id="crm-rec-candidate" value={candidate} onChange={(e) => setCandidate(e.target.value)} style={fieldStyle}>
+        <Field label={t("promote")}>
+          <Select id="crm-rec-candidate" value={candidate} onChange={(e) => setCandidate(e.target.value)}>
             {candidates.map((m) => <option key={m.member_id} value={m.member_id}>{shortId(m.member_id)} ({m.role})</option>)}
           </Select>
         </Field>
-        <Field label={t("reason")} htmlFor="crm-rec-reason">
-          <Select id="crm-rec-reason" value={reason} onChange={(e) => setReason(e.target.value)} style={fieldStyle}>
+        <Field label={t("reason")}>
+          <Select id="crm-rec-reason" value={reason} onChange={(e) => setReason(e.target.value)}>
             {crm.recoveryReasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
           </Select>
         </Field>
@@ -768,8 +752,8 @@ function JobsSection({ q, canWrite, locked, base, onDone }: {
   const path = base.slice(CRM_API.length);
   const rows = q.data ?? [];
   return (
-    <Section title={t("failedJobs7")} testId="crm-jobs">
-      {q.isLoading ? <Loading /> : q.isError ? <InlineError message={errText(q.error)} /> : rows.length === 0 ? (
+    <Section title={t("failedJobs7")} testId="crm-jobs" bodyStyle={sectionBody}>
+      {q.isLoading ? <Loading /> : q.isError ? <Callout tone="danger" role="alert">{errText(q.error)}</Callout> : rows.length === 0 ? (
         <div style={noteStyle}>{t("noFailedJobs")}</div>
       ) : (
         <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: SPACE.xs }}>

@@ -36,11 +36,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Play, RefreshCw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { formatUsd, PageFrame,
-  Badge, Button, ConfirmModal, DataTable, Drawer, ErrorState, GuidePanel, K, PageHeader, StatusBadge, TableSkeleton,
-  Tabs, apiGet, mono, useFormat, useLocalized, useT, useToast, type ColumnDef,
-  Input, Select, Textarea,
-  LinkButton, ReadOnlyNote, WriteOnly, useAdminIdentity, SPACE, TYPE, space,
+import {
+  formatUsd, PageFrame, Badge, Button, ConfirmModal, DataTable, Drawer, ErrorState, GuidePanel, K, PageHeader,
+  StatusBadge, TableSkeleton, Tabs, apiGet, mono, useFormat, useLocalized, useT, useToast, type ColumnDef, Input,
+  Select, Textarea, LinkButton, ReadOnlyNote, WriteOnly, useAdminIdentity, SPACE, TYPE, space, KpiTile,
 } from "../../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -66,16 +65,7 @@ const RULE_STATUSES: RuleStatus[] = ["candidate", "rejected", "approved", "activ
 
 // overflowWrap anywhere: a hint can hold one long token (the "automatic mining is off (<the env switch name>)" reason),
 // which at 390 stuck 10 px out of its tile and gave the frame a sideways scroll on every tab (S260 F3).
-function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: React.ReactNode }) {
-  return (
-    <div style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: 10, padding: `${SPACE.md} ${SPACE.md}`,
-      minWidth: "min(150px, 100%)", flex: "1 1 150px", overflowWrap: "anywhere" }}>
-      <div style={{ fontSize: TYPE.caption, color: K.muted }}>{label}</div>
-      <div style={{ fontSize: TYPE.h2, fontWeight: 600, color: K.ink, marginTop: SPACE["2xs"] }}>{value}</div>
-      {hint && <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE["2xs"] }}>{hint}</div>}
-    </div>
-  );
-}
+const STAT_TILE: React.CSSProperties = { minWidth: "min(150px, 100%)", flex: "1 1 150px", overflowWrap: "anywhere" };
 
 function Pair({ ex }: { ex: Example }) {
   const t = useT(M);
@@ -94,14 +84,14 @@ function SummaryBar({ s }: { s: Summary }) {
   const trig = s.mine_trigger;
   return (
     <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.lg }}>
-      <Stat label={t("statSignals")} value={s.signals.total}
+      <KpiTile size="sm" style={STAT_TILE} label={t("statSignals")} value={s.signals.total}
         hint={t("factCounts", String(fact.pass ?? 0), String(fact.grey ?? 0), String(fact.fail ?? 0),
           String(fact.pending ?? 0))} />
-      <Stat label={t("statCandidates")} value={Object.values(s.rules.candidate || {}).reduce((a, b) => a + b, 0)}
+      <KpiTile size="sm" style={STAT_TILE} label={t("statCandidates")} value={Object.values(s.rules.candidate || {}).reduce((a, b) => a + b, 0)}
         hint={t("rejectedCount", Object.values(s.rules.rejected || {}).reduce((a, b) => a + b, 0))} />
-      <Stat label={t("statSpend")} value={formatUsd(s.budget.month_spent_usd, { form: "whole" })}
+      <KpiTile size="sm" style={STAT_TILE} label={t("statSpend")} value={formatUsd(s.budget.month_spent_usd, { form: "whole" })}
         hint={t("capLine", formatUsd(s.budget.month_cap_usd), formatUsd(s.budget.run_cap_usd))} />
-      <Stat label={t("statNextRun")}
+      <KpiTile size="sm" style={STAT_TILE} label={t("statNextRun")}
         value={trig.auto_enabled === false ? t("runOff") : trig.auto_refused ? t("runWaiting") : t("runDue")}
         hint={trig.auto_refused ?? t("newPass", trig.new_pass)} />
     </div>

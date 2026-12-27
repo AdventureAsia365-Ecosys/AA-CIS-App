@@ -5,9 +5,11 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, Drawer, Field, K, SPACE, TYPE, Textarea, apiSend, mono, useFormat, useT } from "../../../_kit";
+import {
+  Button, Drawer, Field, K, SPACE, TYPE, Textarea, apiSend, mono, useFormat, useT, Callout,
+} from "../../../_kit";
 import { useReasonRule } from "../../_components/usePageLimits";
-import { DrawerSection, ErrorLine } from "../quality/pieceParts";
+import { DrawerSection, ERROR_GAP } from "../quality/pieceParts";
 import { COMPLIANCE } from "./messages";
 import type { FlagRow } from "./shared";
 
@@ -35,7 +37,7 @@ function Findings({ flag }: { flag: FlagRow }) {
           </ul>
         </DrawerSection>
       )}
-      {flag.detail.draft_error && <ErrorLine>{t("draftError", String(flag.detail.draft_error))}</ErrorLine>}
+      {flag.detail.draft_error && <Callout tone="danger" role="alert" style={ERROR_GAP}>{t("draftError", String(flag.detail.draft_error))}</Callout>}
       <DrawerSection title={t("colTenantSees")}>
         <div style={{ background: K.bg, borderRadius: 8, padding: SPACE.md }}>{flag.tenant_message}</div>
       </DrawerSection>
@@ -105,7 +107,7 @@ export function FlagDrawer({ flag, onClose }: { flag: FlagRow; onClose: () => vo
             <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={rule.max} />
           </Field>
         )}
-        {release.isError && <ErrorLine>{release.error.message}</ErrorLine>}
+        {release.isError && <Callout tone="danger" role="alert" style={ERROR_GAP}>{release.error.message}</Callout>}
       </div>
     </Drawer>
   );

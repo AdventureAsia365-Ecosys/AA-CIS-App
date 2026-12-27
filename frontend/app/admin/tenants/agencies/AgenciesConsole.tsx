@@ -24,20 +24,8 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Plus, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  ApiError,
-  Badge,
-  Button,
-  DataTable,
-  ErrorState,
-  K,
-  Modal,
-  PageHeader,
-  apiGet,
-  useFormat,
-  useT,
-  useToast,
-  type ColumnDef, PageFrame,
-  Checkbox, Input, Radio, Select, SPACE, TYPE,
+  ApiError, Badge, Button, DataTable, ErrorState, K, Modal, PageHeader, apiGet, useFormat, useT, useToast,
+  type ColumnDef, PageFrame, Checkbox, Input, Radio, Select, SPACE, TYPE, Callout, Field,
 } from "../../../_kit";
 import {
   CRM_API,
@@ -51,7 +39,7 @@ import {
 import { tenantSearchText, type TenantRef } from "@/lib/tenants";
 import { TenantSelect, useTenants } from "../../_components/TenantSelect";
 import AgencyDrawer from "./AgencyDrawer";
-import { Field, InlineError, fieldStyle, noteStyle } from "./consoleUi";
+import { noteStyle } from "./consoleUi";
 import { AGENCIES } from "./messages";
 import { useCrmText } from "./useCrmText";
 
@@ -317,16 +305,16 @@ function CreateAgencyModal({ open, forceSynthetic, agencies, onClose, onCreated 
           <TenantSelect label={t("cisTenant")} value={tenantId} onChange={pickTenant} required offer={offer}
             hint={t("cisTenantHint")} />
         ) : (
-          <Field label={t("newId")} htmlFor="crm-create-id" hint={t("newIdHint")}>
-            <Input id="crm-create-id" type="text" readOnly value={tenantId} style={{ ...fieldStyle, color: K.muted }} />
+          <Field label={t("newId")} hint={t("newIdHint")}>
+            <Input id="crm-create-id" type="text" readOnly value={tenantId} style={{ color: K.muted }} />
           </Field>
         )}
-        <Field label={t("agencyName")} htmlFor="crm-create-name">
+        <Field label={t("agencyName")}>
           <Input id="crm-create-name" type="text" autoComplete="off" maxLength={120} value={name}
-            onChange={(e) => setName(e.target.value)} style={fieldStyle} />
+            onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label={t("locale")} htmlFor="crm-create-locale">
-          <Select id="crm-create-locale" value={locale} onChange={(e) => setLocale(e.target.value)} style={fieldStyle}>
+        <Field label={t("locale")}>
+          <Select id="crm-create-locale" value={locale} onChange={(e) => setLocale(e.target.value)}>
             {LOCALES.map((l) => <option key={l} value={l}>{l}</option>)}
           </Select>
         </Field>
@@ -335,16 +323,16 @@ function CreateAgencyModal({ open, forceSynthetic, agencies, onClose, onCreated 
             onChange={(e) => setSynthetic(e.target.checked)} />
           {t("syntheticBox")}
         </label>
-        <Field label={t("ticketLabel")} htmlFor="crm-create-ticket"
+        <Field label={t("ticketLabel")}
           hint={ticket && !ticketOk ? t("ticketBad") : t("createTicketHint")}>
           <Input id="crm-create-ticket" data-testid="crm-create-ticket" type="text" autoComplete="off" value={ticket}
-            maxLength={27} placeholder="SUP-1024" onChange={(e) => setTicket(e.target.value)} style={fieldStyle}
+            maxLength={27} placeholder="SUP-1024" onChange={(e) => setTicket(e.target.value)}
             aria-invalid={!!ticket && !ticketOk} />
         </Field>
         <div style={noteStyle}>
           {forceSynthetic ? t("forceSynthetic") : t("prodRefuses")} {t("noMember")}
         </div>
-        {error && <InlineError message={error} />}
+        {error && <Callout tone="danger" role="alert">{error}</Callout>}
       </form>
     </Modal>
   );

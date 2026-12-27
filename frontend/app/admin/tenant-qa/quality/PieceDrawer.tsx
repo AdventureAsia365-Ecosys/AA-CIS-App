@@ -17,7 +17,9 @@
 // PiecePublishTab; the held reason and the older-copy notice stay above them on every tab.
 
 import { useQuery } from "@tanstack/react-query";
-import { Drawer, K, SPACE, StatusBadge, TYPE, Tabs, apiGet, formatUsd, useFormat, useT } from "../../../_kit";
+import {
+  Drawer, K, SPACE, StatusBadge, TYPE, Tabs, apiGet, formatUsd, useFormat, useT, Callout,
+} from "../../../_kit";
 import { useChannelLabel } from "../_filters";
 import { D } from "./drawer.messages";
 import { STATUS } from "./messages";
@@ -25,7 +27,7 @@ import { PieceGatesTab } from "./PieceGatesTab";
 import { PieceLineageTab } from "./PieceLineageTab";
 import { PiecePublishTab } from "./PiecePublishTab";
 import { PieceTextTab } from "./PieceTextTab";
-import { ErrorLine, Muted } from "./pieceParts";
+import { ERROR_GAP, Muted } from "./pieceParts";
 import { TenantCopyNotice } from "./SentenceActions";
 import type { PieceDetail } from "./shared";
 import { useLookup } from "./useCqText";
@@ -90,7 +92,7 @@ export default function PieceDrawer({ pieceId, part, onPart, onClose }: {
   });
   return (
     <Drawer open onClose={onClose} title={p ? <PieceHeader piece={p} /> : t("loading")} width={860}>
-      {isError && <ErrorLine>{t("couldNotLoadPiece", error instanceof Error ? error.message : String(error))}</ErrorLine>}
+      {isError && <Callout tone="danger" role="alert" style={ERROR_GAP}>{t("couldNotLoadPiece", error instanceof Error ? error.message : String(error))}</Callout>}
       {!p && !isError && <Muted>{t("loading")}</Muted>}
       {p && <PieceBody piece={p} part={part} onPart={onPart} />}
     </Drawer>

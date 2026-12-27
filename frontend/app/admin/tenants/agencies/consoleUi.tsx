@@ -6,57 +6,14 @@
 
 import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
-import { Button, K, Modal, RADIUS, sans, useT, Input, SPACE, TYPE } from "../../../_kit";
+import { Button, K, Modal, sans, useT, Input, SPACE, TYPE, Callout, Field } from "../../../_kit";
 import { isTicket, type WriteResult } from "@/lib/crmConsole";
 import { AGENCIES } from "./messages";
 
-export const fieldStyle: React.CSSProperties = {
-  fontSize: TYPE.body, padding: `${SPACE.sm} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: RADIUS.sm, background: K.card,
-  color: K.ink, width: "100%", boxSizing: "border-box", fontFamily: sans, minHeight: 36,
-};
+/** The body of a drawer section: its lines stacked with the small gap. */
+export const sectionBody: React.CSSProperties = { display: "flex", flexDirection: "column", gap: SPACE.sm };
 
 export const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5, fontFamily: sans };
-
-export function Field({ label, htmlFor, hint, children }: {
-  label: string; htmlFor: string; hint?: React.ReactNode; children: React.ReactNode;
-}) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 }}>
-      <label htmlFor={htmlFor} style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{label}</label>
-      {children}
-      {hint && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{hint}</span>}
-    </div>
-  );
-}
-
-export function Section({ title, aside, children, testId }: {
-  title: string; aside?: React.ReactNode; children: React.ReactNode; testId?: string;
-}) {
-  return (
-    <section data-testid={testId} style={{
-      border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: `${SPACE.md} ${SPACE.md}`, display: "flex",
-      flexDirection: "column", gap: SPACE.sm, minWidth: 0,
-    }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm, flexWrap: "wrap" }}>
-        <h3 style={{ margin: 0, fontSize: TYPE.body, fontWeight: 700, color: K.ink, fontFamily: sans }}>{title}</h3>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-export function InlineError({ message }: { message: string }) {
-  return (
-    <div role="alert" style={{
-      display: "flex", gap: SPACE.sm, alignItems: "flex-start", padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: RADIUS.md,
-      background: K.dangerSoft, color: K.danger, fontSize: TYPE.small, lineHeight: 1.45, fontFamily: sans,
-    }}>
-      <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: SPACE["2xs"] }} />
-      <span style={{ color: K.ink, overflowWrap: "anywhere" }}>{message}</span>
-    </div>
-  );
-}
 
 /** The confirm dialog of every L1 write: what will happen, the action's own fields, the ticket reference. */
 export function WriteModal<T>({
@@ -120,13 +77,13 @@ export function WriteModal<T>({
       <form onSubmit={(e) => { e.preventDefault(); void go(); }}
         style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         {children}
-        <Field label={ticketLabel ?? t("ticketLabel")} htmlFor="crm-write-ticket"
+        <Field label={ticketLabel ?? t("ticketLabel")}
           hint={ticket && !ticketOk ? t("ticketBad") : ticketHint ?? t("ticketHint")}>
           <Input id="crm-write-ticket" data-testid="crm-write-ticket" type="text" autoComplete="off" value={ticket}
-            maxLength={27} placeholder="SUP-1024" onChange={(e) => setTicket(e.target.value)} style={fieldStyle}
+            maxLength={27} placeholder="SUP-1024" onChange={(e) => setTicket(e.target.value)}
             aria-invalid={!!ticket && !ticketOk} />
         </Field>
-        {error && <InlineError message={error} />}
+        {error && <Callout tone="danger" role="alert">{error}</Callout>}
       </form>
     </Modal>
   );

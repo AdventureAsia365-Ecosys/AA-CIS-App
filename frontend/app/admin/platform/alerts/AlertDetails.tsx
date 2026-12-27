@@ -1,20 +1,9 @@
 "use client";
 // app/admin/platform/alerts/AlertDetails.tsx — AA-1311: everything the catalogue knows about one alert (?alert=<id>).
-import {
-  Drawer, K, SPACE, TYPE, mono, sans, useFormat, useT,
-} from "../../../_kit";
+import { Drawer, K, SPACE, TYPE, mono, sans, useFormat, useT, Fact, FactList } from "../../../_kit";
 import { meaning, nextStep, type CatalogueRow, type Receivers } from "@/lib/alertsCatalogue";
 import { CATALOGUE } from "./catalogue.messages";
 import { CauseLinks, GoLink, SeverityBadge, StateBadge, WhoGets } from "./parts";
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <>
-      <dt style={{ color: K.muted, fontSize: TYPE.caption }}>{label}</dt>
-      <dd style={{ margin: 0, minWidth: 0, overflowWrap: "anywhere", color: K.ink }}>{children}</dd>
-    </>
-  );
-}
 
 function ChangeIn({ r }: { r: CatalogueRow }) {
   const t = useT(CATALOGUE);
@@ -33,9 +22,9 @@ function OptionalFields({ r }: { r: CatalogueRow }) {
   const t = useT(CATALOGUE);
   return (
     <>
-      {r.component && <Field label={t("fComponent")}>{r.component}</Field>}
-      {r.source === "budgets" && <Field label={t("fAccount")}>{r.account_id ?? t("accountMissing")}</Field>}
-      {r.coverage_gap && <Field label={t("fGap")}>{r.coverage_gap}</Field>}
+      {r.component && <Fact label={t("fComponent")}>{r.component}</Fact>}
+      {r.source === "budgets" && <Fact label={t("fAccount")}>{r.account_id ?? t("accountMissing")}</Fact>}
+      {r.coverage_gap && <Fact label={t("fGap")}>{r.coverage_gap}</Fact>}
     </>
   );
 }
@@ -45,26 +34,23 @@ function Fields({ r, receivers }: { r: CatalogueRow; receivers: Receivers | unde
   const { formatDateTime } = useFormat();
   const todo = nextStep(r);
   return (
-    <dl style={{
-      display: "grid", gridTemplateColumns: "minmax(96px, max-content) minmax(0, 1fr)", gap: `${SPACE.sm} ${SPACE.lg}`,
-      margin: 0, fontSize: TYPE.small, lineHeight: 1.5,
-    }}>
-      <Field label={t("colState")}><StateBadge state={r.state} /></Field>
-      {r.state_since && <Field label={t("fSince")}>{formatDateTime(r.state_since)}</Field>}
-      {r.last_alert_at && <Field label={t("lastAlert")}>{formatDateTime(r.last_alert_at)}</Field>}
-      <Field label={t("colSeverity")}><SeverityBadge severity={r.severity} /></Field>
-      {todo && <Field label={t("next")}>{todo}</Field>}
-      <Field label={t("whoGets")}><WhoGets r={r} receivers={receivers} /></Field>
-      <Field label={t("fChannel")}>{r.channel.join(", ") || "—"}</Field>
-      <Field label={t("fCondition")}>{r.condition ?? "—"}</Field>
-      <Field label={t("colThreshold")}>{r.threshold ?? "—"}</Field>
-      <Field label={t("fChange")}><ChangeIn r={r} /></Field>
-      <Field label={t("colApp")}>{r.app_label}</Field>
-      <Field label={t("type")}>{t(`type_${r.type}` as "type_metric")}</Field>
-      <Field label={t("fOwner")}>{r.owner_role}</Field>
+    <FactList layout="rows">
+      <Fact label={t("colState")}><StateBadge state={r.state} /></Fact>
+      {r.state_since && <Fact label={t("fSince")}>{formatDateTime(r.state_since)}</Fact>}
+      {r.last_alert_at && <Fact label={t("lastAlert")}>{formatDateTime(r.last_alert_at)}</Fact>}
+      <Fact label={t("colSeverity")}><SeverityBadge severity={r.severity} /></Fact>
+      {todo && <Fact label={t("next")}>{todo}</Fact>}
+      <Fact label={t("whoGets")}><WhoGets r={r} receivers={receivers} /></Fact>
+      <Fact label={t("fChannel")}>{r.channel.join(", ") || "—"}</Fact>
+      <Fact label={t("fCondition")}>{r.condition ?? "—"}</Fact>
+      <Fact label={t("colThreshold")}>{r.threshold ?? "—"}</Fact>
+      <Fact label={t("fChange")}><ChangeIn r={r} /></Fact>
+      <Fact label={t("colApp")}>{r.app_label}</Fact>
+      <Fact label={t("type")}>{t(`type_${r.type}` as "type_metric")}</Fact>
+      <Fact label={t("fOwner")}>{r.owner_role}</Fact>
       <OptionalFields r={r} />
-      <Field label={t("fName")}><span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{r.name}</span></Field>
-    </dl>
+      <Fact label={t("fName")}><span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{r.name}</span></Fact>
+    </FactList>
   );
 }
 

@@ -1,12 +1,15 @@
 "use client";
 // app/admin/tenant-qa/quality/pieceParts.tsx — AA-1309: the small parts the piece drawer's tabs share.
 
-import { K, SPACE, TYPE } from "../../../_kit";
+import { K, SPACE, TYPE, Eyebrow } from "../../../_kit";
+
+/** The gap under a failed-read notice of the drawer. */
+export const ERROR_GAP: React.CSSProperties = { marginBottom: SPACE.md };
 
 export function DrawerSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div style={{ marginBottom: SPACE.lg }}>
-      <div style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted, marginBottom: SPACE.xs }}>{title}</div>
+      <Eyebrow as="h3" style={{ marginBottom: SPACE.xs }}>{title}</Eyebrow>
       {children}
     </div>
   );
@@ -23,11 +26,3 @@ export function Muted({ children }: { children: React.ReactNode }) {
   return <div style={{ fontSize: TYPE.caption, color: K.muted }}>{children}</div>;
 }
 
-export function ErrorLine({ children, testId }: { children: React.ReactNode; testId?: string }) {
-  return (
-    <div role="alert" data-testid={testId}
-      style={{ padding: `${SPACE.sm} ${SPACE.md}`, marginBottom: SPACE.md, borderRadius: 6, background: K.dangerTint, color: K.danger, fontSize: TYPE.caption }}>
-      {children}
-    </div>
-  );
-}

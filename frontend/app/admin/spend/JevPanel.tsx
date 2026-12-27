@@ -8,9 +8,12 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo } from "react";
-import { DataTable, ErrorState, K, SkeletonBar, apiGet, formatUsd, mono, useFormat, useT, type ColumnDef, SPACE, TYPE } from "../../_kit";
+import {
+  DataTable, ErrorState, K, SkeletonBar, apiGet, formatUsd, mono, useFormat, useT, type ColumnDef, SPACE, TYPE,
+  KpiTile, Section,
+} from "../../_kit";
 import { aiGatewayHref } from "@/lib/aiGateway";
-import { PanelTitle, Stat, int, noteStyle, numStyle, panelStyle, statGrid } from "./costOpsUi";
+import { int, noteStyle, numStyle, panelGap, statGrid } from "./costOpsUi";
 import { PANELS } from "./panels.messages";
 import { stageShown } from "@/lib/issueIds";
 
@@ -82,27 +85,24 @@ export default function JevPanel({ days }: { days: number }) {
 
   const cr = credit.data;
   return (
-    <div style={panelStyle} data-testid="cost-ops-jev">
-      <PanelTitle aside={
+    <Section testId="cost-ops-jev" style={panelGap} title={t("jevTitle", d)} actions={
         <span style={noteStyle}>
           <Link href="/admin/decisions" style={linkStyle}>{t("jevDecisions")}</Link>
           {" · "}
           <Link href={aiGatewayHref("providers", "jev-credit")} style={linkStyle}>{t("recordTopup")}</Link>
         </span>
       }>
-        {t("jevTitle", d)}
-      </PanelTitle>
       {d !== days && <div style={{ ...noteStyle, marginBottom: SPACE.sm }}>{t("jevMax90")}</div>}
       <div style={statGrid}>
-        <Stat label={t("jevSpend")} value={summary.data ? formatUsd(summary.data.total_cost_usd, { form: "whole" }) : "—"}
-              sub={summary.data ? t("billedCalls", int(summary.data.total_calls)) : undefined} />
-        <Stat label={t("creditLeft")} value={cr ? formatUsd(cr.estimated_left_usd, { form: "whole" }) : "—"}
-              tone={cr?.below_low_threshold ? "danger" : "success"}
-              sub={cr ? t("alertBelow", formatUsd(cr.low_threshold_usd)) : undefined} />
-        <Stat label={t("toppedUp")} value={cr ? formatUsd(cr.total_topped_up_usd, { form: "whole" }) : "—"}
-              sub={cr?.first_topup_on ? t("since", formatDate(cr.first_topup_on)) : t("noTopup")} />
-        <Stat label={t("spentSinceTopup")} value={cr ? formatUsd(cr.spent_since_first_topup_usd, { form: "whole" }) : "—"}
-              sub={cr?.last_low_alert_at ? t("lastLowAlert", formatDateTime(cr.last_low_alert_at)) : undefined} />
+        <KpiTile size="sm" label={t("jevSpend")} value={summary.data ? formatUsd(summary.data.total_cost_usd, { form: "whole" }) : "—"}
+              hint={summary.data ? t("billedCalls", int(summary.data.total_calls)) : undefined} />
+        <KpiTile size="sm" label={t("creditLeft")} value={cr ? formatUsd(cr.estimated_left_usd, { form: "whole" }) : "—"}
+              valueTone={cr?.below_low_threshold ? "danger" : "success"}
+              hint={cr ? t("alertBelow", formatUsd(cr.low_threshold_usd)) : undefined} />
+        <KpiTile size="sm" label={t("toppedUp")} value={cr ? formatUsd(cr.total_topped_up_usd, { form: "whole" }) : "—"}
+              hint={cr?.first_topup_on ? t("since", formatDate(cr.first_topup_on)) : t("noTopup")} />
+        <KpiTile size="sm" label={t("spentSinceTopup")} value={cr ? formatUsd(cr.spent_since_first_topup_usd, { form: "whole" }) : "—"}
+              hint={cr?.last_low_alert_at ? t("lastLowAlert", formatDateTime(cr.last_low_alert_at)) : undefined} />
       </div>
       {credit.isError && <div style={{ ...noteStyle, color: K.danger, marginBottom: SPACE.sm }}>{t("creditLoadError")}</div>}
       {summary.isLoading && <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}><SkeletonBar /><SkeletonBar w="80%" /></div>}
@@ -128,6 +128,6 @@ export default function JevPanel({ days }: { days: number }) {
       <div style={{ ...noteStyle, marginTop: SPACE.sm }}>
         {t("jevFootnote")}
       </div>
-    </div>
+    </Section>
   );
 }

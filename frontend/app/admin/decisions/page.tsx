@@ -8,10 +8,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { BookOpen, RefreshCw } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
-  Button, PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, Input, Select,
-  K, sans, mono, Section, Eyebrow, LoadingScreen, CHART_TOOLTIP,
-  DataTable, Tabs, TONE, type Tone, type ColumnDef,
-  Badge, ConfirmModal, Field, apiSend, formatUsd, useAdminIdentity, useLang, SPACE, TYPE, space,
+  Button, PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, Input, Select, K, sans, mono,
+  Section, Eyebrow, LoadingScreen, CHART_TOOLTIP, DataTable, Tabs, TONE, type Tone, type ColumnDef, Badge,
+  ConfirmModal, Field, apiSend, formatUsd, useAdminIdentity, useLang, SPACE, TYPE, space, KpiTile,
 } from "../../_kit";
 import { fmtCount } from "@/lib/numberFormat";
 import { useChartColors } from "../../_kit/useTheme";
@@ -104,16 +103,6 @@ function ModePill({ m }: { m: Mode }) {
   const t = useT(DEC);
   const k = MODE_META[m].label;
   return <Pill tone={MODE_META[m].tone} title={t(`${k}Help`)}>{t(k)}</Pill>;
-}
-
-function Kpi({ label, value, sub, color = K.ink }: { label: string; value: string; sub?: string; color?: string }) {
-  return (
-    <div style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: 10, padding: `${SPACE.md} ${SPACE.lg}` }}>
-      <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: K.muted }}>{label}</div>
-      <div style={{ fontSize: TYPE.h1, fontWeight: 700, color, marginTop: SPACE.xs, fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      {sub && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>{sub}</div>}
-    </div>
-  );
 }
 
 const TABLE_BOX_HEIGHT = "62vh";
@@ -454,14 +443,14 @@ export default function DecisionsPage() {
           {data && tab === "overview" && (
             <>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: SPACE.md, marginBottom: SPACE.lg }}>
-                <Kpi label={t("kpiCalls", data.days)} value={nf(data.total_calls)} sub={t("kpiCallsSub")} />
-                <Kpi label={t("kpiCost", data.days)} value={formatUsd(data.total_cost_usd, { form: "whole", lang })} sub={t("kpiCostSub")} />
-                <Kpi label={t("kpiVerdicts")} value={nf(verdictTotal)} sub={t("kpiVerdictsSub", nf((data.stages ?? []).reduce((n, s) => n + (s.cached ?? 0), 0)))} />
-                <Kpi label={t("kpiActed")} value={nf(acted)} sub={t("kpiActedSub", pct(acted, verdictTotal))} color={acted ? toneText(MODE_META.enforce.tone) : K.ink} />
-                <Kpi label={t("kpiErrors")} value={nf(totals.error)} sub={t("kpiErrorsSub", pct(totals.error, verdictTotal))} color={totals.error ? toneText(ZONE_META.error.tone) : K.ink} />
-                <Kpi label={t("kpiLatency")} value={avgLatency != null ? `${Math.round(avgLatency)} ms` : "—"} sub={t("kpiLatencySub")} />
-                <Kpi label={t("kpiQuestions")} value={`${qs.length}`} sub={t("kpiQuestionsSub", qs.filter(q => q.mode === "enforce").length, qs.filter(q => q.mode === "shadow").length, qs.filter(q => q.mode === "off").length)} />
-                <Kpi label={t("kpiAllowlist")} value={`${data.tenant_allowlist.length}`} sub={data.tenant_allowlist.map(a => a.slug).join(", ") || t("platformOnly")} />
+                <KpiTile size="sm" label={t("kpiCalls", data.days)} value={nf(data.total_calls)} hint={t("kpiCallsSub")} />
+                <KpiTile size="sm" label={t("kpiCost", data.days)} value={formatUsd(data.total_cost_usd, { form: "whole", lang })} hint={t("kpiCostSub")} />
+                <KpiTile size="sm" label={t("kpiVerdicts")} value={nf(verdictTotal)} hint={t("kpiVerdictsSub", nf((data.stages ?? []).reduce((n, s) => n + (s.cached ?? 0), 0)))} />
+                <KpiTile size="sm" label={t("kpiActed")} value={nf(acted)} hint={t("kpiActedSub", pct(acted, verdictTotal))} valueTone={acted ? MODE_META.enforce.tone : undefined} />
+                <KpiTile size="sm" label={t("kpiErrors")} value={nf(totals.error)} hint={t("kpiErrorsSub", pct(totals.error, verdictTotal))} valueTone={totals.error ? ZONE_META.error.tone : undefined} />
+                <KpiTile size="sm" label={t("kpiLatency")} value={avgLatency != null ? `${Math.round(avgLatency)} ms` : "—"} hint={t("kpiLatencySub")} />
+                <KpiTile size="sm" label={t("kpiQuestions")} value={`${qs.length}`} hint={t("kpiQuestionsSub", qs.filter(q => q.mode === "enforce").length, qs.filter(q => q.mode === "shadow").length, qs.filter(q => q.mode === "off").length)} />
+                <KpiTile size="sm" label={t("kpiAllowlist")} value={`${data.tenant_allowlist.length}`} hint={data.tenant_allowlist.map(a => a.slug).join(", ") || t("platformOnly")} />
               </div>
 
               <Section style={{ marginBottom: SPACE.lg }}>

@@ -2,11 +2,11 @@
 // app/admin/tenant-qa/quality/PieceLineageTab.tsx — AA-1309: the drawer's Lineage tab: the tour, atom, segment or route
 // and slate the piece came from, its goal, the angles offered, the seed, and what the writer was given.
 
-import { Badge, K, KitLink, SPACE, TYPE, useAdminIdentity, useLang, useT } from "../../../_kit";
+import { Badge, K, KitLink, SPACE, TYPE, useAdminIdentity, useLang, useT, Callout } from "../../../_kit";
 import { can } from "@/lib/rbac";
 import { SeedLine, seedSkipText } from "../../_components/SeedLine";
 import { D, QUESTION_SOURCE } from "./drawer.messages";
-import { DrawerSection, ErrorLine, Muted, Pre } from "./pieceParts";
+import { DrawerSection, ERROR_GAP, Muted, Pre } from "./pieceParts";
 import { usePieceTrace, type AngleOption, type PieceTrace } from "./pieceTrace";
 import type { PieceDetail, QuestionWithSource, WriterInput } from "./shared";
 import { useLookup } from "./useCqText";
@@ -139,7 +139,7 @@ function OriginSection({ pieceId }: { pieceId: string }) {
   const w = useT(W);
   const { allowed, trace, loading, error } = usePieceTrace(pieceId);
   if (!allowed) return null;
-  if (error) return <ErrorLine>{w("traceError", error)}</ErrorLine>;
+  if (error) return <Callout tone="danger" role="alert" style={ERROR_GAP}>{w("traceError", error)}</Callout>;
   if (loading) return <Muted>{w("loadingTrace")}</Muted>;
   return trace ? <Origin trace={trace} /> : <Muted>{w("noTrace")}</Muted>;
 }
