@@ -111,13 +111,12 @@ for (const r of ROUTES) {
 for (const r of ROUTES) {
   test(`in Vietnamese ${r.path}`, async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: "cis_lang", value: "vi", url: baseURL ?? "http://localhost:3001", sameSite: "Lax" }]);
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(String(e.message || e).split("\n")[0]));
-    await page.goto(r.path, { waitUntil: "load" });
-    await expect(page.locator("[data-kit-frame]").first()).toBeAttached({ timeout: FRAME_TIMEOUT_MS });
-    await expect(page.locator("html")).toHaveAttribute("lang", "vi");
-    await page.waitForTimeout(500);                     // a late <Suspense> part reports just after load
-    expect(errors, `${r.path} in Vietnamese`).toEqual([]);
+    const { pageErrors } = await visit(page, r.path, new URL(baseURL ?? "http://localhost:3001").origin);
+    // The sidebar's "Collapse" is English in the server HTML: Vietnamese there proves the page
+    // hydrated and switched. Then the browser must go idle, so a part that hydrates late has reported on a slow machine.
+    await expect(page.getByText("Thu gọn", { exact: true }).first()).toBeAttached({ timeout: FRAME_TIMEOUT_MS });
+    await page.evaluate(() => new Promise<void>((done) => { requestIdleCallback(() => requestIdleCallback(() => done())); }));
+    expect(pageErrors, `${r.path} in Vietnamese`).toEqual([]);
   });
 }
 

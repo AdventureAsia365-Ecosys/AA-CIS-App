@@ -37,6 +37,7 @@ let P; // primitives
 let PH; // PageHeaderParts
 let NF; // PageNotFound
 let M; // navPatterns.messages
+let I; // useI18n
 let React;
 let render;
 
@@ -54,9 +55,9 @@ before(async () => {
     writeFileSync(join(dir, name.replace(/\.(ts|tsx)$/, ".mjs")), out);
   }
   const load = (n) => import(pathToFileURL(join(dir, n)).href);
-  [U, T, C, P, PH, NF, M] = await Promise.all([
+  [U, T, C, P, PH, NF, M, I] = await Promise.all([
     load("tabsUrl.mjs"), load("Tabs.mjs"), load("Callout.mjs"), load("primitives.mjs"), load("PageHeaderParts.mjs"),
-    load("PageNotFound.mjs"), load("navPatterns.messages.mjs"),
+    load("PageNotFound.mjs"), load("navPatterns.messages.mjs"), load("useI18n.mjs"),
   ]);
   React = require("react");
   ({ renderToStaticMarkup: render } = require("react-dom/server"));
@@ -318,9 +319,22 @@ test("Places and Photos keep the open tab in the URL and show errors as a Callou
   }
 });
 
+test("PageHeader: a title given per language is named in the reader's own language", () => {
+  const value = (lang) => ({ title: lang === "vi" ? "Nội dung AA" : "AA content", section: null });
+  const store = { subscribe: () => () => {}, getSnapshot: () => "vi", setLang: () => {} };
+  const page = (initialLang) => render(h(I.I18nProvider, { store, initialLang },
+    h(PH.PageIaProvider, { value }, h(P.PageHeader, {}))));
+  assert.ok(page("en").includes("AA content"), "the server and the hydrating reader use the server's language");
+  assert.ok(page("vi").includes("Nội dung AA"));
+});
+
 test("the admin shell gives every page its IA entry and the one product name", () => {
   const shell = read("_kit/AdminShell.tsx");
   assert.match(shell, /<PageIaProvider value=\{value\}>/);
+  // A page part in <Suspense> hydrates after the shell switched language: the shell hands down how to name the page in
+  // a language, never a translated title (React error 418).
+  assert.match(shell, /const value = useCallback\(\(lang: Lang\) =>/);
+  assert.ok(!shell.includes("useNavLabel"), "no title translated in the shell");
   assert.match(shell, /appName=\{PRODUCT_NAME\}/);
   for (const rel of ["layout.tsx", "login/messages.ts", "_kit/shell.messages.ts", "not-found.tsx", "security/page.tsx"]) {
     assert.ok(read(rel).includes("PRODUCT_NAME"), rel);
