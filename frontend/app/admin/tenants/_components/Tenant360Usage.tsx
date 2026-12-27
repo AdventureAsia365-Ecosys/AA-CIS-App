@@ -5,10 +5,12 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { K, SPACE, TYPE, serif, useFormat, useT } from "../../../_kit";
-import { UNLIMITED_QUOTA } from "@/lib/tenantUsage";
+import type { ColourLevels } from "@/lib/pageLimits";
+import { UNLIMITED_QUOTA, fullTone, quotaWord, type QuotaTone } from "@/lib/tenantUsage";
 import { TEN } from "../messages";
 import { PanelError, PanelLoading } from "./PanelState";
 import { quotaTone } from "./tenant360";
+import { TONE_COLOR } from "./TenantUsage";
 import { useTenantDetails, type TenantDetails } from "./useTenantDetails";
 
 /** `pct`: the API's own share of the quota, the number (and colour) of the facts and the list. */
@@ -48,7 +50,9 @@ export function TenantApiUsage({ tenantId }: { tenantId: string }) {
 }
 
 // AA-666 — Usage & Billing: quota meters + overage + LLM cost, from GET /admin/billing?tenant_id=
-export function TenantBilling({ tenantId }: { tenantId: string }) {
+/** `levels`: the API quota's colour levels of the tenant row, the ones the facts and the list use. The tours quota has
+ *  none, so it is marked only when all of it is used. */
+export function TenantBilling({ tenantId, levels }: { tenantId: string; levels: ColourLevels | undefined }) {
   const t = useT(TEN);
   const { formatUsd } = useFormat();
   const q = useQuery({
@@ -68,17 +72,21 @@ export function TenantBilling({ tenantId }: { tenantId: string }) {
   const num = (v: unknown) => (v == null ? 0 : Number(v));
   // AA-798 — no plan attached: show it, never an invented price/quota (and no "∞" for a null quota).
   const noPlan = b.plan_attached === false;
-  const meter = (label: string, pct: number, used: number, quota: number | null) => (
-    <div style={{ marginBottom: SPACE.md }}>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: TYPE.caption, marginBottom: SPACE.xs }}>
-        <span style={{ color: K.ink, fontWeight: 600 }}>{label}</span>
-        <span style={{ color: K.muted }}>{quota == null ? `${used} / —` : `${used} / ${quota >= UNLIMITED_QUOTA ? t("unlimited") : quota} (${pct}%)`}</span>
+  const meter = (id: string, label: string, pct: number, used: number, quota: number | null, toneOf: (pct: number) => QuotaTone) => {
+    const tone = toneOf(pct);
+    const word = quotaWord(pct, tone);
+    return (
+      <div data-testid={`billing-meter-${id}`} data-tone={tone} style={{ marginBottom: SPACE.md }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: TYPE.caption, marginBottom: SPACE.xs }}>
+          <span style={{ color: K.ink, fontWeight: 600 }}>{label}</span>
+          <span style={{ color: TONE_COLOR[tone] ?? K.muted, fontWeight: word ? 600 : undefined }}>{quota == null ? `${used} / —` : `${used} / ${quota >= UNLIMITED_QUOTA ? t("unlimited") : quota} (${pct}%)`}{word && `, ${t(`quotaWord_${word}`)}`}</span>
+        </div>
+        <div style={{ height: 7, background: K.line2, borderRadius: 4, overflow: "hidden" }}>
+          <div style={{ width: `${Math.min(100, pct)}%`, height: "100%", background: TONE_COLOR[tone] ?? K.accent }} />
+        </div>
       </div>
-      <div style={{ height: 7, background: K.line2, borderRadius: 4, overflow: "hidden" }}>
-        <div style={{ width: `${Math.min(100, pct)}%`, height: "100%", background: pct >= 100 ? K.danger : K.accent }} />
-      </div>
-    </div>
-  );
+    );
+  };
   return (
     <div>
       <div style={{ display: "flex", gap: SPACE.xl, marginBottom: SPACE.lg, flexWrap: "wrap" }}>
@@ -93,8 +101,8 @@ export function TenantBilling({ tenantId }: { tenantId: string }) {
             <div style={{ fontFamily: serif, fontSize: TYPE.h3, color: K.body }}>{v}</div></div>
         ))}
       </div>
-      {meter(t("toursQuota"), num(b.quota_tours_pct), num(b.tours_rewritten), b.tours_quota_monthly == null ? null : num(b.tours_quota_monthly))}
-      {meter(t("apiCallsQuota"), num(b.quota_calls_pct), num(b.api_calls_used), b.api_calls_quota_monthly == null ? null : num(b.api_calls_quota_monthly))}
+      {meter("tours", t("toursQuota"), num(b.quota_tours_pct), num(b.tours_rewritten), b.tours_quota_monthly == null ? null : num(b.tours_quota_monthly), fullTone)}
+      {meter("calls", t("apiCallsQuota"), num(b.quota_calls_pct), num(b.api_calls_used), b.api_calls_quota_monthly == null ? null : num(b.api_calls_quota_monthly), (pct) => quotaTone(pct, levels))}
       <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE.xs }}>
         {t("billingNote")}
       </div>

@@ -19,7 +19,7 @@ export function callsUse(x: Tenant): QuotaUse {
     (pct) => quotaTone(pct, x.quota_levels));
 }
 
-const TONE_COLOR = { danger: K.danger, warning: K.amber, ok: undefined };
+export const TONE_COLOR = { danger: K.danger, warning: K.amber, ok: undefined };
 
 /** "12 of 50 (24%)", "12, no quota", "12, unlimited", "No plan, so no quota". */
 export function QuotaText({ use }: { use: QuotaUse }) {
