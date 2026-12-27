@@ -76,7 +76,8 @@ HANDLED_FAILURES = (OutputFailed, Refused)
 
 # The typed code a HANDLED_FAILURES error starts with (`<code>: <detail>`). Every other handler error starts with its
 # Python class name, and the runner's own texts ("lease expired (worker stopped) ...") are plain words.
-_TYPED_CODE = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?=:|$)")
+# One plain character class, matched on the text before the first colon: linear on any error text (CodeQL).
+_TYPED_CODE = re.compile(r"[a-z][a-z0-9_]*")
 
 
 def _class_names(cls: type) -> set[str]:
@@ -90,10 +91,10 @@ def failed_non_retryable(status: Optional[str], error: Optional[str]) -> bool:
     Read-only, for the job reads; the retry route does not use it. Pure (a subclass counts once its module loaded)."""
     if status != "failed" or not error:
         return False
-    code = _TYPED_CODE.match(error)
-    if code:
-        return code.group(0) != LLM_ACCESS_DENIED_REASON
-    return error.split(":", 1)[0] in _class_names(NonRetryable)
+    head = error.split(":", 1)[0]
+    if "_" in head and _TYPED_CODE.fullmatch(head):
+        return head != LLM_ACCESS_DENIED_REASON
+    return head in _class_names(NonRetryable)
 
 
 # AA-993 G3 / AA-1056: the worker container's ECS stopTimeout (AA-CIS-Infra modules/ecs). A kind whose handler runs in
