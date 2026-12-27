@@ -46,7 +46,8 @@ Rules:
 
 - **Errors.** A field is checked when it is left, all of them on submit. A submit with an error sends nothing and focuses
   the first invalid field in page order. The server's refusal of a field shows at that field until it changes;
-  `message` is for what belongs to no field.
+  `message` is for what belongs to no field. An `onSubmit` that throws or rejects counts as a refusal: the section says
+  "Could not save" in the page's language, the typed values stay unsaved, and the other changed forms are still sent.
 - **After a save** the sent values are the saved ones, or `values` when given (empty fields for a one-shot form). What was
   typed during the save stays, unsaved.
 - **Leaving with unsaved changes asks** (`useLeaveGuard`): a link to another page and Back / Forward (where the browser
@@ -64,9 +65,9 @@ Rules:
 - **An action is not a save.** Invite, connect, test and remove keep their own button, in a section without `form`, or in
   the section's `actions`.
 - **The footer covers nothing.** It is sticky and takes its own room, so the last field ends above it; a focused control
-  under it is scrolled clear. An app with a bar fixed to the bottom of a phone screen sets `--kit-bottom-inset` to the
+  or form message under it is scrolled clear, also when the footer grows because its text wraps. An app with a bar fixed to the bottom of a phone screen sets `--kit-bottom-inset` to the
   bar's height in its `globals.css` (CIS: 60px, the BottomNav).
-- A read-only session (`useReadOnly`) has no footer.
+- A read-only session (`useReadOnly`) has no footer and sends nothing: Enter in a field and `submit()` do nothing.
 
 ## Checks
 

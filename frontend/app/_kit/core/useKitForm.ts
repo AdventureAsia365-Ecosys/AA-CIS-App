@@ -18,7 +18,8 @@
 // - A field is checked when it is left, every field on submit. A submit with an error sends nothing and moves the focus
 //   to the first invalid field in page order (the controls are found by their `name`, which `field()` sets).
 // - The server's refusal of a field comes back as `errors` and shows at that field until it changes; `message` is for
-//   what belongs to no field.
+//   what belongs to no field. An `onSubmit` that throws or rejects is a refusal too, with the kit's own message.
+// - A read-only session (core/ReadOnly.tsx) sends nothing, whatever asks for the submit.
 // - After a save the sent values are the saved ones (or `values`, when the server or the page changes them: an empty
 //   object of fields for a one-shot form such as an invitation). What was typed during the save stays, unsaved.
 // - A new `initial` (the page refreshed) reaches the fields the person has not changed.
@@ -31,6 +32,9 @@ import {
 import {
   invalidNames, isUnsaved, moveUntouched, shownErrors, type FieldErrors, type FieldName,
 } from "./formState";
+import { FORM_MESSAGES } from "./form.messages";
+import { useReadOnly } from "./ReadOnly";
+import { useT } from "./useI18n";
 import { useLeaveGuard } from "./useLeaveGuard";
 
 export type KitFormResult<V> =
@@ -117,6 +121,8 @@ export function useKitForm<V extends object>({ initial, validate, onSubmit, isDi
   const [focusOn, setFocusOn] = useState<string[] | null>(null);
   const formId = useId();
   const sending = useRef(false);
+  const readOnly = useReadOnly();
+  const t = useT(FORM_MESSAGES);
 
   const own = validate?.(values) ?? {};
   const dirty = isDirty(values, saved);
@@ -152,7 +158,7 @@ export function useKitForm<V extends object>({ initial, validate, onSubmit, isDi
   }
 
   async function submit({ focus = true }: { focus?: boolean } = {}): Promise<boolean> {
-    if (sending.current) return false;
+    if (readOnly || sending.current) return false;
     const invalid = validateAll();
     if (invalid.length > 0) {
       if (focus) focusFirst(invalid);
@@ -166,6 +172,10 @@ export function useKitForm<V extends object>({ initial, validate, onSubmit, isDi
       const result = await onSubmit(values, saved);
       settle(result, focus);
       return result.ok;
+    } catch (error) {
+      console.error(error);
+      settle({ ok: false, message: t("failed") }, focus);
+      return false;
     } finally {
       sending.current = false;
       setSubmitting(false);

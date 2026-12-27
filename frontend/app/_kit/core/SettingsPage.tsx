@@ -23,7 +23,7 @@ import { Button } from "./Buttons";
 import { FORM_MESSAGES } from "./form.messages";
 import { FRAME_MAX } from "./PageFrame";
 import { PageHeader } from "./primitives";
-import { WriteOnly } from "./ReadOnly";
+import { useReadOnly } from "./ReadOnly";
 import { Section } from "./Section";
 import { K, RADIUS, SPACE, TYPE, sans } from "./tokens";
 import { useT } from "./useI18n";
@@ -40,7 +40,7 @@ const PageFormsContext = createContext<PageForms | null>(null);
 
 const FOOT_ROOM = "--kit-settings-foot";
 const PAGE_CSS =
-  `[data-kit-settings] :is(input,select,textarea,button,a){scroll-margin-bottom:calc(var(${FOOT_ROOM},0px) + ${SPACE.xl})}`;
+  `[data-kit-settings] :is(input,select,textarea,button,a,[data-kit-form-message]){scroll-margin-bottom:calc(var(${FOOT_ROOM},0px) + ${SPACE.xl})}`;
 const SR_ONLY: CSSProperties = {
   position: "absolute", width: 1, height: 1, margin: -1, padding: 0, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0,
 };
@@ -70,7 +70,8 @@ async function saveForms(forms: KitFormHandle[]): Promise<boolean> {
   return ok;
 }
 
-function usePageForms() {
+/** `readOnly`: nothing is sent, also not by Enter in a field. */
+function usePageForms(readOnly: boolean) {
   const handles = useRef(new Map<string, KitFormHandle>());
   const saving = useRef(false);
   const landing = useRef("");
@@ -88,14 +89,14 @@ function usePageForms() {
   }, []);
   const changed = useCallback(() => inOrder(handles.current.values()).filter((f) => f.dirty), []);
   const save = useCallback(() => {
-    if (saving.current) return;
+    if (readOnly || saving.current) return;
     saving.current = true;
     const forms = changed();
     landing.current = forms[0]?.formId ?? "";
     void saveForms(forms).finally(() => {
       saving.current = false;
     });
-  }, [changed]);
+  }, [changed, readOnly]);
   const discard = useCallback(() => {
     const forms = changed();
     landing.current = forms[0]?.formId ?? "";
@@ -105,7 +106,17 @@ function usePageForms() {
   return { context, discard, landing, status: Object.values(status) };
 }
 
-/** Keeps the focused control clear of the footer: when the footer appears or grows, and when the focus moves. */
+/** The height the stuck footer takes from the bottom of what scrolls it: its own, its `bottom`, and the bottom padding of
+ *  the scrolling frame (a sticky element stops above that padding; the page frames have one). */
+function footerRoom(foot: HTMLElement): number {
+  let frame = foot.parentElement;
+  while (frame && frame !== document.body && !/auto|scroll|hidden/.test(getComputedStyle(frame).overflowY)) frame = frame.parentElement;
+  const padding = frame && frame !== document.body ? getComputedStyle(frame).paddingBottom : "0";
+  return foot.offsetHeight + (parseFloat(getComputedStyle(foot).bottom) || 0) + (parseFloat(padding) || 0);
+}
+
+/** Keeps what has the focus (a control, or a form's message) clear of the footer: when the footer appears or changes its
+ *  size (a longer text wraps), and when the focus moves. */
 function useClearOfFooter(shown: boolean, landing: RefObject<string>) {
   const page = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLDivElement>(null);
@@ -114,17 +125,21 @@ function useClearOfFooter(shown: boolean, landing: RefObject<string>) {
     const foot = footer.current;
     if (!shown || !root || !foot) return;
     const clear = () => {
-      root.style.setProperty(FOOT_ROOM, `calc(${foot.offsetHeight}px + var(--kit-bottom-inset, 0px))`);
+      root.style.setProperty(FOOT_ROOM, `${footerRoom(foot)}px`);
       const el = document.activeElement;
-      if (!(el instanceof HTMLElement) || !root.contains(el) || foot.contains(el) || el.tabIndex < 0) return;
+      if (!(el instanceof HTMLElement) || !root.contains(el) || foot.contains(el)) return;
+      if (el === root || el instanceof HTMLFormElement) return; // focused as a place, not as a thing to read
       const { top, bottom } = el.getBoundingClientRect();
       const edge = foot.getBoundingClientRect().top;
       if (bottom > edge && top < window.innerHeight) el.scrollIntoView({ block: "nearest" });
     };
     clear();
+    const grown = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(clear);
+    grown?.observe(foot);
     root.addEventListener("focusin", clear);
     window.addEventListener("resize", clear);
     return () => {
+      grown?.disconnect();
       root.style.removeProperty(FOOT_ROOM);
       root.removeEventListener("focusin", clear);
       window.removeEventListener("resize", clear);
@@ -160,9 +175,10 @@ export type SettingsPageProps = {
 
 export function SettingsPage({ title, description, header, children, testId, style }: SettingsPageProps) {
   const t = useT(FORM_MESSAGES);
-  const { context, discard, landing, status } = usePageForms();
+  const readOnly = useReadOnly();
+  const { context, discard, landing, status } = usePageForms(readOnly);
   const text = footerText(status);
-  const shown = text !== null;
+  const shown = text !== null && !readOnly;
   const { page, footer } = useClearOfFooter(shown, landing);
   const busy = text === "saving";
   return (
@@ -177,25 +193,23 @@ export function SettingsPage({ title, description, header, children, testId, sty
         {children}
         <span role="status" style={SR_ONLY}>{text ? t(text) : ""}</span>
         {shown && (
-          <WriteOnly>
-            <div ref={footer} role="group" aria-label={t("saveBar")} data-kit-settings-footer="" data-testid="kit-settings-footer"
-              onMouseDown={keepFocus}
-              style={{
-                position: "sticky", bottom: "var(--kit-bottom-inset, 0px)", zIndex: 5, display: "flex", flexWrap: "wrap",
-                alignItems: "center", justifyContent: "space-between", gap: SPACE.sm, padding: `${SPACE.md} ${SPACE.lg}`,
-                background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, boxShadow: K.elev2,
-              }}>
-              <span aria-hidden="true" style={{ fontSize: TYPE.small, color: text === "notSaved" ? K.danger : K.body, minWidth: 0 }}>
-                {t(text)}
-              </span>
-              <span style={{ display: "flex", gap: SPACE.sm, marginLeft: "auto" }}>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={discard} testId="kit-settings-discard">{t("discard")}</Button>
-                <Button size="sm" variant="primary" disabled={busy} onClick={context.save} testId="kit-settings-save">
-                  {t(busy ? "saving" : "save")}
-                </Button>
-              </span>
-            </div>
-          </WriteOnly>
+          <div ref={footer} role="group" aria-label={t("saveBar")} data-kit-settings-footer="" data-testid="kit-settings-footer"
+            onMouseDown={keepFocus}
+            style={{
+              position: "sticky", bottom: "var(--kit-bottom-inset, 0px)", zIndex: 5, display: "flex", flexWrap: "wrap",
+              alignItems: "center", justifyContent: "space-between", gap: SPACE.sm, padding: `${SPACE.md} ${SPACE.lg}`,
+              background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, boxShadow: K.elev2,
+            }}>
+            <span aria-hidden="true" style={{ fontSize: TYPE.small, color: text === "notSaved" ? K.danger : K.body, minWidth: 0 }}>
+              {t(text)}
+            </span>
+            <span style={{ display: "flex", gap: SPACE.sm, marginLeft: "auto" }}>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={discard} testId="kit-settings-discard">{t("discard")}</Button>
+              <Button size="sm" variant="primary" disabled={busy} onClick={context.save} testId="kit-settings-save">
+                {t(busy ? "saving" : "save")}
+              </Button>
+            </span>
+          </div>
         )}
       </div>
     </PageFormsContext.Provider>

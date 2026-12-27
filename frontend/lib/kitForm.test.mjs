@@ -23,6 +23,8 @@ let G; // useLeaveGuard module
 let P; // SettingsPage module
 let F; // KitGalleryForms module
 let I; // useI18n module
+let H; // useKitForm module
+let R; // ReadOnly module
 let React;
 let render;
 
@@ -39,8 +41,9 @@ before(async () => {
     writeFileSync(join(dir, name.replace(/\.(ts|tsx)$/, ".mjs")), out);
   }
   const load = (name) => import(pathToFileURL(join(dir, `${name}.mjs`)).href);
-  [S, G, P, F, I] = [
+  [S, G, P, F, I, H, R] = [
     await load("formState"), await load("useLeaveGuard"), await load("SettingsPage"), await load("KitGalleryForms"), await load("useI18n"),
+    await load("useKitForm"), await load("ReadOnly"),
   ];
   React = require("react");
   render = require("react-dom/server").renderToStaticMarkup;
@@ -89,4 +92,31 @@ test("the settings page at rest: named sections and forms, no Save footer before
 test("a section with a form outside a SettingsPage is refused: it would have no Save", () => {
   const form = { formId: "f", dirty: false, submitting: false, message: null, leaveDialog: null };
   assert.throws(() => render(React.createElement(P.SettingsSection, { title: "Alone", form })), /needs a SettingsPage/);
+});
+
+/** The form handle of one server render (its submit runs; the state it sets has no screen to reach). */
+function formOf(options, readOnly = false) {
+  let form;
+  const Probe = () => {
+    form = H.useKitForm(options);
+    return null;
+  };
+  render(React.createElement(R.ReadOnlyProvider, { readOnly }, React.createElement(Probe)));
+  return form;
+}
+
+test("submit: an onSubmit that throws or rejects answers false, never a rejection", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const broken = [() => { throw new Error("broke"); }, async () => { throw new Error("broke"); }];
+  for (const onSubmit of broken) assert.equal(await formOf({ initial: { name: "a" }, onSubmit }).submit(), false);
+  assert.equal(console.error.mock.callCount(), 2, "the error is still in the console");
+});
+
+test("submit: a read-only session sends nothing", async () => {
+  const sent = [];
+  const options = { initial: { name: "a" }, onSubmit: async (v) => (sent.push(v), { ok: true }) };
+  assert.equal(await formOf(options, true).submit(), false);
+  assert.deepEqual(sent, []);
+  assert.equal(await formOf(options).submit(), true);
+  assert.equal(sent.length, 1);
 });

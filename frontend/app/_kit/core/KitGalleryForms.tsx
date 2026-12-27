@@ -147,17 +147,21 @@ export function TypedFieldsDemo() {
   );
 }
 
-/** AA-1238: two sections on one Save. The server refuses the code "TAKEN" at its own field; an action keeps its button.
- *  Local state only, nothing is sent. */
+/** AA-1238: two sections on one Save. The server refuses the code "TAKEN" at its own field and "DOWN" with a message
+ *  only; "BREAK" is a call that throws. An action keeps its button. Local state only, nothing is sent. */
 export function SettingsPageDemo() {
   const t = useT(GALLERY_SETTINGS_MESSAGES);
   const [initial] = useState(() => ({ name: t("nameValue"), code: "RIVER-01" }));
   const agency = useKitForm({
     initial,
     validate: (v) => ({ name: v.name.trim() ? undefined : t("nameError"), code: v.code.trim() ? undefined : t("codeError") }),
-    onSubmit: async (v) => (v.code === "TAKEN"
-      ? { ok: false, errors: { code: t("codeTaken") }, message: t("refused") }
-      : { ok: true, message: t("saved") }),
+    onSubmit: async ({ code }) => {
+      if (code === "BREAK") throw new Error("kit gallery: the call broke");
+      if (code === "DOWN") return { ok: false, message: t("refused") };
+      return code === "TAKEN"
+        ? { ok: false, errors: { code: t("codeTaken") }, message: t("refused") }
+        : { ok: true, message: t("saved") };
+    },
   });
   const mail = useKitForm({ initial: { weekly: true }, onSubmit: async () => ({ ok: true, message: t("saved") }) });
   return (
