@@ -398,7 +398,7 @@ async def _rewrite_tour(
         }
 
 
-# ── SF per-tour endpoint — MOVED TO /admin/run-tour (admin_pipeline.py) ──────
+# ── SF per-tour endpoint — a rewrite is the s1_rewrite job now (POST /admin/run-tour-async) ──
 # Kept as stub so Step Functions ARN references compile; real logic in admin_pipeline.py
 
 class TourRunRequest(BaseModel):

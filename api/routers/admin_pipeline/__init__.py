@@ -8,7 +8,7 @@ Parts (each under the 800-line file ratchet of .github/code-health.json):
   _shared         the one `router` (prefix /admin, staff_policy_if_staff), `logger`, the helpers several parts share
   _engine         the S1 rewrite engine of one tour (_execute_run_tour, _run_tour_safe)
   _revalidate     the S1 re-validation of an edited version (_revalidate_tour)
-  runs            run-tour, SEO prefetch, async jobs, progress, Bedrock batch, brand rules
+  runs            run-tour-async, SEO prefetch, async jobs, progress, Bedrock batch, brand rules
   uploads         upload URL, ingest-s3, upload staging, raw tour lifecycle, upload history
   tours           tours-ready / trashed / all tours, CSV export, export audit
   review          Review Queue (queue, claims, approve, reject, supersede, dismiss)

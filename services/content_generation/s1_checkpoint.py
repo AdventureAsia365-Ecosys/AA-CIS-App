@@ -175,7 +175,7 @@ def clear_fields() -> dict:
 
 
 async def mark(checkpoint: Optional[S1Checkpoint], stage: str, **fields: Any) -> None:
-    """`checkpoint.mark` that does nothing without a checkpoint (the sync /admin/run-tour and batch paths)."""
+    """`checkpoint.mark` that does nothing without a checkpoint (the batch path)."""
     if checkpoint is not None:
         await checkpoint.mark(stage, **fields)
 

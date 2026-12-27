@@ -2191,10 +2191,6 @@
     "capability": "review.act",
     "module": "api.routers.admin_pipeline"
   },
-  "POST /admin/run-tour": {
-    "capability": "content.write",
-    "module": "api.routers.admin_pipeline"
-  },
   "POST /admin/run-tour-async": {
     "capability": "content.write",
     "module": "api.routers.admin_pipeline"
