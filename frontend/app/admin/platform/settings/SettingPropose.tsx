@@ -10,11 +10,13 @@
 // approved change is scheduled for the scope (approving this one cancels it: the newest decision wins). The form's
 // problems are worded in the page's language (useSettingWords). AA-963 / AA-970 (S282): a CRM agency key is changed
 // for the platform or for one agency (SettingScope AgencyScopeFields; the body names the agency: proposalBody).
+// AA-1311: "approve it now" starts unticked for a maker_checker key (lib approvesByDefault), and each problem is shown at
+// its own field.
 
 import { useState } from "react";
 import { Button, Checkbox, Field, Input, K, Modal, Select, Textarea, mono, useT, useToast, SPACE, TYPE } from "../../../_kit";
 import {
-  boundsText, canApplyAtOnce, draftProblem, draftText, effectiveInPast, localMinute, loosens, openProposal, parseDraft,
+  approvesByDefault, boundsText, canApplyAtOnce, draftProblems, draftText, effectiveInPast, localMinute, loosens, openProposal, parseDraft,
   initialScope, proposalBody, proposalPath, scheduledOf, scopeReady, scopeTarget, scopeTenant, type ProposalDraft, type ScopeChoice,
   type SettingItem, type ValueOf,
 } from "@/lib/settingsRegistry";
@@ -28,14 +30,16 @@ import { useReasonRule } from "../../_components/usePageLimits";
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
 /** The value input of the change dialog, by value type. */
-function ValueInput({ item, text, onText }: { item: SettingItem; text: string; onText: (text: string) => void }) {
+function ValueInput({ item, text, error, onText }: {
+  item: SettingItem; text: string; error: string | null; onText: (text: string) => void;
+}) {
   const t = useT(SETTINGS);
   const { words } = useSettingWords();
   const label = item.unit && item.value_type !== "bool" && item.value_type !== "enum"
     ? `${t("newValue")} (${words.unit(item.unit)})` : t("newValue");
   if (item.value_type === "bool") {
     return (
-      <Field label={label}>
+      <Field label={label} error={error}>
         <Select value={text} onChange={(e) => onText(e.target.value)}
           options={[{ value: "on", label: t("on") }, { value: "off", label: t("off") }]} />
       </Field>
@@ -43,7 +47,7 @@ function ValueInput({ item, text, onText }: { item: SettingItem; text: string; o
   }
   if (item.value_type === "enum") {
     return (
-      <Field label={label}>
+      <Field label={label} error={error}>
         <Select value={text} onChange={(e) => onText(e.target.value)}
           options={(item.allowed_values ?? []).map((v) => ({ value: String(v), label: String(v) }))} />
       </Field>
@@ -51,14 +55,14 @@ function ValueInput({ item, text, onText }: { item: SettingItem; text: string; o
   }
   if (item.value_type === "json" || item.value_type === "list") {
     return (
-      <Field label={label} hint={t("jsonHint")}>
+      <Field label={label} hint={t("jsonHint")} error={error}>
         <Textarea rows={7} value={text} onChange={(e) => onText(e.target.value)}
           style={{ fontFamily: mono, fontSize: TYPE.caption }} />
       </Field>
     );
   }
   return (
-    <Field label={label} hint={boundsText(item, words) || undefined}>
+    <Field label={label} hint={boundsText(item, words) || undefined} error={error}>
       <Input inputMode="decimal" value={text} onChange={(e) => onText(e.target.value)}
         data-testid="settings-propose-value" />
     </Field>
@@ -90,8 +94,11 @@ function ApplyChoice({ item, twoPerson, loosening, apply, onApply }: {
   if (loosening) return <div style={small} data-testid="settings-propose-second-person">{t("applySecondPerson")}</div>;
   if (!canApplyAtOnce(item, twoPerson)) return <div style={small}>{t("applyTwoPerson")}</div>;
   return (
-    <Checkbox checked={apply} onChange={(e) => onApply(e.target.checked)}
-      label={item.approval === "maker_checker" ? t("applySelf") : t("applyNow")} />
+    <div style={{ display: "grid", gap: SPACE.xs }}>
+      <Checkbox checked={apply} onChange={(e) => onApply(e.target.checked)}
+        label={item.approval === "maker_checker" ? t("applySelf") : t("applyNow")} />
+      {!apply && <div style={small} data-testid="settings-propose-other">{t("applyOther")}</div>}
+    </div>
   );
 }
 
@@ -102,13 +109,13 @@ function useProposeForm(item: SettingItem, twoPerson: boolean, canWrite: boolean
   const [scope, setScope] = useState<ScopeChoice>(() => initialScope(item));
   const [draft, setDraft] = useState<ProposalDraft>({
     text: draftText(item, item.value), reason: "", evidence: "", effectiveFrom: "",
-    apply: canApplyAtOnce(item, twoPerson),
+    apply: approvesByDefault(item, twoPerson),
   });
   const [busy, setBusy] = useState(false);
-  const problem = draftProblem(item, draft, rule);
+  const problems = draftProblems(item, draft, rule);
   const tenant = scopeTenant(scope);
   const target = scopeTarget(item, tenant);
-  const blocked = !!problem || busy || !canWrite || !scopeReady(scope) || !!openProposal(item, tenant);
+  const blocked = Object.keys(problems).length > 0 || busy || !canWrite || !scopeReady(scope) || !!openProposal(item, tenant);
   const touched = !!draft.reason || !!draft.effectiveFrom || draft.text !== draftText(item, target.value);
   // AA-1410: a raise of a key whose raise needs a second person is sent as a proposal, never approved here
   const loosening = loosens(item, target.value, parseDraft(item, draft.text).value);
@@ -119,7 +126,7 @@ function useProposeForm(item: SettingItem, twoPerson: boolean, canWrite: boolean
     setScope(c);
     set({ text: draftText(item, scopeTarget(item, scopeTenant(c)).value) });
   };
-  return { rule, draft: sent, set, scope, pickScope, busy, setBusy, problem, tenant, target, blocked, touched, loosening };
+  return { rule, draft: sent, set, scope, pickScope, busy, setBusy, problems: touched ? problems : {}, tenant, target, blocked, loosening };
 }
 
 export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDone }: {
@@ -128,7 +135,7 @@ export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDo
   const t = useT(SETTINGS);
   const toast = useToast();
   const { problem: problemText } = useSettingWords();
-  const { rule, draft, set, scope, pickScope, busy, setBusy, problem, tenant, target, blocked, touched, loosening } =
+  const { rule, draft, set, scope, pickScope, busy, setBusy, problems, tenant, target, blocked, loosening } =
     useProposeForm(item, twoPerson, canWrite);
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
@@ -160,23 +167,22 @@ export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDo
         <ScopeFields item={item} value={scope} onChange={pickScope} />
         <ScopeCurrent item={item} scope={scope} />
         <ScopeNotes item={item} tenant={tenant} effectiveFrom={draft.effectiveFrom} />
-        <ValueInput item={item} text={draft.text} onText={(text) => set({ text })} />
+        <ValueInput item={item} text={draft.text} error={problemText(problems.value)} onText={(text) => set({ text })} />
         <DraftNow item={item} text={draft.text} valueOf={valueOf} />
-        <Field label={t("reason")} required hint={t("reasonHint", rule.range)}>
+        <Field label={t("reason")} required hint={t("reasonHint", rule.range)} error={problemText(problems.reason)}>
           <Textarea rows={3} value={draft.reason} onChange={(e) => set({ reason: e.target.value })}
             data-testid="settings-propose-reason" />
         </Field>
         <Field label={t("evidence")} required={item.evidence_required}
-          hint={item.evidence_required ? t("evidenceHint") : t("evidenceOptional")}>
+          hint={item.evidence_required ? t("evidenceHint") : t("evidenceOptional")} error={problemText(problems.evidence)}>
           <Input value={draft.evidence} onChange={(e) => set({ evidence: e.target.value })} />
         </Field>
-        <Field label={t("effectiveFrom")} hint={t("effectiveHint")}>
+        <Field label={t("effectiveFrom")} hint={t("effectiveHint")} error={problemText(problems.effectiveFrom)}>
           <Input type="datetime-local" min={localMinute()} value={draft.effectiveFrom}
             onChange={(e) => set({ effectiveFrom: e.target.value })} data-testid="settings-propose-effective" />
         </Field>
         <ApplyChoice item={item} twoPerson={twoPerson} loosening={loosening} apply={draft.apply}
           onApply={(apply) => set({ apply })} />
-        {problem && touched && <div role="alert" style={{ ...small, color: K.danger }}>{problemText(problem)}</div>}
         {error && <div role="alert" style={{ ...small, color: K.danger }}>{error}</div>}
       </div>
     </Modal>

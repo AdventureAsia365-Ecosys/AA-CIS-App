@@ -626,6 +626,9 @@
     `shared.pipeline_jobs` poll for A1 run-tour.) The page lists with `fields=summary` (S241:
     payload/result come back null; the drawer reads them from `GET /jobs/{id}`) and polls every 30 s
     only while the summary shows queued/running jobs (Vercel Fluid CPU, S240 audit).
+    AA-1311: every job read carries `non_retryable` (`registry.failed_non_retryable`, read back from the error text:
+    the job failed on a `NonRetryable`). The page offers no Retry for it; the retry route still accepts it. The drawer
+    opens with why and what to do next (`frontend/lib/jobDiagnosis.ts`), then the recorded error.
   - Observability (AA-687, migration 178): each worker upserts its row in `shared.job_worker`
     (start, ~every 15 s, `stopped_at` at shutdown; reaper totals + last reaped ids). Read-only for
     the page (`GET /admin/job-runner/workers`); the queue never reads it. `GET /jobs/{id}` adds

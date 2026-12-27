@@ -16,6 +16,7 @@ import {
   STATUSES, canCancel, fmtSeconds, releases, runSeconds, stepProgress,
   type Job, type JobAction, type Kind,
 } from "./jobsShared";
+import { canRetry } from "@/lib/jobDiagnosis";
 import { principalLabel } from "@/lib/jobPrincipal";
 
 // The columns that map to a server sort key (AA-755: queue.JOB_SORTS). Clicking any other header is
@@ -195,12 +196,12 @@ export default function JobsTable(props: JobsTableProps) {
       cell: (c) => {
         const j = c.row.original;
         const cancellable = canCancel(j);
-        const canRetry = j.status === "failed" || j.status === "stopped_budget" || j.status === "cancelled";
-        if (!cancellable && !canRetry) return null;
+        const retry = canRetry(j);   // AA-1311: not for a NonRetryable failure; the drawer says why
+        if (!cancellable && !retry) return null;
         return (
           <div style={{ display: "flex", gap: SPACE.sm, whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
             {cancellable && <Button size="sm" variant="danger" disabled={busyId === j.id} onClick={() => onAct(j, "cancel")}>{t("cancel")}</Button>}
-            {canRetry && <Button size="sm" disabled={busyId === j.id} onClick={() => onAct(j, "retry")}>{t("retry")}</Button>}
+            {retry && <Button size="sm" disabled={busyId === j.id} onClick={() => onAct(j, "retry")}>{t("retry")}</Button>}
           </div>
         );
       },
