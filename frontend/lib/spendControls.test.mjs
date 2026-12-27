@@ -62,7 +62,7 @@ test("runCapSettingOf: the setting that is a central scope's per-run cap (one so
 });
 
 test("the central caps show the per-run cap of such a scope from Platform › Settings, never a second value", () => {
-  assert.match(BUDGETS_TAB, /<RunCapCell scope=\{c\.row\.original\.scope\}/);
+  assert.match(BUDGETS_TAB, /<RunCapCell setting=\{runCap\(c\.row\.original\.scope\)\}/);
   assert.match(BUDGETS_TAB, /<RunCapEditorNote setting=\{run\.setting\} \/>/);
   assert.match(BUDGETS_TAB, /\{run\.perRunField && \(/);                    // no per-run field for those scopes
   assert.match(BUDGETS_TAB, /run\.error/);

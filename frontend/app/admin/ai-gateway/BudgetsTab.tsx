@@ -41,7 +41,9 @@ import { connectionName } from "@/lib/llmConnections";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
 import { BUDGETS, CENTRAL } from "./budgets.messages";
 import AppBudgets from "./AppBudgets";
-import SpendControlsSection, { RunCapCell, RunCapEditorNote, useAtCapText, useRunCapRule } from "./SpendControlsSection";
+import SpendControlsSection, {
+  RunCapCell, RunCapEditorNote, useAtCapText, useRunCapRule, useRunCapSetting,
+} from "./SpendControlsSection";
 import ConnectionBudgetsSection from "./ConnectionBudgetsSection";
 import { usePageAccess } from "./usePageAccess";
 import { LevelsCell, UsedOfCap } from "./tenantBudgetParts";
@@ -562,6 +564,7 @@ function CentralTable({ rows, loading, onEdit }: {
   const t = useT(BUDGETS);
   const tc = useT(CENTRAL);
   const label = useScopeLabel();
+  const runCap = useRunCapSetting();
   const columns = useMemo<ColumnDef<CentralBudgetRow, unknown>[]>(() => [
     { id: "scope", header: tc("colScope"), accessorKey: "scope",
       cell: (c) => (
@@ -571,7 +574,7 @@ function CentralTable({ rows, loading, onEdit }: {
         </Lines>
       ) },
     { id: "per_run", header: t("colPerRun"), accessorFn: (r) => r.per_run_usd ?? -1, meta: { align: "right" },
-      cell: (c) => <RunCapCell scope={c.row.original.scope} otherwise={<Money value={c.row.original.per_run_usd} />} /> },
+      cell: (c) => <RunCapCell setting={runCap(c.row.original.scope)} otherwise={<Money value={c.row.original.per_run_usd} />} /> },
     { id: "per_day", header: t("colPerDay"), accessorFn: (r) => r.per_day_usd ?? -1, meta: { align: "right" },
       cell: (c) => <Money value={c.row.original.per_day_usd} /> },
     { id: "per_month", header: tc("colPerMonth"), accessorFn: (r) => r.per_month_usd ?? -1, meta: { align: "right" },
@@ -607,7 +610,7 @@ function CentralTable({ rows, loading, onEdit }: {
             testId={`central-edit-${c.row.original.scope}`}>{t("edit")}</Button>
         </span>
       ) : null },
-  ], [t, tc, label, onEdit]);
+  ], [t, tc, label, runCap, onEdit]);
   return (
     <DataTable<CentralBudgetRow>
       tableId="ai-gateway-budgets-central" data={rows} columns={columns} getRowId={(r) => r.scope} loading={loading}
@@ -685,6 +688,9 @@ export default function BudgetsTab({ onOpenConnections }: { onOpenConnections: (
   });
   const [editing, setEditing] = useState<Editing | null>(null);
   const [centralEditing, setCentralEditing] = useState<{ row: CentralBudgetRow | null } | null>(null);
+  // One function each for the life of the tab: a new one on every render would draw the tables' rows anew.
+  const editBudget = useCallback((row: SpendBudgetRow) => setEditing({ row }), []);
+  const editCentral = useCallback((row: CentralBudgetRow) => setCentralEditing({ row }), []);
   const tc = useT(CENTRAL);
   const data = q.data;
   const tiers = data?.tiers;
@@ -732,18 +738,18 @@ export default function BudgetsTab({ onOpenConnections }: { onOpenConnections: (
             testId="budget-add"><Plus size={13} /> {t("addBudget")}</Button>
         ) : undefined}>
         <SpendBudgetTable id="ai-gateway-budgets-provider" rows={tiers?.provider ?? []} loading={loading}
-          onEdit={canEdit ? (row) => setEditing({ row }) : undefined} />
+          onEdit={canEdit ? editBudget : undefined} />
       </Section>
       <Section title={t("groupJob")} description={t("groupJobHelp")} padded={false}>
         <SpendBudgetTable id="ai-gateway-budgets-job" rows={tiers?.job ?? []} loading={loading}
-          onEdit={canEdit ? (row) => setEditing({ row }) : undefined} />
+          onEdit={canEdit ? editBudget : undefined} />
       </Section>
       <Section title={tc("group")} description={tc("groupHelp")} padded={false} testId="ai-gateway-budgets-central-tier"
         actions={canEdit ? (
           <Button size="sm" variant="secondary" disabled={!data} onClick={() => setCentralEditing({ row: null })}
             testId="central-add"><Plus size={13} /> {tc("add")}</Button>
         ) : undefined}>
-        <CentralTable rows={central} loading={loading} onEdit={canEdit ? (row) => setCentralEditing({ row }) : undefined} />
+        <CentralTable rows={central} loading={loading} onEdit={canEdit ? editCentral : undefined} />
       </Section>
       <Section title={t("groupConnection")} description={t("groupConnectionHelp")} padded={false}
         actions={<Button size="sm" variant="secondary" onClick={onOpenConnections}>{t("editConnections")}</Button>}>

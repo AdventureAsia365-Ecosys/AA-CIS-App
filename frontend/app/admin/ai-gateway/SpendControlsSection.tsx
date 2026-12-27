@@ -65,10 +65,10 @@ export function useRunCapSetting(): (scope: string | null | undefined) => SpendC
 }
 
 /** The per-run cell of a central cap: for a scope whose per-run cap is a setting, its value and the link that edits
- *  it; else ``otherwise`` (the row's own per-run amount). */
-export function RunCapCell({ scope, otherwise }: { scope: string; otherwise: React.ReactNode }) {
+ *  it; else ``otherwise`` (the row's own per-run amount). The table reads the setting once (useRunCapSetting) and
+ *  passes it in: a cell that reads for itself asks a failed read again every time the table draws it. */
+export function RunCapCell({ setting, otherwise }: { setting: SpendControlSetting | null; otherwise: React.ReactNode }) {
   const t = useT(SPEND_CONTROLS);
-  const setting = useRunCapSetting()(scope);
   if (!setting) return <>{otherwise}</>;
   return (
     <div style={{ display: "grid", gap: SPACE["2xs"], justifyItems: "end" }}>
