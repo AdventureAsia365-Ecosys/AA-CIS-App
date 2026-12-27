@@ -665,6 +665,22 @@ class UpdateTenantRequest(BaseModel):
     reason: Optional[str] = Field(None, max_length=2000)   # AA-1217: why (suspend / resume); the audit row only
 
 
+INTERNAL_NOT_OFFBOARDED = "The AA internal tenant cannot be offboarded"
+INTERNAL_NOT_SUSPENDED = "The AA internal tenant cannot be suspended"
+
+
+def _refuse_internal_tenant(detail: str, tenant_id: str, tenant=None) -> None:
+    """AA-1308 / AA-1305: the internal tenant is never switched off: by its id (canonical text) before any read, and by
+    the kind or plan tier of its row (``tenant``) once that is read."""
+    if tenant_id == AA_INTERNAL_TENANT or (tenant is not None and "internal" in (tenant["kind"], tenant["plan_tier"])):
+        raise HTTPException(status_code=400, detail=detail)
+
+
+def _refuse_internal_suspend(body: UpdateTenantRequest, tenant_id: UUID, tenant=None) -> None:
+    if body.is_active is False:
+        _refuse_internal_tenant(INTERNAL_NOT_SUSPENDED, str(tenant_id), tenant)
+
+
 @router.patch("/tenants/{tenant_id}", summary="Update tenant plan, rate limit, publish limit or status",
               dependencies=TENANT_SCOPED)
 async def update_tenant(
@@ -678,7 +694,8 @@ async def update_tenant(
     """Plan change (plan_tier + plan_id + rate_limit_rpm together), an RPM override
     (rate_limit_rpm, AA-766), a daily publish limit override (daily_publish_limit, AA-819; `null`
     clears it) and/or suspend/resume (is_active). An offboarded tenant (cancelled_at set) gets 409
-    here: it comes back only through POST /tenants/{id}/restore, which also issues a new key.
+    here: it comes back only through POST /tenants/{id}/restore, which also issues a new key. Suspending
+    the AA internal tenant gets 400 and changes nothing, also when other fields are sent with it.
     Each change writes one audit row with before/after, in the same transaction. Before migration 230
     the publish limit override is refused with 409 (the code default applies to every tenant)."""
     verify_admin_secret(x_admin_secret)
@@ -687,6 +704,7 @@ async def update_tenant(
     if body.plan_tier is None and body.is_active is None and body.rate_limit_rpm is None and not set_publish_limit:
         raise HTTPException(status_code=422, detail="Nothing to update: send plan_tier, rate_limit_rpm, "
                                                     "daily_publish_limit and/or is_active")
+    _refuse_internal_suspend(body, tenant_id)
 
     actor = _admin_actor(x_admin_user_id)
     changed: list[str] = []
@@ -700,11 +718,12 @@ async def update_tenant(
     publish_limit_now: Optional[int] = None
     async with pool.acquire() as conn, conn.transaction():
         before = await conn.fetchrow("""
-            SELECT plan_tier::text AS plan_tier, plan_id, rate_limit_rpm, is_active, cancelled_at
+            SELECT plan_tier::text AS plan_tier, plan_id, rate_limit_rpm, is_active, cancelled_at, kind::text AS kind
             FROM shared.tenants WHERE tenant_id = $1 FOR UPDATE
         """, tenant_id)
         if not before:
             raise HTTPException(status_code=404, detail="Tenant not found")
+        _refuse_internal_suspend(body, tenant_id, before)
         if before["cancelled_at"] is not None:
             raise HTTPException(
                 status_code=409,
@@ -1417,9 +1436,6 @@ async def get_rewrite_activity(
 
 # ── POST /admin/tenants/{id}/offboard — tenant offboarding (soft) ───────────
 
-INTERNAL_NOT_OFFBOARDED = "The AA internal tenant cannot be offboarded"
-
-
 class OffboardRequest(BaseModel):
     reason: str
 
@@ -1455,8 +1471,7 @@ async def offboard_tenant(
         tenant_id = str(UUID(tenant_id))
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid tenant_id UUID")
-    if tenant_id == AA_INTERNAL_TENANT:
-        raise HTTPException(status_code=400, detail=INTERNAL_NOT_OFFBOARDED)
+    _refuse_internal_tenant(INTERNAL_NOT_OFFBOARDED, tenant_id)
 
     pool = request.app.state.pool
     async with pool.acquire() as conn:
@@ -1467,8 +1482,7 @@ async def offboard_tenant(
         )
         if not tenant:
             raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
-        if "internal" in (tenant["kind"], tenant["plan_tier"]):
-            raise HTTPException(status_code=400, detail=INTERNAL_NOT_OFFBOARDED)
+        _refuse_internal_tenant(INTERNAL_NOT_OFFBOARDED, tenant_id, tenant)
         if tenant["cancelled_at"]:
             raise HTTPException(
                 status_code=409,

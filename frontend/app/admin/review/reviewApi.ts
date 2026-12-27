@@ -7,6 +7,7 @@ import { adminHeaders, apiGet, apiSend } from "../../_kit";
 import type { ReasonCode } from "@/lib/writingReasons";
 import type { ReviewWorkspace, SentenceAnswer } from "@/lib/reviewDays";
 import { assignQuery } from "@/lib/reviewPolicy";
+import { regenerateRefusal } from "@/lib/regenerateRefusal";
 import type { CutNote, CutPlace, CutPlan } from "@/lib/sentenceCut";
 import type { SyncAnswer, TabCounts } from "@/lib/reviewTabs";
 
@@ -172,6 +173,8 @@ export async function startRegenerate(args: {
   reasonCode?: ReasonCode;
   // AA-994: the caller's UI-language message when the API sends no detail.
   failMessage?: (status: number) => string;
+  // AA-1305: the caller's words for a tour another job is rewriting (409 tours_refused, in_progress).
+  inProgressMessage?: string;
 }): Promise<{ job_id: string }> {
   const res = await fetch(`/api/admin/run-tour-async`, {
     method: "POST",
@@ -187,7 +190,8 @@ export async function startRegenerate(args: {
   });
   if (res.status !== 202) {
     const e = await res.json().catch(() => ({}));
-    throw new Error(e.detail || (args.failMessage ?? ((s) => `Could not start regeneration (${s})`))(res.status));
+    throw new Error(regenerateRefusal(e.detail, args.inProgressMessage)
+      ?? (args.failMessage ?? ((s) => `Could not start regeneration (${s})`))(res.status));
   }
   return res.json();
 }

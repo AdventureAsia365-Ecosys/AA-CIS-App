@@ -57883,7 +57883,7 @@
     },
     "/admin/run-tour-async": {
       "post": {
-        "description": "AA-223 / AA-723: 202 + job poll. Enqueues an `s1_rewrite` job onto the durable runner\n(shared.job + worker ECS) and returns immediately. Moved off the in-process\nasyncio.create_task(_run_tour_job) path (shared.pipeline_jobs), which died on every API deploy\nand never showed on the Jobs page. The job survives deploys, is retryable, and lists on\n/admin/job-runner/*. The poll contract is unchanged: GET /admin/jobs/{job_id} maps the\nshared.job row to the same shape the S1 page already reads.",
+        "description": "AA-223 / AA-723: 202 + job poll. Enqueues an `s1_rewrite` job onto the durable runner\n(shared.job + worker ECS) and returns immediately. Moved off the in-process\nasyncio.create_task(_run_tour_job) path (shared.pipeline_jobs), which died on every API deploy\nand never showed on the Jobs page. The job survives deploys, is retryable, and lists on\n/admin/job-runner/*. The poll contract is unchanged: GET /admin/jobs/{job_id} maps the\nshared.job row to the same shape the S1 page already reads. AA-1305: 409 ``tours_refused`` (reason\n``in_progress``), as at a run start, for a tour another job is rewriting; the same tour + batch again still\nanswers with its own job.",
         "operationId": "run_tour_async_admin_run_tour_async_post",
         "parameters": [
           {
@@ -61540,7 +61540,7 @@
     },
     "/admin/tenants/{tenant_id}": {
       "patch": {
-        "description": "Plan change (plan_tier + plan_id + rate_limit_rpm together), an RPM override\n(rate_limit_rpm, AA-766), a daily publish limit override (daily_publish_limit, AA-819; `null`\nclears it) and/or suspend/resume (is_active). An offboarded tenant (cancelled_at set) gets 409\nhere: it comes back only through POST /tenants/{id}/restore, which also issues a new key.\nEach change writes one audit row with before/after, in the same transaction. Before migration 230\nthe publish limit override is refused with 409 (the code default applies to every tenant).",
+        "description": "Plan change (plan_tier + plan_id + rate_limit_rpm together), an RPM override\n(rate_limit_rpm, AA-766), a daily publish limit override (daily_publish_limit, AA-819; `null`\nclears it) and/or suspend/resume (is_active). An offboarded tenant (cancelled_at set) gets 409\nhere: it comes back only through POST /tenants/{id}/restore, which also issues a new key. Suspending\nthe AA internal tenant gets 400 and changes nothing, also when other fields are sent with it.\nEach change writes one audit row with before/after, in the same transaction. Before migration 230\nthe publish limit override is refused with 409 (the code default applies to every tenant).",
         "operationId": "update_tenant_admin_tenants__tenant_id__patch",
         "parameters": [
           {
