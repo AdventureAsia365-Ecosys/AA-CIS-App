@@ -245,6 +245,44 @@ class TestOffboard:
         assert e.value.status_code == 400
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("spell", [
+        lambda u: u.hex, lambda u: "{%s}" % u, lambda u: u.urn, lambda u: "{%s}" % u.hex,
+    ], ids=["no_dashes", "braces", "urn", "braces_no_dashes"])
+    async def test_aa_internal_tenant_is_refused_in_every_spelling(self, spell):
+        conn = _conn()
+        with pytest.raises(HTTPException) as e:
+            await admin.offboard_tenant(spell(uuid.UUID(admin.AA_INTERNAL_TENANT)), admin.OffboardRequest(reason="x"),
+                                        _request(conn), x_admin_secret=_SECRET, x_admin_role="admin")
+        assert (e.value.status_code, e.value.detail) == (400, admin.INTERNAL_NOT_OFFBOARDED)
+        conn.fetchrow.assert_not_awaited()
+        conn.execute.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("kind,plan_tier", [("internal", "starter"), ("agency", "internal")])
+    async def test_a_tenant_marked_internal_is_refused(self, kind, plan_tier):
+        conn = _conn()
+        conn.fetchrow.return_value = {"tenant_id": TENANT_ID, "name": "T", "cancelled_at": None, "kind": kind,
+                                      "plan_tier": plan_tier}
+        with pytest.raises(HTTPException) as e:
+            await admin.offboard_tenant(str(TENANT_ID), admin.OffboardRequest(reason="x"), _request(conn),
+                                        x_admin_secret=_SECRET, x_admin_role="admin")
+        assert e.value.status_code == 400
+        conn.execute.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_another_spelling_of_a_normal_tenant_writes_the_canonical_id(self, monkeypatch):
+        """payload->>'tenant_id' is a text compare: a raw spelling would leave the tenant's queued jobs running."""
+        conn = _conn()
+        conn.fetchrow.side_effect = [
+            {"tenant_id": TENANT_ID, "name": "T", "cancelled_at": None, "kind": "agency", "plan_tier": "starter"}, None]
+        conn.fetch.return_value = []
+        monkeypatch.setattr("shared.jobs.registry.run_terminal_hook", AsyncMock())
+        out = await admin.offboard_tenant(TENANT_ID.hex, admin.OffboardRequest(reason="left"), _request(conn),
+                                          x_admin_secret=_SECRET, x_admin_role="admin")
+        assert out["tenant_id"] == str(TENANT_ID)
+        assert conn.fetch.call_args_list[0].args[1] == str(TENANT_ID)
+
+    @pytest.mark.asyncio
     async def test_requires_admin_role(self):
         with pytest.raises(HTTPException) as e:
             await admin.offboard_tenant(str(TENANT_ID), admin.OffboardRequest(reason="x"),
@@ -255,7 +293,7 @@ class TestOffboard:
     async def test_no_stale_acc1_bucket_note_and_queued_only_cancel(self, monkeypatch, erasure_hooks):
         conn = _conn()
         conn.fetchrow.side_effect = [
-            {"tenant_id": TENANT_ID, "name": "T", "cancelled_at": None},
+            {"tenant_id": TENANT_ID, "name": "T", "cancelled_at": None, "kind": "agency", "plan_tier": "starter"},
             {"reason": "AA test tenant", "added_at": CANCELLED, "added_by": "migration-181"},
         ]
         view = {"session_id": "s-1", "tenant_id": str(TENANT_ID), "session_staff": "u-9", "end_reason": "revoked"}
@@ -295,7 +333,7 @@ class TestOffboard:
         """Nghiệp 14/10: restore must bring data + settings back, so offboard deletes nothing but
         the Jev allow-list row (snapshotted in the audit row) and only UPDATEs shared.tenants."""
         conn = _conn()
-        conn.fetchrow.side_effect = [{"tenant_id": TENANT_ID, "name": "T", "cancelled_at": None}, None]
+        conn.fetchrow.side_effect = [{"tenant_id": TENANT_ID, "name": "T", "cancelled_at": None, "kind": "agency", "plan_tier": "starter"}, None]
         conn.fetch.return_value = []
         monkeypatch.setattr("shared.jobs.registry.run_terminal_hook", AsyncMock())
         await admin.offboard_tenant(str(TENANT_ID), admin.OffboardRequest(reason="left"), _request(conn),

@@ -90,7 +90,7 @@ const SECTION: Record<TenantView, (p: SectionProps) => React.ReactNode> = {
   billing: ({ tenant: x }) => (
     <>
       {x.plan_tier !== "internal" && <Tenant360BookingBilling tenantId={x.tenant_id} />}
-      <TenantBilling tenantId={x.tenant_id} />
+      <TenantBilling tenantId={x.tenant_id} levels={x.quota_levels} />
     </>
   ),
   subscription: ({ tenant: x }) => <Tenant360Subscription tenantId={x.tenant_id} />,
