@@ -56,3 +56,17 @@ Scope of this PR: the operator UI for the `data_erasure` job kind shipped in the
   page says so and refreshes the history.
 - Backend follow-up (separate PR): put the tenant id or the hash in the fingerprint, or require
   `approved_tenant_id`, so an approval names the subject and not only the counts.
+
+## Text and table fixes (S325, seen live on 27/12/2026)
+- Backup window: the checklist says 14 days (was 7), one text for both checklists (`RDS_BACKUPS_ITEM`). The number is
+  owned by Terraform (AA-CIS-Infra `modules/rds/main.tf`, `backup_retention_period`); CIS has no reader for it, so a
+  change there needs a change here (a comment says so, a unit test holds the 14). A job that already ran keeps the
+  text stored in its result.
+- Approver: the page names the tech lead (runbook section 3 step 2 and section 4.6 step 4; DM-7.2), as something to
+  check before the apply. "Approved by" stays free text and the API still does not check who is named.
+- Confirm line: "no rows", "delete 1 row", "delete 1,200 · redact 3 rows"; the noun counts every row the line lists
+  (`totalsRows`).
+- Recent erasure jobs: the "By" cell had `overflow-wrap: anywhere`, so the table squeezed a 42-character staff id to a
+  few characters a line. It now shows `admin:7c1d2e3f…` with the whole id in the tooltip, through the Audit log's
+  `shortActor`, moved to `lib/jobPrincipal.ts` so both pages share it. Browser check at 1440 and 1000 px:
+  `tests/e2e/admin-routes/data-erasure.spec.ts`.

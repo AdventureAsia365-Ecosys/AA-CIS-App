@@ -56,6 +56,7 @@ import {
   type AuditVerifyResp,
 } from "@/lib/platform";
 import { AREAS, eventLabel, objectHref, objectKind } from "@/lib/auditEvents";
+import { shortActor } from "@/lib/jobPrincipal";
 import { AUDIT } from "./messages";
 
 const PAGE_LIMIT = 50;   // technical-constant: page size
@@ -73,13 +74,6 @@ function statusTone(code: number | null): Tone {
   if (code < 400) return "info";
   if (code < 500) return "warning";
   return "danger";
-}
-
-/** "admin:<uuid>" → "admin:9d8c7b6a…" (the full value is in the cell's tooltip and the drawer). */
-function shortActor(actor: string | null): string {
-  if (!actor) return "—";
-  const m = /^(admin:)([0-9a-f]{8})-[0-9a-f-]{27}$/i.exec(actor);
-  return m ? `${m[1]}${m[2]}…` : actor;
 }
 
 function actorLabel(r: AuditRow): string {

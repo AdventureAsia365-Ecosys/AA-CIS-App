@@ -299,6 +299,11 @@ export function totalsSentence(totals: Record<string, number> | undefined, w: Er
   return parts.length ? parts.join(" · ") : w.noRows;
 }
 
+/** Every row totalsSentence lists, for the word after it ("row" or "rows"). */
+export function totalsRows(totals: Record<string, number> | undefined): number {
+  return Object.values(totals ?? {}).reduce((s, n) => s + n, 0);
+}
+
 export function rowsTouched(totals: Record<string, number> | undefined): number {
   return orderedTotals(totals).filter(([k]) => k !== "keep").reduce((s, [, n]) => s + n, 0);
 }

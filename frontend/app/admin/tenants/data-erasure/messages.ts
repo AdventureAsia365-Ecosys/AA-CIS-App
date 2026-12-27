@@ -92,7 +92,7 @@ export const ER = defineMessages(
     cannotUndo: "This cannot be undone",
     tenantNoRestore: " and the tenant can no longer be restored",
     beforeStart:
-      ". Before you start: the business owner approved this fingerprint, and a manual RDS snapshot exists (runbook:",
+      ". Before you start, check that the tech lead approved this fingerprint and that a manual RDS snapshot exists (runbook:",
     applyRunsOnce:
       "). The apply runs once: if it fails, nothing is committed and you start again with a new DRY RUN. It needs a company sign-in (Cognito): any other session gets a 403 from the API, shown here.",
     firstChars: (n: number) => `First ${n} characters of the fingerprint`,
@@ -100,11 +100,13 @@ export const ER = defineMessages(
     snapshotId: "RDS snapshot id",
     snapshotHint: "The manual snapshot taken for this erasure (status available).",
     approvedBy: "Approved by",
-    approverPlaceholder: "e.g. the business owner",
+    approverPlaceholder: "e.g. the tech lead",
     approverHint: "Who approved the fingerprint.",
     confirmLead: "I confirm erasing",
     confirmFrom: "from CIS:",
-    confirmTail: "row(s), exactly as approved for this subject.",
+    // follows totalsSentence ("no rows" or "delete 1,200 · redact 3"); n = every row it lists (totalsRows)
+    confirmTail: (n: number) =>
+      `${n === 0 ? "" : n === 1 ? " row" : " rows"}, exactly as approved for this subject.`,
     // ErasurePlan
     colTable: "Table",
     colAction: "Action",
@@ -255,7 +257,7 @@ export const ER = defineMessages(
     aboutToErase: "Bạn sắp xoá",
     cannotUndo: "Không thể hoàn tác",
     tenantNoRestore: " và tenant sẽ không thể khôi phục được nữa",
-    beforeStart: ". Trước khi bắt đầu: chủ doanh nghiệp đã duyệt fingerprint này, và đã có một snapshot RDS thủ công (runbook:",
+    beforeStart: ". Trước khi bắt đầu, kiểm tra rằng tech lead đã duyệt fingerprint này và đã có một snapshot RDS thủ công (runbook:",
     applyRunsOnce:
       "). Lần áp dụng chỉ chạy một lần: nếu thất bại, không có gì được ghi và bạn bắt đầu lại bằng một DRY RUN mới. Cần đăng nhập công ty (Cognito): phiên khác sẽ nhận lỗi 403 từ API, hiện ở đây.",
     firstChars: (n: number) => `${n} ký tự đầu của fingerprint`,
@@ -263,11 +265,11 @@ export const ER = defineMessages(
     snapshotId: "Id snapshot RDS",
     snapshotHint: "Snapshot thủ công đã chụp cho lần xoá này (trạng thái available).",
     approvedBy: "Người duyệt",
-    approverPlaceholder: "vd. chủ doanh nghiệp",
+    approverPlaceholder: "vd. tech lead",
     approverHint: "Người đã duyệt fingerprint.",
     confirmLead: "Tôi xác nhận xoá",
     confirmFrom: "khỏi CIS:",
-    confirmTail: "dòng, đúng như đã duyệt cho đối tượng này.",
+    confirmTail: (n: number) => `${n === 0 ? "" : " dòng"}, đúng như đã duyệt cho đối tượng này.`,
     colTable: "Bảng",
     colAction: "Thao tác",
     colWhy: "Lý do",
