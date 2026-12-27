@@ -215,7 +215,8 @@ offboarded tenant. Booking already refused that; CIS did not.
 
 ### Changed
 - New `services/erasure/synthetic.py`; `inventory.py`, `services/jobs/erasure_job.py`, `frontend/lib/dataErasure.ts` and
-  its messages; tests in the two AA-839 test files and `frontend/lib/dataErasureTexts.test.mjs`.
+  its messages; tests `tests/{unit,integration}/test_aa839_erasure_synthetic.py` and `frontend/lib/dataErasureTexts.test.mjs`.
+  The shared test helper `_tenant` now makes a synthetic tenant by default.
 
 ### Tradeoffs
 - A traveller address in a job that names no tenant (most platform jobs) cannot be erased on Dev by the job. That is the

@@ -429,8 +429,7 @@ async def run_erasure(ctx: JobContext, *, env: Optional[dict] = None, now: Optio
             return result
         if refusals:
             raise NonRetryable("apply refused: " + "; ".join(refusals))
-        if (why := synthetic.refusal(only_synthetic)):    # before the claim: a refused apply writes nothing
-            raise NonRetryable(why)
+        synthetic.enforce(only_synthetic)    # before the claim: a refused apply writes nothing
         # single use: the apply claims its DRY RUN before it writes anything; a second apply or a retry of this
         # one finds the claim and is refused (AA-839 review)
         claimed = await conn.fetchval(
@@ -481,9 +480,7 @@ async def _apply(ctx: JobContext, conn, payload: dict, plan, tables: set[str], d
         if pl.fingerprint(subject, key, recount["rows"]) != approved or recount.get("blockers"):
             raise NonRetryable("the recount inside the apply transaction differs from the approved DRY RUN")
         # judged again on the rows this transaction writes (a row or a tenant may have changed since the first check)
-        if (why := synthetic.refusal(await synthetic.verdict(conn, payload, recount["rows"], tables, env=env,
-                                                             lock=True))):
-            raise NonRetryable(why)
+        synthetic.enforce(await synthetic.verdict(conn, payload, recount["rows"], tables, env=env, lock=True))
         expected = {(r["table"], r["action"]): int(r["rows"]) for r in recount["rows"]}
         if subject == "tenant":
             done = await pl.apply_tenant(conn, plan, payload["tenant"], expected, inv.Registry().merge_sql)

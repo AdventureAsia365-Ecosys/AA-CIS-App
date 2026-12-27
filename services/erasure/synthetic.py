@@ -17,6 +17,7 @@ from typing import Any, Optional
 import structlog
 
 from services.erasure import plan as pl
+from shared.jobs.registry import NonRetryable
 
 logger = structlog.get_logger()
 
@@ -96,3 +97,10 @@ def refusal(v: dict) -> Optional[str]:
         why = (f"{c['not_synthetic']} row(s) of a tenant that is not synthetic, {c['no_tenant']} row(s) without a "
                f"tenant, {c['synthetic']} synthetic")
     return f"{NOT_SYNTHETIC}: outside prod an erasure apply touches synthetic data only ({why}); nothing written"
+
+
+def enforce(v: dict) -> None:
+    """Raises the refusal of a verdict that does not allow the apply; nothing else."""
+    why = refusal(v)
+    if why:
+        raise NonRetryable(why)

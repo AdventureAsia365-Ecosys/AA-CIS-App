@@ -352,10 +352,13 @@ export interface ApplyGate {
   warnings: string[];
 }
 
-function syntheticRefusal(v: SyntheticOnly, w: ErasureWords): string {
-  if (v.reason === "tenant") return w.notSyntheticTenant;
-  if (v.reason === "rows" && v.rows) return w.notSyntheticRows(v.rows.not_synthetic, v.rows.no_tenant);
-  return w.notSyntheticUnread;
+/** The reason an apply is refused outside production, or none. */
+function syntheticReasons(res: ErasureResult | null, w: ErasureWords): string[] {
+  const v = res?.apply?.synthetic_only;
+  if (!v?.refused) return [];
+  if (v.reason === "tenant") return [w.notSyntheticTenant];
+  if (v.reason === "rows" && v.rows) return [w.notSyntheticRows(v.rows.not_synthetic, v.rows.no_tenant)];
+  return [w.notSyntheticUnread];
 }
 
 /** Whether a DRY RUN may be approved and applied from the page. The job re-checks everything itself. */
@@ -392,8 +395,7 @@ export function applyGate(
   if (!settings?.apply_enabled) {
     reasons.push(w.applyOff);
   }
-  const synthetic = res?.apply?.synthetic_only;
-  if (synthetic?.refused) reasons.push(syntheticRefusal(synthetic, w));
+  reasons.push(...syntheticReasons(res, w));
   if (jobSubject(job) === "tenant" && res) {
     if (res.tenant_state !== "offboarded") {
       reasons.push(w.tenantNotOffboarded(res.tenant_state ?? null));
