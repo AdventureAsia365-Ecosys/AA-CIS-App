@@ -20,10 +20,12 @@ What it answers from: the ACTIVE ``shared.tenant_members`` rows of the token's (
 min(now + 15 min, the access token's exp)). The Content studio role comes from CIS only: the CRM role of the person
 plays no part (ADR 0010 §7, "no CRM event grants a CIS role").
 
-Throttle (critic S2): per verified identity in Redis (:data:`EXCHANGE_LIMIT_PER_MIN` per minute, key = the identity's
-12-hex fingerprint), never per IP: on Fargate every portal call leaves through one NAT address, so a per-IP bucket
-would be one bucket for every tenant. Fail open when Redis is down (the token was verified; the API Gateway throttle
-still caps the rate).
+Throttle (critic S2): per verified identity in Redis, one count per route: :data:`EXCHANGE_LIMIT_PER_MIN` sign-ins and
+:data:`LIST_LIMIT_PER_MIN` lists a minute, key = the identity's 12-hex fingerprint. The CRM web asks for the list at
+each sign-in landing, agency choice and studio entry, so the two arrive together; with one shared count the list used
+up the sign-ins (AA-1470: repeated studio entries by one person got 429). Never per IP: on Fargate every portal call
+leaves through one NAT address, so a per-IP bucket would be one bucket for every tenant. Fail open when Redis is down
+(the token was verified; the API Gateway throttle still caps the rate).
 
 Logs: one ``tenant_session_issued`` / ``tenant_session_refused`` line with the outcome, the tenant id and the identity
 fingerprint only (never the token, the sub or an e-mail). A successful exchange also writes the AA-559 ``tenant.login``
@@ -56,6 +58,7 @@ logger = structlog.get_logger()
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 EXCHANGE_LIMIT_PER_MIN = 30
+LIST_LIMIT_PER_MIN = 120  # technical-constant: flood bound of one person, several lists per sign-in
 ACQUIRE_TIMEOUT_S = 5.0
 NO_STORE = {"Cache-Control": "no-store"}
 UNAUTHORIZED_HEADERS = {"WWW-Authenticate": 'Bearer realm="tenant-session"', **NO_STORE}
@@ -93,12 +96,12 @@ async def _verified(request: Request) -> tuple[Optional[Principal], Optional[JSO
     return principal, None
 
 
-async def _throttled(request: Request, principal: Principal) -> bool:
-    """True when the identity used more than EXCHANGE_LIMIT_PER_MIN exchanges this minute. Fail open."""
+async def _throttled(request: Request, principal: Principal, route: str, limit: int) -> bool:
+    """True when the identity asked ``route`` more than ``limit`` times this minute. Fail open."""
     redis = getattr(request.app.state, "redis", None)
     if redis is None:
         return False
-    key = f"tenant_session:{fingerprint(principal.iss, principal.sub)}:{int(time.time() // 60)}"
+    key = f"{route}:{fingerprint(principal.iss, principal.sub)}:{int(time.time() // 60)}"
     try:
         count = await redis.incr(key)
         if count == 1:
@@ -106,7 +109,7 @@ async def _throttled(request: Request, principal: Principal) -> bool:
     except Exception as exc:  # noqa: BLE001 - fail open on any Redis problem
         logger.warning("tenant_session_throttle_redis_error", error=type(exc).__name__)
         return False
-    return isinstance(count, int) and count > EXCHANGE_LIMIT_PER_MIN
+    return isinstance(count, int) and count > limit
 
 
 async def _memberships(request: Request, principal: Principal) -> tuple[Optional[list[Any]], Optional[JSONResponse]]:
@@ -143,7 +146,7 @@ async def tenant_session(request: Request) -> JSONResponse:
         body = TenantSessionIn.model_validate_json(raw) if raw.strip() else TenantSessionIn()
     except (ValidationError, ValueError):
         return _problem(400, "invalid", "The body must be {\"tenant_id\": <uuid> | null}.")
-    if await _throttled(request, principal):
+    if await _throttled(request, principal, "tenant_session", EXCHANGE_LIMIT_PER_MIN):
         logger.info("tenant_session_refused", reason="throttled", identity=fp)
         return _problem(429, "throttled", "Too many sign-in attempts. Try again in a minute.", {"Retry-After": "60"})
     rows, unavailable = await _memberships(request, principal)
@@ -202,7 +205,7 @@ async def tenant_memberships(request: Request) -> JSONResponse:
     if refused is not None:
         return refused
     assert principal is not None  # noqa: S101
-    if await _throttled(request, principal):
+    if await _throttled(request, principal, "tenant_memberships", LIST_LIMIT_PER_MIN):
         return _problem(429, "throttled", "Too many requests. Try again in a minute.", {"Retry-After": "60"})
     rows, unavailable = await _memberships(request, principal)
     if unavailable is not None:
