@@ -196,7 +196,11 @@ test("wrong country: a refused answer brings the card back with the reason", asy
   await expect(page.getByText("Not saved: More photos have this label now: look at them again")).toBeVisible();
   await expect(flagged).toBeVisible();
   await flagged.getByRole("button", { name: "It is right here" }).click();
-  await expect.poll(async () => { await closeToast(page).catch(() => {}); return api.sent.length; }).toBe(2);
+  // The refusal's toast may still be open, so close the one with Undo. The click stays outside the poll: inside it, a
+  // count read before the request arrived left the next round waiting for a toast that was already gone.
+  await page.locator("[data-kit-toast]").filter({ has: page.getByRole("button", { name: "Undo" }) })
+    .getByRole("button", { name: /^(Dismiss|Close)/ }).click();
+  await expect.poll(() => api.sent.length).toBe(2);
   expect(api.sent.map((s) => [s.path, s.body.action, s.body.destination_id])).toEqual([
     ["review/places/decision", "accept", "d-9"], ["review/places/decision", "dismiss", undefined]]);
 });
