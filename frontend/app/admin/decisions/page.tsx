@@ -442,7 +442,7 @@ export default function DecisionsPage() {
 
           {data && tab === "overview" && (
             <>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: SPACE.md, marginBottom: SPACE.lg }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))", gap: SPACE.md, marginBottom: SPACE.lg }}>
                 <KpiTile size="sm" label={t("kpiCalls", data.days)} value={nf(data.total_calls)} hint={t("kpiCallsSub")} />
                 <KpiTile size="sm" label={t("kpiCost", data.days)} value={formatUsd(data.total_cost_usd, { form: "whole", lang })} hint={t("kpiCostSub")} />
                 <KpiTile size="sm" label={t("kpiVerdicts")} value={nf(verdictTotal)} hint={t("kpiVerdictsSub", nf((data.stages ?? []).reduce((n, s) => n + (s.cached ?? 0), 0)))} />

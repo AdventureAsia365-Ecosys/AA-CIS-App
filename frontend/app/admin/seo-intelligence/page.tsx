@@ -93,7 +93,7 @@ function OverviewTab({ d }: { d: SeoData["overview"] }) {
   const maxVol = Math.max(1, ...d.demand_by_market.map((m) => m.linked_volume ?? m.total_volume));
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: SPACE.md }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 190px), 1fr))", gap: SPACE.md }}>
         <KpiTile size="sm" label={t("seoCoverage")} value={`${d.coverage_pct}%`} hint={t("masters", d.seo_covered, d.total_tours)} valueTone="accent" />
         <KpiTile size="sm" label={t("withVolume")} value={`${d.with_volume_pct}%`} hint={t("mastersCount", d.tours_with_volume)} valueTone="success" />
         <KpiTile size="sm" label={t("paaQuestions")} value={d.paa_total.toLocaleString()} />

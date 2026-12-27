@@ -29,6 +29,22 @@ const PATTERNS = {
 
 /** "file component": [most uses, why it stays]. */
 const BASELINE = {
+  "app/admin/_components/Pagination.tsx Pagination": [3, "numbered pages under server-paged lists; the kit's pager is private to its DataTable"],
+  "app/admin/_components/SettingsKitTab.tsx Section": [11, "the kit Section with an Eyebrow as its heading (the UI kit gallery tab)"],
+  "app/admin/docs/DocHeader.tsx Facts": [1, "one line of words between dots (owner, reviewed, minutes to read), not label and value"],
+  "app/admin/notifications/page.tsx Pager": [1, "Newer / Older over a feed with no total; kit Buttons, the kit has no such pager"],
+  "app/admin/overview/_components/opsUi.tsx Kpi": [4, "only in the B2C and app health cards no page renders, kept on purpose (overviewB2bOnly.test.mjs)"],
+  "app/admin/overview/_status/Assist.tsx Card": [1, "one action card of the assistant: page logic, its values are kit Facts"],
+  "app/admin/overview/_status/ui.tsx Card": [17, "the kit Section plus the status page's 'as of' and stale marks"],
+  "app/admin/photos/ReviewCards.tsx Card": [2, "the kit Section around a photo sample with its own heading row"],
+  "app/admin/photos/ReviewPanel.tsx Pager": [1, "previous / next over an offset with its own range words; kit Buttons"],
+  "app/admin/platform/apps/AppsBoard.tsx Field": [8, "its label carries a tooltip that says where the value comes from; the kit Fact has none"],
+  "app/admin/platform/catalogue/ProductMap.tsx LoadError": [1, "chooses the kit EmptyState (404, not published) or ErrorState"],
+  "app/admin/platform/delivery/DeliveryPage.tsx LoadError": [1, "chooses the kit EmptyState, ErrorState or nothing by the answer's status"],
+  "app/admin/platform/settings/SettingsRegistry.tsx LoadError": [1, "chooses the words of the kit ErrorState by the registry's problem"],
+  "app/admin/supply-content/SupplyContentDetail.tsx Section": [5, "a heading over parts that draw their own cards; the kit Section would frame them twice"],
+  "app/admin/supply-content/SupplyContentList.tsx FilterBar": [1, "kit Selects with counts over page state; the kit FilterBar keeps its state in the URL"],
+  "app/admin/tenant-qa/quality/TourVersionDrawer.tsx Section": [8, "a plain heading (kit Eyebrow) in a drawer; the kit Section would add a card around each"],
 };
 
 function tsxFiles(dir) {

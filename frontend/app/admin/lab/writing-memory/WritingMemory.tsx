@@ -65,7 +65,7 @@ const RULE_STATUSES: RuleStatus[] = ["candidate", "rejected", "approved", "activ
 
 // overflowWrap anywhere: a hint can hold one long token (the "automatic mining is off (<the env switch name>)" reason),
 // which at 390 stuck 10 px out of its tile and gave the frame a sideways scroll on every tab (S260 F3).
-const STAT_TILE: React.CSSProperties = { minWidth: "min(150px, 100%)", flex: "1 1 150px", overflowWrap: "anywhere" };
+const STAT_TILE: React.CSSProperties = { minWidth: "min(150px, 100%)", flex: "1 1 220px", overflowWrap: "anywhere" };
 
 function Pair({ ex }: { ex: Example }) {
   const t = useT(M);

@@ -210,7 +210,7 @@ function Summary({ data }: { data: CostResp }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
       <div data-testid="platform-cost-kpis" style={{
-        display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: SPACE.sm,
+        display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: SPACE.sm,
       }}>
         <SumTerm label={cw("awsBill")} value={aws == null ? "—" : formatUsd(shownSum(aws), { form: "whole" })} title={cw("awsBillSrc")} testId="platform-cost-aws" />
         <SumTerm op="+" label={cw("aiEstimate")} value={formatUsd(shownSum(data.totals.ai_usd), { form: "whole" })}
