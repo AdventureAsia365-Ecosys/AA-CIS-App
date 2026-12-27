@@ -16,7 +16,7 @@ import { useContentPublishMode } from "../../../_kit/useSessionAccess";
 import { can } from "@/lib/rbac";
 import { modeRefusal } from "@/lib/publishRefusal";
 import { confirmCodes, type ReviewWorkspace } from "@/lib/reviewDays";
-import { publishBlock } from "@/lib/reviewWorkspace";
+import { publishBlock, workspaceAccess } from "@/lib/reviewWorkspace";
 import { decider, heldAction, openChecks, type OpenChecks } from "@/lib/tourReview";
 import type { Workspace } from "@/lib/tourWorkspace";
 import { ApprovalNote } from "../../_components/ApprovalNote";
@@ -26,7 +26,7 @@ import { M } from "../../review/messages";
 import { PolicyCell, RewordedCopyNote } from "../../review/PolicyPassages";
 import { PublishDialog } from "../../review/PublishDialog";
 import { ReasonActionModal } from "../../review/ReasonActionModal";
-import { accessOf, changesOf, stepInputOf, toggled } from "../../review/ReviewWorkspace";
+import { changesOf, stepInputOf, toggled } from "../../review/publishStep";
 import { fetchReviewFindings, fetchReviewQueue } from "../../review/reviewApi";
 import { mapRow, type ReviewItem } from "../../review/reviewModel";
 import { canApproveRow } from "../../review/RowActions";
@@ -193,8 +193,10 @@ function useDecider(ws: ReviewWorkspace) {
   const { role } = useAdminIdentity();
   const canWrite = useCanWrite();
   const mode = modeRefusal(useContentPublishMode());
-  const access = accessOf(role, ws);
-  return decider({ canWrite, canAct: can(role, "review.act"), mayPublish: access.mayPublish, refusal: access.refusal, mode });
+  const canAct = can(role, "review.act");
+  const access = workspaceAccess({ canWrite: can(role, "content.write"), canAct, canPublish: can(role, "content.publish"),
+    draftConflict: !!ws.draft_conflict, reviewStatus: ws.review_status, publishRefusal: ws.publish_refusal });
+  return decider({ canWrite, canAct, mayPublish: access.mayPublish, refusal: access.refusal, mode });
 }
 
 function Decision({ item, ws, report }: { item: ReviewItem; ws: ReviewWorkspace; report: Report }) {
@@ -217,7 +219,7 @@ function Decision({ item, ws, report }: { item: ReviewItem; ws: ReviewWorkspace;
       )}
       <div style={ROW}>
         {release === "publish" && <PublishDraft item={item} ws={ws} report={report} />}
-        <RowDecision item={item} approve={release === "approve"} reject={who.reject} report={report} />
+        <RowDecision item={item} approve={release === "approve" && who.reject} reject={who.reject} report={report} />
         <ReviewLink item={item} />
       </div>
     </div>

@@ -26,6 +26,7 @@ import { D } from "./days.messages";
 import { M } from "./messages";
 import { PlainFields } from "./PlainFields";
 import { PublishDialog } from "./PublishDialog";
+import { changesOf, stepInputOf, toggled } from "./publishStep";
 import { fetchReviewFindings, fetchReviewQueue } from "./reviewApi";
 import { mapRow, type ReviewItem } from "./reviewModel";
 import { useFindingNav } from "./useFindingNav";
@@ -40,11 +41,11 @@ import { useWorkspaceEdits, type WorkspaceEdits } from "./useWorkspaceEdits";
 import { W } from "./workspace.messages";
 import { WorkspaceHeader, type WorkspaceTab } from "./WorkspaceHeader";
 import { confirmCodes, type ReviewWorkspace } from "@/lib/reviewDays";
-import { dayChanges, fieldChanges, fieldText, publishBlock, stepStates, workspaceAccess } from "@/lib/reviewWorkspace";
+import { publishBlock, stepStates, workspaceAccess } from "@/lib/reviewWorkspace";
 import { allAnswered } from "@/lib/sourceCheck";
 
 /** The queue row of a review (name, country and the AI text of its version), looked up by its tour. */
-export async function fetchRow(reviewId: string, tourId: string, lang: "en" | "vi"): Promise<ReviewItem | null> {
+async function fetchRow(reviewId: string, tourId: string, lang: "en" | "vi"): Promise<ReviewItem | null> {
   const res = await fetchReviewQueue({ status: "all", page: 1, pageSize: 50, tourId });
   const raw = (res.data ?? []).find((r) => String(r.id) === reviewId);
   return raw ? mapRow(raw, { untitledTour: "", unknownCountry: "", lang }) : null;
@@ -52,7 +53,7 @@ export async function fetchRow(reviewId: string, tourId: string, lang: "en" | "v
 
 /** What the signed-in role may do on this review (the BFF and the API check every call again); a review that is no
  * longer pending (published, superseded, approved, rejected) opens read only, without the action bar. */
-export function accessOf(role: string, ws: ReviewWorkspace) {
+function accessOf(role: string, ws: ReviewWorkspace) {
   const access = workspaceAccess({
     canWrite: can(role, "content.write"), canAct: can(role, "review.act"), canPublish: can(role, "content.publish"),
     draftConflict: !!ws.draft_conflict, reviewStatus: ws.review_status, publishRefusal: ws.publish_refusal,
@@ -144,16 +145,6 @@ export function ReviewWorkspace({ reviewId }: { reviewId: string }) {
   );
 }
 
-/** The before / after of the confirm step: the review's version (the queue row) against the saved text. */
-export function changesOf(row: ReviewItem | null, ws: ReviewWorkspace) {
-  const before = row?.raw ?? null;
-  if (!before) return { days: null, fields: [] };
-  return {
-    days: dayChanges(fieldText(before.aa_itineraries), fieldText(ws.fields.aa_itineraries)),
-    fields: fieldChanges(before, ws.fields),
-  };
-}
-
 /** The browser asks before a reload or a tab close while edits are unsaved. */
 function useUnloadGuard(dirty: boolean) {
   useEffect(() => {
@@ -168,16 +159,6 @@ function useUnloadGuard(dirty: boolean) {
 function tourName(row: ReviewItem | null, ws: ReviewWorkspace, untitled: string): string {
   return row?.name || String(ws.fields.aa_name || "") || untitled;
 }
-
-/** The inputs of the step bar and of Publish to Master. */
-export function stepInputOf(ws: ReviewWorkspace, dirty: boolean, mustFix: number, codes: string[], ticked: Set<string>,
-  checks: boolean | null) {
-  return {
-    dirty, hasDraft: !!ws.draft, mustFix, attest: ws.human_attest_publish, confirmed: codes.every((c) => ticked.has(c)),
-    checksPassed: checks === true || ws.draft?.checks_passed === true,
-  };
-}
-
 
 const TAB_LABEL = { days: "tabDays", fields: "tabFields", source: "tabSource" } as const;
 
@@ -206,13 +187,6 @@ function AnsweredNotice({ show }: { show: boolean }) {
   const t = useT(S);
   if (!show) return null;
   return <Callout tone="success" role="status" testId="review-all-answered">{t("allAnswered")}</Callout>;
-}
-
-export function toggled(s: Set<string>, c: string, on: boolean): Set<string> {
-  const next = new Set(s);
-  if (on) next.add(c);
-  else next.delete(c);
-  return next;
 }
 
 function WorkspaceForm({ ws, row, readOnly, closed, canLabel, canAnswer, mayPublish, refusal, onChanged, onPublished, queryKey }: {
