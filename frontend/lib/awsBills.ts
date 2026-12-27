@@ -82,6 +82,22 @@ export function statusTone(status: BillStatus): BadgeTone {
   return status === "estimated" ? "warning" : status === "final" ? "success" : "neutral";
 }
 
+/** The bills list read (Monthly bills and the Statement's opening month share its cache). */
+export const BILLS_LIST_API = "/api/admin/aws-bills";
+export const BILLS_LIST_KEY = ["aws-bills"] as const;
+
+/** AA-1310: the newest month whose bills no longer move: every account that has a bill by then (that month or an earlier
+ *  one) has a final or closed bill for it. Bills names it and Statement opens on it. Null when there is none yet. */
+export function lastClosedMonth(resp: BillsResp | undefined): string | null {
+  const accounts = resp?.accounts ?? [];
+  const settled = (month: string) => accounts.every(({ months }) => {
+    const bill = months.find((m) => m.month === month);
+    return bill ? bill.status !== "estimated" : months.every((m) => m.month > month);
+  });
+  const all = new Set(accounts.flatMap((a) => a.months.map((m) => m.month)));
+  return [...all].filter(settled).sort().at(-1) ?? null;
+}
+
 /** One table row per (account, month), newest month first, then the account order of the API. */
 export function billRows(resp: BillsResp | undefined): BillRow[] {
   if (!resp) return [];

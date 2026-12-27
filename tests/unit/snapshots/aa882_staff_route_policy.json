@@ -131,6 +131,10 @@
     "capability": "spend.read",
     "module": "api.routers.admin_ai_gateway"
   },
+  "GET /admin/ai-gateway/budget-health": {
+    "capability": "spend.read",
+    "module": "api.routers.admin_ai_gateway_spend"
+  },
   "GET /admin/ai-gateway/budgets": {
     "capability": "spend.read",
     "module": "api.routers.admin_ai_gateway"
@@ -315,6 +319,10 @@
     "capability": "tenant_content.read|places.read",
     "module": "api.routers.admin_content_quality"
   },
+  "GET /admin/content-quality/place-cards/sample": {
+    "capability": "quality.write|place_cards.review",
+    "module": "api.routers.admin_content_quality"
+  },
   "GET /admin/content-quality/place-cards/{card_id}": {
     "capability": "tenant_content.read|places.read",
     "module": "api.routers.admin_content_quality"
@@ -352,6 +360,10 @@
     "module": "api.routers.admin_content_workspace"
   },
   "GET /admin/content-workspace/skus/check": {
+    "capability": null,
+    "module": "api.routers.admin_content_workspace"
+  },
+  "GET /admin/content-workspace/skus/proposal": {
     "capability": null,
     "module": "api.routers.admin_content_workspace"
   },
@@ -691,6 +703,10 @@
     "capability": "ops.read",
     "module": "api.routers.admin_overview"
   },
+  "GET /admin/page-limits": {
+    "capability": "notifications.read",
+    "module": "api.routers.admin_page_limits"
+  },
   "GET /admin/photos": {
     "capability": null,
     "module": "api.routers.admin_photos"
@@ -710,6 +726,14 @@
   "GET /admin/photos/import/template": {
     "capability": null,
     "module": "api.routers.admin_photos"
+  },
+  "GET /admin/photos/places/covers": {
+    "capability": null,
+    "module": "api.routers.admin_place_cover"
+  },
+  "GET /admin/photos/places/{destination_id}/cover": {
+    "capability": null,
+    "module": "api.routers.admin_place_cover"
   },
   "GET /admin/photos/review": {
     "capability": null,
@@ -991,6 +1015,10 @@
     "capability": null,
     "module": "api.routers.admin_pipeline"
   },
+  "GET /admin/s1/runs": {
+    "capability": null,
+    "module": "api.routers.admin_pipeline"
+  },
   "GET /admin/search": {
     "capability": null,
     "module": "api.routers.admin_search"
@@ -1151,6 +1179,10 @@
     "capability": null,
     "module": "api.routers.admin_pipeline"
   },
+  "GET /admin/tours-missing-data": {
+    "capability": null,
+    "module": "api.routers.admin_tours_missing"
+  },
   "GET /admin/tours-ready": {
     "capability": null,
     "module": "api.routers.admin_pipeline"
@@ -1216,6 +1248,10 @@
     "module": "api.routers.admin_llm_ops"
   },
   "GET /admin/upload-history": {
+    "capability": null,
+    "module": "api.routers.admin_pipeline"
+  },
+  "GET /admin/upload-limits": {
     "capability": null,
     "module": "api.routers.admin_pipeline"
   },
@@ -1695,6 +1731,10 @@
     "capability": "content.write",
     "module": "api.routers.admin_content_workspace"
   },
+  "POST /admin/content-workspace/skus/proposal": {
+    "capability": "content.write",
+    "module": "api.routers.admin_content_workspace"
+  },
   "POST /admin/content-workspace/supplier-links": {
     "capability": "content.write",
     "module": "api.routers.admin_content_workspace"
@@ -1878,6 +1918,10 @@
   "POST /admin/photos/medium-backfill": {
     "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
+  },
+  "POST /admin/photos/places/{destination_id}/cover": {
+    "capability": "photos.write",
+    "module": "api.routers.admin_place_cover"
   },
   "POST /admin/photos/review/places/decision": {
     "capability": "photos.write",
@@ -2147,15 +2191,19 @@
     "capability": "review.act",
     "module": "api.routers.admin_pipeline"
   },
-  "POST /admin/run-tour": {
-    "capability": "content.write",
-    "module": "api.routers.admin_pipeline"
-  },
   "POST /admin/run-tour-async": {
     "capability": "content.write",
     "module": "api.routers.admin_pipeline"
   },
   "POST /admin/s1-batch/submit": {
+    "capability": "content.write",
+    "module": "api.routers.admin_pipeline"
+  },
+  "POST /admin/s1/runs": {
+    "capability": "content.write",
+    "module": "api.routers.admin_pipeline"
+  },
+  "POST /admin/s1/runs/{run_id}/stop": {
     "capability": "content.write",
     "module": "api.routers.admin_pipeline"
   },

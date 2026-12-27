@@ -172,7 +172,7 @@ def test_the_loader_alerts_each_alerting_connection(monkeypatch):
     fake = MagicMock()
     fake.close = AsyncMock()
     monkeypatch.setattr(connections, "_connect", AsyncMock(return_value=fake))
-    out = asyncio.run(connection_budget._load((("acc2", 10.0), ("acc3", 10.0))))
+    out = asyncio.run(connection_budget._load((("acc2", 10.0, True), ("acc3", 10.0, True))))
     assert set(out) == {"acc2", "acc3"} and [b.connection_key for b in calls] == ["acc3"]
     fake.close.assert_awaited_once()
 

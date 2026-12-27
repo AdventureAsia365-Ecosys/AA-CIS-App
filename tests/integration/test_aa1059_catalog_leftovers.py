@@ -145,6 +145,15 @@ async def test_catchup_skips_a_tour_an_atomize_holds(seeded, pool, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_catchup_never_matches_beside_the_segment_stage_of_another_tour(seeded, pool, monkeypatch):
+    """AA-1474: an atomize of another tour is in its segment stage: the catch-up leaves its tour to the next pass."""
+    monkeypatch.setattr(handler, "_connect_tour_lock", lambda: asyncpg.connect(DSN))
+    async with handler.a3_segment_lock(seeded["transit"]):
+        out = await sc.run_segment_catchup(pool, max_tours=10, scope_tour_ids=[seeded["gap"]])
+    assert out["busy"] == 1 and out["run"] == 0
+
+
+@pytest.mark.asyncio
 async def test_every_diagnostic_query_runs(seeded, diag, capsys):
     conn = await asyncpg.connect(DSN)
     tr = conn.transaction()

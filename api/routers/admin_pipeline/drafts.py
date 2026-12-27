@@ -346,7 +346,7 @@ async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(
         raise HTTPException(status_code=400, detail=f"Fields not allowed: {sorted(invalid)}")
     reason = td.clean_reason(body.reason)
     if reason is None:
-        raise HTTPException(status_code=422, detail="Say why you edit this tour (3 to 500 characters)")
+        raise HTTPException(status_code=422, detail=f"Say why you edit this tour ({td.reason_range()})")
     actor = request_actor(request)
     fields = list(body.fields)
     pool = request.app.state.pool
@@ -669,7 +669,7 @@ async def unlock_tour(tour_id: str, request: Request, body: UnlockBody = Body(..
     verify_admin_secret(x_admin_secret)
     reason = td.clean_reason(body.reason)
     if reason is None:
-        raise HTTPException(status_code=422, detail="Say why you unlock this tour (3 to 500 characters)")
+        raise HTTPException(status_code=422, detail=f"Say why you unlock this tour ({td.reason_range()})")
     actor = request_actor(request)
     async with request.app.state.pool.acquire() as conn:
         async with conn.transaction():

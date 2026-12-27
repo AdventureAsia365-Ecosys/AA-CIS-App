@@ -7,17 +7,20 @@
 // queued/running; a finished job is fetched once (S241, Vercel Fluid CPU). The LLM-calls query
 // carries the job's active flag in its key, so the running→finished transition triggers one last
 // fetch of the calls and then it stops too.
+// AA-1311: a failed, retrying, held or stuck job opens with why, and the one thing to do next (lib/jobDiagnosis.ts), then
+// the error as recorded, before every technical block. Retry is not offered for a job that failed on a NonRetryable error.
 
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  Button, DataTable, Drawer, StatusBadge, apiGet, formatUsd, useFormat, useT, type ColumnDef, Eyebrow, K, mono, serif, SPACE, TYPE, space,
+  Button, Callout, DataTable, Drawer, KitLink, StatusBadge, apiGet, formatUsd, useFormat, useT, type ColumnDef, Eyebrow, Fact, FactList, K, mono, serif, SPACE, TYPE, space,
 } from "../../_kit";
 import { TenantName } from "../_components/TenantSelect";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
 import { tenant360Href } from "@/lib/adminIa";
 import { traceHref } from "@/lib/aiGateway";
 import { accountName, withAccountNames } from "@/lib/awsAccounts";
+import { canRetry, diagnoseJob, retryBlocked, runnerHold, stepHref, type Diagnosis } from "@/lib/jobDiagnosis";
 import { principalLabel } from "@/lib/jobPrincipal";
 import {
   canCancel, fmtSeconds, isJevHeld, jevBlock, releases, runSeconds, stepProgress, type Job, type JobAction, type JevBlock,
@@ -41,15 +44,6 @@ interface LlmCalls {
 
 // AA-919 S254: a tenant is printed by name (full id on hover) and links to its Tenant 360 (a route since AA-1039 R6 rest).
 const tenantHref = (id: string) => tenant360Href(id);
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ display: "flex", gap: SPACE.md, fontSize: TYPE.small, padding: `${SPACE.xs} 0`, borderBottom: `1px solid ${K.line2}` }}>
-      <div style={{ width: 130, flexShrink: 0, color: K.muted }}>{label}</div>
-      <div style={{ minWidth: 0, color: K.body, wordBreak: "break-word" }}>{children}</div>
-    </div>
-  );
-}
 
 function Json({ label, value }: { label: string; value: unknown }) {
   if (value == null || (typeof value === "object" && Object.keys(value as object).length === 0)) return null;
@@ -93,20 +87,22 @@ function JevSection({ jev }: { jev: JevBlock }) {
   return (
     <div style={{ marginTop: SPACE.lg }} data-testid="job-drawer-jev">
       <Eyebrow>{t("jevTitle")}</Eyebrow>
-      <Row label={t("jevScope")}>{jev.scope === "all" ? t("jevScopeAll") : t("jevScopeChanged", est?.segments ?? null)}</Row>
-      <Row label={t("jevEstimate")}>
-        {jev.estimate_error ? t("jevEstimateFailed", jev.estimate_error)
-          : est ? <span style={{ fontFamily: mono }}>{t("jevEstimateLine", est.new_calls, formatUsd(est.usd))}</span> : "—"}
-      </Row>
-      <Row label={t("jevCap")}><span style={{ fontFamily: mono }}>{capText}</span></Row>
-      {jev.released && (
-        <Row label={t("jevReleased")}>{t("jevReleasedLine", jev.released.by ?? "—", fmtTime(jev.released.at ?? null))}</Row>
-      )}
-      {spend && !spend.error && (
-        <Row label={t("jevSpent")}>
-          <span style={{ fontFamily: mono }}>{t("jevSpentLine", spend.calls, formatUsd(spend.usd), spend.refused)}</span>
-        </Row>
-      )}
+      <FactList layout="rows">
+        <Fact label={t("jevScope")}>{jev.scope === "all" ? t("jevScopeAll") : t("jevScopeChanged", est?.segments ?? null)}</Fact>
+        <Fact label={t("jevEstimate")}>
+          {jev.estimate_error ? t("jevEstimateFailed", jev.estimate_error)
+            : est ? <span style={{ fontFamily: mono }}>{t("jevEstimateLine", est.new_calls, formatUsd(est.usd))}</span> : "—"}
+        </Fact>
+        <Fact label={t("jevCap")}><span style={{ fontFamily: mono }}>{capText}</span></Fact>
+        {jev.released && (
+          <Fact label={t("jevReleased")}>{t("jevReleasedLine", jev.released.by ?? "—", fmtTime(jev.released.at ?? null))}</Fact>
+        )}
+        {spend && !spend.error && (
+          <Fact label={t("jevSpent")}>
+            <span style={{ fontFamily: mono }}>{t("jevSpentLine", spend.calls, formatUsd(spend.usd), spend.refused)}</span>
+          </Fact>
+        )}
+      </FactList>
       {rows.length > 0 && (
         <div style={{ marginTop: SPACE.sm }}>
           <Eyebrow>{t("jevByStage")}</Eyebrow>
@@ -120,10 +116,45 @@ function JevSection({ jev }: { jev: JevBlock }) {
   );
 }
 
-export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleases, eta, onClose, onAct, busy }: {
+/** AA-1311: why the job did not simply succeed and the one thing to do next. */
+function JobDiagnosis({ job, d }: { job: Job; d: Diagnosis }) {
+  const t = useT(JOBS);
+  const { formatDateTime: fmtTime } = useFormat();
+  const tenant = job.payload?.tenant_id;
+  const href = stepHref(d.next, typeof tenant === "string" ? tenant360Href(tenant, "cost") : null);
+  return (
+    <Callout tone={d.state === "failed" ? "danger" : "warning"} testId="job-drawer-diagnosis" style={{ marginBottom: SPACE.md }}
+      title={t(`state_${d.state}`)}>
+      <div data-testid="job-drawer-why">{t(`why_${d.cause}`)}</div>
+      <div style={{ marginTop: SPACE.sm, fontWeight: 600, color: K.ink }}>{t("nextTitle")}</div>
+      <div data-testid="job-drawer-next">
+        {t(`next_${d.next}`)}
+        {d.next === "waitQueued" && job.run_after && <> {t("nextRunAt", fmtTime(job.run_after), job.attempt, job.max_attempts)}</>}
+        {href && <> <KitLink look="inline" href={href}>{t("nextOpen")}</KitLink></>}
+      </div>
+      {retryBlocked(job) && <div data-testid="job-drawer-no-retry" style={{ marginTop: SPACE.sm }}>{t("noRetry")}</div>}
+    </Callout>
+  );
+}
+
+/** The error as recorded (or the runner's own words for a tour it keeps back), whatever the diagnosis says. */
+function RecordedError({ job }: { job: Job }) {
+  const t = useT(JOBS);
+  const text = job.status === "succeeded" ? null : runnerHold(job) ?? job.error;
+  if (!text) return null;
+  return (
+    <div style={{ marginBottom: SPACE.md }} data-testid="job-drawer-error">
+      <Eyebrow>{t("recordedError")}</Eyebrow>
+      <div style={{ fontSize: TYPE.small, color: K.ink3, background: K.bg, border: `1px solid ${K.line}`, borderRadius: 8, padding: SPACE.sm, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{text}</div>
+    </div>
+  );
+}
+
+export default function JobDrawer({ jobId, refetchMs, expectedOf, workerAlive, maxReleases, eta, onClose, onAct, busy }: {
   jobId: string;
   refetchMs: number;
-  expectedSeconds?: number;
+  expectedOf: (kind: string) => number | undefined;
+  workerAlive: boolean | null;   // null = the worker panel did not load
   maxReleases: number;
   eta: string | null;
   onClose: () => void;
@@ -134,7 +165,7 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
   const { formatDateTime: fmtTime } = useFormat();
   const awsAccounts = useAwsAccounts();
   const accountText = useAccountText();
-  const { data: job, isError, error } = useQuery({
+  const { data: job, isError, error, dataUpdatedAt } = useQuery({
     queryKey: ["job", jobId],
     queryFn: () => apiGet<Job>(`/api/admin/job-runner/jobs/${jobId}`, { admin: true }),
     // Before the first response (no data) keep polling so a transient error still retries.
@@ -155,6 +186,8 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
     placeholderData: (prev) => prev,
   });
 
+  const expectedSeconds = job ? expectedOf(job.kind) : undefined;
+  const diagnosis = job ? diagnoseJob(job, { now: dataUpdatedAt, expectedSeconds, workerAlive }) : null;
   const secs = job ? runSeconds(job) : null;
   const rel = job ? releases(job) : 0;
   const prog = job ? stepProgress(job) : null;
@@ -201,12 +234,12 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
     </span>
   );
 
-  const footer = job && (
+  const footer = job && (canCancel(job) || canRetry(job)) && (   // a held recompute can be both
     <>
       {canCancel(job) && (
         <Button size="sm" variant="danger" disabled={busy} onClick={() => onAct(job, "cancel")}>{t("cancel")}</Button>
       )}
-      {(job.status === "failed" || job.status === "stopped_budget" || job.status === "cancelled") && (
+      {canRetry(job) && (
         <Button size="sm" disabled={busy} onClick={() => onAct(job, "retry")}>{t("retry")}</Button>
       )}
       {isJevHeld(job) && (
@@ -221,12 +254,8 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
       {isError && <div style={{ fontSize: TYPE.small, color: K.danger, marginBottom: SPACE.sm }}>{t("loadJobError", error instanceof Error ? error.message : String(error))}</div>}
       {!job ? <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("loadingShort")}</div> : (
         <>
-          {job.error && job.status !== "succeeded" && (
-            <div style={{ fontSize: TYPE.small, color: K.danger, background: K.dangerSoft, border: `1px solid ${K.dangerBorder}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`, marginBottom: SPACE.md, whiteSpace: "pre-wrap" }}>{job.error}</div>
-          )}
-          {isJevHeld(job) && (
-            <div style={{ fontSize: TYPE.small, color: K.body, marginBottom: SPACE.md }}>{t("jevHeld")}</div>
-          )}
+          {diagnosis && <JobDiagnosis job={job} d={diagnosis} />}
+          <RecordedError job={job} />
 
           {prog && (
             <div style={{ marginBottom: SPACE.md }}>
@@ -242,22 +271,24 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
           )}
 
           <Eyebrow>{t("lifecycle")}</Eyebrow>
-          <Row label={t("jobId")}><span style={{ fontFamily: mono }}>{job.id}</span></Row>
-          <Row label={t("attempt")}>{job.attempt}/{job.max_attempts}</Row>
-          <Row label={t("releasedOnShutdown")}>
-            <span style={{ color: rel >= maxReleases - 1 && rel > 0 ? K.danger : K.body }}>{rel}/{maxReleases}</span>
-            {rel > 0 && <span style={{ color: K.muted }}>{t("releasedNote", maxReleases)}</span>}
-          </Row>
-          <Row label={t("created")}>{fmtTime(job.created_at)}{job.created_by ? t("byWho", principalLabel(job.created_by, { kind: job.kind, scheduler: t("scheduler"), several: t("schedulerSeveral") })) : ""}</Row>
-          <Row label={t("startedFinished")}>{fmtTime(job.started_at)} → {fmtTime(job.finished_at)}</Row>
-          <Row label={t("duration")}>
-            {secs == null ? "—" : fmtSeconds(secs)}
-            {expectedSeconds && secs != null && secs > expectedSeconds && job.status === "running" && (
-              <span style={{ color: K.amber }}>{t("longer", fmtSeconds(expectedSeconds))}</span>
-            )}
-          </Row>
-          {job.status === "running" && <Row label={t("lease")}>{t("leaseUntil", job.locked_by ?? "—", fmtTime(job.locked_until))}</Row>}
-          {job.status === "queued" && job.run_after && <Row label={t("runsAfter")}>{fmtTime(job.run_after)}</Row>}
+          <FactList layout="rows">
+            <Fact label={t("jobId")}><span style={{ fontFamily: mono }}>{job.id}</span></Fact>
+            <Fact label={t("attempt")}>{job.attempt}/{job.max_attempts}</Fact>
+            <Fact label={t("releasedOnShutdown")}>
+              <span style={{ color: rel >= maxReleases - 1 && rel > 0 ? K.danger : K.body }}>{rel}/{maxReleases}</span>
+              {rel > 0 && <span style={{ color: K.muted }}>{t("releasedNote", maxReleases)}</span>}
+            </Fact>
+            <Fact label={t("created")}>{fmtTime(job.created_at)}{job.created_by ? t("byWho", principalLabel(job.created_by, { kind: job.kind, scheduler: t("scheduler"), several: t("schedulerSeveral") })) : ""}</Fact>
+            <Fact label={t("startedFinished")}>{fmtTime(job.started_at)} → {fmtTime(job.finished_at)}</Fact>
+            <Fact label={t("duration")}>
+              {secs == null ? "—" : fmtSeconds(secs)}
+              {expectedSeconds && secs != null && secs > expectedSeconds && job.status === "running" && (
+                <span style={{ color: K.amber }}>{t("longer", fmtSeconds(expectedSeconds))}</span>
+              )}
+            </Fact>
+            {job.status === "running" && <Fact label={t("lease")}>{t("leaseUntil", job.locked_by ?? "—", fmtTime(job.locked_until))}</Fact>}
+            {job.status === "queued" && job.run_after && <Fact label={t("runsAfter")}>{fmtTime(job.run_after)}</Fact>}
+          </FactList>
 
           <div style={{ marginTop: SPACE.lg }}>
             <Eyebrow>{t("cost")}</Eyebrow>
@@ -294,25 +325,27 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
           {links && (links.tour_versions.length > 0 || links.content_pieces.length > 0 || links.tour_id) && (
             <div style={{ marginTop: SPACE.lg }}>
               <Eyebrow>{t("wrote")}</Eyebrow>
-              {links.tour_id && (
-                <Row label={t("tour")}>
-                  <span style={{ fontFamily: mono }}>{links.tour_id}</span>
-                  {" · "}<a href={`/admin/jobs?tour_id=${links.tour_id}`} style={{ color: K.accentDeep }}>{t("allJobsTour")}</a>
-                  {links.version_id && <span style={{ color: K.muted }}> · {t("version")} <span style={{ fontFamily: mono }}>{links.version_id.slice(0, 8)}</span></span>}
-                </Row>
-              )}
-              {links.tour_versions.map(v => (
-                <Row key={v.version_id} label={t("tenantVersion")}>
-                  <span style={{ fontFamily: mono }}>v{v.version_number} · {v.version_id.slice(0, 8)}</span> · {v.status}
-                  <span style={{ color: K.muted }}> · {t("tenant")} <a href={tenantHref(v.tenant_id)} style={{ color: K.accentDeep }}><TenantName id={v.tenant_id} /></a></span>
-                </Row>
-              ))}
-              {links.content_pieces.map(p => (
-                <Row key={p.piece_id} label={t("contentPiece")}>
-                  <span style={{ fontFamily: mono }}>{p.piece_id.slice(0, 8)}</span> · {p.status}
-                  <span style={{ color: K.muted }}> · {t("tenant")} <a href={tenantHref(p.tenant_id)} style={{ color: K.accentDeep }}><TenantName id={p.tenant_id} /></a></span>
-                </Row>
-              ))}
+              <FactList layout="rows">
+                {links.tour_id && (
+                  <Fact label={t("tour")}>
+                    <span style={{ fontFamily: mono }}>{links.tour_id}</span>
+                    {" · "}<a href={`/admin/jobs?tour_id=${links.tour_id}`} style={{ color: K.accentDeep }}>{t("allJobsTour")}</a>
+                    {links.version_id && <span style={{ color: K.muted }}> · {t("version")} <span style={{ fontFamily: mono }}>{links.version_id.slice(0, 8)}</span></span>}
+                  </Fact>
+                )}
+                {links.tour_versions.map(v => (
+                  <Fact key={v.version_id} label={t("tenantVersion")}>
+                    <span style={{ fontFamily: mono }}>v{v.version_number} · {v.version_id.slice(0, 8)}</span> · {v.status}
+                    <span style={{ color: K.muted }}> · {t("tenant")} <a href={tenantHref(v.tenant_id)} style={{ color: K.accentDeep }}><TenantName id={v.tenant_id} /></a></span>
+                  </Fact>
+                ))}
+                {links.content_pieces.map(p => (
+                  <Fact key={p.piece_id} label={t("contentPiece")}>
+                    <span style={{ fontFamily: mono }}>{p.piece_id.slice(0, 8)}</span> · {p.status}
+                    <span style={{ color: K.muted }}> · {t("tenant")} <a href={tenantHref(p.tenant_id)} style={{ color: K.accentDeep }}><TenantName id={p.tenant_id} /></a></span>
+                  </Fact>
+                ))}
+              </FactList>
             </div>
           )}
 

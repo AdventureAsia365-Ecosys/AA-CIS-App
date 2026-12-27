@@ -18,7 +18,7 @@ Field sources (every name from the live schema reference, root docs/architecture
   intensity = the highest ``v_tour_component.intensity_level`` (graph enum leisurely / moderate / active /
   strenuous mapped to the contract's easy / moderate / challenging / strenuous).
 - ``photos``: ``catalog.v_tour_photo`` rows, ``path`` relative to the CIS public API base (contract catalog.tour.v1
-  ``cover_photo_path``), ``place_label`` as the alt text.
+  ``cover_photo_path``), ``place_label`` as the alt text; with the photo host ``cdn`` the view's ``url_large``.
 - ``Destination``: one ``catalog.v_destination`` row.
 - ``ai`` (contract 1.3, AA-1040, EU AI Act Art. 50(2)): the machine-readable mark of the AI-written Master text, the
   same object as the CIS tenant tour reads (``services.acp_content_writing.ai_marking.tour_mark``): ``generated_at``
@@ -41,6 +41,8 @@ from typing import Any, Iterable, Mapping, Optional
 
 from services.acp_content_writing.ai_marking import tour_mark
 from services.catalog_http.geo import FALLBACK_ZONE, country_code, time_zone
+from services.photos.urls import HOST_CDN, HOST_CIS
+from services.photos.urls import path_url as photo_url
 
 SOURCE_SYSTEM = "cis"
 
@@ -203,20 +205,6 @@ def content_hash(body: Mapping[str, Any]) -> str:
     return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def photo_url(path: str, base: str) -> Optional[str]:
-    if not path:
-        return None
-    if path.startswith("https://"):
-        url = path
-    elif path.startswith("/"):
-        url = base.rstrip("/") + path
-    else:
-        return None
-    if "size=" in url:
-        return url
-    return url + ("&" if "?" in url else "?") + "size=large"
-
-
 def _place(row: Mapping[str, Any], tour_code: Optional[str]) -> dict:
     lat, lng = _coord(row.get("lat"), 90), _coord(row.get("lng"), 180)
     code = country_code(row.get("country")) or tour_code
@@ -281,7 +269,7 @@ def _days(day_rows: Iterable[Mapping[str, Any]], place_rows: Iterable[Mapping[st
 def tour_body(tour: Mapping[str, Any], *, days: Iterable[Mapping[str, Any]] = (),
               places: Iterable[Mapping[str, Any]] = (), photos: Iterable[Mapping[str, Any]] = (),
               components: Iterable[Mapping[str, Any]] = (), routes: Iterable[Mapping[str, Any]] = (),
-              photo_base: str) -> Optional[dict]:
+              photo_base: str, photo_host: str = HOST_CIS) -> Optional[dict]:
     """The contract ``Tour`` for one live catalog tour, or None when its country has no ISO code (the contract
     requires one; never expected: raw_tours.country is constrained to the AA list)."""
     code = country_code(tour.get("country"))
@@ -300,6 +288,8 @@ def tour_body(tour: Mapping[str, Any], *, days: Iterable[Mapping[str, Any]] = ()
         if not url or url in seen_photos:
             continue
         seen_photos.add(url)
+        if photo_host == HOST_CDN:      # AA-1480: the view's final URL; the path stays the identity to dedupe on
+            url = row.get("url_large") or url
         photo_list.append({"url": url, "alt": _clip(row.get("place_label"), MAX_ALT) or None})
     body = {
         "source_system": SOURCE_SYSTEM,

@@ -16,7 +16,8 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  formatUsd, Badge, Button, Drawer, ErrorState, K, LoadingScreen, Tabs, WriteOnly, apiGet, apiSend, useFormat, useT, type Tone, SPACE, TYPE,
+  formatUsd, Badge, Button, Drawer, ErrorState, K, LoadingScreen, Tabs, WriteOnly, apiGet, apiSend, useFormat,
+  useT, type Tone, SPACE, TYPE, Fact, FactList, Eyebrow,
 } from "../../../_kit";
 import {
   FETCH_TIMEOUT_MS, SIGNALS_PATH, analysePath, autoPath, callText, cardsPath, citedEvidence, confidenceTone, expired,
@@ -39,17 +40,7 @@ const CONF_KEY = {
   code: "confcode", measured: "confmeasured", history: "confhistory", not_enough_data: "confnot_enough_data",
 } as const;
 
-const label = { fontSize: TYPE.caption, fontWeight: 700, color: K.muted, textTransform: "uppercase", letterSpacing: 0.4 } as const;
 const code = { fontFamily: "monospace", fontSize: TYPE.caption, overflowWrap: "anywhere" } as const;
-
-function Field({ name, children }: { name: string; children: React.ReactNode }) {
-  return (
-    <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>
-      <span style={label}>{name}</span>
-      <div style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{children}</div>
-    </div>
-  );
-}
 
 function EvidenceLinks({ items }: { items: Evidence[] }) {
   return (
@@ -81,10 +72,10 @@ function Approval({ card }: { card: ActionCard }) {
   const t = useAT();
   const min = card.approval.needs_reason ? card.approval.reason_min_chars : null;
   return (
-    <Field name={t("approves")}>
+    <Fact wide label={t("approves")}>
       {card.approval.who}
       {min !== null && <div style={small}>{t("needsReason", min)}</div>}
-    </Field>
+    </Fact>
   );
 }
 
@@ -92,10 +83,10 @@ function Precondition({ card }: { card: ActionCard }) {
   const t = useAT();
   if (!card.precondition) return null;
   return (
-    <Field name={t("precondition")}>
+    <Fact wide label={t("precondition")}>
       {!card.precondition_met && <Badge tone="warning" dot={false}>{t("preconditionOpen")}</Badge>}{" "}
       {card.precondition}
-    </Field>
+    </Fact>
   );
 }
 
@@ -104,19 +95,19 @@ function CallInfo({ card }: { card: ActionCard }) {
   const t = useAT();
   if (card.copy_only) {
     return (
-      <Field name={t("copyOnly")}>
+      <Fact wide label={t("copyOnly")}>
         {card.runbook && <Link href={card.runbook} style={{ color: K.accentDeep, fontWeight: 600 }}>{t("runbook")}</Link>}
         {card.copy_text && <div style={{ ...code, marginTop: SPACE.xs }} data-testid={`assist-copy-${card.action}`}>
           {card.copy_text}</div>}
-      </Field>
+      </Fact>
     );
   }
   if (!card.call) return null;
   return (
-    <Field name={t("call")}>
+    <Fact wide label={t("call")}>
       <div style={code}>{callText(card.call)}</div>
       {card.dry_run && <div style={small}>{t("dryRun")}: <span style={code}>{callText(card.dry_run)}</span></div>}
-    </Field>
+    </Fact>
   );
 }
 
@@ -143,22 +134,24 @@ function Card({ card, evidence, now, at }: { card: ActionCard; evidence: Evidenc
       {card.explanation && (
         <div data-testid={`assist-why-${card.action}`}
           style={{ display: "grid", gap: SPACE.xs, padding: SPACE.sm, borderRadius: 6, background: K.accentSoft, minWidth: 0 }}>
-          <Field name={t("whyNow")}>{card.explanation.text}</Field>
+          <FactList><Fact wide label={t("whyNow")}>{card.explanation.text}</Fact></FactList>
           <EvidenceLinks items={explanationEvidence(card, evidence)} />
         </div>
       )}
-      <Field name={t("reason")}>{card.reason}</Field>
-      <Field name={t("evidence")}><EvidenceLinks items={citedEvidence(card, evidence)} /></Field>
-      <Field name={t("predicted")}><Predictions card={card} /></Field>
-      <Field name={t("ifNothing")}>{card.if_nothing}</Field>
-      <Field name={t("wayBack")}>
-        {card.way_back.text}
-        {card.way_back.call && <div style={code}>{callText(card.way_back.call)}</div>}
-      </Field>
-      <Field name={t("cost")}>{cost} <span style={small}>({card.cost.basis})</span></Field>
-      <Approval card={card} />
-      <Precondition card={card} />
-      <CallInfo card={card} />
+      <FactList>
+        <Fact wide label={t("reason")}>{card.reason}</Fact>
+        <Fact wide label={t("evidence")}><EvidenceLinks items={citedEvidence(card, evidence)} /></Fact>
+        <Fact wide label={t("predicted")}><Predictions card={card} /></Fact>
+        <Fact wide label={t("ifNothing")}>{card.if_nothing}</Fact>
+        <Fact wide label={t("wayBack")}>
+          {card.way_back.text}
+          {card.way_back.call && <div style={code}>{callText(card.way_back.call)}</div>}
+        </Fact>
+        <Fact wide label={t("cost")}>{cost} <span style={small}>({card.cost.basis})</span></Fact>
+        <Approval card={card} />
+        <Precondition card={card} />
+        <CallInfo card={card} />
+      </FactList>
       <span style={{ ...small, color: expired(card, now) ? K.danger : K.muted }}>
         {t("expires", formatDateTime(card.expires_at))}</span>
       {at && <CardOutcome card={card} itemId={at.itemId} range={at.range} runs={at.runs}
@@ -174,7 +167,7 @@ function Summary({ answer }: { answer: AssistAnswer }) {
     <div data-testid="assist-summary" style={{ display: "grid", gap: SPACE.sm }}>
       <span style={{ fontWeight: 700, color: K.ink }}>{answer.summary.headline}</span>
       {ai?.owner_text && (
-        <Field name={t("ownerAi")}><span data-testid="assist-owner-ai">{ai.owner_text}</span></Field>)}
+        <FactList><Fact wide label={t("ownerAi")}><span data-testid="assist-owner-ai">{ai.owner_text}</span></Fact></FactList>)}
       {answer.summary.lines.slice(1).map((l, i) => <p key={i} style={{ margin: 0, fontSize: TYPE.small }}>{l}</p>)}
     </div>
   );
@@ -259,7 +252,11 @@ function AiSummary({ answer }: { answer: AssistAnswer }) {
   const t = useAT();
   const text = answer.ai_summary?.text;
   if (!text) return null;
-  return <Field name={t("aiSummary")}><span data-testid="assist-ai-summary">{text}</span></Field>;
+  return (
+    <FactList>
+      <Fact wide label={t("aiSummary")}><span data-testid="assist-ai-summary">{text}</span></Fact>
+    </FactList>
+  );
 }
 
 /** "Deep analysis" and "Analyse again" (each one AI call within the stage's month cap). */
@@ -402,7 +399,7 @@ export function AssistSignals({ attentionIds, range }: { attentionIds: string[];
   if (extra.length === 0) return <><TrackRecord /><AssistLookup /></>;
   return (
     <div data-testid="assist-signals" style={{ display: "grid", gap: SPACE.xs }}>
-      <span style={label}>{t("signalsTitle")}</span>
+      <Eyebrow as="span" style={{ marginBottom: 0 }}>{t("signalsTitle")}</Eyebrow>
       {extra.map((s) => (
         <div key={s.id} style={{ ...rowWrap, padding: `${SPACE.sm} ${SPACE.md}`, border: `1px dashed ${K.line}`, borderRadius: 8 }}
           data-testid={`assist-signal-${s.id}`}>

@@ -31,7 +31,7 @@ test("filters: app, type, severity (untagged too), firing, editable via, gaps an
 test("app options are unique and sorted by label; firing and stale sources", () => {
   const opts = appOptions([row({ app: "crm", app_label: "Partner CRM" }), row({}), row({}),
     row({ app: null, app_label: "Unknown" })]);
-  assert.deepEqual(opts, [{ value: "cis", label: "CIS" }, { value: "crm", label: "Partner CRM" }]);
+  assert.deepEqual(opts, [{ value: "cis", label: "CIS (2)" }, { value: "crm", label: "Partner CRM (1)" }]);
   assert.equal(isFiring({ state: "ALARM" }), true);
   assert.equal(isFiring({ state: "not_live" }), false);
   assert.deepEqual(staleSources({ aws: { status: "ok" }, crm: { status: "unavailable" }, cis: { status: null } }),

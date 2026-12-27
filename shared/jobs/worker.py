@@ -37,32 +37,14 @@ from shared.llm_client.tenant_budget import approval_stop_in
 from shared.pg_connection import StableSavepointConnection
 from shared.sentry_init import release  # AA-884: APP_GIT_SHA of this image, written to shared.job_worker
 
-from . import lanes, lease, queue
+from . import db_budget, lanes, lease, queue
+from .degraded_counts import _degraded_collect, _degraded_result
 from .registry import (
     HANDLED_FAILURES, RESCHEDULE_MAX_COUNT, JobContext, NonRetryable, Reschedule, kinds, run_terminal_hook,
 )
+from .wave_items import leave_a_slot
 
 logger = structlog.get_logger()
-
-
-def _degraded_collect():
-    """AA-925 — the per-job degraded collector (services/quality/degraded.collect); a null context when the
-    module cannot load, so the worker never depends on it."""
-    try:
-        from services.quality import degraded
-        return degraded.collect()
-    except Exception:  # pragma: no cover
-        from contextlib import nullcontext
-        return nullcontext({})
-
-
-def _degraded_result(result, box):
-    """The job result with `degraded` counts added (dict / None results; anything else unchanged)."""
-    try:
-        from services.quality import degraded
-        return degraded.merge_job_result(result, box)
-    except Exception:  # pragma: no cover
-        return result
 
 
 def ecs_task_revision() -> Optional[int]:
@@ -211,6 +193,7 @@ class Worker:
         # AA-1025 H2: the lines held at the last claim (logged on change) and the DB hold the waves were synced to.
         self._held_lines: frozenset = frozenset()
         self._last_hold_seen_db = None
+        self.db_budget = db_budget.DbBudget()   # AA-1474: the DB-time cap of the AI waves
 
     def caps(self) -> dict[str, int]:
         return {name: k.cap() for name, k in kinds().items()}   # AA-1413: JobKind.cap() reads a settings-driven cap
@@ -235,8 +218,9 @@ class Worker:
     def claim_caps(self, free_slots: int, running_background: int = 0, running_monitor: int = 0) -> dict[str, int]:
         """The caps passed to claim() — see claim_caps_for (AA-751: the ops metrics sampler applies
         the same rule to each live worker's registered caps)."""
-        return claim_caps_for(self.max_parallel, self.caps(), free_slots, running_background,
+        caps = claim_caps_for(self.max_parallel, self.caps(), free_slots, running_background,
                               background_kinds(), running_monitor=running_monitor, monitor=monitor_kinds())
+        return leave_a_slot(caps, self.max_parallel, self._running_kinds.values())   # AA-1474
 
     # ── main loop ─────────────────────────────────────────────────────────────────────────────
     async def run(self) -> None:
@@ -361,6 +345,7 @@ class Worker:
             return 0
         self.yielding = False
         held = await self._capacity_hold()
+        hold_items = {"hold_wave_items": True} if await self.db_budget.tick(self.pool) else {}   # AA-1474
         while not self._stopping.is_set():
             # AA-1178: the main slots and the monitoring lane's own slots; nothing claimable in either = stop.
             caps = self.claim_caps(self.free_main_slots(), self.running_background(), self.running_monitor())
@@ -368,7 +353,8 @@ class Worker:
                 caps = capacity.without_held(caps, held)
             if not caps:
                 break
-            job = await queue.claim(self.pool, self.worker_id, caps, self.lease_seconds, exclude=list(self._running))
+            job = await queue.claim(self.pool, self.worker_id, caps, self.lease_seconds, exclude=list(self._running),
+                                    **hold_items)
             if job is None:
                 break
             task = asyncio.create_task(self._execute(job), name=f"job:{job.kind}:{job.id}")

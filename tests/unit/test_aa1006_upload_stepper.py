@@ -10,7 +10,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-PAGE = Path(__file__).resolve().parents[2] / "frontend" / "app" / "admin" / "upload" / "page.tsx"
+UPLOAD = Path(__file__).resolve().parents[2] / "frontend" / "app" / "admin" / "upload"
+PAGE = UPLOAD / "ImportSteps.tsx"   # AA-1307: moved out of page.tsx
 
 
 def _code() -> str:
@@ -23,10 +24,8 @@ def _code() -> str:
 
 def _stepper() -> str:
     src = _code()
-    start = src.find("function StepIndicator(")
-    end = src.find("\nfunction ", start + 1)
-    assert 0 < start < end, "StepIndicator not found (renamed? update this guard)"
-    return src[start:end]
+    assert "function StepIndicator(" in src, "StepIndicator not found (renamed? update this guard)"
+    return src
 
 
 def test_step_row_wraps_inside_its_container():
@@ -40,11 +39,11 @@ def test_step_row_wraps_inside_its_container():
 def test_phone_shows_only_the_current_label_and_keeps_the_others_accessible():
     src = _stepper()
     assert "const isPhone = useIsPhone();" in src
-    assert "const showLabel = active || !isPhone;" in src
+    assert 'const showLabel = s.state === "active" || !isPhone;' in src
     assert "{showLabel && (" in src
     assert "aria-label={showLabel ? undefined : s.label}" in src
     assert "title={showLabel ? undefined : s.label}" in src
-    assert 'aria-current={active ? "step" : undefined}' in src
+    assert 'aria-current={s.state === "active" ? "step" : undefined}' in src
 
 
 def test_phone_pills_and_connectors_are_compact():
@@ -55,4 +54,4 @@ def test_phone_pills_and_connectors_are_compact():
 
 
 def test_page_renders_the_stepper_once():
-    assert _code().count("<StepIndicator step={step} />") == 1
+    assert (UPLOAD / "ImportFlow.tsx").read_text().count("<StepIndicator step={step} />") == 1

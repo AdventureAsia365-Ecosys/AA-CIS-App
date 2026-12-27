@@ -36,7 +36,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Mail, RefreshCw, XCircle } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Button, ConfirmModal, Field, K, Modal, RADIUS, apiGet, sans, useT, Checkbox, Input, Select, SPACE, TYPE } from "../../../_kit";
+import {
+  Button, ConfirmModal, Field, K, Modal, RADIUS, apiGet, sans, useT, useUnsavedClose, Checkbox, Input, Select,
+  SPACE, TYPE,
+} from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import {
   ROLES_PATH, cisRoleOf, customRoleLabel, customRoleOptions, type RolesCatalogue,
 } from "@/lib/rolesMatrix";
@@ -274,16 +278,6 @@ const fieldStyle: React.CSSProperties = {
   color: K.ink, width: "100%", boxSizing: "border-box", fontFamily: sans, minHeight: 36,
 };
 
-function Label({ text, htmlFor, hint, children }: { text: string; htmlFor: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 }}>
-      <label htmlFor={htmlFor} style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{text}</label>
-      {children}
-      {hint && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{hint}</span>}
-    </div>
-  );
-}
-
 function CisRoleSelect({ id, value, onChange, disabled }: { id: string; value: string; onChange: (v: string) => void; disabled?: boolean }) {
   const { roleLabel } = useStaffWords();
   // AA-1431 (standard roles only): no custom role is offered any more; a person who still holds one sees it, not
@@ -358,6 +352,11 @@ function sameRoles(a: readonly string[], b: readonly string[]): boolean {
 
 // ── Create ───────────────────────────────────────────────────────────────────────────────────────
 
+/** The Add staff form as it opens. */
+const NEW_STAFF = {
+  email: "", name: "", access: "custom", role: "content", booking: "", crmRoles: [] as CrmRole[], sendInvite: true,
+};
+
 export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }: {
   open: boolean;
   onClose: () => void;
@@ -368,15 +367,15 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }:
   const m = useT(MANAGE);
   const w = useWriteWords();
   const refresh = useRefreshStaff();
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
+  const [email, setEmail] = useState(NEW_STAFF.email);
+  const [name, setName] = useState(NEW_STAFF.name);
   // AA-1150: least privilege by default (CIS content, no Booking / CRM role, as before); a preset is a deliberate choice.
-  const [access, setAccess] = useState<string>("custom");   // a preset code (AA-1155 T14: data) or "custom"
+  const [access, setAccess] = useState<string>(NEW_STAFF.access);   // a preset code (AA-1155 T14: data) or "custom"
   const { presets } = useActivePresets();
-  const [role, setRole] = useState<string>("content");
-  const [booking, setBooking] = useState<string>("");
-  const [crmRoles, setCrmRoles] = useState<CrmRole[]>([]);
-  const [sendInvite, setSendInvite] = useState(true);
+  const [role, setRole] = useState<string>(NEW_STAFF.role);
+  const [booking, setBooking] = useState<string>(NEW_STAFF.booking);
+  const [crmRoles, setCrmRoles] = useState<CrmRole[]>(NEW_STAFF.crmRoles);
+  const [sendInvite, setSendInvite] = useState(NEW_STAFF.sendInvite);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -385,10 +384,12 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }:
   const canSubmit = domainOk && name.trim().length > 0 && !busy;
 
   const reset = () => {
-    setEmail(""); setName(""); setAccess("custom"); setRole("content"); setBooking(""); setCrmRoles([]);
-    setSendInvite(true); setError(null);
+    setEmail(NEW_STAFF.email); setName(NEW_STAFF.name); setAccess(NEW_STAFF.access); setRole(NEW_STAFF.role);
+    setBooking(NEW_STAFF.booking); setCrmRoles(NEW_STAFF.crmRoles); setSendInvite(NEW_STAFF.sendInvite); setError(null);
   };
-  const close = () => { if (!busy) { reset(); onClose(); } };
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    draftChanged({ email, name, access, role, booking, crmRoles, sendInvite }, NEW_STAFF), { saving: busy, open });
+  const close = () => { if (!busy) ifClean(() => { reset(); onClose(); }); };
 
   const submit = async () => {
     if (!canSubmit) return;
@@ -424,15 +425,15 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }:
       }>
       <form data-testid="staff-create-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}
         style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
-        <Label text={m("workEmail")} htmlFor="staff-create-email"
+        <Field label={m("workEmail")}
           hint={email && !domainOk ? m("onlyDomain", STAFF_DOMAIN) : m("emailHint")}>
           <Input id="staff-create-email" type="email" autoComplete="off" value={email} placeholder={`name${STAFF_DOMAIN}`}
             onChange={(e) => setEmail(e.target.value)} style={fieldStyle} aria-invalid={!!email && !domainOk} />
-        </Label>
-        <Label text={m("displayName")} htmlFor="staff-create-name">
+        </Field>
+        <Field label={m("displayName")}>
           <Input id="staff-create-name" type="text" autoComplete="off" value={name} maxLength={120}
             onChange={(e) => setName(e.target.value)} style={fieldStyle} />
-        </Label>
+        </Field>
         <CreateRoleFields presets={presets} access={access} onAccess={setAccess} role={role} onRole={setRole} booking={booking}
           onBooking={setBooking} crmRoles={crmRoles} onCrmRoles={setCrmRoles} crmAvailable={crmAvailable} />
         <label htmlFor="staff-create-invite" style={{ display: "flex", gap: SPACE.sm, alignItems: "flex-start", cursor: "pointer" }}>
@@ -446,6 +447,7 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }:
         {error && <OutcomeBanner outcome={{ kind: "error", message: error }} onRetried={() => {}} />}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>
+      {unsavedDialog}
     </Modal>
   );
 }
@@ -469,22 +471,22 @@ function CreateRoleFields({ presets, access, onAccess, role, onRole, booking, on
   const custom = access === "custom" || !chosen;
   return (
     <>
-      <Label text={m("rolesTitle")} htmlFor="staff-create-access" hint={chosen?.description || undefined}>
+      <Field label={m("rolesTitle")} hint={chosen?.description || undefined}>
         <Select id="staff-create-access" data-testid="staff-create-access" value={custom ? "custom" : access}
           style={fieldStyle} onChange={(e) => onAccess(e.target.value)}>
           {presets.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}
           <option value="custom">{m("customRoles")}</option>
         </Select>
-      </Label>
+      </Field>
       {custom && (
         <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: SPACE.md }}>
-            <Label text={m("cisRole")} htmlFor="staff-create-role">
+            <Field label={m("cisRole")}>
               <CisRoleSelect id="staff-create-role" value={role} onChange={onRole} />
-            </Label>
-            <Label text={m("bookingRole")} htmlFor="staff-create-booking">
+            </Field>
+            <Field label={m("bookingRole")}>
               <BookingRoleSelect id="staff-create-booking" value={booking} onChange={onBooking} />
-            </Label>
+            </Field>
           </div>
           <CrmRolesField idPrefix="staff-create" value={crmRoles} onChange={onCrmRoles} disabled={!crmAvailable} />
         </>
@@ -570,13 +572,13 @@ export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true
       {showAll && (
         <div data-testid="staff-all-roles" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: SPACE.md }}>
-            <Label text={m("cisRole")} htmlFor={`staff-role-${staff.id}`}
+            <Field label={m("cisRole")}
               hint={isSelf ? m("ownRole") : undefined}>
               <CisRoleSelect id={`staff-role-${staff.id}`} value={role} onChange={setRole} disabled={isSelf} />
-            </Label>
-            <Label text={m("bookingRole")} htmlFor={`staff-booking-${staff.id}`}>
+            </Field>
+            <Field label={m("bookingRole")}>
               <BookingRoleSelect id={`staff-booking-${staff.id}`} value={booking} onChange={setBooking} />
-            </Label>
+            </Field>
           </div>
           <CrmRolesField idPrefix={`staff-${staff.id}`} value={crmRoles} onChange={setCrmRoles} disabled={!crmAvailable} />
           <div>

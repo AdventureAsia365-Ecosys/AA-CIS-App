@@ -119,7 +119,8 @@ for (const g of GUIDES) {
     const page = read(g.page);
     // AA-994: the tab label and the link text may come from the page's dictionary (useT) instead of a literal.
     const words = [page, ...(g.messages ?? []).map(read)].join("\n");
-    assert.match(page, /\{ key: "guide", label: (?:"Guide"|t\("\w+"\)) \}/, "a Guide tab");
+    // A page that groups its tabs (AI providers) names the Guide section in its label map instead.
+    assert.match(page, /\{ key: "guide", label: (?:"Guide"|t\("\w+"\)) \}|\bguide: "tabGuide"/, "a Guide tab");
     assert.match(words, /: "Guide"/, "the Guide tab is labelled Guide in English");
     assert.match(page, /<GuidePanel content=\{/, "rendered with the kit GuidePanel");
     assert.ok(words.includes("New here? Read the Guide"), "the description links to the Guide");

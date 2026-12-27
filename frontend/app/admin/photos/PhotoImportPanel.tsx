@@ -37,7 +37,7 @@ type ImportSummary = { rows: number; changes: number; unchanged: number; skipped
 type ImportResult = { dry_run: boolean; applied: number; summary: ImportSummary; rows: ImportRow[] };
 
 const BASE = "/api/admin/photos";
-const MAX_FILE = 5 * 1024 * 1024;
+const MAX_FILE = 5 * 1024 * 1024;   // technical-constant: the API Gateway request size
 const RULE_TONE: Record<string, Tone> = { name: "warning", unmatched: "neutral", sku_duplicate: "danger", sku_conflict: "danger" };
 const ACTION_TONE: Record<string, Tone> = { update: "info", unchanged: "neutral", skipped: "neutral", error: "danger" };
 const RULE_LABEL: Record<string, "ruleName" | "ruleUnmatched" | "ruleDuplicate" | "ruleConflict"> = {

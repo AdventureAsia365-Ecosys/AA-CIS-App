@@ -14,10 +14,14 @@ a setting, never a code literal or an env var alone).
     cis.content.sheet_reconcile.min_score        the lowest match score at which the Sheet reconcile page reads a
                                                  sheet tour and a CIS tour as the same tour; below it the sheet tour
                                                  is missing (CIS 547). A pair is sure from min_match_score up
+    cis.content.upload.max_file_mb               the largest file, in MB, Import tours takes (AA-1307, CIS 570)
+    cis.content.upload.default_tours             tours per file the preview checks when nobody changes the number
+    cis.content.upload.max_tours                 the most tours a person may ask for, and the most one file may save;
+                                                 services/ingestion/upload_limits.py holds the refusals of the three
 
 The readers are synchronous (the parser runs in a sync code path): ``settings.get`` reads the reader's last snapshot,
 and the compiled defaults when the database was never read (a unit test, the reader not installed). A key the compiled
-defaults do not hold yet (a checkout without CIS 546 or CIS 547) serves its ``SEEDED`` value, the default the migration
+defaults do not hold yet (a checkout without the seed migration) serves its ``SEEDED`` value, the default the migration
 seeds; tests/unit/test_aa1415_upload_policy.py keeps ``SEEDED`` equal to the seed rows and to compiled_defaults.json.
 """
 from __future__ import annotations
@@ -29,6 +33,9 @@ LLM_COLUMN_MAP_MIN_PCT_KEY = "cis.content.upload.llm_column_map_min_pct"
 BACKFILL_MIN_SCORE_KEY = "cis.content.sheet_backfill.min_match_score"
 BACKFILL_MAX_ITEMS_KEY = "cis.content.sheet_backfill.max_items"
 RECONCILE_MIN_SCORE_KEY = "cis.content.sheet_reconcile.min_score"
+MAX_FILE_MB_KEY = "cis.content.upload.max_file_mb"
+DEFAULT_TOURS_KEY = "cis.content.upload.default_tours"
+MAX_TOURS_KEY = "cis.content.upload.max_tours"
 # The default_value of each key's seed row (served only before the compiled defaults hold the key).
 SEEDED: dict[str, Any] = {
     HEADER_SCAN_ROWS_KEY: 10,
@@ -36,8 +43,11 @@ SEEDED: dict[str, Any] = {
     BACKFILL_MIN_SCORE_KEY: 0.95,
     BACKFILL_MAX_ITEMS_KEY: 200,
     RECONCILE_MIN_SCORE_KEY: 0.75,
+    MAX_FILE_MB_KEY: 50,
+    DEFAULT_TOURS_KEY: 50,
+    MAX_TOURS_KEY: 500,
 }
-KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547
+KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570
 
 
 def _value(key: str) -> Any:
@@ -73,3 +83,18 @@ def backfill_max_items() -> int:
 def reconcile_min_score() -> float:
     """The lowest match score at which a sheet tour and a CIS tour are the same tour (0.5..1)."""
     return float(_value(RECONCILE_MIN_SCORE_KEY))
+
+
+def upload_max_file_mb() -> int:
+    """The largest file Import tours takes, in MB (at least 1)."""
+    return max(1, int(_value(MAX_FILE_MB_KEY)))
+
+
+def upload_max_tours() -> int:
+    """The most tours a person may ask for per file, and the most one file may save (at least 1)."""
+    return max(1, int(_value(MAX_TOURS_KEY)))
+
+
+def upload_default_tours() -> int:
+    """Tours per file the preview checks when nobody changes the number (at least 1, never above the most allowed)."""
+    return min(upload_max_tours(), max(1, int(_value(DEFAULT_TOURS_KEY))))

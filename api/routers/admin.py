@@ -33,6 +33,7 @@ from services.acp_shared.audit_log import AdminTenantAuditAction, write_audit_lo
 from services.tenant_account import dev_guard
 from services.tenant_account import plans as tenant_plans
 from services.tenant_erasure import store as erasure_store  # AA-1093 L2: the erasure saga's offboard / restore hooks
+from shared import admin_limits
 from shared.validators.prompt_sanitize import (
     sanitize_text, sanitize_list, MAX_LONG_FIELD_LEN, MAX_SHORT_FIELD_LEN, MAX_SYSTEM_PROMPT_LEN,
     MAX_BRAND_LONG_LEN, MAX_BRAND_MEDIUM_LEN, brand_length_errors,
@@ -404,6 +405,7 @@ async def list_tenants(
             SELECT
                 t.tenant_id, t.name, t.slug, t.plan_tier::text, t.posts_per_week,
                 t.country, t.rate_limit_rpm, t.is_active, t.created_at, t.cancelled_at,
+                COALESCE(u.tours_rewritten, 0)         AS tours_rewritten,
                 COALESCE(u.api_calls_used, 0)          AS api_calls_used,
                 COALESCE(u.quota_tours_pct, 0)         AS quota_tours_pct,
                 COALESCE(u.quota_calls_pct, 0)         AS quota_calls_pct,
@@ -483,7 +485,8 @@ async def list_tenants(
                     "price_usd_monthly": _usd(r["price_usd_monthly"]),
                 },
                 "this_month": {
-                    "tours_rewritten":  r["source_active"],
+                    # AA-1308: the view's own count, the one quota_tours_pct is computed from (was source_active)
+                    "tours_rewritten":  r["tours_rewritten"],
                     "api_calls_used":   r["api_calls_used"],
                     "quota_tours_pct":  float(r["quota_tours_pct"]),
                     "quota_calls_pct":  float(r["quota_calls_pct"]),
@@ -504,6 +507,7 @@ async def list_tenants(
             for r in rows
         ],
         "total": len(rows),
+        "quota_levels": admin_limits.api_quota_levels(),   # AA-1308: the colours of quota_calls_pct, as in /details
     }
 
 # ── GET /admin/tenant-names — the tenant picker (AA-1035) ────────────────────
@@ -661,6 +665,22 @@ class UpdateTenantRequest(BaseModel):
     reason: Optional[str] = Field(None, max_length=2000)   # AA-1217: why (suspend / resume); the audit row only
 
 
+INTERNAL_NOT_OFFBOARDED = "The AA internal tenant cannot be offboarded"
+INTERNAL_NOT_SUSPENDED = "The AA internal tenant cannot be suspended"
+
+
+def _refuse_internal_tenant(detail: str, tenant_id: str, tenant=None) -> None:
+    """AA-1308 / AA-1305: the internal tenant is never switched off: by its id (canonical text) before any read, and by
+    the kind or plan tier of its row (``tenant``) once that is read."""
+    if tenant_id == AA_INTERNAL_TENANT or (tenant is not None and "internal" in (tenant["kind"], tenant["plan_tier"])):
+        raise HTTPException(status_code=400, detail=detail)
+
+
+def _refuse_internal_suspend(body: UpdateTenantRequest, tenant_id: UUID, tenant=None) -> None:
+    if body.is_active is False:
+        _refuse_internal_tenant(INTERNAL_NOT_SUSPENDED, str(tenant_id), tenant)
+
+
 @router.patch("/tenants/{tenant_id}", summary="Update tenant plan, rate limit, publish limit or status",
               dependencies=TENANT_SCOPED)
 async def update_tenant(
@@ -674,7 +694,8 @@ async def update_tenant(
     """Plan change (plan_tier + plan_id + rate_limit_rpm together), an RPM override
     (rate_limit_rpm, AA-766), a daily publish limit override (daily_publish_limit, AA-819; `null`
     clears it) and/or suspend/resume (is_active). An offboarded tenant (cancelled_at set) gets 409
-    here: it comes back only through POST /tenants/{id}/restore, which also issues a new key.
+    here: it comes back only through POST /tenants/{id}/restore, which also issues a new key. Suspending
+    the AA internal tenant gets 400 and changes nothing, also when other fields are sent with it.
     Each change writes one audit row with before/after, in the same transaction. Before migration 230
     the publish limit override is refused with 409 (the code default applies to every tenant)."""
     verify_admin_secret(x_admin_secret)
@@ -683,6 +704,7 @@ async def update_tenant(
     if body.plan_tier is None and body.is_active is None and body.rate_limit_rpm is None and not set_publish_limit:
         raise HTTPException(status_code=422, detail="Nothing to update: send plan_tier, rate_limit_rpm, "
                                                     "daily_publish_limit and/or is_active")
+    _refuse_internal_suspend(body, tenant_id)
 
     actor = _admin_actor(x_admin_user_id)
     changed: list[str] = []
@@ -696,11 +718,12 @@ async def update_tenant(
     publish_limit_now: Optional[int] = None
     async with pool.acquire() as conn, conn.transaction():
         before = await conn.fetchrow("""
-            SELECT plan_tier::text AS plan_tier, plan_id, rate_limit_rpm, is_active, cancelled_at
+            SELECT plan_tier::text AS plan_tier, plan_id, rate_limit_rpm, is_active, cancelled_at, kind::text AS kind
             FROM shared.tenants WHERE tenant_id = $1 FOR UPDATE
         """, tenant_id)
         if not before:
             raise HTTPException(status_code=404, detail="Tenant not found")
+        _refuse_internal_suspend(body, tenant_id, before)
         if before["cancelled_at"] is not None:
             raise HTTPException(
                 status_code=409,
@@ -1212,6 +1235,7 @@ async def get_tenant_details(
             "quota_used":         api_calls,
             "quota_total":        quota_total,
             "rate_limit_per_min": tenant["rate_limit_rpm"],
+            "quota_levels":       admin_limits.api_quota_levels(),   # AA-1255: the colours
         },
         "brand_rules": {
             "system_prompt":    brand["system_prompt"]               if brand else None,
@@ -1441,21 +1465,24 @@ async def offboard_tenant(
     if not body.reason.strip():
         raise HTTPException(status_code=400, detail="reason is required for the offboarding audit trail")
 
+    # AA-1308: one spelling from here on. UUID() also reads the id without dashes, in capitals, in braces or as
+    # urn:uuid:, and the text compares below (the internal tenant, payload->>'tenant_id') need the canonical one.
     try:
-        UUID(tenant_id)
+        tenant_id = str(UUID(tenant_id))
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid tenant_id UUID")
-    if tenant_id == AA_INTERNAL_TENANT:
-        raise HTTPException(status_code=400, detail="The AA internal tenant cannot be offboarded")
+    _refuse_internal_tenant(INTERNAL_NOT_OFFBOARDED, tenant_id)
 
     pool = request.app.state.pool
     async with pool.acquire() as conn:
         tenant = await conn.fetchrow(
-            "SELECT tenant_id, name, cancelled_at FROM shared.tenants WHERE tenant_id=$1::uuid",
+            "SELECT tenant_id, name, cancelled_at, kind::text AS kind, plan_tier::text AS plan_tier "
+            "FROM shared.tenants WHERE tenant_id=$1::uuid",
             tenant_id,
         )
         if not tenant:
             raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
+        _refuse_internal_tenant(INTERNAL_NOT_OFFBOARDED, tenant_id, tenant)
         if tenant["cancelled_at"]:
             raise HTTPException(
                 status_code=409,
@@ -2046,7 +2073,8 @@ async def list_notifications(
         item["created_at"] = item["created_at"].isoformat()
         # AA-1254: a readable sentence and the page that handles it (api/services/notification_labels.py registry;
         # S263 ops checks and AA-1198 status pushes keep their own title)
-        item["title"], item["href"] = notification_labels.label_and_page(item["event_type"], payload)
+        item["title"], item["href"] = notification_labels.label_and_page(item["event_type"], payload,
+                                                                                 item["id"])
         # S309 UAT F5: a threshold named by its setting key reads as the setting's label
         item["message"] = notification_labels.plain_message(payload.get("tour_name") or payload.get("message") or "")
         items.append(item)

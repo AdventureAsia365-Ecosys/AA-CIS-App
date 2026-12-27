@@ -9,6 +9,9 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { appLabel, budgetOrder, checkDraft, draftOf, rowState } from "./connectionBudgets.ts";
+import { reasonRule } from "./pageLimits.ts";
+
+const RULE = reasonRule(20);
 
 const APPS = ["booking", "crm", "tripplanner"];
 const v = (usd) => ({ usd, version: 1, reason: "zz seed reason of twenty chars", actor: "migration:456",
@@ -24,13 +27,13 @@ const REASON = "Give the CRM more room this month for drafts";
 test("changing only the CRM share moves the CIS remainder and sends only that share", () => {
   const d = { ...draftOf(row(), APPS), reason: REASON };
   d.shares.crm = "8";
-  const out = checkDraft(row(), APPS, d);
+  const out = checkDraft(row(), APPS, d, RULE);
   assert.equal(out.remainder, 92);
   assert.deepEqual(out.body, { shares: { crm: 8 }, reason: REASON });
 });
 
 test("an unchanged draft has no body and needs no reason", () => {
-  const out = checkDraft(row(), APPS, draftOf(row(), APPS));
+  const out = checkDraft(row(), APPS, draftOf(row(), APPS), RULE);
   assert.equal(out.changed, false);
   assert.equal(out.body, null);
   assert.deepEqual(out.errors, {});
@@ -39,7 +42,7 @@ test("an unchanged draft has no body and needs no reason", () => {
 test("shares above the total are refused, as the API does", () => {
   const d = { ...draftOf(row(), APPS), reason: REASON };
   d.shares.tripplanner = "96";
-  const out = checkDraft(row(), APPS, d);
+  const out = checkDraft(row(), APPS, d, RULE);
   assert.equal(out.errors.total, "overAllocated");
   assert.equal(out.body, null);
 });
@@ -47,18 +50,18 @@ test("shares above the total are refused, as the API does", () => {
 test("a short reason, a bad amount and a missing total are named", () => {
   const d = { ...draftOf(row(), APPS), reason: "too short" };
   d.shares.booking = "1.234";
-  const out = checkDraft(row(), APPS, d);
+  const out = checkDraft(row(), APPS, d, RULE);
   assert.equal(out.errors.booking, "amount");
   assert.equal(out.errors.reason, "reason");
   const none = row({ total: null, shares: { booking: null, crm: null, tripplanner: null } });
-  assert.equal(checkDraft(none, APPS, { total: "", shares: { tripplanner: "3" }, reason: REASON }).errors.total,
+  assert.equal(checkDraft(none, APPS, { total: "", shares: { tripplanner: "3" }, reason: REASON }, RULE).errors.total,
     "totalRequired");
 });
 
 test("a removed share is sent as null and a new total as total_usd", () => {
   const d = { ...draftOf(row(), APPS), total: "120", reason: REASON };
   d.shares.crm = "";
-  const out = checkDraft(row(), APPS, d);
+  const out = checkDraft(row(), APPS, d, RULE);
   assert.deepEqual(out.body, { total_usd: 120, shares: { crm: null }, reason: REASON });
   assert.equal(out.remainder, 120);
 });

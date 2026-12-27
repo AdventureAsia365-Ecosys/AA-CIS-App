@@ -18,19 +18,8 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Plus, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  Badge,
-  Button,
-  DataTable,
-  K,
-  Modal,
-  PageHeader,
-  apiGet,
-  useAdminIdentity,
-  useFormat,
-  useT,
-  useToast,
-  type ColumnDef, PageFrame,
-  Input, Select, SPACE, TYPE,
+  Badge, Button, DataTable, K, Modal, PageHeader, apiGet, useAdminIdentity, useFormat, useT, useToast,
+  type ColumnDef, PageFrame, Input, Select, SPACE, TYPE, Callout, Field,
 } from "../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -55,7 +44,7 @@ import {
   type AaLocale,
   type AaState,
 } from "@/lib/aaContent";
-import AaContentEditor, { Field, InlineError, fieldStyle, noteStyle } from "./AaContentEditor";
+import AaContentEditor, { fieldStyle, noteStyle } from "./AaContentEditor";
 import { useLinkFilters } from "../_components/useLinkFilters";
 import { AC } from "./messages";
 import { useAaText } from "./useAaText";
@@ -264,28 +253,28 @@ function CreateModal({ open, onClose, onCreated }: {
       }>
       <form data-testid="aa-content-create" onSubmit={(e) => { e.preventDefault(); void submit(); }}
         style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
-        <Field label={t("kind")} htmlFor="aa-create-kind">
+        <Field label={t("kind")}>
           <Select id="aa-create-kind" value={kind} onChange={(e) => setKind(e.target.value as AaKind)} style={fieldStyle}>
             {KINDS.map((k) => <option key={k} value={k}>{tx.kind[k]}</option>)}
           </Select>
         </Field>
-        <Field label={t("language")} htmlFor="aa-create-locale" hint={t("languageHint")}>
+        <Field label={t("language")} hint={t("languageHint")}>
           <Select id="aa-create-locale" value={locale} onChange={(e) => setLocale(e.target.value as AaLocale)} style={fieldStyle}>
             {LOCALES.map((l) => <option key={l} value={l}>{tx.locale[l]}</option>)}
           </Select>
         </Field>
-        <Field label={t("fieldTitle")} htmlFor="aa-create-title">
+        <Field label={t("fieldTitle")}>
           <Input id="aa-create-title" type="text" autoComplete="off" maxLength={300} value={title}
             onChange={(e) => setTitle(e.target.value)} style={fieldStyle} />
         </Field>
-        <Field label={t("groupKey")} htmlFor="aa-create-key"
+        <Field label={t("groupKey")}
           hint={groupKey && !keyOk ? t("groupKeyBad") : t("groupKeyHint")}>
           <Input id="aa-create-key" type="text" autoComplete="off" maxLength={80} value={groupKey}
             onChange={(e) => setManualKey(e.target.value.toLowerCase())} style={fieldStyle}
             aria-invalid={!!groupKey && !keyOk} placeholder="prep-pack-vietnam" />
         </Field>
         <div style={noteStyle}>{t("startsDraft")}</div>
-        {error && <InlineError message={error.field ? `${error.field}: ${error.message}` : error.message} />}
+        {error && <Callout tone="danger" role="alert">{error.field ? `${error.field}: ${error.message}` : error.message}</Callout>}
       </form>
     </Modal>
   );

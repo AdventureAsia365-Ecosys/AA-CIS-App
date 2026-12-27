@@ -290,6 +290,8 @@ async def test_the_guard_catches_a_reordered_pipeline_gallery(conn):
     await _photo(c, sha="b5" * 32, tour_id=sheet, file_name="b.jpg")
     guard = _guard_sql()
     before = await c.fetchval(guard)
+    # 566 (AA-1480) appended the url_* columns, which CREATE OR REPLACE cannot drop again
+    await c.execute("DROP VIEW shared.v_tour_photos CASCADE")
     await c.execute(_view_sql())                                       # the same statement: the guard passes
     assert await c.fetchval(guard) == before
     await c.execute(_view_sql().replace("(r.match_source = 'manual') DESC, r.file_name)",

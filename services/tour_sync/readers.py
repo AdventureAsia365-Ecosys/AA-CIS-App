@@ -64,10 +64,12 @@ CHECKED: dict[str, tuple[str, ...]] = {
     "services/jobs/photo_destination_match_job.py": ("photo_place_left_the_tour", "place_cover_of_its_photo"),
     "services/jobs/photo_match_job.py": ("photo_follows_its_folder",),
     "api/routers/admin_photos.py": ("photo_on_replaced_tour", "place_cover_of_its_photo"),
+    "services/photos/place_cover.py": ("place_cover_of_its_photo",),   # AA-1452: a person's place cover choice
     # what agencies hold
     "services/jobs/t2_rewrite_job.py": ("agency_copy_not_marked", "agency_copy_older_than_tour"),
     "api/routers/v1_tours.py": ("agency_copy_not_marked", "agency_copy_older_than_tour"),
     "services/quality/source_fanout.py": ("agency_copy_not_marked", "article_not_marked"),
+    "services/quality/t2_follow.py": ("agency_copy_not_followed", "agency_copy_refresh_failed"),
     "services/acp_content_writing/service.py": ("article_not_marked",),
     "services/acp_angle_gate/service.py": ("topic_without_moment",),
     "services/acp_shared/slate.py": ("topic_without_moment",),
@@ -102,11 +104,12 @@ def _exempt(reason: str, *modules: str) -> None:
 
 
 _exempt(_LIVE,
+        "api/routers/admin_place_cover.py",
         "api/routers/admin_a4.py", "api/routers/admin_dashboard.py", "api/routers/admin_photo_folders.py",
         "api/routers/admin_pipeline/tours.py", "api/routers/admin_places.py", "api/routers/admin_search.py",
         "api/routers/admin_seo.py", "api/routers/v1_marketplace.py", "api/services/llm_route_trace.py",
-        "api/services/open_items.py", "api/services/sheet_reconcile_view.py", "api/services/tenant360_lists.py",
-        "api/services/tour_workspace.py",
+        "api/services/open_items.py", "api/services/sheet_reconcile_view.py", "api/services/slate_audit.py",
+        "api/services/tenant360_lists.py", "api/services/tour_workspace.py",
         "services/acp_planning/tenant_pool.py", "services/acp_shared/atom_replaced.py",
         "services/acp_shared/atom_seed.py", "services/acp_shared/blog_seed.py", "services/acp_shared/real_questions.py",
         "services/acp_shared/route_guard.py", "services/acp_shared/seed_audit.py",
@@ -114,7 +117,8 @@ _exempt(_LIVE,
         "services/catalog_http/reader.py", "services/content_generation/s1_custom_role_auto.py",
         "services/content_generation/t2_fact_lock.py", "services/content_workspace/images.py",
         "services/content_workspace/impact.py", "services/content_workspace/places.py",
-        "services/content_workspace/preview.py", "services/photos/coverage.py", "services/photos/covers.py",
+        "services/content_workspace/preview.py", "services/photos/cdn_state.py", "services/photos/coverage.py",
+        "services/photos/covers.py", "services/photos/reject_tag.py", "services/photos/urls.py",
         "services/photos/sku_report.py", "services/photos/sources.py", "services/places/graph.py",
         "services/places/validity.py", "services/tenant_account/site_state.py", "shared/booking_assortment.py",
         "shared/jobs/queue.py", "shared/tour_liveness.py")
@@ -122,6 +126,7 @@ _exempt(_REPORT,
         "api/routers/admin_overview.py", "api/routers/admin_pipeline/billing.py",
         "api/routers/admin_pipeline/metrics.py",
         "api/services/data_coverage/defs.py", "api/services/data_coverage/queries.py",
+        "api/services/tours_missing.py",
         "api/services/ops_status/sections.py", "services/quality/funnel.py", "services/reports/money_sources.py",
         "services/reports/quality.py", "services/waves/quality.py", "services/waves/report.py")
 _exempt(_DEMAND, "services/acp_contract/segment_research.py", "services/acp_contract/segment_research_batch.py",
@@ -131,13 +136,17 @@ _exempt(_STATE,
         "api/routers/admin_pipeline/uploads.py", "api/routers/admin_tenant360.py",
         "api/routers/admin_tenant_compliance.py", "services/acp_shared/subject_gate.py",
         "services/content_generation/human_lock.py", "services/content_generation/to_publish.py",
-        "services/content_workspace/facts_draft.py", "services/photos/sheet.py", "services/tour_lifecycle/fanout.py")
+        "services/content_workspace/facts_draft.py", "services/photos/sheet.py", "services/quality/publish_sample.py",
+        "services/tour_lifecycle/fanout.py")
 _exempt("stores a person's cover choice on the photo itself (photo_kind); the served cover is read live through "
         "shared.v_tour_photos, so nothing derived from the tour is copied (AA-1435)", "services/photos/tour_cover.py")
 _exempt(_FROZEN, "services/ground_truth/review.py", "services/ground_truth/split_plan.py",
         "services/writing_memory/fact_filter.py")
 _exempt("an agency's saved plan is the plan of its day; the next plan reads today's atoms",
         "services/acp_planning/quarter.py")
+_exempt("the weekly place card sample is a snapshot of the week it was drawn (card ids, strata, weights from the live "
+        "atoms of that day); a later tour change is picked up by the next week's draw (AA-1402)",
+        "services/acp_shared/place_card_sample.py")
 _exempt("stores the address of a trip page and whether it answers; the page is drawn from the tour at request time",
         "api/routers/v1_trip_page.py")
 _exempt("the id of an atom is the hash of its place and action, so a stored vector always fits its atom",

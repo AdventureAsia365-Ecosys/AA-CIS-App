@@ -265,7 +265,8 @@ async def test_workspace_shape_for_a_synthetic_tour(stubs):
     assert out["photos"] == {"available": True, "count": 0, "chosen_photo_id": None, "cover": None, "items": []}
     assert out["prices"]["reference"]["available"] and out["prices"]["reference"]["status"] == "suggested"
     assert out["supplier"] == {"available": True, "supplier": None, "provider_text": "Orsk Trails"}
-    assert out["history"] == {"available": True, "versions": [], "reviews": [], "lifecycle": []}
+    assert out["history"] == {"available": True, "versions": [], "reviews": [], "lifecycle": [],
+                              "waiting": {"available": True, "reviews": [], "draft": None}}
     ids = [i["id"] for i in out["missing"]["items"]]
     assert "atoms.tours" in ids and "reference_price.suggested" in ids and "booking.no_trip_plan" in ids
     assert "supplier.not_linked" in ids

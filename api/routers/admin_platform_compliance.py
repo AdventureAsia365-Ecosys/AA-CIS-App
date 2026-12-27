@@ -59,6 +59,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from api.core.staff_authz import COMPLIANCE_WRITE, has_perm, request_staff_identity, staff_policy
 from api.services import compliance, compliance_calendar, compliance_exceptions, compliance_obligations
 from api.services.platform_apps import relay_authorization
+from shared.admin_limits import HighImpactReason
 
 router = APIRouter(prefix="/admin/platform/compliance", tags=["admin-platform-compliance"],
                    dependencies=[Depends(staff_policy)])
@@ -170,7 +171,7 @@ class ComplianceExceptionBody(BaseModel):
     subject_kind: Literal["control", "check", "vulnerability"]
     subject_ref: str = Field(min_length=1, max_length=80)
     title: str = Field(min_length=3, max_length=160)
-    reason: str = Field(min_length=20, max_length=2000)
+    reason: HighImpactReason = Field(min_length=20, max_length=2000)
     compensating: Optional[str] = Field(None, max_length=2000)
     risk_level: Literal["low", "medium", "high"]
     expires_on: date
@@ -185,7 +186,7 @@ class ComplianceDecisionBody(BaseModel):
 class ComplianceReviewBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    notes: str = Field(min_length=20, max_length=4000)
+    notes: HighImpactReason = Field(min_length=20, max_length=4000)
     actions: Optional[str] = Field(None, max_length=4000)
     period: Optional[date] = None
 

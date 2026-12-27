@@ -49,9 +49,8 @@ export function EditorStatus({ outcome, onOutcome, loading, error, unavailable, 
 }
 
 /** One row of an editor list: name, badges and a details line at the left, the actions at the right. */
-export function EditorRow({ testId, dim, title, details, actions }: {
+export function EditorRow({ testId, title, details, actions }: {
   testId: string;
-  dim: boolean;
   title: React.ReactNode;
   details: React.ReactNode;
   actions?: React.ReactNode;
@@ -59,7 +58,7 @@ export function EditorRow({ testId, dim, title, details, actions }: {
   return (
     <div data-testid={testId} style={{
       display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", padding: `${SPACE.sm} ${SPACE.md}`, background: K.line2,
-      borderRadius: RADIUS.sm, opacity: dim ? 0.75 : 1,
+      borderRadius: RADIUS.sm,
     }}>
       <span style={{ flex: "1 1 260px", minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
         <span style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>{title}</span>

@@ -1,0 +1,36 @@
+// app/admin/upload/sendDecision.ts — the calls of Duplicate Review (moved out of page.tsx, AA-1307).
+
+import { FACT_DRAFT_HAND_MADE, refusalText } from "@/lib/factDraftErrors";
+import type { MergeChoice } from "./MergePanel";
+import { decisionBody, type Decision, type StagingItem } from "./stagingDecisions";
+
+/** The staged rows of the given imports; throws when one of them cannot be read (never "no duplicates"). */
+export async function readStaged(batchIds: string[]): Promise<StagingItem[]> {
+  const lists = await Promise.all(batchIds.map(async (id) => {
+    const res = await fetch(`/api/admin/upload-staging/${id}`);
+    if (!res.ok) throw new Error(String(res.status));
+    return ((await res.json()).items ?? []) as StagingItem[];
+  }));
+  return lists.flat();
+}
+
+export type DecisionSent = { ok: boolean; notice?: string; failure?: string };
+
+// One staged row's decision. `notice`: AA-1427, the sheet's SKU is another tour's (the server names the row and the
+// SKU the tour kept); `failure`: the refusal line shown for the row. A network error is a plain failure (no line).
+export async function sendDecision(item: StagingItem, dec: Decision, merge: MergeChoice | undefined,
+                                   handMade: string): Promise<DecisionSent> {
+  try {
+    const res = await fetch(`/api/admin/upload-staging/${item.staging_id}/decide`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(decisionBody(dec, merge)),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) return { ok: true, notice: body?.sku_refused?.message || undefined };
+    const why = refusalText(body, String(res.status), { [FACT_DRAFT_HAND_MADE]: handMade });
+    return { ok: false, failure: `${item.incoming.src_name || "—"}: ${why}` };
+  } catch {
+    return { ok: false };
+  }
+}

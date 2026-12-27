@@ -4,12 +4,13 @@
 // POST /admin/platform/staff/{id}/reset-sign-in): an owner on a company sign-in turns off another person's
 // authenticator app and signs them out everywhere; the person then signs in with the e-mail code and sets up a new
 // authenticator on /security. The password does not change.
-// No imports: testable with node --test.
+// Type imports only: testable with node --test.
 
-/** The shortest reason the API accepts (api/services/settings_registry.REASON_MIN, the platform-wide minimum). */
-export const REASON_MIN = 20;
-/** The longest reason kept (api/services/staff_sign_in_reset.REASON_MAX). */
+/** The longest reason kept (api/services/staff_sign_in_reset.REASON_MAX). The shortest is a setting: lib/pageLimits.ts. */
+// technical-constant: the audit row holds 500 characters
 export const REASON_MAX = 500;
+
+import type { ReasonRule } from "./pageLimits";
 
 export const resetPath = (staffId: string) => `/api/admin/platform/staff/${encodeURIComponent(staffId)}/reset-sign-in`;
 
@@ -37,9 +38,9 @@ export function cleanReason(reason: string): string {
   return reason.replace(/[​-‏‪-‮⁠-⁩﻿]/g, "").replace(/[\x00-\x1f\x7f-\x9f\s]+/g, " ").trim();
 }
 
-export function reasonOk(reason: string): boolean {
-  const n = cleanReason(reason).length;
-  return n >= REASON_MIN && n <= REASON_MAX;
+/** Is the cleaned reason as long as the high-impact rule asks? */
+export function reasonOk(reason: string, rule: ReasonRule): boolean {
+  return rule.ok(cleanReason(reason));
 }
 
 /** What the page tells the owner after the call (keys of the reset messages). */

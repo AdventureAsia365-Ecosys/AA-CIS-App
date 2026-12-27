@@ -8,7 +8,7 @@ Parts (each under the 800-line file ratchet of .github/code-health.json):
   _shared         the one `router` (prefix /admin, staff_policy_if_staff), `logger`, the helpers several parts share
   _engine         the S1 rewrite engine of one tour (_execute_run_tour, _run_tour_safe)
   _revalidate     the S1 re-validation of an edited version (_revalidate_tour)
-  runs            run-tour, SEO prefetch, async jobs, progress, Bedrock batch, brand rules
+  runs            run-tour-async, SEO prefetch, async jobs, progress, Bedrock batch, brand rules
   uploads         upload URL, ingest-s3, upload staging, raw tour lifecycle, upload history
   tours           tours-ready / trashed / all tours, CSV export, export audit
   review          Review Queue (queue, claims, approve, reject, supersede, dismiss)
@@ -47,12 +47,13 @@ from api.routers.admin_pipeline import _shared, _engine, _revalidate, _publish  
 from api.routers.admin_pipeline import (  # noqa: F401  route parts, in the original route order
     runs, uploads, tours, review, versions, tour_detail, drafts, fact_drafts, metrics, brands, brand_identity, billing,
     review_days, review_assign, review_batch, sheet_backfill, review_sentences, review_sync,
+    rewrite_runs,
 )
 from api.routers.admin_pipeline._shared import router
 
 _PARTS = (_shared, _engine, _revalidate, _publish, runs, uploads, tours, review, versions, tour_detail, drafts,
           fact_drafts, metrics, brands, brand_identity, billing, review_days, review_assign, review_batch,
-          sheet_backfill, review_sentences, review_sync)
+          sheet_backfill, review_sentences, review_sync, rewrite_runs)
 
 for _part in _PARTS:
     for _name, _value in vars(_part).items():

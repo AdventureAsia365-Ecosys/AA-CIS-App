@@ -1,0 +1,4 @@
+{
+  "_doc": "AA-1468 (decision D6 b): the tech lead's labelled precision of each day-oracle code, counts only. A code in enforce mode (services/quality/day_oracle.py DAY_ORACLE_MODES) acts only when its row here has at least cis.quality.day_oracle_enforce_min_labels tech-lead labels and a precision of at least cis.quality.day_oracle_enforce_precision_floor (services/quality/day_oracle_gate.py). Agent pre-labels are listed and never counted (not counted for TL-10). Fill a row with scripts/aa925/day_oracle_report.py --labels; the labelled samples stay in the private root audit folder named by evidence.",
+  "codes": {}
+}

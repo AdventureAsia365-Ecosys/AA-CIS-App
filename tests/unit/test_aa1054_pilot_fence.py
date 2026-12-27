@@ -214,6 +214,8 @@ CASES = [
     pytest.param(ADMIN_E2E, "admin", ("cis-admin",), False, id="a10b-admin"),
     pytest.param(CS_E2E, "customer_success", ("cis-customer_success",), False, id="a10d-cs"),
     pytest.param(OWNER_E2E, "admin", ("cis-admin", "booking-admin"), True, id="a10h-owner"),
+    pytest.param(OWNER_E2E, "admin", ("cis-admin", "booking-admin", "crm-platform-admin"), True,
+                 id="a10h-2-owner-crm-admin"),   # AA-1467 (S320)
     pytest.param(CONTENT_E2E, "content", ("cis-content",), False, id="a10-content"),
 ]
 

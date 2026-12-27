@@ -21,7 +21,7 @@ export const ROUTE_WATCH_API = "/api/admin/ai-gateway/route-watch/run";
 export const ROUTE_KEY = ["ai-gateway", "route-trace"] as const;
 export const ROUTE_WINDOWS = ["1h", "24h", "7d"] as const;
 export type RouteWindow = (typeof ROUTE_WINDOWS)[number];
-export const TEST_MAX_REQUESTS = 6;
+export const TEST_MAX_REQUESTS = 6;   // technical-constant: bound of one manual test, same as the API's
 export const DEFAULT_STAGE = "*";
 
 export type RouteOutcome = "primary" | "fallback" | "no_answer";

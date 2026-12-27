@@ -20,6 +20,7 @@ from api.routers import admin_platform
 from api.services import staff_directory as sd
 from api.services import staff_sign_in_reset as reset
 from services.jobs import staff_security_notice_email_job as notice
+from shared import admin_limits
 from tests.unit.aa854_cognito_staff import ISS
 from tests.unit.test_aa816_staff_directory_writes import (  # noqa: F401 — issuer and stubbed are fixtures
     POOL, StaffDB, _client, _h, issuer, stubbed,
@@ -100,7 +101,7 @@ def _user(email: str = TARGET) -> dict:
 # ── Validation helpers ───────────────────────────────────────────────────────────────────────────
 
 def test_reason_needs_the_platform_minimum_after_cleaning():
-    assert reset.REASON_MIN == 20
+    assert admin_limits.high_impact_reason_min() == 20
     with pytest.raises(reset.ResetRefused) as err:
         reset.require_reason("too short")
     assert (err.value.status, err.value.code) == (422, "reason_too_short")

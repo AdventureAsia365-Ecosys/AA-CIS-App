@@ -28,6 +28,7 @@ from tests.unit.test_aa816_staff_directory_writes import StaffDB
 
 OWNER_E2E = "e2e-owner@e2e-mail.lumiguides.it.com"
 OWNER_GROUPS = ("cis-admin", "booking-admin")
+OWNER_CRM_ADMIN_GROUPS = ("cis-admin", "booking-admin", "crm-platform-admin")   # AA-1467 A10h-2
 EMAIL_CODE_AMR = ["email_otp"]
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -39,6 +40,9 @@ def test_constants():
     assert e2e_staff.E2E_OWNER_TEST_STAFF_ROLE == "admin" == e2e_staff.E2E_OWNER_BOOKING_ROLE
     assert e2e_staff.E2E_OWNER_GROUPS == frozenset(OWNER_GROUPS)
     assert "crm-platform-admin" not in e2e_staff.E2E_OWNER_GROUPS
+    # AA-1467 (A10h-2): exactly two sets, the second adds crm-platform-admin and nothing else.
+    assert e2e_staff.E2E_OWNER_CRM_ADMIN_GROUPS == frozenset(OWNER_CRM_ADMIN_GROUPS)
+    assert e2e_staff.E2E_OWNER_GROUP_SETS == {frozenset(OWNER_GROUPS), frozenset(OWNER_CRM_ADMIN_GROUPS)}
     # NOT in the read-only map; in the Dev-only address set (environment guards) and the Booking grant map.
     assert OWNER_E2E not in e2e_staff.DEV_ONLY_E2E_STAFF_ROLES
     assert e2e_staff.DEV_ONLY_E2E_ADDRESSES == frozenset(e2e_staff.DEV_ONLY_E2E_STAFF_ROLES) | {OWNER_E2E}
@@ -145,10 +149,47 @@ async def test_resolve_refuses_it_outside_dev(issuer, directory, monkeypatch, va
                                                                       "e2e_not_allowed_here")
 
 
+@pytest.mark.asyncio
+async def test_the_crm_admin_set_resolves_like_the_two_group_set(issuer, directory, monkeypatch, switch):
+    # AA-1467 (A10h-2): the extra CRM group changes nothing in CIS (same role, owner marker, flags, capabilities).
+    _set_env(monkeypatch, "dev")
+    _owner_row(directory)
+    base = await staff_identity.authenticate(directory, _owner_token(issuer))
+    crm = await staff_identity.authenticate(directory, _owner_token(issuer, groups=OWNER_CRM_ADMIN_GROUPS))
+    assert (crm.role, crm.is_owner, crm.e2e_owner, crm.e2e_read_only, crm.e2e_allowlisted_writes) == (
+        "admin", True, True, False, False)
+    assert crm.capabilities == base.capabilities
+
+
+@pytest.mark.parametrize("value", NOT_DEV)
+@pytest.mark.asyncio
+async def test_the_crm_admin_set_is_refused_outside_dev(issuer, directory, monkeypatch, value, switch):
+    _set_env(monkeypatch, value)
+    _owner_row(directory)
+    with pytest.raises(staff_identity.StaffAuthError) as exc:
+        await staff_identity.authenticate(directory, _owner_token(issuer, groups=OWNER_CRM_ADMIN_GROUPS))
+    assert exc.value.reason == "e2e_not_allowed_here"
+
+
+@pytest.mark.asyncio
+async def test_the_crm_admin_set_on_another_e2e_address_is_refused(issuer, directory, monkeypatch, switch):
+    # The A10h-2 set belongs to the E2E owner address alone: on the read-only A10b admin it is still refused.
+    _set_env(monkeypatch, "dev")
+    _owner_row(directory)
+    with pytest.raises(staff_identity.StaffAuthError) as exc:
+        await staff_identity.authenticate(
+            directory, _owner_token(issuer, email=ADMIN_E2E, groups=OWNER_CRM_ADMIN_GROUPS))
+    assert exc.value.status == 403
+
+
 @pytest.mark.parametrize("groups", [
-    ("cis-admin",), ("cis-admin", "booking-admin", "crm-platform-admin"), ("cis-admin", "cis-content"),
+    ("cis-admin",), ("cis-admin", "cis-content"),
     ("cis-admin", "booking-finance"), ("cis-admin", "booking-admin", "cis-custom"),
     ("cis-content_lead", "booking-admin"),
+    # AA-1467: only the exact A10h-2 set adds a CRM group; another CRM group, a fourth group or a partial set is refused
+    ("cis-admin", "booking-admin", "crm-ops"), ("cis-admin", "booking-admin", "crm-support"),
+    ("cis-admin", "booking-admin", "crm-platform-admin", "crm-ops"), ("cis-admin", "crm-platform-admin"),
+    ("cis-admin", "booking-admin", "crm-platform-admin", "booking-finance"),
 ])
 @pytest.mark.asyncio
 async def test_any_other_group_set_is_refused(issuer, directory, monkeypatch, groups, switch):
@@ -466,5 +507,37 @@ def test_the_business_owner_marker_refuses_the_e2e_owner_as_target():
 def test_the_reconcile_lists_it_as_a_known_e2e_identity():
     k = sr.KNOWN_E2E_STAFF[OWNER_E2E]
     assert k.clause == "ADR 0006a A10h" and k.groups == frozenset(OWNER_GROUPS) and k.directory_role == "admin"
-    assert k.other_groups == () and "A10h" in sr.KNOWN_E2E_NOTE
+    assert k.other_groups == (frozenset(OWNER_CRM_ADMIN_GROUPS),) and "A10h" in sr.KNOWN_E2E_NOTE
     assert "never the business owner" in k.reason and "not read-only" in k.reason
+    assert k.allows(set(OWNER_GROUPS)) and k.allows(set(OWNER_CRM_ADMIN_GROUPS))
+    assert not k.allows({"cis-admin", "booking-admin", "crm-ops"})
+    assert not k.allows({*OWNER_CRM_ADMIN_GROUPS, "crm-support"})
+
+
+def _reconcile_owner(groups: tuple[str, ...], crm_grants: tuple[str, ...] = ()) -> dict:
+    """The E2E owner in Cognito with ``groups`` and its directory row (admin, Booking admin grant), on Dev."""
+    user = {"Username": "s-owner", "UserStatus": "CONFIRMED", "Enabled": True,
+            "Attributes": [{"Name": "sub", "Value": "s-owner"}, {"Name": "email", "Value": OWNER_E2E}]}
+    members: dict[str, list] = {g: [] for g in sr.STAFF_GROUPS}
+    for g in groups:
+        members[g] = [user]
+    rows = [{"id": "id-owner", "username": "e2e-owner", "role": "admin", "is_active": True, "email": OWNER_E2E,
+             "cognito_iss": ISS, "cognito_sub": "s-owner"}]
+    grants = [{"admin_user_id": "id-owner", "app": "booking", "role": "admin"},
+              *({"admin_user_id": "id-owner", "app": "crm", "role": r} for r in crm_grants)]
+    return sr.reconcile([user], members, rows, grants, issuer=ISS, breakglass="admin@adventure.asia",
+                        known_e2e=True)
+
+
+@pytest.mark.parametrize("groups", [OWNER_GROUPS, OWNER_CRM_ADMIN_GROUPS])
+def test_the_reconcile_reports_both_owner_sets_as_known_without_drift(groups):
+    report = _reconcile_owner(groups)
+    owner_drift = [d for d in report["group_drift"] if d.get("email") == OWNER_E2E]
+    assert owner_drift == []
+    assert [k["clause"] for k in report["known_e2e_exceptions"] if k["email"] == OWNER_E2E] == ["ADR 0006a A10h"]
+
+
+def test_the_reconcile_reports_another_crm_group_on_the_owner_as_drift():
+    report = _reconcile_owner(("cis-admin", "booking-admin", "crm-ops"))
+    assert [d["kind"] for d in report["group_drift"] if d.get("email") == OWNER_E2E] == ["crm_role"]
+    assert not [k for k in report["known_e2e_exceptions"] if k["email"] == OWNER_E2E]

@@ -116,7 +116,7 @@ export const WRITING_MEMORY_GUIDE_VI: GuideContent = {
             + "do bạn từ chối (không phải do lint). Vì vậy lần Khai thác quy tắc tới sẽ soạn lại cụm của nó, với một "
             + "lượt gọi tính phí mới. Nếu lần sửa có văn bản của tenant, tên thương hiệu tenant hoặc từ bị cấm, hoặc quá "
             + "dài, sẽ không lưu gì và một thông báo lỗi nói lý do.",
-          "Từ chối (ứng viên): nhập lý do (ít nhất 3 ký tự), rồi bấm Từ chối.",
+          "Từ chối (ứng viên): nhập lý do (ô nhập ghi rõ độ dài), rồi bấm Từ chối.",
           "Chạy R0: miễn phí, không gọi model. Với quy tắc T9, nó phát lại quy tắc trên 300 bài T9 đã lưu mới nhất (đã "
             + "duyệt hoặc bị giữ, 90 ngày gần nhất) và các tín hiệu của trình viết. Với quy tắc A1 hoặc T2, nó chỉ đọc "
             + "tín hiệu: không phát lại bài nào. Nó chạy trên worker và mất vài phút. Khi job xong, hãy đóng rồi mở lại "
@@ -125,7 +125,7 @@ export const WRITING_MEMORY_GUIDE_VI: GuideContent = {
             + "cho tới khi mọi điều kiện kích hoạt đều thỏa (liệt kê ở 'Đọc trạng thái và nhãn'). Sau cú bấm, lần viết "
             + "T9 tới nhận quy tắc. Quy tắc có Phạm vi Nền tảng đến với các lần viết T9 của mọi tenant, nên cần chủ "
             + "chương trình đồng ý trước khi bạn bấm. Trang không kiểm điều này.",
-          "Quay lui (chỉ quy tắc đang hoạt động): nhập lý do (ít nhất 3 ký tự), rồi bấm. Quy tắc thành bị từ chối, và "
+          "Quay lui (chỉ quy tắc đang hoạt động): nhập lý do (ô nhập ghi rõ độ dài), rồi bấm. Quy tắc thành bị từ chối, và "
             + "lần viết tới không còn nhận nó.",
           "Nguồn gốc: mọi tín hiệu đứng sau quy tắc, với nguồn và trước/sau của nó. Hãy đọc trước khi kích hoạt bất cứ "
             + "thứ gì.",
@@ -179,7 +179,7 @@ export const WRITING_MEMORY_GUIDE_VI: GuideContent = {
             + "phạm, hoặc không áp dụng cho bản rỗng), các con số và, khi vi phạm, id của các văn bản lỗi. Không gọi "
             + "model, không tốn tiền, không thay đổi gì: chỉ lượt kiểm hằng giờ mới quay lui.",
           "Quay lui (ngăn chi tiết, đang hoạt động, có bản trước) và Từ chối (nháp, đã đánh giá hoặc đã duyệt): nhập "
-            + "lý do ít nhất 3 ký tự trước. Bản đã quay lui không bao giờ trở lại: muốn sửa thì làm bản mới.",
+            + "lý do trước (ô nhập ghi rõ độ dài). Bản đã quay lui không bao giờ trở lại: muốn sửa thì làm bản mới.",
         ] },
         { kind: "paragraph", text: "Ngăn chi tiết còn hiện từng lần chạy bằng chứng (loại, kết luận, đầu vào, khác biệt "
           + "byte, mã băm đã lưu tái tạo được, mã băm prompt) và dấu vân tay mà lượt quét cần kiểm lại so sánh: golden "

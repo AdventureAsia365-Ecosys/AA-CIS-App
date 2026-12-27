@@ -6,7 +6,7 @@ row is ``na`` with the source's reason, and nothing is guessed. ``polarity`` say
 
 - ``coverage``  missing = denominator − value (``atoms.tours``: live tours without atoms);
 - ``defect``    missing = value, the denominator is context only (``atoms.older_than_master``);
-- ``threshold`` missing = max(0, value − limit) (``paa.demand_age_days`` ≤ 30);
+- ``threshold`` missing = max(0, value − limit) (``paa.demand_age_days``; the limit is a setting);
 - ``equal``     missing = |denominator − value| (``tp.tours``: TripPlanner must serve exactly the live set).
 
 ``kind``: ``must`` (automatic; a gap above the expected one is a defect, red), ``backlog`` (needs a manual or paid run;
@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Literal, Optional
 
 from services.seo_intelligence.seed_builder import DFS_LOCATION_MAP
+from shared import admin_limits, ops_thresholds, settings
 
 Kind = Literal["must", "backlog", "info"]
 Polarity = Literal["coverage", "defect", "threshold", "equal"]
@@ -48,13 +49,32 @@ class Row:
     denominator_label: Optional[str] = None
     expected: Optional[Num] = None
     expected_note: Optional[str] = None
-    limit: Optional[int] = None
+    # AA-1255: the settings the row is judged by or names, read when the page is built. "limit" is the limit of a
+    # threshold row; every value may appear as {name} in the label and the expected note.
+    terms: Optional[Callable[[], dict[str, Any]]] = None
     issue: Optional[str] = None
     drill: Optional[str] = None
     sources: tuple[str, ...] = field(default=())   # every source the row reads (for the hover text)
     # AA-1055: a row that applies only in some contexts (a research market no tenant targets). Evaluated like
     # `value`; a 0 hides the row from the page. A failed source keeps it (na with the reason), so a failure is seen.
     shown_if: Optional[Num] = None
+
+
+def _recompute_terms() -> dict:
+    return {"limit": round(ops_thresholds.recompute_lag_limit_s() / 60)}
+
+
+def _demand_age_terms() -> dict:
+    return {"limit": admin_limits.demand_age_max_days()}
+
+
+def _crm_pass_terms() -> dict:
+    return {"limit": admin_limits.crm_pass_max_minutes()}
+
+
+def _research_terms() -> dict:
+    return {"stale_pct": f"{100 * ops_thresholds.research_stale_share():g}",
+            "fresh_days": settings.get("cis.seo.research_volume_fresh_days")}
 
 
 def f(src: str, name: str) -> Num:
@@ -304,19 +324,21 @@ ROWS: tuple[Row, ...] = (
         expected_note="alias / Subject / brand-fit / angle request keeps them",
         drill="/admin/atom-curation?section=segment", sources=("gc",)),
     Row("recompute.lifecycle_waiting", "aseries",
-        "Tour on/off events waiting over 30 minutes for a finished recompute", f("recompute_lag", "waiting_over_limit"),
+        "Tour on/off events waiting over {limit} minutes for a finished recompute",
+        f("recompute_lag", "waiting_over_limit"),
         "must", "defect", unit="events", denominator=f("recompute_lag", "events"),
         denominator_label="tour on/off events, last 30 days",
-        expected_note="the 2-hourly sweep queues a recompute; the ops alert fires at 30 minutes", drill="/admin/jobs",
-        sources=("recompute_lag",)),
+        expected_note="the 2-hourly sweep queues a recompute; the ops alert fires at {limit} minutes",
+        drill="/admin/jobs", terms=_recompute_terms, sources=("recompute_lag",)),
     Row("recompute.lifecycle_lag_max", "aseries",
         "Slowest tour on/off event to a finished recompute, last 30 days", f("recompute_lag", "lag_max_min"), "info",
-        "threshold", unit="minutes", limit=30, expected_note="target at most 30 minutes", drill="/admin/jobs",
-        sources=("recompute_lag",)),
+        "threshold", unit="minutes", terms=_recompute_terms, expected_note="target at most {limit} minutes",
+        drill="/admin/jobs", sources=("recompute_lag",)),
     Row("recompute.lifecycle_late", "aseries",
-        "Tour on/off events whose recompute finished over 30 minutes later, last 30 days", f("recompute_lag", "late"),
+        "Tour on/off events whose recompute finished over {limit} minutes later, last 30 days",
+        f("recompute_lag", "late"),
         "info", "defect", unit="events", denominator=f("recompute_lag", "followed"),
-        denominator_label="events followed by a finished recompute", drill="/admin/jobs",
+        denominator_label="events followed by a finished recompute", drill="/admin/jobs", terms=_recompute_terms,
         sources=("recompute_lag",)),
     # AA-1055: per targeted market, the share of the research scope with no research or research older than the
     # volume window (AA-1120: setting cis.seo.research_volume_fresh_days)
@@ -326,10 +348,11 @@ ROWS: tuple[Row, ...] = (
           f("research", f"stale_{mk}"), "backlog", "defect", unit="places",
           denominator=f("research", "in_scope"), denominator_label="places in the research scope",
           expected=f("research", "allowed"),
-          expected_note="up to 20 % of the scope (no research, or older than 365 days; the US also counts the SERP); "
-                        "above it the daily ops check research_stale_share alerts",
+          expected_note="up to {stale_pct} % of the scope (no research, or older than {fresh_days} days; "
+                        "the US also counts the SERP); above it the daily ops check research_stale_share alerts",
           issue="paid research run (POST /admin/segment-research/preview, then /run)",
-          drill="/admin/seo-intelligence", sources=("research",), shown_if=f("research", f"targeted_{mk}"))
+          drill="/admin/seo-intelligence", sources=("research",),
+          terms=_research_terms, shown_if=f("research", f"targeted_{mk}"))
       for mk in DFS_MARKETS),
     Row("research.waiting_after_reatomize", "aseries",
         "Places atomized since their last research and stale in a targeted market",
@@ -359,7 +382,7 @@ ROWS: tuple[Row, ...] = (
         expected_note="no PAA exists for that place / market", drill="/admin/seo-intelligence", sources=("paa",)),
     Row("paa.demand_age_days", "aseries", "Search demand age, oldest ranking market",
         f("paa", "oldest_market_age_days"),
-        "backlog", "threshold", unit="days", limit=30, expected_note="at most 30 days",
+        "backlog", "threshold", unit="days", terms=_demand_age_terms, expected_note="at most {limit} days",
         issue="paid research refresh", drill="/admin/seo-intelligence", sources=("paa",)),
     Row("emb.landing_atoms", "aseries", "Landing-scope atoms with both vectors", f("emb", "with_both_views"),
         "backlog", unit="atoms", denominator=f("emb", "landing_scope_atoms"),
@@ -456,7 +479,7 @@ ROWS: tuple[Row, ...] = (
         denominator=f("t2", "tenant_tours"), denominator_label="tenant tours", expected_note="the tenant decides",
         drill="/admin/tenant-qa/quality", sources=("t2",)),
     Row("plan.quarters", "tenants", "Quarter plans", f("tact", "quarter_plans"), "info", unit="plans",
-        drill="/admin/tenant-qa/trace", sources=("tact",)),
+        drill="/admin/tenant-qa/quality", sources=("tact",)),
     Row("t7.proposed", "tenants", "T7 Subjects proposed", f("tact", "subjects_proposed"), "info", unit="subjects",
         drill="/admin/tenant-qa/slate", sources=("tact",)),
     Row("t7.picked", "tenants", "T7 Subjects picked", f("tact", "subjects_picked"), "info", unit="subjects",
@@ -470,11 +493,11 @@ ROWS: tuple[Row, ...] = (
         "must", "defect", unit="subjects", denominator=f("tact", "subjects_open"), denominator_label="open subjects",
         drill="/admin/tenant-qa/slate", sources=("tact",)),
     Row("t8.requests", "tenants", "T8 angle requests", f("tact", "angle_requests"), "info", unit="requests",
-        drill="/admin/tenant-qa/trace", sources=("tact",)),
+        drill="/admin/tenant-qa/quality", sources=("tact",)),
     Row("t8.inactive_atoms", "tenants", "Angle requests on replaced atoms",
         f("tact", "angle_requests_on_inactive_atom"),
         "must", "defect", unit="requests", denominator=f("tact", "angle_requests"),
-        denominator_label="angle requests", issue="follow-up open", drill="/admin/tenant-qa/trace",
+        denominator_label="angle requests", issue="follow-up open", drill="/admin/tenant-qa/quality",
         sources=("tact",)),
     Row("t9.approved", "tenants", "T9 content pieces approved", f("t9", "approved"), "info", unit="pieces",
         denominator=f("t9", "pieces"), denominator_label="pieces", drill="/admin/tenant-qa/quality", sources=("t9",)),
@@ -484,12 +507,12 @@ ROWS: tuple[Row, ...] = (
         denominator=f("t9", "pieces"), denominator_label="pieces", drill="/admin/tenant-qa/quality", sources=("t9",)),
     Row("pub.published", "tenants", "Pieces published (latest publish status)", f("t9", "pieces_published"), "info",
         unit="pieces", denominator=f("t9", "approved"), denominator_label="approved pieces",
-        drill="/admin/tenant-qa/trace", sources=("t9",)),
+        drill="/admin/tenant-qa/quality", sources=("t9",)),
     Row("pub.failed", "tenants", "Publish attempts failed (latest status per piece and channel)",
         f("t9", "publish_failed"), "must", "defect", unit="rows", denominator=f("t9", "publish_rows"),
-        denominator_label="piece x channel", drill="/admin/tenant-qa/trace", sources=("t9",)),
+        denominator_label="piece x channel", drill="/admin/tenant-qa/quality", sources=("t9",)),
     Row("deliver.pages", "tenants", "Tenant trip pages tracked", f("t9", "trip_pages"), "info", unit="pages",
-        drill="/admin/tenant-qa/trace", sources=("t9",)),
+        drill="/admin/tenant-qa/quality", sources=("t9",)),
     # ── 1.7 TripPlanner ─────────────────────────────────────────────────────────────────────────────────────────────
     Row("tp.tours", "tripplanner", "Tours served to TripPlanner (catalog.v_tour)", f("tp_layers", "served_tours"),
         "must", "equal", denominator=LIVE, denominator_label="live tours (CIS)", drill="/admin/master-content",
@@ -628,11 +651,20 @@ ROWS: tuple[Row, ...] = (
         add(f("crm", "cache_paused"), f("crm", "cache_retired")), "info", drill="/admin/tenants/agencies",
         sources=("crm",)),
     Row("crm.cache_age_min", "crm", "Minutes since the CRM's last full catalog pass", f("crm", "cache_age_min"), "must",
-        "threshold", unit="minutes", limit=120, expected_note="at most 120 minutes", drill="/admin/tenants/agencies",
-        sources=("crm",)),
+        "threshold", unit="minutes", terms=_crm_pass_terms, expected_note="at most {limit} minutes",
+        drill="/admin/tenants/agencies", sources=("crm",)),
     Row("crm.cache_failures", "crm", "CRM catalog sync failures in a row", f("crm", "cache_failures"), "must", "defect",
         unit="failures", drill="/admin/tenants/agencies", sources=("crm",)),
     Row("crm.aa_content", "crm", "AA content items published (served to the CRM)", f("aa_content", "published_items"),
         "info", unit="items", denominator=f("aa_content", "items"), denominator_label="content items",
         expected_note="retired items", drill="/admin/aa-content", sources=("aa_content",)),
+)
+
+# AA-1436 / AA-1316: the rows whose unit is one live tour and whose sources are fast-tier statements over the live set
+# (why the others are left out: :mod:`.tour`). The page links them to "Tours missing data", filtered by the row.
+TOUR_ROW_IDS: tuple[str, ...] = (
+    "master.writer_v2", "master.quality_score", "master.newer_waiting", "master.newer_rejected",
+    "seo.with_row", "seo.fresh", "seo.with_paa",
+    "atoms.tours", "atoms.older_than_master", "rank.tours", "route.tours",
+    "geo.built", "geo.served", "geo.built_not_served", "geo.graph", "card.tours", "photo.tours",
 )

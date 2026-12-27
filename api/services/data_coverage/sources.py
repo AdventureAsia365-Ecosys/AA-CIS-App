@@ -42,6 +42,7 @@ import asyncpg
 import structlog
 
 from services.acp_shared.real_questions import TOPUP_MARKET
+from shared import admin_limits
 
 from . import queries as q
 from .defs import MASTER_TENANT
@@ -62,7 +63,6 @@ TP_PLACES_WAIT_S = 16.0
 FINAL_CATALOG_REASONS = ("tenant pool not configured",)
 S3_WAIT_S = 5.0
 S3_MAX_PAGES = 10  # technical-constant: pagination loop guard
-CRM_PASS_LIMIT_MIN = 120
 
 CONTRACT_ERRORS = (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.InvalidSchemaNameError,
                    asyncpg.exceptions.InsufficientPrivilegeError, asyncpg.exceptions.UndefinedColumnError)
@@ -321,7 +321,7 @@ async def crm(ctx: Ctx) -> dict:
     age_min = None if pass_at is None else int((datetime.now(timezone.utc) - pass_at).total_seconds() // 60)
     # The CIS live set as of the CRM's last pass (critic B12-3): a tour published after it is the next pass's work.
     live = await _cis_row(ctx, q.LIVE_SINCE, MASTER_TENANT, pass_at or datetime.now(timezone.utc))
-    fresh = age_min is not None and age_min <= CRM_PASS_LIMIT_MIN
+    fresh = age_min is not None and age_min <= admin_limits.crm_pass_max_minutes()
     out = {f"agencies_{k}": int(ag.get(k) or 0) for k in ("active", "locked", "offboarding", "offboarded",
                                                          "synthetic")}
     out |= {f"members_{k}": int(mem.get(k) or 0) for k in ("active", "invited", "disabled")}

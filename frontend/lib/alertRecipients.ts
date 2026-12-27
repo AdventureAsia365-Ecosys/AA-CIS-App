@@ -37,6 +37,8 @@ export interface AlertRecipientsPage {
   topics?: RecipientTopic[];
   bootstrap: { email: string; locked: true; state: SnsState | null } | null;
   ops_fallback_email: string | null;
+  /** AA-1311: the fallback address is the bootstrap one, so `ops_fallback_email` is null but still gets the CIS mails. */
+  ops_fallback_is_bootstrap?: boolean;
   ops_mail_configured: boolean;
   recipients: AlertRecipient[];
   unmanaged: { email: string; state: SnsState }[];
@@ -99,7 +101,7 @@ export function snsStateLabel(state: SnsState | null | undefined, w: AlertWords 
 
 // Same rule as the backend (shared/alert_recipients.normalize_email) and the table CHECK (migration 251).
 const EMAIL_RE = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/;
-export const MAX_EMAIL_LEN = 254;
+export const MAX_EMAIL_LEN = 254;   // technical-constant: the longest e-mail address (RFC 5321)
 
 /** One mailbox, as the backend will accept it (the backend re-checks). */
 export function emailLooksValid(raw: string): boolean {

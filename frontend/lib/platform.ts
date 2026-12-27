@@ -252,18 +252,31 @@ export interface AuditVerifyResp {
   _cached: boolean;
 }
 
+/** The filters of the Audit log, all kept in the page's URL ("" = the default). */
 export interface AuditFilters {
-  scope: "staff" | "all";
-  actor: string;
+  /** "" = changes (without the raw request rows), "all" = everything. */
+  view: string;
+  /** "" = staff and machine rows, "all" = tenant and system rows too. */
+  scope: string;
+  /** Who, event key, route or object: one server-side search. */
+  q: string;
+  /** Prefix of the event key (the Area filter). */
   action: string;
-  route: string;
   /** YYYY-MM-DD (UTC day, inclusive) or "". */
   since: string;
   /** YYYY-MM-DD (UTC day, inclusive) or "". */
   until: string;
 }
 
-export const EMPTY_AUDIT_FILTERS: AuditFilters = { scope: "staff", actor: "", action: "", route: "", since: "", until: "" };
+export const EMPTY_AUDIT_FILTERS: AuditFilters = { view: "", scope: "", q: "", action: "", since: "", until: "" };
+export const AUDIT_SEARCH_MAX = 100; // technical-constant: the API's max_length of q
+
+/** A real calendar day (a hand-edited URL must not break the page), else "". */
+function dayOrNone(v: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return "";
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v ? v : "";
+}
 
 /** The day after a YYYY-MM-DD date, as YYYY-MM-DD (UTC; the audit `until` bound is exclusive). */
 export function nextDay(day: string): string {
@@ -275,13 +288,17 @@ export function nextDay(day: string): string {
 /** Query string for GET /admin/platform/audit. Dates are whole UTC days: since 00:00Z, until the next day's 00:00Z. */
 export function auditQuery(f: AuditFilters, cursor: string | null, limit = 100): string {
   const q = new URLSearchParams();
-  q.set("scope", f.scope);
+  q.set("view", f.view === "all" ? "all" : "changes");
+  q.set("scope", f.scope === "all" ? "all" : "staff");
   q.set("limit", String(limit));
-  if (f.actor.trim()) q.set("actor", f.actor.trim());
-  if (f.action.trim()) q.set("action", f.action.trim());
-  if (f.route.trim()) q.set("route", f.route.trim());
-  if (f.since) q.set("since", `${f.since}T00:00:00Z`);
-  if (f.until) q.set("until", `${nextDay(f.until)}T00:00:00Z`);
+  const search = f.q.trim().slice(0, AUDIT_SEARCH_MAX);
+  if (search) q.set("q", search);
+  const action = f.action.trim().slice(0, 64); // technical-constant: the API's max_length of action
+  if (action) q.set("action", action);
+  const since = dayOrNone(f.since);
+  const until = dayOrNone(f.until);
+  if (since) q.set("since", `${since}T00:00:00Z`);
+  if (until) q.set("until", `${nextDay(until)}T00:00:00Z`);
   if (cursor) q.set("cursor", cursor);
   return q.toString();
 }

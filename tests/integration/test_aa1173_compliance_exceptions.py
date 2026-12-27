@@ -121,20 +121,46 @@ async def test_unknown_control_is_refused(conn):
     assert e.value.status == 404
 
 
+# AA-1478: one frozen clock for the whole test, never the wall date at run time. The nightly started near UTC midnight
+# and the module-level NOW (collection time) and the service's own clock (test time) fell on different days. Each clock
+# is 23:59:30 UTC on the last day of a month and the wall clock is patched to the next month, so a call that read the
+# wall date would record the wrong period.
+REVIEW_CLOCKS = [datetime(2026, 11, 30, 23, 59, 30, tzinfo=timezone.utc),
+                 datetime(2026, 12, 31, 23, 59, 30, tzinfo=timezone.utc)]
+
+
+def _wall_clock_after(clock: datetime) -> type:
+    """A datetime whose now() is 31 s after ``clock`` (the next day and month): what the service would see if it read
+    the wall clock while the run crossed midnight."""
+    class WallClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return (clock + timedelta(seconds=31)).astimezone(tz or timezone.utc)
+    return WallClock
+
+
 @pytest.mark.asyncio
-async def test_one_review_a_month_and_the_review_check(conn):
+@pytest.mark.parametrize("clock", REVIEW_CLOCKS, ids=["month_end", "year_end"])
+async def test_one_review_a_month_and_the_review_check(conn, clock, monkeypatch):
+    monkeypatch.setattr(ce, "datetime", _wall_clock_after(clock))
     pool = OneConnPool(conn)
-    before = compliance_db.evaluate_review(await conn.fetchval(compliance_db.SQL_LAST_REVIEW), NOW)
+    period = clock.date().replace(day=1).isoformat()
+    before = compliance_db.evaluate_review(await conn.fetchval(compliance_db.SQL_LAST_REVIEW), clock)
     summary = {"frameworks": [{"framework": "iso27001:2022", "weighted_pct": 9.3}], "controls": {"met": 1}}
-    out = await ce.record_review(pool, {"notes": REASON}, "admin:reviewer", summary)
-    assert out["period"] == NOW.date().replace(day=1).isoformat() and out["summary"]["controls"] == {"met": 1}
+    out = await ce.record_review(pool, {"notes": REASON}, "admin:reviewer", summary, now=clock)
+    assert out["period"] == period and out["summary"]["controls"] == {"met": 1}
     with pytest.raises(ce.ComplianceRefused) as e:
-        await ce.record_review(pool, {"notes": REASON}, "admin:reviewer", summary)
+        await ce.record_review(pool, {"notes": REASON}, "admin:reviewer", summary, now=clock)
     assert e.value.code == "review_exists"
-    listed = await ce.list_reviews(pool)
-    assert listed["current_recorded"] is True and len(listed["reviews"]) >= 1
-    after = compliance_db.evaluate_review(await conn.fetchval(compliance_db.SQL_LAST_REVIEW), NOW)
-    assert after["status"] == "pass" and after["detail"]["last_date"] == NOW.date().isoformat()
+    listed = await ce.list_reviews(pool, now=clock)
+    assert listed["current_period"] == period and listed["current_recorded"] is True and len(listed["reviews"]) >= 1
+    # the review check follows the newest review: the row just recorded (reviewed_at is the database's now(), the
+    # start of this test's transaction; nothing newer exists, the suite never commits a review)
+    reviewed_at = await conn.fetchval("SELECT reviewed_at AS at FROM compliance.review WHERE review_id = $1",
+                                      out["review_id"])
+    after = compliance_db.evaluate_review(await conn.fetchval(compliance_db.SQL_LAST_REVIEW), clock)
+    assert after["status"] == "pass"
+    assert after["detail"]["last_date"] == reviewed_at.astimezone(timezone.utc).date().isoformat()
     assert before["status"] in ("fail", "pass")
 
 

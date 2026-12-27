@@ -31,13 +31,14 @@ test("Supply content: one blockers list drives the box and the Publish button", 
   assert.match(src, /title=\{whenBlocked\(draftBlockers, t\("publishBlockedTitle"\)\)\}/);
 });
 
-test("Tenant 360: the Tours label reads the API total and the tab pages on the server", () => {
-  const src = readFileSync(new URL("../app/admin/tenants/_components/TenantDetail.tsx", import.meta.url), "utf8");
-  assert.match(src, /label: tr\("tabTours", toursTotal\(data\)\)/);
+test("Tenant 360: the Tours count reads the API total and the section pages on the server", () => {
+  const src = readFileSync(new URL("../app/admin/tenants/_components/Tenant360Content.tsx", import.meta.url), "utf8");
+  const load = readFileSync(new URL("../app/admin/tenants/_components/useTenantDetails.ts", import.meta.url), "utf8");
+  assert.match(src, /total=\{toursTotal\(d\)\}/);
   assert.match(src, /return d\.pagination\?\.total \?\? d\.rewritten_tours\.length;/);
-  assert.match(src, /details\?page=\$\{toursPage\}&page_size=\$\{TOURS_PAGE_SIZE\}/);
+  assert.match(load, /details\?page=\$\{toursPage\}&page_size=\$\{TOURS_PAGE_SIZE\}/);
   assert.match(src, /<Pagination page=\{page\} total=\{total\} pageSize=\{TOURS_PAGE_SIZE\} onPage=\{onPage\} \/>/);
-  assert.doesNotMatch(src, /tr\("tabTours", data\.rewritten_tours\.length\)/);
+  assert.doesNotMatch(src, /total=\{d\.rewritten_tours\.length\}/);
 });
 
 test("Reference prices: every status the API counts as waiting has a filter (Suggested included)", async () => {

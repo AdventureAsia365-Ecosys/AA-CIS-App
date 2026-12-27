@@ -75,6 +75,7 @@ from services.ground_truth import panel as pn
 from services.ground_truth import review as rv
 from services.ground_truth import split_plan as sp
 from services.ground_truth import store
+from shared.admin_limits import OrdinaryReason
 
 logger = structlog.get_logger()
 
@@ -225,7 +226,7 @@ class RelabelBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     label: LabelLit
     claim_class: Optional[str] = Field(None, max_length=48)
-    reason: str = Field(..., min_length=3, max_length=600)
+    reason: OrdinaryReason = Field(..., min_length=3, max_length=600)
     supersedes: Optional[str] = Field(None, max_length=36)
 
 

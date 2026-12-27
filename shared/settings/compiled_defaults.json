@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql, 553_aa1428_tour_sync_settings.sql, 556_aa1431_role_tabs_setting.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql, 553_aa1428_tour_sync_settings.sql, 556_aa1431_role_tabs_setting.sql, 559_aa1402_place_card_sample_settings.sql, 560_aa1186_plan_chat_switch.sql, 561_aa1468_publish_gate_settings.sql, 563_aa1442_t2_rerun_enforced.sql, 564_aa1352_pii_scrub_fence_settings.sql, 566_aa1480_photo_public_url.sql, 568_aa1482_tour_sku_settings.sql, 569_aa1347_shared_trip_wording.sql, 570_aa1307_upload_limit_settings.sql, 571_aa1255_admin_page_limit_settings.sql, 573_aa1474_wave_settings.sql, 575_aa1305_rewrite_run_settings.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -2371,6 +2371,258 @@
    }
   },
   {
+   "key": "cis.content.place_card_sample.enabled",
+   "app": "cis",
+   "area": "content",
+   "label": "Place card weekly sample: run every week",
+   "description": "Whether the api's ops metrics sampler queues the weekly stratified sample of place cards once per ISO week, from Monday 03:00 UTC, and whether a queued sample job draws at all (off: the job ends as skipped, nothing is drawn, no exception is raised). The sample costs nothing (database reads only); the people who label it are the cost. Read by services/acp_shared/place_card_sample.py (job kind place_card_sample).",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": true,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Switches the weekly place card sample on or off. Once a week the system picks a few place cards, more often the ones many live tours use, for a person to check the place and each fact.",
+     "raise": "On: a new sample appears every Monday, and a group of cards with too many errors is reported to the tech lead.",
+     "lower": "Off: no sample is drawn and nothing is reported; wrong place cards are only found by chance.",
+     "when": "Keep it on; switch it off only for a pause, for example while every place card is being rebuilt.",
+     "example": "With the default (on), a sample is drawn every Monday morning and listed in the job's result."
+    },
+    "vi": {
+     "what": "Bật hoặc tắt mẫu kiểm thẻ địa điểm hằng tuần. Mỗi tuần hệ thống chọn vài thẻ địa điểm, ưu tiên thẻ được nhiều tour đang bán dùng, để một người kiểm địa điểm và từng thông tin.",
+     "raise": "Bật: mỗi thứ Hai có một mẫu mới, và nhóm thẻ có quá nhiều lỗi được báo cho tech lead.",
+     "lower": "Tắt: không chọn mẫu và không báo gì; thẻ sai chỉ được phát hiện tình cờ.",
+     "when": "Giữ bật; chỉ tắt khi cần tạm dừng, ví dụ trong lúc dựng lại toàn bộ thẻ địa điểm.",
+     "example": "Với mặc định (bật), mỗi sáng thứ Hai một mẫu được chọn và liệt kê trong kết quả của job."
+    }
+   }
+  },
+  {
+   "key": "cis.content.place_card_sample.min_n",
+   "app": "cis",
+   "area": "content",
+   "label": "Place card weekly sample: checked cards a group needs before its error share counts",
+   "description": "How many checked sample cards (verified or rejected) one stratum needs within the look-back window before rebuild_error_pct applies to it. A wrong identity (the card names the wrong place) is reported on its first occurrence whatever the count. Also the cards per stratum of a baseline run (python -m services.acp_shared.place_card_sample enqueue --baseline). Read by services/acp_shared/place_card_sample.py (job kind place_card_sample).",
+   "value_type": "int",
+   "unit": "cards",
+   "min_value": 5,
+   "max_value": 200,
+   "allowed_values": null,
+   "default_value": 30,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many cards of one group must have been checked before the group's error share is judged, and how many cards per group a baseline sample takes.",
+     "raise": "Higher: a judgement rests on more cards and is steadier, but a bad group is reported later.",
+     "lower": "Lower: a group is judged after fewer checks, so one unlucky card can raise a report.",
+     "when": "Keep the default while the sample is new; lower it only if a group gets too few cards to ever be judged.",
+     "example": "With the default of 30, a group is judged once 30 of its sampled cards have been checked; a wrong place is reported at once."
+    },
+    "vi": {
+     "what": "Một nhóm cần bao nhiêu thẻ đã kiểm thì mới xét tỷ lệ lỗi, và mẫu nền (baseline) lấy bao nhiêu thẻ mỗi nhóm.",
+     "raise": "Cao hơn: kết luận dựa trên nhiều thẻ hơn nên ổn định hơn, nhưng nhóm xấu bị báo muộn hơn.",
+     "lower": "Thấp hơn: nhóm được xét sau ít lần kiểm hơn, một thẻ xui có thể gây báo.",
+     "when": "Giữ mặc định khi mẫu còn mới; chỉ giảm nếu có nhóm nhận quá ít thẻ để bao giờ được xét.",
+     "example": "Với mặc định 30, một nhóm được xét khi đã kiểm 30 thẻ mẫu của nó; địa điểm sai được báo ngay."
+    }
+   }
+  },
+  {
+   "key": "cis.content.place_card_sample.new_card_days",
+   "app": "cis",
+   "area": "content",
+   "label": "Place card weekly sample: a card counts as new for (days)",
+   "description": "A place card created within this many days before the draw belongs to the stratum new_card, so the newest drafts are always checked. Read by services/acp_shared/place_card_sample.py (job kind place_card_sample).",
+   "value_type": "int",
+   "unit": "days",
+   "min_value": 1,
+   "max_value": 60,
+   "allowed_values": null,
+   "default_value": 7,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many days after it is made a place card counts as new, so the weekly sample keeps an eye on fresh cards.",
+     "raise": "Longer: more cards count as new and the new group is bigger, so its share of the sample is spread thinner.",
+     "lower": "Shorter: only the freshest cards count as new.",
+     "when": "Keep it equal to the sample's rhythm of one week; raise it if few cards are made each week.",
+     "example": "With the default of 7, the cards made in the last week form the new group."
+    },
+    "vi": {
+     "what": "Thẻ địa điểm được coi là mới trong bao nhiêu ngày sau khi tạo, để mẫu hằng tuần luôn để mắt tới thẻ mới.",
+     "raise": "Dài hơn: nhiều thẻ được coi là mới hơn, nhóm mới lớn hơn nên phần mẫu của nó bị chia mỏng hơn.",
+     "lower": "Ngắn hơn: chỉ thẻ mới nhất được coi là mới.",
+     "when": "Giữ bằng nhịp một tuần của mẫu; tăng nếu mỗi tuần tạo ít thẻ.",
+     "example": "Với mặc định 7, các thẻ tạo trong tuần vừa qua là nhóm mới."
+    }
+   }
+  },
+  {
+   "key": "cis.content.place_card_sample.rebuild_error_pct",
+   "app": "cis",
+   "area": "content",
+   "label": "Place card weekly sample: error share that raises an exception (%)",
+   "description": "The per-stratum exception threshold: when the rejected share of the checked sample cards of one stratum (latest verdict per card within the look-back window) is above this percent and the stratum has at least min_n checked cards, the tech lead gets one exception on the admin bell for that stratum and ISO week. It never starts a rebuild: rebuilding stays a click of the tech lead. Read by services/acp_shared/place_card_sample.py (job kind place_card_sample).",
+   "value_type": "numeric",
+   "unit": "%",
+   "min_value": 0.5,
+   "max_value": 50,
+   "allowed_values": null,
+   "default_value": 3,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Which share of wrong cards in one group of checked cards makes the system tell the tech lead that the group may need a rebuild.",
+     "raise": "Higher: fewer reports, but a group with many wrong cards keeps feeding wrong facts to the writers longer.",
+     "lower": "Lower: reports come at smaller error shares, with more reports that turn out to be noise.",
+     "when": "Lower it if readers find wrong places that the sample did not report; raise it if reports keep coming for groups that are fine.",
+     "example": "With the default of 3, a group with 30 checked cards is reported once more than 3 % of them (so 1 card) are wrong."
+    },
+    "vi": {
+     "what": "Tỷ lệ thẻ sai trong một nhóm thẻ đã kiểm bao nhiêu thì hệ thống báo tech lead rằng nhóm đó có thể cần dựng lại.",
+     "raise": "Cao hơn: ít báo hơn, nhưng nhóm có nhiều thẻ sai tiếp tục đưa thông tin sai cho writer lâu hơn.",
+     "lower": "Thấp hơn: báo khi tỷ lệ lỗi nhỏ hơn, có thêm những lần báo hoá ra là nhiễu.",
+     "when": "Giảm nếu người đọc thấy địa điểm sai mà mẫu không báo; tăng nếu cứ có báo cho các nhóm vẫn ổn.",
+     "example": "Với mặc định 3, một nhóm có 30 thẻ đã kiểm được báo khi hơn 3 % (tức 1 thẻ) bị sai."
+    }
+   }
+  },
+  {
+   "key": "cis.content.place_card_sample.size_per_week",
+   "app": "cis",
+   "area": "content",
+   "label": "Place card weekly sample: cards per week",
+   "description": "How many place cards the weekly sample draws (status auto_checked, weighted by the number of live tours using the card), shared between the strata (era of creation, card country other than the tour country, generic name, empty locality or region, few facts, new card). Read by services/acp_shared/place_card_sample.py (job kind place_card_sample).",
+   "value_type": "int",
+   "unit": "cards",
+   "min_value": 1,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 10,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many place cards are picked for checking each week.",
+     "raise": "Higher: errors are found sooner and each group reaches enough checked cards faster, but someone spends more time checking.",
+     "lower": "Lower: less checking time each week, but an error pattern takes longer to show.",
+     "when": "Raise it after a change of the AI that drafts the cards; lower it when every group has been clean for months.",
+     "example": "With the default of 10, about ten cards are listed every Monday."
+    },
+    "vi": {
+     "what": "Mỗi tuần chọn bao nhiêu thẻ địa điểm để kiểm.",
+     "raise": "Cao hơn: lỗi lộ ra sớm hơn và mỗi nhóm nhanh đủ số thẻ đã kiểm, nhưng người kiểm tốn thêm thời gian.",
+     "lower": "Thấp hơn: mỗi tuần kiểm ít hơn, nhưng một kiểu lỗi lâu lộ ra hơn.",
+     "when": "Tăng sau khi đổi AI soạn thẻ; giảm khi mọi nhóm đã sạch nhiều tháng.",
+     "example": "Với mặc định 10, mỗi thứ Hai có khoảng mười thẻ được liệt kê."
+    }
+   }
+  },
+  {
+   "key": "cis.content.place_card_sample.thin_max_facts",
+   "app": "cis",
+   "area": "content",
+   "label": "Place card weekly sample: a card with at most this many facts is thin",
+   "description": "A place card with at most this many stored facts belongs to the stratum thin_facts (a thin card gives the writer little to say and is often a wrong or vague place). Read by services/acp_shared/place_card_sample.py (job kind place_card_sample).",
+   "value_type": "int",
+   "unit": "facts",
+   "min_value": 0,
+   "max_value": 10,
+   "allowed_values": null,
+   "default_value": 2,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How few facts make a place card count as thin, a group the weekly sample always looks at.",
+     "raise": "Higher: more cards count as thin and the thin group is checked more broadly.",
+     "lower": "Lower: only the emptiest cards count as thin.",
+     "when": "Keep the default; change it only if the writer's own rule for thin places changes.",
+     "example": "With the default of 2, a card with two facts or fewer is in the thin group."
+    },
+    "vi": {
+     "what": "Thẻ địa điểm có ít thông tin tới mức nào thì coi là mỏng, một nhóm mà mẫu hằng tuần luôn xem.",
+     "raise": "Cao hơn: nhiều thẻ được coi là mỏng hơn và nhóm mỏng được kiểm rộng hơn.",
+     "lower": "Thấp hơn: chỉ thẻ trống nhất được coi là mỏng.",
+     "when": "Giữ mặc định; chỉ đổi khi quy tắc địa điểm mỏng của writer thay đổi.",
+     "example": "Với mặc định 2, thẻ có hai thông tin trở xuống thuộc nhóm mỏng."
+    }
+   }
+  },
+  {
+   "key": "cis.content.place_card_sample.window_days",
+   "app": "cis",
+   "area": "content",
+   "label": "Place card weekly sample: look-back for the error share (days)",
+   "description": "How many days of weekly-sample verdicts (acp_shared.audit_log, action place_card.status, details.source weekly_sample) count toward a stratum's error share; older verdicts are left out, so a stratum fixed by a rebuild is judged on its new cards. Read by services/acp_shared/place_card_sample.py (job kind place_card_sample).",
+   "value_type": "int",
+   "unit": "days",
+   "min_value": 28,
+   "max_value": 730,
+   "allowed_values": null,
+   "default_value": 182,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How far back the checks of sampled cards count when the system works out a group's error share.",
+     "raise": "Longer: more checked cards count, so judgements are steadier, but an old problem already fixed still weighs.",
+     "lower": "Shorter: only recent checks count, so a fix shows quickly, but groups reach enough checked cards more slowly.",
+     "when": "Shorten it after a rebuild of many cards; lengthen it when groups rarely reach enough checked cards.",
+     "example": "With the default of 182, the checks of about the last six months count."
+    },
+    "vi": {
+     "what": "Khi tính tỷ lệ lỗi của một nhóm, các lần kiểm thẻ mẫu tính lùi lại bao xa.",
+     "raise": "Dài hơn: nhiều thẻ đã kiểm được tính nên kết luận ổn định hơn, nhưng lỗi cũ đã sửa vẫn còn ảnh hưởng.",
+     "lower": "Ngắn hơn: chỉ tính các lần kiểm gần đây nên việc sửa lộ ra nhanh, nhưng nhóm lâu đủ số thẻ đã kiểm hơn.",
+     "when": "Rút ngắn sau khi dựng lại nhiều thẻ; kéo dài khi các nhóm hiếm khi đủ số thẻ đã kiểm.",
+     "example": "Với mặc định 182, các lần kiểm trong khoảng sáu tháng gần nhất được tính."
+    }
+   }
+  },
+  {
    "key": "cis.content.publish_two_person",
    "app": "cis",
    "area": "content",
@@ -2705,6 +2957,42 @@
    }
   },
   {
+   "key": "cis.content.s1.auto_publish_sample_pct",
+   "app": "cis",
+   "area": "content",
+   "label": "Tour rewrites: share of each automatic wave a person reads first (%)",
+   "description": "The share of the tours of each automatically published tour rewrite wave that wait in the Review Queue for a person instead of going live. Drawn per country from the open rerun wave that lists the tour: in each country the rounded-up share of its tours, so at least one tour per country while the share is above 0; a run outside any open wave is drawn alone at the same share. Every tour of the pilot agency waits whatever this value. 0 = no sample. Read by services/quality/publish_sample.py when a tour rewrite passed every check. Evidence required: the Review Queue results of the last sampled waves (how many sampled tours needed a fix).",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 0,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 5,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "maker_checker",
+   "evidence_required": true,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many of the tours an automatic rewrite wave would publish wait for a person to read and approve them first.",
+     "raise": "Higher: more tours of each wave are read before they go live, so more faults are caught early, but the reviewers get more work and those tours go live later.",
+     "lower": "Lower: fewer tours wait and waves go live faster, but a fault the checks miss is found only after go-live.",
+     "when": "Raise it for a wave after a writer or check change, or when faults were found after go-live; lower it once samples keep coming back clean. The change form asks for evidence: the Review Queue results of the last sampled waves.",
+     "example": "With the default of 5 %, a wave of 40 tours in two countries (30 and 10 tours) holds 2 tours of the first country and 1 of the second."
+    },
+    "vi": {
+     "what": "Trong các tour một đợt viết lại tự động sẽ đăng, bao nhiêu tour phải chờ một người đọc và duyệt trước.",
+     "raise": "Cao hơn: nhiều tour của mỗi đợt được đọc trước khi lên trang nên bắt lỗi sớm hơn, nhưng người duyệt nhiều việc hơn và các tour đó lên trang muộn hơn.",
+     "lower": "Thấp hơn: ít tour phải chờ, đợt lên trang nhanh hơn, nhưng lỗi các bước kiểm bỏ sót chỉ được phát hiện sau khi lên trang.",
+     "when": "Tăng cho một đợt sau khi đổi bộ viết hoặc bước kiểm, hoặc khi phát hiện lỗi sau khi lên trang; giảm khi các mẫu liên tục sạch. Form đổi giá trị yêu cầu bằng chứng: kết quả Review Queue của các đợt lấy mẫu gần nhất.",
+     "example": "Với mặc định 5 %, một đợt 40 tour ở hai nước (30 và 10 tour) giữ lại 2 tour của nước thứ nhất và 1 tour của nước thứ hai."
+    }
+   }
+  },
+  {
    "key": "cis.content.s1.custom_role_auto_publish",
    "app": "cis",
    "area": "content",
@@ -2961,6 +3249,122 @@
    }
   },
   {
+   "key": "cis.content.sku.format",
+   "app": "cis",
+   "area": "content",
+   "label": "Tour SKU: format of a new SKU",
+   "description": "How a new tour SKU is built: CC the country of the first-day place, AAA its Amadeus code, YY the year, N the trip order. The four parts keep this order; the separators and the number of N (2 to 5) can change. An older SKU stays valid and keeps naming its tour. Read by services/content_workspace/sku_format.py for the dry run of the new SKUs and to decide when an old SKU is kept as an alias.",
+   "value_type": "json",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": {
+    "pattern": "CC-AAA-YYNNN"
+   },
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The shape of a new tour SKU: country, code of the first-day place, year, trip number.",
+     "raise": "More N: the trip number has more digits, so more trips fit under one place and year; every SKU gets longer.",
+     "lower": "Fewer N: shorter SKUs, but an old trip number with more digits no longer fits and a person must decide that tour.",
+     "when": "Change it only when the business owner changes the SKU rule, and run the dry run of the new SKUs again afterwards.",
+     "example": "With the default CC-AAA-YYNNN, trip 28 from Bangkok in Thailand collected in 2026 is TH-BKK-26028."
+    },
+    "vi": {
+     "what": "Dạng của một SKU tour mới: nước, mã của điểm ngày đầu, năm, số thứ tự tour.",
+     "raise": "Nhiều N hơn: số thứ tự có nhiều chữ số hơn nên chứa được nhiều tour hơn cho một nơi trong một năm; mọi SKU dài hơn.",
+     "lower": "Ít N hơn: SKU ngắn hơn, nhưng số thứ tự cũ có nhiều chữ số hơn thì không vừa và tour đó phải có người quyết định.",
+     "when": "Chỉ đổi khi chủ doanh nghiệp đổi quy tắc SKU, rồi chạy lại bản chạy thử của SKU mới.",
+     "example": "Với mặc định CC-AAA-YYNNN, tour số 28 đi từ Bangkok, Thái Lan, thu thập năm 2026 là TH-BKK-26028."
+    }
+   }
+  },
+  {
+   "key": "cis.content.sku.place_codes",
+   "app": "cis",
+   "area": "content",
+   "label": "Tour SKU: Amadeus codes confirmed by staff",
+   "description": "The Amadeus code of a first-day place, as staff confirmed it: a list of country (two letters), place (the name CIS uses) and code (three letters). It wins over the public airport list (services/content_workspace/airport_codes.csv), which is used only when a place has exactly one airport of its own name or city. A place in neither stays undecided. Read by services/content_workspace/sku_places.py for the dry run of the new SKUs.",
+   "value_type": "json",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": [
+    {
+     "country": "TH",
+     "place": "Bangkok",
+     "code": "BKK"
+    }
+   ],
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Which three-letter Amadeus code a first-day place has, when the airport list has none, has two, or has another one than the old SKUs.",
+     "raise": "More entries: more tours get a proposed SKU instead of waiting for a person; a wrong entry gives every tour from that place a wrong SKU.",
+     "lower": "Fewer entries: more tours wait on the list New format with the reason that the place has no single code.",
+     "when": "Add an entry after checking the code in Amadeus, then run the dry run again. Use the place name shown on the list New format.",
+     "example": "Bangkok has two airports, so the list alone cannot decide; the entry TH, Bangkok, BKK gives its tours TH-BKK."
+    },
+    "vi": {
+     "what": "Mã Amadeus ba chữ cái của một điểm ngày đầu, khi danh sách sân bay không có mã, có hai mã, hoặc có mã khác với SKU cũ.",
+     "raise": "Nhiều dòng hơn: nhiều tour có SKU đề xuất hơn thay vì chờ người; một dòng sai làm mọi tour từ nơi đó mang SKU sai.",
+     "lower": "Ít dòng hơn: nhiều tour chờ ở danh sách Định dạng mới với lý do nơi đó chưa có một mã duy nhất.",
+     "when": "Thêm một dòng sau khi kiểm mã trong Amadeus, rồi chạy lại bản chạy thử. Dùng đúng tên nơi hiện trên danh sách Định dạng mới.",
+     "example": "Bangkok có hai sân bay nên danh sách không tự quyết được; dòng TH, Bangkok, BKK cho các tour ở đó mã TH-BKK."
+    }
+   }
+  },
+  {
+   "key": "cis.content.sku.year",
+   "app": "cis",
+   "area": "content",
+   "label": "Tour SKU: year in a new SKU",
+   "description": "The two-digit year every new tour SKU carries (the year the trip was collected; the business owner set 26 for every trip on 24/12/2026). Read by services/content_workspace/sku_format.py for the dry run of the new SKUs. SKUs already given do not change.",
+   "value_type": "int",
+   "unit": "year",
+   "min_value": 20,
+   "max_value": 99,
+   "allowed_values": null,
+   "default_value": 26,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The two digits of the year inside a new tour SKU.",
+     "raise": "A later year: SKUs proposed from now on carry it; SKUs already given stay as they are.",
+     "lower": "An earlier year: the same, with the earlier year; it can bring back numbers that are already used.",
+     "when": "Change it when the business owner says that newly collected trips belong to a new year, then run the dry run again.",
+     "example": "With the default of 26, a new SKU for Thailand, Bangkok, trip 1 is TH-BKK-26001; with 27 it is TH-BKK-27001."
+    },
+    "vi": {
+     "what": "Hai chữ số năm nằm trong SKU tour mới.",
+     "raise": "Năm sau: SKU đề xuất từ bây giờ mang năm đó; SKU đã cấp giữ nguyên.",
+     "lower": "Năm trước: tương tự với năm trước đó; có thể tạo lại số đã dùng.",
+     "when": "Đổi khi chủ doanh nghiệp nói các tour mới thu thập thuộc năm mới, rồi chạy lại bản chạy thử.",
+     "example": "Với mặc định 26, SKU mới cho Thái Lan, Bangkok, tour số 1 là TH-BKK-26001; với 27 là TH-BKK-27001."
+    }
+   }
+  },
+  {
    "key": "cis.content.supplier_link.bulk_max",
    "app": "cis",
    "area": "content",
@@ -3037,7 +3441,7 @@
    "app": "cis",
    "area": "content",
    "label": "Agency copy refresh after a fact change: alert at (% of the monthly cap)",
-   "description": "The share of cis.content.t2_rerun_monthly_cap_usd at which the operators are alerted (bell + e-mail). Seeded now (tech lead S285 A2: alert at 80 %); not enforced yet: the content refresh job reads it once it ships.",
+   "description": "The share of cis.content.t2_rerun_monthly_cap_usd, committed (spent plus rewrites still queued), at which the operators are alerted (bell + e-mail, once a month; the cap itself alerts once a month too). Read by the agency copy follow of the source change fan-out (tech lead S285 A2: alert at 80 %).",
    "value_type": "pct",
    "unit": "%",
    "min_value": 1,
@@ -3050,17 +3454,17 @@
    "evidence_required": false,
    "env_override": null,
    "cache_s": 30,
-   "enforced": false,
+   "enforced": true,
    "guide": {
     "en": {
-     "what": "How much of the monthly cap of the automatic agency-copy refresh may be spent before the team gets an alert. Not used yet: the automatic refresh is still being built.",
+     "what": "How much of the monthly cap of the automatic agency-copy refresh may be committed (spent plus rewrites still queued) before the team gets an alert.",
      "raise": "The alert comes later, closer to the cap; less noise, less time to react before refreshes stop.",
      "lower": "The alert comes earlier; more time to raise the cap or pause before the agencies' copies stop refreshing.",
      "when": "Lower it if the cap is often reached before anyone notices; raise it if the alert fires every month without action.",
      "example": "With the default of 80 % and a cap of 10 USD, the alert fires once 8 USD is spent in the month."
     },
     "vi": {
-     "what": "Phần trăm của mức trần tháng của việc tự làm mới bản đại lý được chi trước khi nhóm nhận cảnh báo. Chưa dùng: phần tự làm mới đang được xây.",
+     "what": "Phần trăm của mức trần tháng của việc tự làm mới bản đại lý được cam kết (đã chi cộng các lượt viết lại còn chờ) trước khi nhóm nhận cảnh báo.",
      "raise": "Cảnh báo đến muộn hơn, gần mức trần hơn; ít ồn hơn, ít thời gian xử lý hơn trước khi việc làm mới dừng.",
      "lower": "Cảnh báo đến sớm hơn; có thêm thời gian để tăng trần hoặc tạm dừng trước khi bản của đại lý ngừng được làm mới.",
      "when": "Giảm nếu mức trần thường bị chạm trước khi có người để ý; tăng nếu cảnh báo bật hằng tháng mà không ai cần làm gì.",
@@ -3073,7 +3477,7 @@
    "app": "cis",
    "area": "content",
    "label": "Agency copy refresh after a fact change: monthly cap (USD)",
-   "description": "The billed model cost a calendar month (UTC) may spend on the automatic rewrite of the agencies' tour copies when a tour's facts change (FactSheet diff; wording-only edits never trigger it). At the cap the copies are only marked stale and the agencies notified. Seeded now (tech lead S285 A2: 10 USD a month on Dev, alert at 80 %, cis.content.t2_rerun_alert_pct); not enforced yet: the content refresh job reads it once it ships.",
+   "description": "The billed model cost a calendar month (UTC) may spend on the automatic rewrite of the agencies' tour copies when a tour's facts change (FactSheet diff; wording-only edits never trigger it; a copy the agency edited by hand is kept). A copy is queued only while the month's spend plus the rewrites still queued stays within the cap; past it the copies are only marked stale and the agencies notified. Read by the agency copy follow of the source change fan-out (tech lead S285 A2: 10 USD a month on Dev, alert at 80 %, cis.content.t2_rerun_alert_pct).",
    "value_type": "usd",
    "unit": "USD/month",
    "min_value": 0,
@@ -3086,17 +3490,17 @@
    "evidence_required": false,
    "env_override": null,
    "cache_s": 30,
-   "enforced": false,
+   "enforced": true,
    "guide": {
     "en": {
-     "what": "The most a month may spend on rewriting the agencies' copies of a tour automatically when the tour's facts change. Not used yet: the automatic refresh is still being built, so nothing spends against it today.",
+     "what": "The most a month may spend on rewriting the agencies' copies of a tour automatically when the tour's facts change. A copy an agency edited by hand is never rewritten, and a wording-only change never triggers a rewrite.",
      "raise": "More agency copies follow a fact change on their own within the month; the model bill can grow with it.",
      "lower": "Fewer automatic rewrites; past the cap the copies are only marked out of date and the agencies are told to refresh them.",
      "when": "Raise it when the alert fires early in the month and agencies wait for refreshed copies; lower it when the bill matters more than freshness.",
      "example": "With the default of 10 USD, about 40 to 80 agency copies can be refreshed a month at the measured cost per copy."
     },
     "vi": {
-     "what": "Số tiền tối đa một tháng được chi để tự viết lại bản tour của các đại lý khi dữ kiện của tour thay đổi. Chưa dùng: phần tự làm mới đang được xây, nên hiện chưa có khoản chi nào tính vào mức này.",
+     "what": "Số tiền tối đa một tháng được chi để tự viết lại bản tour của các đại lý khi dữ kiện của tour thay đổi. Bản đại lý đã tự sửa không bao giờ bị viết lại, và thay đổi chỉ về câu chữ không kích hoạt việc viết lại.",
      "raise": "Nhiều bản của đại lý tự theo kịp thay đổi dữ kiện trong tháng hơn; hoá đơn model có thể tăng theo.",
      "lower": "Ít lượt tự viết lại hơn; quá mức trần thì các bản chỉ bị đánh dấu lỗi thời và đại lý được báo để tự làm mới.",
      "when": "Tăng khi cảnh báo bật sớm trong tháng và đại lý phải chờ bản làm mới; giảm khi hoá đơn quan trọng hơn độ mới.",
@@ -3137,6 +3541,42 @@
      "lower": "Mục đã xoá bị xoá hẳn sớm hơn khi đã có job dọn rác.",
      "when": "Đổi khi điều khoản gói hứa thời hạn thùng rác khác.",
      "example": "Với mặc định 30 ngày."
+    }
+   }
+  },
+  {
+   "key": "cis.content.upload.default_tours",
+   "app": "cis",
+   "area": "content",
+   "label": "Import tours: tours checked per file at first",
+   "description": "The number of tours per file the Import tours page fills in for the preview; the person may change it up to cis.content.upload.max_tours. It sets how many tours the preview checks, not how many are saved: a save always takes every tour of the chosen tabs. Read by services/ingestion/upload_limits.py.",
+   "value_type": "int",
+   "unit": "tours",
+   "min_value": 1,
+   "max_value": 1000,
+   "allowed_values": null,
+   "default_value": 50,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many tours of each file the preview checks when a person does not change the number.",
+     "raise": "More tours are checked at once; the preview of a long file takes longer.",
+     "lower": "The preview is faster but checks fewer tours; the page says how many tours it did not check.",
+     "when": "Change it when most files hold clearly more or fewer tours than the number.",
+     "example": "With the default of 50, a file of 80 tours shows the first 50 in the preview; saving still imports all 80."
+    },
+    "vi": {
+     "what": "Số tour của mỗi tệp mà bản xem trước kiểm khi người dùng không đổi con số.",
+     "raise": "Kiểm nhiều tour hơn một lúc; bản xem trước của tệp dài chạy lâu hơn.",
+     "lower": "Bản xem trước nhanh hơn nhưng kiểm ít tour hơn; trang nói rõ còn bao nhiêu tour chưa kiểm.",
+     "when": "Đổi khi phần lớn tệp có số tour nhiều hơn hoặc ít hơn hẳn con số này.",
+     "example": "Với mặc định 50, tệp 80 tour hiện 50 tour đầu trong bản xem trước; khi lưu vẫn nhập đủ 80."
     }
    }
   },
@@ -3209,6 +3649,78 @@
      "lower": "AI được hỏi ít hơn; cột Upload không biết được liệt kê là không nhập.",
      "when": "Giảm về 0 để không bao giờ gọi AI; tăng nếu file nhà cung cấp có tiêu đề lạ cứ bị mất cột.",
      "example": "Với mặc định 30, một tab 10 cột có 2 tên quen (20%) sẽ hỏi AI, còn tab có 4 tên quen thì không."
+    }
+   }
+  },
+  {
+   "key": "cis.content.upload.max_file_mb",
+   "app": "cis",
+   "area": "content",
+   "label": "Import tours: largest file",
+   "description": "The largest Excel file, in MB, that Import tours takes. The page checks it before the upload and the API checks the stored file before it reads it, for the preview and for the save (413). Read by services/ingestion/upload_limits.py.",
+   "value_type": "int",
+   "unit": "MB",
+   "min_value": 1,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 50,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The largest Excel file a person may import, in MB.",
+     "raise": "Larger files are taken; reading one takes longer and uses more memory of the CIS service.",
+     "lower": "Large files are refused with a message that names the limit; people split the file.",
+     "when": "Raise it when a real supplier file is refused and cannot be split; lower it if large files slow the service down.",
+     "example": "With the default of 50, a file of 62 MB is refused before it is read; with 80 it is imported."
+    },
+    "vi": {
+     "what": "Tệp Excel lớn nhất mà một người được nhập, tính bằng MB.",
+     "raise": "Nhận tệp lớn hơn; đọc lâu hơn và dùng nhiều bộ nhớ của dịch vụ CIS hơn.",
+     "lower": "Tệp lớn bị từ chối kèm thông báo nêu rõ giới hạn; người dùng phải tách tệp.",
+     "when": "Tăng khi một tệp thật của nhà cung cấp bị từ chối mà không tách được; giảm nếu tệp lớn làm dịch vụ chậm.",
+     "example": "Với mặc định 50, tệp 62 MB bị từ chối trước khi đọc; với 80 thì tệp đó được nhập."
+    }
+   }
+  },
+  {
+   "key": "cis.content.upload.max_tours",
+   "app": "cis",
+   "area": "content",
+   "label": "Import tours: most tours per file",
+   "description": "The highest number of tours a person may ask for per file in Import tours, and the most tours one file may save. The API refuses a higher number and a save of a file with more tours (422). A lower value than cis.content.upload.default_tours also lowers the number the page fills in. Read by services/ingestion/upload_limits.py.",
+   "value_type": "int",
+   "unit": "tours",
+   "min_value": 1,
+   "max_value": 1000,
+   "allowed_values": null,
+   "default_value": 500,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The most tours one file may bring in with one import.",
+     "raise": "Longer files are saved in one go; a very long one can outlast the time the page waits for an answer.",
+     "lower": "Shorter files only: a longer file is refused before anything is saved, and people choose fewer tabs or split it.",
+     "when": "Raise it when a real file is refused and cannot be split; lower it if long imports time out.",
+     "example": "With the default of 500, a file of 620 tours is refused and nothing is saved; with 700 it is imported."
+    },
+    "vi": {
+     "what": "Số tour nhiều nhất một tệp được đưa vào trong một lần nhập.",
+     "raise": "Tệp dài hơn được lưu trong một lần; tệp quá dài có thể vượt thời gian trang chờ trả lời.",
+     "lower": "Chỉ nhận tệp ngắn hơn: tệp dài hơn bị từ chối trước khi lưu gì, người dùng chọn ít trang tính hơn hoặc tách tệp.",
+     "when": "Tăng khi một tệp thật bị từ chối mà không tách được; giảm nếu lần nhập dài bị quá thời gian.",
+     "example": "Với mặc định 500, tệp 620 tour bị từ chối và không lưu gì; với 700 thì tệp đó được nhập."
     }
    }
   },
@@ -4037,6 +4549,42 @@
      "lower": "Vài lần hotfix là đủ hiện vàng.",
      "when": "Giảm khi việc làm lại đã hiếm; tăng trong giai đoạn ổn định hoá.",
      "example": "Với mặc định 10 %, 1 lần deploy hotfix trên 12 lần deploy (8 %) là xanh."
+    }
+   }
+  },
+  {
+   "key": "cis.delivery.workflow_failure_red_pct",
+   "app": "cis",
+   "area": "delivery",
+   "label": "Delivery: workflow failure rate shown in red",
+   "description": "The failure rate, in percent, above which a workflow of the CI tab of Platform > Delivery is shown in red. 0 shows every workflow with a failure in red. It changes a colour only. Read by api/services/delivery_metrics.py.",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 0,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 0,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Above which failure rate a CI workflow is shown in red on the Delivery page.",
+     "raise": "Workflows with a few failures stay black, so the bad ones stand out.",
+     "lower": "At 0, one failure in thousands of runs is already red.",
+     "when": "Raise it when red marks rare failures nobody needs to act on.",
+     "example": "With the default of 0, 6 failures in 1,621 runs (0.4 %) are red; with 2 they are not."
+    },
+    "vi": {
+     "what": "Tỉ lệ lỗi mà vượt qua đó một quy trình CI hiện màu đỏ trên trang Delivery.",
+     "raise": "Quy trình chỉ lỗi vài lần không hiện đỏ, nên chỗ thật sự xấu nổi bật hơn.",
+     "lower": "Ở mức 0, một lỗi trong hàng nghìn lần chạy cũng hiện đỏ.",
+     "when": "Tăng khi màu đỏ chỉ đánh dấu lỗi hiếm, không cần xử lý.",
+     "example": "Với mặc định 0, 6 lỗi trong 1.621 lần chạy (0,4 %) hiện đỏ; với 2 thì không."
     }
    }
   },
@@ -4951,6 +5499,172 @@
    }
   },
   {
+   "key": "cis.llm.pii_fence_mode",
+   "app": "cis",
+   "area": "ai",
+   "label": "AI privacy: what the fence does with personal data left in a call",
+   "description": "What the AI gateway does when a fenced call (cis.llm.pii_fence_roles, on tenant content) still holds personal data after the scrub. refuse (default): the call is not sent; one ledger row is written with status refused and cost 0, naming the kinds found (never the values); the job's normal error handling follows. redact: the values found are replaced by labels and the call goes on. off: no fence (the scrub still runs). A stage's own entry in cis.llm.pii_fence_stage_modes wins over this value. Read by shared/llm_client/pii_fence.py on every fenced call; an unreadable value counts as refuse.",
+   "value_type": "enum",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "refuse",
+    "redact",
+    "off"
+   ],
+   "default_value": "refuse",
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether a judge or filter call that still holds personal data after the scrub is stopped, cleaned and sent, or sent as is.",
+     "raise": "refuse (the strictest): nothing with personal data is sent; that judge or filter step fails for the text and the AI Ledger shows why, at no cost.",
+     "lower": "redact or off: the step always runs; redact replaces what was found with labels, off sends it as is.",
+     "when": "Keep refuse while agencies onboard. Use redact for a stage whose refusals keep blocking real work on harmless text (set it for that stage only, in the per-stage modes).",
+     "example": "With the default refuse, a judge call that still holds 'passport (old) 12/345/678' is not sent and the ledger row reads refused, cost 0, traps [redacted] x1."
+    },
+    "vi": {
+     "what": "Một lượt chấm hay lọc vẫn còn dữ liệu cá nhân sau bước xoá thì bị dừng, được làm sạch rồi gửi, hay gửi nguyên trạng.",
+     "raise": "refuse (chặt nhất): không gì có dữ liệu cá nhân được gửi đi; bước chấm hay lọc đó thất bại với văn bản này và AI Ledger ghi lý do, không tốn tiền.",
+     "lower": "redact hoặc off: bước đó luôn chạy; redact thay những gì tìm thấy bằng nhãn, off gửi nguyên trạng.",
+     "when": "Giữ refuse trong lúc đại lý vào hệ thống. Dùng redact cho một stage mà việc từ chối cứ chặn việc thật trên văn bản vô hại (chỉ đặt cho stage đó, trong chế độ theo stage).",
+     "example": "Với mặc định refuse, một lượt chấm còn 'passport (old) 12/345/678' không được gửi và dòng ledger ghi refused, chi phí 0, traps [redacted] x1."
+    }
+   }
+  },
+  {
+   "key": "cis.llm.pii_fence_roles",
+   "app": "cis",
+   "area": "ai",
+   "label": "AI privacy: call roles checked again before they run",
+   "description": "The AI gateway roles (shared.llm_role_config.role) whose calls on tenant content are fenced: after the personal data scrub, the prompt is checked again with every detector, whatever cis.llm.pii_scrub_types says, plus a loose check for a number right after an id or passport word (only filler such as no., number or a colon between) in a spelling no detector takes, never an amount, a measure or a date; what is found is handled by the stage's fence mode (cis.llm.pii_fence_mode, cis.llm.pii_fence_stage_modes). A call carries tenant content when its stage is marked free text, is a T stage, or it runs for an agency (a customer tenant). The default is the roles that only read content: judge, validate and guard. Empty = no fence. Read by shared/llm_client/pii_fence.py on every gateway call.",
+   "value_type": "list",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "writer",
+    "judge",
+    "validate",
+    "embed",
+    "decide",
+    "data",
+    "guard"
+   ],
+   "default_value": [
+    "judge",
+    "validate",
+    "guard"
+   ],
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Which kinds of AI calls get a second personal data check before they run on agency text.",
+     "raise": "More roles: more calls are checked again and may be refused when a passport or id number is still in the text; fewer values slip through, a few more calls stop.",
+     "lower": "Fewer roles: those calls run after the normal scrub only; anything the scrub missed reaches the model.",
+     "when": "Keep judge, validate and guard. Add writer only when agency texts keep carrying numbers the scrub misses; remove a role only for a short test.",
+     "example": "With the default, a judge call on a booking note that still holds 'passport (old) 12/345/678' is refused with a 0 USD row; a writer call on the same text is scrubbed only."
+    },
+    "vi": {
+     "what": "Những loại lượt gọi AI được kiểm dữ liệu cá nhân lần hai trước khi chạy trên văn bản của đại lý.",
+     "raise": "Nhiều vai trò hơn: nhiều lượt gọi được kiểm lại và có thể bị từ chối khi văn bản còn số hộ chiếu hay số giấy tờ; ít giá trị lọt hơn, thêm vài lượt gọi bị dừng.",
+     "lower": "Ít vai trò hơn: các lượt gọi đó chỉ qua bước xoá thông thường; những gì bước xoá bỏ sót tới được model.",
+     "when": "Giữ judge, validate và guard. Chỉ thêm writer khi văn bản đại lý cứ mang những số mà bước xoá bỏ sót; chỉ bỏ một vai trò trong lần thử ngắn.",
+     "example": "Với mặc định, một lượt chấm trên ghi chú đặt tour còn 'passport (old) 12/345/678' bị từ chối với một dòng 0 USD; lượt viết trên cùng văn bản chỉ bị xoá dữ liệu."
+    }
+   }
+  },
+  {
+   "key": "cis.llm.pii_fence_stage_modes",
+   "app": "cis",
+   "area": "ai",
+   "label": "AI privacy: fence mode of single stages",
+   "description": "A stage's own fence mode, over cis.llm.pii_fence_mode: a JSON object of stage name (shared.llm_role_config.stage) to refuse, redact or off, for example {\"t2_judge\": \"redact\"}. A stage not listed, or listed with any other value, uses cis.llm.pii_fence_mode. Empty (default) = every stage uses the general mode. Read by shared/llm_client/pii_fence.py on every fenced call.",
+   "value_type": "json",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": {},
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Exceptions to the fence mode for named AI stages.",
+     "raise": "Set a stage to refuse: that stage never sends text that still holds personal data, even when the general mode is looser.",
+     "lower": "Set a stage to redact or off: that stage keeps running on text the fence would refuse; redact still hides what was found.",
+     "when": "Leave it empty. Add one stage when its refusals block real work on harmless text, and remove the entry once the scrub is fixed.",
+     "example": "{\"t2_judge\": \"redact\"} lets that judge stage run on a note that still holds an id number, with the number replaced by [redacted]; every other judge still refuses."
+    },
+    "vi": {
+     "what": "Ngoại lệ của chế độ hàng rào cho từng stage AI có tên.",
+     "raise": "Đặt một stage là refuse: stage đó không bao giờ gửi văn bản còn dữ liệu cá nhân, kể cả khi chế độ chung nới hơn.",
+     "lower": "Đặt một stage là redact hoặc off: stage đó vẫn chạy trên văn bản mà hàng rào sẽ từ chối; redact vẫn che những gì tìm thấy.",
+     "when": "Để trống. Thêm một stage khi việc từ chối của nó chặn việc thật trên văn bản vô hại, và xoá mục đó khi bước xoá đã được sửa.",
+     "example": "{\"t2_judge\": \"redact\"} cho stage chấm đó chạy trên ghi chú còn số giấy tờ, số đó được thay bằng [redacted]; mọi bước chấm khác vẫn từ chối."
+    }
+   }
+  },
+  {
+   "key": "cis.llm.pii_scrub_types",
+   "app": "cis",
+   "area": "ai",
+   "label": "AI privacy: name and address removal from tenant text",
+   "description": "Which of the two pattern-based detectors of personal data the AI gateway runs on tenant and traveller text before a model sees it (stages marked free text, every T stage, and the fenced judge and filter calls). name: a person's name after a title (Mr, Ms, Dr ...) or a traveller / contact field label, unless it names a place (a memorial, a statue, a homestay ...). address: home and postal addresses after an address label, and a street address with a house number only when the text marks it as personal (a delivery or 'lives at' phrase, an apartment or flat number, a traveller field on the same line); a hotel or tour stop address is left alone. Card numbers, national id and passport numbers, one-time codes, signed links, e-mail addresses, phone numbers and credentials are always removed and cannot be switched off. A removed value becomes a label such as [name]. Read by shared/llm_client/pii_fence.py on every scrubbed call; an unreadable value counts as both on.",
+   "value_type": "list",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "name",
+    "address"
+   ],
+   "default_value": [
+    "name",
+    "address"
+   ],
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether personal names and personal addresses are removed from agency and traveller text before any AI model reads it. Passport, id and card numbers, codes, links, e-mails and phones are always removed.",
+     "raise": "Both on: names and home addresses never reach a model; a few words that only look like a name or a personal address may be replaced by a label, and the AI then writes or judges without them.",
+     "lower": "One off: the AI sees those names or addresses as written. A judge or filter call on tenant text is then refused (or redacted) by the fence when such a value is found, so switching a type off does not let it reach a judge.",
+     "when": "Keep both on. Switch one off only for a short test when it keeps removing words that are not personal data, and say which in the change reason.",
+     "example": "With the default, 'Lead guest: Lena Okafor, passport AB1234567' reaches the model as 'Lead guest: [name], passport [passport]'; with name off it reaches a writer as 'Lead guest: Lena Okafor, passport [passport]'."
+    },
+    "vi": {
+     "what": "Có xoá tên người và địa chỉ cá nhân khỏi văn bản của đại lý và khách trước khi bất kỳ model AI nào đọc hay không. Số hộ chiếu, số giấy tờ, số thẻ, mã, link, email và số điện thoại luôn bị xoá.",
+     "raise": "Bật cả hai: tên và địa chỉ nhà không bao giờ tới model; vài từ chỉ trông giống tên hay địa chỉ cá nhân có thể bị thay bằng nhãn, và AI viết hay chấm mà không có chúng.",
+     "lower": "Tắt một loại: AI thấy nguyên các tên hay địa chỉ đó. Một lượt chấm hay lọc trên văn bản của đại lý khi đó bị hàng rào từ chối (hoặc che) nếu thấy giá trị như vậy, nên tắt một loại không làm nó tới được bước chấm.",
+     "when": "Giữ bật cả hai. Chỉ tắt một loại trong một lần thử ngắn khi loại đó cứ xoá những từ không phải dữ liệu cá nhân, và ghi rõ loại nào trong lý do thay đổi.",
+     "example": "Với mặc định, 'Lead guest: Lena Okafor, passport AB1234567' tới model thành 'Lead guest: [name], passport [passport]'; tắt name thì tới bước viết thành 'Lead guest: Lena Okafor, passport [passport]'."
+    }
+   }
+  },
+  {
    "key": "cis.llm.prompt_data_fence",
    "app": "cis",
    "area": "ai",
@@ -5094,6 +5808,78 @@
      "lower": "Bớt stage: ghi và lưu ít hơn; lỗi ở stage bị bỏ ra chỉ còn điều tra được bằng sổ chi phí AI và log.",
      "when": "Thêm một stage khi đang điều tra nó (ví dụ một bước viết lại tour chậm); bỏ ra khi xong. Giữ danh sách ngắn: các stage bận nhất tạo phần lớn span.",
      "example": "Với mặc định s1_* và ops_assist, các bước viết lại tour và trợ lý admin được ghi trace; viết blog và nội dung của tenant thì không."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.alert_recipient_adds_per_day",
+   "app": "cis",
+   "area": "ops",
+   "label": "Alerts: recipients added per day",
+   "description": "The most addresses that may be added to the alert list in 24 hours, all addresses together; one more is refused (429). Every add sends a confirmation e-mail, so this also bounds that mail. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "adds/day",
+   "min_value": 1,
+   "max_value": 50,
+   "allowed_values": null,
+   "default_value": 10,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many addresses can be added to the alert list in 24 hours.",
+     "raise": "More adds, and more confirmation e-mails, on one day.",
+     "lower": "Adding several people takes more than one day.",
+     "when": "Raise it for a day when a whole team is added, then set it back.",
+     "example": "With the default of 10, an address added and removed ten times today cannot be added again until tomorrow."
+    },
+    "vi": {
+     "what": "Số địa chỉ được thêm vào danh sách cảnh báo trong 24 giờ.",
+     "raise": "Thêm được nhiều hơn, và gửi nhiều e-mail xác nhận hơn, trong một ngày.",
+     "lower": "Thêm nhiều người sẽ mất hơn một ngày.",
+     "when": "Tăng trong ngày cần thêm cả một nhóm, sau đó đặt lại.",
+     "example": "Với mặc định 10, sau mười lần thêm trong ngày thì phải chờ tới hôm sau."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.alert_recipients_max",
+   "app": "cis",
+   "area": "ops",
+   "label": "Alerts: most e-mail recipients",
+   "description": "The most addresses (waiting and confirmed) on the alert list of Platform > Alerts. A new one is refused when the list is full (409); a lower value removes nobody. One e-mail reaches at most 50 addresses. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "recipients",
+   "min_value": 1,
+   "max_value": 50,
+   "allowed_values": null,
+   "default_value": 10,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many people can be on the list that receives system alerts by e-mail.",
+     "raise": "More people get the alerts, which may carry security details.",
+     "lower": "No new person can be added until the list is under the number; nobody is removed.",
+     "when": "Raise it when a new team member must be added and everyone on the list still needs the alerts.",
+     "example": "With the default of 10, the eleventh address is refused with a message that names the limit."
+    },
+    "vi": {
+     "what": "Số người tối đa trong danh sách nhận cảnh báo hệ thống qua e-mail.",
+     "raise": "Nhiều người nhận cảnh báo hơn; cảnh báo có thể chứa chi tiết bảo mật.",
+     "lower": "Không thêm được người mới cho tới khi danh sách dưới con số này; không ai bị xoá.",
+     "when": "Tăng khi cần thêm thành viên mới mà mọi người trong danh sách vẫn cần cảnh báo.",
+     "example": "Với mặc định 10, địa chỉ thứ mười một bị từ chối kèm thông báo nêu rõ giới hạn."
     }
    }
   },
@@ -6000,6 +6786,42 @@
    }
   },
   {
+   "key": "cis.ops.crm_catalog_pass_max_minutes",
+   "app": "cis",
+   "area": "ops",
+   "label": "Data coverage: oldest partner catalogue copy",
+   "description": "The most minutes since the partner CRM last read the whole AA catalogue before Data coverage shows a gap. It changes the page only: the CRM keeps its own schedule. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "minutes",
+   "min_value": 10,
+   "max_value": 1440,
+   "allowed_values": null,
+   "default_value": 120,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How old the partner site's copy of the tours may be before Data coverage reports a gap.",
+     "raise": "A stuck copy is reported later.",
+     "lower": "A copy that is only a little late is reported as a gap.",
+     "when": "Change it when the CRM's own schedule of full reads changes.",
+     "example": "With the default of 120, a copy last read 3 hours ago shows a gap of 60 minutes."
+    },
+    "vi": {
+     "what": "Bản sao tour bên trang đối tác được cũ tối đa bao lâu trước khi Data coverage báo thiếu.",
+     "raise": "Bản sao bị kẹt sẽ được báo muộn hơn.",
+     "lower": "Bản sao chỉ trễ một chút cũng bị báo thiếu.",
+     "when": "Đổi khi lịch đọc toàn bộ danh mục của CRM thay đổi.",
+     "example": "Với mặc định 120, bản sao đọc lần cuối 3 giờ trước hiện thiếu 60 phút."
+    }
+   }
+  },
+  {
    "key": "cis.ops.external_check_interval_min",
    "app": "cis",
    "area": "ops",
@@ -6387,6 +7209,78 @@
    }
   },
   {
+   "key": "cis.ops.provider_error_rate_red_pct",
+   "app": "cis",
+   "area": "ops",
+   "label": "AI providers: error rate shown in red",
+   "description": "The share of failed calls, in percent, from which AI gateway > Providers marks the error rate of a provider in red. It changes a colour only: no alert and no stop. Read by shared/admin_limits.py.",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 1,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 50,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "From which share of failed calls a provider's error rate is marked in red.",
+     "raise": "Red shows later, only when nearly every call fails.",
+     "lower": "Red shows sooner, for a provider that still answers most calls.",
+     "when": "Lower it when a provider that fails often is still only amber.",
+     "example": "With the default of 50, a provider that fails half of its calls is red."
+    },
+    "vi": {
+     "what": "Tỉ lệ lượt gọi lỗi mà từ đó tỉ lệ lỗi của một nhà cung cấp hiện màu đỏ.",
+     "raise": "Hiện đỏ muộn hơn, chỉ khi gần như mọi lượt gọi đều lỗi.",
+     "lower": "Hiện đỏ sớm hơn, kể cả khi nhà cung cấp vẫn trả lời phần lớn lượt gọi.",
+     "when": "Giảm khi một nhà cung cấp hay lỗi mà vẫn chỉ hiện màu hổ phách.",
+     "example": "Với mặc định 50, nhà cung cấp lỗi một nửa số lượt gọi hiện đỏ."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.provider_error_rate_warn_pct",
+   "app": "cis",
+   "area": "ops",
+   "label": "AI providers: error rate shown in amber",
+   "description": "The share of failed calls, in percent, from which AI gateway > Providers marks the error rate of a provider in amber. A value above cis.ops.provider_error_rate_red_pct counts as that one. It changes a colour only: no alert and no stop. Read by shared/admin_limits.py.",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 0,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 5,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "From which share of failed calls a provider's error rate is marked in amber.",
+     "raise": "Amber shows later; a slow decline is easier to miss.",
+     "lower": "Amber shows sooner, also for a few failures.",
+     "when": "Change it when amber marks normal days, or stays away on a bad one.",
+     "example": "With the default of 5, a provider with 5 % failed calls is amber and one with 4.9 % is not."
+    },
+    "vi": {
+     "what": "Tỉ lệ lượt gọi lỗi mà từ đó tỉ lệ lỗi của một nhà cung cấp hiện màu hổ phách.",
+     "raise": "Màu hổ phách hiện muộn hơn; dễ bỏ sót khi chất lượng giảm dần.",
+     "lower": "Màu hổ phách hiện sớm hơn, kể cả khi chỉ có vài lỗi.",
+     "when": "Đổi khi màu này hiện vào ngày bình thường, hoặc không hiện vào ngày có sự cố.",
+     "example": "Với mặc định 5, nhà cung cấp có 5 % lượt gọi lỗi hiện màu hổ phách, 4,9 % thì không."
+    }
+   }
+  },
+  {
    "key": "cis.ops.qf_drift_alert_pct",
    "app": "cis",
    "area": "ops",
@@ -6599,6 +7493,42 @@
      "lower": "Cảnh báo sớm hơn, có thể dẫn tới phải chạy nghiên cứu trả phí thường xuyên hơn.",
      "when": "Giảm khi nội dung một thị trường bị chấm điểm thiếu nhu cầu quá thường xuyên; tăng khi đang tạm dừng chi cho nghiên cứu.",
      "example": "Với mặc định 20 %, thị trường có 50 địa điểm sẽ cảnh báo khi 11 địa điểm không có nghiên cứu mới."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.rewrite_run_parallel_tours",
+   "app": "cis",
+   "area": "ops",
+   "label": "Tour rewrites: tours of one run at once",
+   "description": "How many tours of one rewrite run (started on the Rewrite page) are rewritten at the same time, over all workers. The other tours of the run wait in the queue. Read at every claim, no deploy needed. All rewrites together never pass 6 at once, whatever this says. Rerun waves and Regenerate are not a run and do not use it. Read by shared/jobs/lanes.py.",
+   "value_type": "int",
+   "unit": "tours",
+   "min_value": 1,
+   "max_value": 6,
+   "allowed_values": null,
+   "default_value": 3,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many tours of one rewrite run are rewritten at the same time. The others wait their turn.",
+     "raise": "A run finishes sooner; it makes more AI calls a minute and leaves less room for other people's runs and for waves.",
+     "lower": "A run takes longer and leaves more room for other work. 1 is one tour after another.",
+     "when": "Raise it before a large run when nothing else is going on; lower it when AI calls are slowed down or other jobs wait.",
+     "example": "With 3, a run of 30 tours always has 3 in progress until the last ones."
+    },
+    "vi": {
+     "what": "Một lượt viết lại xử lý bao nhiêu tour cùng lúc. Các tour còn lại chờ tới lượt.",
+     "raise": "Lượt chạy xong sớm hơn; gọi AI nhiều hơn mỗi phút và còn ít chỗ hơn cho lượt của người khác và cho các đợt chạy lại.",
+     "lower": "Lượt chạy lâu hơn và để nhiều chỗ hơn cho việc khác. 1 là từng tour một.",
+     "when": "Nâng lên trước một lượt lớn khi không có việc gì khác; hạ xuống khi lần gọi AI bị chậm lại hoặc job khác phải chờ.",
+     "example": "Với 3, một lượt 30 tour luôn có 3 tour đang chạy cho tới những tour cuối."
     }
    }
   },
@@ -8744,6 +9674,114 @@
    }
   },
   {
+   "key": "cis.ops.usage_error_rate_red_pct",
+   "app": "cis",
+   "area": "ops",
+   "label": "Usage: error rate shown in red",
+   "description": "The share of failed AI requests, in percent, above which the Usage page shows its error rate in red. It changes a colour only: no alert and no stop. Read by shared/admin_limits.py.",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 0,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 5,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Above which share of failed AI requests the Usage page turns red.",
+     "raise": "Red shows later; a real problem is easier to miss on the page.",
+     "lower": "Red shows sooner, also for a few failures in a quiet hour.",
+     "when": "Change it when the page is red on normal days, or stays black on a bad one.",
+     "example": "With the default of 5, 6.3 % is red and 5 % is not."
+    },
+    "vi": {
+     "what": "Tỉ lệ yêu cầu AI bị lỗi mà vượt qua đó trang Usage hiện màu đỏ.",
+     "raise": "Hiện đỏ muộn hơn; dễ bỏ sót sự cố thật trên trang.",
+     "lower": "Hiện đỏ sớm hơn, kể cả khi chỉ có vài lỗi trong giờ vắng.",
+     "when": "Đổi khi trang đỏ vào ngày bình thường, hoặc không đỏ vào ngày có sự cố.",
+     "example": "Với mặc định 5, 6,3 % hiện đỏ còn 5 % thì không."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.wave_atomize_parallel_tours",
+   "app": "cis",
+   "area": "ops",
+   "label": "Content waves: tours read into activities at once",
+   "description": "How many tours the job runner reads into activities (job kind a3_atomize) at the same time, over all workers. Read at every claim, no deploy needed. The same tour is never read twice at once, and these jobs match activities between tours one tour at a time. Read by shared/jobs/lanes.py.",
+   "value_type": "int",
+   "unit": "tours",
+   "min_value": 1,
+   "max_value": 4,
+   "allowed_values": null,
+   "default_value": 1,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many published tours the job runner reads into activities at the same time.",
+     "raise": "A wave finishes sooner; it uses more database connections (up to 7 per tour) and more AI calls a minute.",
+     "lower": "A wave takes longer and leaves more of the database and the AI limits to other work. 1 is one tour after another.",
+     "when": "Raise it before a large wave when the database is quiet; go back when pages get slow or AI calls are throttled.",
+     "example": "With 1, a wave of 10 tours is read one by one; with 4, four tours are read side by side."
+    },
+    "vi": {
+     "what": "Số tour đã xuất bản mà bộ chạy job đọc thành hoạt động cùng một lúc.",
+     "raise": "Wave xong sớm hơn; dùng nhiều kết nối database hơn (tối đa 7 cho mỗi tour) và nhiều lượt gọi AI mỗi phút hơn.",
+     "lower": "Wave lâu hơn nhưng chừa nhiều database và hạn mức AI hơn cho việc khác. 1 là đọc lần lượt từng tour.",
+     "when": "Tăng trước một wave lớn khi database đang rảnh; giảm lại khi trang chậm hoặc lượt gọi AI bị giới hạn.",
+     "example": "Với 1, wave 10 tour được đọc lần lượt; với 4, bốn tour được đọc song song."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.wave_db_seconds_per_hour",
+   "app": "cis",
+   "area": "ops",
+   "label": "Content waves: database time per hour",
+   "description": "The seconds of database statement time CIS may use in one clock hour (UTC) while a content wave is open; 0 = no cap. Over it the job runner starts no new tour of the wave until the next hour; running tours finish, and a tour a person publishes is never held. It counts everything CIS runs (its own rows of pg_stat_statements), checked once a minute. Read by shared/jobs/db_budget.py.",
+   "value_type": "int",
+   "unit": "seconds",
+   "min_value": 0,
+   "max_value": 7200,
+   "allowed_values": null,
+   "default_value": 0,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The seconds of database time CIS may use in one hour while a content wave is open. 0 = no cap.",
+     "raise": "Waves pause less often and finish sooner; TripPlanner and the other apps get less of the database.",
+     "lower": "Waves pause more often and take longer; pages of the other apps stay fast. A value below what CIS uses anyway stops every wave.",
+     "when": "Set it after the measuring script has shown what an hour with a wave uses; lower it when trip planner pages slow down during a wave.",
+     "example": "With 300, a wave that has used 300 seconds by 10:40 starts no new tour until 11:00 UTC. Weekly averages are no guide for one hour: a week with a wave averaged 31 seconds an hour, most of it in a few hours."
+    },
+    "vi": {
+     "what": "Số giây thời gian database mà CIS được dùng trong một giờ khi có wave nội dung đang mở. 0 = không giới hạn.",
+     "raise": "Wave ít bị tạm dừng và xong sớm hơn; TripPlanner và các ứng dụng khác còn ít database hơn.",
+     "lower": "Wave tạm dừng nhiều hơn và lâu hơn; trang của các ứng dụng khác vẫn nhanh. Giá trị thấp hơn mức CIS vẫn dùng thường ngày sẽ chặn mọi wave.",
+     "when": "Đặt sau khi script đo cho biết một giờ có wave dùng bao nhiêu; giảm khi trang TripPlanner chậm trong lúc chạy wave.",
+     "example": "Với 300, wave dùng hết 300 giây lúc 10:40 sẽ không bắt đầu tour mới cho tới 11:00 UTC. Trung bình tuần không dùng để đặt mức cho một giờ: tuần có wave trung bình 31 giây mỗi giờ, phần lớn dồn vào vài giờ."
+    }
+   }
+  },
+  {
    "key": "cis.ops.xid_age_limit",
    "app": "cis",
    "area": "ops",
@@ -9145,6 +10183,45 @@
    }
   },
   {
+   "key": "cis.photos.public_host",
+   "app": "cis",
+   "area": "content",
+   "label": "Photo links: where apps load AA photos from",
+   "description": "Which address the photo links handed to the other apps point at. cis_api: the CIS API photo route, which forwards to the photo CDN (photos stop loading when the CIS API is down). cdn: the photo CDN file itself (photos keep loading when the CIS API is down). Both kinds of link keep working whatever the value is. Read by the photo and catalog views (shared.v_photo_public_host) and through services/photos/policy.py. Keep cis_api while the photo CDN is switched off (PHOTO_CDN_BASE=off).",
+   "value_type": "enum",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "cis_api",
+    "cdn"
+   ],
+   "default_value": "cis_api",
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Where the trip planner, Booking and the agency pages load AA photos from: through the CIS API, or straight from the photo CDN.",
+     "raise": "This is a choice, not a number. Choosing cdn makes the photo links point straight at the photo CDN, so photos keep loading while the CIS API is down.",
+     "lower": "Choosing cis_api sends every photo link through the CIS API first, as before; photos stop loading while the CIS API is down.",
+     "when": "Choose cdn once every app reads the new photo links. Go back to cis_api if photos fail to load from the CDN.",
+     "example": "With the default cis_api, a tour cover opens through the CIS API; with cdn, the same cover opens straight from the photo CDN. A page that is already open keeps its links until it reloads."
+    },
+    "vi": {
+     "what": "Trình lập chuyến đi, Booking và các trang đại lý tải ảnh AA từ đâu: qua CIS API, hay thẳng từ CDN ảnh.",
+     "raise": "Đây là một lựa chọn, không phải con số. Chọn cdn thì link ảnh trỏ thẳng tới CDN ảnh, nên ảnh vẫn hiện khi CIS API ngừng.",
+     "lower": "Chọn cis_api thì mọi link ảnh đi qua CIS API trước, như cũ; ảnh không hiện khi CIS API ngừng.",
+     "when": "Chọn cdn khi mọi ứng dụng đã đọc link ảnh mới. Quay lại cis_api nếu ảnh không tải được từ CDN.",
+     "example": "Với mặc định cis_api, ảnh bìa tour mở qua CIS API; với cdn, cùng ảnh bìa đó mở thẳng từ CDN ảnh. Trang đang mở giữ link cũ tới khi tải lại."
+    }
+   }
+  },
+  {
    "key": "cis.photos.sync_decode_budget_mb",
    "app": "cis",
    "area": "content",
@@ -9437,6 +10514,78 @@
      "lower": "Tắt: các tài khoản kiểm thử E2E hoạt động lại theo giới hạn chỉ-Dev của chúng, và các bộ kiểm E2E có đăng nhập chạy được.",
      "when": "Bật vào ngày đại lý pilot bắt đầu làm việc trên Dev, trước khi tắt các tài khoản kiểm thử trong Cognito; giữ bật khi dữ liệu thật của đại lý còn trên Dev. Chỉ tắt khi Dev không còn dữ liệu thật của đại lý nào.",
      "example": "Với mặc định tắt, bài kiểm có đăng nhập hằng đêm mở trang quản trị bằng tài khoản kiểm thử của nó. Khi bật, cùng lần đăng nhập đó nhận lỗi báo hàng rào pilot đang bật, còn staff thật đăng nhập như thường."
+    }
+   }
+  },
+  {
+   "key": "cis.platform.reason_high_impact_min_chars",
+   "app": "cis",
+   "area": "platform",
+   "label": "Shortest reason of a high-impact change",
+   "description": "The fewest characters of the reason of a change with a wide or security effect: a setting, a connection budget, a staff sign-in reset, a model change without an eval run (break-glass), a compliance exception or review. The forms show it and the API refuses a shorter one (422). It cannot go under 20, which the tables also require. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "characters",
+   "min_value": 20,
+   "max_value": 200,
+   "allowed_values": null,
+   "default_value": 20,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many characters a person must type as the reason of a change with a wide or security effect.",
+     "raise": "People must explain more before a risky change; a very high value slows an urgent fix.",
+     "lower": "Not possible under 20: that is the safety floor.",
+     "when": "Raise it when an audit finds these reasons too thin.",
+     "example": "With the default of 20, \"urgent\" is refused and \"Lost phone, checked by call\" is accepted."
+    },
+    "vi": {
+     "what": "Số ký tự tối thiểu của lý do khi thay đổi có ảnh hưởng rộng hoặc liên quan bảo mật.",
+     "raise": "Phải giải thích kỹ hơn trước một thay đổi rủi ro; đặt quá cao sẽ làm chậm việc sửa gấp.",
+     "lower": "Không thể thấp hơn 20: đây là mức sàn an toàn.",
+     "when": "Tăng khi đợt kiểm tra thấy các lý do này quá sơ sài.",
+     "example": "Với mặc định 20, \"gấp\" bị từ chối, còn \"Mất điện thoại, đã gọi xác nhận\" được chấp nhận."
+    }
+   }
+  },
+  {
+   "key": "cis.platform.reason_min_chars",
+   "app": "cis",
+   "area": "platform",
+   "label": "Shortest reason of an ordinary change",
+   "description": "The fewest characters of the reason a person types for an ordinary change: a tour edit, a tour code, a supplier link, a rejection, a paused wave, switching an AI step off, a view-as session. The forms show it and the API refuses a shorter one (422). The tables accept no fewer than 3. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "characters",
+   "min_value": 3,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 3,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many characters a person must type as the reason of an ordinary change.",
+     "raise": "People must explain more; the log is clearer, small edits take longer.",
+     "lower": "A shorter reason passes. 3 is the lowest value.",
+     "when": "Raise it when the reasons in the audit log are too short to understand later.",
+     "example": "With the default of 3, \"SEO\" is accepted; with 15 a person must write a short sentence."
+    },
+    "vi": {
+     "what": "Số ký tự tối thiểu của lý do khi một người làm thay đổi thông thường.",
+     "raise": "Người dùng phải giải thích nhiều hơn; nhật ký rõ hơn nhưng sửa nhỏ mất thời gian hơn.",
+     "lower": "Chấp nhận lý do ngắn hơn. Thấp nhất là 3.",
+     "when": "Tăng khi lý do trong nhật ký quá ngắn, về sau đọc không hiểu.",
+     "example": "Với mặc định 3, \"SEO\" được chấp nhận; với 15 phải viết một câu ngắn."
     }
    }
   },
@@ -10062,6 +11211,78 @@
      "lower": "Bước một để lọt nhiều lỗi thật hơn vẫn có thể đạt, nên nhiều câu không có căn cứ có thể không bao giờ tới được bước kiểm tra thứ hai.",
      "when": "Tăng khi phát hiện nội dung đã đăng còn lỗi mà bước một coi là chỉ nói lại nguồn; chỉ giảm khi có bằng chứng rằng những lỗi nó bỏ sót là nhỏ.",
      "example": "Với mặc định 95%, bước một phải chuyển tiếp ít nhất 95 trên mỗi 100 lỗi thật trong bộ thử."
+    }
+   }
+  },
+  {
+   "key": "cis.quality.day_oracle_enforce_min_labels",
+   "app": "cis",
+   "area": "quality",
+   "label": "Day check: tours the tech lead must label before a code may block",
+   "description": "How many of a day-check code's sample hits the tech lead must label before its precision counts (decision D6 b); below it the code stays a report only, whatever its precision. Agent pre-labels never count. Counts are in services/quality/day_oracle_precision.json; read by services/quality/day_oracle_gate.py. Evidence required: a labelled precision read (scripts/aa925/day_oracle_report.py --precision).",
+   "value_type": "int",
+   "unit": "labels",
+   "min_value": 10,
+   "max_value": 500,
+   "allowed_values": null,
+   "default_value": 30,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "maker_checker",
+   "evidence_required": true,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many hand-checked tours a day-check code needs before its precision is trusted.",
+     "raise": "Higher: a code's precision rests on more tours and is steadier, but the tech lead labels more before any code can block.",
+     "lower": "Lower: a code can block after fewer labels, but its precision may be luck.",
+     "when": "Keep the default; lower it only for a code that fires so rarely it can never reach the count. The change form asks for evidence: a labelled precision read of the day-check report.",
+     "example": "With the default of 30, a code with 25 labelled tours stays a report only, even if all 25 were right."
+    },
+    "vi": {
+     "what": "Một mã kiểm ngày cần bao nhiêu tour đã kiểm tay thì độ chính xác của nó mới được tin.",
+     "raise": "Cao hơn: độ chính xác dựa trên nhiều tour hơn nên ổn định hơn, nhưng tech lead phải gán nhãn nhiều hơn trước khi mã nào được chặn.",
+     "lower": "Thấp hơn: mã được chặn sau ít nhãn hơn, nhưng độ chính xác có thể do may.",
+     "when": "Giữ mặc định; chỉ giảm cho mã hiếm khi bắn tới mức không bao giờ đủ số. Form đổi giá trị yêu cầu bằng chứng: một lần đọc độ chính xác trên nhãn của báo cáo kiểm ngày.",
+     "example": "Với mặc định 30, một mã có 25 tour đã gán nhãn vẫn chỉ báo cáo, kể cả khi cả 25 đều đúng."
+    }
+   }
+  },
+  {
+   "key": "cis.quality.day_oracle_enforce_precision_floor",
+   "app": "cis",
+   "area": "quality",
+   "label": "Day check: precision a code needs before it blocks a tour",
+   "description": "A day-check code (services/quality/day_oracle.py) set to enforce blocks a tour and starts a paid rewrite only when, on the samples the tech lead labelled, at least this share of its hits were right (decision D6 b). Agent pre-labels never count. Counts are in services/quality/day_oracle_precision.json; read by services/quality/day_oracle_gate.py. Evidence required: a labelled precision read (scripts/aa925/day_oracle_report.py --precision).",
+   "value_type": "numeric",
+   "unit": null,
+   "min_value": 0.5,
+   "max_value": 1,
+   "allowed_values": null,
+   "default_value": 0.7,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "maker_checker",
+   "evidence_required": true,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How often a day-check code must be right, on the tours the tech lead checked by hand, before it may block a tour.",
+     "raise": "Higher: only very reliable codes block tours, so fewer good tours are held and fewer paid rewrites run, but more real day faults go live.",
+     "lower": "Lower: more codes may block tours and catch more faults, but more good tours are held and rewritten at a cost.",
+     "when": "Keep the default; raise it if blocked tours often turn out fine, lower it only with the business owner when day faults reach customers. The change form asks for evidence: a labelled precision read of the day-check report.",
+     "example": "With the default of 0.7, a code right on 21 of 30 labelled tours may block; right on 20 of 30 it stays a report only."
+    },
+    "vi": {
+     "what": "Một mã kiểm ngày phải đúng thường xuyên tới mức nào, trên các tour tech lead đã kiểm tay, thì mới được chặn tour.",
+     "raise": "Cao hơn: chỉ mã rất đáng tin mới chặn tour, ít tour tốt bị giữ và ít lần viết lại tốn tiền hơn, nhưng nhiều lỗi ngày thật lên trang hơn.",
+     "lower": "Thấp hơn: nhiều mã được chặn tour và bắt nhiều lỗi hơn, nhưng nhiều tour tốt bị giữ và bị viết lại tốn tiền.",
+     "when": "Giữ mặc định; tăng nếu tour bị chặn thường hóa ra vẫn tốt, chỉ giảm cùng chủ doanh nghiệp khi lỗi ngày tới tay khách. Form đổi giá trị yêu cầu bằng chứng: một lần đọc độ chính xác trên nhãn của báo cáo kiểm ngày.",
+     "example": "Với mặc định 0.7, một mã đúng 21 trên 30 tour đã gán nhãn thì được chặn; đúng 20 trên 30 thì chỉ báo cáo."
     }
    }
   },
@@ -14353,7 +15574,7 @@
    "app": "cis",
    "area": "quality_modes",
    "label": "Catalogue tour check: the page promises a meal the price leaves out",
-   "description": "redraft (default): a catalogue tour page that promises a meal the supplier's exclusions leave out for the whole tour ('with lunch' while the exclusions say 'Meals') is sent back once for a paid redraft with the sentences quoted, and recorded on the version. shadow: recorded only, with no redraft. off: the check does not run. It never holds a tour. Agency rewrites are never checked. Read by services/quality/copy_guard_modes.py on every check; an unreadable value counts as redraft. Evidence required: an eval or golden-set run id, or a $0 replay of stored tours (scripts/aa1428/copy_guards_report.py) that shows the new verdicts.",
+   "description": "redraft (default): a catalogue tour page that promises a meal the supplier's exclusions leave out for the whole tour ('with lunch' while the exclusions say 'Meals') is sent back once for a paid redraft with the sentences quoted, and recorded on the version. shadow: recorded only, with no redraft. off: the check does not run. In redraft, a promise still on the page after that one redraft holds the tour for a person (it is not published as written). Agency rewrites are never checked. Read by services/quality/copy_guard_modes.py on every check; an unreadable value counts as redraft. Evidence required: an eval or golden-set run id, or a $0 replay of stored tours (scripts/aa1428/copy_guards_report.py) that shows the new verdicts.",
    "value_type": "enum",
    "unit": null,
    "min_value": null,
@@ -14373,15 +15594,15 @@
    "enforced": true,
    "guide": {
     "en": {
-     "what": "What happens when a catalogue tour page promises a meal that the supplier's price does not include. redraft: the tour is rewritten once (a paid call) and the finding is recorded. shadow: recorded only. off: not checked. The tour is never held for this.",
-     "raise": "redraft (the stricter choice): the page is corrected once before it goes on; one more paid call for each tour found.",
+     "what": "What happens when a catalogue tour page promises a meal that the supplier's price does not include. redraft: the tour is rewritten once (a paid call) and the finding is recorded. shadow: recorded only. off: not checked. With redraft, a page that still promises the meal after the one rewrite is held for a person instead of going live.",
+     "raise": "redraft (the stricter choice): the page is corrected once before it goes on, and held for a person if the promise is still there; one more paid call for each tour found.",
      "lower": "shadow or off (the looser choices): the page goes on as written, and a traveller may expect a meal that is not paid for. shadow still records it, so you can count it.",
      "when": "Choose shadow when the rewrites do not help or the check keeps flagging meals that are included. The change form asks for evidence: an evaluation run on a fixed set of reviewed tours, or a free replay of stored tours that shows the new verdicts.",
      "example": "With the default redraft: exclusions that say 'Meals or refreshments' and a page that says 'plus lunch' give one rewrite, where it becomes 'lunch stop (not included)'."
     },
     "vi": {
-     "what": "Xử lý ra sao khi trang tour của catalogue hứa một bữa ăn mà giá của nhà cung cấp không gồm. redraft: viết lại tour một lần (lượt gọi có phí) và ghi lại phát hiện. shadow: chỉ ghi lại. off: không kiểm. Tour không bao giờ bị giữ vì lỗi này.",
-     "raise": "redraft (lựa chọn chặt hơn): trang được sửa một lần trước khi đi tiếp; thêm một lượt gọi có phí cho mỗi tour bị phát hiện.",
+     "what": "Xử lý ra sao khi trang tour của catalogue hứa một bữa ăn mà giá của nhà cung cấp không gồm. redraft: viết lại tour một lần (lượt gọi có phí) và ghi lại phát hiện. shadow: chỉ ghi lại. off: không kiểm. Với redraft, trang vẫn còn hứa bữa ăn sau lần viết lại đó thì bị giữ lại cho một người xem thay vì lên trang.",
+     "raise": "redraft (lựa chọn chặt hơn): trang được sửa một lần trước khi đi tiếp, và bị giữ lại cho một người xem nếu lời hứa vẫn còn; thêm một lượt gọi có phí cho mỗi tour bị phát hiện.",
      "lower": "shadow hoặc off (các lựa chọn nới hơn): trang đi tiếp nguyên trạng, và khách có thể chờ một bữa ăn chưa được trả tiền. shadow vẫn ghi lại nên đếm được.",
      "when": "Chọn shadow khi lần viết lại không giúp được gì hoặc bước kiểm hay đánh dấu nhầm bữa ăn đã gồm trong giá. Form đổi giá trị yêu cầu bằng chứng: một lần chạy đánh giá trên một bộ tour đã được duyệt cố định, hoặc một lần replay miễn phí các tour đã lưu cho thấy kết quả mới.",
      "example": "Với mặc định redraft: phần không gồm ghi 'Meals or refreshments' mà trang viết 'plus lunch' thì được viết lại một lần, thành 'lunch stop (not included)'."
@@ -16124,6 +17345,42 @@
    }
   },
   {
+   "key": "cis.seo.demand_age_max_days",
+   "app": "cis",
+   "area": "seo",
+   "label": "Data coverage: oldest search demand of a market",
+   "description": "The most days since the last search demand research of a ranking market before Data coverage shows a gap. It changes the page only: it starts no research and spends nothing. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "days",
+   "min_value": 1,
+   "max_value": 365,
+   "allowed_values": null,
+   "default_value": 30,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How old the search figures of a market may be before Data coverage reports a gap.",
+     "raise": "Old figures are reported later.",
+     "lower": "Figures are reported as old sooner; refreshing them is a paid run.",
+     "when": "Set it close to how often the research is really refreshed.",
+     "example": "With the default of 30, a market last researched 45 days ago shows a gap of 15 days."
+    },
+    "vi": {
+     "what": "Số liệu tìm kiếm của một thị trường được cũ tối đa bao lâu trước khi Data coverage báo thiếu.",
+     "raise": "Số liệu cũ được báo muộn hơn.",
+     "lower": "Số liệu bị báo cũ sớm hơn; làm mới là một lượt chạy có trả phí.",
+     "when": "Đặt gần với nhịp làm mới nghiên cứu thực tế.",
+     "example": "Với mặc định 30, thị trường nghiên cứu lần cuối 45 ngày trước hiện thiếu 15 ngày."
+    }
+   }
+  },
+  {
    "key": "cis.seo.dfs_queue_recover_days",
    "app": "cis",
    "area": "seo",
@@ -17346,6 +18603,42 @@
    }
   },
   {
+   "key": "cis.spend.batch_cap_max_usd",
+   "app": "cis",
+   "area": "spend",
+   "label": "AI batch: highest cost cap (USD)",
+   "description": "The highest cost cap a person may give one batch on AI gateway > Batches. A higher one is refused (422), and the batch is checked again before anything is sent. The cap of the batch and the AI budgets still decide what it may spend. Read by shared/admin_limits.py. 1-500 USD.",
+   "value_type": "usd",
+   "unit": "USD",
+   "min_value": 1,
+   "max_value": 500,
+   "allowed_values": null,
+   "default_value": 100,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The most money, in US dollars, that anybody may allow for one AI batch.",
+     "raise": "One batch may be given a larger amount; a mistake in one batch can cost more.",
+     "lower": "Large batches must be split into several.",
+     "when": "Raise it when a planned batch is estimated above it; lower it when the month's AI budget is tight.",
+     "example": "With the default of 100 USD, a batch with a cap of 120 USD is refused: send two batches."
+    },
+    "vi": {
+     "what": "Số tiền tối đa (đô la Mỹ) mà một người được phép đặt làm trần cho một lô AI.",
+     "raise": "Một lô được đặt trần lớn hơn; một lô sai có thể tốn nhiều tiền hơn.",
+     "lower": "Lô lớn phải tách thành nhiều lô.",
+     "when": "Tăng khi một lô đã lên kế hoạch có ước tính vượt mức này; giảm khi ngân sách AI của tháng eo hẹp.",
+     "example": "Với mặc định 100 USD, lô có trần 120 USD bị từ chối: hãy gửi hai lô."
+    }
+   }
+  },
+  {
    "key": "cis.spend.ce_daily_refresh_enabled",
    "app": "cis",
    "area": "spend",
@@ -17450,6 +18743,42 @@
      "lower": "Dấu cũ hiện sớm hơn, kể cả khi lượt kiểm hằng ngày chỉ trễ một chút.",
      "when": "Giữ ở mức hơn một ngày một chút khi lượt kiểm hằng ngày đang bật; tăng lên khi cố ý tắt lượt kiểm.",
      "example": "Với mặc định 36 giờ, số lấy sáng hôm qua vẫn ổn, số lấy từ hai ngày trước hiện Stale."
+    }
+   }
+  },
+  {
+   "key": "cis.spend.connection_alert_pct_default",
+   "app": "cis",
+   "area": "spend",
+   "label": "AI connection budget alert at (% of the budget)",
+   "description": "The share of its monthly budget at which an AI connection without an alert percent of its own raises the bell and the e-mail; also the value an emptied alert percent goes back to on AI gateway > Connections. A connection with its own percent keeps it. Read by shared/admin_limits.py.",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 1,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 80,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "At what share of its monthly budget an AI connection warns the staff, when nobody set a percent for that connection.",
+     "raise": "Warnings come later, closer to the limit.",
+     "lower": "Warnings come earlier and more often.",
+     "when": "Lower it when a connection reaches its budget before anybody reacts; raise it when the warnings are noise.",
+     "example": "With the default of 80 %, a connection with a budget of 50 USD warns at 40 USD."
+    },
+    "vi": {
+     "what": "Ở mức bao nhiêu phần trăm ngân sách tháng thì một kết nối AI báo cho nhân viên, khi chưa ai đặt mức riêng cho kết nối đó.",
+     "raise": "Cảnh báo đến muộn hơn, sát giới hạn hơn.",
+     "lower": "Cảnh báo đến sớm hơn và thường xuyên hơn.",
+     "when": "Giảm khi một kết nối hết ngân sách trước khi kịp xử lý; tăng khi cảnh báo thành nhiễu.",
+     "example": "Với mặc định 80 %, kết nối có ngân sách 50 USD báo khi đã dùng 40 USD."
     }
    }
   },
@@ -18052,8 +19381,8 @@
    "key": "cis.spend.rerun_wave_max_tours",
    "app": "cis",
    "area": "spend",
-   "label": "Rerun wave: maximum tours",
-   "description": "Tours one rerun wave may list (its expected set). The rerun runbook steps 3 tours, then at most 50, then a country.",
+   "label": "Rerun wave or rewrite run: maximum tours",
+   "description": "Tours one rerun wave may list (its expected set), and tours one run started on the Rewrite page may take. The API refuses more. The rerun runbook steps 3 tours, then at most 50, then a country.",
    "value_type": "int",
    "unit": "tours",
    "min_value": 1,
@@ -18069,18 +19398,18 @@
    "enforced": true,
    "guide": {
     "en": {
-     "what": "The most tours one rerun wave may list. A wave rewrites its tours with paid calls, so this caps the size (and cost) of one wave. The rerun runbook still steps up: 3 tours, then up to 50, then a country.",
-     "raise": "Bigger waves are allowed, for example a whole large country at once; one mistake reaches more tours.",
-     "lower": "Waves must stay smaller; a large country is split into several waves.",
-     "when": "Change it when a planned wave is refused for its size (raise it), or to keep waves small while a new writer version is being trialled (lower it).",
-     "example": "With the default of 2,000 tours per wave."
+     "what": "The most tours one rerun wave may list, and the most tours one run on the Rewrite page may take. Both rewrite their tours with paid calls, so this caps the size (and cost) of one start. The rerun runbook still steps up: 3 tours, then up to 50, then a country.",
+     "raise": "Bigger waves and runs are allowed, for example a whole large country at once; one mistake reaches more tours.",
+     "lower": "Waves and runs must stay smaller; a large country is split into several.",
+     "when": "Change it when a planned wave or run is refused for its size (raise it), or to keep them small while a new writer version is being trialled (lower it).",
+     "example": "With the default of 2,000 tours per wave or run."
     },
     "vi": {
-     "what": "Một đợt chạy lại (rerun wave) được liệt kê tối đa bao nhiêu tour. Mỗi đợt viết lại các tour bằng lần gọi trả phí, nên số này chặn quy mô (và chi phí) một đợt. Quy trình rerun vẫn đi từng bậc: 3 tour, rồi tới 50, rồi một nước.",
-     "raise": "Cho phép đợt lớn hơn, ví dụ cả một nước lớn một lúc; một sai sót sẽ lan tới nhiều tour hơn.",
-     "lower": "Đợt phải nhỏ hơn; một nước lớn phải chia thành nhiều đợt.",
-     "when": "Đổi khi một đợt dự định bị từ chối vì quá lớn (nâng lên), hoặc để giữ đợt nhỏ trong lúc thử một phiên bản người viết mới (hạ xuống).",
-     "example": "Với mặc định 2.000 tour mỗi đợt."
+     "what": "Một đợt chạy lại (rerun wave) được liệt kê tối đa bao nhiêu tour, và một lượt chạy ở trang Viết lại được nhận tối đa bao nhiêu tour. Cả hai viết lại tour bằng lần gọi trả phí, nên số này chặn quy mô (và chi phí) một lần bắt đầu. Quy trình rerun vẫn đi từng bậc: 3 tour, rồi tới 50, rồi một nước.",
+     "raise": "Cho phép đợt và lượt lớn hơn, ví dụ cả một nước lớn một lúc; một sai sót sẽ lan tới nhiều tour hơn.",
+     "lower": "Đợt và lượt phải nhỏ hơn; một nước lớn phải chia thành nhiều lần.",
+     "when": "Đổi khi một đợt hoặc một lượt dự định bị từ chối vì quá lớn (nâng lên), hoặc để giữ quy mô nhỏ trong lúc thử một phiên bản người viết mới (hạ xuống).",
+     "example": "Với mặc định 2.000 tour mỗi đợt hoặc mỗi lượt."
     }
    }
   },
@@ -19800,6 +21129,78 @@
    }
   },
   {
+   "key": "cis.tenant.api_quota_red_pct",
+   "app": "cis",
+   "area": "tenant",
+   "label": "Partner API quota shown in red",
+   "description": "The share of its monthly API calls, in percent, above which a partner's page shows the quota in red. It changes a colour only: the quota itself is unchanged. Read by shared/admin_limits.py.",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 1,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 90,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Above which share of its monthly API calls a partner's quota is shown in red.",
+     "raise": "Red shows only when the partner has almost no calls left.",
+     "lower": "Red shows sooner, while the partner still has calls left.",
+     "when": "Lower it when a larger plan takes some days to agree with the partner.",
+     "example": "With the default of 90, a partner that used 91 % of its calls is red."
+    },
+    "vi": {
+     "what": "Tỉ lệ số lượt gọi API trong tháng mà vượt qua đó hạn mức của đối tác hiện màu đỏ.",
+     "raise": "Chỉ hiện đỏ khi đối tác gần như hết lượt gọi.",
+     "lower": "Hiện đỏ sớm hơn, khi đối tác vẫn còn lượt gọi.",
+     "when": "Giảm khi cần vài ngày để thống nhất gói lớn hơn với đối tác.",
+     "example": "Với mặc định 90, đối tác đã dùng 91 % số lượt gọi hiện đỏ."
+    }
+   }
+  },
+  {
+   "key": "cis.tenant.api_quota_warn_pct",
+   "app": "cis",
+   "area": "tenant",
+   "label": "Partner API quota shown in amber",
+   "description": "The share of its monthly API calls, in percent, above which a partner's page shows the quota in amber. A value above cis.tenant.api_quota_red_pct counts as that one. It changes a colour only: the quota itself is unchanged. Read by shared/admin_limits.py.",
+   "value_type": "pct",
+   "unit": "%",
+   "min_value": 0,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 70,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Above which share of its monthly API calls a partner's quota is shown in amber.",
+     "raise": "Amber shows later, with less time to talk to the partner.",
+     "lower": "Amber shows sooner, for partners far from their limit.",
+     "when": "Change it when staff notice a partner near its limit too late, or see amber too often.",
+     "example": "With the default of 70, a partner that used 71 % of its calls is amber."
+    },
+    "vi": {
+     "what": "Tỉ lệ số lượt gọi API trong tháng mà vượt qua đó hạn mức của đối tác hiện màu hổ phách.",
+     "raise": "Màu này hiện muộn hơn, còn ít thời gian để trao đổi với đối tác.",
+     "lower": "Màu này hiện sớm hơn, cả với đối tác còn xa giới hạn.",
+     "when": "Đổi khi nhân viên nhận ra đối tác sắp hết hạn mức quá muộn, hoặc thấy màu này quá thường xuyên.",
+     "example": "Với mặc định 70, đối tác đã dùng 71 % số lượt gọi hiện màu hổ phách."
+    }
+   }
+  },
+  {
    "key": "cis.tenant.crm_agency_seen_hours",
    "app": "cis",
    "area": "tenant",
@@ -19868,6 +21269,78 @@
      "lower": "Pilot có hạn luôn ngắn; pilot dài hơn chạy không có ngày và được kết thúc bằng tay.",
      "when": "Tăng khi pilot thường cần thêm thời gian trước go-live.",
      "example": "Với mặc định 8 tuần, pilot tạo ngày 1/3 kết thúc muộn nhất ngày 26/4."
+    }
+   }
+  },
+  {
+   "key": "cis.tenant.view_as_default_minutes",
+   "app": "cis",
+   "area": "tenant",
+   "label": "View as: usual session length",
+   "description": "The length, in minutes, a view-as session gets when nobody picks another one. A value above cis.tenant.view_as_max_minutes counts as that longest length. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "minutes",
+   "min_value": 5,
+   "max_value": 60,
+   "allowed_values": null,
+   "default_value": 30,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The session length the view-as form starts with.",
+     "raise": "Sessions last longer unless the person picks a shorter length.",
+     "lower": "Sessions last less unless the person picks a longer length.",
+     "when": "Change it to the time most checks really take.",
+     "example": "With the default of 30, a session started at 09:00 ends at 09:30."
+    },
+    "vi": {
+     "what": "Thời lượng được chọn sẵn trong biểu mẫu xem dưới vai khác.",
+     "raise": "Phiên kéo dài hơn, trừ khi người dùng chọn ngắn hơn.",
+     "lower": "Phiên ngắn hơn, trừ khi người dùng chọn dài hơn.",
+     "when": "Đổi theo thời gian thực tế mà phần lớn lần kiểm tra cần.",
+     "example": "Với mặc định 30, phiên mở lúc 09:00 kết thúc lúc 09:30."
+    }
+   }
+  },
+  {
+   "key": "cis.tenant.view_as_max_minutes",
+   "app": "cis",
+   "area": "tenant",
+   "label": "View as: longest session",
+   "description": "The longest a read-only view-as session (as a partner, or as a lower staff role) may last, in minutes. The form offers no longer one and the API refuses it (422). A session already open keeps its end. The table allows at most 60. Read by shared/admin_limits.py.",
+   "value_type": "int",
+   "unit": "minutes",
+   "min_value": 5,
+   "max_value": 60,
+   "allowed_values": null,
+   "default_value": 60,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The longest time a person may look at the product as a partner or as a lower role in one session.",
+     "raise": "Longer sessions, at most 60 minutes.",
+     "lower": "Sessions end sooner and people start a new one, with a new reason, more often.",
+     "when": "Lower it when sessions stay open longer than the work needs.",
+     "example": "With 30, the form no longer offers 60 minutes and the API refuses it."
+    },
+    "vi": {
+     "what": "Thời gian dài nhất một người được xem sản phẩm dưới vai đối tác hoặc vai trò thấp hơn trong một phiên.",
+     "raise": "Phiên dài hơn, tối đa 60 phút.",
+     "lower": "Phiên kết thúc sớm hơn; người dùng phải mở phiên mới, kèm lý do mới, thường xuyên hơn.",
+     "when": "Giảm khi phiên thường mở lâu hơn mức công việc cần.",
+     "example": "Với 30, biểu mẫu không còn lựa chọn 60 phút và API từ chối giá trị đó."
     }
    }
   },
@@ -21458,6 +22931,42 @@
    }
   },
   {
+   "key": "tripplanner.ai.plan_chat_enabled",
+   "app": "tripplanner",
+   "area": "ai",
+   "label": "Planning chat on the trip planner",
+   "description": "Whether the planner offers the planning chat (stage tp_plan_chat). An agency's own value always wins. Without one, a pilot agency (shared.tenants.is_pilot, read through catalog.v_tenant_tripplanner_v1) has no chat, and every other agency and Adventure Asia's own planner follow the platform value. When TripPlanner cannot read this setting or the pilot marker, an agency's chat is off and Adventure Asia's own planner keeps the code default (on). Off: the planner shows no chat tab and the server refuses a chat message before any model call. Read by AA-TripPlanner-Web (backend/shared/plan_chat_switch.py) through catalog.v_app_settings_v1.",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": true,
+   "scope_kind": "platform+tenant",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether travellers see the planning chat in the trip planner. A value set for one agency always decides for that agency. An agency in its pilot has no chat until its own value is set to on, whatever the platform value says.",
+     "raise": "On: the planner shows the chat tab and each message can cost AI money, within the chat's monthly caps and the agency's AI budget. For a pilot agency, choose One tenant and turn it on there.",
+     "lower": "Off: the server refuses chat messages without calling the AI, and a planner page opened about two minutes later has no chat tab (Adventure Asia's own planner: up to half an hour later). The map, the tours and the trip itself keep working.",
+     "when": "Turn it on for a pilot agency when it has agreed to try the chat; turn it off for an agency that does not want it, or for everyone during a problem with the chat's answers.",
+     "example": "With the default (on), every agency has the chat except a pilot agency without its own value."
+    },
+    "vi": {
+     "what": "Khách có thấy phần chat lên lịch trình trong trip planner hay không. Giá trị đặt riêng cho một đại lý luôn quyết định cho đại lý đó. Đại lý đang chạy thử (pilot) không có chat cho tới khi giá trị riêng của họ được bật, dù giá trị chung là gì.",
+     "raise": "Bật: planner hiện tab chat và mỗi tin nhắn có thể tốn tiền AI, trong mức trần tháng của chat và ngân sách AI của đại lý. Với đại lý pilot, chọn One tenant rồi bật ở đó.",
+     "lower": "Tắt: máy chủ từ chối tin nhắn chat mà không gọi AI, và trang planner mở sau đó khoảng hai phút không còn tab chat (planner của chính Adventure Asia: tối đa nửa giờ). Bản đồ, tour và lịch trình vẫn dùng bình thường.",
+     "when": "Bật cho đại lý pilot khi họ đồng ý dùng thử chat; tắt cho đại lý không muốn có chat, hoặc tắt chung khi câu trả lời của chat có vấn đề.",
+     "example": "Với mặc định (bật), mọi đại lý đều có chat, trừ đại lý pilot chưa có giá trị riêng."
+    }
+   }
+  },
+  {
    "key": "tripplanner.ai.plan_chat_max_steps",
    "app": "tripplanner",
    "area": "ai",
@@ -22102,6 +23611,51 @@
      "lower": "Thấp hơn: mọi tìm kiếm tiếng Việt thật đều giữ kết quả, và nhiều chuỗi ngẫu nhiên cũng ra địa điểm hơn (0 là tắt ngưỡng).",
      "when": "Chỉ tăng khi đo lại thấy tìm kiếm tiếng Việt thật có điểm cao hơn rõ; giảm nếu tìm kiếm tiếng Việt thật ra \"không có kết quả\" (các dòng log search_no_match).",
      "example": "Với mặc định 0.30: \"biển đẹp\" (cao nhất 0.324) hiện các địa điểm; \"thoăng quơn bịt\" (cao nhất 0.26) hiện trạng thái không có kết quả; \"xươm phịch ngoẳ\" (cao nhất 0.33) vẫn ra địa điểm, đúng thiết kế."
+    }
+   }
+  },
+  {
+   "key": "tripplanner.shared_trip.wording",
+   "app": "tripplanner",
+   "area": "planner",
+   "label": "TripPlanner: wording of the shared trip page",
+   "description": "The button, the line under it and the link preview (title, description) of a shared trip page. Four agency_ lines serve an agency's planner, where {agency} is replaced by its name; four own_ lines serve Adventure Asia's planner and take no placeholder. All eight lines are required, each one line: actions at most 40 characters, preview titles 70, notes and preview descriptions 200. An agency_ line never names Adventure Asia. Read by AA-TripPlanner-Web (backend/shared/settings.py, GET /browse/planner-settings) through catalog.v_app_settings_v1; a value it refuses serves the default.",
+   "value_type": "json",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": {
+    "agency_action": "Contact {agency}",
+    "agency_note": "Opens this trip in the planner, where you send it to {agency} with your contact details.",
+    "agency_preview_title": "Shared trip plan · {agency}",
+    "agency_preview_description": "A trip plan day by day: see the stops on a map and contact {agency} about it.",
+    "own_action": "Send to your agency",
+    "own_note": "Opens this trip in the planner, where you can change it and pass it to your travel agency.",
+    "own_preview_title": "Shared trip plan · Adventure Asia",
+    "own_preview_description": "A trip plan built from real Adventure Asia tours, shared read-only: see the stops on a map, day by day."
+   },
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The words a person sees when they open a trip someone shared with them, and in the link preview of a chat app.",
+     "raise": "Not a number. Longer lines say more, but a button holds at most 40 characters and chat apps cut long previews.",
+     "lower": "Not a number. Shorter lines are easier to read on a phone; no line can be left empty.",
+     "when": "Change it when the next step for the person who receives a trip should be worded differently. Keep {agency} where the agency's name belongs.",
+     "example": "With the default, the button on the planner of an agency called Blue Lotus Travel reads \"Contact Blue Lotus Travel\"."
+    },
+    "vi": {
+     "what": "Câu chữ người nhận thấy khi mở một chuyến đi được chia sẻ, và trong phần xem trước của link ở ứng dụng chat.",
+     "raise": "Không phải con số. Câu dài hơn nói được nhiều hơn, nhưng nút chỉ chứa tối đa 40 ký tự và ứng dụng chat cắt phần xem trước dài.",
+     "lower": "Không phải con số. Câu ngắn hơn dễ đọc trên điện thoại; không dòng nào được để trống.",
+     "when": "Đổi khi muốn diễn đạt khác bước tiếp theo của người nhận chuyến đi. Giữ {agency} ở chỗ cần tên đại lý.",
+     "example": "Với mặc định, nút trên planner của đại lý tên Blue Lotus Travel là \"Contact Blue Lotus Travel\"."
     }
    }
   },

@@ -120,6 +120,7 @@ def test_admin_reads_the_page(client, token, db, sns):
     assert body["configured"] is True and body["topic_name"] == "aa-cis-dev-acp-alerts"
     assert body["bootstrap"] == {"email": BOOTSTRAP, "locked": True, "state": "confirmed"}
     assert body["ops_fallback_email"] is None            # same address as the bootstrap
+    assert body["ops_fallback_is_bootstrap"] is True     # AA-1311: it still gets the CIS checks
     assert body["unmanaged"] == [{"email": "console@x.com", "state": "confirmed", "topic": "alerts"}]
     assert [r["email"] for r in body["recipients"]] == ["ok@adventure.asia"]
     assert body["recipients"][0]["has_subscription"] is True
@@ -137,7 +138,8 @@ def test_legacy_admin_reads_but_may_not_write(client, sns):
 
 def test_fallback_mailbox_shown_when_it_differs(client, token, monkeypatch):
     monkeypatch.setenv("ALERT_EMAIL_TO", "ops@adventure.asia")
-    assert client.get(BASE, headers=_h(token)).json()["ops_fallback_email"] == "ops@adventure.asia"
+    body = client.get(BASE, headers=_h(token)).json()
+    assert body["ops_fallback_email"] == "ops@adventure.asia" and body["ops_fallback_is_bootstrap"] is False
 
 
 def test_reconcile_error_still_answers_200(client, token, db, sns):

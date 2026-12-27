@@ -29,6 +29,7 @@ import {
 import { EXEMPLAR_STATUS, X } from "./exemplars.messages";
 import { useWmAdmin } from "./useWmAdmin";
 import { useWmText } from "./useWmText";
+import { useReasonRule } from "../../_components/usePageLimits";
 
 const PLATFORM = "__platform__";
 
@@ -80,6 +81,7 @@ function ExemplarDrawer({ ex, onClose, canAdmin, ownerOf }: {
   ex: Exemplar | null; onClose: () => void; canAdmin: boolean; ownerOf: (e: Exemplar) => string;
 }) {
   const t = useT(X);
+  const rule = useReasonRule();
   const status = useT(EXEMPLAR_STATUS);
   const toast = useToast();
   const qc = useQueryClient();
@@ -126,13 +128,13 @@ function ExemplarDrawer({ ex, onClose, canAdmin, ownerOf }: {
           )}
           {canAdmin ? (
             <div style={{ display: "grid", gap: SPACE.sm }}>
-              <Field label={t("reasonLabel")} required hint={t("reasonHint")}>
+              <Field label={t("reasonLabel")} required hint={`${t("reasonHint")} ${rule.range}`}>
                 <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
               </Field>
               <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
                 {exemplarActions(ex.status).map((a) => (
                   <Button key={a} size="sm" variant={a === "never" ? "danger" : a === "pin" ? "primary" : "secondary"}
-                    disabled={reason.trim().length < 3 || !!busy} onClick={() => act(a)}>{label[a]}</Button>
+                    disabled={!rule.ok(reason) || !!busy} onClick={() => act(a)}>{label[a]}</Button>
                 ))}
               </div>
             </div>

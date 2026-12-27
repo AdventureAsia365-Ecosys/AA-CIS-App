@@ -25,6 +25,7 @@ import { Tenant360VoiceMemory } from "./Tenant360VoiceMemory";
 import { useWmText } from "../../lab/writing-memory/useWmText";
 import type { Translator } from "../../../_kit/core/i18n";
 import { VS, checkKey } from "./voiceSummary.messages";
+import { useReasonRule } from "../../_components/usePageLimits";
 
 type T = Translator<typeof VS.en>;
 const row: React.CSSProperties = { display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" };
@@ -81,14 +82,15 @@ function BlockNote({ t, block }: { t: T; block: DraftBlock | null }) {
 function RejectForm({ t, busy, onReject, onCancel }: {
   t: T; busy: boolean; onReject: (reason: string) => void; onCancel: () => void;
 }) {
+  const rule = useReasonRule();
   const [reason, setReason] = useState("");
   return (
     <div style={{ display: "grid", gap: SPACE.xs, maxWidth: 480 }}>
-      <Field label={t("reasonLabel")} required hint={t("reasonHint")}>
+      <Field label={t("reasonLabel")} required hint={t("reasonHint", rule.range)}>
         <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </Field>
       <div style={{ display: "flex", gap: SPACE.sm }}>
-        <Button size="sm" variant="danger" disabled={reason.trim().length < 3 || busy}
+        <Button size="sm" variant="danger" disabled={!rule.ok(reason) || busy}
           onClick={() => onReject(reason.trim())}>{t("confirmReject")}</Button>
         <Button size="sm" variant="secondary" onClick={onCancel}>{t("cancel")}</Button>
       </div>

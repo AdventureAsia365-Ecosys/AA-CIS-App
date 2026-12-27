@@ -33,9 +33,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from api.core import e2e_staff
 from api.core.staff_authz import request_staff_identity, staff_policy
+from api.services import ai_gateway
 from services.acp_shared import subject_gate
 from services.acp_shared.audit_log import write_audit_log
 from services.tour_lifecycle.fanout import MIGRATION
+from shared.admin_limits import OrdinaryReason
 
 logger = structlog.get_logger()
 
@@ -94,6 +96,12 @@ def _row(r) -> dict:
     return d
 
 
+def _named(row: dict, names: dict) -> dict:
+    """AA-1309: who resolved the flag, by name: ``resolved_by_name`` is None for the system or an unknown staff id."""
+    view = ai_gateway.actor_view(row["resolved_by"], names)
+    return {**row, "resolved_by_name": view["updated_by_name"] if view["updated_by_kind"] == "staff" else None}
+
+
 @router.get("")
 async def list_flags(request: Request,
                      state: Literal["open", "resolved", "all"] = "open",
@@ -107,9 +115,10 @@ async def list_flags(request: Request,
             rows = await conn.fetch(LIST_SQL, state, kind, tid, limit, offset)
             total = await conn.fetchval(COUNT_SQL, state, kind, tid)
             counts = {r["kind"]: r["n"] for r in await conn.fetch(OPEN_COUNTS_SQL)}
+            names = await ai_gateway.actor_names(conn, [r["resolved_by"] for r in rows])
     except asyncpg.UndefinedTableError:
         raise HTTPException(status_code=503, detail=UNAVAILABLE)
-    return {"data": [_row(r) for r in rows], "total": int(total or 0), "limit": limit, "offset": offset,
+    return {"data": [_named(_row(r), names) for r in rows], "total": int(total or 0), "limit": limit, "offset": offset,
             "open_counts": {"subject_gate": counts.get("subject_gate", 0),
                             "tour_retired": counts.get("tour_retired", 0)}}
 
@@ -129,7 +138,7 @@ async def summary(conn, *, state: str = "open") -> dict:
 
 class ReleaseBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    reason: str = Field(..., min_length=3, max_length=500)
+    reason: OrdinaryReason = Field(..., min_length=3, max_length=500)
     # the hash of the text the gate read (the flag's detail.content_sha256, which the page shows the links of)
     content_sha256: str = Field(..., pattern=r"^[0-9a-f]{64}$")
 

@@ -2,6 +2,7 @@
 // worker health panel (AA-650 / AA-687). API: /admin/job-runner/* via /api/admin proxy.
 
 import { formatDateTime } from "../../_kit";
+import { JEV_CAP_HELD } from "@/lib/jobDiagnosis";
 
 export interface Job {
   id: string;
@@ -15,6 +16,7 @@ export interface Job {
   cost_usd: number;
   llm_cost_usd?: number;
   error: string | null;
+  non_retryable?: boolean;   // AA-1311: failed on an error the runner never repeats, so Retry is not offered
   cancel_requested: boolean;
   created_by: string | null;
   locked_by?: string | null;
@@ -68,9 +70,8 @@ export function canCancel(job: Job): boolean {
 }
 
 // AA-1083 — a `recompute` whose Jev spend estimate was above the per-run cap ends `stopped_budget` with an error that
-// starts with this code (services/recompute/errors.JEV_CAP_HELD). Staff release it (it then runs, not held again);
-// the generic Retry estimates again and may hold again.
-export const JEV_CAP_HELD = "recompute_jev_cap";
+// starts with JEV_CAP_HELD (lib/jobDiagnosis). Staff release it (it then runs, not held again); the generic Retry
+// estimates again and may hold again.
 export type JobAction = "cancel" | "retry" | "release-jev-cap";
 
 export function isJevHeld(job: Pick<Job, "kind" | "status" | "error">): boolean {

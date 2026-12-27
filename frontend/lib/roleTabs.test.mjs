@@ -27,10 +27,11 @@ import { sessionTabs } from "./sessionAccess.ts";
 
 const ITEMS = ADMIN_IA.flatMap((g) => g.items);
 
-test("1. every menu entry is a tab but Today, Security and the hidden slot; ids unique", () => {
+test("1. every menu entry is a tab but Today, Security, the pages that follow a tab and the hidden slot; ids unique", () => {
   const untabbed = ITEMS.filter((i) => tabIdOf(i) === null).map((i) => i.href).sort();
   const hidden = ITEMS.filter((i) => i.hidden).map((i) => i.href);
-  assert.deepEqual(untabbed, ["/admin/today", "/security", ...hidden].sort());
+  const following = ITEMS.filter((i) => i.withTab).map((i) => i.href);   // AA-1316: shows with another page's tab
+  assert.deepEqual(untabbed, ["/admin/today", "/security", ...following, ...hidden].sort());
   assert.equal(new Set(TAB_IDS).size, TAB_IDS.length);
   assert.ok(TAB_IDS.includes("review") && TAB_IDS.includes("platform/staff") && TAB_IDS.includes("booking/b2b-desk"));
   assert.ok(TAB_IDS.includes("booking"), "the Booking admin entry (href /) is the tab 'booking'");
@@ -124,8 +125,12 @@ test("8. the seed only lists tabs the role's capabilities open, never admin", ()
   const def = compiled.definitions.find((d) => d.key === "cis.platform.role_tabs");
   assert.ok(def, "the setting is compiled");
   assert.equal("admin" in def.default_value, false);
+  // AA-1309: Content Trace is part of Content quality now. The compiled default is a migration's and still names the old
+  // tab, which the menu ignores (tabsForRole) and the API drops (role_tabs.RETIRED_TABS).
+  const retired = ["tenant-qa/trace"];
+  for (const tab of retired) assert.equal(TAB_IDS.includes(tab), false, tab);
   for (const [role, tabs] of Object.entries(def.default_value)) {
-    for (const tab of tabs) {
+    for (const tab of tabs.filter((x) => !retired.includes(x))) {
       assert.ok(TAB_IDS.includes(tab), `${role}: ${tab} is a tab`);
       assert.ok(capsOpenTab(role, tab), `${role}: ${tab} is opened by the role's capabilities`);
     }

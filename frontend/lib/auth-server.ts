@@ -59,10 +59,10 @@ import {
 //     makes verify stricter, still lets an already-cached token through for up
 //     to ADMIN_VERIFY_CACHE_TTL_MS on a warm instance (was 20 s). Each serverless
 //     instance has its own Map, so a redeploy clears it.
-const ADMIN_VERIFY_CACHE_TTL_MS = 300_000;
+const ADMIN_VERIFY_CACHE_TTL_MS = 300_000;   // technical-constant: in-memory cache of one server
 // Used when a token carries no readable `exp` (never the case for tokens the
 // backend issues today) — the pre-S241 TTL, the conservative choice.
-const NO_EXP_TTL_MS = 20_000;
+const NO_EXP_TTL_MS = 20_000;   // technical-constant: in-memory cache of one server
 
 /** The JWT's `exp` in epoch ms, or null. The payload is decoded WITHOUT
  * checking the signature — only ever used to SHORTEN a cache entry for a token

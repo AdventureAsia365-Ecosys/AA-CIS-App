@@ -70,6 +70,7 @@ publish-log + force-unpublish, content-log, and platform-stats only.
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Annotated, Optional
 from uuid import UUID
 
@@ -77,6 +78,7 @@ import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from api.core.staff_authz import staff_policy
 from api.routers.admin import verify_admin_secret
+from api.services.tenant_qa_filters import PIECE_CHANNEL, Where, content_log_filters
 from shared import tour_liveness as _tl
 from shared.repository.jsonb_sql import FLAGS as _FLAGS  # AA-922: AND does not order evaluation, CASE does
 from shared.repository.jsonb_sql import GATE_LEDGER as _LEDGER  # S282: unnest gate_ledger only as an array
@@ -103,9 +105,11 @@ def _parse_jsonb(val, default):
 @router.get("/review-log")
 async def get_review_log(
     request: Request,
-    tenant_id: Optional[str] = Query(None),
+    tenant_id: Annotated[Optional[str], Query()] = None,
     limit: int = Query(100, ge=1, le=500),
     x_admin_secret: str = Header(None),
+    date_from: Annotated[Optional[date], Query()] = None,
+    date_to: Annotated[Optional[date], Query()] = None,
 ):
     """T3 QA-gate escalation log (silver_aa_internal.review_queue, tenant_tour_version_id NOT
     NULL rows only — the N0-N6 admin-pipeline rows, keyed by generated_content_id, are a
@@ -120,23 +124,20 @@ async def get_review_log(
     verify_admin_secret(x_admin_secret)
     pool = request.app.state.pool
 
-    conditions = ["rq.tenant_tour_version_id IS NOT NULL"]
-    params: list = []
-    if tenant_id:
-        params.append(tenant_id)
-        conditions.append(f"rq.tenant_id = ${len(params)}::uuid")
-    where = " AND ".join(conditions)
-    params.append(limit)
+    w = (Where("rq.tenant_tour_version_id IS NOT NULL").eq("rq.tenant_id", tenant_id, "::uuid")
+         .days("rq.created_at", date_from, date_to))
+    where, params = w.sql, [*w.params, limit]
 
     async with pool.acquire() as conn:
         rows = await conn.fetch(f"""
             SELECT
                 rq.id::text, rq.tour_id::text, rq.tenant_id::text,
-                t.name AS tenant_name, t.slug AS tenant_slug,
+                t.name AS tenant_name, t.slug AS tenant_slug, rt.src_name AS tour_name,
                 rq.tenant_tour_version_id::text, rq.failure_summary,
                 rq.escalate_detail, rq.review_status, rq.created_at
             FROM silver_aa_internal.review_queue rq
             LEFT JOIN shared.tenants t ON t.tenant_id = rq.tenant_id
+            LEFT JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id
             WHERE {where}
             ORDER BY rq.created_at DESC
             LIMIT ${len(params)}
@@ -146,6 +147,7 @@ async def get_review_log(
         {
             "id": r["id"],
             "tour_id": r["tour_id"],
+            "tour_name": r.get("tour_name"),
             "tenant_id": r["tenant_id"],
             "tenant_name": r["tenant_name"],
             "tenant_slug": r["tenant_slug"],
@@ -238,16 +240,17 @@ async def get_publish_log(
 @router.get("/content-log")
 async def get_content_log(
     request: Request,
-    tenant_id: Optional[str] = Query(None),
-    tour_id: Optional[str] = Query(None),
-    status: Optional[str] = Query(None),
-    channel: Optional[str] = Query(None),
-    published: Optional[str] = Query(None),
-    date_from: Optional[str] = Query(None),
-    date_to: Optional[str] = Query(None),
+    tenant_id: Annotated[Optional[str], Query()] = None,
+    tour_id: Annotated[Optional[str], Query()] = None,
+    status: Annotated[Optional[str], Query()] = None,
+    channel: Annotated[Optional[str], Query()] = None,
+    published: Annotated[Optional[str], Query()] = None,
+    date_from: Annotated[Optional[date], Query()] = None,
+    date_to: Annotated[Optional[date], Query()] = None,
     limit: int = Query(200, ge=1, le=500),
     x_admin_secret: str = Header(None),
     offset: Annotated[int, Query(ge=0)] = 0,
+    piece_id: Annotated[Optional[UUID], Query(description="one piece: its lineage and publish record")] = None,
 ):
     """AA-469 Việc 5 — T9/T10's own gap, closed: `content_piece.gate_ledger`/`held_reason` is the
     best structured error data of any LLM-using stage (per-gate pass/fail + violations, plus
@@ -320,31 +323,9 @@ async def get_content_log(
     verify_admin_secret(x_admin_secret)
     pool = request.app.state.pool
 
-    conditions = ["1 = 1"]
-    params: list = []
-    if tenant_id:
-        params.append(tenant_id)
-        conditions.append(f"cp.tenant_id = ${len(params)}::uuid")
-    if tour_id:
-        params.append(tour_id)
-        conditions.append(f"agr.trip_id = ${len(params)}::uuid")
-    if status:
-        params.append(status)
-        conditions.append(f"cp.status = ${len(params)}")
-    if channel:
-        params.append(channel)
-        conditions.append(f"COALESCE(cp.channel, agr.channel) = ${len(params)}")
-    if date_from:
-        params.append(date_from)
-        conditions.append(f"cp.created_at >= ${len(params)}::date")
-    if date_to:
-        params.append(date_to)
-        conditions.append(f"cp.created_at < (${len(params)}::date + interval '1 day')")
-    if published == "yes":
-        conditions.append("pl.publish_id IS NOT NULL")
-    elif published == "no":
-        conditions.append("pl.publish_id IS NULL")
-    where = " AND ".join(conditions)
+    where_ = content_log_filters(piece_id=piece_id, tenant_id=tenant_id, tour_id=tour_id, status=status,
+                                 channel=channel, published=published, date_from=date_from, date_to=date_to)
+    where, params = where_.sql, where_.params
     filter_params = list(params)
     params.append(limit)
     params.append(offset)
@@ -612,11 +593,20 @@ async def force_unpublish(
     }
 
 
+# Every piece with the request that asked for it (an old piece may carry its channel only there).
+_PIECES = ("FROM acp_shared.content_piece cp "
+           "LEFT JOIN acp_shared.angle_gate_request agr ON agr.request_id = cp.angle_gate_request_id")
+
+
 @router.get("/platform-stats")
 async def get_platform_stats(
     request: Request,
     top_n: int = Query(15, ge=1, le=100),
     x_admin_secret: str = Header(None),
+    tenant_id: Annotated[Optional[str], Query()] = None,
+    channel: Annotated[Optional[str], Query()] = None,
+    date_from: Annotated[Optional[date], Query()] = None,
+    date_to: Annotated[Optional[date], Query()] = None,
 ):
     """AA-560 — real backend aggregate for "07 · Platform Stats", replacing the deleted
     `/admin/a4-oversight` page's client-side "F1_GROUNDING × 4" tag rollup (which only ever
@@ -632,38 +622,30 @@ async def get_platform_stats(
     """
     verify_admin_secret(x_admin_secret)
     pool = request.app.state.pool
+    # AA-1309 — the review log's one filter bar; without a filter this is still the whole history. Publishes are
+    # counted by the day they were published, as in /gate-telemetry.
+    w = (Where("true").eq("cp.tenant_id", tenant_id, "::uuid").eq(PIECE_CHANNEL, channel)
+         .days("cp.created_at", date_from, date_to))
+    pub = (Where("pl.status = 'published'").eq("pl.tenant_id", tenant_id, "::uuid").eq("pl.channel", channel)
+           .days("pl.published_at", date_from, date_to))
+    pieces = f"{_PIECES} WHERE {w.sql}"
 
     async with pool.acquire() as conn:
-        total_pieces = await conn.fetchval("SELECT count(*) FROM acp_shared.content_piece")
-
-        by_status_rows = await conn.fetch("""
-            SELECT status, count(*) AS n
-            FROM acp_shared.content_piece
-            GROUP BY status
-            ORDER BY n DESC
-        """)
-
-        by_channel_rows = await conn.fetch("""
-            SELECT COALESCE(cp.channel, agr.channel) AS channel, count(*) AS n
-            FROM acp_shared.content_piece cp
-            JOIN acp_shared.angle_gate_request agr ON agr.request_id = cp.angle_gate_request_id
-            GROUP BY 1
-            ORDER BY n DESC
-        """)
-
+        total_pieces = await conn.fetchval(f"SELECT count(*) {pieces}", *w.params)
+        by_status_rows = await conn.fetch(
+            f"SELECT cp.status, count(*) AS n {pieces} GROUP BY cp.status ORDER BY n DESC", *w.params)
+        by_channel_rows = await conn.fetch(
+            f"SELECT {PIECE_CHANNEL} AS channel, count(*) AS n {pieces} GROUP BY 1 ORDER BY n DESC", *w.params)
         top_gate_rows = await conn.fetch(f"""
             SELECT elem->>'gate' AS gate, count(*) AS fail_count
-            FROM acp_shared.content_piece cp
-            CROSS JOIN LATERAL jsonb_array_elements({_LEDGER}) AS elem
-            WHERE COALESCE((elem->>'passed')::boolean, false) = false
+            {_PIECES} CROSS JOIN LATERAL jsonb_array_elements({_LEDGER}) AS elem
+            WHERE {w.sql} AND COALESCE((elem->>'passed')::boolean, false) = false
             GROUP BY 1
             ORDER BY fail_count DESC
-            LIMIT $1
-        """, top_n)
-
-        published_count = await conn.fetchval("""
-            SELECT count(DISTINCT piece_id) FROM acp_shared.publish_log WHERE status = 'published'
-        """)
+            LIMIT ${len(w.params) + 1}
+        """, *w.params, top_n)
+        published_count = await conn.fetchval(
+            f"SELECT count(DISTINCT pl.piece_id) FROM acp_shared.publish_log pl WHERE {pub.sql}", *pub.params)
 
     data = {
         "total_pieces": total_pieces,
@@ -682,10 +664,12 @@ async def get_platform_stats(
 @router.get("/gate-telemetry")
 async def get_gate_telemetry(
     request: Request,
-    date_from: Optional[str] = Query(None, description="ISO date, inclusive lower bound on created_at"),
-    date_to: Optional[str] = Query(None, description="ISO date, exclusive upper bound (+1 day applied)"),
+    date_from: Annotated[Optional[date], Query(description="ISO date, inclusive lower bound on created_at")] = None,
+    date_to: Annotated[Optional[date], Query(description="ISO date, exclusive upper bound (+1 day applied)")] = None,
     top_n: int = Query(20, ge=1, le=100),
     x_admin_secret: str = Header(None),
+    tenant_id: Annotated[Optional[str], Query()] = None,
+    channel: Annotated[Optional[str], Query()] = None,
 ):
     """AA-615 — the ONE place admin sees the gate/severity/retry/publish signal the tenant never
     does (the tenant experience is flat `ready_state` only, AA-613). Answers "which gate fails
@@ -712,15 +696,13 @@ async def get_gate_telemetry(
 
     # Shared created_at window, applied to the content_piece-based aggregates. Bound params are
     # appended per-query (asyncpg is positional) so each query gets exactly the params it uses.
-    cp_conds = ["cp.status IN ('approved', 'held', 'failed')"]
-    cp_params: list = []
-    if date_from:
-        cp_params.append(date_from)
-        cp_conds.append(f"cp.created_at >= ${len(cp_params)}::date")
-    if date_to:
-        cp_params.append(date_to)
-        cp_conds.append(f"cp.created_at < (${len(cp_params)}::date + interval '1 day')")
-    cp_where = " AND ".join(cp_conds)
+    cp = (Where("cp.status IN ('approved', 'held', 'failed')").eq("cp.tenant_id", tenant_id, "::uuid")
+          .eq(PIECE_CHANNEL, channel).days("cp.created_at", date_from, date_to))
+    pub = (Where("pl.status = 'published'").eq("pl.tenant_id", tenant_id, "::uuid").eq("pl.channel", channel)
+           .days("pl.published_at", date_from, date_to))
+    # audit_log.tenant_id is VARCHAR(50), not uuid: compared as text.
+    exp = (Where("al.action = 'content_piece.exported'").eq("al.tenant_id", tenant_id)
+           .eq("al.details->>'channel'", channel).days("al.created_at", date_from, date_to))
 
     async with pool.acquire() as conn:
         # Per (tenant, channel): shipped/warn/held/retry counts. status='failed' counts toward
@@ -744,10 +726,10 @@ async def get_gate_telemetry(
             FROM acp_shared.content_piece cp
             JOIN acp_shared.angle_gate_request agr ON agr.request_id = cp.angle_gate_request_id
             LEFT JOIN shared.tenants t ON t.tenant_id = cp.tenant_id
-            WHERE {cp_where}
+            WHERE {cp.sql}
             GROUP BY cp.tenant_id, t.name, COALESCE(cp.channel, agr.channel)
             ORDER BY total DESC
-        """, *cp_params)
+        """, *cp.params)
 
         # Top failing gates per channel: unnest gate_ledger, keep failed entries, group by
         # channel + gate. `blocking` (migration 139 / AA-528) distinguishes a product-truth
@@ -762,52 +744,34 @@ async def get_gate_telemetry(
             FROM acp_shared.content_piece cp
             JOIN acp_shared.angle_gate_request agr ON agr.request_id = cp.angle_gate_request_id
             CROSS JOIN LATERAL jsonb_array_elements({_LEDGER}) AS elem
-            WHERE {cp_where}
+            WHERE {cp.sql}
               AND COALESCE((elem->>'passed')::boolean, false) = false
             GROUP BY 1, 2, 3
             ORDER BY fail_count DESC
-            LIMIT ${len(cp_params) + 1}
-        """, *cp_params, top_n)
+            LIMIT ${len(cp.params) + 1}
+        """, *cp.params, top_n)
 
         # Publish count per tenant/channel — from publish_log (the source of truth for a real
         # publish), not the audit feed. Its own window, on published_at.
-        pub_conds = ["pl.status = 'published'"]
-        pub_params: list = []
-        if date_from:
-            pub_params.append(date_from)
-            pub_conds.append(f"pl.published_at >= ${len(pub_params)}::date")
-        if date_to:
-            pub_params.append(date_to)
-            pub_conds.append(f"pl.published_at < (${len(pub_params)}::date + interval '1 day')")
-        pub_where = " AND ".join(pub_conds)
         publish_rows = await conn.fetch(f"""
             SELECT pl.tenant_id::text AS tenant_id, pl.channel, count(*) AS publish_count
             FROM acp_shared.publish_log pl
-            WHERE {pub_where}
+            WHERE {pub.sql}
             GROUP BY pl.tenant_id, pl.channel
             ORDER BY publish_count DESC
-        """, *pub_params)
+        """, *pub.params)
 
         # Export count per tenant/channel — only the audit_log records this (there is no
         # export_log table). action='content_piece.exported', channel lives in details JSONB
         # (details->>'channel'). tenant_id on audit_log is VARCHAR(50), not uuid — compared as
         # text. Its own window, on created_at.
-        exp_conds = ["al.action = 'content_piece.exported'"]
-        exp_params: list = []
-        if date_from:
-            exp_params.append(date_from)
-            exp_conds.append(f"al.created_at >= ${len(exp_params)}::date")
-        if date_to:
-            exp_params.append(date_to)
-            exp_conds.append(f"al.created_at < (${len(exp_params)}::date + interval '1 day')")
-        exp_where = " AND ".join(exp_conds)
         export_rows = await conn.fetch(f"""
             SELECT al.tenant_id, al.details->>'channel' AS channel, count(*) AS export_count
             FROM acp_shared.audit_log al
-            WHERE {exp_where}
+            WHERE {exp.sql}
             GROUP BY al.tenant_id, al.details->>'channel'
             ORDER BY export_count DESC
-        """, *exp_params)
+        """, *exp.params)
 
     # Fold publish/export counts into the per-(tenant,channel) rows keyed by (tenant_id, channel),
     # so the FE renders one row per tenant/channel with every metric. A publish/export with no
@@ -857,6 +821,6 @@ async def get_gate_telemetry(
         "a4_gate_telemetry_queried",
         tenant_channel_rows=len(by_tenant_channel),
         gate_rows=len(data["top_gate_failures_by_channel"]),
-        date_from=date_from, date_to=date_to,
+        date_from=str(date_from or ""), date_to=str(date_to or ""),
     )
     return {"data": data}

@@ -33,6 +33,7 @@ sends it back is refused (409, nothing written) when the plan it would apply now
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 from typing import Any, Optional
@@ -201,7 +202,7 @@ async def plan(conn, check: str, *, country: Optional[str] = None, source_id: Op
     if check not in CHECKS:
         raise FixError(422, f"check must be one of {CHECKS}")
     tours, comps = await validity.load(conn, country)
-    items = _selected(validity.evaluate(tours, comps), check, source_id)
+    items = _selected(await asyncio.to_thread(validity.evaluate, tours, comps), check, source_id)
     ids = sorted({d for it in items for d in it.destination_ids})
     dests = await _destinations(conn, ids)
     changes, skipped = [], []

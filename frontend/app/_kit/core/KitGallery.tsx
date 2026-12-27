@@ -21,8 +21,11 @@
 // next job, and the zero that is not an all clear. The visual job's needs-you-now spec measures them. AA-1232 adds the
 // chart colours (the eight series slots in order, the chrome) and the kit Sparkline (plain, area, limits, a gap, empty);
 // Tabs v2, Callout, PageHeader v2 and PageNotFound (S300 audit P2-04 / P2-06) have their entries in KitGalleryNav.tsx.
+// RecordLayout, FactList, the KitLink looks and CenteredCard (P2-11 / P2-13) have theirs in KitGalleryRecord.tsx.
+// AA-1346: LegalDocument, the layout of the legal pages, has its entry in KitGalleryLegal.tsx.
 // AA-1240 adds the RoleGate (a readable locked form, a hidden panel); AA-1242 the typed fields (a DateField whose
 // calendar button stays at the box's edge in a narrow wrapper, the CountrySelect with an allowed list and a kept value).
+// AA-1238 adds the settings page with the form hook (KitGalleryForms.tsx), last in the gallery.
 // AA-1241 adds the propose / approve pattern (KitGalleryPropose.tsx): the PendingBand and the ProposeDrawer.
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
@@ -40,6 +43,8 @@ import { ConfirmModal, useConfirm } from "./Modal";
 import { ToastProvider, undoableToast, useToast } from "./Toast";
 import { AiNotice } from "./AiNotice";
 import { NavPatternEntries } from "./KitGalleryNav";
+import { LegalDocumentEntry } from "./KitGalleryLegal";
+import { RecordPatternEntries } from "./KitGalleryRecord";
 import { Section } from "./Section";
 import { KpiTile } from "./KpiTile";
 import { Sparkline } from "./Sparkline";
@@ -53,11 +58,12 @@ import { RowMenu } from "./RowMenu";
 import { Money } from "./Money";
 import { DateText, relativeTime } from "./DateText";
 import { ChangeDiff } from "./ChangeDiff";
-import { FormDemo, RoleGateDemo, TypedFieldsDemo } from "./KitGalleryForms";
+import { FormDemo, RoleGateDemo, SettingsPageDemo, TypedFieldsDemo } from "./KitGalleryForms";
 import { ProposeApproveDemo } from "./KitGalleryPropose";
 import { ShellFrame } from "./ShellFrame";
 import { K, TYPE, TEXT, RADIUS, SPACE_STEPS, sans, SPACE, space, type SpaceStep, type TypeStep } from "./tokens";
 import { GALLERY_MESSAGES } from "./kitGallery.messages";
+import { GALLERY_SETTINGS_MESSAGES } from "./kitGallerySettings.messages";
 import { useLang, useT } from "./useI18n";
 
 const GRID: React.CSSProperties = {
@@ -504,6 +510,7 @@ function NeedsDemo() {
 
 export function KitGallery() {
   const t = useT(GALLERY_MESSAGES);
+  const ts = useT(GALLERY_SETTINGS_MESSAGES);
   const [confirm, setConfirm] = useState<ConfirmDemo>(null);
   const close = () => setConfirm(null);
   const lang = useLang();
@@ -721,9 +728,20 @@ export function KitGallery() {
         <TypedFieldsDemo />
       </Entry>
 
-      {/* AA-1241: last, so the entries above keep their place. */}
+      {/* AA-1241: after the typed fields, so the entries above keep their place. */}
       <Entry id="propose-approve" title={t("proposeTitle")}>
         <ProposeApproveDemo />
+      </Entry>
+
+      {/* The record page patterns: here, so the entries above keep their place. */}
+      <RecordPatternEntries Entry={Entry} />
+
+      {/* AA-1346: after the record entries, so the entries above keep their place. */}
+      <LegalDocumentEntry Entry={Entry} />
+
+      {/* AA-1238: last, so the entries above keep their place. */}
+      <Entry id="settings-page" title={ts("entry")}>
+        <SettingsPageDemo />
       </Entry>
     </div>
   );

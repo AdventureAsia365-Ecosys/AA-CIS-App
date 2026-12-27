@@ -346,6 +346,7 @@ def _review_pool(row):
     conn = MagicMock()
     conn.fetchrow = AsyncMock(return_value=row)
     conn.fetchval = AsyncMock(return_value=SID)
+    conn.fetch = AsyncMock(return_value=[])
     conn.execute = AsyncMock(return_value="UPDATE 1")
     tx = MagicMock()
     tx.__aenter__ = AsyncMock(return_value=None)

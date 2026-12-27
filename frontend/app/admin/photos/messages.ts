@@ -65,6 +65,11 @@ export const PH = defineMessages(
     errShort: (n: number) => `${n} err`,
     job: "job",
     noScheduled: "No scheduled run yet.",
+    runTimes: (started: string, finished: string) => `Last night's run: started ${started} · finished ${finished}`,
+    runRunning: "still running",
+    runCounts: (seen: string, matched: string, images: string, downloaded: string) =>
+      `${seen} folders seen · ${matched} linked to a tour · ${images} photos · ${downloaded} new`,
+    folderShort: (matched: number, seen: number) => `${matched}/${seen} folders`,
     lastJob: "Last job (any trigger)",
     jobTimes: (started: string, finished: string) => `started ${started} · finished ${finished} ·`,
     jobId: (id: string) => `job ${id}`,
@@ -189,6 +194,11 @@ export const PH = defineMessages(
     errShort: (n: number) => `${n} lỗi`,
     job: "job",
     noScheduled: "Chưa có lần chạy theo lịch nào.",
+    runTimes: (started: string, finished: string) => `Lần chạy đêm qua: bắt đầu ${started} · kết thúc ${finished}`,
+    runRunning: "đang chạy",
+    runCounts: (seen: string, matched: string, images: string, downloaded: string) =>
+      `${seen} thư mục đã xem · ${matched} gắn với tour · ${images} ảnh · ${downloaded} ảnh mới`,
+    folderShort: (matched: number, seen: number) => `${matched}/${seen} thư mục`,
     lastJob: "Job gần nhất (mọi nguồn kích hoạt)",
     jobTimes: (started: string, finished: string) => `bắt đầu ${started} · kết thúc ${finished} ·`,
     jobId: (id: string) => `job ${id}`,

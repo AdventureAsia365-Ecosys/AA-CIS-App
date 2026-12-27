@@ -40,6 +40,7 @@ export const T360_COMMERCIAL = defineMessages(
     fieldAgreedCurrency: "Currency",
     fieldAgreedUntil: "Agreed until (optional)",
     lock: "Lock today's list price",
+    lockUnsaved: "You changed the agreed price. Save it or put it back first: locking replaces it with today's list price.",
     lockHint: "Sets the agreed price to today's list price per unit (per seat on a per-seat plan, so seats added later "
       + "keep the locked seat price), for the lock length set on Platform › Settings.",
     quoteTitle: "Quote",
@@ -97,6 +98,7 @@ export const T360_COMMERCIAL = defineMessages(
     fieldAgreedCurrency: "Tiền tệ",
     fieldAgreedUntil: "Thoả thuận tới ngày (không bắt buộc)",
     lock: "Khoá giá niêm yết hôm nay",
+    lockUnsaved: "Bạn đã đổi giá thoả thuận. Hãy lưu hoặc trả lại giá cũ trước: khoá giá sẽ thay bằng giá niêm yết hôm nay.",
     lockHint: "Đặt giá thoả thuận bằng giá niêm yết hôm nay cho một đơn vị (theo chỗ với gói tính theo chỗ, nên chỗ "
       + "thêm sau vẫn giữ giá đã khoá), trong thời hạn khoá giá đặt ở Platform › Settings.",
     quoteTitle: "Báo giá",

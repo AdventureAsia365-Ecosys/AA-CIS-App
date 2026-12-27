@@ -70,6 +70,9 @@ async def verify_audit(request: Request, from_seq: Optional[int] = Query(None, g
 async def list_audit(
     request: Request,
     scope: str = Query("staff", pattern="^(staff|all)$"),
+    view: str = Query("all", pattern="^(changes|all)$",
+                      description="changes = without the raw request rows (staff.request, machine.request)"),
+    q: Optional[str] = Query(None, max_length=100, description="who, event key, route or object id contains"),
     actor: Optional[str] = Query(None, max_length=64),
     action: Optional[str] = Query(None, max_length=64, description="prefix match"),
     resource_type: Optional[str] = Query(None, max_length=32),
@@ -82,8 +85,9 @@ async def list_audit(
 ):
     try:
         return await platform_audit.list_audit(
-            request.app.state.pool, scope=scope, actor=actor, action=action, resource_type=resource_type,
-            resource_id=resource_id, route=route, since=since, until=until, cursor=cursor, limit=limit)
+            request.app.state.pool, scope=scope, view=view, q=q, actor=actor, action=action,
+            resource_type=resource_type, resource_id=resource_id, route=route, since=since, until=until,
+            cursor=cursor, limit=limit)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

@@ -39,12 +39,22 @@
   `photos/` prefix) as `<host>/<slug>/<file>?v=<sha256[:12]>`, cached 1 day; `PHOTO_CDN_BASE=off`
   falls back to a presigned S3 URL (1 h, redirect cached 50 min). The API stays in the image path
   (one hop + one row read per view); CloudFront serves the bytes. A rejected photo is 404 on the
-  route, but a CDN URL handed out earlier keeps working (the object stays in S3, edge cache 1 year)
-  — reject is reversible, so objects are not deleted. A daily schedule (Infra ops-probe Lambda,
+  route and its CDN URLs answer 403 (AA-1480 slice 5b, `services/photos/reject_tag.py`): the objects stay in S3, because
+  a reject can be undone, but each file gets the tag `aa-photo-access=rejected`, which the bucket policy denies to the
+  CDN, and the edge copies are invalidated; an undo removes the tag and invalidates again. A file that a live photo
+  (neither rejected nor gone from Google Drive) also uses is never tagged. `place_photo.cdn_in_sync` (CIS 572) says which
+  photos to check: every change of a status or a file writes `false` first (`services/photos/cdn_state.py` lists the writers),
+  and only a check that saw S3 and CloudFront succeed writes `true`. The check runs after a reject or its undo, and as the
+  last step of every `photo_sync` job (at most `cis.photos.sync_max_new_per_run` photos; result `reject_tags`). A changed
+  file of a rejected photo that is still to check waits for the next run (`deferred_reject`). Exception:
+  the TripPlanner host serves photos through its own CloudFront cache (`/photo-cdn/*`), which CIS does not invalidate, so a
+  copy already cached there can live for up to one day after the reject (Infra `tripplanner_web_photos`, `max_ttl`).
+  A daily schedule (Infra ops-probe Lambda,
   21:00 UTC = 04:00 ICT) calls `POST /admin/photos/sync/schedule`: one incremental `photo_sync` job
   per active Drive source, key `photo_sync:<source_id>:<day>`, a source skipped while its own job is queued or
   running (not skipped during a rerun wave: no LLM work); `/admin/photos/summary` reports it as
-  `last_scheduled` (one entry per source).
+  `last_scheduled` (one entry per source; AA-1458: with `run`, the night's start, end, folders seen, folders linked
+  to a tour and photos, summed from the scheduled jobs' results, shown on Content › Photos).
   **AA-1413 (CIS 541): the Drive source registry.** The folders are rows of `shared.drive_source` (country ISO-2 FK to
   `shared.countries`, Drive id, label, kind `auto | tour_folders | place_library | sheets | root`, supplier hint,
   active, last walk / OK / error, counts), added in Content › Photos › Sources by pasting a link (Preview = a
@@ -96,7 +106,22 @@
   without it answers the 1600 w file (never the original). The sync writes it for every file it downloads; files stored
   before 301 get it from the `photo_medium_backfill` job (`POST /admin/photos/medium-backfill`, background, $0: S3 +
   Pillow on the worker, rendered from the stored original, no Drive download; bounded by `limit`, resumes with what is
-  still missing, stops while a `photo_sync` runs). `/admin/photos/summary` counts `with_medium`.
+  still missing, stops while a `photo_sync` runs). `/admin/photos/summary` counts `with_medium`. **Photo URLs (AA-1480, migration
+  566):** the photo views hand out the final URL of each size next to the path (`url_large` / `url_medium` / `url_small` of
+  `shared.v_tour_photos`, `shared.v_destination_photos`, `catalog.v_tour_photo`, `catalog.v_destination_photo`;
+  `cover_url_*` of `catalog.v_tour`, `catalog.v_destination`), all built by `shared.photo_public_url` for the host in
+  force (`shared.v_photo_public_host`): setting `cis.photos.public_host`, `cis_api` (default: the `/content/photos` route)
+  or `cdn` (the photos CDN file, which loads while the CIS API is down). Consumers use the URL as is.
+  In Python `services/photos/urls.py` is the only builder (same rule; `PHOTO_CDN_BASE=off` forces `cis_api`; a unit test
+  fails on a photo URL built elsewhere). Stored covers (`destinations.cover_image_url`) keep the CIS route form.
+  **Tour SKU format (AA-1482, S322).** From 12/2026 a new tour SKU is `CC-AAA-YYNNN` (country, Amadeus code of the day-1
+  place, year, trip order; settings `cis.content.sku.format` / `.year` / `.place_codes`). Older SKUs stay valid. When a
+  tour moves to the new format its old SKU stays an alias (`silver_aa_internal.tour_sku_alias`): every SKU reader (editor,
+  Upload, folder match, import sheet) reads it, and no other tour can take it. An old SKU two tours shared is kept for
+  each and names neither. The job `tour_sku_proposal` is a dry run:
+  it stores each live tour's new SKU, or the reason a person must decide, in `silver_aa_internal.tour_sku_proposal`
+  (Content workspace › Tour SKUs › New format). A place code comes from the setting or from the public airport list
+  (`services/content_workspace/airport_codes.csv`), never from a nearest airport or a similar name.
   AA-1367 (CIS 528, business owner D6 / D7 / D13): **folder → tour by the tour SKU.** A Drive folder whose name starts
   with the SKU of exactly one active tour (`raw_tours.sku`, compared trimmed and upper case; the SKU must end at a
   separator, so `BT-1` never matches `BT-12 …`) belongs to that tour, exactly; a SKU two active tours share is refused
@@ -133,7 +158,8 @@
   pure: whole name, name without kind words, name inside the file name, near spelling; limits in the settings
   `cis.photos.match_place_auto_min`, `match_place_review_min`, `match_place_min_chars`), and in a folder of places the
   folder's own place. An unsure answer, and a photo of a folder of places without one, becomes a question in
-  `shared.photo_place_review` (kinds `place`, `no_place`). A file name that names another country or a place of one is
+  `shared.photo_place_review` (kinds `place`, `no_place`). A file name that names another country or a place of one (AA-1458: or an unlocated place name of a tour's
+  days, `geo.tour_place` without a destination, with its source country; it gives the country, never a place) is
   flagged (`wrong_country`) unless the photo's tour goes there: the photo turns `unmatched` (its tour is kept), so it
   leaves `shared.v_tour_photos`, `v_destination_photos`, the picker and the covers until a person decides; every
   statement that writes `place_photo.status` keeps it hidden (`folder_links.open_flag`). `GET
@@ -321,6 +347,16 @@ stays; `tests/unit/test_aa1096_settings_env_lint.py` refuses a retired override 
 retired env name, and any new override without its window in `tests/unit/snapshots/aa1096_env_override_window.json`
 (at most 14 days; red once `remove_by` passes, until a `settings-edit` migration retires it). A migration changes
 fields of existing keys through a `settings-edit` block (`scripts/settings/gen_compiled_defaults.py`).
+
+**Limits of the admin pages (AA-1255).** A page never writes a policy number: `GET /admin/page-limits`
+(`api/routers/admin_page_limits.py`, every staff role) answers the least reason lengths, the view-as minutes, the
+highest cap of an AI batch and the call sizes in force; forms read it through `useReasonRule()` / `usePageLimits()`
+(`frontend/app/admin/_components/usePageLimits.ts`). The API enforces the same settings (`shared/admin_limits.py`:
+request models use `OrdinaryReason` or `HighImpactReason` instead of a length of their own). Two reason lengths exist:
+ordinary (`cis.platform.reason_min_chars`, 3) and high impact (`cis.platform.reason_high_impact_min_chars`, 20: money,
+sign-in, settings, governance, break glass). A colour level comes with the data it colours (Usage `limits`, Delivery
+`thresholds`, AI gateway › Providers `error_levels`, a partner's `api_usage.quota_levels`), never from the page. `tests/unit/test_aa1449_frontend_constants_lint.py` fails on a new
+policy number in `frontend/app/admin` or `frontend/lib`; a true technical one carries `technical-constant: <why>`.
 
 **Change rules (AA-1096 S280 UX fix round).** A change may not be dated in the past (`settings_registry.effective_start`:
 422 `effective_in_past`, five minutes of grace count as now; the CRM relay applies it before relaying), and the newest

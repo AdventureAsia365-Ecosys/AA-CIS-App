@@ -2,9 +2,20 @@
 // app/_kit/core/csv.ts
 // AA-662 — minimal, dependency-free CSV export for DataTable.
 
+const FORMULA_LEAD = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER = /^[+-](\s?[$€£¥₫]?\d[\d,. ]*%?)?$/;
+
+/** A text cell a spreadsheet shows and never runs: Excel and Sheets take a cell that starts with = + - @ (or a tab, a
+ *  carriage return) for a formula, and names in an export come from supplier files and customers. Such a text gets a
+ *  leading apostrophe. A number stays a number, also one written as text ("-5.20", "+12%", "+84 90 123"). */
+function textCell(value: unknown): string {
+  const s = String(value);
+  return typeof value !== "number" && FORMULA_LEAD.test(s) && !PLAIN_NUMBER.test(s) ? `'${s}` : s;
+}
+
 function escapeCell(value: unknown): string {
   if (value == null) return "";
-  const s = String(value);
+  const s = textCell(value);
   // Quote if the cell contains a comma, quote, or newline; double embedded quotes.
   if (/[",\n\r]/.test(s)) {
     return `"${s.replace(/"/g, '""')}"`;

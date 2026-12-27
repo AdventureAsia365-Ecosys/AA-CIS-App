@@ -19,23 +19,11 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  PageFrame,
-  Badge,
-  Button,
-  DataTable,
-  Drawer,
-  K,
-  Modal,
-  PageHeader,
-  apiGet,
-  useAdminIdentity,
-  useFormat,
-  useT,
-  useToast,
-  type ColumnDef,
-  type Translator,
-  Checkbox, Input, Select, Textarea, useConfirm, SPACE, TYPE, DateField,
+  PageFrame, Badge, Button, DataTable, Drawer, K, Modal, PageHeader, apiGet, useAdminIdentity, useFormat, useT,
+  useToast, type ColumnDef, type Translator, Checkbox, Input, Select, Textarea, useUnsavedClose, SPACE, TYPE,
+  DateField, Callout, Field,
 } from "../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import { can } from "@/lib/rbac";
 import {
   EMPTY_FILTERS,
@@ -58,7 +46,7 @@ import {
   type FactKind,
   type FactList,
 } from "@/lib/facts";
-import { Field, InlineError, fieldStyle, noteStyle } from "../aa-content/AaContentEditor";
+import { fieldStyle, noteStyle } from "../aa-content/AaContentEditor";
 import { FM } from "./messages";
 
 const LIST_KEY = ["admin-facts"] as const;
@@ -200,37 +188,37 @@ function FactFormFields({ form, setForm, disabled, idPrefix }: {
   const id = (s: string) => `${idPrefix}-${s}`;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
-      <Field label={t("kind")} htmlFor={id("kind")}>
+      <Field label={t("kind")}>
         <Select id={id("kind")} value={form.kind} disabled={disabled} style={fieldStyle}
           onChange={(e) => set("kind", e.target.value as FactKind)}>
           {FACT_KINDS.map((k) => <option key={k} value={k}>{kindLabel(t, k)}</option>)}
         </Select>
       </Field>
-      <Field label={t("subject")} htmlFor={id("title")} hint={t("subjectHint")}>
+      <Field label={t("subject")} hint={t("subjectHint")}>
         <Input id={id("title")} type="text" autoComplete="off" maxLength={MAX_TITLE} value={form.title}
           disabled={disabled} onChange={(e) => set("title", e.target.value)} style={fieldStyle} />
       </Field>
-      <Field label={t("fact")} htmlFor={id("body")} hint={t("factHint")}>
+      <Field label={t("fact")} hint={t("factHint")}>
         <Textarea id={id("body")} rows={4} maxLength={MAX_BODY} value={form.body} disabled={disabled}
           onChange={(e) => set("body", e.target.value)} style={{ ...fieldStyle, resize: "vertical" }} />
       </Field>
-      <Field label={t("source")} htmlFor={id("provenance")} hint={t("sourceHint")}>
+      <Field label={t("source")} hint={t("sourceHint")}>
         <Input id={id("provenance")} type="text" autoComplete="off" maxLength={MAX_SOURCE} value={form.provenance}
           disabled={disabled} onChange={(e) => set("provenance", e.target.value)} style={fieldStyle} />
       </Field>
-      <Field label={t("country")} htmlFor={id("country")} hint={t("countryHint")}>
+      <Field label={t("country")} hint={t("countryHint")}>
         <Input id={id("country")} type="text" autoComplete="off" maxLength={MAX_COUNTRY} value={form.country}
           disabled={disabled} onChange={(e) => set("country", e.target.value)} style={fieldStyle} />
       </Field>
       <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-          <Field label={t("statedOn")} htmlFor={id("stated")} hint={t("statedOnHint")}>
+          <Field label={t("statedOn")} hint={t("statedOnHint")}>
             <DateField id={id("stated")} value={form.stated_on} disabled={disabled}
               onChange={(v) => set("stated_on", v)} style={fieldStyle} />
           </Field>
         </div>
         <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-          <Field label={t("validUntil")} htmlFor={id("until")} hint={t("validUntilHint")}>
+          <Field label={t("validUntil")} hint={t("validUntilHint")}>
             <DateField id={id("until")} value={form.valid_until} disabled={disabled}
               onChange={(v) => set("valid_until", v)} style={fieldStyle} />
           </Field>
@@ -248,7 +236,8 @@ function CreateModal({ open, onClose, onCreated }: { open: boolean; onClose: () 
   const [error, setError] = useState<string | null>(null);
   const problem = formProblem(form);
 
-  const close = () => { if (!busy) { setForm(EMPTY_FORM); setError(null); onClose(); } };
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged(form, EMPTY_FORM), { saving: busy, open });
+  const close = () => { if (!busy) ifClean(() => { setForm(EMPTY_FORM); setError(null); onClose(); }); };
   const submit = async () => {
     if (problem || busy) { setError(problem ? t(problem) : null); return; }
     setBusy(true);
@@ -275,8 +264,9 @@ function CreateModal({ open, onClose, onCreated }: { open: boolean; onClose: () 
         style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <FactFormFields form={form} setForm={setForm} disabled={busy} idPrefix="fact-new" />
         {problem === "dates" && <div style={noteStyle}>{t("dates")}</div>}
-        {error && <InlineError message={error} />}
+        {error && <Callout tone="danger" role="alert">{error}</Callout>}
       </form>
+      {unsavedDialog}
     </Modal>
   );
 }
@@ -293,9 +283,9 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const { confirm, confirmDialog } = useConfirm();   // AA-1217: unsaved-changes confirm in the kit, not the browser
   const changes = changedFields(fact, form);
   const dirty = Object.keys(changes).length > 0;
+  const { ifClean, unsavedDialog } = useUnsavedClose(dirty, { saving: busy });
   const problem = formProblem(form);
 
   const history = useQuery({
@@ -304,12 +294,7 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
     retry: false,
   });
 
-  const close = async () => {
-    if (busy) return;
-    if (dirty && !(await confirm({ title: t("unsavedClose"), object: fact.title, consequence: t("unsavedConsequence"),
-      confirmLabel: t("discardChanges"), destructive: true }))) return;
-    onClose();
-  };
+  const close = () => { if (!busy) ifClean(onClose); };
 
   const save = async () => {
     if (!dirty) { setError(t("nothingChanged")); return; }
@@ -363,10 +348,10 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
           </div>
           <FactFormFields form={form} setForm={setForm} disabled={!canWrite || busy} idPrefix="fact-edit" />
           {problem === "dates" && <div style={noteStyle}>{t("dates")}</div>}
-          {error && <InlineError message={error} />}
+          {error && <Callout tone="danger" role="alert">{error}</Callout>}
           <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
             <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{t("history")}</div>
-            {history.error ? <InlineError message={t("historyError")} />
+            {history.error ? <Callout tone="danger" role="alert">{t("historyError")}</Callout>
               : (history.data?.history ?? []).length === 0
                 ? <div style={noteStyle}>{history.isLoading ? t("loading") : t("historyEmpty")}</div>
                 : (history.data?.history ?? []).map((h, i) => (
@@ -392,7 +377,7 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
           </div>
         </div>
       </Drawer>
-      {confirmDialog}
+      {unsavedDialog}
       <Modal open={confirmDelete} onClose={() => { if (!busy) setConfirmDelete(false); }} title={t("deleteTitle")}
         footer={
           <>

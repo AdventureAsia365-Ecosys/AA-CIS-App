@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi import HTTPException
+from pydantic import TypeAdapter
 
 from api.core import view_as
 from api.routers import admin
@@ -78,7 +79,7 @@ def erasure_hooks(monkeypatch):
 
 def _before(**kw):
     row = {"plan_tier": "starter", "plan_id": PLAN_ID, "rate_limit_rpm": 60,
-           "is_active": True, "cancelled_at": None}
+           "is_active": True, "cancelled_at": None, "kind": "agency"}
     row.update(kw)
     return row
 
@@ -146,6 +147,37 @@ class TestUpdateTenant:
                                       {"before": "active", "after": "suspended"})]
         redis.delete.assert_awaited_once_with(f"tenant_meta:{TENANT_ID}")
 
+    # AA-1305: the internal tenant is never switched off, by its id (every spelling the route reads) or by its row
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("spell", [str, lambda u: str(u).upper(), lambda u: u.hex, lambda u: "{%s}" % u,
+                                       lambda u: u.urn], ids=["plain", "capitals", "no_dashes", "braces", "urn"])
+    async def test_suspending_the_internal_tenant_is_refused_before_any_read(self, spell):
+        conn = _conn()
+        tenant = TypeAdapter(uuid.UUID).validate_python(spell(uuid.UUID(admin.AA_INTERNAL_TENANT)))
+        with pytest.raises(HTTPException) as e:
+            await admin.update_tenant(tenant, admin.UpdateTenantRequest(is_active=False), _request(conn),
+                                      x_admin_secret=_SECRET, x_admin_user_id="u-1", x_admin_role="admin")
+        assert (e.value.status_code, e.value.detail) == (400, admin.INTERNAL_NOT_SUSPENDED)
+        conn.fetchrow.assert_not_awaited()
+        conn.execute.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("row", [{"kind": "internal"}, {"plan_tier": "internal"}], ids=["kind", "plan_tier"])
+    async def test_suspending_a_tenant_marked_internal_writes_nothing_of_the_request(self, row):
+        conn = _conn()
+        conn.fetchrow.return_value = _before(**row)
+        with pytest.raises(HTTPException) as e:
+            await self._patch(conn, {"is_active": False, "rate_limit_rpm": 10})
+        assert (e.value.status_code, e.value.detail) == (400, admin.INTERNAL_NOT_SUSPENDED)
+        conn.execute.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_the_internal_tenant_may_still_be_resumed_and_have_its_limit_changed(self):
+        for body, changed in (({"is_active": True}, ["status"]), ({"rate_limit_rpm": 10}, ["rate_limit"])):
+            conn = _conn()
+            conn.fetchrow.return_value = _before(kind="internal", plan_tier="internal", is_active=False)
+            assert (await self._patch(conn, body))["changed"] == changed
+
     @pytest.mark.asyncio
     async def test_plan_change_sets_plan_id_and_rpm(self):
         new_plan = uuid.uuid4()
@@ -203,7 +235,7 @@ class TestListTenants:
             "country": None, "rate_limit_rpm": 300, "created_at": CANCELLED,
             "api_calls_used": 0, "quota_tours_pct": 0, "quota_calls_pct": 0, "tours_overage": 0,
             "overage_usd": 0, "llm_cost_usd": 0, "tours_quota_monthly": 10, "api_calls_quota_monthly": 0,
-            "price_usd_monthly": 0, "source_active": 0, "source_superseded": 0, "source_trashed": 0,
+            "price_usd_monthly": 0, "tours_rewritten": 0, "source_active": 0, "source_superseded": 0, "source_trashed": 0,
             "master_active": 0, "master_inactive": 0, "master_trashed": 0,
             # AA-993: the full column set list_tenants reads, the AA-819 override read included. Migration 230 is
             # applied (fetchval) so the override read runs and gets the same stub rows: the test no longer depends
@@ -245,6 +277,44 @@ class TestOffboard:
         assert e.value.status_code == 400
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("spell", [
+        lambda u: u.hex, lambda u: "{%s}" % u, lambda u: u.urn, lambda u: "{%s}" % u.hex,
+    ], ids=["no_dashes", "braces", "urn", "braces_no_dashes"])
+    async def test_aa_internal_tenant_is_refused_in_every_spelling(self, spell):
+        conn = _conn()
+        with pytest.raises(HTTPException) as e:
+            await admin.offboard_tenant(spell(uuid.UUID(admin.AA_INTERNAL_TENANT)), admin.OffboardRequest(reason="x"),
+                                        _request(conn), x_admin_secret=_SECRET, x_admin_role="admin")
+        assert (e.value.status_code, e.value.detail) == (400, admin.INTERNAL_NOT_OFFBOARDED)
+        conn.fetchrow.assert_not_awaited()
+        conn.execute.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("kind,plan_tier", [("internal", "starter"), ("agency", "internal")])
+    async def test_a_tenant_marked_internal_is_refused(self, kind, plan_tier):
+        conn = _conn()
+        conn.fetchrow.return_value = {"tenant_id": TENANT_ID, "name": "T", "cancelled_at": None, "kind": kind,
+                                      "plan_tier": plan_tier}
+        with pytest.raises(HTTPException) as e:
+            await admin.offboard_tenant(str(TENANT_ID), admin.OffboardRequest(reason="x"), _request(conn),
+                                        x_admin_secret=_SECRET, x_admin_role="admin")
+        assert e.value.status_code == 400
+        conn.execute.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_another_spelling_of_a_normal_tenant_writes_the_canonical_id(self, monkeypatch):
+        """payload->>'tenant_id' is a text compare: a raw spelling would leave the tenant's queued jobs running."""
+        conn = _conn()
+        conn.fetchrow.side_effect = [
+            {"tenant_id": TENANT_ID, "name": "T", "cancelled_at": None, "kind": "agency", "plan_tier": "starter"}, None]
+        conn.fetch.return_value = []
+        monkeypatch.setattr("shared.jobs.registry.run_terminal_hook", AsyncMock())
+        out = await admin.offboard_tenant(TENANT_ID.hex, admin.OffboardRequest(reason="left"), _request(conn),
+                                          x_admin_secret=_SECRET, x_admin_role="admin")
+        assert out["tenant_id"] == str(TENANT_ID)
+        assert conn.fetch.call_args_list[0].args[1] == str(TENANT_ID)
+
+    @pytest.mark.asyncio
     async def test_requires_admin_role(self):
         with pytest.raises(HTTPException) as e:
             await admin.offboard_tenant(str(TENANT_ID), admin.OffboardRequest(reason="x"),
@@ -255,7 +325,7 @@ class TestOffboard:
     async def test_no_stale_acc1_bucket_note_and_queued_only_cancel(self, monkeypatch, erasure_hooks):
         conn = _conn()
         conn.fetchrow.side_effect = [
-            {"tenant_id": TENANT_ID, "name": "T", "cancelled_at": None},
+            {"tenant_id": TENANT_ID, "name": "T", "cancelled_at": None, "kind": "agency", "plan_tier": "starter"},
             {"reason": "AA test tenant", "added_at": CANCELLED, "added_by": "migration-181"},
         ]
         view = {"session_id": "s-1", "tenant_id": str(TENANT_ID), "session_staff": "u-9", "end_reason": "revoked"}
@@ -295,7 +365,7 @@ class TestOffboard:
         """Nghiệp 14/10: restore must bring data + settings back, so offboard deletes nothing but
         the Jev allow-list row (snapshotted in the audit row) and only UPDATEs shared.tenants."""
         conn = _conn()
-        conn.fetchrow.side_effect = [{"tenant_id": TENANT_ID, "name": "T", "cancelled_at": None}, None]
+        conn.fetchrow.side_effect = [{"tenant_id": TENANT_ID, "name": "T", "cancelled_at": None, "kind": "agency", "plan_tier": "starter"}, None]
         conn.fetch.return_value = []
         monkeypatch.setattr("shared.jobs.registry.run_terminal_hook", AsyncMock())
         await admin.offboard_tenant(str(TENANT_ID), admin.OffboardRequest(reason="left"), _request(conn),

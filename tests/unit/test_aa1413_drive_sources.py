@@ -22,6 +22,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from services.photos import cdn_state as CS
 from services.photos import drive as D
 from services.photos import sync as S
 from services.photos.drive import FOLDER_MIME, SHORTCUT_MIME, DriveFile, WalkResult, WalkedFile
@@ -189,8 +190,13 @@ class _Conn:
             return self.existing
         return []
 
+    async def fetchval(self, sql, *a):      # AA-1480: no reject waits for its check
+        return None
+
     async def execute(self, sql, *a):
         if "set_config" in sql:
+            return
+        if sql in (CS.STORE_LOCK_SQL, CS.MARK_STEM_SQL, CS.STORE_UNLOCK_SQL):     # around every store
             return
         self.writes.append(a)
 

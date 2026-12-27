@@ -35,6 +35,7 @@ from shared import settings as platform_settings
 from services.tour_sync import gate, store as tour_sync_store
 from services.tour_sync.policy import policy as tour_sync_policy
 from services.waves import report as wave_report
+from shared.admin_limits import OrdinaryReason
 
 logger = structlog.get_logger()
 # AA-882 (GĐ3): staff_policy narrows every route listed in api/core/staff_authz.py POLICY by role.
@@ -209,7 +210,7 @@ async def close_wave(wave_id: str, request: Request, body: Optional[WaveClose] =
 
 
 class WavePause(BaseModel):
-    reason: str = Field(min_length=3, max_length=500)
+    reason: OrdinaryReason = Field(min_length=3, max_length=500)
 
 
 _PAUSE_ONE_SQL = """

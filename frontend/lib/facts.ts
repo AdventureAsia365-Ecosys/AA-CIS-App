@@ -7,10 +7,10 @@ export const FACT_KINDS = ["price", "season", "visa_entry", "transfer_time", "bo
 export type FactKind = (typeof FACT_KINDS)[number];
 
 // Field limits (services/acp_shared/facts_store.py).
-export const MAX_TITLE = 200;
-export const MAX_BODY = 1200;
-export const MAX_SOURCE = 500;
-export const MAX_COUNTRY = 80;
+export const MAX_TITLE = 200;   // technical-constant: storage length
+export const MAX_BODY = 1200;   // technical-constant: storage length
+export const MAX_SOURCE = 500;   // technical-constant: storage length
+export const MAX_COUNTRY = 80;   // technical-constant: storage length
 
 export interface Fact {
   fact_id: string;

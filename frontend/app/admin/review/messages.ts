@@ -40,6 +40,7 @@ export const M = defineMessages(
     unknownCountry: "Unknown",
     // page
     approved: "Approved",
+    approvedNotLive: "Approved, but publishing it to Master did not finish. Check the live version in Master Content.",
     approveFailed: "Approve failed",
     rejected: "Rejected",
     rejectFailed: "Reject failed",
@@ -105,7 +106,7 @@ export const M = defineMessages(
     // AA-1127 C3: accessible names of the three filter selects (S283 UI audit).
     filterStatusAria: "Review status",
     filterCountryAria: "Country",
-    filterScoreAria: "Quality score",
+    filterScoreAria: "Checks passed (score)",
     critical: (low: string) => `Critical (<${low})`,
     low: (low: string, high: string) => `Low (${low}–${high})`,
     ok: (pass: string) => `${pass}+ (held for another reason)`,
@@ -194,11 +195,13 @@ export const M = defineMessages(
     // API errors
     revalStartFailed: (status: number) => `Could not start re-validation (${status})`,
     regenStartFailed: (status: number) => `Could not start regeneration (${status})`,
+    regenInProgress: "this tour is already being rewritten. Try again when that rewrite has ended.",
   },
   {
     untitledTour: "Tour chưa có tên",
     unknownCountry: "Không rõ",
     approved: "Đã duyệt",
+    approvedNotLive: "Đã duyệt nhưng bước đưa lên Master chưa hoàn tất. Hãy kiểm tra bản đang chạy ở Master Content.",
     approveFailed: "Duyệt thất bại",
     rejected: "Đã từ chối",
     rejectFailed: "Từ chối thất bại",
@@ -261,7 +264,7 @@ export const M = defineMessages(
     allScores: "Mọi mức điểm",
     filterStatusAria: "Trạng thái duyệt",
     filterCountryAria: "Quốc gia",
-    filterScoreAria: "Điểm chất lượng",
+    filterScoreAria: "Điểm đạt các bước kiểm",
     critical: (low: string) => `Nghiêm trọng (<${low})`,
     low: (low: string, high: string) => `Thấp (${low}–${high})`,
     ok: (pass: string) => `${pass}+ (bị giữ vì lý do khác)`,
@@ -343,5 +346,6 @@ export const M = defineMessages(
     markUnsupported: "Đánh dấu không có căn cứ",
     revalStartFailed: (status: number) => `Không bắt đầu được việc kiểm tra lại (${status})`,
     regenStartFailed: (status: number) => `Không bắt đầu được việc viết lại (${status})`,
+    regenInProgress: "tour này đang được viết lại. Hãy thử lại khi lần viết đó kết thúc.",
   },
 );

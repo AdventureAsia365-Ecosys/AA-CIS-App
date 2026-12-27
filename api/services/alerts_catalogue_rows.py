@@ -27,12 +27,13 @@ KNOWN_APPS = tuple(APP_LABELS)
 
 
 def row(**kw: Any) -> dict:
-    """One catalogue row: every key present (None / [] when unknown), ``app_label`` from the app."""
+    """One catalogue row: every key present (None / [] when unknown), ``app_label`` from the app. ``open_href`` =
+    where the condition itself is seen (an admin page, the alarm in the AWS console), for the on-call cards."""
     base = {"id": None, "name": None, "app": None, "app_label": None, "component": None, "type": None,
             "source": None, "severity": None, "mutable": None, "condition": None, "threshold": None,
             "threshold_source": None, "editable_via": EDIT_NONE, "edit_href": None, "channel": [],
             "runbook": None, "owner_role": OWNER_ROLE, "state": None, "state_since": None, "last_alert_at": None,
-            "account_id": None, "freshness": None, "coverage_gap": None, "description": None}
+            "open_href": None, "account_id": None, "freshness": None, "coverage_gap": None, "description": None}
     base.update(kw)
     base["app_label"] = APP_LABELS.get(base["app"] or "", base["app"] or "Unknown")
     return base

@@ -6,6 +6,7 @@
 // `?plant=overflow` (gallery builds only) adds an element wider than the viewport to the document, `?plant=frame` one
 // inside the page frame (the frame's own scroll region scrolls sideways): the visual job's self-test opens both and
 // must fail on each, which proves both overflow assertions work.
+// `?readonly=1` renders the gallery for a read-only session.
 import { notFound } from "next/navigation";
 import { GalleryView } from "./GalleryView";
 
@@ -13,6 +14,6 @@ export const dynamic = "force-dynamic";
 
 export default async function KitGalleryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (process.env.KIT_GALLERY !== "1") notFound();
-  const { plant } = await searchParams;
-  return <GalleryView plant={plant === "overflow" || plant === "frame" ? plant : null} />;
+  const { plant, readonly } = await searchParams;
+  return <GalleryView plant={plant === "overflow" || plant === "frame" ? plant : null} readOnly={readonly === "1"} />;
 }

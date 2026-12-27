@@ -131,12 +131,12 @@ _PARENS = re.compile(r"\([^)]*\)")
 _POSSESSIVE = re.compile(r"['’]s\b")
 
 
+@lru_cache(maxsize=8192)   # a run reads each name once per pair
 def clean_name(name: Optional[str], name_norm_col: Optional[str] = None) -> str:
     """names.name_norm of the display name without parentheticals or possessive 's (the column when there is no
     name). One normaliser: the same function the store keys rows with."""
     raw = _PARENS.sub(" ", _POSSESSIVE.sub("", name or ""))
-    out = name_norm(raw)
-    return out or (name_norm_col or "")
+    return name_norm(raw) or (name_norm_col or "")
 
 
 def _translit(w: str) -> str:

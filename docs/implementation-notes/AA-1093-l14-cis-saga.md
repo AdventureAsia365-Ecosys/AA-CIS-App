@@ -33,7 +33,7 @@ Contract: root `docs/contracts/tenant.erasure.v1.openapi.yaml` 1.0 (root PR #747
 - **Report views read as JSON** (`to_jsonb(v)`), so an optional or new column of a Booking / TripPlanner view never
   breaks the read; a missing view, schema or grant is `app_not_ready` (a blocker on the request, never a skip).
 - **The pilot is never scheduled** at the offboard (the route reports `skipped`); a request whose tenant became the
-  pilot fails at the next pass. Dev: approve / apply only when `is_synthetic` (copied at T0).
+  pilot fails at the next pass. Anywhere but `prod` (S325; was: exactly `dev`, so an unset or misspelt ENVIRONMENT let a real tenant through): approve / apply only when `is_synthetic` (copied at T0).
 - **A report view outside the contract shape is a named blocker.** When an app's report view answers rows for the
   request and none has the contract's core (`round`, a contract `mode` and `status`), the step is `app_not_ready` with
   the code `report_shape_unknown` instead of a silent `pending` (S279 resume: the TripPlanner tp-030 view had no

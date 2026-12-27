@@ -47,6 +47,8 @@ from typing import Iterator, Optional
 
 import structlog
 
+from shared import admin_limits
+
 from . import app_profile, call_log, central_budget, connections, data_scope, free_text_scrub, pricing
 from .catalog import LEGACY_KEYS, get_model_sync
 from .models import ANTHROPIC_API_LABEL_PREFIX, LLMRequest, LLMResponse
@@ -60,7 +62,6 @@ SWITCH_ENV = "LLM_BATCH_LANE"           # off / false / 0 / no closes submit (po
 PROVIDERS = ("anthropic", "openai")      # connection kinds the lane has a batch adapter for, in that order
 TENANT_STAGE_RE = re.compile(r"^t\d+_")  # tenant-facing T-stages stay synchronous
 CUSTOM_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
-MAX_CAP_USD = 100.0                      # a single batch never carries a cap above this (ask for two batches)
 UNIT_KIND = "batch_request"
 
 
@@ -297,8 +298,9 @@ def guard(target: BatchTarget, items: list[BatchItem], cap_usd: float, basis: Op
         cap = float(cap_usd)
     except (TypeError, ValueError):
         raise BatchCapExceeded("a batch needs a cost cap in USD") from None
-    if not (0 < cap <= MAX_CAP_USD):
-        raise BatchCapExceeded(f"the cost cap must be above 0 and at most {MAX_CAP_USD} USD (got {cap_usd})")
+    most = admin_limits.batch_cap_max_usd()   # AA-1255: a setting; more than that is two batches
+    if not (0 < cap <= most):
+        raise BatchCapExceeded(f"the cost cap must be above 0 and at most {most:g} USD (got {cap_usd})")
     est = estimate(target, items, basis)
     what = (f"{est.basis} over {est.basis_calls} calls" if est.basis == "ledger_p95" else "worst case")
     if est.usd > cap:

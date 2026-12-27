@@ -10,7 +10,7 @@ import { useMemo } from "react";
 
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { K, mono, Badge, DataTable, ErrorState, Spinner, apiGet, useFormat, useT, type Translator, SPACE, TYPE } from "../../../_kit";
+import { K, mono, Badge, DataTable, ErrorState, Fact, FactList, Spinner, apiGet, useFormat, useT, type Translator, SPACE, TYPE } from "../../../_kit";
 import { type TenantMarkets } from "./tenant360";
 import { T360 } from "./tenant360.messages";
 
@@ -60,14 +60,7 @@ function H({ children }: { children: React.ReactNode }) {
   return <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, margin: `${SPACE.lg} 0 ${SPACE.sm}` }}>{children}</div>;
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ display: "flex", gap: SPACE.md, padding: `${SPACE.xs} 0`, borderBottom: `1px solid ${K.line2}`, flexWrap: "wrap", alignItems: "center" }}>
-      <div style={{ width: 170, fontSize: TYPE.caption, fontWeight: 600, color: K.muted, flexShrink: 0 }}>{label}</div>
-      <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center", fontSize: TYPE.small, color: K.body, minWidth: 0 }}>{children}</div>
-    </div>
-  );
-}
+const CHIPS: React.CSSProperties = { display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" };
 
 export function Tenant360Markets({ tenantId }: { tenantId: string }) {
   const t = useT(T360);
@@ -85,23 +78,25 @@ export function Tenant360Markets({ tenantId }: { tenantId: string }) {
 
   return (
     <div style={{ minWidth: 0 }}>
-      <Row label={t("declared")}>
-        {m.seo.declared.length ? m.seo.declared.map(d => <Badge key={d} tone="neutral" dot={false}>{d}</Badge>)
-          : <span style={{ color: K.muted }}>{m.seo.configured ? t("nothingDeclared") : t("noSeoRow")}</span>}
-      </Row>
-      <Row label={t("seoMarkets")}>
-        {m.seo.markets.map(c => <Badge key={c} tone="success" dot={false}>{c}</Badge>)}
-        {m.seo.defaulted_to_us && <span style={{ fontSize: TYPE.caption, color: K.amber }}>{t("usDefault")}</span>}
-      </Row>
-      {m.seo.unsupported.length > 0 && (
-        <Row label={t("notSupported")}>
-          {m.seo.unsupported.map(c => <Badge key={c} tone="warning" dot={false}>{c}</Badge>)}
-        </Row>
-      )}
-      <Row label={t("planningMarkets")}>
-        {m.planning_markets ? m.planning_markets.map(c => <Badge key={c} tone="info" dot={false}>{c}</Badge>)
-          : <span style={{ color: K.muted }}>{t("planningUnset")}</span>}
-      </Row>
+      <FactList layout="rows">
+        <Fact label={t("declared")}><span style={CHIPS}>
+          {m.seo.declared.length ? m.seo.declared.map(d => <Badge key={d} tone="neutral" dot={false}>{d}</Badge>)
+            : <span style={{ color: K.muted }}>{m.seo.configured ? t("nothingDeclared") : t("noSeoRow")}</span>}
+        </span></Fact>
+        <Fact label={t("seoMarkets")}><span style={CHIPS}>
+          {m.seo.markets.map(c => <Badge key={c} tone="success" dot={false}>{c}</Badge>)}
+          {m.seo.defaulted_to_us && <span style={{ fontSize: TYPE.caption, color: K.amber }}>{t("usDefault")}</span>}
+        </span></Fact>
+        {m.seo.unsupported.length > 0 && (
+          <Fact label={t("notSupported")}><span style={CHIPS}>
+            {m.seo.unsupported.map(c => <Badge key={c} tone="warning" dot={false}>{c}</Badge>)}
+          </span></Fact>
+        )}
+        <Fact label={t("planningMarkets")}><span style={CHIPS}>
+          {m.planning_markets ? m.planning_markets.map(c => <Badge key={c} tone="info" dot={false}>{c}</Badge>)
+            : <span style={{ color: K.muted }}>{t("planningUnset")}</span>}
+        </span></Fact>
+      </FactList>
 
       <H>{t("coverageTitle", m.fresh_days)}</H>
       <DataTable<CoverageRow>

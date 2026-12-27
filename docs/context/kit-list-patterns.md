@@ -76,9 +76,12 @@ type.
 
 ## Where they are used first
 
-- **Upload** (`/admin/upload`): "Tours ready for rewrite" (country and source-file selects) and "Upload history"
-  (search and an "Uploaded" segment) use the FilterBar; both tables show the kit empty and no-match states.
+- **Import tours** (`/admin/upload`): "Recent imports" (search and an "Imported" segment), and **Rewrite**
+  (`/admin/s1-rewrite`): "Tours ready for rewrite" (country and source-file selects), use the FilterBar; both tables
+  show the kit empty and no-match states.
 - **Master content** (`/admin/master-content`): search, country, score and version are FilterBar filters and the status
   tab is the `status` key, all in the URL; the empty list shows the kit no-match state.
+- **Tours missing data** (`/admin/tours`): country, missing item and page live in the URL; a country name sets the
+  country filter; "Export CSV" holds every tour of the filter, not only the page shown.
 - **Content workspace** (`/admin/content-workspace`): a search that hides every hand-made tour shows the no-match
   state; a phone card shows the name, State, Supplier and Country.

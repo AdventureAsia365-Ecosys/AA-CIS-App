@@ -147,7 +147,8 @@ class SkuIndex:
 
 
 def build_sku_index(rows: Iterable[tuple[str, Optional[str]]]) -> SkuIndex:
-    """rows: (tour id, sku) of the active tours. A SKU of two or more tours goes to `duplicates`, never `tours`."""
+    """rows: (tour id, sku) of the active tours; a tour may come again with an old SKU (AA-1482,
+    services/content_workspace/sku_alias.py). A SKU of two or more tours goes to `duplicates`, never `tours`."""
     seen: dict[str, set[str]] = {}
     for tid, sku in rows:
         key = sku_key(sku)
@@ -230,8 +231,8 @@ def find_folder_sku(folder: Optional[str], index: SkuIndex) -> FolderSku:
     if len(name) < MIN_SKU_LEN:
         return FolderSku()
     start, end = _start_sku(name, index), _end_sku(name, index)
-    if start and end and start != end:
-        return FolderSku(None, False, (start, end))
+    if start and end and start != end and not (start in index.tours and index.tours[start] == index.tours.get(end)):
+        return FolderSku(None, False, (start, end))       # AA-1482: the new and the old SKU of one tour agree
     found = start or end
     if found is None:
         return FolderSku()

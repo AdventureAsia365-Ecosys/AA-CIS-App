@@ -758,3 +758,11 @@ def test_aa850_wave1_tables_left_the_registry():
               "shared.tenant_brand_rules_deleted_aa404", "shared.acp_runs"):
         assert t not in names
     assert inv.QUARANTINE_SCHEMAS == ("retired",) and not set(inv.QUARANTINE_SCHEMAS) & set(inv.CIS_SCHEMAS)
+
+
+def test_both_checklists_state_the_rds_backup_window_terraform_sets():
+    """14 days = AA-CIS-Infra modules/rds/main.tf backup_retention_period, as the DSAR runbook section 3 step 8 says."""
+    for checklist in (inv.TRAVELLER_CHECKLIST, inv.TENANT_CHECKLIST):
+        items = [i.item for i in checklist if i.owner == "RDS backups"]
+        assert len(items) == 1
+        assert "age out in 14 days" in items[0] and "pre-erasure snapshot" in items[0]

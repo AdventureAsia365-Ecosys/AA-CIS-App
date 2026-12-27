@@ -18,6 +18,7 @@ import uuid
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from fastapi import HTTPException
 
 from api.routers import admin_a4, admin_dashboard
 
@@ -350,8 +351,19 @@ class TestListHubs:
         assert params[:2] == [tour_id, "%nakasendo%"]
 
 
+def _slate_row(**kw):
+    row = {"subject_id": uuid.uuid4(), "tenant_id": uuid.uuid4(), "tenant_name": "WanderLux", "channel": "facebook",
+           "state": "picked", "score": 1.0, "segment_id": "seg1", "route_id": None, "cleared_bar_reason": "{}",
+           "created_at": "2026-10-16T00:00:00", "canonical_place": "Bolaven Plateau",
+           "canonical_action": "visit coffee and tea plantation", "hub_name": None, "route_tour_name": None,
+           "route_segment_count": None, "segment_tour_names": None, "route_tour_id": None,
+           "route_first_segment_id": None, "route_first_place": None, "route_country": None}
+    return {**row, **kw}
+
+
 class TestListSlate:
-    """AA-564 2.1/2.2 — tenant_id-scoped (not tour_id), real topic name joined in."""
+    """AA-564 2.1/2.2 — tenant_id-scoped (not tour_id), real topic name joined in. AA-1309 — paged, filtered and
+    sorted by the database; the state counts are their own aggregate query."""
 
     @pytest.fixture(autouse=True)
     def _no_aliases(self, monkeypatch):
@@ -362,135 +374,105 @@ class TestListSlate:
         self.subject_seeds = AsyncMock(return_value={})
         monkeypatch.setattr(admin_dashboard.seed_audit, "load_subject_seeds", self.subject_seeds)
 
+    async def _list(self, rows, counts=None, **kw):
+        """(answer, count query call, page query call)"""
+        conn = AsyncMock()
+        counted = counts if counts is not None else {r["state"]: 1 for r in rows}
+        answers = [rows] if kw.get("seed_fit") else [[{"state": s, "n": n} for s, n in counted.items()], rows]
+        conn.fetch.side_effect = answers
+        out = await admin_dashboard.list_slate(
+            _make_request(_make_pool(conn)), tenant_id=kw.pop("tenant_id", str(uuid.uuid4())),
+            channel=kw.pop("channel", None), x_admin_secret=_TEST_SECRET, **kw)
+        calls = conn.fetch.call_args_list
+        return out, calls[0].args, calls[-1].args
+
     @pytest.mark.asyncio
     async def test_subject_on_an_alias_old_id_shows_the_live_segment(self):
         """AA-857 — same live id + label as the tenant's Slate (fetch_slate)."""
-        conn = AsyncMock()
-        conn.fetch.return_value = [
-            {"subject_id": uuid.uuid4(), "tenant_id": uuid.uuid4(), "tenant_name": "WanderLux",
-             "channel": "facebook", "state": "picked", "score": 1.0,
-             "segment_id": "old1", "route_id": None, "cleared_bar_reason": '{}',
-             "created_at": "2026-10-16T00:00:00",
-             "canonical_place": "stale label", "canonical_action": "visit",
-             "hub_name": None, "route_tour_name": None, "route_segment_count": None,
-             "segment_tour_names": None},
-        ]
         self.live_labels.return_value = {"old1": ("live1", "Delhi", "explore")}
-        result = await admin_dashboard.list_slate(
-            _make_request(_make_pool(conn)), tenant_id=str(uuid.uuid4()), channel=None,
-            x_admin_secret=_TEST_SECRET,
-        )
+        result, _, _ = await self._list([_slate_row(segment_id="old1", canonical_place="stale label")])
         row = result["data"][0]
-        assert (row["segment_id"], row["canonical_place"], row["canonical_action"]) == (
-            "live1", "Delhi", "explore")
+        assert (row["segment_id"], row["canonical_place"], row["canonical_action"]) == ("live1", "Delhi", "explore")
         assert self.live_labels.await_args.args[1] == ["old1"]
 
     @pytest.mark.asyncio
     async def test_returns_subjects_and_state_breakdown(self):
-        conn = AsyncMock()
-        conn.fetch.return_value = [
-            {"subject_id": uuid.uuid4(), "tenant_id": uuid.uuid4(), "tenant_name": "WanderLux",
-             "channel": "instagram", "state": "picked", "score": 12.5,
-             "segment_id": "seg1", "route_id": None, "cleared_bar_reason": '{"needs_demand": true}',
-             "created_at": "2026-09-01T00:00:00",
-             "canonical_place": "Bolaven Plateau", "canonical_action": "visit coffee and tea plantation",
-             "hub_name": None, "route_tour_name": None, "route_segment_count": None,
-             "segment_tour_names": ["Southern Laos Explorer"]},
-            {"subject_id": uuid.uuid4(), "tenant_id": uuid.uuid4(), "tenant_name": "WanderLux",
-             "channel": "blog", "state": "proposed", "score": None,
-             "segment_id": None, "route_id": "r1", "cleared_bar_reason": '{}',
-             "created_at": "2026-09-01T00:00:00",
-             "canonical_place": None, "canonical_action": None,
-             "hub_name": "Vat Phou Loop", "route_tour_name": "4000 Islands Adventure",
-             "route_segment_count": 3, "segment_tour_names": None},
-        ]
-        pool = _make_pool(conn)
-        request = _make_request(pool)
-
-        result = await admin_dashboard.list_slate(
-            request, tenant_id=str(uuid.uuid4()), channel=None, x_admin_secret=_TEST_SECRET,
-        )
-        assert result["total"] == 2
-        assert result["by_state"]["picked"] == 1
-        assert result["by_state"]["proposed"] == 1
-        assert result["by_state"]["cut"] == 0
-
+        """The counts and the total are the aggregate's, not the rows of the page."""
+        result, _, _ = await self._list([
+            _slate_row(segment_tour_names=["Southern Laos Explorer", "Two Rivers"]),
+            _slate_row(state="proposed", segment_id=None, route_id="r1", canonical_place=None, canonical_action=None,
+                       hub_name="Vat Phou Loop", route_tour_name="4000 Islands Adventure", route_segment_count=3),
+        ], counts={"picked": 7, "proposed": 1900})
+        assert result["total"] == 1907
+        assert result["by_state"] == {"proposed": 1900, "picked": 7, "used": 0, "cut": 0}
         segment_row, route_row = result["data"]
-        # Segment-based row: topic comes from canonical_place/action, tour_name from the
-        # (possibly multi-tour) aggregate, no segment_count.
         assert segment_row["canonical_place"] == "Bolaven Plateau"
-        assert segment_row["tour_name"] == "Southern Laos Explorer"
+        assert (segment_row["tour_name"], segment_row["tour_count"]) == ("Southern Laos Explorer", 2)
         assert segment_row["segment_count"] is None
-        # Route-based row: topic comes from hub_name, tour_name/segment_count from the Route join.
-        assert route_row["hub_name"] == "Vat Phou Loop"
-        assert route_row["tour_name"] == "4000 Islands Adventure"
-        assert route_row["segment_count"] == 3
-        # Internal join-only columns must not leak into the response.
-        for row in result["data"]:
-            assert "route_tour_name" not in row
-            assert "route_segment_count" not in row
-            assert "segment_tour_names" not in row
+        assert (route_row["hub_name"], route_row["tour_name"], route_row["segment_count"]) == (
+            "Vat Phou Loop", "4000 Islands Adventure", 3)
+        for row in result["data"]:   # join-only columns and what only one opened proposal needs stay out of the list
+            assert not {"route_tour_name", "route_segment_count", "segment_tour_names", "cleared_bar_reason",
+                        "tour_names"} & set(row)
+
+    @pytest.mark.asyncio
+    async def test_one_proposal_by_id_carries_every_tour_name_and_its_reason(self):
+        row = _slate_row(segment_tour_names=["Southern Laos Explorer", "Two Rivers"])
+        result, _, page = await self._list([row], subject_id=row["subject_id"])
+        assert result["data"][0]["tour_names"] == ["Southern Laos Explorer", "Two Rivers"]
+        assert "cleared_bar_reason" in result["data"][0]
+        assert str(row["subject_id"]) in page
 
     @pytest.mark.asyncio
     async def test_cut_state_rows_are_not_filtered_out(self):
-        """AA-556 regression guard — found live while verifying that issue's own "cut count
-        rises on the admin dashboard" acceptance criteria: the SQL used to hard-filter
-        `s.state != 'cut'`, so `by_state["cut"]` could never be anything but 0 no matter how many
-        Subjects were actually cut. Confirmed directly against RDS (2 real cut linkedin Subjects,
-        endpoint reporting cut: 0) before fixing. This asserts a cut-state row survives into both
-        `data` and `by_state`, and that the query itself no longer excludes it."""
-        conn = AsyncMock()
-        conn.fetch.return_value = [
-            {"subject_id": uuid.uuid4(), "tenant_id": uuid.uuid4(), "tenant_name": "WanderLux",
-             "channel": "linkedin", "state": "cut", "score": None,
-             "segment_id": "seg1", "route_id": None, "cleared_bar_reason": '{}',
-             "created_at": "2026-09-10T00:00:00",
-             "canonical_place": "Luang Prabang", "canonical_action": "sunrise alms",
-             "hub_name": None, "route_tour_name": None, "route_segment_count": None,
-             "segment_tour_names": ["Laos Classic"]},
-        ]
-        pool = _make_pool(conn)
-        request = _make_request(pool)
-
-        result = await admin_dashboard.list_slate(
-            request, tenant_id=str(uuid.uuid4()), channel=None, x_admin_secret=_TEST_SECRET,
-        )
-        assert result["total"] == 1
-        assert result["by_state"]["cut"] == 1
-        assert result["data"][0]["state"] == "cut"
-
-        query, *_ = conn.fetch.call_args[0]
-        assert "!= 'cut'" not in query
+        """AA-556 regression guard: a cut proposal is a real state, in the rows and in the counts."""
+        result, _, page = await self._list([_slate_row(state="cut")])
+        assert (result["total"], result["by_state"]["cut"], result["data"][0]["state"]) == (1, 1, "cut")
+        assert "'cut'" not in page[0]
 
     @pytest.mark.asyncio
     async def test_scoped_by_tenant_id_not_tour_id(self):
         tenant_id = str(uuid.uuid4())
-        conn = AsyncMock()
-        conn.fetch.return_value = []
-        pool = _make_pool(conn)
-        request = _make_request(pool)
-
-        result = await admin_dashboard.list_slate(
-            request, tenant_id=tenant_id, channel=None, x_admin_secret=_TEST_SECRET,
-        )
+        result, count, page = await self._list([], tenant_id=tenant_id)
         assert result["tenant_id"] == tenant_id
-        query, *params = conn.fetch.call_args[0]
-        assert "s.tenant_id = $1" in query
-        assert params[0] == tenant_id
+        for query, first, *_ in (count, page):
+            assert "s.tenant_id = $1::uuid" in query and first == tenant_id
 
     @pytest.mark.asyncio
-    async def test_channel_filter_passed_through(self):
-        conn = AsyncMock()
-        conn.fetch.return_value = []
-        pool = _make_pool(conn)
-        request = _make_request(pool)
+    async def test_filters_reach_the_count_and_the_page_and_the_state_only_the_page(self):
+        result, count, page = await self._list(
+            [], counts={"picked": 4, "used": 2, "cut": 9}, channel="blog", kind="route", q=" vat ",
+            state="picked,used", limit=25, offset=50)
+        for query, _, channel, term, *_ in (count, page):
+            assert "s.channel = $2" in query and "s.route_id IS NOT NULL" in query
+            assert (channel, term) == ("blog", "%vat%")
+        assert "ANY(" not in count[0]
+        assert list(page[4:]) == [["picked", "used"], 25, 50]
+        assert result["total"] == 6 and result["by_state"]["cut"] == 9
 
-        await admin_dashboard.list_slate(
-            request, tenant_id=str(uuid.uuid4()), channel="blog", x_admin_secret=_TEST_SECRET,
-        )
-        query, *params = conn.fetch.call_args[0]
-        assert "s.channel = $2" in query
-        assert params[1] == "blog"
+    @pytest.mark.asyncio
+    async def test_unknown_state_and_kind_are_refused(self):
+        for bad in ({"state": "picked,gone"}, {"kind": "tour"}):
+            with pytest.raises(HTTPException) as e:
+                await self._list([], **bad)
+            assert e.value.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_sort_is_a_known_column_or_the_default_order(self):
+        _, _, page = await self._list([], sort="score", sort_dir="desc")
+        assert "ORDER BY s.score DESC NULLS LAST, s.created_at DESC, s.subject_id" in page[0]
+        _, _, page = await self._list([], sort="score; DROP TABLE x")
+        assert "ORDER BY s.channel, s.score ASC NULLS LAST" in page[0] and "DROP" not in page[0]
+
+    @pytest.mark.asyncio
+    async def test_seed_mismatch_filter_counts_and_pages_the_misfits(self):
+        rows = [_slate_row(state="picked"), _slate_row(state="used"), _slate_row(state="cut"), _slate_row()]
+        self.subject_seeds.return_value = {
+            str(r["subject_id"]): {"mismatch": i != 3} for i, r in enumerate(rows)}
+        result, _, page = await self._list(rows, seed_fit="mismatch", state="picked,used", limit=1, offset=1)
+        assert "LIMIT" not in page[0]
+        assert result["total"] == 2 and result["by_state"] == {"proposed": 0, "picked": 1, "used": 1, "cut": 1}
+        assert [r["state"] for r in result["data"]] == ["used"]
 
 
 class TestDashboardSummary:

@@ -51,6 +51,8 @@ SAMPLES = [
     ("admin_photo_folders", "POST", "/admin/photos/match", {}),                            # AA-1414 photos.bulk
     ("admin_photo_sources", "GET", "/admin/photos/sources", None),                         # AA-1413 (a read)
     ("admin_photo_sources", "POST", "/admin/photos/sources/{source_id}/sync", None),       # AA-1413 photos.bulk
+    ("admin_place_cover", "GET", "/admin/photos/places/covers", None),                  # AA-1452 (a read)
+    ("admin_place_cover", "POST", "/admin/photos/places/{destination_id}/cover", {}),   # AA-1452 photos.write
     ("admin_places", "POST", "/admin/places/backfill", {"limit": 999}),
     ("admin_supply_content", "POST", "/admin/supply-content/{entity_id}/versions/{version_id}/publish", None),
     ("admin_segment_research", "POST", "/admin/segment-research/run", {}),
@@ -82,6 +84,7 @@ SAMPLES = [
     ("admin_ai_gateway", "DELETE", "/admin/ai-gateway/tenant-budgets/{tenant_id}", None),
     ("admin_llm_route_control", "GET", "/admin/ai-gateway/route-control", None),           # AA-1042
     ("admin_ai_gateway_spend", "GET", "/admin/ai-gateway/spend-controls", None),             # AA-1126
+    ("admin_ai_gateway_spend", "GET", "/admin/ai-gateway/budget-health", None),              # AA-1310
     ("admin_ai_gateway_spend", "POST", "/admin/ai-gateway/anomaly-breaker/{app}/reset", None),  # AA-1126
     ("admin_ai_gateway_budgets", "GET", "/admin/ai-gateway/connection-budgets", None),             # AA-1143
     ("admin_ai_gateway_budgets", "PUT", "/admin/ai-gateway/connection-budgets/{connection_key}", None),  # AA-1143
@@ -90,6 +93,7 @@ SAMPLES = [
     ("admin_llm_route", "GET", "/admin/ai-gateway/route-policy", None),                  # AA-1042 Trace tab
     ("admin_llm_route", "PUT", "/admin/ai-gateway/route-policy/{stage}", {"fallback_alert_pct": 20}),
     ("admin_dashboard", "GET", "/admin/dashboard/summary", None),
+    ("admin_page_limits", "GET", "/admin/page-limits", None),
     ("admin_search", "GET", "/admin/search", None),
     ("admin_seo", "GET", "/admin/seo-intelligence", None),
     ("admin_platform", "GET", "/admin/platform/staff", None),
@@ -122,6 +126,7 @@ SAMPLES = [
     ("web_vitals", "GET", "/admin/platform/web-vitals", None),   # AA-1201
     ("admin_data_coverage", "GET", "/admin/data-coverage", None),      # AA-992
     ("admin_tour_workspace", "GET", "/admin/tour-workspace/{key}", None),      # AA-1436
+    ("admin_tours_missing", "GET", "/admin/tours-missing-data", None),      # AA-1316
     ("admin_tour_sync", "GET", "/admin/tour-sync", None),        # AA-1428
     ("admin_tour_sync", "POST", "/admin/tour-sync/run", None),
     ("admin_aa_content", "PUT", "/admin/aa-content/{content_id}/draft",      # AA-977

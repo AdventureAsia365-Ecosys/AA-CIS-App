@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from PIL import Image
 
+from services.photos import cdn_state as CS
 from services.photos import credit as C
 from services.photos import sync as S
 from services.photos.drive import DriveFile
@@ -173,8 +174,13 @@ class _Conn:
     async def fetch(self, sql, *a):
         return []
 
+    async def fetchval(self, sql, *a):      # AA-1480: no reject waits for its check
+        return None
+
     async def execute(self, sql, *a):
         if "set_config" in sql:
+            return
+        if sql in (CS.STORE_LOCK_SQL, CS.MARK_STEM_SQL, CS.STORE_UNLOCK_SQL):     # around every store
             return
         self.writes.append(a)
 

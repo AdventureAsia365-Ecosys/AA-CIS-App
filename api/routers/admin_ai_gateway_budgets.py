@@ -24,6 +24,7 @@ from api.routers.admin import verify_admin_secret
 from api.services import llm_connection_budgets as budgets
 from api.services import llm_connection_split as rules
 from api.services.platform_apps import relay_authorization
+from shared.admin_limits import HighImpactReason
 
 router = APIRouter(prefix="/admin/ai-gateway", tags=["admin-ai-gateway"],
                    dependencies=[Depends(verify_admin_secret), Depends(staff_policy), Depends(cognito_only)])
@@ -40,7 +41,7 @@ class ConnectionBudgetPut(BaseModel):
     model_config = ConfigDict(extra="forbid")
     total_usd: Optional[float] = Field(None, ge=0, le=1_000_000)
     shares: dict[str, Optional[float]] = Field(default_factory=dict)
-    reason: str = Field(..., min_length=rules.REASON_MIN, max_length=rules.REASON_MAX)
+    reason: HighImpactReason = Field(..., min_length=20, max_length=rules.REASON_MAX)
 
 
 @router.get("/connection-budgets", summary="Each LLM connection's budget: total, each app's share, the CIS remainder "

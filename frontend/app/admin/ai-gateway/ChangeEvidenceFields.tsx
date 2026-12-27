@@ -18,10 +18,9 @@ import { EXPERIMENTS_API, type ExperimentsResp } from "@/lib/aiGateway";
 import { qualifyingEvalRuns } from "@/lib/capTighten";
 import { isGatedStage } from "@/lib/editGate";
 import { MODELS } from "./models.messages";
+import type { ReasonRule } from "@/lib/pageLimits";
+import { useReasonRule } from "../_components/usePageLimits";
 
-/** The API's minimum length of a break-glass reason (shared/llm_client/route_evidence.py BREAK_GLASS_MIN_CHARS). */
-export const BREAK_GLASS_MIN_CHARS = 20;
-const BREAK_GLASS_MAX_CHARS = 500;
 
 export interface ChangeEvidence {
   evalRunId: string;
@@ -37,9 +36,9 @@ export function needsEvidence(role: string, stage?: string, gated?: boolean | nu
   return role === "writer" || role === "judge" || (stage !== undefined && isGatedStage(stage));
 }
 
-/** True when the evidence is enough to send (the API checks the run itself). */
-export function evidenceReady(e: ChangeEvidence): boolean {
-  return e.evalRunId.trim() !== "" || e.breakGlass.trim().length >= BREAK_GLASS_MIN_CHARS;
+/** True when the evidence is enough to send (a break-glass reason as long as the high-impact `rule` asks; the API checks the run itself). */
+export function evidenceReady(e: ChangeEvidence, rule: ReasonRule): boolean {
+  return e.evalRunId.trim() !== "" || rule.ok(e.breakGlass);
 }
 
 /** The body fields of the evidence (only the ones filled in). */
@@ -57,6 +56,7 @@ export function ChangeEvidenceFields({ stage, value, onChange, error }: {
   error?: string | null;
 }) {
   const t = useT(MODELS);
+  const rule = useReasonRule("high_impact");
   const listId = useId();
   const runs = useQuery({
     queryKey: ["ai-gateway", "experiments"],
@@ -88,9 +88,9 @@ export function ChangeEvidenceFields({ stage, value, onChange, error }: {
           ))}
         </datalist>
       </Field>
-      <Field label={t("breakGlass")} error={error || undefined}>
+      <Field label={t("breakGlass")} hint={rule.range} error={error || undefined}>
         <Textarea data-testid={`llm-evidence-reason-${stage}`} value={value.breakGlass} rows={2}
-          maxLength={BREAK_GLASS_MAX_CHARS} placeholder={t("breakGlassPlaceholder")} style={{ width: "100%" }}
+          maxLength={rule.max} placeholder={t("breakGlassPlaceholder")} style={{ width: "100%" }}
           onChange={(e) => onChange({ ...value, breakGlass: e.target.value })} />
       </Field>
     </div>

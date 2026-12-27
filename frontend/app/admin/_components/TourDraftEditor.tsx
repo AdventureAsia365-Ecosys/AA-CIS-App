@@ -23,6 +23,7 @@ import { mayHandOver, type SentMark } from "./DraftSendControl";
 import { HandOver, SentWarning } from "./HandOver";
 import { HO } from "./handOver.messages";
 import { D } from "./tourDraft.messages";
+import { useReasonRule } from "./usePageLimits";
 
 type FieldKey =
   | "aa_name" | "aa_subtitle" | "aa_summary" | "aa_description" | "aa_highlights" | "aa_itineraries"
@@ -89,11 +90,6 @@ function errText(body: unknown, fallback: string): string {
 function textsOf(s: DraftState): Texts {
   const src = s.draft?.fields ?? s.live?.fields ?? {};
   return Object.fromEntries(FIELDS.map(f => [f.key, asText(src[f.key], f.list)])) as Texts;
-}
-
-function reasonOk(reason: string): boolean {
-  const r = reason.trim().length;
-  return r >= 3 && r <= 500;
 }
 
 function checksTone(passed: boolean | null): string {
@@ -271,6 +267,7 @@ function useDraftCalls(tourId: string, t: T, setBusy: (b: Busy) => void) {
 }
 
 function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: DraftState; reload: () => void; t: T }) {
+  const rule = useReasonRule();
   const toast = useToast();
   // AA-1215: every write here needs its capability AND a session that may change data (useCanWrite).
   const canEdit = useCanWrite("content.write");
@@ -315,7 +312,7 @@ function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: Dr
   const unlock = async () => {
     const ok = await confirm({ title: t("unlockTitle"), objectLabel: t("tourObject"), object: tourName,
       consequence: t("unlockConsequence"), confirmLabel: t("unlock"), destructive: true,
-      reason: { label: t("unlockReason"), required: true, minLength: 3, maxLength: 500 } });
+      reason: { label: t("unlockReason", rule.range), required: true, minLength: rule.min ?? 1, maxLength: rule.max } });
     if (ok) {
       call("unlock", `${url}/unlock`, { method: "POST", headers: json, body: JSON.stringify({ reason: ok.reason }) },
         done("unlocked"));
@@ -334,12 +331,12 @@ function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: Dr
         <div style={{ marginBottom: SPACE.md }}>
           <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, marginBottom: SPACE.xs }}>{t("reason")}</div>
           <Input value={reason} onChange={e => setReason(e.target.value)} maxLength={500} style={{ width: "100%" }}
-            placeholder={t("reasonHint")} />
+            placeholder={t("reasonHint", rule.range)} />
         </div>
       )}
       <DraftSentWarning draft={draft} canPublish={canPublish} />
       <DraftActions draft={draft} canEdit={canEdit} canPublish={canPublish}
-        dirty={changed.length > 0} reasonReady={reasonOk(reason)} busy={busy} on={on} t={t} />
+        dirty={changed.length > 0} reasonReady={rule.ok(reason)} busy={busy} on={on} t={t} />
       <DraftHandOver tourId={tourId} draft={draft} canSend={canSend} dirty={changed.length > 0} idle={busy === ""}
         onState={setState} />
       {draft && refusal && (

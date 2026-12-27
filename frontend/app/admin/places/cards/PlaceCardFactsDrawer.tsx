@@ -13,6 +13,7 @@ import {
 } from "../../../_kit";
 import type { FactEdit, PlaceCardDetail, PlaceCardFactRow } from "./shared";
 import { FD } from "./messages";
+import { useReasonRule } from "../../_components/usePageLimits";
 
 const fieldStyle: React.CSSProperties = {
   fontSize: TYPE.small, padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, background: K.card,
@@ -37,6 +38,7 @@ function editsFrom(rows: PlaceCardFactRow[], drafts: Record<number, Draft>): Fac
 
 function FactsForm({ card, onSaved }: { card: PlaceCardDetail; onSaved: (c: PlaceCardDetail) => void }) {
   const t = useT(FD);
+  const rule = useReasonRule();
   const toast = useToast();
   const qc = useQueryClient();
   const { isAdmin } = useAdminIdentity();
@@ -61,7 +63,7 @@ function FactsForm({ card, onSaved }: { card: PlaceCardDetail; onSaved: (c: Plac
       if (e instanceof ApiError && e.status === 409) qc.invalidateQueries({ queryKey: ["cq-card", card.card_id] });
     },
   });
-  const canSave = isAdmin && edits.length > 0 && !emptyText && reason.trim().length >= 3 && !save.isPending;
+  const canSave = isAdmin && edits.length > 0 && !emptyText && rule.ok(reason) && !save.isPending;
 
   if (!card.fact_rows.length) return <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("noFacts")}</div>;
   return (
@@ -93,7 +95,7 @@ function FactsForm({ card, onSaved }: { card: PlaceCardDetail; onSaved: (c: Plac
         );
       })}
       <label style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, fontSize: TYPE.caption, color: K.ink3 }}>
-        {t("factReason")}
+        {t("factReason")} · {rule.range}
         <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} disabled={!isAdmin}
                placeholder={t("factReasonPlaceholder")} style={fieldStyle} />
       </label>

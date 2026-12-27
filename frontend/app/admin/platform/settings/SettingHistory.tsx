@@ -24,6 +24,7 @@ import { ActorName } from "./SettingGuide";
 import { HistoryScope } from "./SettingScope";
 import { getJson, post } from "./settingsApi";
 import { useSettingWords } from "./useSettingWords";
+import { useReasonRule } from "../../_components/usePageLimits";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 type StatusLabel = "statusProposed" | "statusApproved" | "statusRejected" | "statusSuperseded" | "statusScheduled";
@@ -94,9 +95,10 @@ function HistoryRows({ item, rows, error, onRetry }: {
 
 function DecisionButtons({ busy, note, onDecide }: { busy: boolean; note: string; onDecide: (approve: boolean) => void }) {
   const t = useT(SETTINGS);
+  const rule = useReasonRule();
   return (
     <>
-      <Button variant="secondary" disabled={busy || note.trim().length < 3} onClick={() => onDecide(false)}>
+      <Button variant="secondary" disabled={busy || !rule.ok(note)} onClick={() => onDecide(false)}>
         {t("reject")}</Button>
       <Button variant="primary" disabled={busy} onClick={() => onDecide(true)} testId="settings-approve">
         {t("approve")}</Button>
@@ -108,6 +110,7 @@ export function HistoryModal({ item, canApprove, onClose, onDone }: {
   item: SettingItem; canApprove: boolean; onClose: () => void; onDone: () => void;
 }) {
   const t = useT(SETTINGS);
+  const rule = useReasonRule();
   const toast = useToast();
   // AA-1096 (S280): whose rows (the platform, or one tenant); Review opens on the scope of the open proposal.
   const [tenant, setTenant] = useState<string | null>(() => historyTenant(item));
@@ -145,7 +148,7 @@ export function HistoryModal({ item, canApprove, onClose, onDone }: {
         <HistoryRows item={item} rows={q.data?.history} error={q.isError ? (q.error as Error) : null}
           onRetry={() => void q.refetch()} />
         {deciding && (
-          <Field label={t("note")} hint={t("noteHint")}>
+          <Field label={t("note")} hint={t("noteHint", rule.range)}>
             <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
         )}

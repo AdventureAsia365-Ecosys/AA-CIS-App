@@ -24,11 +24,12 @@
 //      Review count sits after its label inside the name (label-content-name-mismatch).
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { scratchDir } from "./testScratch.mjs";
 
 const FRONTEND = fileURLToPath(new URL("..", import.meta.url));
 const CORE = join(FRONTEND, "app", "_kit", "core");
@@ -51,7 +52,7 @@ let React;
 let render;
 
 before(async () => {
-  dir = mkdtempSync(join(FRONTEND, ".kit-a11y-"));
+  dir = scratchDir(FRONTEND, ".kit-a11y-");
   for (const name of readdirSync(CORE).filter((n) => /\.(ts|tsx)$/.test(n))) {
     const src = readFileSync(join(CORE, name), "utf8");
     const out = ts.transpileModule(src, {

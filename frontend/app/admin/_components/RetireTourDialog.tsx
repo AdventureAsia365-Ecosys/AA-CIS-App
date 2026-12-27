@@ -12,7 +12,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ConfirmModal, K, apiGet, ApiError, useT, SPACE, TYPE } from "../../_kit";
+import { ConfirmModal, Fact, FactList, K, apiGet, ApiError, useT, SPACE, TYPE } from "../../_kit";
 import { staffErrorMessage } from "@/lib/rbac";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
 import { M } from "./RetireTourDialog.messages";
@@ -54,16 +54,13 @@ const TITLE: Record<RetireAction, "titleRetire" | "titleTrash"> = {
   trash_master: "titleTrash",
 };
 
-function Row({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
+/** A count in bold; `note` says under it what the number leaves out. */
+function Count({ n, note }: { n: React.ReactNode; note?: string }) {
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: SPACE.md, padding: `${SPACE.xs} 0`,
-                  borderBottom: `1px solid ${K.line}` }}>
-      <span style={{ color: K.body }}>
-        {label}
-        {note && <span style={{ display: "block", fontSize: TYPE.caption, color: K.muted }}>{note}</span>}
-      </span>
-      <span style={{ fontWeight: 600, color: K.ink, whiteSpace: "nowrap" }}>{value}</span>
-    </div>
+    <>
+      <strong style={{ fontWeight: 600 }}>{n}</strong>
+      {note && <span style={{ display: "block", fontSize: TYPE.caption, color: K.muted }}>{note}</span>}
+    </>
   );
 }
 
@@ -129,17 +126,16 @@ export function RetireTourDialog({
         <div>
           <strong>{tourName}</strong>{t("stopsServed")}
         </div>
-        <div>
-          <Row label={t("tenantsWarned")} value={p.notifies_tenants ?? d.tenants} />
-          <Row label={t("t2Copies")} value={d.t2_copies} />
-          <Row label={t("slateSubjects")} value={d.subjects} />
-          <Row label={t("anglesPieces")} value={`${d.angle_requests} / ${d.pieces}`} />
-          <Row label={t("livePosts")} value={d.live_posts}
-               note={t("livePostsNote")} />
-          <Row label={t("jobsCancelled")} value={p.jobs_cancelled ?? p.queued_jobs} />
-          <Row label={t("reviewsDismissed")} value={p.reviews_dismissed ?? 0} />
-          <Row label={t("bookings")} value="—" note={p.bookings_note} />
-        </div>
+        <FactList layout="rows">
+          <Fact label={t("tenantsWarned")}><Count n={p.notifies_tenants ?? d.tenants} /></Fact>
+          <Fact label={t("t2Copies")}><Count n={d.t2_copies} /></Fact>
+          <Fact label={t("slateSubjects")}><Count n={d.subjects} /></Fact>
+          <Fact label={t("anglesPieces")}><Count n={`${d.angle_requests} / ${d.pieces}`} /></Fact>
+          <Fact label={t("livePosts")}><Count n={d.live_posts} note={t("livePostsNote")} /></Fact>
+          <Fact label={t("jobsCancelled")}><Count n={p.jobs_cancelled ?? p.queued_jobs} /></Fact>
+          <Fact label={t("reviewsDismissed")}><Count n={p.reviews_dismissed ?? 0} /></Fact>
+          <Fact label={t("bookings")}><Count n="—" note={p.bookings_note} /></Fact>
+        </FactList>
       </div>
     );
   }

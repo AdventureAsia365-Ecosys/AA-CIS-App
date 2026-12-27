@@ -46,12 +46,14 @@ real table too, for consistency with what this new endpoint shows.
 """
 from __future__ import annotations
 
-from typing import Optional
+from typing import Annotated, Literal, Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request
 from api.core.staff_authz import staff_policy
 
 from api.routers.admin import verify_admin_secret
+from api.services import slate_audit
 from services.acp_contract.segment_matching import live_segment_labels
 from services.acp_shared import seed_audit
 
@@ -543,103 +545,58 @@ async def list_slate(
     tenant_id: str = Query(...),
     channel: Optional[str] = Query(None),
     x_admin_secret: str = Header(None),
+    state: Annotated[Optional[str], Query(description="one or more of proposed, picked, used, cut (comma)")] = None,
+    kind: Annotated[Optional[str], Query(description="segment or route")] = None,
+    q: Annotated[Optional[str], Query(description="part of a place, action, hub or tour name")] = None,
+    seed_fit: Annotated[Optional[Literal["mismatch"]], Query(description="only seeds that do not fit")] = None,
+    subject_id: Annotated[Optional[UUID], Query(description="one proposal, with every tour name")] = None,
+    sort: Annotated[Optional[str], Query(description="channel, state, score, topic or created")] = None,
+    sort_dir: Annotated[Literal["asc", "desc"], Query()] = "asc",
+    limit: Annotated[int, Query(ge=1, le=50)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    """acp_shared.subject (the Slate proposal, AA-511) for this tenant — AA-564 2.2 (per AA-563's
-    investigation): Slate is genuinely per-tenant by design (ADR-0003 confirms this is correct,
-    not tech debt — a Subject is one specific tenant's own proposal/decision, never shared), so
-    this endpoint is scoped by `tenant_id` directly, same as the Tenant Portal's own
-    `services/acp_shared/slate.py::fetch_slate()`. It used to be scoped by `tour_id` instead (a
-    real bug — subject has no tour_id column of its own, so that required an awkward OR-based
-    lookup through Segment/Route, AND made Admin pick a Tour first even though the UI's own copy
-    said "Slate is tenant-specific"). Each row now also carries the ORIGINATING topic name
-    (`place`/`action`/`hub_name`, `tour_name`) via the same LEFT JOINs `fetch_slate()` already
-    runs in production (AA-564 2.1) — previously this endpoint returned only raw `segment_id`/
-    `route_id`, which the FE could only render as a generic "Segment"/"Route" label.
-
-    AA-556 fix (found live while verifying that issue's own "cut count rises on the admin
-    dashboard" acceptance criteria): the SQL used to hard-filter `s.state != 'cut'`, which meant
-    `by_state["cut"]` below could never be anything but 0 no matter how many Subjects were
-    actually cut — the query never even fetched those rows for the Python loop to count. Real,
-    pre-existing bug (predates AA-556's tenant-facing Cut button; the backend `cut_subject()`
-    itself was already correctly writing `state='cut'` since AA-554 H.2, this endpoint just never
-    surfaced it). Confirmed directly against RDS: 2 real `linkedin` Subjects for tenant
-    WanderLux Travel had `state='cut'` while this endpoint reported `cut: 0`. Removed the filter
-    — cut rows are meant to be visible (SLATE_STATE_COLOR/SLATE_STATE_TOOLTIP on the frontend
-    already have a real `cut` = red entry, and the H.3 comment on the frontend explicitly says
-    the badge "is NOT hidden (shows the real count)"), so excluding them was never intentional."""
+    """One page of the tenant's slate (acp_shared.subject, AA-511). A Subject is one tenant's own proposal
+    (ADR-0003), so `tenant_id` is required (AA-564). Filters, order and page are the database's; `by_state` counts
+    the same filters without the state (an aggregate, never the rows of the page), `total` the states asked for (no
+    `state` = all four; a cut proposal is a real state, never hidden, AA-556). AA-1309."""
     verify_admin_secret(x_admin_secret)
-    pool = request.app.state.pool
-
-    async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            """
-            SELECT s.subject_id, s.tenant_id, t.name AS tenant_name, s.channel, s.state,
-                   s.score, s.segment_id, s.route_id, s.cleared_bar_reason, s.created_at,
-                   asg.canonical_place, asg.canonical_action,
-                   r.hub_name, rt_route.src_name AS route_tour_name,
-                   CASE WHEN r.ordered_segment_ids IS NOT NULL
-                        THEN jsonb_array_length(r.ordered_segment_ids) END AS route_segment_count,
-                   seg_tours.tour_names AS segment_tour_names,
-                   -- AA-863 — what the Route anchor (seed) rule reads: the Route's tour, its first
-                   -- Segment and that Segment's place; and the tour's country.
-                   r.tour_id::text AS route_tour_id, r.ordered_segment_ids->>0 AS route_first_segment_id,
-                   asg_first.canonical_place AS route_first_place, rt_route.country AS route_country
-            FROM acp_shared.subject s
-            LEFT JOIN shared.tenants t ON t.tenant_id = s.tenant_id
-            LEFT JOIN acp_contract.atom_segment asg ON asg.segment_id = s.segment_id
-            LEFT JOIN acp_contract.route r ON r.route_id = s.route_id
-            LEFT JOIN silver_aa_internal.raw_tours rt_route ON rt_route.tour_id = r.tour_id
-            LEFT JOIN acp_contract.atom_segment asg_first ON asg_first.segment_id = r.ordered_segment_ids->>0
-            -- A Segment's own definition (CONTEXT.md) is "usually from different tours" — unlike
-            -- a Route (inherently one tour's day-span), a Segment-based Subject can legitimately
-            -- point at more than one tour, so this aggregates rather than assuming a single one.
-            LEFT JOIN LATERAL (
-                SELECT array_agg(DISTINCT rt2.src_name) AS tour_names
-                FROM acp_contract.atom_segment_member asm2
-                JOIN acp_contract.tour_atoms ta2 ON ta2.atom_id = asm2.atom_id
-                LEFT JOIN silver_aa_internal.raw_tours rt2 ON rt2.tour_id = ta2.tour_id
-                WHERE asm2.segment_id = s.segment_id AND NOT ta2.deleted AND NOT ta2.is_empty_marker
-            ) seg_tours ON s.segment_id IS NOT NULL
-            WHERE s.tenant_id = $1::uuid
-              AND ($2::text IS NULL OR s.channel = $2::text)
-            ORDER BY s.channel, s.score ASC NULLS LAST, s.created_at DESC
-            """,
-            tenant_id, channel,
-        )
-        # AA-857 — a Subject stored on an id that has since merged into another shows the live id
-        # and label, as the tenant's Slate does (fetch_slate). `tour_name` stays the stored id's
-        # aggregate (empty once its members were re-pointed) — an admin-only gap, noted in AA-857.
-        moved = await live_segment_labels(conn, [r["segment_id"] for r in rows])
-        # AA-863 — each Subject's seed atom (place · country) and whether it fits the Subject: the
-        # frozen request seed once picked, else the seed a pick would use now. Set-based reads.
-        seeds = await seed_audit.load_subject_seeds(conn, tenant_id, [
-            {**dict(r), **({"segment_id": moved[r["segment_id"]][0], "canonical_place": moved[r["segment_id"]][1],
-                            "canonical_action": moved[r["segment_id"]][2]} if r["segment_id"] in moved else {})}
-            for r in rows
-        ]) if rows else {}
-
-    by_state = {"proposed": 0, "picked": 0, "used": 0, "cut": 0}
-    data = []
-    for r in rows:
-        if r["state"] in by_state:
-            by_state[r["state"]] += 1
-        row = _safe(r, exclude=("route_tour_name", "route_segment_count", "segment_tour_names", "route_tour_id",
-                                "route_first_segment_id", "route_first_place", "route_country"))
-        if r["segment_id"] in moved:
-            row["segment_id"], row["canonical_place"], row["canonical_action"] = moved[r["segment_id"]]
-        if r["route_id"]:
-            row["tour_name"] = r["route_tour_name"]
-            row["segment_count"] = r["route_segment_count"]
+    states = slate_audit.parse_states(state)
+    where = slate_audit.filters(tenant_id, channel, kind, q, str(subject_id) if subject_id else None)
+    order = slate_audit.order_by(sort, sort_dir)
+    async with request.app.state.pool.acquire() as conn:
+        if seed_fit:
+            rows, seeds, by_state = await _slate_seed_mismatches(conn, tenant_id, where, order)
+            matches = [r for r in rows if not states or r["state"] in states]
+            rows = matches[offset:offset + limit]
         else:
-            row["tour_name"] = ", ".join(r["segment_tour_names"] or [])
-            row["segment_count"] = None
-        row["seed"] = seeds.get(str(r["subject_id"]))
-        data.append(row)
-
+            by_state = await slate_audit.count_by_state(conn, where)
+            rows, seeds = await _slate_rows(conn, tenant_id, where, states, order, limit, offset)
     return {
-        "data": data, "total": len(rows), "tenant_id": tenant_id,
-        "by_state": by_state,
+        "data": [_safe(slate_audit.compact(r, seeds.get(str(r["subject_id"])), full=subject_id is not None))
+                 for r in rows],
+        "total": sum(n for s, n in by_state.items() if not states or s in states),
+        "tenant_id": tenant_id, "by_state": by_state, "limit": limit, "offset": offset,
     }
+
+
+async def _slate_rows(conn, tenant_id, where, states, order, limit, offset) -> tuple[list[dict], dict]:
+    """The rows with their live Segment labels (AA-857, as the tenant's own slate shows them) and each Subject's seed
+    atom (AA-863: the frozen request seed once picked, else the seed a pick would use now). Set-based reads."""
+    rows = await slate_audit.fetch_page(conn, where, states, order, limit, offset)
+    moved = await live_segment_labels(conn, [r["segment_id"] for r in rows])
+    live = [slate_audit.live(r, moved) for r in rows]
+    return live, (await seed_audit.load_subject_seeds(conn, tenant_id, live) if live else {})
+
+
+async def _slate_seed_mismatches(conn, tenant_id, where, order) -> tuple[list[dict], dict, dict]:
+    """Whether a seed fits is a rule in code (seed_audit), not a column, so this one filter reads the tenant's matches
+    and keeps the misfits here; the answer is still one page."""
+    rows, seeds = await _slate_rows(conn, tenant_id, where, [], order, None, 0)
+    rows = [r for r in rows if (seeds.get(str(r["subject_id"])) or {}).get("mismatch")]
+    by_state = dict.fromkeys(slate_audit.STATES, 0)
+    for r in rows:
+        by_state[r["state"]] += 1
+    return rows, seeds, by_state
 
 
 # ── GET /admin/dashboard/summary — AA-551, header stat bar for the platform-wide page ───────

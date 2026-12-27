@@ -7,11 +7,12 @@
 // component are transpiled into a temporary folder inside frontend/ (so `react` resolves). Run: npm run test:unit.
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { scratchDir } from "./testScratch.mjs";
 
 const FRONTEND = fileURLToPath(new URL("..", import.meta.url));
 const CORE = join(FRONTEND, "app", "_kit", "core");
@@ -42,7 +43,7 @@ function emit(src, name, out, rewrite = (s) => s) {
 }
 
 before(async () => {
-  dir = mkdtempSync(join(FRONTEND, ".settings-render-"));
+  dir = scratchDir(FRONTEND, ".settings-render-");
   mkdirSync(join(dir, "core"));
   for (const name of readdirSync(CORE).filter((n) => /\.(ts|tsx)$/.test(n))) {
     emit(join(CORE, name), name, join(dir, "core", name.replace(/\.(ts|tsx)$/, ".mjs")));

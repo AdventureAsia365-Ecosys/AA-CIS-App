@@ -50,8 +50,8 @@ rubric, rules, eval) and l2-w1-factsheet (FactSheet, CIS migration 386). No migr
   elephant code from FACT_CHECK_MANUAL_CHECK" went through three adversarial review rounds without converging:
   each fix was a heuristic regex over free judge / LLM-audit text, and each round found a new fail-open wording.
   Both are back to main behaviour (see Changed) and deferred to W2.
-- **/stats (follow-up 1).** The F9_cta_fact gate rows count in `failed` / `blocking_failed` only the entries with a
-  content class; `failed_judge_unavailable` / `failed_text_integrity` count the rest; `f9_classes` sums the classes per
+- **/stats (follow-up 1).** The F9_cta_fact gate rows count in `failed_content` / `blocking_failed_content` (first
+  named `failed` / `blocking_failed`, see AA-1309.md) only the entries with a content class; `failed_judge_unavailable` / `failed_text_integrity` count the rest; `f9_classes` sums the classes per
   channel (stored `f9_policy.classes`, else parsed).
 
 ## Changed

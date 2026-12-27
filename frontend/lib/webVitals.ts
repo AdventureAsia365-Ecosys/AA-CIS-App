@@ -39,7 +39,7 @@ export interface VitalsResp {
 }
 
 /** The default range of the page, in whole UTC days. */
-export const DEFAULT_DAYS = 7;
+export const DEFAULT_DAYS = 7;   // technical-constant: the range the page opens on
 const DAY_STEPS = [1, DEFAULT_DAYS, 14, 30];
 
 /** The range choices of the page: the usual steps up to the retention setting (window.max_days of the answer), plus

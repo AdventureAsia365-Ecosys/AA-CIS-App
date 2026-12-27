@@ -7,9 +7,9 @@ import { defineMessages } from "../../_kit/core/i18n";
 /** State of a cap row (lib/aiGateway BudgetState / ConnectionBudgetState). */
 export const BUDGET_STATE = defineMessages(
   { ok: "OK", alert: "Near the cap", cap_reached: "Cap reached", stopped: "Stopped", no_daily_cap: "No daily cap",
-    no_budget: "No budget", unlimited: "No amount set", approval: "Needs approval", over: "Over the approval level" },
+    no_budget: "No budget", off: "Off", unlimited: "No amount set", approval: "Needs approval", over: "Over the approval level" },
   { ok: "Ổn", alert: "Gần trần", cap_reached: "Chạm trần", stopped: "Đã dừng", no_daily_cap: "Chưa có trần ngày",
-    no_budget: "Chưa có ngân sách", unlimited: "Chưa đặt số tiền", approval: "Cần duyệt", over: "Vượt mức duyệt" },
+    no_budget: "Chưa có ngân sách", off: "Đang tắt", unlimited: "Chưa đặt số tiền", approval: "Cần duyệt", over: "Vượt mức duyệt" },
 );
 
 export const BUDGETS = defineMessages(

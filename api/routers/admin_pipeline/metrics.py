@@ -116,7 +116,6 @@ async def get_pipeline_metrics(
     ENDPOINT_SERVICE_MAP = {
         "/v1/pipeline/run":         "Step Functions Pipeline",
         "/v1/pipeline/run-tour":    "Content Generation",
-        "/admin/run-tour":          "Content Generation",
         "/v1/pipeline/review-queue": "Validation Lambda",
         "/v1/tours":                "Export / Catalog API",
         "/v1/pipeline/upload-url":  "Ingestion Lambda",

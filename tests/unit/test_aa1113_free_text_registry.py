@@ -158,7 +158,7 @@ def test_the_hash_names_what_was_sent_never_the_raw_text():
     scrubbed, _ = scrub_request(req)
     assert scrubbed_hash(scrubbed) != scrubbed_hash(req)
     assert scrubbed_hash(scrubbed) == scrubbed_hash(scrubbed.model_copy())        # stable for the same text
-    assert len(scrubbed_hash(scrubbed)) == 64 and free_text_scrub.VERSION == "aa1113-2"
+    assert len(scrubbed_hash(scrubbed)) == 64 and free_text_scrub.VERSION == "aa1352-1"
 
 
 # ── change control parity (ADR 0020): the new field leaves every fallback route as it was ──────────────────────────

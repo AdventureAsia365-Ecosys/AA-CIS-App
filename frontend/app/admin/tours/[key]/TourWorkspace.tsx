@@ -1,40 +1,25 @@
 "use client";
-// app/admin/tours/[key]/TourWorkspace.tsx — AA-1436 slice 1: the read-only tour workspace (one page per tour, design
+// app/admin/tours/[key]/TourWorkspace.tsx — AA-1436 slice 1: the tour workspace (one page per tour, design
 // option B of AA-1417): summary, missing data, days, places, photos, prices, supplier and history from ONE read
 // (backend GET /admin/tour-workspace/{key}, api/services/tour_workspace.py). The missing-data list uses the Data
-// coverage report's own rules (api/services/data_coverage/tour.py). Read only: each Edit / Open button goes to the
+// coverage report's own rules (api/services/data_coverage/tour.py). Each Edit / Open button goes to the
 // existing editor of that part (lib/tourWorkspace.ts editLink), whose route keeps its own POLICY and approval routing.
+// AA-1304 (slice 5): History & approvals starts with the version that waits for review and its decision (HeldReview.tsx).
 // Who: lib/rbac.ts PAGE_RULES /admin/tours (content.read), re-checked by the backend. No polling (S240).
 
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
 import {
-  ApiError,
-  Badge,
-  Button,
-  Callout,
-  DateText,
-  EmptyState,
-  FONT_MONO,
-  K,
-  KitLink,
-  Money,
-  PageFrame,
-  PageHeader,
-  SPACE,
-  Section,
-  Spinner,
-  TYPE,
-  apiGet,
-  useAdminIdentity,
-  useT,
+  ApiError, Badge, Button, Callout, DateText, EmptyState, FONT_MONO, K, KitLink, Money, PageFrame, PageHeader,
+  SPACE, Section, Spinner, ToastProvider, TYPE, apiGet, useAdminIdentity, useT, Fact, FactList,
 } from "../../../_kit";
 import { can } from "@/lib/rbac";
 import {
   dayLabel, editLink, gapCount, itemTone, placesByDay, sortedItems, stateTone, workspaceApi,
   type MissingItem, type Part, type Section as WsSection, type Workspace,
 } from "@/lib/tourWorkspace";
+import { HeldReview } from "./HeldReview";
 import { TW } from "./messages";
 
 type T = ReturnType<typeof useT<typeof TW.en>>;
@@ -43,15 +28,6 @@ const STATE_LABEL = { live: "stateLive", paused: "statePaused", not_published: "
   retired: "stateRetired" } as const;
 const KIND_LABEL = { must: "kindMust", backlog: "kindBacklog", info: "kindInfo", na: "kindNa" } as const;
 const GRID = { display: "grid", gap: SPACE.lg, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" };
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: TYPE.caption, color: K.muted }}>{label}</div>
-      <div style={{ fontSize: TYPE.body, color: K.ink, overflowWrap: "anywhere" }}>{children ?? "—"}</div>
-    </div>
-  );
-}
 
 function EditButton({ section, w, t }: { section: WsSection; w: Workspace; t: T }) {
   const role = useAdminIdentity().role;
@@ -120,17 +96,17 @@ function SummarySection({ w, t }: { w: Workspace; t: T }) {
   const s = w.summary;
   return (
     <Section title={t("summaryTitle")} actions={<EditButton section="summary" w={w} t={t} />} testId="tw-summary">
-      <div style={{ ...GRID, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))" }}>
-        <Field label={t("country")}>{s.country}</Field>
-        <Field label={t("duration")}>{s.duration}</Field>
-        <Field label={t("groupSize")}>{s.group_size}</Field>
-        <Field label={t("bestTime")}>{s.best_time_to_go}</Field>
-        <Field label={t("sku")}>{s.sku}</Field>
-        <Field label={t("published")}>{s.published_at ? <DateText value={s.published_at} /> : null}</Field>
-        <Field label={t("quality")}>{s.quality_score != null ? s.quality_score.toFixed(1) : null}</Field>
-        <Field label={t("lifecycle")}>{s.lifecycle_stage}</Field>
-        <Field label={t("catalogKey")}><span style={{ fontFamily: FONT_MONO, fontSize: TYPE.caption }}>{s.catalog_key}</span></Field>
-      </div>
+      <FactList minColumn={160}>
+        <Fact label={t("country")}>{s.country}</Fact>
+        <Fact label={t("duration")}>{s.duration}</Fact>
+        <Fact label={t("groupSize")}>{s.group_size}</Fact>
+        <Fact label={t("bestTime")}>{s.best_time_to_go}</Fact>
+        <Fact label={t("sku")}>{s.sku}</Fact>
+        <Fact label={t("published")}>{s.published_at ? <DateText value={s.published_at} /> : null}</Fact>
+        <Fact label={t("quality")}>{s.quality_score != null ? s.quality_score.toFixed(1) : null}</Fact>
+        <Fact label={t("lifecycle")}>{s.lifecycle_stage}</Fact>
+        <Fact label={t("catalogKey")}><span style={{ fontFamily: FONT_MONO, fontSize: TYPE.caption }}>{s.catalog_key}</span></Fact>
+      </FactList>
     </Section>
   );
 }
@@ -233,16 +209,16 @@ function PricesSection({ w, t }: { w: Workspace; t: T }) {
   const { reference: ref, from_price: from, booking } = w.prices;
   return (
     <Section title={t("pricesTitle")} actions={<EditButton section="prices" w={w} t={t} />} testId="tw-prices">
-      <div style={{ ...GRID, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))" }}>
-        <Field label={t("refPrice")}><ReferencePrice w={w} t={t} /></Field>
-        <Field label={t("fromPrice")}>
+      <FactList minColumn={200}>
+        <Fact label={t("refPrice")}><ReferencePrice w={w} t={t} /></Fact>
+        <Fact label={t("fromPrice")}>
           {from ? <Money amount={from.amount} currency={from.currency} /> : t("noFromPrice")}
-        </Field>
-        <Field label={t("tripPlans")}>
+        </Fact>
+        <Fact label={t("tripPlans")}>
           {booking.available ? t("tripPlansValue", booking.plans ?? 0, booking.sellable ?? 0) : t("unavailable")}
-        </Field>
-        {ref.available && ref.price_raw && <Field label={t("sourceText")}>{ref.price_raw}</Field>}
-      </div>
+        </Fact>
+        {ref.available && ref.price_raw && <Fact label={t("sourceText")}>{ref.price_raw}</Fact>}
+      </FactList>
     </Section>
   );
 }
@@ -253,20 +229,23 @@ function SupplierSection({ w, t }: { w: Workspace; t: T }) {
   return (
     <Section title={t("supplierTitle")} actions={<EditButton section="supplier" w={w} t={t} />} testId="tw-supplier">
       <PartState part={s} t={t}>
-        <div style={{ ...GRID, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))" }}>
-          <Field label={t("supplierTitle")}>
+        <FactList minColumn={200}>
+          <Fact label={t("supplierTitle")}>
             {s.supplier ? <>{s.supplier.company_name ?? s.supplier.id} <Badge tone={s.supplier.status === "active"
               ? "success" : "warning"}>{s.supplier.status}</Badge></> : t("supplierNone")}
-          </Field>
-          <Field label={t("providerText")}>{s.provider_text}</Field>
-          {tenants && <Field label={t("agencies")}>{String(tenants.count ?? 0)}</Field>}
-        </div>
+          </Fact>
+          <Fact label={t("providerText")}>{s.provider_text}</Fact>
+          {tenants && <Fact label={t("agencies")}>{String(tenants.count ?? 0)}</Fact>}
+        </FactList>
       </PartState>
     </Section>
   );
 }
 
-function HistorySection({ w, t }: { w: Workspace; t: T }) {
+/** The anchor of History & approvals (the header's "Waiting for review" link). */
+const HISTORY_ID = "history-approvals";
+
+function HistorySection({ w, t, tourKey }: { w: Workspace; t: T; tourKey: string }) {
   const h = w.history;
   const list = (rows: { key: string; text: string; at: string | null }[]) =>
     rows.length === 0
@@ -282,21 +261,38 @@ function HistorySection({ w, t }: { w: Workspace; t: T }) {
       );
   return (
     <Section title={t("historyTitle")} actions={<EditButton section="history" w={w} t={t} />} testId="tw-history">
+      <HeldReview w={w} tourKey={tourKey} />
       <PartState part={h} t={t}>
-        <div style={{ ...GRID, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))" }}>
-          <Field label={t("versions")}>{list((h.versions ?? []).map((v) => ({ key: v.id, at: v.created_at,
-            text: `v${v.version_num} ${v.status}${v.origin ? ` (${v.origin})` : ""}` })))}</Field>
-          <Field label={t("reviews")}>{list((h.reviews ?? []).map((r) => ({ key: r.id, at: r.created_at,
-            text: r.review_status })))}</Field>
-          <Field label={t("lifecycleEvents")}>{list((h.lifecycle ?? []).map((e, i) => ({ key: `${e.occurred_at}-${i}`,
-            at: e.occurred_at, text: `${e.event}: ${e.reason}` })))}</Field>
-        </div>
+        <FactList minColumn={220}>
+          <Fact label={t("versions")}>{list((h.versions ?? []).map((v) => ({ key: v.id, at: v.created_at,
+            text: `v${v.version_num} ${v.status}${v.origin ? ` (${v.origin})` : ""}` })))}</Fact>
+          <Fact label={t("reviews")}>{list((h.reviews ?? []).map((r) => ({ key: r.id, at: r.created_at,
+            text: r.review_status })))}</Fact>
+          <Fact label={t("lifecycleEvents")}>{list((h.lifecycle ?? []).map((e, i) => ({ key: `${e.occurred_at}-${i}`,
+            at: e.occurred_at, text: `${e.event}: ${e.reason}` })))}</Fact>
+        </FactList>
       </PartState>
     </Section>
   );
 }
 
-export default function TourWorkspace({ tourKey }: { tourKey: string }) {
+/** The tour's state, and the way to the version that waits for review. */
+function HeaderBadges({ w, t }: { w: Workspace; t: T }) {
+  const s = w.summary;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
+      <Badge tone={stateTone(s.state)}>{t(STATE_LABEL[s.state])}</Badge>
+      {s.locked && <Badge tone="warning">{t("locked")}</Badge>}
+      {s.entry_origin === "manual" && <Badge tone="info">{t("handMade")}</Badge>}
+      {(w.history.waiting?.reviews?.length ?? 0) > 0 && (
+        <KitLink href={`#${HISTORY_ID}`} style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.accentDeep }}>
+          {t("waitingBadge")}</KitLink>
+      )}
+    </div>
+  );
+}
+
+function TourPage({ tourKey }: { tourKey: string }) {
   const t = useT(TW);
   const q = useQuery({
     queryKey: ["tour-workspace", tourKey],
@@ -314,7 +310,8 @@ export default function TourWorkspace({ tourKey }: { tourKey: string }) {
       </PageFrame>
     );
   }
-  if (q.isError || !q.data) {
+  // A failed re-read after a decision keeps the page (and what was just said) on screen.
+  if (!q.data) {
     const notFound = q.error instanceof ApiError && q.error.status === 404;
     return (
       <PageFrame width="wide">
@@ -333,13 +330,7 @@ export default function TourWorkspace({ tourKey }: { tourKey: string }) {
         documentTitle={`${s.name} · ${t("documentTitle")}`}
         back={back}
         description={t("description")}
-        actions={(
-          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
-            <Badge tone={stateTone(s.state)}>{t(STATE_LABEL[s.state])}</Badge>
-            {s.locked && <Badge tone="warning">{t("locked")}</Badge>}
-            {s.entry_origin === "manual" && <Badge tone="info">{t("handMade")}</Badge>}
-          </div>
-        )}
+        actions={<HeaderBadges w={w} t={t} />}
       />
       <div style={{ display: "grid", gap: SPACE.lg }}>
         <MissingSection w={w} t={t} />
@@ -355,8 +346,16 @@ export default function TourWorkspace({ tourKey }: { tourKey: string }) {
           <PricesSection w={w} t={t} />
           <SupplierSection w={w} t={t} />
         </div>
-        <HistorySection w={w} t={t} />
+        <div id={HISTORY_ID}><HistorySection w={w} t={t} tourKey={tourKey} /></div>
       </div>
     </PageFrame>
+  );
+}
+
+export default function TourWorkspace({ tourKey }: { tourKey: string }) {
+  return (
+    <ToastProvider>
+      <TourPage tourKey={tourKey} />
+    </ToastProvider>
   );
 }

@@ -90,11 +90,10 @@ from api.core.staff_authz import staff_policy
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from api.routers.admin import verify_admin_secret
+from services.places import validity_cache
 
 ATTRIBUTION = {"geoapify": "Powered by Geoapify", "geoapify_url": "https://www.geoapify.com/",
                "osm": "© OpenStreetMap contributors", "osm_url": "https://www.openstreetmap.org/copyright"}
-VALIDITY_CACHE_S = 60.0
-_validity_cache: dict = {}
 
 logger = structlog.get_logger()
 
@@ -220,19 +219,6 @@ COVERAGE_SQL = """
 """
 
 
-async def _validity(pool, country: Optional[str]):
-    import time
-
-    from services.places import validity
-    hit = _validity_cache.get(country)
-    if hit and time.monotonic() - hit[0] < VALIDITY_CACHE_S:
-        return hit[1], hit[2]
-    async with pool.acquire() as conn:
-        summary, items = await validity.report(conn, country)
-    _validity_cache[country] = (time.monotonic(), summary, items)
-    return summary, items
-
-
 @router.get("/validity", summary="Content-validity report of the live catalog's places (no model call)")
 async def validity_report(request: Request, country: Optional[str] = None, check: Optional[str] = None,
                           reason: Optional[str] = None, page: int = 1, page_size: int = 50,
@@ -244,7 +230,7 @@ async def validity_report(request: Request, country: Optional[str] = None, check
     if reason is not None and not any(reason in r for r in validity.REASONS.values()):
         raise HTTPException(status_code=422, detail="unknown reason")
     page_size = max(1, min(page_size, 200))
-    summary, items = await _validity(request.app.state.pool, country or None)
+    summary, items = await validity_cache.read(request.app.state.pool, country or None)
     async with request.app.state.pool.acquire() as conn:
         trend = [{"build_id": r["build_id"], "built_at": r["built_at"].isoformat() if r["built_at"] else None,
                   "is_current": r["is_current"],
@@ -307,7 +293,7 @@ async def validity_fix(body: ValidityFixRequest, request: Request, x_admin_secre
     except vf.FixError as e:
         raise HTTPException(status_code=e.status, detail=e.detail)
     if not body.dry_run:
-        _validity_cache.clear()
+        validity_cache.clear()
         logger.info("places_validity_fix", check=out.get("check"), applied=out.get("applied", out.get("restored")),
                     undo=body.undo, actor=actor)
     return out
@@ -563,7 +549,7 @@ async def undo_merge(merge_id: str, body: UndoMergeRequest, request: Request, x_
     except merges.MergeError as e:
         raise HTTPException(status_code=e.status, detail=e.detail)
     if not body.dry_run:
-        _validity_cache.clear()
+        validity_cache.clear()
         logger.info("place_merge_undone", merge_id=merge_id, actor=actor, left=out.get("left"))
     return out
 

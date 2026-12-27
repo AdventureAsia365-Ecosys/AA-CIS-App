@@ -13,9 +13,9 @@ export type OrderMode = (typeof ORDER_MODES)[number];
 export const PRESET_KEYS = ["prefer_anthropic_api", "prefer_aws", "serving_first"] as const;
 export type PresetKey = (typeof PRESET_KEYS)[number];
 /** The gateway's attempt cap per request (shared/llm_client/errors.MAX_CHAIN_ATTEMPTS); the API sends its own. */
-export const DEFAULT_MAX_ATTEMPTS = 6;
+export const DEFAULT_MAX_ATTEMPTS = 6;   // technical-constant: until the API answers with its own
 /** The longest note a version keeps (shared/llm_client/route_versions.NOTE_MAX). */
-export const NOTE_MAX = 500;
+export const NOTE_MAX = 500;   // technical-constant: storage length
 
 export interface StageOption {
   model_id: string;

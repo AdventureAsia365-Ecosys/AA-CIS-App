@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { STAFF_ROLES, can } from "./rbac.ts";
-import { canPatchBillingFields, tenantDirectoryControls } from "./tenantDirectory.ts";
+import { AA_INTERNAL_TENANT_ID } from "./adminIa.ts";
+import { canPatchBillingFields, tenantDirectoryControls, tenantRowActions } from "./tenantDirectory.ts";
 
 const NONE = { create: false, offboardRestore: false, statusToggle: false, unmappedMarkets: false };
 
@@ -54,4 +55,19 @@ test("AA-1215: a read-only session gets no write control whatever the role; the 
   assert.deepEqual(tenantDirectoryControls("finance", false), NONE);
   assert.deepEqual(tenantDirectoryControls("admin", true),
     { create: true, offboardRestore: true, statusToggle: true, unmappedMarkets: true });
+});
+
+test("AA-1308: the row menu follows the role and the status; AA's own tenant is never offered Offboard", () => {
+  const partner = { tenant_id: "t-1", plan_tier: "starter" };
+  const menu = (role, status, tenant = partner, write = true) =>
+    tenantRowActions({ ...tenant, status }, tenantDirectoryControls(role, write));
+  assert.deepEqual(menu("admin", "active"), ["open", "suspend", "offboard"]);
+  assert.deepEqual(menu("admin", "suspended"), ["open", "resume", "offboard"]);
+  assert.deepEqual(menu("admin", "offboarded"), ["open", "restore"]);
+  assert.deepEqual(menu("finance", "active"), ["open", "suspend"]);
+  assert.deepEqual(menu("finance", "offboarded"), ["open"]);
+  assert.deepEqual(menu("customer_success", "active"), ["open"]);
+  assert.deepEqual(menu("admin", "active", partner, false), ["open"], "a read-only session");
+  assert.deepEqual(menu("admin", "active", { tenant_id: "t-1", plan_tier: "internal" }), ["open", "suspend"]);
+  assert.deepEqual(menu("admin", "active", { tenant_id: AA_INTERNAL_TENANT_ID, plan_tier: "business" }), ["open", "suspend"]);
 });

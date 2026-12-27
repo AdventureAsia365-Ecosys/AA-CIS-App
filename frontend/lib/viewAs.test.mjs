@@ -13,6 +13,7 @@ import {
 import {
   addableStaff, assignmentPath, availableKinds, filterTenants, ofKind, staffLabel,
 } from "./tenantAssignments.ts";
+import { reasonRule } from "./pageLimits.ts";
 import { ROLE_PERMS, canSeePage, can, canWriteAdminPath } from "./rbac.ts";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -135,13 +136,18 @@ test("countdown, seconds left and the cookie lifetime", () => {
 });
 
 test("the start dialog checks what the API checks", () => {
-  assert.equal(startProblem("  ", "", 30), "reason");
-  assert.equal(startProblem("ok", "", 30), "reason");
-  assert.equal(startProblem("x".repeat(501), "", 30), "reason");
-  assert.equal(startProblem("Checking a held piece", "x".repeat(121), 30), "ticket");
-  assert.equal(startProblem("Checking a held piece", "", 61), "minutes");
-  assert.equal(startProblem("Checking a held piece", "", 4), "minutes");
-  assert.equal(startProblem("Checking a held piece", "SUP-1", 60), null);
+  const view = { min_minutes: 5, default_minutes: 30, max_minutes: 60 };
+  const problem = (reason, ticket, minutes, v = view) => startProblem({ reason, ticket, minutes }, reasonRule(3), v);
+  assert.equal(problem("  ", "", 30), "reason");
+  assert.equal(problem("ok", "", 30), "reason");
+  assert.equal(problem("x".repeat(501), "", 30), "reason");
+  assert.equal(problem("Checking a held piece", "x".repeat(121), 30), "ticket");
+  assert.equal(problem("Checking a held piece", "", 61), "minutes");
+  assert.equal(problem("Checking a held piece", "", 4), "minutes");
+  assert.equal(problem("Checking a held piece", "SUP-1", 60), null);
+  assert.equal(problem("Checking a held piece", "", 60, { ...view, max_minutes: 45 }), "minutes");   // a shorter setting
+  assert.equal(problem("Checking a held piece", "", null), null);          // nobody picked: the API's default
+  assert.equal(problem("Checking a held piece", "", 60, null), null);   // not loaded: the API decides
 });
 
 test("list answers of the tenant reads", () => {

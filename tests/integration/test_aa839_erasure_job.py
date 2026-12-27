@@ -166,15 +166,15 @@ async def _run(pools, payload, env=None, now=None, resources=None):
     return job_id, result
 
 
-async def _tenant(pools, offboarded_days=None) -> str:
+async def _tenant(pools, offboarded_days=None, canary=True) -> str:
     admin, _ = pools
     tid = str(uuid.uuid4())
     await admin.execute("""
         INSERT INTO shared.tenants (tenant_id, name, slug, plan_tier, rate_limit_rpm, is_active, posts_per_week,
-                                    cancelled_at)
+                                    cancelled_at, is_canary)
         VALUES ($1::uuid, 'AA-839 synthetic', $2, 'starter', 60, $3, 3,
-                CASE WHEN $4::int IS NULL THEN NULL ELSE now() - make_interval(days => $4::int) END)""",
-                        tid, f"aa839-{tid[:8]}", offboarded_days is None, offboarded_days)
+                CASE WHEN $4::int IS NULL THEN NULL ELSE now() - make_interval(days => $4::int) END, $5)""",
+                        tid, f"aa839-{tid[:8]}", offboarded_days is None, offboarded_days, canary)
     return tid
 
 

@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Iterable, Optional
 
 S1, T2, T9 = "s1", "t2", "t9"
@@ -403,6 +403,16 @@ async def enqueue(pool, change: Change, *, created_by: str = "system") -> Option
     job_id, created = await queue.enqueue(pool, KIND, change.payload(), idempotency_key=idempotency_key(change),
                                           max_attempts=3, created_by=created_by[:128])
     return job_id if created else None
+
+
+async def enqueue_place_card(pool, card_id: str, reason: str, changed_at, *,
+                             created_by: str = "admin:place_card") -> None:
+    """AA-1052 W6: a place card change (facts, status, merge) re-checks the T9 pieces citing an atom linked to the card
+    ($0; marks only). Best-effort after the commit: never fails the edit; a missing time falls back to now."""
+    if not isinstance(changed_at, datetime):
+        changed_at = datetime.now(timezone.utc)
+    await enqueue_safe(pool, Change(source_kind=PLACE_CARD, reason=reason, changed_at=changed_at,
+                                    source_ref=str(card_id)), created_by=created_by)
 
 
 async def enqueue_safe(pool, change: Change, *, created_by: str = "system") -> dict:

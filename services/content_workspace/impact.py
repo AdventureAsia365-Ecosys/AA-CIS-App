@@ -93,6 +93,14 @@ BOOKING_PLANS_SQL = """
 BOOKING_PRICE_SQL = """
     SELECT EXISTS (SELECT 1 FROM booking.v_from_prices WHERE source_system = 'cis' AND source_id = $1) AS priced
 """
+# AA-1316: the same two reads for every catalog key at once ("Tours missing data").
+BOOKING_PLANS_BY_KEY_SQL = """
+    SELECT source_id, count(*)::int AS plans, count(*) FILTER (WHERE sellable)::int AS sellable
+      FROM booking.v_ops_trip_plan_keys WHERE source_system = 'cis' GROUP BY source_id
+"""
+BOOKING_PRICED_KEYS_SQL = """
+    SELECT DISTINCT source_id FROM booking.v_from_prices WHERE source_system = 'cis' AND amount IS NOT NULL
+"""
 
 
 class TourNotFound(Exception):

@@ -13,6 +13,17 @@ A finding is a ``const`` / ``let`` / ``var`` declaration of a name that reads li
 - it is in ``snapshots/aa1449_frontend_constants_baseline.json`` (``<file>:<name>`` -> count on 20/12/2026, a list
   that only shrinks).
 
+AA-1255 (S322): the admin pages and the shared modules (``app/admin``, ``lib``) are fully classified: none of them is in
+the baseline by name any more, every number there is read from the API or carries the mark with its reason
+(docs/implementation-notes/AA-1255.md holds the table). In those two trees a second rule finds a policy value written
+inside an expression, as ``<file>:<kind>``:
+
+- ``reason-length``: the length of a reason, a note or any trimmed text compared with a least number (``< 3``,
+  ``>= 20``), or a ``minLength`` number. A longest length is a storage bound and is no finding;
+- ``rate-level``: a rate, percent, share or coverage compared with a number other than 0, 1 and 100.
+
+The least reason length comes from ``useReasonRule()`` (``app/admin/_components/usePageLimits.ts``).
+
 A value read from the settings API is never a finding (``const maxDays = policy.max_days ?? 30`` is not a number
 alone). Fix a new finding by reading the parameter from the API, or mark a true engineering constant.
 The UI kit core (``app/_kit/core/``) is scanned here: this is its canonical copy (ADR 0016). Tests, E2E specs and
@@ -50,6 +61,24 @@ DECL = re.compile(
     r"(?P<value>[-+(]*\s*\d[\d_.eE()\s*/+-]*?)\s*(?:as\s+const\s*)?[;,]?\s*(?://.*|/\*.*)?$"
 )
 
+# AA-1255: the trees where every number is classified, and the inline comparisons read there.
+CLASSIFIED = ("app/admin/", "lib/")
+REASON_LENGTH = re.compile(
+    r"(?:\b\w*(?:reason|why|notes?|comment|evidence)\w*(?:\.\w+)*(?:\.trim\(\))?|\.trim\(\))"
+    r"\.length\s*(?:<|>=)\s*(\d+)",
+    re.IGNORECASE,
+)
+MIN_LENGTH = re.compile(r"\bminLength\s*[:=]\s*\{?\s*(\d+)")
+RATE_LEVEL = re.compile(
+    r"\b[\w.]*(?:rate|pct|percent|ratio|share|coverage)\w*(?:\s*\?\?\s*0\s*\))?\s*(?:<=?|>=?)\s*(\d+(?:\.\d+)?)",
+    re.IGNORECASE,
+)
+INLINE = (
+    ("reason-length", REASON_LENGTH, (0, 1)),
+    ("reason-length", MIN_LENGTH, (0, 1)),
+    ("rate-level", RATE_LEVEL, (0, 1, 100)),
+)
+
 
 def name_words(name: str) -> set[str]:
     """``MAX_HOLD_DAYS`` / ``maxHoldDays`` / ``max_hold_days`` -> {"max", "hold", "days"}."""
@@ -80,6 +109,11 @@ def _number(expr: str) -> float | None:
         return None
 
 
+def _marks_next(above: str) -> bool:
+    """Does this line (the one above) mark the next one? Only a comment line of its own does."""
+    return above.strip().startswith(("//", "/*", "*")) and MARK in above
+
+
 def lint_source(rel: str, text: str) -> list[str]:
     """Findings of one file as ``<rel>:<name>`` (no line number: the baseline survives unrelated edits)."""
     found: list[str] = []
@@ -91,10 +125,23 @@ def lint_source(rel: str, text: str) -> list[str]:
         value = _number(m.group("value"))
         if value is None or value == 0:
             continue
-        above = lines[i - 1].strip() if i else ""
-        if MARK in line or (above.startswith(("//", "/*", "*")) and MARK in above):
+        if MARK in line or (i and _marks_next(lines[i - 1])):
             continue
         found.append(f"{rel}:{m.group('name')}")
+    return found
+
+
+def inline_findings(rel: str, text: str) -> list[str]:
+    """AA-1255: policy values written inside an expression of an admin page or a shared module (``<rel>:<kind>``)."""
+    if not rel.startswith(CLASSIFIED):
+        return []
+    found: list[str] = []
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if line.strip().startswith(("//", "/*", "*")) or MARK in line or (i and _marks_next(lines[i - 1])):
+            continue
+        for kind, pattern, plain in INLINE:
+            found += [f"{rel}:{kind}" for m in pattern.finditer(line) if float(m.group(1)) not in plain]
     return found
 
 
@@ -118,7 +165,8 @@ def findings(root: Path | None = None) -> dict[str, int]:
     base = root or FRONTEND
     counts: dict[str, int] = {}
     for p in frontend_files(base):
-        for f in lint_source(p.relative_to(base).as_posix(), p.read_text(encoding="utf-8", errors="replace")):
+        rel, text = p.relative_to(base).as_posix(), p.read_text(encoding="utf-8", errors="replace")
+        for f in lint_source(rel, text) + inline_findings(rel, text):
             counts[f] = counts.get(f, 0) + 1
     return dict(sorted(counts.items()))
 
@@ -145,6 +193,45 @@ def test_the_frontend_baseline_only_shrinks() -> None:
     assert not stale, (
         f"lower these in {BASELINE.name} (python -m tests.unit.test_aa1449_frontend_constants_lint): {stale}"
     )
+
+
+def test_every_named_number_of_the_admin_pages_is_classified() -> None:
+    named = [k for k in _baseline() if k.startswith(CLASSIFIED) and k.rsplit(":", 1)[1] not in {i[0] for i in INLINE}]
+    assert named == [], f"read these from the API or mark them '// {MARK} <why>': {named}"
+
+
+@pytest.mark.parametrize(
+    ("planted", "kind"),
+    [
+        ("  const ok = reason.trim().length >= 3;\n", "reason-length"),
+        ("  <Button disabled={busy || draft.note.trim().length < 20} />\n", "reason-length"),
+        ("  if (whyText.length < 10) return;\n", "reason-length"),
+        ("  reason: { label, required: true, minLength: 3 },\n", "reason-length"),
+        ("  const tone = (totals.error_rate ?? 0) > 0.05 ? 'danger' : undefined;\n", "rate-level"),
+        ("  const bar = quota_pct > 80 ? K.danger : K.body;\n", "rate-level"),
+    ],
+)
+def test_the_lint_catches_a_value_inside_an_expression(planted: str, kind: str) -> None:
+    assert inline_findings("app/admin/x/page.tsx", planted) == [f"app/admin/x/page.tsx:{kind}"]
+    assert inline_findings("lib/x.ts", planted) == [f"lib/x.ts:{kind}"]
+    assert inline_findings("app/login/page.tsx", planted) == []
+
+
+@pytest.mark.parametrize(
+    "allowed",
+    [
+        "  const ok = rule.ok(reason);\n",
+        "  if (reason.length > 500) return 'too_long';\n",
+        "  if (reason.trim().length < 1) return;\n",
+        "  const failed = (w.failure_rate ?? 0) > 0;\n",
+        "  const full = pct >= 100;\n",
+        "  const red = rate * 100 > level;\n",
+        "  if (title.trim().length < 3) return; // technical-constant: format\n",
+        "// reason.trim().length < 3 was the old check\n",
+    ],
+)
+def test_the_lint_allows_a_read_or_technical_comparison(allowed: str) -> None:
+    assert inline_findings("app/admin/x/page.tsx", allowed) == []
 
 
 def test_the_scan_reads_the_frontend() -> None:
@@ -203,7 +290,8 @@ if __name__ == "__main__":  # rewrite the baseline to the current findings (only
         json.dumps(
             {
                 "_doc": "AA-1449 part b baseline: policy-named numeric constants of frontend/ on 20/12/2026 "
-                "(<file>:<name> -> count), not classified yet. Only shrinks.",
+                "(<file>:<name> -> count), not classified yet. Only shrinks. AA-1255: app/admin and lib are classified; "
+                "nothing is left there.",
                 "findings": current,
             },
             indent=1,

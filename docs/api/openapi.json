@@ -1407,7 +1407,6 @@
           },
           "cap_usd": {
             "exclusiveMinimum": 0.0,
-            "maximum": 100.0,
             "title": "Cap Usd",
             "type": "number"
           },
@@ -3434,6 +3433,50 @@
         "title": "ConnectionBudgetPut",
         "type": "object"
       },
+      "CountryGaps": {
+        "additionalProperties": false,
+        "properties": {
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "gaps": {
+            "title": "Gaps",
+            "type": "integer"
+          },
+          "live": {
+            "title": "Live",
+            "type": "integer"
+          },
+          "missing": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Missing",
+            "type": "object"
+          },
+          "with_gap": {
+            "title": "With Gap",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "country",
+          "live",
+          "with_gap",
+          "gaps",
+          "missing"
+        ],
+        "title": "CountryGaps",
+        "type": "object"
+      },
       "CountryUpdateRequest": {
         "properties": {
           "country": {
@@ -3645,6 +3688,10 @@
             ],
             "title": "Pct"
           },
+          "per_tour": {
+            "title": "Per Tour",
+            "type": "boolean"
+          },
           "polarity": {
             "enum": [
               "coverage",
@@ -3718,6 +3765,7 @@
           "reason",
           "issue",
           "drill",
+          "per_tour",
           "source",
           "timing_ms",
           "as_of"
@@ -6822,9 +6870,15 @@
             "type": "boolean"
           },
           "max_tours": {
-            "default": 500,
-            "title": "Max Tours",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tours"
           },
           "s3_key": {
             "title": "S3 Key",
@@ -8266,6 +8320,86 @@
         "title": "MetricsRunBody",
         "type": "object"
       },
+      "MissingItemCount": {
+        "additionalProperties": false,
+        "properties": {
+          "drill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drill"
+          },
+          "expected": {
+            "title": "Expected",
+            "type": "integer"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "must",
+              "backlog",
+              "info"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "group",
+          "kind",
+          "drill",
+          "missing",
+          "expected",
+          "unknown",
+          "reason"
+        ],
+        "title": "MissingItemCount",
+        "type": "object"
+      },
       "Module": {
         "properties": {
           "complete": {
@@ -9275,6 +9409,28 @@
       },
       "PlaceCardVerdict": {
         "properties": {
+          "error_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Kind"
+          },
+          "sample_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Id"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -9284,6 +9440,35 @@
           "status"
         ],
         "title": "PlaceCardVerdict",
+        "type": "object"
+      },
+      "PlaceCoverRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_photo_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Photo Id"
+          },
+          "photo_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Id"
+          }
+        },
+        "title": "PlaceCoverRequest",
         "type": "object"
       },
       "PlaceDecisionRequest": {
@@ -12523,7 +12708,7 @@
       },
       "ResetSignInBody": {
         "additionalProperties": false,
-        "description": "AA-1373: why (at least staff_sign_in_reset.REASON_MIN characters after cleaning; the service checks it).",
+        "description": "AA-1373: why (at least cis.platform.reason_high_impact_min_chars characters once cleaned; the service checks).",
         "properties": {
           "reason": {
             "maxLength": 2000,
@@ -13023,15 +13208,81 @@
         "title": "RewriteRequest",
         "type": "object"
       },
+      "RewriteRunStart": {
+        "properties": {
+          "brand_identity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Identity Id"
+          },
+          "brand_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Name"
+          },
+          "client_key": {
+            "description": "Made by the page once per start; sending it again returns the same run",
+            "format": "uuid",
+            "title": "Client Key",
+            "type": "string"
+          },
+          "seo_mode": {
+            "default": "standard",
+            "enum": [
+              "standard",
+              "aggressive",
+              "minimal"
+            ],
+            "title": "Seo Mode",
+            "type": "string"
+          },
+          "tour_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Tour Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client_key",
+          "tour_ids"
+        ],
+        "title": "RewriteRunStart",
+        "type": "object"
+      },
       "RoleStartBody": {
         "additionalProperties": false,
         "properties": {
           "minutes": {
-            "default": 30,
-            "maximum": 60.0,
-            "minimum": 5.0,
-            "title": "Minutes",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
           },
           "reason": {
             "maxLength": 500,
@@ -14571,11 +14822,17 @@
         "additionalProperties": false,
         "properties": {
           "minutes": {
-            "default": 30,
-            "maximum": 60.0,
-            "minimum": 5.0,
-            "title": "Minutes",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
           },
           "reason": {
             "maxLength": 500,
@@ -15913,6 +16170,63 @@
         "title": "TopupCreate",
         "type": "object"
       },
+      "TourGaps": {
+        "additionalProperties": false,
+        "properties": {
+          "catalog_key": {
+            "title": "Catalog Key",
+            "type": "string"
+          },
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "gaps": {
+            "title": "Gaps",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "tour_id": {
+            "title": "Tour Id",
+            "type": "string"
+          },
+          "unknown": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown",
+            "type": "array"
+          }
+        },
+        "required": [
+          "catalog_key",
+          "tour_id",
+          "name",
+          "country",
+          "gaps",
+          "items",
+          "unknown"
+        ],
+        "title": "TourGaps",
+        "type": "object"
+      },
       "TourPaaScope": {
         "properties": {
           "paid": {
@@ -15938,6 +16252,38 @@
           }
         },
         "title": "TourPaaScope",
+        "type": "object"
+      },
+      "TourPage": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TourGaps"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "page_size",
+          "rows"
+        ],
+        "title": "TourPage",
         "type": "object"
       },
       "TourPreview": {
@@ -16909,6 +17255,63 @@
         "title": "TourSyncRun",
         "type": "object"
       },
+      "ToursMissingResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/CountryGaps"
+            },
+            "title": "Countries",
+            "type": "array"
+          },
+          "country_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Country Names",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MissingItemCount"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "live": {
+            "title": "Live",
+            "type": "integer"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "tours": {
+            "$ref": "#/components/schemas/TourPage"
+          },
+          "with_gap": {
+            "title": "With Gap",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "stale",
+          "live",
+          "with_gap",
+          "items",
+          "country_names",
+          "countries",
+          "tours"
+        ],
+        "title": "ToursMissingResponse",
+        "type": "object"
+      },
       "TripPlannerModule": {
         "properties": {
           "active": {
@@ -17271,6 +17674,17 @@
             "default": "dataforseo",
             "title": "Seo Mode",
             "type": "string"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
           }
         },
         "required": [
@@ -18104,6 +18518,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "format": "date",
                   "type": "string"
                 },
                 {
@@ -18120,6 +18535,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "format": "date",
                   "type": "string"
                 },
                 {
@@ -18150,6 +18566,25 @@
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "description": "one piece: its lineage and publish record",
+            "in": "query",
+            "name": "piece_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "one piece: its lineage and publish record",
+              "title": "Piece Id"
             }
           },
           {
@@ -18224,6 +18659,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "format": "date",
                   "type": "string"
                 },
                 {
@@ -18242,6 +18678,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "format": "date",
                   "type": "string"
                 },
                 {
@@ -18262,6 +18699,38 @@
               "minimum": 1,
               "title": "Top N",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tenant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tenant Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
             }
           },
           {
@@ -18338,6 +18807,72 @@
               "minimum": 1,
               "title": "Top N",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tenant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tenant Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
             }
           },
           {
@@ -18628,6 +19163,40 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
             }
           },
           {
@@ -20349,6 +20918,107 @@
           }
         },
         "summary": "Cancel a gateway batch (the unfinished requests run on demand)",
+        "tags": [
+          "admin-ai-gateway"
+        ]
+      }
+    },
+    "/admin/ai-gateway/budget-health": {
+      "get": {
+        "operationId": "get_budget_health_admin_ai_gateway_budget_health_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "budget",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Budget"
+            }
+          },
+          {
+            "in": "query",
+            "name": "notice",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Notice"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Budget Health Admin Ai Gateway Budget Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Every day and month budget with its period, spend, cap, percent and state, by the rule of the budget bell, and each budget's last warning ($0)",
         "tags": [
           "admin-ai-gateway"
         ]
@@ -27287,6 +27957,60 @@
             }
           },
           {
+            "in": "query",
+            "name": "published",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "yes",
+                    "no"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Published"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
             "in": "header",
             "name": "x-admin-secret",
             "required": false,
@@ -28255,6 +28979,80 @@
         ]
       }
     },
+    "/admin/content-quality/place-cards/sample": {
+      "get": {
+        "operationId": "get_place_card_sample_admin_content_quality_place_cards_sample_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sample_id",
+            "required": false,
+            "schema": {
+              "default": "latest",
+              "maxLength": 64,
+              "title": "Sample Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Place Card Sample",
+        "tags": [
+          "admin-content-quality"
+        ]
+      }
+    },
     "/admin/content-quality/place-cards/{card_id}": {
       "get": {
         "operationId": "get_place_card_admin_content_quality_place_cards__card_id__get",
@@ -28712,7 +29510,7 @@
     },
     "/admin/content-quality/stats": {
       "get": {
-        "description": "Per-gate runs / fails / blocking fails on final pieces, and per-tenant outcomes.",
+        "description": "Per-gate runs / fails / blocking fails on final pieces, and per-tenant outcomes: of the last `days` days, or of\nthe days asked for (`days` answers null then). `date_from` answers the first day counted, for the pieces list.",
         "operationId": "stats_admin_content_quality_stats_get",
         "parameters": [
           {
@@ -28741,6 +29539,40 @@
                 }
               ],
               "title": "Tenant Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
             }
           },
           {
@@ -30102,6 +30934,215 @@
           }
         },
         "summary": "May this tour take this SKU?",
+        "tags": [
+          "admin-content-workspace"
+        ]
+      }
+    },
+    "/admin/content-workspace/skus/proposal": {
+      "get": {
+        "operationId": "sku_proposal_admin_content_workspace_skus_proposal_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(undecided|proposed|current)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z0-9_]{1,40}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z]{2}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The newest dry run of the new-format SKUs",
+        "tags": [
+          "admin-content-workspace"
+        ]
+      },
+      "post": {
+        "operationId": "queue_sku_proposal_admin_content_workspace_skus_proposal_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue a dry run of the new-format SKUs (no SKU changes)",
         "tags": [
           "admin-content-workspace"
         ]
@@ -32242,7 +33283,7 @@
     },
     "/admin/dashboard/slate": {
       "get": {
-        "description": "acp_shared.subject (the Slate proposal, AA-511) for this tenant — AA-564 2.2 (per AA-563's\ninvestigation): Slate is genuinely per-tenant by design (ADR-0003 confirms this is correct,\nnot tech debt — a Subject is one specific tenant's own proposal/decision, never shared), so\nthis endpoint is scoped by `tenant_id` directly, same as the Tenant Portal's own\n`services/acp_shared/slate.py::fetch_slate()`. It used to be scoped by `tour_id` instead (a\nreal bug — subject has no tour_id column of its own, so that required an awkward OR-based\nlookup through Segment/Route, AND made Admin pick a Tour first even though the UI's own copy\nsaid \"Slate is tenant-specific\"). Each row now also carries the ORIGINATING topic name\n(`place`/`action`/`hub_name`, `tour_name`) via the same LEFT JOINs `fetch_slate()` already\nruns in production (AA-564 2.1) — previously this endpoint returned only raw `segment_id`/\n`route_id`, which the FE could only render as a generic \"Segment\"/\"Route\" label.\n\nAA-556 fix (found live while verifying that issue's own \"cut count rises on the admin\ndashboard\" acceptance criteria): the SQL used to hard-filter `s.state != 'cut'`, which meant\n`by_state[\"cut\"]` below could never be anything but 0 no matter how many Subjects were\nactually cut — the query never even fetched those rows for the Python loop to count. Real,\npre-existing bug (predates AA-556's tenant-facing Cut button; the backend `cut_subject()`\nitself was already correctly writing `state='cut'` since AA-554 H.2, this endpoint just never\nsurfaced it). Confirmed directly against RDS: 2 real `linkedin` Subjects for tenant\nWanderLux Travel had `state='cut'` while this endpoint reported `cut: 0`. Removed the filter\n— cut rows are meant to be visible (SLATE_STATE_COLOR/SLATE_STATE_TOOLTIP on the frontend\nalready have a real `cut` = red entry, and the H.3 comment on the frontend explicitly says\nthe badge \"is NOT hidden (shows the real count)\"), so excluding them was never intentional.",
+        "description": "One page of the tenant's slate (acp_shared.subject, AA-511). A Subject is one tenant's own proposal\n(ADR-0003), so `tenant_id` is required (AA-564). Filters, order and page are the database's; `by_state` counts\nthe same filters without the state (an aggregate, never the rows of the page), `total` the states asked for (no\n`state` = all four; a cut proposal is a real state, never hidden, AA-556). AA-1309.",
         "operationId": "list_slate_admin_dashboard_slate_get",
         "parameters": [
           {
@@ -32268,6 +33309,153 @@
                 }
               ],
               "title": "Channel"
+            }
+          },
+          {
+            "description": "one or more of proposed, picked, used, cut (comma)",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "one or more of proposed, picked, used, cut (comma)",
+              "title": "State"
+            }
+          },
+          {
+            "description": "segment or route",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "segment or route",
+              "title": "Kind"
+            }
+          },
+          {
+            "description": "part of a place, action, hub or tour name",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "part of a place, action, hub or tour name",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "only seeds that do not fit",
+            "in": "query",
+            "name": "seed_fit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "mismatch",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "only seeds that do not fit",
+              "title": "Seed Fit"
+            }
+          },
+          {
+            "description": "one proposal, with every tour name",
+            "in": "query",
+            "name": "subject_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "one proposal, with every tour name",
+              "title": "Subject Id"
+            }
+          },
+          {
+            "description": "channel, state, score, topic or created",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "channel, state, score, topic or created",
+              "title": "Sort"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_dir",
+            "required": false,
+            "schema": {
+              "default": "asc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Sort Dir",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
             }
           },
           {
@@ -42719,6 +43907,73 @@
         ]
       }
     },
+    "/admin/page-limits": {
+      "get": {
+        "operationId": "get_page_limits_admin_page_limits_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Page Limits Admin Page Limits Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The limits in force the admin forms show (reason lengths, view-as minutes, call sizes)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/photos": {
       "get": {
         "operationId": "list_photos_admin_photos_get",
@@ -43637,6 +44892,305 @@
           }
         },
         "summary": "Enqueue a photo_medium_backfill job (960 w renditions)",
+        "tags": [
+          "admin-photos"
+        ]
+      }
+    },
+    "/admin/photos/places/covers": {
+      "get": {
+        "operationId": "place_covers_admin_photos_places_covers_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "chosen",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Chosen",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Places with photos and their cover (chosen by a person or automatic), one page",
+        "tags": [
+          "admin-photos"
+        ]
+      }
+    },
+    "/admin/photos/places/{destination_id}/cover": {
+      "get": {
+        "operationId": "place_cover_admin_photos_places__destination_id__cover_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "destination_id",
+            "required": true,
+            "schema": {
+              "title": "Destination Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A place's matched photos, its chosen cover and the cover shown now",
+        "tags": [
+          "admin-photos"
+        ]
+      },
+      "post": {
+        "description": "Writes shared.destinations.cover_photo_id (who, when) and the stored cover; the refill keeps it. After the\ncommit, best effort: one catalogue purge and one tour sync check (AA-1428).",
+        "operationId": "choose_place_cover_admin_photos_places__destination_id__cover_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "destination_id",
+            "required": true,
+            "schema": {
+              "title": "Destination Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceCoverRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose a place's cover photo (or undo a choice)",
         "tags": [
           "admin-photos"
         ]
@@ -47788,6 +49342,38 @@
               "pattern": "^(staff|all)$",
               "title": "Scope",
               "type": "string"
+            }
+          },
+          {
+            "description": "changes = without the raw request rows (staff.request, machine.request)",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "description": "changes = without the raw request rows (staff.request, machine.request)",
+              "pattern": "^(changes|all)$",
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "description": "who, event key, route or object id contains",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "who, event key, route or object id contains",
+              "title": "Q"
             }
           },
           {
@@ -56222,82 +57808,9 @@
         ]
       }
     },
-    "/admin/run-tour": {
-      "post": {
-        "operationId": "run_tour_admin_run_tour_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-admin-secret",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Secret"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-admin-role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Role"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TourRunRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Run Tour",
-        "tags": [
-          "admin-pipeline"
-        ]
-      }
-    },
     "/admin/run-tour-async": {
       "post": {
-        "description": "AA-223 / AA-723: 202 + job poll. Enqueues an `s1_rewrite` job onto the durable runner\n(shared.job + worker ECS) and returns immediately. Moved off the in-process\nasyncio.create_task(_run_tour_job) path (shared.pipeline_jobs), which died on every API deploy\nand never showed on the Jobs page. The job survives deploys, is retryable, and lists on\n/admin/job-runner/*. The poll contract is unchanged: GET /admin/jobs/{job_id} maps the\nshared.job row to the same shape the S1 page already reads.",
+        "description": "AA-223 / AA-723: 202 + job poll. Enqueues an `s1_rewrite` job onto the durable runner\n(shared.job + worker ECS) and returns immediately. Moved off the in-process\nasyncio.create_task(_run_tour_job) path (shared.pipeline_jobs), which died on every API deploy\nand never showed on the Jobs page. The job survives deploys, is retryable, and lists on\n/admin/job-runner/*. The poll contract is unchanged: GET /admin/jobs/{job_id} maps the\nshared.job row to the same shape the S1 page already reads. AA-1305: 409 ``tours_refused`` (reason\n``in_progress``), as at a run start, for a tour another job is rewriting; the same tour + batch again still\nanswers with its own job.",
         "operationId": "run_tour_async_admin_run_tour_async_post",
         "parameters": [
           {
@@ -56603,6 +58116,214 @@
           }
         },
         "summary": "S1 Daily Limit",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/s1/runs": {
+      "get": {
+        "operationId": "list_rewrite_runs_admin_s1_runs_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The rewrite runs of the page (going, newest, own newest) and the limits in force",
+        "tags": [
+          "admin-pipeline"
+        ]
+      },
+      "post": {
+        "description": "AA-1305: queues every chosen tour in one transaction and answers 202 with the run. The same ``client_key`` again\nreturns the run that exists (``created`` false). 422 ``too_many_tours`` over the setting; 409 ``tours_refused`` with\nthe reason of each tour (``in_progress``, ``locked``, ``not_available``); 409 ``daily_ai_limit`` as on every S1\npath. A refused run queues nothing.",
+        "operationId": "start_rewrite_run_admin_s1_runs_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteRunStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start a tour rewrite run (every tour is queued on the server, all or none)",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/s1/runs/{run_id}/stop": {
+      "post": {
+        "operationId": "stop_rewrite_run_admin_s1_runs__run_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop a rewrite run: waiting tours are cancelled, running ones finish",
         "tags": [
           "admin-pipeline"
         ]
@@ -59746,7 +61467,7 @@
     },
     "/admin/tenants/{tenant_id}": {
       "patch": {
-        "description": "Plan change (plan_tier + plan_id + rate_limit_rpm together), an RPM override\n(rate_limit_rpm, AA-766), a daily publish limit override (daily_publish_limit, AA-819; `null`\nclears it) and/or suspend/resume (is_active). An offboarded tenant (cancelled_at set) gets 409\nhere: it comes back only through POST /tenants/{id}/restore, which also issues a new key.\nEach change writes one audit row with before/after, in the same transaction. Before migration 230\nthe publish limit override is refused with 409 (the code default applies to every tenant).",
+        "description": "Plan change (plan_tier + plan_id + rate_limit_rpm together), an RPM override\n(rate_limit_rpm, AA-766), a daily publish limit override (daily_publish_limit, AA-819; `null`\nclears it) and/or suspend/resume (is_active). An offboarded tenant (cancelled_at set) gets 409\nhere: it comes back only through POST /tenants/{id}/restore, which also issues a new key. Suspending\nthe AA internal tenant gets 400 and changes nothing, also when other fields are sent with it.\nEach change writes one audit row with before/after, in the same transaction. Before migration 230\nthe publish limit override is refused with 409 (the code default applies to every tenant).",
         "operationId": "update_tenant_admin_tenants__tenant_id__patch",
         "parameters": [
           {
@@ -64226,6 +65947,129 @@
         ]
       }
     },
+    "/admin/tours-missing-data": {
+      "get": {
+        "operationId": "get_tours_missing_admin_tours_missing_data_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "in": "query",
+            "name": "item",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Item"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToursMissingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Live tours that miss data: counts per country and item, then the tours, most gaps first",
+        "tags": [
+          "admin-tours-missing"
+        ]
+      }
+    },
     "/admin/tours-ready": {
       "get": {
         "operationId": "get_tours_ready_admin_tours_ready_get",
@@ -66978,6 +68822,70 @@
           }
         },
         "summary": "Get Upload History",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/upload-limits": {
+      "get": {
+        "description": "The limits of Import tours in force (Platform › Settings): the page shows these numbers and no others.",
+        "operationId": "get_upload_limits_admin_upload_limits_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Upload Limits",
         "tags": [
           "admin-pipeline"
         ]

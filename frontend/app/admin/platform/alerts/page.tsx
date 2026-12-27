@@ -1,6 +1,6 @@
 "use client";
-// app/admin/platform/alerts/page.tsx — Platform › Alerts: the Catalogue (AA-1171, every alert condition, read only) and
-// the Recipients (AA-913, who gets the alert e-mails) tabs. The tab is in the URL (?tab=catalogue | recipients), so the
+// app/admin/platform/alerts/page.tsx — Platform › Alerts: On call (AA-1311: what fires now, then every alert condition
+// of AA-1171, read only) and the Recipients (AA-913, who gets the alert e-mails) tabs. The tab is in the URL (?tab=catalogue | recipients), so the
 // Ecosystem status card links straight to the Catalogue. Admin only (lib/rbac.ts PAGE_RULES /admin/platform; backend
 // ops.read / alerts.write).
 import { Suspense } from "react";
@@ -20,7 +20,7 @@ function AlertsTabs() {
       <div style={{ marginBottom: SPACE.lg }}>
         <Tabs ariaLabel={t("pageTitle")} active={tab} testId="alerts-tabs" variant="underline"
           onChange={(next) => setMany({ tab: next === "catalogue" ? null : next, q: null, app: null, type: null,
-            severity: null, state: null, edit: null, gaps: null })}
+            severity: null, state: null, edit: null, gaps: null, alert: null })}
           tabs={[{ key: "catalogue", label: t("tabCatalogue") }, { key: "recipients", label: t("tabRecipients") }]} />
       </div>
       {tab === "catalogue" ? <AlertsCatalogue /> : <AlertRecipients />}

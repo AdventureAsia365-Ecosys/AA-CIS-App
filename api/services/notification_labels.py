@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
+from api.services import budget_health
 from shared.ops_checks import EVENT_TYPE_PREFIX as OPS_CHECK_PREFIX
 
 # event type -> (label, page). Page: the CIS admin page that handles it (the frontend hides the link for a person who
@@ -35,6 +36,9 @@ LABELS: dict[str, tuple[str, Optional[str]]] = {
     "tour.reinstated": ("A tour is sold to agencies again", "/admin/master-content"),
     "tour.pages_to_put_back": ("Agency pages of a returning tour can be put back", "/admin/tenants"),
     "tour.pages_to_review": ("Agency pages of a changed tour need a review", "/admin/tenants"),
+    # AA-1442: a tour's facts changed and an agency's copy was not rewritten (its own edit, or the month's cap)
+    "tour.copy_kept": ("An agency kept its own edited copy of a changed tour", "/admin/tenants"),
+    "tour.copy_refresh_waits": ("An agency copy of a changed tour waits for a refresh", "/admin/tenants"),
     # tenants
     "tenant.cta.review_claim": ("An agency call to action mentions reviews or ratings", "/admin/tenant-qa/compliance"),
     "tenant.addon.requested": ("An agency asked for an add-on", "/admin/tenants"),
@@ -81,9 +85,14 @@ def _words(event_type: str) -> str:
     return (words[:1].upper() + words[1:]) if words else "Notification"
 
 
-def label_and_page(event_type: str, payload: Optional[dict[str, Any]] = None) -> tuple[str, Optional[str]]:
-    """The readable label and the handling page of one bell row."""
-    payload = payload or {}
+def label_and_page(event_type: str, payload: Optional[dict[str, Any]] = None,
+                   notice_id: Optional[int] = None) -> tuple[str, Optional[str]]:
+    """The readable label and the handling page of one bell row (AA-1310: a budget bell opens its own budget line)."""
+    label, page = _label_and_page(event_type, payload or {})
+    return label, budget_health.bell_href(event_type, payload, notice_id) or page
+
+
+def _label_and_page(event_type: str, payload: dict[str, Any]) -> tuple[str, Optional[str]]:
     for prefix, default, page in PREFIX_PAGES:
         if event_type.startswith(prefix):
             title = payload.get("title")

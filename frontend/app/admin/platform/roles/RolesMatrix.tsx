@@ -7,35 +7,45 @@
 // code's) and custom roles, the three CRM staff groups as fixed rows, TripPlanner as "no staff roles". No person, no
 // agent or test identity, no issue id (lib/rolesMatrix.ts visibleRows). Kit components only; pure helpers in
 // lib/rolesMatrix.ts.
+// AA-1311: one CIS permission matrix, grouped by area, a plain label per permission (lib/permissionLabels.ts) with its
+// code under it; the header stays in view while the table scrolls and every cell reads "Yes" or "No". A phone lists the
+// roles that hold each permission. The filter narrows the matrix too.
 // AA-1431: the tabs each standard role sees (RoleTabsSection.tsx), the one part of this page an administrator edits.
 
 import { useQuery } from "@tanstack/react-query";
 import { Check, ShieldCheck } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import {
-  Badge, DataTable, ErrorState, Input, K, PageFrame, PageHeader, Section, TableSkeleton, apiGet, mono, useT,
-  type ColumnDef, SPACE, TYPE, space,
+  Badge, DataTable, ErrorState, InfoTip, Input, K, PageFrame, PageHeader, Section, TableSkeleton, apiGet, mono, useLang,
+  useT, type ColumnDef, SPACE, TYPE, space,
 } from "../../../_kit";
+import { permissionLabel, permissionRows, type PermissionRow } from "@/lib/permissionLabels";
+import { PERMISSION_AREAS } from "@/lib/permissionLabels.messages";
 import {
-  ROLES_PATH, canViewAsRow, cisCapabilityColumns, matchesFilter, matrixRows, rowsForApp, type MatrixRow, type RoleApp,
-  type RolesCatalogue,
+  ROLES_PATH, canViewAsRow, cisCapabilityColumns, filterMatrix, matchesFilter, matrixRows, rowsForApp, type MatrixRow,
+  type RoleApp, type RolesCatalogue,
 } from "@/lib/rolesMatrix";
 import { ROLES } from "./messages";
 import { RoleTabsSection } from "./RoleTabsSection";
 import { RoleViewStart } from "./RoleViewStart";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5 } as const;
+/** The matrix columns: a role's name wraps between words, so nine built-in roles fit a laptop next to the permission. */
+const ROLE_HEADER: CSSProperties = { display: "inline-block", width: "min-content", minWidth: 48, whiteSpace: "normal" };
+const PERMISSION_COLUMN = 220;
 
 type RT = ReturnType<typeof useRolesT>;
 function useRolesT() {
   return useT(ROLES);
 }
 
+/** What a role may do, in its app's table: a CIS role by its number of permissions (the matrix below names them). */
 function Permissions({ row, t }: { row: MatrixRow; t: RT }) {
   if (row.capabilities === null) {
     return <span style={small}>{row.app === "crm" ? t("definedInCrm") : t("definedInBooking")}</span>;
   }
   if (row.capabilities.length === 0) return <span style={small}>{t("noPermissions")}</span>;
+  if (row.app === "cis") return <span>{t("permissionCount", row.capabilities.length)}</span>;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: `${SPACE.xs} ${SPACE.xs}` }}>
       {row.capabilities.map((c) => (
@@ -91,27 +101,71 @@ function AppTable({ app, rows, t, testId, canViewAs = false }: {
   );
 }
 
-function CisMatrix({ rows, t }: { rows: MatrixRow[]; t: RT }) {
-  const roles = rowsForApp(rows, "cis");
-  const caps = cisCapabilityColumns(rows);
-  const data = useMemo(() => caps.map((c) => ({ id: c })), [caps]);
-  const columns = useMemo<ColumnDef<{ id: string }, unknown>[]>(() => [
-    { id: "permission", header: t("colPermission"), accessorKey: "id",
-      cell: ({ row: { original: p } }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{p.id}</span> },
-    ...roles.map((r) => ({
-      id: r.id, header: r.label, accessorFn: (p: { id: string }) => (r.capabilities ?? []).includes(p.id),
-      cell: ({ row: { original: p } }: { row: { original: { id: string } } }) => (
-        (r.capabilities ?? []).includes(p.id)
-          ? <span aria-label={t("holds")} title={t("holds")} style={{ color: K.success }}><Check size={14} /></span>
-          : <span aria-hidden="true" style={{ color: K.muted2 }}>·</span>
+/** Visually hidden text of a cell: the tick is a drawing, a screen reader reads "Yes" or "No". */
+const SR_ONLY: CSSProperties = {
+  position: "absolute", width: 1, height: 1, padding: 0, margin: 0, overflow: "hidden", clip: "rect(0, 0, 0, 0)",
+  whiteSpace: "nowrap", border: 0,
+};
+
+function HoldsCell({ holds, t }: { holds: boolean; t: RT }) {
+  return (
+    <span title={holds ? t("yes") : t("no")} style={{ position: "relative", display: "inline-flex", color: holds ? K.success : K.muted }}>
+      {holds ? <Check size={14} aria-hidden="true" /> : <span aria-hidden="true">·</span>}
+      <span style={SR_ONLY}>{holds ? t("yes") : t("no")}</span>
+    </span>
+  );
+}
+
+/** A permission in plain words with its code under it (the code alone when it has no words yet). */
+function PermissionName({ p }: { p: PermissionRow }) {
+  return (
+    <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>
+      {p.label && <span style={{ fontSize: TYPE.small, color: K.ink }}>{p.label}</span>}
+      <span style={{ ...small, fontFamily: mono, overflowWrap: "anywhere" }}>{p.code}</span>
+    </div>
+  );
+}
+
+const holdsPermission = (r: MatrixRow, code: string) => (r.capabilities ?? []).includes(code);
+
+/** A phone has no room for a column per role: each permission names the roles that hold it. */
+function PermissionCard({ p, roles, t }: { p: PermissionRow; roles: MatrixRow[]; t: RT }) {
+  const holders = roles.filter((r) => holdsPermission(r, p.code)).map((r) => r.label);
+  return (
+    <div style={{ display: "grid", gap: SPACE.xs }}>
+      <PermissionName p={p} />
+      <span style={{ fontSize: TYPE.small, color: K.body }}>{t("heldBy", holders.join(", ") || t("nobody"))}</span>
+    </div>
+  );
+}
+
+function CisMatrix({ rows, query, t }: { rows: MatrixRow[]; query: string; t: RT }) {
+  const lang = useLang();
+  const areas = useT(PERMISSION_AREAS);
+  const roles = useMemo(() => rowsForApp(rows, "cis").filter((r) => !r.archived), [rows]);
+  const data = useMemo(() => permissionRows(cisCapabilityColumns(roles), lang), [roles, lang]);
+  const view = useMemo(() => filterMatrix(roles, data, query), [roles, data, query]);
+  const columns = useMemo<ColumnDef<PermissionRow, unknown>[]>(() => [
+    { id: "permission", accessorKey: "code", enableSorting: false,
+      header: () => (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
+          {t("colPermission")} <InfoTip text={t("matrixHelp")} label={t("matrixHelpLabel")} />
+        </span>
       ),
-    } as ColumnDef<{ id: string }, unknown>)),
-  ], [roles, t]);
-  if (!roles.length || !caps.length) return null;
+      cell: ({ row: { original: p } }) => <div style={{ minWidth: PERMISSION_COLUMN }}><PermissionName p={p} /></div> },
+    ...view.roles.map((r) => ({
+      id: r.id, enableSorting: false, accessorFn: (p: PermissionRow) => holdsPermission(r, p.code),
+      header: () => <span style={ROLE_HEADER}>{r.label}</span>,
+      cell: ({ row: { original: p } }: { row: { original: PermissionRow } }) => <HoldsCell holds={holdsPermission(r, p.code)} t={t} />,
+    } as ColumnDef<PermissionRow, unknown>)),
+  ], [view.roles, t]);
+  if (!view.roles.length || !view.permissions.length) return null;
   return (
     <Section title={t("matrixTitle")} description={t("matrixIntro")} padded={false} testId="roles-cis-matrix">
-      <DataTable<{ id: string }> tableId="roles-cis-matrix" data={data} columns={columns} getRowId={(p) => p.id}
-        searchable={false} paginate={false} compact tableMinWidth={260 + roles.length * 110} />
+      <DataTable<PermissionRow> tableId="roles-cis-matrix" data={view.permissions} columns={columns} getRowId={(p) => p.code}
+        rowTestId={(p) => `permission-${p.code}`} caption={t("matrixTitle")} groupBy={(p) => areas(p.area)}
+        phoneCard={(p) => <PermissionCard p={p} roles={view.roles} t={t} />} searchable={false} paginate={false}
+        columnPicker={false} compact stickyHeader maxBodyHeight="75vh" />
     </Section>
   );
 }
@@ -135,8 +189,10 @@ function AppSection({ app, rows, t, title, note, customAvailable = true, noCusto
 function Loaded({ data }: { data: RolesCatalogue }) {
   const t = useRolesT();
   const [query, setQuery] = useState("");
+  const lang = useLang();
   const all = useMemo(() => matrixRows(data), [data]);
-  const shown = useMemo(() => all.filter((r) => r.kind === "none" || matchesFilter(r, query)), [all, query]);
+  const shown = useMemo(() => all.filter((r) => r.kind === "none"
+    || matchesFilter(r, query, r.app === "cis" ? (c) => permissionLabel(c, lang) : undefined)), [all, query, lang]);
   const noBookingCustom = data.booking.custom_available && data.booking.custom.length === 0 && !query;
   return (
     <>
@@ -147,7 +203,7 @@ function Loaded({ data }: { data: RolesCatalogue }) {
       {!query && <RoleTabsSection />}
       <AppSection app="cis" rows={rowsForApp(shown, "cis")} t={t} title={t("appCis")} note={t("appCisNote")}
         customAvailable={data.cis.custom_available} canViewAs={data.can_view_as === true} />
-      {!query && <CisMatrix rows={all} t={t} />}
+      <CisMatrix rows={all} query={query} t={t} />
       <AppSection app="booking" rows={rowsForApp(shown, "booking")} t={t} title={t("appBooking")}
         note={t("appBookingNote")} customAvailable={data.booking.custom_available} noCustom={noBookingCustom} />
       <AppSection app="crm" rows={rowsForApp(shown, "crm")} t={t} title={t("appCrm")} note={t("appCrmNote")} />

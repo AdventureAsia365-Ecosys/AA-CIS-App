@@ -4,7 +4,7 @@
 // (verify-admin display_name, else e-mail, else username), never text typed into a browser prompt. An HTTP header holds
 // only Latin-1, so the name is folded to printable ASCII (Vietnamese letters lose their marks, d-stroke becomes d).
 
-const MAX = 120;
+const MAX = 120;   // technical-constant: storage length
 
 /** The verified name as a header-safe handle, else `fallback` (a browser-sent handle) folded the same way; "" when
  *  nothing printable is left. Pure. */

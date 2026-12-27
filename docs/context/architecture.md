@@ -25,7 +25,7 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     (`/v1/*`, `/auth/tenant-session`, `/auth/tenant-memberships`) stays here (root ADR 0010 §7, ADR 0010a).
     `/auth/tenant-login` answers **410 Gone** for any body: tenant API keys were removed (AA-1036 R3 slice 3, root
     ADR 0019 d6); there is no agency machine path to `/v1/*` until R8.
-  - Admin pages: `dashboard`, `upload` (A0), `s1-rewrite`, `review` (A2 Review Queue — table
+  - Admin pages: `dashboard`, `upload` (A0, Import tours), `s1-rewrite` (with the ready list), `review` (A2 Review Queue — table
     view with a Dismiss action, AA-626; migrated to the UI kit + react-query with multi-select
     bulk regenerate and non-blocking regenerate, AA-662 PR 2 / AA-719; AA-1302: three tabs on the pending view,
     Needs a fix · Ready to approve · Held by policy, counted by `GET /admin/review-queue` `facets.tabs` from one SQL
@@ -35,8 +35,8 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     server-side filter/sort/paginate + filter-aware stat cards + windowed cost + derived pipeline
     status, via react-query — see A3 note below), `atom-curation` (**Atoms & routes**, sections
     01 Atomize · 02 Segment · 03 Score · 04 Route/Hub; was "Social Content"), `tenant-qa/*` (AA-1039: `quality` =
-    Content quality, `trace` = Content Trace, `review-log` = review log with gate telemetry per tenant and channel,
-    AA-615, `slate` = the per-tenant Slate that was atom-curation section 05), `spend` (the **Spend** page, AA-622/623/665, was Cost Operations at `cost-ops`: tabs Overview, **AI & data spend** (views LLM, DataForSEO, Jev, from the ledger), AWS bill and By app (AA-1039 R6 slice 3, was `platform/cost`); the old `/admin/llm-usage` and `/admin/cost-ops` redirect to it), `lab/[stage]` (**Writing Lab**, AA-1039 R6 slice 3; tabs Eval gate, Samples, Labels, Experiments, Prompt versions, Releases and Metrics) `lab/writing-memory` (opens a tab from `?tab=`) and `lab/eval-runs` (**Eval runs**, AA-1169: runs, a run's samples, one
+    Content quality, the one Pieces workspace (AA-1309: the former `trace` page is its drawer, 307), `review-log` = review log with gate telemetry per tenant and channel,
+    AA-615, `slate` = the per-tenant Slate that was atom-curation section 05, read a page at a time by `api/services/slate_audit.py`), `spend` (the **Spend** page, AA-622/623/665, was Cost Operations at `cost-ops`: tabs Overview, **AI & data spend** (views LLM, DataForSEO, Jev, from the ledger), AWS bill and By app (AA-1039 R6 slice 3, was `platform/cost`); the old `/admin/llm-usage` and `/admin/cost-ops` redirect to it), `lab/[stage]` (**Writing Lab**, AA-1039 R6 slice 3; tabs Eval gate, Samples, Labels, Experiments, Prompt versions, Releases and Metrics) `lab/writing-memory` (opens a tab from `?tab=`) and `lab/eval-runs` (**Eval runs**, AA-1169: runs, a run's samples, one
     sample side by side; the lineage reads),
     `ai-gateway` (**AI gateway**, was "AI providers", AA-804: tabs Providers (+ views Connections, Jev credit, Credit (AA-1025 B5); warm-path labels, the
     "Re-queue refused jobs" card; AA-1025 C1: errors and p50 / p95 latency per row over 24 h / 7 d from the ledgers,
@@ -144,6 +144,12 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     approval (n)" on top of a section: who proposed, when, why, who it waits for; Withdraw / Approve / Reject each behind
     the kit confirm). Display rules only: the API keeps refusing a proposal or an approval the role may not make.
     Reference: [kit propose and approve](kit-propose-approve.md).
+    **AA-1238 (S325, S300 UI audit P2-05 / M7):** one form pattern: `useKitForm.ts` (errors when a field is left, the focus
+    on the first error, the server's refusal at its field, `useLeaveGuard.tsx` against leaving with unsaved changes) and
+    `SettingsPage.tsx` (SettingsPage / SettingsSection: one width, one Save for every changed section in a sticky footer).
+    First used by the CRM's Settings > Team and Mailbox. `useUnsavedClose.tsx`: a modal or drawer editor asks before it closes
+    with typed changes that are not saved; the CIS admin editors use it. Reference:
+    [kit form hook and settings page](kit-form-settings.md).
     **AA-1201 (S300 UI audit M1 / P1-02 / P1-03):** one type, spacing and radius scale in `tokens.css` + `tokens.ts`:
     the productive type scale `TYPE` / `LEADING` / `TEXT` (caption 12, small 13, body 14, h3 16, h2 20, h1 24, metric
     28; `--aa-type-*`, `--aa-leading-*`) beside the fluid public scale `--aa-text-*` (now with `--aa-text-h2`), spacing
@@ -300,8 +306,9 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     helpers. New pages import
     from `app/_kit`. Every CIS admin page is on the kit (AA-1006, S263): the legacy `admin/_components/adminUi.tsx`
     is deleted and `frontend/eslint-suppressions.json` is empty, so any new kit-rule violation fails CI. The admin
-    `_components` that remain (`auditPanels.tsx`, `FilterBar.tsx`, `Pagination.tsx`, …) are page parts built from
-    kit components, not a second primitive layer. Living reference: the **UI kit page of Platform** (`/admin/platform/ui-kit`,
+    `_components` that remain (`auditPanels.tsx`, `Pagination.tsx`, …) are page parts built from
+    kit components, not a second primitive layer. `frontend/lib/noShadowKit.test.mjs` refuses a new local
+    component that redraws a kit part (`Section`, `Field`, `Stat`, `EmptyState`, …); its list of kept ones only shrinks. Living reference: the **UI kit page of Platform** (`/admin/platform/ui-kit`,
     admin only, was the UI Kit tab of Settings until AA-1039 R6 rest; `app/admin/_components/SettingsKitTab.tsx`) —
     renders every primitive with static data.
   - **Data fetching (AA-662)**: `@tanstack/react-query` is the standard for UI v2, wired app-wide

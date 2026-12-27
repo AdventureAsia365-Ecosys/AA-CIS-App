@@ -26,7 +26,7 @@ Order: **Bhutan (34)** → Mongolia 17, Sri Lanka 20, South Korea 30, Taiwan 36,
 Vietnam 1 → Nepal 70, Japan 80 → China 119 → India 236 (active sources, 01/10/2026; total 736).
 
 Each wave:
-1. **S1** — S1 Rewrite page, filter the country, "Settings default" model. Watch Jobs.
+1. **S1** — S1 Rewrite page, filter the country, "Settings default" model. The server runs the tours; the page shows the run and may be closed (at most `cis.spend.rerun_wave_max_tours` tours per run).
 2. **Review Queue** — approve/reject; Master Content shows the wave's masters.
 3. **A3 atomize** — Social Content → Atomize, run for the wave's tours (job).
 4. **Segment research** — admin research for the wave's places/markets, with the job budget set.

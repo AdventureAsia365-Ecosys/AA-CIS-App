@@ -5,7 +5,7 @@ The S1 automatic exit is the other way a version goes live: a run whose AI gate 
 (``auto_publish``). These tests pin the closing of that path:
 
 1. The server derives ``hold_for_approval`` from the verified principal (``_publish.hold_for_approval_of``), never
-   from the request body, on every entry point the content roles reach: POST /admin/run-tour, /admin/run-tour-async
+   from the request body, on every entry point the content roles reach: POST /admin/run-tour-async
    (carried in the ``s1_rewrite`` job payload) and /admin/s1-batch/submit (carried in the ``s1_batch_ingest`` payload).
 2. The engine (``_engine._route_approved``) sends an approved, held version to the Review Queue 'pending' (even for a
    live tour) with the version moved approved -> hitl, and never calls process_export: for a hand-made tour and a
@@ -16,6 +16,7 @@ No DB, no model call: fake connections and requests; invented ids only."""
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -54,8 +55,6 @@ def as_caller(monkeypatch):
         from services.content_generation import s1_daily_cap
         return s1_daily_cap.CapDecision(applies=s1_daily_cap.is_capped(request), allowed=True)
 
-    monkeypatch.setattr(runs.s1_daily_cap, "enforce", under_limit)
-
     # The queueing routes decide inside reserve (the per-person lock); here they queue on the pool as before.
     from contextlib import asynccontextmanager
 
@@ -83,33 +82,17 @@ def test_the_hold_flag_is_not_in_the_openapi_schema():
     assert "hold_for_approval" not in admin_pipeline.TourRunRequest.model_json_schema().get("properties", {})
 
 
-@pytest.mark.parametrize("principal,body,held", [(WRITER, False, True), (principal_from_role("admin"), True, False)])
+@pytest.mark.parametrize("principal,body,held", [(WRITER, False, True), (principal_from_role("admin"), True, False),
+                                                 (principal_from_role("content_lead"), True, False)])
 def test_run_tour_async_puts_the_server_decision_in_the_job(as_caller, principal, body, held):
     enqueue = AsyncMock(return_value=("job-1393", True))
     req = admin_pipeline.TourRunRequest(tour_id=TOUR, batch_id="b-1393", tenant_id="aa_internal",
                                         hold_for_approval=body)
-    with patch("shared.jobs.registry.enqueue", enqueue):
+    with patch("shared.jobs.registry.enqueue", enqueue), \
+            patch("services.content_generation.s1_rewrite_run.one_tour", lambda db, *_a, **_k: nullcontext(db)):
         asyncio.run(runs.run_tour_async(req, _request(principal), x_admin_secret="s", x_admin_user_id=None))
     payload = enqueue.call_args.args[2]
     assert payload["hold_for_approval"] is held
-
-
-# AA-1410: a custom role (the writer) never reaches the sync run any more (409 async_only, its spend could not be tied
-# to the person: tests/unit/test_aa1410_s1_daily_cap.py); the server still decides for every other caller.
-@pytest.mark.parametrize("principal,held", [(principal_from_role("content_lead"), False),
-                                            (principal_from_role("admin"), False)])
-def test_run_tour_sync_runs_with_the_server_decision(as_caller, monkeypatch, principal, held):
-    seen = {}
-
-    async def execute(req):
-        seen["held"] = req.hold_for_approval
-        return {}
-
-    monkeypatch.setattr(runs, "_execute_run_tour", execute)
-    req = admin_pipeline.TourRunRequest(tour_id=TOUR, batch_id="b-1393", tenant_id="aa_internal",
-                                        hold_for_approval=not held)
-    asyncio.run(runs.run_tour(req, _request(principal), x_admin_secret="s"))
-    assert seen["held"] is held
 
 
 def test_s1_batch_submit_carries_the_hold_into_the_ingest_job(as_caller):
@@ -216,7 +199,9 @@ def test_a_held_run_whose_review_row_fails_fails_the_run():
 
 def test_an_unheld_run_keeps_the_auto_publish():
     export = AsyncMock(return_value={"status": "exported"})
-    with patch("services.export.handler.process_export", export):
+    # AA-1468: not a pilot tour, not drawn for a sample (the gate's pilot read fails closed: _Conn does not model it).
+    with patch("services.export.handler.process_export", export), \
+            patch.object(_engine._sample, "decide", AsyncMock(return_value=_engine._sample.PASS)):
         asyncio.run(_engine._route_approved(_Conn(), _req(False), VERSION, {}))
     assert export.call_args.kwargs["contract_exit"] == "auto_publish"
 

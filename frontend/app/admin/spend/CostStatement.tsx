@@ -3,21 +3,25 @@
 // The whole system's cost in one UTC month: each AWS account's stored bill (basis "AWS bill", with its status), the
 // providers paid outside AWS as the system's own call ledgers price them (basis "System ledger (estimate)") and the
 // fixed plans of Platform › Settings (basis "Fixed plan"); totals per basis and the grand total; what was left out and
-// why. Month picker (the previous month by default), server-built CSV and PDF downloads.
+// why. Month picker (AA-1310: the last closed month of Monthly bills by default, or `?month=`; a month whose
+// figures may still move says it is provisional), server-built CSV and PDF downloads.
 //
 // API (same-origin BFF, lib/rbac.ts "cost-statement"): GET /api/admin/cost-statement/{month}, .../csv, .../pdf.
 // Never calls AWS or a vendor. AWS accounts are shown by their account ID (runtime, from the API) and a role label.
 
 import { useQuery } from "@tanstack/react-query";
 import { Download, FileText } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
-  formatUsd, Badge, Button, DataTable, EmptyState, ErrorState, Input, K, RADIUS, SkeletonBar, SkeletonStyle, apiGet, sans,
-  useFormat, useT, type ColumnDef, SPACE, TYPE,
+  formatUsd, Badge, Button, Callout, DataTable, EmptyState, ErrorState, Input, K, RADIUS, SkeletonBar, SkeletonStyle, apiGet, sans,
+  useFormat, useLang, useT, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
-import { downloadFile, statusTone } from "@/lib/awsBills";
 import {
-  BASES, defaultStatementMonth, statementFilename, statementPath, validStatementMonth,
+  BILLS_LIST_API, BILLS_LIST_KEY, downloadFile, lastClosedMonth, monthText, statusTone, type BillsResp,
+} from "@/lib/awsBills";
+import {
+  BASES, defaultStatementMonth, isProvisional, statementFilename, statementPath, validStatementMonth,
   type Statement, type StatementRow,
 } from "@/lib/costStatement";
 import { currentUtcMonth } from "@/lib/platform";
@@ -41,10 +45,17 @@ function errorText(e: unknown): string {
 export default function CostStatement() {
   const t = useT(STATEMENT);
   const [thisMonth] = useState(() => currentUtcMonth());
-  const [month, setMonth] = useState(() => defaultStatementMonth());
+  const wanted = useSearchParams().get("month");
+  const [picked, setMonth] = useState<string | null>(() => (wanted && validStatementMonth(wanted, thisMonth) ? wanted : null));
+  const bills = useQuery({
+    queryKey: BILLS_LIST_KEY, queryFn: () => apiGet<BillsResp>(BILLS_LIST_API), staleTime: 60_000, retry: false,
+  });
+  const closed = lastClosedMonth(bills.data);
+  const month = picked ?? closed ?? defaultStatementMonth();
   const st = useQuery({
     queryKey: ["cost-statement", month],
     queryFn: () => apiGet<Statement>(statementPath(month)),
+    enabled: picked !== null || !bills.isPending,      // the opening month is known once the bills answered
     staleTime: 60_000,
     retry: false,
   });
@@ -54,8 +65,26 @@ export default function CostStatement() {
       <Header month={month} thisMonth={thisMonth} onMonth={setMonth} />
       {st.isError
         ? <ErrorState message={errorText(st.error) || t("loadError")} onRetry={() => st.refetch()} />
-        : st.data ? <Body st={st.data} /> : <Skeleton />}
+        : st.data ? (
+          <>
+            {isProvisional(st.data, thisMonth) && <Provisional month={month} closed={closed} onOpen={setMonth} />}
+            <Body st={st.data} />
+          </>
+        ) : <Skeleton />}
     </div>
+  );
+}
+
+function Provisional({ month, closed, onOpen }: { month: string; closed: string | null; onOpen: (m: string) => void }) {
+  const t = useT(STATEMENT);
+  const lang = useLang();
+  return (
+    <Callout tone="warning" testId="cost-statement-provisional" title={t("provisional", monthText(month, lang))}
+      actions={closed && closed !== month ? (
+        <Button size="sm" variant="secondary" onClick={() => onOpen(closed)}>{t("openClosed", monthText(closed, lang))}</Button>
+      ) : undefined}>
+      {t("provisionalBody")}
+    </Callout>
   );
 }
 

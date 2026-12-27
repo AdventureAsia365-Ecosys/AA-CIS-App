@@ -18,28 +18,9 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Network, RefreshCw, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  ApiError,
-  Badge,
-  Button,
-  Drawer,
-  EmptyState,
-  ErrorState,
-  K,
-  PageHeader,
-  RADIUS,
-  SkeletonStyle,
-  Spinner,
-  TableSkeleton,
-  apiGet,
-  mono,
-  sans,
-  useFormat,
-  useIsPhone,
-  useT,
-  PageFrame,
-  type Tone,
-  Input, Select,
-  IconButton, LinkButton, Pressable, SPACE, TYPE,
+  ApiError, Badge, Button, Drawer, EmptyState, ErrorState, K, PageHeader, RADIUS, SkeletonStyle, Spinner,
+  TableSkeleton, apiGet, mono, sans, useFormat, useIsPhone, useT, PageFrame, type Tone, Input, Select,
+  IconButton, LinkButton, Pressable, SPACE, TYPE, Section,
 } from "../../_kit";
 import {
   changeOf,
@@ -63,7 +44,7 @@ import { DM } from "./messages";
 const DATA_PATH = "/api/admin/data-model";
 const DATA_KEY = ["admin", "data-model"] as const;
 const ALL = "__all__";
-const LIST_LIMIT = 400; // rows rendered at once; the search narrows the rest
+const LIST_LIMIT = 400;   // technical-constant: rows rendered at once; the search narrows the rest
 
 const CHANGE_TONE: Record<ChangeKind, Tone> = { added: "success", changed: "warning" };
 const CHANGE_KEY = { added: "changeAdded", changed: "changeChanged" } as const satisfies Record<ChangeKind, string>;
@@ -75,22 +56,6 @@ function tagTone(tag: string): Tone {
 }
 
 // ── small pieces ────────────────────────────────────────────────────────────────────────────────
-
-function Card({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
-  return (
-    <section
-      style={{
-        background: K.card,
-        border: `1px solid ${K.line}`,
-        borderRadius: RADIUS.lg,
-        minWidth: 0,
-        ...style,
-      }}
-    >
-      {children}
-    </section>
-  );
-}
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -158,9 +123,9 @@ function DiffSummary({
   const { formatDateTime } = useFormat();
   if (!diff) {
     return (
-      <Card style={{ padding: `${SPACE.md} ${SPACE.lg}`, marginBottom: SPACE.md }}>
+      <Section padded={false} style={{ padding: `${SPACE.md} ${SPACE.lg}`, marginBottom: SPACE.md }}>
         <Muted>{t("noPrevious")}</Muted>
-      </Card>
+      </Section>
     );
   }
   const n = countChanges(diff);
@@ -172,7 +137,7 @@ function DiffSummary({
     diff.edges_removed.length && t("fksRemoved", diff.edges_removed.length),
   ].filter(Boolean);
   return (
-    <Card style={{ padding: `${SPACE.md} ${SPACE.lg}`, marginBottom: SPACE.md }}>
+    <Section padded={false} style={{ padding: `${SPACE.md} ${SPACE.lg}`, marginBottom: SPACE.md }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: `${SPACE.sm} ${SPACE.md}` }}>
         <span style={{ fontSize: TYPE.small, fontWeight: 700, color: K.ink }}>{t("changedSince")}</span>
         <Muted>{previousAt ? t("previousModelAt", formatDateTime(previousAt)) : t("previousModel")}</Muted>
@@ -204,7 +169,7 @@ function DiffSummary({
           ))}
         </div>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -600,25 +565,25 @@ export default function DataModelPage() {
       />
 
       {isLoading ? (
-        <Card style={{ padding: SPACE.lg }}>
+        <Section padded={false} style={{ padding: SPACE.lg }}>
           <TableSkeleton rows={8} cols={3} />
-        </Card>
+        </Section>
       ) : notPublished ? (
-        <Card>
+        <Section padded={false}>
           <EmptyState
             icon={<Network size={30} />}
             title={t("notPublishedTitle")}
             description={t("notPublishedBody")}
           />
-        </Card>
+        </Section>
       ) : loadError && !model ? (
-        <Card>
+        <Section padded={false}>
           <ErrorState message={t("loadError", loadError.message)} onRetry={() => refetch()} />
-        </Card>
+        </Section>
       ) : !model || !tableCount ? (
-        <Card>
+        <Section padded={false}>
           <EmptyState icon={<Network size={30} />} title={t("noTables")} />
-        </Card>
+        </Section>
       ) : (
         <>
           <DiffSummary
@@ -713,7 +678,7 @@ export default function DataModelPage() {
               alignItems: "start",
             }}
           >
-            <Card style={{ overflow: "hidden" }}>
+            <Section padded={false} style={{ overflow: "hidden" }}>
               <div
                 style={{
                   display: "flex",
@@ -753,10 +718,10 @@ export default function DataModelPage() {
                   </div>
                 )}
               </div>
-            </Card>
+            </Section>
 
             {!isPhone && (
-              <Card style={{ padding: `${SPACE.lg} ${SPACE.lg}` }}>
+              <Section padded={false} style={{ padding: `${SPACE.lg} ${SPACE.lg}` }}>
                 {detail || (
                   <EmptyState
                     icon={<Network size={30} />}
@@ -764,7 +729,7 @@ export default function DataModelPage() {
                     description={t("selectBody")}
                   />
                 )}
-              </Card>
+              </Section>
             )}
           </div>
 

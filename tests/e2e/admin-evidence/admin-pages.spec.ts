@@ -82,7 +82,7 @@ const READY: Partial<Record<(typeof PAGES)[number], string>> = {
 // instead of being shot as evidence.
 const LOADED: Partial<Record<(typeof PAGES)[number], string>> = {
   '/admin/tenant-qa/compliance':
-    '[data-testid="admin-content-ready"]:has(table tbody tr), [data-testid="admin-content-ready"]:has-text("Nothing here.")',
+    '[data-testid="admin-content-ready"]:has(table tbody tr), [data-testid="admin-content-ready"]:has-text("Nothing is waiting")',
 };
 // Ids that do not exist: nothing is ever written by this spec.
 const MISSING_CARD = '00000000-0000-4000-8000-00000000a10b';

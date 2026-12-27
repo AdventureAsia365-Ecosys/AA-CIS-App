@@ -41,7 +41,7 @@ TABS: tuple[str, ...] = (
     "upload", "upload/reconcile", "content-workspace", "s1-rewrite", "review", "master-content", "atom-curation",
     "places", "places/cards", "photos", "facts", "reference-prices", "supply-content", "aa-content",
     "seo-intelligence", "settings",
-    "tenant-qa/quality", "tenant-qa/trace", "tenant-qa/review-log", "tenant-qa/slate", "tenant-qa/compliance",
+    "tenant-qa/quality", "tenant-qa/review-log", "tenant-qa/slate", "tenant-qa/compliance",
     "ai-gateway", "spend", "usage",
     "lab", "lab/writing-memory", "lab/eval-runs", "decisions",
     "booking", "booking/agency-billing", "booking/pricing/agency-tiers", "booking/b2b-desk",
@@ -49,7 +49,10 @@ TABS: tuple[str, ...] = (
     "platform/infra", "platform/delivery", "platform/web-vitals", "platform/compliance", "api-docs", "data-model",
     "docs", "platform/catalogue", "platform/ui-kit",
 )
-_TAB_SET = frozenset(TABS)
+# Tabs whose page is gone (AA-1309: the piece trace is part of the pieces page). A stored value or the seed may still
+# list one: it is accepted and dropped by clean(), so an administrator's own list keeps working without a rewrite.
+RETIRED_TABS: tuple[str, ...] = ("tenant-qa/trace",)
+_TAB_SET = frozenset(TABS + RETIRED_TABS)
 
 # The roles the value may list: every built-in CIS role but admin (staff_authz.ROLE_PERMS).
 NARROWED_ROLES: tuple[str, ...] = (

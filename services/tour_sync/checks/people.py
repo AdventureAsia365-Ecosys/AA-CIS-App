@@ -13,6 +13,13 @@ RECHECK_MASTER = Repair("route", "POST /admin/quality/lineage/fanout/{tour_id}/r
                         "from the tour ({\"source_kind\": \"master\", \"dry_run\": false}, $0): it marks them, it "
                         "rewrites nothing.", "Kiểm lại những gì được viết từ tour ({\"source_kind\": \"master\", "
                         "\"dry_run\": false}, $0): chỉ đánh dấu, không viết lại gì.")
+# AA-1442: queue the follow of the agency copies again for the listed tours (a source_fanout re-check of the Master
+# with follow_copies; dry run first, then the pin of the list). Paid: each queued copy is a T2 rewrite within the cap.
+FOLLOW_AGAIN = Repair("script", "scripts/aa1442/follow_copies.py", "Run the follow script for these tours (it lists "
+                      "them first, $0; with the pin it queues the follow again: each copy is rewritten within the "
+                      "monthly cap, kept if the agency edited it).", "Chạy script follow cho các tour này (liệt kê "
+                      "trước, $0; có pin thì xếp lại việc follow: mỗi bản được viết lại trong mức trần tháng, giữ "
+                      "nguyên nếu đại lý đã tự sửa).")
 AGENCY = Repair("person", "Content studio", "The agency decides: it asks for a new version or keeps its own text.",
                 "Đại lý quyết định: yêu cầu bản mới hoặc giữ nội dung của mình.")
 
@@ -24,6 +31,19 @@ COPIES = """copy AS (
               FROM gold_aa_internal.tenant_tour_versions v
              ORDER BY v.tenant_id, v.published_tour_id, v.version_number DESC) c
          WHERE c.status NOT IN ('rejected', 'failed'))"""
+# AA-1442: the newest follow of each tour (services/quality/t2_follow, stored in the source_fanout job result).
+FOLLOWS = """fol AS (
+        SELECT DISTINCT ON (j.payload ->> 'tour_id') j.payload ->> 'tour_id' AS tour_id, j.created_at,
+               j.result -> 't2_follow' AS follow
+          FROM shared.job j
+         WHERE j.kind = 'source_fanout' AND j.status = 'succeeded' AND j.result ? 't2_follow'
+         ORDER BY j.payload ->> 'tour_id', j.created_at DESC)"""
+# The copies a follow left out (the check agency_copy_not_followed; also read by scripts/aa1442/follow_copies.py).
+NOT_FOLLOWED_CTE = f"""{LIVE}, {COPIES}, {FOLLOWS}"""
+NOT_FOLLOWED_FROM = """FROM copy c JOIN live l ON l.published_id = c.published_tour_id
+                JOIN fol f ON f.tour_id = l.tour_id::text AND f.created_at >= l.text_at
+               WHERE c.created_at < l.text_at
+                 AND NOT (COALESCE(f.follow -> 'decided', '[]'::jsonb) ? c.id::text)"""
 # The moments that still have a live fact.
 ALIVE = """alive AS (SELECT DISTINCT m.segment_id FROM acp_contract.atom_segment_member m
                        JOIN act a ON a.atom_id = m.atom_id)"""
@@ -64,6 +84,25 @@ CHECKS: tuple[Check, ...] = (
           f"""WITH {LIVE}, {COPIES} SELECT count(*)::int AS n, {examples("c.id")}
                 FROM copy c JOIN live l ON l.published_id = c.published_tour_id WHERE c.created_at < l.text_at""",
           AGENCY, example=VERSION),
+    Check("agency_copy_not_followed", "agency_copies", MUST,
+          "A tour's new text was followed, but an agency's copy written before it was neither rewritten, nor queued, "
+          "nor kept with a notice.",
+          "Nội dung mới của tour đã được follow, nhưng một bản của đại lý viết trước đó không được viết lại, không "
+          "được xếp hàng, cũng không được giữ kèm thông báo.",
+          f"""WITH {NOT_FOLLOWED_CTE} SELECT count(*)::int AS n, {examples("l.tour_id")}
+              {NOT_FOLLOWED_FROM}""",
+          FOLLOW_AGAIN),
+    Check("agency_copy_refresh_failed", "agency_copies", INFO,
+          "The automatic rewrite of an agency's copy after a fact change did not finish; the copy stays older.",
+          "Lượt tự viết lại bản của đại lý sau khi dữ kiện đổi không xong; bản đó vẫn là bản cũ.",
+          """SELECT count(*)::int AS n, (array_agg(DISTINCT v.id::text ORDER BY v.id::text))[1:10] AS examples
+               FROM shared.job j
+               JOIN gold_aa_internal.tenant_tour_versions v ON v.id = (j.payload ->> 'version_id')::uuid
+              WHERE j.kind = 't2_rewrite' AND j.payload ->> 'trigger' = 'fact_change' AND v.status = 'failed'
+                AND NOT EXISTS (SELECT 1 FROM gold_aa_internal.tenant_tour_versions n
+                                 WHERE n.tenant_id = v.tenant_id AND n.published_tour_id = v.published_tour_id
+                                   AND n.version_number > v.version_number)""",
+          AGENCY, needs_empty_queue=False, example=VERSION),
     Check("agency_review_closed_by_publish", "reviews", MUST,
           "A review an agency waits for was closed although nobody answered it.",
           "Một lượt duyệt mà đại lý đang chờ đã bị đóng dù chưa ai trả lời.",

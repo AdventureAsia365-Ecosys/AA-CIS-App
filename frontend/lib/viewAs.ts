@@ -15,6 +15,8 @@
 // (2) Only app/api/view-as/route.ts may start a session: the generic /api/admin proxy refuses the start path
 // (isViewAsStartPath), and the backend answers the token only with the header VIEW_AS_BFF_HEADER.
 
+import type { PageLimits, ReasonRule } from "./pageLimits";
+
 /** The staff roles that may open a view (backend capability tenant.view_as). */
 export const VIEW_AS_ROLES = ["admin", "customer_success", "support"] as const;
 
@@ -26,12 +28,9 @@ export const VIEW_AS_PAGE = "/admin/tenants/view-as";
 export const VIEW_AS_API = "/api/view-as";
 export const VIEW_AS_QUERY_KEY = ["view-as", "current"] as const;
 
-export const MIN_MINUTES = 5;
+// technical-constant: the session table's own bound; the longest a person may pick is a setting (lib/pageLimits.ts)
 export const MAX_MINUTES = 60;
-export const DEFAULT_MINUTES = 30;
-export const MINUTE_CHOICES = [15, 30, 60] as const;
-export const REASON_MIN = 3;
-export const REASON_MAX = 500;
+// technical-constant: the ticket column holds 120 characters
 export const TICKET_MAX = 120;
 
 // The tenant reads a view-as session may make (route templates; api/core/view_as.py READ_ROUTES, same order).
@@ -196,14 +195,19 @@ export function formatCountdown(seconds: number): string {
 
 export type StartProblem = "reason" | "ticket" | "minutes" | null;
 
-/** The same checks the backend makes on the start body (a reason of 3-500 characters, a ticket of at most 120,
- *  5-60 minutes), so the dialog can say what is wrong before it sends. */
-export function startProblem(reason: string, ticket: string, minutes: number): StartProblem {
-  const r = reason.trim();
-  if (r.length < REASON_MIN || r.length > REASON_MAX) return "reason";
-  if (ticket.trim().length > TICKET_MAX) return "ticket";
-  if (!Number.isInteger(minutes) || minutes < MIN_MINUTES || minutes > MAX_MINUTES) return "minutes";
-  return null;
+/** The same checks the backend makes on the start body (the least reason length and the longest session are settings,
+ *  `limits`; a ticket of at most TICKET_MAX), so the dialog can say what is wrong before it sends. `minutes` null: the
+ *  API's default length. */
+export function startProblem(p: { reason: string; ticket: string; minutes: number | null }, rule: ReasonRule,
+  view: PageLimits["view_as"] | undefined): StartProblem {
+  if (!rule.ok(p.reason)) return "reason";
+  if (p.ticket.trim().length > TICKET_MAX) return "ticket";
+  return minutesOk(p.minutes, view) ? null : "minutes";
+}
+
+function minutesOk(minutes: number | null, view: PageLimits["view_as"] | undefined): boolean {
+  if (minutes === null || !view) return true;
+  return Number.isInteger(minutes) && minutes >= view.min_minutes && minutes <= view.max_minutes;
 }
 
 /** The cookie lifetime for a session: until its expiry, at most MAX_MINUTES, at least one second. */

@@ -695,3 +695,37 @@ async def test_the_approval_is_refused_when_a_plan_changed_after_the_fingerprint
     req = await _req(p, rid)
     assert req["phase"] == "awaiting_approval" and req["approved_fingerprint"] is None
     assert all(r["approved_plan_hash"] is None for r in (await _steps(p, rid)).values())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("environment", [None, "staging"])
+async def test_a_real_tenant_is_neither_approved_nor_applied_outside_prod(pool, monkeypatch, environment):
+    """The approve route and the saga job both read the environment themselves: unset or unknown, a live request of a
+    tenant that is not synthetic is refused at the approval, and stopped before any apply step if it got past it."""
+    if environment is None:
+        monkeypatch.delenv("ENVIRONMENT", raising=False)
+    else:
+        monkeypatch.setenv("ENVIRONMENT", environment)
+    p, tenants = pool
+    tid = await _tenant(p, tenants)
+    rid = (await _offboard(p, tid, mode="drill"))["request_id"]
+    now = datetime.now(timezone.utc) + timedelta(seconds=1)
+    fp = await _stage1_to_approval(p, tid, rid, now)
+    _switch(monkeypatch, True)
+    flag = "UPDATE shared.tenant_erasure_request SET mode = 'live', is_synthetic = $2 WHERE request_id = $1::uuid"
+    body = ar.ApproveRequest(fingerprint=fp, snapshot_id="snap-real")
+
+    await p.execute(flag, rid, False)
+    with pytest.raises(HTTPException) as e:
+        await ar.approve(rid, body, _staff(p, COGNITO))
+    assert e.value.status_code == 409 and "synthetic" in e.value.detail
+    assert (await _req(p, rid))["phase"] == "awaiting_approval"
+
+    await p.execute(flag, rid, True)
+    assert (await ar.approve(rid, body, _staff(p, COGNITO)))["phase"] == "apply"
+    await p.execute(flag, rid, False)
+    await sj.advance(p, rid, now=now)
+    req = await _req(p, rid)
+    assert req["phase"] == "failed"
+    assert [b["kind"] for b in json.loads(req["blockers"])] == ["guard"]
+    assert not any(mode == "apply" for _app, mode in await _steps(p, rid))

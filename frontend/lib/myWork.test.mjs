@@ -90,7 +90,7 @@ test("5. the target pages read the tile's filter, or open on it by default", () 
   // the Review Queue opens on the status a link names (AA-1409), pending by default
   assert.match(read("app/admin/review/page.tsx"), /useState\(link\.status\)/);
   assert.equal(statusFromSearch(""), "pending");
-  assert.match(read("app/admin/tenant-qa/compliance/page.tsx"), /useState<StateTab>\("open"\)/);
+  assert.match(read("app/admin/tenant-qa/compliance/page.tsx"), /const DEFAULT_STATE = "open"/);
 });
 
 test("5b. AA-1190 target pages read the new filters", () => {

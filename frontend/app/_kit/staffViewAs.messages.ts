@@ -12,16 +12,17 @@ export const STAFF_VIEW_AS = defineMessages(
     backing: "Going back…",
     startButton: "View as",
     startTitle: (label: string) => `View CIS as ${label}`,
-    startIntro: "You see the pages and data this role sees, read only: every change is refused. Your own sign-in is "
-      + "not changed. The view lasts at most 60 minutes and its start and end are recorded.",
+    startIntro: (max: number | null) => "You see the pages and data this role sees, read only: every change is refused. "
+      + `Your own sign-in is not changed. ${max === null ? "" : `The view lasts at most ${max} minutes. `}`
+      + "Its start and end are recorded.",
     reasonLabel: "Reason",
-    reasonHint: "Why you need to look (3 to 500 characters). Stored with the session.",
+    reasonHint: (range: string) => `Why you need to look (${range}). Stored with the session.`,
     minutesLabel: "Length",
     minutesOption: (n: number) => `${n} minutes`,
     start: "Start view",
     starting: "Starting…",
     cancel: "Cancel",
-    errReason: "Give a reason of 3 to 500 characters.",
+    errReason: (range: string) => `Give a reason of ${range}.`,
     errNotDownward: "This role can see more than you can, so you cannot view as it.",
     errOwner: "Only a platform owner can view as another role.",
     errUnknown: "This role cannot be viewed (unknown or archived).",
@@ -35,16 +36,17 @@ export const STAFF_VIEW_AS = defineMessages(
     backing: "Đang quay lại…",
     startButton: "Xem như",
     startTitle: (label: string) => `Xem CIS với vai trò ${label}`,
-    startIntro: "Bạn thấy các trang và dữ liệu vai trò này thấy, chỉ xem: mọi thay đổi đều bị từ chối. Phiên đăng nhập "
-      + "của bạn không đổi. Phiên xem kéo dài tối đa 60 phút, lúc bắt đầu và kết thúc đều được ghi lại.",
+    startIntro: (max: number | null) => "Bạn thấy các trang và dữ liệu vai trò này thấy, chỉ xem: mọi thay đổi đều bị từ chối. "
+      + `Phiên đăng nhập của bạn không đổi. ${max === null ? "" : `Phiên xem kéo dài tối đa ${max} phút. `}`
+      + "Lúc bắt đầu và kết thúc đều được ghi lại.",
     reasonLabel: "Lý do",
-    reasonHint: "Vì sao bạn cần xem (3 đến 500 ký tự). Lưu cùng phiên.",
+    reasonHint: (range: string) => `Vì sao bạn cần xem (${range}). Lưu cùng phiên.`,
     minutesLabel: "Thời lượng",
     minutesOption: (n: number) => `${n} phút`,
     start: "Bắt đầu xem",
     starting: "Đang bắt đầu…",
     cancel: "Hủy",
-    errReason: "Nhập lý do từ 3 đến 500 ký tự.",
+    errReason: (range: string) => `Nhập lý do dài ${range}.`,
     errNotDownward: "Vai trò này thấy nhiều hơn bạn, nên bạn không thể xem như vai trò đó.",
     errOwner: "Chỉ chủ sở hữu nền tảng mới xem được như vai trò khác.",
     errUnknown: "Không xem được vai trò này (không tồn tại hoặc đã lưu trữ).",

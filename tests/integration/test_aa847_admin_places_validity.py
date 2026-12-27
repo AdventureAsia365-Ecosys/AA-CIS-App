@@ -34,7 +34,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 from conftest import BATCH_ID, DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 
 from api.routers import admin_places  # noqa: E402
-from services.places import store, validity, validity_fix  # noqa: E402
+from services.places import store, validity, validity_cache, validity_fix  # noqa: E402
 from services.places.locate import Located  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
@@ -77,7 +77,7 @@ def migration_255():
 @pytest_asyncio.fixture
 async def env(monkeypatch):
     monkeypatch.setattr("api.routers.admin.ADMIN_SECRET", SECRET)
-    admin_places._validity_cache.clear()
+    validity_cache.clear()
     tag = "zq" + "".join(random.choice(string.ascii_lowercase) for _ in range(8))
     country = "Laos"
     actor = f"admin:aa847-{tag}"

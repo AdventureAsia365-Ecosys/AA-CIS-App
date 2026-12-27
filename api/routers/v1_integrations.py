@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from contextlib import nullcontext
 from typing import Optional
 from urllib.parse import quote
@@ -75,6 +76,45 @@ def _sm_client(config: Optional[BotoConfig] = None):
     return boto3.session.Session().client("secretsmanager", region_name=_SM_REGION, config=config)
 
 
+# AA-1463 (OC-113): the eight mandatory tags of the root tagging standard (FIN-03,
+# AA-CIS-Infra tools/terraform/tag_policy.json), set when a channel secret is created. Fixed
+# values of the standard, not settings: a tenant's channel credential is CIS api data, created by a
+# person's click (ManagedBy manual, not Terraform) and a credential (DataClassification restricted).
+_TAG_ENVIRONMENTS = frozenset({"dev", "staging", "prod"})
+
+
+def channel_secret_tags() -> list[dict[str, str]]:
+    """Tags for a new acp/cms/* or acp/social/* secret. Environment follows ENVIRONMENT when it
+    names a real environment; anything else (unset, "test") says dev, the only account today."""
+    environment = os.environ.get("ENVIRONMENT", "").strip().lower()
+    if environment not in _TAG_ENVIRONMENTS:
+        environment = "dev"
+    tags = {
+        "Environment": environment,
+        "Project": "aa-ecosys",
+        "App": "cis",
+        "Component": "api",
+        "Owner": "tech-lead",
+        "ManagedBy": "manual",
+        "CostCenter": "technology",
+        "DataClassification": "restricted",
+    }
+    return [{"Key": k, "Value": v} for k, v in tags.items()]
+
+
+def _create_tagged_secret(client, secret_key: str, payload: str) -> None:
+    """create_secret with the mandatory tags. A CreateSecret with Tags also needs TagResource: when
+    the task role does not have it yet (Infra grant not applied), create the secret untagged rather
+    than fail the tenant's click; the infra tag backfill tool tags it later."""
+    try:
+        client.create_secret(Name=secret_key, SecretString=payload, Tags=channel_secret_tags())
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") != "AccessDeniedException":
+            raise
+        client.create_secret(Name=secret_key, SecretString=payload)
+        logger.warning("integration_secret_created_untagged", secret_key=secret_key)
+
+
 def _put_secret(secret_key: str, value: dict) -> None:
     """Create-or-update — same net effect as v1_s4_blog.py's cms_secret_key convention, just
     given a real writer for the first time (that router only ever built the key string, never
@@ -82,7 +122,7 @@ def _put_secret(secret_key: str, value: dict) -> None:
     client = _sm_client()
     payload = json.dumps(value)
     try:
-        client.create_secret(Name=secret_key, SecretString=payload)
+        _create_tagged_secret(client, secret_key, payload)
         logger.info("integration_secret_created", secret_key=secret_key)
     except ClientError as exc:
         if exc.response.get("Error", {}).get("Code") == "ResourceExistsException":

@@ -171,8 +171,9 @@ async def test_deploy_gate_safe_when_idle():
                       # + AA-1368 (the daily Review Queue assignment pass)
                       "exempt_kinds": ["ai_usage_rollup", "compliance_db_checks", "llm_connection_probe",
                                        "llm_model_lifecycle_sync", "llm_route_watch", "ops_external_check",
-                                       "ops_status_sample", "quality_funnel_watch", "review_assignment_tick",
-                                       "tour_sync_check"],   # AA-1428 (the read-only tour sync check)
+                                       "ops_status_sample", "place_card_sample", "quality_funnel_watch",
+                                       "review_assignment_tick",
+                                       "tour_sync_check"],   # AA-1428 (the read-only tour sync check), AA-1402
                       "open_waves": 0, "blocking_kinds": result["blocking_kinds"], "blocking_running": {},
                       # + AA-1024 G3 (c): ECS exec scripts running (heartbeat list off in the unit conftest)
                       "blocking_due": {}, "exec_scripts": [], "exec_scripts_error": None, "blocked_by": []}

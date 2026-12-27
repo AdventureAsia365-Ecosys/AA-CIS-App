@@ -310,7 +310,7 @@ def _audit_rows(conn):
 
 def _before(**kw):
     row = {"plan_tier": "starter", "plan_id": uuid.uuid4(), "rate_limit_rpm": 60,
-           "is_active": True, "cancelled_at": None}
+           "is_active": True, "cancelled_at": None, "kind": "agency"}
     row.update(kw)
     return row
 

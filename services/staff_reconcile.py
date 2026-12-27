@@ -210,12 +210,15 @@ KNOWN_E2E_STAFF: "MappingProxyType[str, KnownE2E]" = MappingProxyType({
         groups=frozenset({CIS_CUSTOM_GROUP, BOOKING_CUSTOM_GROUP}),
         directory_role=e2e_staff.E2E_CUSTOM_MAKER_TEST_STAFF_ROLE),
     # AA-1176 A10h (S288): the Dev-only E2E owner, exactly cis-admin + booking-admin, its directory row an admin with
-    # the owner marker (CIS 473) and the Booking admin grant. NOT read-only, unlike every other entry.
+    # the owner marker (CIS 473) and the Booking admin grant. NOT read-only, unlike every other entry. AA-1467 A10h-2
+    # (S320): or the same plus crm-platform-admin (CRM platform-admin writes on synthetic agencies only).
     e2e_staff.E2E_OWNER_TEST_STAFF_EMAIL: KnownE2E(
         clause="ADR 0006a A10h",
         reason=("Dev-only E2E owner (agent live checks): an administrator with the owner marker, never the business "
-                "owner; not read-only in CIS or Booking; no CRM administrator group."),
-        groups=frozenset({"cis-admin", "booking-admin"}), directory_role=e2e_staff.E2E_OWNER_TEST_STAFF_ROLE),
+                "owner; not read-only in CIS or Booking; with the CRM administrator group (ADR 0006a A10h-2) it "
+                "creates and invites the owner of synthetic CRM agencies only."),
+        groups=e2e_staff.E2E_OWNER_GROUPS, directory_role=e2e_staff.E2E_OWNER_TEST_STAFF_ROLE,
+        other_groups=(e2e_staff.E2E_OWNER_CRM_ADMIN_GROUPS,)),
     # AA-1429 A10i (S315): the Dev-only Content Team E2E account, exactly cis-content, its directory row the built-in
     # content role without a custom role; read-only with two writes on synthetic tours (save, send for approval).
     e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL: KnownE2E(
@@ -473,8 +476,8 @@ def reconcile(raw_users: list[dict], raw_groups: dict[str, Optional[list[dict]]]
                                 "status": u.status, "groups": _sorted_groups(u.groups), "reason": reason,
                                 "row_username": row.get("username") if row else None})
             continue
-        row_drift = _row_drift(row, u, booking_grant.get(row["id"]),
-                               crm_grant.get(row["id"], set()) if crm_directory else None)
+        crm_roles = _expected_crm_roles(crm_grant.get(row["id"], set()) if crm_directory else None, spec, u)
+        row_drift = _row_drift(row, u, booking_grant.get(row["id"]), crm_roles)
         drift.extend(row_drift)
         if (spec is not None and spec.directory_role is not None and not row_drift
                 and spec.allows(u.groups) and row.get("role") == spec.directory_role):
@@ -550,6 +553,15 @@ def reconcile(raw_users: list[dict], raw_groups: dict[str, Optional[list[dict]]]
 def _crm_roles_from_groups(groups: Iterable[str]) -> list[str]:
     held = set(groups)
     return [role for group, role in CRM_GROUP_ROLES if group in held]
+
+
+def _expected_crm_roles(granted: Optional[set[str]], spec: Optional[KnownE2E], u: CognitoUser) -> Optional[set[str]]:
+    """The CRM roles the row should hold: its grants, or (AA-1467, A10h-2) for a known E2E identity in one of its
+    allowed sets the CRM roles of that set (the trigger map and the AA-CIS-Infra identity tool give an E2E identity its
+    CRM group, never a directory grant: require_e2e_test_scope refuses CRM roles). None = not compared."""
+    if granted is not None and spec is not None and spec.allows(u.groups):
+        return set(_crm_roles_from_groups(u.groups))
+    return granted
 
 
 def _row_drift(row: dict, u: CognitoUser, grant_role: Optional[str],

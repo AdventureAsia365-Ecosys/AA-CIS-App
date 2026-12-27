@@ -16,6 +16,9 @@
 // Server-render safe: on the server and during hydration the language is `initialLang` (default English), so the
 // HTML React hydrates always matches; right after hydration useSyncExternalStore switches to the stored choice. An
 // app that renders per request may read the cookie in a server layout and pass `initialLang` to avoid that switch.
+// Every reader subscribes to the store itself; the provider hands down the store, never the current language. React
+// hydrates a <Suspense> boundary after the provider: a language in the context has already switched by then, so the
+// boundary's first text would differ from its server HTML (React error 418, the part is drawn again from nothing).
 // React Compiler safe: no setState-in-effect; the only mutation is the explicit setLang handler.
 
 import { createContext, createElement, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
@@ -25,30 +28,33 @@ import {
 import { formatUsd, type MoneyOptions } from "./format";
 import { formatDate, formatDateTime } from "./tokens";
 
-interface LangState {
-  lang: Lang;
-  setLang: (lang: Lang) => void;
+interface LangSource {
+  store: Pick<LangStore, "subscribe" | "getSnapshot" | "setLang">;
+  initialLang: Lang;
 }
 
-const NO_STORE: LangState = { lang: DEFAULT_LANG, setLang: () => {} };
-const LangContext = createContext<LangState>(NO_STORE);
+const ENGLISH_ONLY: LangSource = {
+  store: { subscribe: () => () => {}, getSnapshot: () => DEFAULT_LANG, setLang: () => {} },
+  initialLang: DEFAULT_LANG,
+};
+const LangContext = createContext<LangSource>(ENGLISH_ONLY);
 
 export function I18nProvider({
   store, initialLang = DEFAULT_LANG, children,
 }: { store: LangStore; initialLang?: Lang; children?: ReactNode }) {
-  const lang = useSyncExternalStore(store.subscribe, store.getSnapshot, () => initialLang);
-  const value = useMemo<LangState>(() => ({ lang, setLang: store.setLang }), [lang, store]);
+  const value = useMemo<LangSource>(() => ({ store, initialLang }), [store, initialLang]);
   return createElement(LangContext.Provider, { value }, children);
 }
 
 /** The current UI language ("en" outside a provider). */
 export function useLang(): Lang {
-  return useContext(LangContext).lang;
+  const { store, initialLang } = useContext(LangContext);
+  return useSyncExternalStore(store.subscribe, store.getSnapshot, () => initialLang);
 }
 
 /** The setter for the UI language (a no-op outside a provider). */
 export function useSetLang(): (lang: Lang) => void {
-  return useContext(LangContext).setLang;
+  return useContext(LangContext).store.setLang;
 }
 
 /** The `t` function of one catalogue in the current language. */

@@ -27,10 +27,10 @@ import type { Capability } from "./rbac";
 export type NavIcon =
   | "overview" | "myWork" | "appHealth" | "reports" | "dataCoverage"
   | "tenants" | "agencies" | "erasure" | "plans" | "assignments"
-  | "upload" | "sheetReconcile" | "rewrite" | "review" | "master" | "atoms" | "places" | "placeCards" | "photos" | "facts" | "supply"
+  | "upload" | "sheetReconcile" | "rewrite" | "review" | "master" | "toursMissing" | "atoms" | "places" | "placeCards" | "photos" | "facts" | "supply"
   | "aaContent" | "referencePrices" | "contentWorkspace"
   | "seo" | "settings"
-  | "quality" | "trace" | "reviewLog" | "slate" | "compliance"
+  | "quality" | "reviewLog" | "slate" | "compliance"
   | "aiGateway" | "spend" | "usage"
   | "lab" | "writingMemory" | "evalRuns" | "decisions"
   | "staff" | "roles" | "security" | "audit" | "jobs" | "alerts" | "infra" | "apiDocs" | "dataModel" | "docs" | "uiKit" | "productMap"
@@ -51,6 +51,8 @@ export interface IaItem {
   capabilities?: readonly Capability[];
   /** AA-1366 follow-up: the signed-in person's own page (outside /admin, no PAGE_RULE): shown to every staff member. */
   personal?: boolean;
+  /** AA-1316: this page has no tab of its own (lib/roleTabs.ts): it shows to the roles that see the tab named here. */
+  withTab?: string;
 }
 
 export interface IaGroup {
@@ -90,7 +92,7 @@ export const ADMIN_IA: IaGroup[] = [
     { href: "/admin/tenants/plans", label: "Plans & add-ons", icon: "plans" },
   ] },
   { label: "AA Catalogue", items: [
-    { href: "/admin/upload", label: "Upload (S0)", icon: "upload" },
+    { href: "/admin/upload", label: "Import tours", icon: "upload" },
     // AA-1415: the content team's sheet tours next to the tours in CIS (read only; PAGE_RULES of /admin/upload)
     { href: "/admin/upload/reconcile", label: "Sheet reconcile", icon: "sheetReconcile" },
     // AA-1148: hand-made tours tied to an AA supplier, and the supplier links of the old tours
@@ -98,6 +100,8 @@ export const ADMIN_IA: IaGroup[] = [
     { href: "/admin/s1-rewrite", label: "Rewrite (S1)", icon: "rewrite" },
     { href: "/admin/review", label: "Review Queue", icon: "review" },
     { href: "/admin/master-content", label: "Master Content", icon: "master" },
+    // AA-1316: which live tours miss data, by country; each row opens its workspace (/admin/tours/<key>, AA-1436)
+    { href: "/admin/tours", label: "Tours missing data", icon: "toursMissing", withTab: "master-content" },
     { href: "/admin/atom-curation", label: "Atoms & routes", icon: "atoms" },
     { href: "/admin/places", label: "Places", icon: "places" },
     // AA-1039 R6 rest (IA §6.2, Places & photos): the place cards (was the Cards tab of Content quality), TENANT_QA
@@ -116,7 +120,6 @@ export const ADMIN_IA: IaGroup[] = [
   ] },
   { label: "Tenant content QA", items: [
     { href: "/admin/tenant-qa/quality", label: "Content quality", icon: "quality" },
-    { href: "/admin/tenant-qa/trace", label: "Content Trace", icon: "trace" },
     { href: "/admin/tenant-qa/review-log", label: "Review log", icon: "reviewLog" },
     { href: "/admin/tenant-qa/slate", label: "Slate", icon: "slate" },
     // AA-1039 R6 slice 2: the AA-subject gate holds and the retired-tour flags of live posts (root ADR 0019 d20 / d21).
@@ -202,7 +205,9 @@ export const ADMIN_ROUTE_MOVES: RouteMove[] = [
   { from: "/admin/content-quality", query: { key: "tab", value: "cards" }, to: "/admin/places/cards" },
   { from: "/admin/tenant-qa/quality", query: { key: "tab", value: "cards" }, to: "/admin/places/cards" },
   { from: "/admin/content-quality", to: "/admin/tenant-qa/quality" },
-  { from: "/admin/tenant-activity", to: "/admin/tenant-qa/trace" },
+  // AA-1309: Content Trace became the drawer of Content quality; its links keep their query (tenant, q, channel, …).
+  { from: "/admin/tenant-activity", to: "/admin/tenant-qa/quality" },
+  { from: "/admin/tenant-qa/trace", to: "/admin/tenant-qa/quality" },
   { from: "/admin/platform-stats", to: "/admin/tenant-qa/review-log" },
   // Slate was section 05 of the atom-curation page; it is tenant content, so it moved to Tenant content QA.
   { from: "/admin/atom-curation", query: { key: "section", value: "slate" }, to: "/admin/tenant-qa/slate" },

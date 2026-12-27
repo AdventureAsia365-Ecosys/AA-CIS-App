@@ -120,8 +120,9 @@ test("the Cost Operations tree keeps the cost on the right of a wrapping row (N1
   assert.equal([...src.matchAll(/style=\{\{ \.\.\.TREE_COST/g)].length, 2, "group and node cost both use TREE_COST");
 });
 
-test("the Tenants detail tab strip is the kit Tabs (N3)", () => {
+test("the Tenants detail tab strips are the kit RecordLayout and Tabs (N3, AA-1308)", () => {
   const src = read(APP_DIR, "tenants/_components/TenantDetail.tsx");  // AA-1039 R6 rest: the panel moved there
-  assert.match(src, /<Tabs variant="underline"[\s\S]{0,400}?active=\{tab\}/);
+  assert.match(src, /<RecordLayout[\s\S]*?tabs=\{\{[\s\S]{0,200}?active: tab, onChange: showTab/);
+  assert.match(src, /<Tabs tabs=\{views\.map[\s\S]{0,120}?active=\{view\}/);
   assert.doesNotMatch(src, /TABS\.map\(t => \(\s*<button/);
 });

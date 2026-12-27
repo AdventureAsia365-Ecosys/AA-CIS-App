@@ -1,14 +1,10 @@
-// app/admin/_components/components.messages.ts — AA-994: the small shared admin components (FilterBar, Pagination,
+// app/admin/_components/components.messages.ts — AA-994: the small shared admin components (Pagination,
 // SocialContentSubNav, TenantSelect, WritingReasonChips), English and Vietnamese.
 
 import { defineMessages } from "../../_kit/core/i18n";
 
 export const M = defineMessages(
   {
-    // FilterBar
-    search: "Search…",
-    clearSearch: "Clear search",
-    all: "All",
     // Pagination
     previousPage: "Previous page",
     nextPage: "Next page",
@@ -19,7 +15,6 @@ export const M = defineMessages(
     navScore: "03 · Score",
     navRouteHub: "04 · Route/Hub",
     navQuality: "Content quality",
-    navContentTrace: "Content Trace",
     navReviewLog: "Review log",
     navSlate: "Slate",
     navCompliance: "Compliance",
@@ -43,7 +38,6 @@ export const M = defineMessages(
     reasonGroup: (label: string) => `${label}: reason for this action`,
     suggested: " (suggested)",
     // auditPanels
-    panelFailed: "Could not load this panel",
     filter: "Filter…",
     noRowsMatch: "No rows match the current column filter(s).",
     // AdminLiveWriter
@@ -51,9 +45,6 @@ export const M = defineMessages(
     starting: "Starting…",
   },
   {
-    search: "Tìm kiếm…",
-    clearSearch: "Xoá tìm kiếm",
-    all: "Tất cả",
     previousPage: "Trang trước",
     nextPage: "Trang sau",
     rangeOf: (from: number, to: number, total: number) => `${from}–${to} trên ${total}`,
@@ -62,7 +53,6 @@ export const M = defineMessages(
     navScore: "03 · Chấm điểm",
     navRouteHub: "04 · Route/Hub",
     navQuality: "Chất lượng nội dung",
-    navContentTrace: "Truy vết nội dung",
     navReviewLog: "Nhật ký duyệt",
     navSlate: "Slate",
     navCompliance: "Tuân thủ",
@@ -81,7 +71,6 @@ export const M = defineMessages(
     why: "Lý do",
     reasonGroup: (label: string) => `${label}: lý do của thao tác này`,
     suggested: " (gợi ý)",
-    panelFailed: "Không tải được bảng này",
     filter: "Lọc…",
     noRowsMatch: "Không có dòng nào khớp bộ lọc cột hiện tại.",
     rewriting: "Đang viết lại",

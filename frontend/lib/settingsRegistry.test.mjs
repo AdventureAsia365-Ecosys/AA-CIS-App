@@ -8,18 +8,20 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
-  actorLabel, actorText, badgesOf, boundsText, decisionBody, decisionPath, directionWords, draftProblem, draftText,
+  actorLabel, actorText, badgesOf, boundsText, decisionBody, decisionPath, directionWords, draftProblems, draftText,
   formatValue, groupByArea, guideFor, historyPath, nowExample, parseDraft, parseNumber, proposalBody, proposalPath,
   registryPath, valuesInForce, withValue, PLATFORM_SCOPE, historyTenant, scopeOptions, scopeReady, scopeTarget,
   scopeTenant, searchSettings, tenantScoped, matchesInArea, searchAreaCounts, searchAreaPicked, approvedVersion,
   scheduledOf, openProposal, tenantProposals, nextScheduleDelay,
-  canApplyAtOnce, lastChangeState, isScheduled, loadProblem, effectiveInPast, localMinute, PROBLEM_IDS, agencyScoped,
+  approvesByDefault, canApplyAtOnce, lastChangeState, isScheduled, loadProblem, effectiveInPast, localMinute, PROBLEM_IDS, agencyScoped,
   agencyNames, effectiveShown, agencyFeatureSwitch, hasScopeChoice, initialScope, platformSwitchWarning, agencyOptions,
   agenciesPath, allAgencies, AGENCIES_API, loosens,
 } from "./settingsRegistry.ts";
+import { reasonRule } from "./pageLimits.ts";
 import { canReadAdminPath, canWriteAdminPath } from "./rbac.ts";
 import { ADMIN_IA } from "./adminIa.ts";
 
+const RULE = reasonRule(20);
 const INT = { key: "cis.publish.daily_limit_default", app: "cis", area: "publish", label: "Daily publish limit",
   description: "Posts per day.", value_type: "int", unit: "posts/day", min_value: 1, max_value: 1000,
   allowed_values: null, default_value: 20, scope_kind: "platform", impact: "high", approval: "maker_checker",
@@ -82,11 +84,11 @@ test("parseDraft follows the definition (the reader's rules)", () => {
 
 test("the form needs a 20-character reason and, where required, evidence", () => {
   const draft = { text: "25", reason: "short", evidence: "", effectiveFrom: "", apply: true };
-  assert.deepEqual(draftProblem(INT, draft), { id: "reasonShort", arg: "20" });
+  assert.deepEqual(draftProblems(INT, draft, RULE), { reason: { id: "reasonShort", arg: "20" } });
   const ok = { ...draft, reason: "lower the default for the trial period" };
-  assert.equal(draftProblem(INT, ok), null);
-  assert.deepEqual(draftProblem(RATIO, { ...ok, text: "3.364" }), { id: "evidence" });
-  assert.equal(draftProblem(RATIO, { ...ok, text: "3.364", evidence: "replay:zz-1" }), null);
+  assert.deepEqual(draftProblems(INT, ok, RULE), {});
+  assert.deepEqual(draftProblems(RATIO, { ...ok, text: "3.364" }, RULE), { evidence: { id: "evidence" } });
+  assert.deepEqual(draftProblems(RATIO, { ...ok, text: "3.364", evidence: "replay:zz-1" }, RULE), {});
   const body = proposalBody(INT, { version: 2 }, { ...ok, evidence: " ", effectiveFrom: "" });
   assert.deepEqual(body, { value: 25, reason: "lower the default for the trial period", evidence_ref: null,
     effective_from: null, base_version: 2, apply: true });
@@ -181,7 +183,7 @@ test("a decimal key takes a decimal comma or point; a whole-number key takes dig
   assert.deepEqual(parseNumber("", false), { error: { id: "number" } });
   const ok = { text: "3,364", reason: "the replay of stored blogs measured it", evidence: "replay:zz-1",
     effectiveFrom: "", apply: true };
-  assert.equal(draftProblem(RATIO, ok), null);
+  assert.deepEqual(draftProblems(RATIO, ok, RULE), {});
   assert.equal(proposalBody(RATIO, { version: 0 }, ok).value, 3.364);
 });
 
@@ -354,8 +356,8 @@ test("a change may not be dated in the past; the input's min is now, to the minu
   assert.equal(effectiveInPast("2026-11-14T09:00:00Z", NOW), true);
   assert.equal(effectiveInPast("2026-11-14T09:58:00Z", NOW), false);           // inside the grace: counts as now
   assert.equal(effectiveInPast("2026-11-15T09:00:00Z", NOW), false);
-  assert.deepEqual(draftProblem(INT, { ...ok, effectiveFrom: "2026-11-13T09:00:00Z" }, NOW), { id: "effectivePast" });
-  assert.equal(draftProblem(INT, { ...ok, effectiveFrom: "2026-11-20T09:00:00Z" }, NOW), null);
+  assert.deepEqual(draftProblems(INT, { ...ok, effectiveFrom: "2026-11-13T09:00:00Z" }, RULE, NOW), { effectiveFrom: { id: "effectivePast" } });
+  assert.deepEqual(draftProblems(INT, { ...ok, effectiveFrom: "2026-11-20T09:00:00Z" }, RULE, NOW), {});
   assert.match(localMinute(new Date(2026, 10, 4, 9, 5, 30)), /^2026-11-04T09:05$/);
 });
 
@@ -420,6 +422,19 @@ test("save and approve: a single-approval key may apply at once even while two-p
   assert.equal(canApplyAtOnce({ approval: "single" }, true), true);
   assert.equal(canApplyAtOnce({ approval: "maker_checker" }, true), false);
   assert.equal(canApplyAtOnce({ approval: "maker_checker" }, false), true);
+});
+
+test("approve it now starts ticked only for a key that needs one approval (AA-1311)", () => {
+  assert.equal(approvesByDefault({ approval: "single" }, false), true);
+  assert.equal(approvesByDefault({ approval: "single" }, true), true);
+  assert.equal(approvesByDefault({ approval: "maker_checker" }, false), false);   // allowed, but not the default
+  assert.equal(approvesByDefault({ approval: "maker_checker" }, true), false);
+});
+
+test("the form names every problem at its own field (AA-1311)", () => {
+  const draft = { text: "abc", reason: "short", evidence: "", effectiveFrom: "2026-11-13T09:00:00Z", apply: false };
+  assert.deepEqual(Object.keys(draftProblems(RATIO, draft, RULE, new Date("2026-11-14T09:00:00Z"))),
+    ["value", "reason", "evidence", "effectiveFrom"]);
 });
 
 test("a 503 is 'not set up yet' only for the registry's own codes; the CRM or the database not answering is a retry", () => {

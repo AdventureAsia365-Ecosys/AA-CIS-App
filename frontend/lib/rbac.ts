@@ -205,8 +205,8 @@ export const PAGE_RULES: PageRule[] = [
   { prefix: "/admin/places", caps: ["ops.read", "places.read"], roles: CONTENT_WORKERS },   // AA-847 — coverage, validity, fixes
   { prefix: "/admin/seo-intelligence", caps: ["content.settings.write"], roles: ["admin", "content_lead"] },  // AA-705
   { prefix: "/admin/atom-curation", caps: ["atoms.write"], roles: ["admin", "content_lead"] },     // AA-527
-  // AA-1039 (S266) — Tenant content QA: quality (was /admin/content-quality, AA-769), trace (was
-  // /admin/tenant-activity, AA-551), review-log (was /admin/platform-stats, AA-560) and slate (was atom-curation
+  // AA-1039 (S266) — Tenant content QA: quality (was /admin/content-quality, AA-769, and since
+  // AA-1309 also /admin/tenant-activity and /admin/tenant-qa/trace), review-log (was /admin/platform-stats, AA-560) and slate (was atom-curation
   // section 05). The old URLs are 307s in next.config.ts (lib/adminIa.ts), which run before proxy.ts.
   // AA-1035 R2 close-out (matrix "Tenant QA: customer_success R (own)"): the Content quality page for the own book
   // (backend tenant_content.book.read, filtered to the caller's scope; no labels, no writes). Before the group rule.

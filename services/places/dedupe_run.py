@@ -15,9 +15,15 @@ Per country, every run (no incremental watermark: shared.destinations has no upd
      `held_volume`, an alert; otherwise merges in batches of 50 per transaction, each batch enqueueing the graph build
      in the same transaction (catalog._live_stop hides stops on a merged id until the next build).
 After all countries (mode apply): the dangling-pointer repoint and the root assertion.
+
+The rules are pure Python and take seconds to tens of seconds for a large country, so every step that walks the pairs
+runs in a thread (asyncio.to_thread, AA-1474): on the event loop it kept the worker from claiming jobs. The steps of a
+run are awaited one after another, and a step in a thread only reads what it is given and returns its result; the
+coroutine alone changes `verdicts`, `ctx` and `out`, between steps.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Awaitable, Callable, Optional
 
@@ -83,27 +89,33 @@ async def _alert_held(pool, country: str, outside: int, limit: int, job_id: Opti
         logger.warning("place_dedupe_alert_failed", country=country, error=str(e)[:200])
 
 
-async def _model_band(pool, rows_by_id: dict, plan: dd.Plan, verdicts: dict, cache: dict, pins: dict,
+def _band_lookup(rows_by_id: dict, plan: dd.Plan, verdicts: dict, cache: dict, names: list) -> tuple[dict, list, int]:
+    """The llm pairs of a plan between two usable rows, highest score first: (cached verdicts of the same input hash,
+    the pairs with no verdict as (lo, hi, decision, hash), how many llm pairs there are). Changes nothing."""
+    found, need, band = {}, [], 0
+    for (lo, hi), dec in sorted(plan.decisions.items(), key=lambda kv: (-kv[1].score, kv[0])):
+        if dec.decision != dd.LLM or lo not in rows_by_id or hi not in rows_by_id:
+            continue            # a clash-check pair with an already merged row: only a pin matters there
+        band += 1
+        if (lo, hi) in verdicts:
+            continue
+        h = dd.input_hash(dd.pair_input(rows_by_id[lo], rows_by_id[hi], dec), names)
+        v = cache.get((lo, hi, h))
+        if v is not None:
+            found[(lo, hi)] = v
+        else:
+            need.append((lo, hi, dec, h))
+    return found, need, band
+
+
+async def _model_band(pool, rows_by_id: dict, plan: dd.Plan, verdicts: dict, cache: dict,
                       models: Models, budget_left: list, job_id: Optional[str], out: dict) -> None:
     """Fill `verdicts` for the llm pairs of a plan: a pin, a cached verdict of the same input hash, or (when the
     models are enabled and the per-run cap allows) a new two-model verdict, saved."""
-    need = []
-    for (lo, hi), dec in sorted(plan.decisions.items(), key=lambda kv: (-kv[1].score, kv[0])):
-        if dec.decision != dd.LLM or (lo, hi) in verdicts:
-            continue
-        if lo not in rows_by_id or hi not in rows_by_id:
-            continue            # a clash-check pair with an already merged row: only a pin matters there
-        a, b = rows_by_id[lo], rows_by_id[hi]
-        h = dd.input_hash(dd.pair_input(a, b, dec), models.names)
-        v = cache.get((lo, hi, h))
-        if v is not None:
-            verdicts[(lo, hi)] = v
-        else:
-            need.append((lo, hi, dec, h))
-    out["band_pairs"] = out.get("band_pairs", 0) + sum(
-        1 for (lo, hi), d in plan.decisions.items() if d.decision == dd.LLM and lo in rows_by_id and hi in rows_by_id)
-    out["band_cached"] = out.get("band_cached", 0) + sum(
-        1 for (lo, hi), d in plan.decisions.items() if d.decision == dd.LLM and (lo, hi) in verdicts)
+    found, need, band = await asyncio.to_thread(_band_lookup, rows_by_id, plan, verdicts, cache, models.names)
+    verdicts.update(found)
+    out["band_pairs"] = out.get("band_pairs", 0) + band
+    out["band_cached"] = out.get("band_cached", 0) + band - len(need)
     if not need or not models.enabled:
         out["band_unasked"] = out.get("band_unasked", 0) + len(need)
         return
@@ -172,6 +184,22 @@ async def _apply_country(pool, plan: dd.Plan, undos: list, *, job_id: Optional[s
     out.update(applied=applied, apply_skipped=skipped, tour_place_repointed=tp_rows, undone=undone)
 
 
+def _recheck_merges(active: list[dict], rows_by_id: dict, merged_rows: dict, keeper_of_merged: dict,
+                    ctx: dd.Ctx) -> tuple[list, list]:
+    """(undos, conflicts) of a country's active merges against the current rows (dd.recheck). Changes nothing."""
+    undos, conflicts = [], []
+    for m in active:
+        k, mr = rows_by_id.get(m["keeper_id"]), merged_rows.get(m["merged_id"])
+        if k is None or mr is None or keeper_of_merged.get(mr.id) != k.id:
+            continue
+        verdict = dd.recheck(k, mr, m["decided_by"], ctx)
+        if verdict and verdict[0] == "undo":
+            undos.append({"merge_id": m["id"], "merged_id": mr.id, "keeper_id": k.id, "reason": verdict[1]})
+        elif verdict:
+            conflicts.append({"merge_id": m["id"], "reason": verdict[1]})
+    return undos, conflicts
+
+
 async def run(pool, *, mode: str = "apply", country: Optional[str] = None, models: Optional[Models] = None,
               job_id: Optional[str] = None, max_pairs: int = dd.MAX_PAIRS_PER_RUN, progress=None) -> dict:
     """One run. mode 'apply' writes for countries in mode apply (allow-list); 'dry_run' never writes."""
@@ -191,7 +219,7 @@ async def run(pool, *, mode: str = "apply", country: Optional[str] = None, model
         listed = allow.get(ckey)
         out: dict = {"listed": listed["mode"] if listed else None, "usable": len(rows)}
         rows_by_id = {r.id: r for r in rows}
-        locs = dd.localities_of(rows)
+        locs = await asyncio.to_thread(dd.localities_of, rows)
         ctx = dd.Ctx(localities=locs.get(ckey, frozenset()))
         country_merged = {k: v for k, v in merged.items() if k in rows_by_id}
         async with pool.acquire() as conn:
@@ -199,31 +227,23 @@ async def run(pool, *, mode: str = "apply", country: Optional[str] = None, model
                                                                          for r in v])
         verdicts = dict(pins)
         # pass 1: rules + pins → the soft keeps the embedding may promote
-        plan = dd.plan_country(rows, verdicts, ctx, merged=country_merged)
+        plan = await asyncio.to_thread(dd.plan_country, rows, verdicts, ctx, merged=country_merged)
         promote = [k for k, d in plan.decisions.items() if d.decision == dd.KEEP and d.embed_candidate]
         if promote:
             async with pool.acquire() as conn:
                 ctx.embedding_cos = await merges.embedding_cosines(conn, promote)
             out["embedding_checked"] = len(promote)
             out["embedding_promoted"] = sum(1 for k in promote if ctx.embedding_cos.get(k, 0.0) >= dd.EMBED_COS)
-            plan = dd.plan_country(rows, verdicts, ctx, merged=country_merged)
+            plan = await asyncio.to_thread(dd.plan_country, rows, verdicts, ctx, merged=country_merged)
         # model band: cached verdicts for everyone, new calls for listed countries only
         band_models = models if listed else Models(None, None, models.names)
-        await _model_band(pool, rows_by_id, plan, verdicts, cache, pins, band_models, budget_left, job_id, out)
-        plan = dd.plan_country(rows, verdicts, ctx, merged=country_merged)
+        await _model_band(pool, rows_by_id, plan, verdicts, cache, band_models, budget_left, job_id, out)
+        plan = await asyncio.to_thread(dd.plan_country, rows, verdicts, ctx, merged=country_merged)
         # re-check of the job's existing merges
-        undos, merge_conflicts = [], []
         async with pool.acquire() as conn:
             active = await _active_merges(conn, ckey)
-        for m in active:
-            k, mr = rows_by_id.get(m["keeper_id"]), merged_rows.get(m["merged_id"])
-            if k is None or mr is None or keeper_of_merged.get(mr.id) != k.id:
-                continue
-            verdict = dd.recheck(k, mr, m["decided_by"], ctx)
-            if verdict and verdict[0] == "undo":
-                undos.append({"merge_id": m["id"], "merged_id": mr.id, "keeper_id": k.id, "reason": verdict[1]})
-            elif verdict:
-                merge_conflicts.append({"merge_id": m["id"], "reason": verdict[1]})
+        undos, merge_conflicts = await asyncio.to_thread(_recheck_merges, active, rows_by_id, merged_rows,
+                                                         keeper_of_merged, ctx)
         changes = plan.diff() + [["undo", u["merged_id"]] for u in undos]
         # the whole diff (an approval stores it; ~80 bytes per change), the other lists capped
         out.update(plan.summary(), diff=changes, diff_size=len(changes),

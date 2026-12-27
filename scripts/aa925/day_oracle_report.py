@@ -23,12 +23,24 @@ One-off ECS task on the current api task definition (the image has no scripts/):
 services/quality/day_oracle from that extracted archive by file path (importlib), registered under their
 package names, so the image's older modules are not used. Without it (after the deploy) the image's own
 modules run. ``--wilson K N`` prints the Wilson 95% lower bound of a precision read and exits.
+
+AA-1468 (D6 b), offline, no database, $0 (run on a saved report):
+
+  python3 -m scripts.aa925.day_oracle_report --labels-template day-oracle.json > labels.json
+      one entry per sample (code, tour id, version id, correct: null, by: null) for the tech lead to label: correct
+      true = the code was right about this tour. An agent may pre-label with by "agent": shown, never counted
+      ("not counted for TL-10").
+  python3 -m scripts.aa925.day_oracle_report --precision day-oracle.json --labels labels.json [--wave-size 50]
+      per code: tech-lead precision, Wilson bound, whether it may enforce under the two settings
+      (services/quality/day_oracle_gate.py), its hit rate on set A, the expected rewrites per wave, and the codes that
+      never fired (removal candidates). The counts go into services/quality/day_oracle_precision.json.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
 import importlib.util
+import json
 import math
 import os
 import random
@@ -198,13 +210,64 @@ def summary_lines(report: dict) -> list[str]:
     return lines
 
 
+def labels_template(report: dict) -> list[dict]:
+    """AA-1468: one label entry per stored sample of every set (no body text: ids, code and the finding)."""
+    out = []
+    for part in report.get("sets") or []:
+        for code, samples in sorted((part.get("samples") or {}).items()):
+            for smp in samples:
+                out.append({"set": part.get("set"), "code": code, "tour_id": smp.get("tour_id"),
+                            "gc_id": smp.get("gc_id"), "detail": smp.get("detail"), "correct": None, "by": None})
+    return out
+
+
+def precision_read(report: dict, labels: list[dict], *, wave_size: int, floor: Optional[float] = None,
+                   min_labels: Optional[int] = None) -> dict:
+    """AA-1468: per day-oracle code, the tech-lead precision and enforce verdict (services/quality/day_oracle_gate.py),
+    the hit rate on the published set and the expected rewrites per wave; plus the codes that never fired."""
+    from services.quality import day_oracle_gate as gate
+
+    counted = gate.count_labels(labels)
+    parts = report.get("sets") or []
+    base = next((p for p in parts if str(p.get("set", "")).startswith("A")), parts[0] if parts else {})
+    rows = int(base.get("rows") or 0)
+    fired = {c for p in parts for c, n in (p.get("counts") or {}).items() if n}
+    codes = sorted(set(report.get("modes") or {}) | set(counted))
+    per_code = []
+    for code in codes:
+        v = gate.verdict(code, counted.get(code, {}), floor=floor, min_labels=min_labels)
+        hits = int((base.get("counts") or {}).get(code, 0))
+        v.update({"hits_set_a": hits, "rows_set_a": rows, "hit_rate": round(hits / rows, 4) if rows else None,
+                  "expected_rewrites_per_wave": gate.expected_rewrites(hits, rows, wave_size)})
+        per_code.append(v)
+    never = sorted(c for c in (report.get("modes") or {}) if c not in fired)
+    return {"wave_size": wave_size, "codes": per_code, "never_fired": never}
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--oracle-dir", help="extracted archive holding the PR's detector modules (before merge)")
     ap.add_argument("--sets", default="A,B", help="A, B or A,B")
     ap.add_argument("--no-upload", action="store_true")
     ap.add_argument("--wilson", nargs=2, type=int, metavar=("K", "N"))
+    ap.add_argument("--labels-template", metavar="REPORT", help="AA-1468: print a label file for a saved report")
+    ap.add_argument("--precision", metavar="REPORT", help="AA-1468: precision read of a saved report (with --labels)")
+    ap.add_argument("--labels", metavar="LABELS", help="AA-1468: the labelled samples (see --labels-template)")
+    ap.add_argument("--wave-size", type=int, default=50, help="AA-1468: tours per wave for the expected rewrites")
     a = ap.parse_args(argv)
+    if a.labels_template:
+        with open(a.labels_template, encoding="utf-8") as fh:
+            print(json.dumps(labels_template(json.load(fh)), indent=1))
+        return 0
+    if a.precision:
+        with open(a.precision, encoding="utf-8") as fh:
+            report = json.load(fh)
+        labels: list = []
+        if a.labels:
+            with open(a.labels, encoding="utf-8") as fh:
+                labels = json.load(fh)
+        print(json.dumps(precision_read(report, labels, wave_size=a.wave_size), indent=1))
+        return 0
     if a.wilson:
         k, n = a.wilson
         print({"k": k, "n": n, "precision": round(k / n, 4) if n else None, "wilson_lower_95": wilson_lower(k, n)})

@@ -31,6 +31,11 @@ rename). The name fallback follows the setting cis.content.photo_sync.name_fallb
 
 AA-1414 (CIS 548): a source with link rows (services/photos/folder_links.py) reports folder_links (folders per state),
 link_changes (every folder whose tour changed, or new in the review list) and links_saved.
+
+AA-1480 (CIS 572): the last step checks the files of the photos marked since the last run (place_photo.cdn_in_sync)
+against the S3 tag that closes a rejected photo on the photos CDN (services/photos/reject_tag.py), at most
+cis.photos.sync_max_new_per_run photos a run; the result is reject_tags {pending, checked, closed, failed}, and a
+failure counts as an error of the run.
 """
 from __future__ import annotations
 
@@ -69,7 +74,8 @@ SOURCE_FAILED_SQL = """
 TOTAL_KEYS = ("images", "downloaded", "reused", "unchanged", "deferred", "too_large", "gone", "matched_tour",
               "matched_destination", "destination_ambiguous", "destination_weak", "unmatched", "errors",
               "matched_by_sku", "matched_by_name", "folders_by_sku", "folders_by_name", "folders_unmatched",
-              "folders_sku_duplicate", "folders_sku_conflict", "folders_by_hand", "tours_without_sku")
+              "folders_sku_duplicate", "folders_sku_conflict", "folders_by_hand", "tours_without_sku",
+              "folders_seen", "folders_matched")
 
 
 def _parallel_ceiling() -> int:
@@ -171,6 +177,7 @@ async def sync_one_source(conn, client, s3, source: dict, *, limit: Optional[int
           expected_seconds=1800, deploy_blocking=True)
 async def run(ctx: JobContext) -> dict:
     from services.photos.drive import DriveClient, load_credentials
+    from services.photos import reject_tag
     from services.photos.place_recheck import enqueue_after_places
     from services.photos.sync import fill_destination_covers
     from shared.secrets import get_database_url
@@ -207,11 +214,15 @@ async def run(ctx: JobContext) -> dict:
         summary["covers_set"] = await fill_destination_covers(conn) if match_dest and not dry_run else 0
         if not dry_run:        # AA-1428: the photo places and the place covers follow what this sync wrote
             summary["recheck_job"] = await enqueue_after_places(ctx.pool, reason=KIND)
+            # AA-1480: what S3 or CloudFront did not take, and the photos this sync marked
+            summary["reject_tags"] = await reject_tag.reconcile(
+                ctx.pool, limit=(await policy.scale_policy()).max_new_per_run)
     finally:
         await conn.close()
         await client.aclose()
     # AA-1367: the folder rules (sku / name / unmatched / duplicate SKU; AA-1427 two SKUs) and the photos per rule
     totals = {k: sum(int(r.get(k) or 0) for r in summary["folders"]) for k in TOTAL_KEYS}
+    totals["errors"] += summary.get("reject_tags", {}).get("failed", 0)     # shown on Content > Photos
     summary["totals"] = totals
     ctx.set_result(summary)
     await ctx.progress(phase="done", **totals)
@@ -282,19 +293,31 @@ async def enqueue_scheduled(pool, *, day: str, created_by: str = SCHEDULE_CREATE
 LAST_SCHEDULED_SQL = f"""
     SELECT DISTINCT ON (coalesce(payload ->> 'source_id', payload -> 'folders' -> 0 ->> 'folder_id'))
            payload ->> 'source_id' AS source_id, payload -> 'folders' -> 0 ->> 'folder_id' AS folder_id,
-           id::text AS id, status, created_at, finished_at, (result -> 'totals' ->> 'errors')::int AS errors
+           id::text AS id, status, created_at, finished_at, (result -> 'totals' ->> 'errors')::int AS errors,
+           (result -> 'totals' ->> 'folders_seen')::int AS folders_seen,
+           (result -> 'totals' ->> 'folders_matched')::int AS folders_matched,
+           (result -> 'totals' ->> 'images')::int AS images, (result -> 'totals' ->> 'downloaded')::int AS downloaded
       FROM shared.job
      WHERE kind = '{KIND}' AND created_by = ANY($1::text[]) AND created_at > now() - interval '8 days'
      ORDER BY coalesce(payload ->> 'source_id', payload -> 'folders' -> 0 ->> 'folder_id'), created_at DESC
 """
 
 
+RUN_COUNTS = ("folders_seen", "folders_matched", "images", "downloaded")
+
+
 def scheduled_status(rows, sources: list[dict]) -> Optional[dict]:
-    """{day, countries: [{source_id, label, country, status, errors, job_id, finished_at}], all_ok} for the latest
-    UTC day the schedule ran, or None when it has not run in the last 8 days. ``sources``: {id, label, country,
-    drive_id} of every active source, in display order. A source whose latest scheduled job is older than that day
-    is listed with status None (not run that day). all_ok only when every active source has a job that day that
-    succeeded with 0 errors. (The key stays "countries" for the page that reads it; each entry is one source.)"""
+    """{day, countries: [{source_id, label, country, status, errors, job_id, finished_at, started_at, folders_seen,
+    folders_matched, images, downloaded}], all_ok, run} for the latest UTC day the schedule ran, or None when it has
+    not run in the last 8 days. ``sources``: {id, label, country, drive_id} of every active source, in display order.
+    A source whose latest scheduled job is older than that day is listed with status None (not run that day). all_ok
+    only when every active source has a job that day that succeeded with 0 errors. (The key stays "countries" for the
+    page that reads it; each entry is one source.)
+
+    AA-1458: ``run`` is the marker of that night's run, read from the result each scheduled job writes (no table of
+    its own): {started_at (first job queued), finished_at (last job done; None while one is not), sources (jobs that
+    day), folders_seen, folders_matched, images, downloaded (sums over the jobs that report them; None when none
+    does, e.g. jobs older than the counts)}."""
     rows = [dict(r) for r in rows]
     if not rows:
         return None
@@ -315,9 +338,21 @@ def scheduled_status(rows, sources: list[dict]) -> Optional[dict]:
         out.append({"source_id": s["id"], "label": s["label"], "country": s["country"],
                     "status": r["status"] if r else None, "errors": r["errors"] if r else None,
                     "job_id": r["id"] if r else None,
-                    "finished_at": r["finished_at"].isoformat() if r and r["finished_at"] else None})
+                    "finished_at": r["finished_at"].isoformat() if r and r["finished_at"] else None,
+                    "started_at": r["created_at"].isoformat() if r else None,
+                    **{k: r.get(k) if r else None for k in RUN_COUNTS}})
     all_ok = bool(out) and all(d["status"] == "succeeded" and d["errors"] == 0 for d in out)
-    return {"day": day.isoformat(), "countries": out, "all_ok": all_ok}
+    return {"day": day.isoformat(), "countries": out, "all_ok": all_ok, "run": _run_marker(list(by_source.values()))}
+
+
+def _run_marker(rows: list[dict]) -> dict:
+    """The night's run over its scheduled jobs (scheduled_status ``run``)."""
+    finished = [r["finished_at"] for r in rows]
+    counts = {k: (sum(r[k] for r in rows if r.get(k) is not None)
+                  if any(r.get(k) is not None for r in rows) else None) for k in RUN_COUNTS}
+    return {"started_at": min(r["created_at"] for r in rows).isoformat() if rows else None,
+            "finished_at": max(finished).isoformat() if rows and all(finished) else None,
+            "sources": len(rows), **counts}
 
 
 async def last_scheduled(conn) -> Optional[dict]:

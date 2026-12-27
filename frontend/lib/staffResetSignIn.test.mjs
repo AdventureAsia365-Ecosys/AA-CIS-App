@@ -6,8 +6,11 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  REASON_MAX, REASON_MIN, cleanReason, postReset, reasonOk, resetBlockedWhy, resetPath, resetResult,
+  REASON_MAX, cleanReason, postReset, reasonOk, resetBlockedWhy, resetPath, resetResult,
 } from "./staffResetSignIn.ts";
+import { reasonRule } from "./pageLimits.ts";
+
+const RULE = reasonRule(20, REASON_MAX);
 
 const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = join(FRONTEND, "..");
@@ -16,8 +19,7 @@ const read = (p) => readFileSync(join(REPO, p), "utf8");
 const target = (over) => ({ id: "u-2", email: "zz.person@adventure.asia", is_active: true, breakglass: false, ...over });
 
 test("the limits mirror the API", () => {
-  assert.equal(REASON_MIN, 20);
-  assert.match(read("api/services/settings_registry.py"), /^REASON_MIN = 20\b/m);
+  assert.match(read("api/services/staff_sign_in_reset.py"), /high_impact_reason_min\(\)/);   // the setting, both sides
   assert.match(read("api/services/staff_sign_in_reset.py"), new RegExp(`^REASON_MAX = ${REASON_MAX}\\b`, "m"));
   assert.equal(resetPath("a b"), "/api/admin/platform/staff/a%20b/reset-sign-in");
 });
@@ -33,10 +35,10 @@ test("the action is never offered for oneself, break-glass, no e-mail or a disab
 
 test("the reason is cleaned like the API and needs at least 20 characters", () => {
   assert.equal(cleanReason("  lost   phone\n\tconfirmed​ by call "), "lost phone confirmed by call");
-  assert.equal(reasonOk("lost phone"), false);
-  assert.equal(reasonOk(" ​".repeat(30)), false);
-  assert.equal(reasonOk("Lost the phone, confirmed by a call"), true);
-  assert.equal(reasonOk("x".repeat(REASON_MAX + 1)), false);
+  assert.equal(reasonOk("lost phone", RULE), false);
+  assert.equal(reasonOk(" ​".repeat(30), RULE), false);
+  assert.equal(reasonOk("Lost the phone, confirmed by a call", RULE), true);
+  assert.equal(reasonOk("x".repeat(REASON_MAX + 1), RULE), false);
 });
 
 test("every API answer maps to a message", () => {
@@ -63,7 +65,7 @@ test("the API's refusal sentences still match the mapping", () => {
   assert.match(api, /your own sign-in/);
   assert.match(api, /disabled; enable it before resetting its sign-in/);
   assert.match(api, /no work email/);
-  assert.match(api, /at least \{REASON_MIN\} characters/);
+  assert.match(api, /at least \{least\} characters/);
 });
 
 test("postReset sends the cleaned reason to the BFF and never throws", async () => {

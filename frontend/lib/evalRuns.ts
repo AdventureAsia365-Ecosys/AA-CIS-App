@@ -135,7 +135,7 @@ export function itemUrl(runId: string, itemId: string): string {
 
 // ── AA-1281: the weekly golden-subset eval ─────────────────────────────────────────────────────────────────────────
 
-export const WEEKLY_LIMIT = 30;
+export const WEEKLY_LIMIT = 30;   // technical-constant: rows read for one list
 
 export type WeeklySettings = { enabled: boolean; cap_usd: number; items_per_stage: number; margin_claims: number };
 

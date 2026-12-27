@@ -126,7 +126,7 @@ export const WRITING_MEMORY_GUIDE: GuideContent = {
             + "lint fails, the rule becomes rejected, recorded as rejected by you (not by the lint). So the next "
             + "Mine rules run drafts its cluster again, with a new paid call. If the edit contains tenant text, a "
             + "tenant brand name or a forbidden word, or is too long, nothing is saved and an error message says why.",
-          "Reject (candidates): type a reason (at least 3 characters), then click Reject.",
+          "Reject (candidates): type a reason (the field names its length), then click Reject.",
           "Run R0: free, no model call. For a T9 rule it replays the rule over the newest 300 stored T9 pieces "
             + "(approved or held, last 90 days) and the writer's signals. For an A1 or T2 rule it reads the signals "
             + "only: no piece is replayed. It runs on the worker and takes minutes. When the job ends, close and "
@@ -136,7 +136,7 @@ export const WRITING_MEMORY_GUIDE: GuideContent = {
             + "badges'). After the click, the next T9 write gets the rule. A rule with Scope Platform reaches every "
             + "tenant's T9 writes, so it needs the program owner's OK before you click. The page does not "
             + "check this.",
-          "Roll back (active rules only): type a reason (at least 3 characters), then click. The rule becomes "
+          "Roll back (active rules only): type a reason (the field names its length), then click. The rule becomes "
             + "rejected, and the next write no longer gets it.",
           "Provenance: every signal behind the rule, with its source and its before/after. Read it before you "
             + "activate anything.",
@@ -190,7 +190,7 @@ export const WRITING_MEMORY_GUIDE: GuideContent = {
             + "pending, violation, or not applicable for an empty release), the counts and, for a violation, the "
             + "ids of the failing texts. No model call, no cost, nothing moves: only the hourly check rolls back.",
           "Roll back (drawer, active, with a previous release) and Reject (draft, evaluated or approved): type a "
-            + "reason of at least 3 characters first. A rolled-back release never comes back: a fix is a new release.",
+            + "reason first (the field names its length). A rolled-back release never comes back: a fix is a new release.",
         ] },
         { kind: "paragraph", text: "The drawer also shows each evidence run (kind, verdict, inputs, byte diffs, "
           + "stored hashes reproduced, the prompt hash) and the fingerprint the reverify scan compares: golden set, "

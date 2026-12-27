@@ -19,6 +19,7 @@ import {
   CW_API, CW_PAGE, tourHref, unlinkedUrl, type Options, type Supplier, type UnlinkedRow,
 } from "@/lib/contentWorkspace";
 import { CW } from "../messages";
+import { useReasonRule } from "../../_components/usePageLimits";
 
 interface Report {
   items: UnlinkedRow[]; total: number; unlinked: number; with_suggestion: number; linked: number;
@@ -191,6 +192,7 @@ function LinkModal({ rows, bulkMax, onClose, onDone }: {
   const toast = useToast();
   const [query, setQuery] = useState("");
   const [supplierId, setSupplierId] = useState("");
+  const rule = useReasonRule();
   const [reason, setReason] = useState(t("linkReasonDefault"));
   const [busy, setBusy] = useState(false);
   const sup = useQuery({
@@ -216,7 +218,7 @@ function LinkModal({ rows, bulkMax, onClose, onDone }: {
     <Modal open onClose={onClose} title={t("linkTitle")} width={520} initialFocus footer={
       <>
         <Button variant="ghost" onClick={onClose}>{t("cancel")}</Button>
-        <Button variant="primary" disabled={busy || tooMany || !supplierId || reason.trim().length < 3}
+        <Button variant="primary" disabled={busy || tooMany || !supplierId || !rule.ok(reason)}
           onClick={() => void submit()}>{busy ? t("linking") : t("linkSelected", rows.length)}</Button>
       </>
     }>
@@ -232,7 +234,7 @@ function LinkModal({ rows, bulkMax, onClose, onDone }: {
               onChange={(e) => setSupplierId(e.target.value)} />
           </div>
         </Field>
-        <Field label={t("linkReason")}>
+        <Field label={t("linkReason")} hint={rule.range}>
           <Input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} style={{ width: "100%" }} />
         </Field>
       </div>
@@ -243,6 +245,7 @@ function LinkModal({ rows, bulkMax, onClose, onDone }: {
 function ApplyModal({ bulkMax, onClose, onDone }: { bulkMax: number; onClose: () => void; onDone: () => void }) {
   const t = useT(CW);
   const toast = useToast();
+  const rule = useReasonRule();
   const [reason, setReason] = useState(t("linkReasonDefault"));
   const [result, setResult] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
@@ -270,15 +273,15 @@ function ApplyModal({ bulkMax, onClose, onDone }: { bulkMax: number; onClose: ()
     <Modal open onClose={onClose} title={t("applyTitle")} width={520} footer={
       <>
         <Button variant="ghost" onClick={onClose}>{t("close")}</Button>
-        <Button variant="secondary" disabled={busy || reason.trim().length < 3} onClick={() => void run(true)}>
+        <Button variant="secondary" disabled={busy || !rule.ok(reason)} onClick={() => void run(true)}>
           {t("dryRun")}</Button>
-        <Button variant="primary" disabled={busy || !checked || reason.trim().length < 3}
+        <Button variant="primary" disabled={busy || !checked || !rule.ok(reason)}
           onClick={() => void run(false)}>{t("applyNow")}</Button>
       </>
     }>
       <div style={{ display: "grid", gap: SPACE.sm }}>
         <p style={{ margin: 0, fontSize: TYPE.small }}>{t("applyIntro", bulkMax)}</p>
-        <Field label={t("linkReason")}>
+        <Field label={t("linkReason")} hint={rule.range}>
           <Input value={reason} maxLength={500} onChange={(e) => { setReason(e.target.value); setChecked(false); }}
             style={{ width: "100%" }} />
         </Field>

@@ -20,6 +20,7 @@ import { A } from "./assign.messages";
 import { AN } from "../_components/ApprovalNote.messages";
 import { assignReviews, fetchReviewers, fetchReviewQueue, type AssignResult } from "./reviewApi";
 import type { Assignment } from "./reviewModel";
+import { usePageLimits } from "../_components/usePageLimits";
 
 /** "YYYY-MM-DD" of an instant, in Vietnam time (UTC+7, no daylight saving). */
 export function ictDay(iso: string | Date): string {
@@ -31,9 +32,6 @@ export function ictDay(iso: string | Date): string {
 export type AssignView = { policy: string; country: string; score: string; tourId: string | null };
 
 export type AssignTarget = { ids: string[] } | { allUnassigned: true; view: AssignView };
-
-/** The API's cap on one assign call (api/routers/admin_pipeline/review_assign.py, MAX_BULK). */
-export const ASSIGN_CAP = 500;
 
 /** The latest due day a person may pick: a year after today (the API refuses later days). */
 function latestDueDay(): string {
@@ -178,7 +176,7 @@ function AssignFields({ f }: { f: AssignForm }) {
   );
 }
 
-/** The page's toast after an assign: how many went to whom (or nothing to assign), and what the 500 cap left over. */
+/** The page's toast after an assign: how many went to whom (or nothing to assign), and what the API's cap left over. */
 export function toastAssigned(toast: { success: (m: string) => void; info: (m: string) => void },
   t: Translator<(typeof A)["en"]>, r: AssignResult) {
   if (r.assigned > 0) toast.success(t("assigned", r.assigned, r.assignee.name));
@@ -186,14 +184,16 @@ export function toastAssigned(toast: { success: (m: string) => void; info: (m: s
   if (r.remaining > 0) toast.info(t("remaining", r.remaining));
 }
 
-/** "N unassigned tours in this view go to the reviewer" (and the 500 cap when the view holds more). */
+/** "N unassigned tours in this view go to the reviewer" (and the API's cap on one call when the view holds more). */
 function ViewCount({ count }: { count: number }) {
   const t = useT(A);
+  const cap = usePageLimits()?.review.assign_max;
   return (
     <p data-testid="review-assign-count" style={{ fontSize: TYPE.small, color: K.ink, fontWeight: 600,
       margin: `0 0 ${SPACE.md}` }}>
       {count === 0 ? t("viewNone") : t("viewCount", count)}
-      {count > ASSIGN_CAP && <span style={{ fontWeight: 400, color: K.body }}> {t("viewCap", ASSIGN_CAP)}</span>}
+      {cap !== undefined && count > cap
+        && <span style={{ fontWeight: 400, color: K.body }}> {t("viewCap", cap)}</span>}
     </p>
   );
 }
@@ -251,7 +251,7 @@ export function ReviewerCell({ a, policy = false }: { a: Assignment | null; poli
 }
 
 // S312: the note wraps inside the Actions column (its own line under Dismiss / Reject), never past the table edge.
-const WAIT_MAX_WIDTH = 180;
+const WAIT_MAX_WIDTH = 180;   // technical-constant: layout width
 
 /** AA-1407: in place of Approve for a role whose approval goes to someone else (the session's content_publish mode):
  *  who the row waits for and when. The viewer's own row (AA-1404: reworded by the writer herself) and an unassigned

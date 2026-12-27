@@ -28,8 +28,8 @@ import { ExternalLink, RefreshCw, RotateCcw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, ErrorState, K, PageHeader, StatusBadge, TableSkeleton, Tabs, apiGet, mono, useCanWrite,
-  useFormat, useT, type ColumnDef, SPACE, TYPE,
+  Badge, Button, DataTable, ErrorState, K, PageHeader, StatusBadge, TableSkeleton, Tabs, apiGet, mono,
+  useCanWrite, useFormat, useT, type ColumnDef, SPACE, TYPE, Callout, Fact, FactList, Section,
 } from "../../../_kit";
 import {
   ERASURE_API, ERASURE_KIND, JOBS_API, detailMessage, isTerminal, isVerifyRun, jobHash, jobMode, jobSubject,
@@ -43,9 +43,9 @@ import { TenantName } from "../../_components/TenantSelect";
 import ApplyPanel, { type SendResult } from "./ApplyPanel";
 import ErasurePlan from "./ErasurePlan";
 import SubjectForm from "./SubjectForm";
-import { Facts, Notice, Section, useErasureWords } from "./erasureUi";
+import { useErasureWords, NOTICE_GAP, SECTION_GAP } from "./erasureUi";
 import { ER } from "./messages";
-import { principalLabel } from "@/lib/jobPrincipal";
+import { principalLabel, shortActor } from "@/lib/jobPrincipal";
 import { TO } from "./offboarding.messages";
 import TenantOffboarding from "./TenantOffboarding";
 
@@ -279,8 +279,10 @@ export default function DataErasure() {
     {
       accessorKey: "created_by",
       header: t("colBy"),
-      cell: (c) => <span style={{ fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }} title={c.row.original.created_by ?? undefined}>
-        {principalLabel(c.row.original.created_by, { kind: c.row.original.kind, scheduler: t("scheduler") })}</span>,
+      // A staff id is cut like the Audit log's actor and stays on one line; "overflow-wrap: anywhere" let the table
+      // squeeze this column to one character a line.
+      cell: (c) => <span style={{ fontSize: TYPE.caption, color: K.muted }} title={c.row.original.created_by ?? undefined}>
+        {shortActor(principalLabel(c.row.original.created_by, { kind: c.row.original.kind, scheduler: t("scheduler") }))}</span>,
     },
     {
       id: "open",
@@ -352,24 +354,26 @@ export default function DataErasure() {
 
       <div hidden={tab !== "subjects"} data-testid="data-erasure-subjects-pane">
 
-      <Section title={t("settingsTitle")} testId="erasure-settings">
-        <Facts items={[
-          {
-            label: t("factApply"),
-            value: s?.apply_enabled
-              ? <Badge tone="danger">{t("applyEnabled")}</Badge>
-              : <Badge tone="neutral">{t("applyOff")}</Badge>,
-          },
-          { label: t("factRetention"), value: t("retentionValue", String(s?.tenant_retention_days ?? "—")) },
-          { label: t("factValidFor"), value: t("hours", String(s?.dry_run_max_age_hours ?? "—")) },
-          { label: t("factTenantTables"), value: s?.tenant_tables.length ?? "—" },
-          { label: t("factTravellerScans"), value: s?.traveller_scans.length ?? "—" },
-        ]} />
+      <Section style={SECTION_GAP} title={t("settingsTitle")} testId="erasure-settings">
+        <FactList minColumn={160}>
+          {[
+            {
+              label: t("factApply"),
+              value: s?.apply_enabled
+                ? <Badge tone="danger">{t("applyEnabled")}</Badge>
+                : <Badge tone="neutral">{t("applyOff")}</Badge>,
+            },
+            { label: t("factRetention"), value: t("retentionValue", String(s?.tenant_retention_days ?? "—")) },
+            { label: t("factValidFor"), value: t("hours", String(s?.dry_run_max_age_hours ?? "—")) },
+            { label: t("factTenantTables"), value: s?.tenant_tables.length ?? "—" },
+            { label: t("factTravellerScans"), value: s?.traveller_scans.length ?? "—" },
+          ].map((it) => <Fact key={it.label} label={it.label}>{it.value}</Fact>)}
+        </FactList>
         {s?.apply_enabled && (
           <div style={{ marginTop: SPACE.md }}>
-            <Notice tone="warning">
+            <Callout tone="warning" role="alert" style={NOTICE_GAP}>
               {t("applyOnWarning")}
-            </Notice>
+            </Callout>
           </div>
         )}
       </Section>
@@ -386,19 +390,19 @@ export default function DataErasure() {
 
       {view.job && (
         dry.error ? (
-          <Section title="DRY RUN">
+          <Section style={SECTION_GAP} title="DRY RUN">
             <ErrorState message={(dry.error as Error).message} onRetry={() => void dry.refetch()} />
           </Section>
         ) : dryJob && !isErasureJob ? (
-          <Section title="DRY RUN" testId="erasure-not-erasure">
-            <Notice tone="warning">
+          <Section style={SECTION_GAP} title="DRY RUN" testId="erasure-not-erasure">
+            <Callout tone="warning" role="alert" style={NOTICE_GAP}>
               {t("notErasureLead")} <span style={{ fontFamily: mono }}>{dryJob.kind}</span>{t("notErasureTail")}
-            </Notice>
+            </Callout>
           </Section>
         ) : dryJob ? (
           <ErasurePlan job={dryJob} tenantName={tenantName(jobTenant(dryJob))} />
         ) : (
-          <Section title="DRY RUN"><TableSkeleton rows={3} cols={3} /></Section>
+          <Section style={SECTION_GAP} title="DRY RUN"><TableSkeleton rows={3} cols={3} /></Section>
         )
       )}
 
@@ -417,14 +421,14 @@ export default function DataErasure() {
 
       {view.apply && (
         applied.error ? (
-          <Section title={t("sectionApply")}>
+          <Section style={SECTION_GAP} title={t("sectionApply")}>
             <ErrorState message={(applied.error as Error).message} onRetry={() => void applied.refetch()} />
           </Section>
         ) : applyJob ? (
           <>
             <ErasurePlan job={applyJob} tenantName={tenantName(jobTenant(applyJob))} />
             {isTerminal(applyJob.status) && (
-              <Section title={t("sectionNext")} testId="erasure-next">
+              <Section style={SECTION_GAP} title={t("sectionNext")} testId="erasure-next">
                 <p style={{ margin: `0 0 ${SPACE.sm}`, fontSize: TYPE.small, color: K.body, lineHeight: 1.5 }}>
                   {applyJob.status === "succeeded"
                     ? t("nextSucceeded")
@@ -435,16 +439,16 @@ export default function DataErasure() {
                     <RotateCcw size={13} /> {t("runVerification")}
                   </Button>
                 )}
-                {verifyError && <div style={{ marginTop: SPACE.sm }}><Notice tone="warning">{verifyError}</Notice></div>}
+                {verifyError && <div style={{ marginTop: SPACE.sm }}><Callout tone="warning" role="alert" style={NOTICE_GAP}>{verifyError}</Callout></div>}
               </Section>
             )}
           </>
         ) : (
-          <Section title={t("sectionApply")}><TableSkeleton rows={3} cols={3} /></Section>
+          <Section style={SECTION_GAP} title={t("sectionApply")}><TableSkeleton rows={3} cols={3} /></Section>
         )
       )}
 
-      <Section title={t("historyTitle")} testId="erasure-history">
+      <Section style={SECTION_GAP} title={t("historyTitle")} testId="erasure-history">
         <DataTable
           tableId="data-erasure-history"
           data={history.data?.jobs ?? []}

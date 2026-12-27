@@ -143,12 +143,14 @@ def test_the_known_e2e_list_is_exactly_the_reviewed_one():
         "ADR 0006a A10", "ADR 0006a A10a", "ADR 0006a A10b", "ADR 0006a A10c", "ADR 0006a A10d", "ADR 0006a A10e",
         "ADR 0006a A10e-2", "ADR 0006a A10f", "ADR 0006a A10g", "ADR 0006a A10h", "ADR 0006a A10i"}
     # The pricing checker: booking-contracting only, never in the CIS directory. The A10d account's one other group
-    # set is the Pricing team preset's; no other identity has a second group set.
+    # set is the Pricing team preset's; the E2E owner's is A10h-2; no other identity has a second group set.
     assert sr.KNOWN_E2E_STAFF[PRICING_CHECKER].groups == {"booking-contracting"}
     assert sr.KNOWN_E2E_STAFF[PRICING_CHECKER].directory_role is None
     assert sr.KNOWN_E2E_STAFF[PRICING_CHECKER].clause == "ADR 0006a A10e-2"
+    # AA-1467 (S320, A10h-2): the E2E owner's second set adds crm-platform-admin.
     assert {e: k.other_groups for e, k in sr.KNOWN_E2E_STAFF.items() if k.other_groups} == {
-        CS_E2E: (frozenset({"cis-customer_success", "booking-contracting"}),)}
+        CS_E2E: (frozenset({"cis-customer_success", "booking-contracting"}),),
+        e2e_staff.E2E_OWNER_TEST_STAFF_EMAIL: (frozenset({"cis-admin", "booking-admin", "crm-platform-admin"}),)}
 
 
 def _with_cs(extra_group=None, booking=None):

@@ -28,6 +28,10 @@ export const DC = defineMessages(
     tileNa: "Not available",
     groupCount: (rows: number, gaps: number) => `${rows} rows · ${gaps} ${gaps === 1 ? "gap" : "gaps"}`,
     notAvailable: (reason: string) => `Not available: ${reason}`,
+    queueTitle: (n: number) => `What is missing (${n})`,
+    queueEmpty: "No count is over its expected gap.",
+    queueUnread: (n: number) => (n === 1 ? "1 count could not be read and is not in this list." : `${n} counts could not be read and are not in this list.`),
+    colStage: "Stage",
     colMetric: "Metric",
     colCount: "Count",
     colOf: "Of",
@@ -39,6 +43,8 @@ export const DC = defineMessages(
     sourceOf: (label: string) => `Source of ${label}`,
     whyNa: (label: string) => `Why ${label} is not available`,
     open: (label: string) => `Open ${label}`,
+    missingTours: (n: string, label: string, accepted: number) =>
+      `${n} · Show the tours missing: ${label}${accepted ? " (accepted gaps included; those are counted, not listed)" : ""}`,
   },
   {
     title: "Độ phủ dữ liệu",
@@ -64,6 +70,10 @@ export const DC = defineMessages(
     tileNa: "Không có dữ liệu",
     groupCount: (rows: number, gaps: number) => `${rows} dòng · ${gaps} chỗ thiếu`,
     notAvailable: (reason: string) => `Không có dữ liệu: ${reason}`,
+    queueTitle: (n: number) => `Đang thiếu gì (${n})`,
+    queueEmpty: "Không số đếm nào vượt mức thiếu dự kiến.",
+    queueUnread: (n: number) => `${n} số đếm không đọc được nên không có trong danh sách này.`,
+    colStage: "Giai đoạn",
     colMetric: "Chỉ số",
     colCount: "Số lượng",
     colOf: "Trên",
@@ -75,5 +85,7 @@ export const DC = defineMessages(
     sourceOf: (label: string) => `Nguồn của ${label}`,
     whyNa: (label: string) => `Vì sao ${label} không có dữ liệu`,
     open: (label: string) => `Mở ${label}`,
+    missingTours: (n: string, label: string, accepted: number) =>
+      `${n} · Xem các tour còn thiếu: ${label}${accepted ? " (gồm cả chỗ thiếu đã chấp nhận; các tour đó chỉ đếm, không liệt kê)" : ""}`,
   },
 );

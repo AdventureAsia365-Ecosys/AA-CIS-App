@@ -15,6 +15,7 @@ import hashlib
 import json
 import re
 from typing import Any, Iterable, Optional
+from shared import admin_limits
 
 # The wording fields of a version a person may edit (tour_detail._ALLOWED_GC_FIELDS), in reading order.
 DRAFT_FIELDS: tuple[str, ...] = (
@@ -107,11 +108,16 @@ def diff_fields(live: Optional[dict], draft: dict) -> list[dict]:
 
 
 def clean_reason(reason: Any) -> Optional[str]:
-    """The reason trimmed, or None when it is missing / outside 3..500 characters."""
+    """The reason trimmed, or None when it is missing, shorter than the setting asks or over REASON_MAX."""
     if not isinstance(reason, str):
         return None
     r = reason.strip()
-    return r if REASON_MIN <= len(r) <= REASON_MAX else None
+    return r if admin_limits.reason_min() <= len(r) <= REASON_MAX else None
+
+
+def reason_range() -> str:
+    """The length a reason must have, for a refusal: ``3 to 500 characters``."""
+    return f"{admin_limits.reason_min()} to {REASON_MAX} characters"
 
 
 def editors_of(edit_diff: Any, author_id: Optional[str]) -> list[str]:

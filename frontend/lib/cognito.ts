@@ -177,7 +177,7 @@ function basicAuth(client: StaffClient): string {
 export const OAUTH_TX_COOKIE = "cis_oauth_tx";
 const OAUTH_TX_PATH = "/api/auth/callback";
 // Cognito's auth session is 3 min (auth_session_validity); allow a little more for the round trip.
-const OAUTH_TX_TTL_S = 5 * 60;
+const OAUTH_TX_TTL_S = 5 * 60;   // technical-constant: follows Cognito's 3 minute auth session
 /**
  * AA-1366: a step-up must be a FRESH sign-in. prompt=login only asks Cognito for one; someone at an unlocked browser
  * could drop it from the authorize URL and get a code silently from the managed-login session cookie. So the callback
@@ -419,7 +419,7 @@ const inflight = new Map<string, Promise<StaffTokens>>();
 const recent = new Map<string, { tokens: StaffTokens; until: number }>();
 // Reuse one refresh result for this long: covers requests that arrive just after the first one
 // resolved (they still carry the old refresh token). Well inside Cognito's 60 s rotation grace.
-const RECENT_TTL_MS = 20_000;
+const RECENT_TTL_MS = 20_000;   // technical-constant: inside Cognito's 60 s rotation grace
 
 export function refreshStaffTokens(kind: StaffClientKind, refreshToken: string): Promise<StaffTokens> {
   const now = Date.now();

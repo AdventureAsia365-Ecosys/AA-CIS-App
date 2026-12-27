@@ -41,6 +41,14 @@ PARTS = {
     # catalog.v_tenant_tour_v1 as catalog_owner. Its settings-seed block only: cis.content.t2_requires_agency_approval,
     # a compiled default the settings tests compare with (test_aa1372_migration_521 applies the whole file).
     "521_": ("-- settings-seed:begin", "-- settings-seed:end"),
+    # AA-1186 (S319): 560's view part (catalog.v_tenant_tripplanner_v1.is_pilot) needs 379 ... 474 Part B (skipped
+    # by the replay) and the catalog recipe. Its settings-seed block only: tripplanner.ai.plan_chat_enabled, a compiled
+    # default the settings tests compare with (test_aa1186_migration_plan_chat_switch applies the whole file).
+    "560_": ("-- settings-seed:begin", "-- settings-seed:end"),
+    # AA-1480 (S322): 566's Part B (the url_* columns of four catalog views) needs 253 ... 359 (skipped by the replay)
+    # and the catalog recipe. Part A: shared.photo_public_url, the url_* columns of the two shared photo views and the
+    # setting cis.photos.public_host (test_aa1480_photo_public_url_pg applies the whole file).
+    "566_": ("-- ── Part A", "-- ── Part B"),
 }
 
 

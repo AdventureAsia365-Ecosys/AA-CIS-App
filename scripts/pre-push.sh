@@ -63,8 +63,8 @@ FLAKE8_ARGS=(--max-line-length=120
   --exclude=__pycache__,.venv,migrations)
 FLAKE8_SCOPE=(api/ services/ shared/)
 declare -A CI_CMD
-CI_CMD[flake8]="flake8 api/ services/ shared/ ${FLAKE8_ARGS[*]}   (ci.yml Lint > Run flake8; CI installs: pip install flake8 flake8-bugbear pyyaml==6.0.3)"
-FLAKE8_INSTALL="pip install flake8 flake8-bugbear pyyaml==6.0.3"
+CI_CMD[flake8]="flake8 api/ services/ shared/ ${FLAKE8_ARGS[*]}   (ci.yml Lint > Run flake8; CI installs: pip install flake8==7.5.0 flake8-bugbear==26.12.18 pyyaml==6.0.3)"
+FLAKE8_INSTALL="pip install flake8==7.5.0 flake8-bugbear==26.12.18 pyyaml==6.0.3"
 CI_CMD[resource_ids]="python3 .github/scripts/check_resource_ids.py   (ci.yml Lint > Resource-ID check)"
 CI_CMD[text_guard]="python3 -m services.golden_set.text_guard scan   (ci.yml Lint > Golden-set text guard; locally markers only unless GOLDEN_GUARD_KEY is set)"
 CI_CMD[code_health]="python3 .github/scripts/code_health.py check --kind python,files --base <base>   (ci.yml Lint > Code health ratchets; the TypeScript part: Frontend Lint > Code health (TypeScript complexity), --kind typescript; CI installs ruff==0.16.9. Improved code: python3 .github/scripts/code_health.py update, commit .github/code-health-baseline.json)"
@@ -93,6 +93,16 @@ UNIT_ENV=(COVERAGE_CORE=sysmon ENVIRONMENT=test AWS_REGION=us-west-1 AWS_DEFAULT
 # many last-failed files, drop them (+ --full hint). Keeps a fast run small on a low-RAM machine.
 MAX_TEST_FILES=${AA_PREPUSH_MAX_TEST_FILES:-30}
 TEST_DIRS=(tests/unit tests/acp)
+# AA-1467 (S320): repo-wide registry / lint tests that no name or import match finds, as "<changed path glob>|<test
+# glob>": a matching change (added, changed or deleted) always runs every test of the glob, outside the cap. #1964: a
+# new router file did not run the route-policy tests (test_aa882_*: every router's sample row) and CI went red.
+# AA-1255 (S322): the settings lints read every Python file of api/, services/ and shared/ and name none of them.
+REGISTRY_TESTS=("api/routers/*.py|tests/unit/test_aa882_*.py")
+for _dir in api services shared; do
+  REGISTRY_TESTS+=("$_dir/*.py|tests/unit/test_s279_settings_lint.py"
+    "$_dir/*.py|tests/unit/test_aa1449_inline_policy_literals.py")
+done
+unset _dir
 # --integration: above this many matched integration test files only the changed ones run (each pytest session replays
 # every migration once; the cap keeps a run short on a low-RAM machine).
 MAX_INTEGRATION_FILES=${AA_PREPUSH_MAX_INTEGRATION_FILES:-12}
@@ -188,12 +198,17 @@ import_pattern() {
 #       a data file under tests/unit or tests/acp: the test files in its folder and the folder above
 #         (quality/cases/*.json -> quality/test_*.py), never the whole root;
 #       .github/workflows/*: the test files that read the workflows folder (paths are often built in segments);
-#       api/migrations/*.sql: the test files that glob the migrations.
+#       api/migrations/*.sql: the test files that glob the migrations;
+#   - a file matching a REGISTRY_TESTS path glob (also when deleted): every test file of its test glob.
 # Prints "OVER <n>" first when more than MAX_TEST_FILES grep matches were cut to the name-matched ones.
 unit_targets() {
-  local f name dir parent leaf hits=() named=() direct=()
+  local f name dir parent leaf rule hits=() named=() direct=()
   for f in "$@"; do
     name=${f##*/}; dir=.; [[ $f == */* ]] && dir=${f%/*}
+    for rule in "${REGISTRY_TESTS[@]}"; do
+      # shellcheck disable=SC2053  # the left part of the rule is a glob on purpose
+      [[ $f == ${rule%%|*} ]] && mapfile -t -O "${#direct[@]}" direct < <(compgen -G "${rule#*|}")
+    done
     if [[ $f == tests/unit/* || $f == tests/acp/* ]]; then
       # AA-1111 (S303): a test file the branch deleted is in the diff but cannot be run (pytest: "file not found").
       if [[ $name == test_*.py ]]; then [[ -f $f ]] && direct+=("$f"); continue; fi
@@ -426,6 +441,22 @@ self_test() {
   r=0; [[ -z $got ]] || r=1; verdict "unit targets: a deleted test file is not selected" "$got" "$r"
   got=$(MAX_TEST_FILES=0 unit_targets services/quality/lint.py | head -1)
   r=0; [[ $got == OVER* ]] || r=1; verdict "unit targets over the cap fall back to name matches" "$got" "$r"
+  # AA-1467 (S320): a router file, new, changed or deleted, runs every route-policy test (test_aa882_*), never capped.
+  got=$(MAX_TEST_FILES=0 unit_targets api/routers/aa1467_new_router.py api/routers/admin_pipeline/gone.py | tr '\n' ' ')
+  local want; want=$(compgen -G 'tests/unit/test_aa882_*.py' | sort | tr '\n' ' ')
+  r=0; [[ -n $want && $got == *"$want"* && $got == *test_aa882_gd3_router_samples.py* ]] || r=1
+  verdict "registry tests: a router file runs every test_aa882_* route-policy test" "$got" "$r"
+  got=$(unit_targets services/aa1467_not_a_router.py | tr '\n' ' ')
+  r=0; [[ $got != *test_aa882_* ]] || r=1; verdict "registry tests: a non-router file does not" "$got" "$r"
+  # AA-1255 (S322): a Python file of api/, services/ or shared/ runs the settings lints, outside the cap; others do not.
+  local lints="tests/unit/test_aa1449_inline_policy_literals.py tests/unit/test_s279_settings_lint.py"
+  for want in api/services/zz_new.py services/zz/zz_new.py shared/zz_new.py; do
+    got=$(MAX_TEST_FILES=0 unit_targets "$want" | sort | tr '\n' ' ')
+    r=0; [[ $got == *"$lints"* ]] || r=1; verdict "registry tests: $want runs the settings lints" "$got" "$r"
+  done
+  got=$(unit_targets worker/zz_new.py scripts/zz_new.py | tr '\n' ' ')
+  r=0; [[ $got != *settings_lint* && $got != *inline_policy* ]] || r=1
+  verdict "registry tests: a file outside api/, services/, shared/ does not" "$got" "$r"
   got=$(unit_targets tests/unit/conftest.py | tr '\n' ' ')
   r=0; [[ $got == WARN* ]] || r=1; verdict "root conftest: WARN (run --full), not a quiet skip" "$got" "$r"
   got=$(MAX_TEST_FILES=1000 unit_targets tests/unit/quality/conftest.py | tr '\n' ' ')

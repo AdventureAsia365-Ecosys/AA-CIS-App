@@ -19,8 +19,9 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Badge, Button, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, Section, Select, Textarea,
-  ToastProvider, mono, useT, useToast, type ColumnDef, SPACE, TYPE, DateField,
+  ToastProvider, mono, useT, useToast, useUnsavedClose, type ColumnDef, SPACE, TYPE, DateField,
 } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import type { Translator } from "../../../_kit/core/i18n";
 import {
   DEFAULT_OVERRIDE_RULES, FEATURES_API, LIVE_STATUSES, PLANS_KEY, defaultOverrideMode, limitText, newRequestKey,
@@ -104,6 +105,7 @@ function AddOnDrawer({ tenantId, data, start, onClose }: {
   const [error, setError] = useState("");
   const seatsBad = seatsInvalid(seats);
   // AA-1116: a crm add-on creates the CRM agency in the same request and, with an address, invites its owner
+  const [opened] = useState({ product, planKey, seats, ownerEmail });
   const { ask: askOwner, owner, bad: ownerBad } = crmOwnerField(product, !start, ownerEmail);
   const run = useMutation({
     mutationFn: () => runSaga(`/api/admin/tenants/${tenantId}/provision`,
@@ -119,11 +121,14 @@ function AddOnDrawer({ tenantId, data, start, onClose }: {
     },
     onError: (e) => setError(t("failed", e instanceof Error ? e.message : String(e))),
   });
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    draftChanged({ product, planKey, seats, ownerEmail }, opened), { saving: run.isPending });
+  const close = () => ifClean(onClose);
   return (
-    <Drawer open onClose={onClose} width={480} title={t("addOnTitle", data.tenant.name)}
+    <Drawer open onClose={close} width={480} title={t("addOnTitle", data.tenant.name)}
       footer={
         <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
-          <Button variant="ghost" onClick={onClose} disabled={run.isPending}>{t("close")}</Button>
+          <Button variant="ghost" onClick={close} disabled={run.isPending}>{t("close")}</Button>
           <Button variant="primary" disabled={!planKey || seatsBad || ownerBad || run.isPending} testId="addon-save"
             onClick={() => { setError(""); run.mutate(); }}>
             {run.isPending ? t("working") : t("submitAddOn")}
@@ -152,6 +157,7 @@ function AddOnDrawer({ tenantId, data, start, onClose }: {
         {askOwner && <OwnerEmailField value={ownerEmail} bad={ownerBad} disabled={run.isPending} onChange={setOwnerEmail} />}
         {error && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
       </div>
+      {unsavedDialog}
     </Drawer>
   );
 }
@@ -204,7 +210,8 @@ function OverrideDrawer({ tenantId, existing, catalogue, rules, entitlements, re
   const t = useT(T360_SUB);
   const toast = useToast();
   const qc = useQueryClient();
-  const [d, setD] = useState<OverrideDraft>(() => overrideDraftOf(existing));
+  const [start] = useState<OverrideDraft>(() => overrideDraftOf(existing));
+  const [d, setD] = useState<OverrideDraft>(start);
   const [apiError, setApiError] = useState("");
   const [removing, setRemoving] = useState(false);
   const { body, error } = overrideBody(d, catalogue, undefined, rules);
@@ -227,6 +234,8 @@ function OverrideDrawer({ tenantId, existing, catalogue, rules, entitlements, re
     onError: (e) => { setRemoving(false); setApiError(t("failed", e instanceof Error ? e.message : String(e))); },
   });
   const busy = save.isPending || remove.isPending || readOnly;
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged(d, start), { saving: busy });
+  const close = () => ifClean(onClose);
   const limitHint = useLimitHint(feature, entitlements.find((e) => e.feature_key === d.feature_key));
   // the first error the user can act on (a missing reason only once a feature is chosen)
   const shown = error && (error !== "reason" || d.reason !== "") ? t(OV_ERR[error]) : "";
@@ -236,10 +245,10 @@ function OverrideDrawer({ tenantId, existing, catalogue, rules, entitlements, re
     (feature && feature.value_kind !== "flag" && m === "on" ? t("mode_noLimit") : t(`mode_${m}`));
 
   return (
-    <Drawer open onClose={onClose} width={480} title={existing ? t("ovEditTitle", existing.feature_key) : t("ovNewTitle")}
+    <Drawer open onClose={close} width={480} title={existing ? t("ovEditTitle", existing.feature_key) : t("ovNewTitle")}
       footer={<OverrideFooter canRemove={!!existing && !readOnly} canSave={!readOnly} busy={busy}
         saving={save.isPending} removing={remove.isPending} blocked={!body} onRemove={() => setRemoving(true)}
-        onSave={() => { setApiError(""); save.mutate(); }} onClose={onClose} />}>
+        onSave={() => { setApiError(""); save.mutate(); }} onClose={close} />}>
       <div data-testid="override-drawer" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         {readOnly && <p style={small}>{t("readOnlyView")}</p>}
         <Field label={t("fieldFeature")}>
@@ -277,6 +286,7 @@ function OverrideDrawer({ tenantId, existing, catalogue, rules, entitlements, re
           title={t("remove")} body={t("ovEditTitle", existing.feature_key)} confirmLabel={t("remove")} destructive
           busy={remove.isPending} testId="override-remove-confirm" />
       )}
+      {unsavedDialog}
     </Drawer>
   );
 }

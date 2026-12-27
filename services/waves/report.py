@@ -23,6 +23,13 @@ Tour state, first match wins (TERMINAL ones end a wave):
   → unclassified (S1 succeeded but neither Master nor a pending review — e.g. a review already
     approved/dismissed but not published, or Master set inactive) → not_started.
 
+Agency copies (AA-1442, layer ``agency_copies``): what the Master publishes of the wave did to the agencies' copies of
+its tours, from the ``t2_follow`` summary each ``source_fanout`` job of a wave tour stores (services/quality/t2_follow)
+and the follow rewrites it queued (``t2_rewrite`` jobs with ``trigger fact_change``): counts per decision, the follow
+jobs per status and their model cost, and the copies left as they are: ``locked`` (the agency's own hand edit, never
+overwritten; the agency was told) and ``over_cap`` (the month's refresh cap was used; marked out of date, the agency was
+told). The layer never changes a tour's state or the wave's completeness: an agency's copy is not master content.
+
 Known limit: tours sent through the Bedrock Batch path (`s1_batch_ingest`, one job for many tours,
 no payload tour_id) have no per-tour job here — their state still resolves from Master/review. The gateway batch lane
 (`llm_batch`, AA-1076) names its tours in a `tour_ids` list and counts as each tour's job.
@@ -132,6 +139,76 @@ DFS_COST_SQL = """
 """
 
 
+AGENCY_COPIES_SQL = """
+    WITH w AS (SELECT * FROM shared.rerun_wave WHERE id = $1::uuid),
+    fol AS (
+        SELECT j.payload ->> 'tour_id' AS tour_id, j.result -> 't2_follow' AS follow
+          FROM shared.job j CROSS JOIN w
+         WHERE j.kind = 'source_fanout' AND j.result ? 't2_follow'
+           AND j.created_at >= w.created_at AND (w.closed_at IS NULL OR j.created_at <= w.closed_at)
+           AND j.payload ->> 'tour_id' = ANY(w.expected_tour_ids::text[])
+    ),
+    rw AS (
+        SELECT j.id, j.payload ->> 'tour_id' AS tour_id, j.status
+          FROM shared.job j CROSS JOIN w
+         WHERE j.kind = 't2_rewrite' AND j.payload ->> 'trigger' = 'fact_change'
+           AND j.created_at >= w.created_at AND (w.closed_at IS NULL OR j.created_at <= w.closed_at)
+           AND j.payload ->> 'tour_id' = ANY(w.expected_tour_ids::text[])
+    )
+    SELECT 'follow' AS what, fol.tour_id, fol.follow::text AS follow, NULL::text AS status, 0::float AS cost_usd
+      FROM fol
+    UNION ALL
+    SELECT 'job', rw.tour_id, NULL, rw.status,
+           (SELECT coalesce(sum(l.cost_usd), 0) FROM shared.llm_call_log l WHERE l.job_id = rw.id)::float
+      FROM rw
+"""
+AGENCY_DECISIONS = ("inactive", "in_flight", "locked", "unchanged", "over_cap", "queued")   # services/quality/t2_follow
+AGENCY_LISTED = ("locked", "over_cap")
+
+
+def _follow_of(row: dict) -> Optional[dict]:
+    """The ``t2_follow`` summary of one follow row (jsonb as text or dict), or None."""
+    follow = row.get("follow")
+    if isinstance(follow, str):
+        try:
+            follow = json.loads(follow)
+        except ValueError:
+            return None
+    return follow if isinstance(follow, dict) else None
+
+
+def _decided(follow: dict, tour_id: Optional[str]) -> list[tuple[str, dict]]:
+    """(decision, item) of every copy one follow decided."""
+    return [(decision, {**item, "tour_id": tour_id}) for decision in AGENCY_DECISIONS
+            for item in (follow.get(decision) or []) if isinstance(item, dict) and item.get("version_id")]
+
+
+def _listed(item: dict, names: dict) -> dict:
+    return {"tour_id": item.get("tour_id"), "name": names.get(item.get("tour_id")),
+            "version_id": item.get("version_id"), "tenant_id": item.get("tenant_id"),
+            "notified": bool(item.get("notified"))}
+
+
+def agency_copies(rows: list[dict], names: dict) -> dict:
+    """The ``agency_copies`` layer from AGENCY_COPIES_SQL rows (pure). A copy decided by several follows of one wave is
+    counted once, by its last decision in row order."""
+    job_rows = [r for r in rows if r.get("what") == "job"]
+    follows = [f for f in (_follow_of(r) for r in rows if r.get("what") != "job") if f is not None]
+    tours = [r.get("tour_id") for r in rows if r.get("what") != "job" and _follow_of(r) is not None]
+    last: dict[str, tuple[str, dict]] = {}
+    for follow, tour_id in zip(follows, tours):
+        for decision, item in _decided(follow, tour_id):
+            last[str(item["version_id"])] = (decision, item)
+    jobs: dict[str, int] = {}
+    for r in job_rows:
+        jobs[r.get("status") or "unknown"] = jobs.get(r.get("status") or "unknown", 0) + 1
+    counts = {d: sum(1 for dec, _ in last.values() if dec == d) for d in AGENCY_DECISIONS}
+    listed = {d: sorted((_listed(item, names) for dec, item in last.values() if dec == d),
+                        key=lambda x: (x["name"] or "", x["version_id"] or "")) for d in AGENCY_LISTED}
+    return {"follows": len(follows), "copies": len(last), "counts": counts, "jobs": dict(sorted(jobs.items())),
+            "cost_usd": round(sum(float(r.get("cost_usd") or 0.0) for r in job_rows), 4), **listed}
+
+
 def classify(t: dict) -> str:
     """One tour's state from the facts TOURS_SQL returns (first match wins, see module doc)."""
     if t.get("master_status") == "active" and t.get("published_in_wave"):
@@ -180,7 +257,7 @@ def _failure_class(t: dict) -> Optional[str]:
 
 
 def build_report(wave: dict, tours: list[dict], job_totals: list[dict], llm: list[dict],
-                 dfs: dict) -> dict:
+                 dfs: dict, agency_rows: Optional[list[dict]] = None) -> dict:
     expected = len(tours)
     by_state = {s: 0 for s in STATES}
     rows = []
@@ -222,6 +299,7 @@ def build_report(wave: dict, tours: list[dict], job_totals: list[dict], llm: lis
                  "dfs_calls": dfs.get("calls", 0), "total_usd": round(llm_cost + dfs.get("cost_usd", 0.0), 4)},
         "jobs": job_totals,
         "tours": rows,
+        "agency_copies": agency_copies(agency_rows or [], {t["tour_id"]: t.get("src_name") for t in tours}),
     }
 
 
@@ -252,7 +330,8 @@ async def report(conn, wave_id: str) -> Optional[dict]:
     job_totals = [dict(r) for r in await conn.fetch(JOB_TOTALS_SQL, wave_id, kinds)]
     llm = [dict(r) for r in await conn.fetch(LLM_COST_SQL, wave_id, kinds)]
     dfs = dict(await conn.fetchrow(DFS_COST_SQL, wave_id))
-    return build_report(_wave_dict(row), tours, job_totals, llm, dfs)
+    agency_rows = [dict(r) for r in await conn.fetch(AGENCY_COPIES_SQL, wave_id)]
+    return build_report(_wave_dict(row), tours, job_totals, llm, dfs, agency_rows)
 
 
 async def check(conn, wave_id: str) -> Optional[dict]:

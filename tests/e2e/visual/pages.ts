@@ -111,6 +111,7 @@ export const PAGES: VisualPage[] = [
   { slug: "review-item", route: "/admin/review/[id]", path: "/admin/review", auth: "staff",
     openFirst: '[data-testid="review-row"]' },
   // AA-1436: one tour's workspace, from the first Master Content row's "Tour page" link (the keys differ per env).
+  { slug: "tours-missing-data", route: "/admin/tours", path: "/admin/tours", auth: "staff" },   // AA-1316
   { slug: "tour-workspace", route: "/admin/tours/[key]", path: "/admin/master-content", auth: "staff",
     openFirst: '[data-testid="tour-workspace-link"]' },
   { slug: "s1-rewrite", route: "/admin/s1-rewrite", path: "/admin/s1-rewrite", auth: "staff" },
@@ -126,7 +127,6 @@ export const PAGES: VisualPage[] = [
   { slug: "tenant-qa-quality", route: "/admin/tenant-qa/quality", path: "/admin/tenant-qa/quality", auth: "staff" },
   { slug: "tenant-qa-review-log", route: "/admin/tenant-qa/review-log", path: "/admin/tenant-qa/review-log", auth: "staff" },
   { slug: "tenant-qa-slate", route: "/admin/tenant-qa/slate", path: "/admin/tenant-qa/slate", auth: "staff" },
-  { slug: "tenant-qa-trace", route: "/admin/tenant-qa/trace", path: "/admin/tenant-qa/trace", auth: "staff" },
   { slug: "tenants", route: "/admin/tenants", path: "/admin/tenants", auth: "staff" },
   // AA-1148: Tenant 360 of one agency, from the Directory's first row.
   { slug: "tenants-360", route: "/admin/tenants/[id]", path: "/admin/tenants", auth: "staff",

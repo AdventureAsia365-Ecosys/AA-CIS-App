@@ -6,6 +6,9 @@ WORKDIR /app
 # Install system deps: C/C++ toolchain for packages that build from source, and git for pip VCS deps.
 # Also upgrade the Debian packages the base image already has, so a security fix Debian ships before the next base
 # image tag reaches this image too (Trivy fails the build on a fixable HIGH/CRITICAL finding; same as Booking and CRM).
+# The image libraries (libjpeg ... liblcms2) are for Pillow, built from source while requirements.txt pins it by commit
+# (S319); pkg-config finds them (without it TIFF is not found). A codec whose library is missing is left out
+# silently, so the pip step checks the ones the app needs.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y \
     curl \
     gcc \
@@ -13,6 +16,13 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get inst
     cmake \
     build-essential \
     git \
+    pkg-config \
+    libjpeg-dev \
+    zlib1g-dev \
+    libwebp-dev \
+    libavif-dev \
+    libtiff-dev \
+    liblcms2-dev \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt ./
@@ -25,6 +35,7 @@ RUN --mount=type=bind,source=.github/scripts/url_wheels.py,target=/tmp/url_wheel
     python /tmp/url_wheels.py fetch --req requirements.txt --dest /tmp/url-wheels --seed /tmp/url-wheels-seed \
         --out /tmp/requirements-local.txt \
     && pip install --no-cache-dir -r /tmp/requirements-local.txt \
+    && python -c "from PIL import features as f; m = [c for c in ('jpg', 'zlib', 'webp', 'avif', 'libtiff', 'littlecms2') if not f.check(c)]; assert not m, m" \
     && rm -rf /tmp/url-wheels /tmp/requirements-local.txt
 
 # Copy source

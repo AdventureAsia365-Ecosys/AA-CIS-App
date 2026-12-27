@@ -46,7 +46,7 @@ import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from api.core import e2e_staff
+from api.core import e2e_staff, e2e_tenant_writes
 from api.core.staff_authz import request_staff_identity, staff_policy
 from api.core.tenant_scope import TENANT_SCOPED
 from api.routers.admin import _admin_actor, _require_tenant_admin, verify_admin_secret
@@ -209,6 +209,12 @@ async def _crm_onboarding(request: Request, req: pv.ProvisionRequest, out: Provi
         return _key_reused(req, out)
     out.tenant_id = result["tenant_id"]
     out.steps = list(result["steps"])
+    if await e2e_tenant_writes.e2e_owner_real_crm_tenant(request, result["tenant_id"]):
+        # AA-1467 (A10h-2): the Dev-only E2E owner never creates or invites in the CRM agency of a real tenant (the
+        # pilot); the provisioning itself is committed.
+        logger.warning("crm_onboarding_e2e_owner_refused", tenant_id=str(result["tenant_id"]))
+        return CrmOnboardingOut(tenant_id=result["tenant_id"], status="skipped", error=CrmOnboardingError(
+            step="check", http_status=403, code=e2e_staff.E2E_SYNTHETIC_ONLY))
     try:
         done = await crm_onboarding.onboard(
             request.app.state.pool, result["tenant_id"], owner_email=crm["owner_email"],
@@ -345,6 +351,8 @@ async def crm_onboarding_route(
     call."""
     verify_admin_secret(x_admin_secret)
     _require_tenant_admin(x_admin_role)
+    await e2e_tenant_writes.refuse_e2e_owner_real_crm_tenant(request, tenant_id,
+                                                             event="crm_onboarding_e2e_owner_refused")
     try:
         done = await crm_onboarding.onboard(
             request.app.state.pool, str(tenant_id), owner_email=body.owner_email,

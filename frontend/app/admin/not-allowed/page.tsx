@@ -5,7 +5,7 @@
 // start page. Kit components only.
 
 import { ShieldOff } from "lucide-react";
-import { EmptyState, KitLink, PageFrame, useAdminIdentity, useT } from "../../_kit";
+import { EmptyState, KitLink, PageFrame, PageHeader, useAdminIdentity, useT } from "../../_kit";
 import { landingPage } from "@/lib/rbac";
 import { NOT_ALLOWED } from "./messages";
 
@@ -14,6 +14,7 @@ export default function NotAllowedPage() {
   const { role } = useAdminIdentity();
   return (
     <PageFrame>
+      <PageHeader title={t("header")} />
       <div data-testid="not-allowed">
         <EmptyState icon={<ShieldOff size={28} />} title={t("title")} description={t("description")}
           action={role ? <KitLink href={landingPage(role)}>{t("back")}</KitLink> : undefined} />

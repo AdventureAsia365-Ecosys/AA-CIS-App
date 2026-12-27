@@ -1,5 +1,5 @@
 // app/admin/platform/apps/tpCaps.messages.ts — the TripPlanner AI spend caps block (TpStageCaps.tsx), shown on the
-// Apps board and on Cost Operations › AI & data spend. English and Vietnamese; stage codes stay as sent.
+// Apps board and on AI gateway › Budgets. English and Vietnamese; stage codes stay as sent.
 
 import { defineMessages } from "../../../_kit/core/i18n";
 
@@ -25,8 +25,8 @@ export const TP_CAPS = defineMessages(
     stateWarn: "Near cap",
     stateCap: "Cap reached",
     mirrored: (pct: number) => `The stage caps and the alert level (${pct} % of a cap) are the settings TripPlanner `
-      + "reads (Platform › Settings, TripPlanner tab); the combined cap is the daily budget on AI gateway › App "
-      + "profiles. No stage cap is set, so the combined cap is the one that counts.",
+      + "reads (Platform › Settings, TripPlanner tab); the combined cap is TripPlanner's daily budget in App "
+      + "profiles (AI gateway › Budgets). No stage cap is set, so the combined cap is the one that counts.",
     mirroredSet: (pct: number) => `The stage caps and the alert level (${pct} % of a cap) are the settings TripPlanner `
       + "reads (Platform › Settings, TripPlanner tab). Both the combined cap and a stage's own cap apply.",
     unreadable: "TripPlanner's spend could not be read, so its AI is paused (it fails closed).",
@@ -34,6 +34,7 @@ export const TP_CAPS = defineMessages(
       + "bell.",
     loadError: "The TripPlanner caps could not be loaded",
     open: "Open the Apps board",
+    editStageCaps: "Edit the stage caps",
   },
   {
     title: "Trần chi AI của TripPlanner",
@@ -56,7 +57,7 @@ export const TP_CAPS = defineMessages(
     stateWarn: "Gần trần",
     stateCap: "Chạm trần",
     mirrored: (pct: number) => `Trần theo stage và mức cảnh báo (${pct} % của một trần) là các cài đặt TripPlanner `
-      + "đọc (Platform › Settings, tab TripPlanner); trần chung là ngân sách ngày ở AI gateway › App profiles. Chưa "
+      + "đọc (Platform › Settings, tab TripPlanner); trần chung là ngân sách ngày của TripPlanner ở App profiles (AI gateway › Ngân sách). Chưa "
       + "đặt trần theo stage, nên trần chung là trần có hiệu lực.",
     mirroredSet: (pct: number) => `Trần theo stage và mức cảnh báo (${pct} % của một trần) là các cài đặt TripPlanner `
       + "đọc (Platform › Settings, tab TripPlanner). Cả trần chung và trần riêng của stage đều áp dụng.",
@@ -65,5 +66,6 @@ export const TP_CAPS = defineMessages(
       + "chuông cảnh báo.",
     loadError: "Không tải được trần chi của TripPlanner",
     open: "Mở bảng Ứng dụng",
+    editStageCaps: "Sửa trần theo stage",
   },
 );

@@ -138,8 +138,8 @@
   (default 10, 0-25) and `cis.content.s1.custom_role_daily_usd` USD (default 10, 0-30) per UTC day, counted from her
   own S1 jobs of the day (`shared.job.created_by` = the verified `admin:<id>`; tours = one per `s1_rewrite` plus the
   tour list of an `s1_batch_ingest`; USD = `llm_call_log` + `dfs_call_log` of those jobs). Checked before anything is
-  queued or paid on run-tour-async (also Regenerate), s1-batch/submit, s1/seo-prefetch and run-tour (which then
-  refuses a capped role anyway, 409 `async_only`: a sync run has no job row); refusal 409 `daily_ai_limit` with the
+  queued or paid on run-tour-async (also Regenerate), s1-batch/submit, s1/seo-prefetch and s1/runs
+  (every rewrite is a job, so its spend is always tied to the person); refusal 409 `daily_ai_limit` with the
   reset time, 503 `daily_ai_limit_unavailable` when the ledger cannot be read (fail closed). `GET
   /admin/s1/daily-limit?tours=<n>` answers the same decision. `services/content_generation/s1_daily_cap.py`. The S1
   jobs' `created_by` is the verified person on every path (was the forwarded header, or `admin:s1-batch`). One
@@ -208,7 +208,7 @@
     `place_geocode`, `tour_graph_build` — AA-712, `place_shape`, `place_dedupe` — AA-847, `place_relocate` — AA-997, the five `retention_*` kinds — AA-825,
     `ops_alert_email` — AA-828, `data_erasure` — AA-839, the writing-memory kinds `writing_signal_backfill`,
     `writing_signal_fact_filter`, `writing_memory_mine` — AA-917, `writing_memory_r0` — AA-918, `writing_memory_r2`,
-    `writing_memory_shadow` — AA-919, `writing_memory_post_activation` — AA-920, `writing_memory_kpi_weekly` — AA-922, `golden_weekly_eval` — AA-1281 (paid, weekly cap, deploy-blocking), `review_assignment_tick` — AA-1368 (daily Review Queue auto-assign + reviewer reminders, $0, deploy-gate exempt), `tour_sync_check` — AA-1428 (read-only checks that everything made from the live tours is in step, nightly and after a change, $0, deploy-gate exempt, [tour sync](tour-sync.md)), `kpi_snapshot_daily`, `report_generate`,
+    `writing_memory_shadow` — AA-919, `writing_memory_post_activation` — AA-920, `writing_memory_kpi_weekly` — AA-922, `golden_weekly_eval` — AA-1281 (paid, weekly cap, deploy-blocking), `review_assignment_tick` — AA-1368 (daily Review Queue auto-assign + reviewer reminders, $0, deploy-gate exempt), `tour_sync_check` — AA-1428 (read-only checks that everything made from the live tours is in step, nightly and after a change, $0, deploy-gate exempt, [tour sync](tour-sync.md)), `tour_sku_proposal` — AA-1482 (the dry run of the new-format tour SKUs, queued by staff, $0, changes no SKU), `place_card_sample` — AA-1402 (the weekly stratified sample of place cards, Monday 03:00 UTC, $0, deploy-gate exempt, settings `cis.content.place_card_sample.*`, `services/acp_shared/place_card_sample.py`), `kpi_snapshot_daily`, `report_generate`,
     `inquiry_handoff_check` (a no-op since the R0 hotfix: TP-03 retired), `report_email` — AA-1003, `quality_funnel_watch` — AA-900 W0, `tenant_backup` — AA-1093, `tenant_erasure_saga` — AA-1093 L2). Every claim merges `progress.attempt_started_at` (AA-751, F18):
     `started_at` keeps the first attempt's start, so per-attempt age reads the progress key.
   - **Background kinds (AA-712)**: `@job_kind(..., background=True)` kinds never take the worker's
@@ -227,6 +227,17 @@
     and thread executor for the setting's upper bound. Both caps are read through `shared/jobs/lanes.py`
     (the seeded default when the settings reader cannot answer); `GET /admin/job-runner/summary` lists each
     kind's `lane` (main, background, monitor). Guarded by `test_aa1178_monitor_lane`.
+  - **A run of the Rewrite page (AA-1305)**: at most `cis.ops.rewrite_run_parallel_tours` (setting, default 3, 1 to 6)
+    `s1_rewrite` jobs of one run (payload `rewrite_run_id`) run at once, on all workers together; the claim itself holds
+    the rest back (`shared/jobs/run_slots.py`), under the kind cap of 6. A tour that waits behind its own run does not
+    count as starved (`shared/jobs/backlog.py`).
+  - **Waves and the database (AA-1474)**: `a3_atomize` runs `cis.ops.wave_atomize_parallel_tours` tours at once (1 to 4,
+    default 1, read at every claim); one tour never twice at once (tour lock) and the segment stage of these jobs and of
+    the recompute's catch-up one tour at a time (`services/export/a3_segment_lock.py`). `s1_rewrite` and `a3_atomize` together never take a worker's last main slot. Over
+    `cis.ops.wave_db_seconds_per_hour` (0 = no cap, the default) of `cis_app` statement time in a UTC hour, the worker
+    claims no new item of an open wave until the next hour (`shared/jobs/db_budget.py`: the wave gets `paused_by
+    'db_time'`, each waiting job `progress.wave_db_hold`); a tour a person publishes is never held. Measured with
+    `scripts/aa1474/wave_db_time.py`.
   - **Retention (AA-825, migration 233, data standards DM-7 / C5.4)**: one background kind per log
     table in `services/jobs/retention_job.py` — `retention_llm_call_log` (180 d, daily rollup
     `shared.llm_call_daily`), `retention_tenant_api_usage` (90 d, monthly rollup
@@ -303,6 +314,10 @@
     `brand-identity/<t>/` are listed in `s3_refs` (more than 200 per column blocks). CIS holds no
     traveller data by design (only staff/alert e-mails are tagged in `shared`), so the traveller DRY RUN is a proof
     of absence (exact hash on the tagged columns, hashed e-mail tokens in notification/job/audit text).
+    **Outside prod** (`ENVIRONMENT` not exactly `prod`, unset included) an apply touches synthetic data only
+    (`services/erasure/synthetic.py`, code `not_synthetic`): the tenant, or the tenant of every traveller row it
+    would write, must be synthetic (`is_synthetic_tenant`); a row without a readable tenant refuses. The DRY RUN
+    carries the verdict in `result.apply.synthetic_only` and the page shows it.
     **Apply** is in the code but OFF: it needs `ERASURE_APPLY_ENABLED=true` (unset everywhere), a verified Cognito
     staff session, a succeeded DRY RUN of the same subject <= `ERASURE_DRY_RUN_MAX_AGE_HOURS` (24) old whose
     fingerprint is passed as `approved_fingerprint`, `approved_by`, `snapshot_id`, and for a tenant an offboard at
@@ -350,7 +365,7 @@
     is a round: dry_run (each active app's plan hash; CIS = its own `data_erasure` DRY RUN, hashed without the tables
     the saga writes) → awaiting_approval (combined fingerprint = sha256(request, tenant, round, app:hash)) → approval
     by a **Cognito administrator** within `cis.erasure.saga_approval_valid_hours` (24 h; admin secret alone refused;
-    never the pilot; on Dev synthetic only; apply switch setting `cis.erasure.saga_apply_enabled`, default off; the
+    never the pilot; outside prod synthetic only; apply switch setting `cis.erasure.saga_apply_enabled`, default off; the
     three keys come with CIS 411) → apply (the other apps in
     parallel, CIS **last**: `tenant_backup`, a fresh DRY RUN matched to the approved hash, the `data_erasure` apply
     with the approval's snapshot id and approver) → verify (each app's `pii:` census must be 0) → next stage or done
@@ -615,6 +630,9 @@
     `shared.pipeline_jobs` poll for A1 run-tour.) The page lists with `fields=summary` (S241:
     payload/result come back null; the drawer reads them from `GET /jobs/{id}`) and polls every 30 s
     only while the summary shows queued/running jobs (Vercel Fluid CPU, S240 audit).
+    AA-1311: every job read carries `non_retryable` (`registry.failed_non_retryable`, read back from the error text:
+    the job failed on a `NonRetryable`). The page offers no Retry for it; the retry route still accepts it. The drawer
+    opens with why and what to do next (`frontend/lib/jobDiagnosis.ts`), then the recorded error.
   - Observability (AA-687, migration 178): each worker upserts its row in `shared.job_worker`
     (start, ~every 15 s, `stopped_at` at shutdown; reaper totals + last reaped ids). Read-only for
     the page (`GET /admin/job-runner/workers`); the queue never reads it. `GET /jobs/{id}` adds

@@ -11,7 +11,7 @@ remains here is the T9/T10 half:
 """
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -339,8 +339,8 @@ class TestGetContentLogAA568:
         sql, *params = conn.fetch.call_args[0]
         assert "cp.created_at >= $" in sql
         assert "cp.created_at < (" in sql
-        assert "2026-09-01" in params
-        assert "2026-09-08" in params
+        assert date(2026, 9, 1) in params   # a day, never text: asyncpg refuses text for a ::date parameter
+        assert date(2026, 9, 8) in params
 
     async def test_published_yes_filters_to_rows_with_a_publish_log_row(self):
         from api.routers.admin_a4 import get_content_log

@@ -304,6 +304,11 @@ def test_report_counts_a_bad_row_and_goes_on():
 
 # ── the S1 store sites (regression: a local `_fc` in these functions once shadowed the module alias) ──────────────
 
+def _sample_pass():
+    from services.quality import publish_sample
+    return publish_sample.PASS
+
+
 def test_execute_run_tour_stores_the_contract_with_the_version(monkeypatch):
     from contextlib import ExitStack
     from api.routers import admin_pipeline
@@ -323,6 +328,8 @@ def test_execute_run_tour_stores_the_contract_with_the_version(monkeypatch):
     with ExitStack() as stack:
         stack.enter_context(patch("api.routers.admin_pipeline.asyncpg.connect", AsyncMock(return_value=conn)))
         stack.enter_context(patch("api.routers.admin_pipeline._resolve_brand_rule", AsyncMock(return_value=None)))
+        # AA-1468: the cheap publish gate's pilot read fails closed; this fake connection does not model it.
+        stack.enter_context(patch("services.quality.publish_sample.decide", AsyncMock(return_value=_sample_pass())))
         stack.enter_context(patch("api.routers.admin_pipeline._rewrite_tour", AsyncMock(return_value=result)))
         stack.enter_context(patch("services.seo_intelligence.handler.process_seo",
                                   AsyncMock(return_value={"data": {}, "status": "skipped"})))

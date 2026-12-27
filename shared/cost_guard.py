@@ -19,13 +19,15 @@ falls back to SAFE_DEFAULTS instead of failing open.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 import structlog
 
 from shared import connection_pool_spend, settings as _settings
+from shared.admin_limits import connection_alert_pct_default
 from shared.ai_budget_defaults import plan_budget_defaults
+from shared.budget_messages import connection_budget_message
 
 logger = structlog.get_logger()
 
@@ -326,6 +328,14 @@ async def load_run_budget(pool, provider: str, job_kind: str, *, day_scope: str 
         rows = await _read_rows(conn, provider, job_scope)
         spent = await (kind_day_spend(conn, job_kind) if day_scope == "kind" else day_spend(conn, provider))
         provider_spent = await day_spend(conn, provider) if day_scope == "kind" else spent
+    return run_budget_of(provider, job_scope, rows, spent, provider_spent, day_scope=day_scope)
+
+
+def run_budget_of(provider: str, job_scope: str, rows: dict[str, dict], spent: float, provider_spent: float, *,
+                  day_scope: str = "provider") -> RunBudget:
+    """The RunBudget of one job scope from its rows ({scope: row}: the job row, ``global``) and today's spend: the rule
+    of :func:`load_run_budget` (its docstring), shared with the budget-health strip so both read one cap. Pure."""
+    rows = dict(rows)
     global_axis = {}
     if day_scope == "kind":
         g = rows.pop("global", None) or {}
@@ -343,8 +353,7 @@ async def load_run_budget(pool, provider: str, job_kind: str, *, day_scope: str 
         per_run_usd=_min_cap(per_run),
         per_day_usd=_min_cap(job.get("per_day_usd"), glob.get("per_day_usd")),
         hard_stop=hard_stop, hard_stop_day=hard_stop_day,
-        alert_pct=int(job.get("alert_pct") or glob.get("alert_pct") or 80),
-        day_spent_at_start=spent,
+        alert_pct=int(job.get("alert_pct") or glob.get("alert_pct") or 80), day_spent_at_start=spent,
         **global_axis,
     )
 
@@ -371,8 +380,7 @@ async def maybe_alert(pool, budget: RunBudget, reason: Optional[str] = None) -> 
         return False
 
 
-async def _queue_alert_email(conn, budget: RunBudget, message: str, pct: Optional[float], *,
-                             stopped: bool) -> None:
+async def _queue_alert_email(conn, budget: RunBudget, message: str, pct: Optional[float], *, stopped: bool) -> None:
     """AA-828: queue the operator e-mail for the bell row just written (job ops_alert_email, sent by
     the worker; never SES from here). Best-effort: a failure only logs, the bell row stays."""
     try:
@@ -389,15 +397,15 @@ async def _queue_alert_email(conn, budget: RunBudget, message: str, pct: Optiona
 #
 # shared.llm_provider_connection.monthly_budget_usd (304) is the cap; shared.llm_connection_cost_policy (317) says how
 # it acts: alert_pct (soft warning, one bell + e-mail per 24 h) and hard_stop (at 100 % the gateway leaves the
-# connection out of every route; false = alert only). No policy row = DEFAULT_CONNECTION_ALERT_PCT / hard stop. The
-# month-to-date spend is the connection's own llm_call_log rows (account = connection_key, UTC calendar month).
+# connection out of every route; false = alert only). No policy row = the setting
+# cis.spend.connection_alert_pct_default (AA-1255) / hard stop. The month-to-date spend is the connection's own
+# llm_call_log rows (account = connection_key, UTC calendar month).
 #
 # This axis is independent of the job budgets above (shared.spend_budget, load_run_budget) and of the wave caps,
 # which are job budgets too: a job still stops on its own per-run / per-day cap whatever the connection's state, and
 # a connection over its budget is left out for every job. The gateway reads the state through
 # shared/llm_client/connection_budget.py (cached, never raises); the admin reads it through connection_budgets().
 
-DEFAULT_CONNECTION_ALERT_PCT = 80
 # Same bell type as the job budgets; entity "llm_connection:<key>".
 CONNECTION_BUDGET_ALERT_EVENT = BUDGET_ALERT_EVENT
 
@@ -418,7 +426,7 @@ _COST_POLICY_SQL = """
 class ConnectionCostPolicy:
     """The 317 policy row of a connection (or the defaults when it has none)."""
     connection_key: str
-    alert_pct: int = DEFAULT_CONNECTION_ALERT_PCT
+    alert_pct: int = field(default_factory=connection_alert_pct_default)
     hard_stop: bool = True
     usage_secret_name: Optional[str] = None
     usage_scope_id: Optional[str] = None
@@ -433,9 +441,10 @@ class ConnectionBudget:
     connection_key: str
     monthly_budget_usd: float
     month_spent_usd: float
-    alert_pct: int = DEFAULT_CONNECTION_ALERT_PCT
+    alert_pct: int = field(default_factory=connection_alert_pct_default)
     hard_stop: bool = True
     month_calls: int = 0
+    enabled: bool = True   # AA-1464: the registry switch; off = never alerting, state "off" (stops is kept)
 
     @property
     def used_pct(self) -> Optional[float]:
@@ -456,13 +465,13 @@ class ConnectionBudget:
     @property
     def alerting(self) -> bool:
         pct = self.used_pct
-        return self.reached or (pct is not None and pct >= self.alert_pct)
+        return self.enabled and (self.reached or (pct is not None and pct >= self.alert_pct))
 
     @property
     def state(self) -> str:
-        """ok | alert (at or above alert_pct, or reached without a hard stop) | stopped (left out of routes)."""
-        if self.stops:
-            return "stopped"
+        """ok | alert (at or above alert_pct, or reached without a hard stop) | stopped (left out of routes) | off."""
+        if not self.enabled or self.stops:
+            return "stopped" if self.enabled else "off"
         return "alert" if self.alerting else "ok"
 
     def summary(self) -> dict:
@@ -507,9 +516,10 @@ async def connection_month_spend(conn, connection_keys: list[str]) -> dict[str, 
 
 
 async def connection_budgets(conn, budgets_usd: dict[str, Optional[float]], policies: Optional[dict] = None, *,
-                             spent: Optional[dict] = None) -> dict[str, ConnectionBudget]:
+                             spent: dict | None = None, enabled: dict | None = None) -> dict[str, ConnectionBudget]:
     """The budget state of each connection of ``budgets_usd`` ({key: budget USD}) with a budget (None: left out). One
-    query for the spend (none with ``spent``, the caller's connection_month_spend: AA-1141), one for the policies."""
+    query for the spend (none with ``spent``, the caller's connection_month_spend: AA-1141), one for the policies.
+    ``enabled``: {key: the registry switch}, a key left out is on (AA-1464)."""
     capped = {k: float(v) for k, v in budgets_usd.items() if v is not None}
     if not capped:
         return {}
@@ -521,20 +531,9 @@ async def connection_budgets(conn, budgets_usd: dict[str, Optional[float]], poli
         p = policy_of(policies, key)
         usd, calls = spent.get(key, (0.0, 0))
         out[key] = ConnectionBudget(connection_key=key, monthly_budget_usd=cap, month_spent_usd=usd,
-                                    alert_pct=p.alert_pct, hard_stop=p.hard_stop, month_calls=calls)
+                                    alert_pct=p.alert_pct, hard_stop=p.hard_stop, month_calls=calls,
+                                    enabled=bool((enabled or {}).get(key, True)))
     return out
-
-
-def connection_budget_message(b: ConnectionBudget) -> str:
-    pct = b.used_pct
-    pct_text = f"{pct:.0f}%" if pct is not None else "all"
-    if b.stops:
-        return (f"LLM connection {b.connection_key}: spend this month ${b.month_spent_usd:.2f} reached the "
-                f"${b.monthly_budget_usd:.2f} monthly budget; the gateway leaves it out of every route until the "
-                "budget is raised or the month ends.")
-    return (f"LLM connection {b.connection_key}: spend this month ${b.month_spent_usd:.2f} is {pct_text} of the "
-            f"${b.monthly_budget_usd:.2f} monthly budget"
-            + (" (alert only: calls go on)." if b.reached else "."))
 
 
 async def maybe_alert_connection(conn, budget: ConnectionBudget) -> bool:
@@ -553,8 +552,7 @@ async def maybe_alert_connection(conn, budget: ConnectionBudget) -> bool:
             from shared import ops_alerts  # lazy: keeps this module import-light for the LLM client
 
             await ops_alerts.enqueue_spend_budget_email(conn, summary=budget.summary(), alert_pct=budget.alert_pct,
-                                                        stopped=budget.stops, message=message,
-                                                        used_pct=budget.used_pct)
+                                                        stopped=budget.stops, message=message, used_pct=budget.used_pct)
         except Exception as exc:  # noqa: BLE001 — the bell row stays
             logger.warning("llm_connection_budget_email_enqueue_failed", connection=budget.connection_key,
                            error=str(exc)[:300])

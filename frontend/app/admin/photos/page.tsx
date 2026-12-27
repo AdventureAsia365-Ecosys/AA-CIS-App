@@ -31,6 +31,7 @@ import {
   type Tone, SPACE, TYPE, useCanWrite,
 } from "../../_kit";
 import { PH } from "./messages";
+import { DailySyncPanel, type LastScheduled } from "./DailySyncPanel";
 import { openItems } from "@/lib/photoReview";
 import { CoveragePanel } from "./CoveragePanel";
 import { CoverDrawer, type CoverTour } from "./CoverDrawer";
@@ -50,12 +51,6 @@ type CountryRow = {
 type Totals = Record<"photos" | "with_file" | "with_tour" | "unmatched" | "rejected" | "errors" | "tours_covered" |
   "active_tours" | "source_bytes" | "destinations" | "destinations_with_cover" | "manual" | "tour_folders", number>;
 type LastJob = { id: string; status: string; error: string | null; created_at: string | null; finished_at: string | null };
-// AA-844: the daily scheduled sync, latest UTC day it ran. AA-1413: one entry per Drive source (label + country).
-type ScheduledCountry = {
-  source_id?: string; label?: string; country: string; status: string | null; errors: number | null;
-  job_id: string | null; finished_at: string | null;
-};
-type LastScheduled = { day: string; countries: ScheduledCountry[]; all_ok: boolean };
 type Photo = {
   id: string; country: string; folder_path: string; tour_folder: string | null; file_name: string;
   place_label: string | null; tour_id: string | null; tour_name: string | null; destination_name: string | null;
@@ -464,30 +459,7 @@ function PhotosPage() {
                         hint={t("sizeSub")} />
             </div>
 
-            <Section style={{ marginBottom: SPACE.lg }}>
-              <Eyebrow>{t("dailySync")}</Eyebrow>
-              {lastScheduled ? (
-                <div style={{ fontSize: TYPE.small, color: K.body }}>
-                  <div style={{ marginBottom: SPACE.sm }}>
-                    {lastScheduled.day} {t("utc")} ·{" "}
-                    <Badge tone={lastScheduled.all_ok ? "success" : "warning"}>{lastScheduled.all_ok ? t("allClean") : t("needsLook")}</Badge>
-                  </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
-                    {lastScheduled.countries.map(c => (
-                      <span key={c.source_id ?? c.country} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, padding: `${SPACE.xs} ${SPACE.sm}`,
-                                                     border: `1px solid ${K.line}`, borderRadius: 8, maxWidth: "100%" }}>
-                        {c.label ?? c.country}
-                        <Badge tone={c.status === "succeeded" ? (c.errors ? "warning" : "success") : c.status === "failed" ? "danger" : c.status ? "warning" : "neutral"}>
-                          {c.status ?? t("notRun")}
-                        </Badge>
-                        {c.errors != null && <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{t("errShort", c.errors)}</span>}
-                        {c.job_id && <a href={`/admin/jobs?job=${c.job_id}`} style={{ ...inTextLink, fontSize: TYPE.caption }}>{t("job")}</a>}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ) : <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("noScheduled")}</div>}
-            </Section>
+            <DailySyncPanel lastScheduled={lastScheduled} />
 
             <Section style={{ marginBottom: SPACE.lg }}>
               <Eyebrow>{t("lastJob")}</Eyebrow>

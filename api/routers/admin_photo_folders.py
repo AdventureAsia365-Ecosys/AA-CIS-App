@@ -34,16 +34,19 @@ import json
 from typing import Literal, Optional
 
 import structlog
-from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.core.staff_authz import staff_policy
 from api.routers.admin import verify_admin_secret
-from api.routers.admin_photos import _url, _uuid
+from api.routers.admin_photos import _uuid
+from services.photos import reject_tag
 from services.photos import coverage as photo_coverage
 from services.photos import folder_links as FL
 from services.photos import photo_places as PP
 from services.photos import place_decisions as PD
+from services.photos import urls as photo_urls
+from services.photos.cdn_state import again_after_deadlock
 from shared import countries
 from shared import tour_liveness as _tl
 
@@ -90,7 +93,6 @@ def _item(row) -> dict:
     d = dict(row)
     d.pop("total", None)
     d["candidates"] = json.loads(d["candidates"] or "[]")
-    d["sample"] = [_url(i) for i in (d["sample"] or [])]
     d["url"] = f"https://drive.google.com/drive/folders/{d['drive_folder_id']}"
     for k in ("decided_at", "updated_at"):
         d[k] = d[k].isoformat() if d.get(k) else None
@@ -115,7 +117,7 @@ async def review(request: Request, kind: Literal["folder", "place", "country"] =
             items, total = await _folders(conn, state, where, limit, offset)
         else:
             groups, total = await PD.label_groups(conn, LABEL_KINDS[kind], where, limit, offset)
-            items = [{**g, "sample": [_url(i) for i in g["sample"]]} for g in groups]
+            items = await photo_urls.with_samples(conn, groups)
         queue = await conn.fetchrow(COUNTS_SQL, None, where)
         counts = {"folder": {"items": queue["folders"], "photos": int(queue["photos"])},
                   **{k: await PD.counts(conn, kinds, where) for k, kinds in LABEL_KINDS.items()}}
@@ -126,7 +128,7 @@ async def _folders(conn, state: Optional[str], country: Optional[str], limit: in
     rows = await conn.fetch(REVIEW_SQL, state, country, limit, offset)
     total = rows[0]["total"] if rows else (
         (await conn.fetchrow(COUNTS_SQL, state, country))["folders"] if offset else 0)
-    return [_item(r) for r in rows], total
+    return [_item(r) for r in await photo_urls.with_samples(conn, rows)], total
 
 
 @router.get("/coverage", summary="Photo coverage per country (tour covers) and per Drive source")
@@ -179,22 +181,30 @@ class PlaceDecisionRequest(BaseModel):
 
 
 @router.post("/review/places/decision", summary="Answer which place (or country) the photos of one label show")
-async def decide_place(body: PlaceDecisionRequest, request: Request, x_admin_user_id: Optional[str] = Header(None)):
+async def decide_place(body: PlaceDecisionRequest, request: Request, x_admin_user_id: Optional[str] = Header(None),
+                       background: BackgroundTasks = None):
     actor = f"admin:{x_admin_user_id or 'unknown'}"[:64]
     country = countries.resolve(body.country)
     if country is None:
         raise HTTPException(status_code=422, detail="unknown country")
     answer = {"iso2": country.iso2, "kind": body.kind, "label_key": body.label_key, "action": body.action}
-    try:
+
+    async def decide() -> tuple[dict, list]:
         async with request.app.state.pool.acquire() as conn, conn.transaction():
             done = await PD.decide_label(conn, **answer, expected=body.expected, actor=actor,
                                          destination_id=_uuid(body.destination_id, "destination_id"))
+            rejected = done.pop("rejected_ids", [])
             if done["place"]:
                 from services.photos.sync import fill_destination_covers
                 done["covers_set"] = await fill_destination_covers(conn)
             await PD.audit_label(conn, **answer, done=done, actor=actor)
+        return done, rejected
+    try:
+        done, rejected = await again_after_deadlock(decide)
     except PD.DecisionError as e:
         raise HTTPException(status_code=e.status, detail=e.detail) from None
+    if rejected and background is not None:   # AA-1480: after the commit and the answer; never fails the reject
+        background.add_task(reject_tag.after_decision, request.app.state.pool, rejected)
     logger.info("admin_photo_place_decided", **answer, photos=done["photos"], left_tour=done["left_tour"], actor=actor)
     return done
 

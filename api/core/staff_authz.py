@@ -188,8 +188,7 @@ ROLE_PERMS: dict[str, frozenset[str]] = {
 }
 ROLE_PERMS = {role: perms | {DOCS_READ} for role, perms in ROLE_PERMS.items()}   # AA-1133 B7: the docs, every role
 
-# AA-1035: the capability an unlisted GET needs (deny by default for a role without it).
-OPEN_READ = CONTENT_READ
+OPEN_READ = CONTENT_READ   # AA-1035: the capability an unlisted GET needs (deny by default for a role without it)
 
 # AA-878 — roles that may never write: denial_reason refuses them on every method but GET/HEAD/OPTIONS, even on
 # a write whose capability they hold (the notification bell's PUTs need content.read) and on a write with no
@@ -307,11 +306,11 @@ POLICY: dict[tuple[str, str], Any] = {
     ("PUT", "/admin/ai-gateway/connection-budgets/{connection_key}"): SPEND_WRITE,
     ("POST", "/admin/ai-gateway/connection-budgets/crm-sync"): SPEND_WRITE,
     ("GET", "/admin/ai-gateway/spend-controls"): SPEND_READ,         # AA-1126: spend controls + anomaly breaker
+    ("GET", "/admin/ai-gateway/budget-health"): SPEND_READ,          # AA-1310: the budget-health strip
     ("POST", "/admin/ai-gateway/anomaly-breaker/{app}/reset"): AI_ADMIN,   # AA-1126 G2: reset one app's breaker
     ("GET", "/admin/ai-gateway/capacity"): SPEND_READ,               # AA-1025 H2: TPM limits, lines, claim hold
-    # AA-1076: the gateway batch lane (Batches tab): status + spend per batch; send a wave (paid) and cancel one
     ("GET", "/admin/ai-gateway/batches"): SPEND_READ, ("GET", "/admin/ai-gateway/batches/{job_id}"): SPEND_READ,
-    ("POST", "/admin/ai-gateway/batches"): AI_ADMIN,               # paid: the AI & spend owner (ai.admin)
+    ("POST", "/admin/ai-gateway/batches"): AI_ADMIN,               # AA-1076 batch lane: a wave is paid (ai.admin)
     ("POST", "/admin/ai-gateway/batches/{job_id}/cancel"): AI_ADMIN,
     # AA-1045 — the usage explorer (AI & spend): money reads; the saved views are the caller's own (spend.read, like the
     # notification bell's own state); a re-roll of the rollup is an ops write ($0, audited)
@@ -437,7 +436,7 @@ POLICY: dict[tuple[str, str], Any] = {
     # AA-1035 slice 2: its own capability (every role holds it); each role sees only its rows (admin.py
     # notification_scope). The viewer still never marks a row read (READ_ONLY_ROLES). AA-1127 C3: + the shell's hint.
     ("GET", "/admin/session"): NOTIFICATIONS_READ, ("GET", "/admin/notifications"): NOTIFICATIONS_READ,
-    ("GET", "/admin/notifications/count"): NOTIFICATIONS_READ,
+    ("GET", "/admin/notifications/count"): NOTIFICATIONS_READ, ("GET", "/admin/page-limits"): NOTIFICATIONS_READ,
     ("PUT", "/admin/notifications/read-all"): NOTIFICATIONS_READ,
     ("PUT", "/admin/notifications/{notif_id}/read"): NOTIFICATIONS_READ,
     # ── admin_tenant360 — Tenant 360 tabs (admin-only)
@@ -476,8 +475,8 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/raw-tours/{tour_id}/set-active"): CONTENT_WRITE, ("POST", "/admin/raw-tours/sheet-backfill"): MASTER_ADMIN,  # noqa: E501  AA-1415
     ("DELETE", "/admin/raw-tours/{tour_id}"): CONTENT_WRITE,
     # admin_pipeline — S1 rewrite, every staff role
-    ("POST", "/admin/run-tour"): CONTENT_WRITE, ("POST", "/admin/run-tour-async"): CONTENT_WRITE,
-    ("POST", "/admin/s1-batch/submit"): CONTENT_WRITE, ("POST", "/admin/s1/seo-prefetch"): CONTENT_WRITE,
+    **{("POST", f"/admin/{p}"): CONTENT_WRITE for p in (
+        "run-tour-async", "s1-batch/submit", "s1/seo-prefetch", "s1/runs", "s1/runs/{run_id}/stop")},
     # admin_pipeline — Review Queue + tour edits, every staff role
     **{("POST", f"/admin/review-queue/{{review_id}}/{a}"): any_of(CONTENT_PUBLISH, REVIEW_ACT)  # publish: AA-1377
        for a in ("approve", "publish")}, ("GET", "/admin/review-queue/reviewers"): REVIEW_ACT,  # AA-1368: picker
@@ -533,6 +532,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/content-quality/pieces/{piece_id}/label"): TENANT_CONTENT_READ,
     **{("GET", "/admin/content-quality/place-cards" + p): any_of(TENANT_CONTENT_READ, PLACES_READ)   # AA-1393
        for p in ("", "/duplicates", "/{card_id}")},
+    ("GET", "/admin/content-quality/place-cards/sample"): any_of(QUALITY_WRITE, PLACE_CARDS_REVIEW),   # AA-1402
     ("GET", "/admin/content-quality/stats"): _TENANT_QA_READ,
     ("GET", "/admin/content-quality/tour-versions"): _TENANT_QA_READ,
     ("GET", "/admin/content-quality/tour-versions/{version_id}"): _TENANT_QA_READ,
@@ -580,7 +580,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/photos/sync"): PHOTOS_BULK, ("POST", "/admin/photos/sync/schedule"): PHOTOS_BULK,  # AA-844 daily
     ("POST", "/admin/photos/medium-backfill"): PHOTOS_BULK, ("POST", "/admin/photos/destination-match"): PHOTOS_BULK,
     ("POST", "/admin/photos/{photo_id}/assign"): PHOTOS_WRITE, ("POST", "/admin/photos/import"): PHOTOS_BULK,  # AA-1367
-    ("POST", "/admin/photos/sku-backfill"): PHOTOS_BULK, ("POST", "/admin/photos/match"): PHOTOS_BULK, ("POST", "/admin/photos/folders/{drive_folder_id}/decision"): PHOTOS_WRITE, ("POST", "/admin/photos/review/places/decision"): PHOTOS_WRITE, ("POST", "/admin/photos/tours/{tour_id}/cover"): PHOTOS_WRITE,  # noqa: E501 — AA-1435: choose / undo a tour's cover photo; AA-1427: tour SKUs from a reviewed mapping (DRY RUN first); AA-1414 (CIS 548): the match job over every folder, and which tour one folder belongs to, which place a photo label shows (GET /admin/photos/review is a read)
+    ("POST", "/admin/photos/sku-backfill"): PHOTOS_BULK, ("POST", "/admin/photos/match"): PHOTOS_BULK, ("POST", "/admin/photos/folders/{drive_folder_id}/decision"): PHOTOS_WRITE, ("POST", "/admin/photos/review/places/decision"): PHOTOS_WRITE, ("POST", "/admin/photos/tours/{tour_id}/cover"): PHOTOS_WRITE, ("POST", "/admin/photos/places/{destination_id}/cover"): PHOTOS_WRITE,  # noqa: E501 — AA-1435 / AA-1452: choose / undo a tour's / a place's cover photo; AA-1427: tour SKUs from a reviewed mapping (DRY RUN first); AA-1414 (CIS 548): the match job over every folder, and which tour one folder belongs to, which place a photo label shows (GET /admin/photos/review is a read)
     **{(m, "/admin/photos/sources" + p): PHOTOS_BULK for m, p in (("POST", ""), ("POST", "/preview"), ("PATCH", "/{source_id}"), ("POST", "/{source_id}/sync"))},  # noqa: E501 — AA-1413 (CIS 541) Drive sources: preview, add, change, Sync now (the GET list is a read); AA-995 backfill, AA-671 destination match
     # ── admin_places — place_extract backfill (paid geocoder jobs)
     ("POST", "/admin/places/backfill"): OPS_WRITE,
@@ -800,7 +800,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/supply-content/{entity_id}/versions/{version_id}/reject"): REVIEW_ACT,
     ("POST", "/admin/supply-content/{entity_id}/unpublish"): REVIEW_ACT,
     # ── admin_content_workspace (AA-1148): hand-made tours, supplier links; link every suggestion is publish-level
-    ("POST", "/admin/content-workspace/tours"): CONTENT_WRITE, ("POST", "/admin/content-workspace/skus"): CONTENT_WRITE,
+    **{("POST", "/admin/content-workspace/" + p): CONTENT_WRITE for p in ("tours", "skus", "skus/proposal")},
     ("POST", "/admin/content-workspace/supplier-links"): CONTENT_WRITE,
     **{("PUT", "/admin/content-workspace/tours/{tour_id}/" + p): CONTENT_WRITE for p in ("facts", "sku")},  # AA-1427
     ("POST", "/admin/content-workspace/tours/{tour_id}/tripplanner-preview"): CONTENT_WRITE,

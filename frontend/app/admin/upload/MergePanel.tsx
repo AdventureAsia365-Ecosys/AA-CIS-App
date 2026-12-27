@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { K, Badge, DataTable, Input, Select, useT, type ColumnDef, SPACE, TYPE } from "../../_kit";
 import { D } from "../_components/tourDraft.messages";
 import { FACT_DRAFT_HAND_MADE, refusalText } from "@/lib/factDraftErrors";
+import { useReasonRule } from "../_components/usePageLimits";
 
 interface MergeItem { field: string; current: unknown; incoming: unknown; hand_edited: boolean }
 interface MergePreview {
@@ -33,6 +34,7 @@ export default function MergePanel({ stagingId, onChange }: {
   onChange: (choice: MergeChoice) => void;
 }) {
   const t = useT(D);
+  const rule = useReasonRule();
   const [preview, setPreview] = useState<MergePreview | null>(null);
   const [error, setError] = useState("");
   const [choices, setChoices] = useState<Record<string, "incoming" | "current">>({});
@@ -63,7 +65,7 @@ export default function MergePanel({ stagingId, onChange }: {
   // Tell the parent on each change, from the event (no effect: an effect on the callback would loop).
   function emit(nextChoices: Record<string, "incoming" | "current">, nextReason: string) {
     const r = nextReason.trim();
-    const ok = !!preview && !preview.open_draft && r.length >= 3 && r.length <= 500;
+    const ok = !!preview && !preview.open_draft && rule.ok(r);
     onChange({ resolutions: nextChoices, reason: r, ready: ok });
   }
 
@@ -125,7 +127,7 @@ export default function MergePanel({ stagingId, onChange }: {
         <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, marginBottom: SPACE.xs }}>{t("mergeReason")}</div>
         <Input value={reason} onChange={e => { setReason(e.target.value); emit(choices, e.target.value); }}
           maxLength={500} style={{ width: "100%" }}
-          placeholder={t("reasonHint")} />
+          placeholder={t("reasonHint", rule.range)} />
       </div>
     </div>
   );

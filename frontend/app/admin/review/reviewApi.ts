@@ -7,6 +7,7 @@ import { adminHeaders, apiGet, apiSend } from "../../_kit";
 import type { ReasonCode } from "@/lib/writingReasons";
 import type { ReviewWorkspace, SentenceAnswer } from "@/lib/reviewDays";
 import { assignQuery } from "@/lib/reviewPolicy";
+import { regenerateRefusal } from "@/lib/regenerateRefusal";
 import type { CutNote, CutPlace, CutPlan } from "@/lib/sentenceCut";
 import type { SyncAnswer, TabCounts } from "@/lib/reviewTabs";
 
@@ -78,7 +79,8 @@ export function reopenReview(id: string): Promise<unknown> {
 }
 
 // AA-1410: approve the ticked rows that would have published, one approve per row (the same checks as Approve)
-export type BatchApproveResult = { approved: number; refused: number;
+/** `not_live`: approved rows whose publish to Master failed after the approval was saved (counted in `approved` too). */
+export type BatchApproveResult = { approved: number; refused: number; not_live?: number;
   results: { review_id: string; approved: boolean; code: string | null; message: string | null }[] };
 
 export function approveReviewBatch(ids: string[]): Promise<BatchApproveResult> {
@@ -86,8 +88,12 @@ export function approveReviewBatch(ids: string[]): Promise<BatchApproveResult> {
     { method: "POST", admin: true, body: { review_ids: ids } });
 }
 
-export function approveReview(id: string): Promise<unknown> {
-  return apiSend(`/api/admin/review-queue/${id}/approve`, { method: "POST", admin: true });
+/** `exported`: the approved version was published to Master. The API answers 200 with false when the approval was saved
+ *  and the publish after it failed. */
+export type ApproveResult = { exported?: boolean };
+
+export function approveReview(id: string): Promise<ApproveResult> {
+  return apiSend<ApproveResult>(`/api/admin/review-queue/${id}/approve`, { method: "POST", admin: true });
 }
 
 // AA-916 WM-07 — Reject / Dismiss carry the reason chip (`reason_code`, a reason-only writing signal). The body is
@@ -172,6 +178,8 @@ export async function startRegenerate(args: {
   reasonCode?: ReasonCode;
   // AA-994: the caller's UI-language message when the API sends no detail.
   failMessage?: (status: number) => string;
+  // AA-1305: the caller's words for a tour another job is rewriting (409 tours_refused, in_progress).
+  inProgressMessage?: string;
 }): Promise<{ job_id: string }> {
   const res = await fetch(`/api/admin/run-tour-async`, {
     method: "POST",
@@ -187,7 +195,8 @@ export async function startRegenerate(args: {
   });
   if (res.status !== 202) {
     const e = await res.json().catch(() => ({}));
-    throw new Error(e.detail || (args.failMessage ?? ((s) => `Could not start regeneration (${s})`))(res.status));
+    throw new Error(regenerateRefusal(e.detail, args.inProgressMessage)
+      ?? (args.failMessage ?? ((s) => `Could not start regeneration (${s})`))(res.status));
   }
   return res.json();
 }

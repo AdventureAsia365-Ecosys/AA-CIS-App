@@ -56,7 +56,8 @@ export const DELIVERY = defineMessages(
     secSegmentsDesc: (seg: string) => `Median hours per segment, then the slowest changes. The longest segment now: ${seg}.`,
     secSegmentsNone: "No change reached a green deploy in the window yet.",
     secCi: "CI health per workflow",
-    secCiDesc: (when: string) => `Runs ${when} per workflow (cancelled and skipped runs left out).`,
+    secCiDesc: (when: string, red: number | null) => `Runs ${when} per workflow (cancelled and skipped runs left out).`
+      + (red === null ? "" : ` A failure rate above ${red}% is red.`),
     secFailed: "Failed deploys and recovery",
     secFailedDesc: (when: string) =>
       `Deploys that failed ${when}, why, and how long until a green deploy repaired them.`,
@@ -178,7 +179,8 @@ export const DELIVERY = defineMessages(
     secSegmentsDesc: (seg: string) => `Trung vị số giờ của từng khúc, rồi các thay đổi chậm nhất. Khúc dài nhất hiện nay: ${seg}.`,
     secSegmentsNone: "Chưa có thay đổi nào tới được lần deploy xanh trong khoảng này.",
     secCi: "Sức khoẻ CI theo workflow",
-    secCiDesc: (when: string) => `Các lượt chạy ${when} theo workflow (bỏ lượt bị huỷ và bị bỏ qua).`,
+    secCiDesc: (when: string, red: number | null) => `Các lượt chạy ${when} theo workflow (bỏ lượt bị huỷ và bị bỏ qua).`
+      + (red === null ? "" : ` Tỉ lệ lỗi trên ${red}% có màu đỏ.`),
     secFailed: "Deploy hỏng và khôi phục",
     secFailedDesc: (when: string) =>
       `Các lần deploy hỏng ${when}, lý do, và bao lâu tới khi có lần deploy xanh sửa nó.`,

@@ -8,6 +8,8 @@
 // TripPlanner as "no staff roles". Never a person, never an agent or E2E identity, never an issue id: the API sends
 // none, and visibleRows() drops or cleans anything that looks like one (a custom role someone named after a test).
 
+import { permissionMatches, type PermissionRow } from "./permissionLabels.ts";
+
 export interface CatalogueRole {
   code: string;
   label: string;
@@ -109,11 +111,21 @@ export function capabilityArea(capability: string): string {
   return capability.split(".", 1)[0];
 }
 
-/** Text a filter matches on: code, label and capabilities. */
-export function matchesFilter(row: MatrixRow, query: string): boolean {
+/** Text a filter matches on: code, label and capabilities (AA-1311: and a capability's plain words, `words`). */
+export function matchesFilter(row: MatrixRow, query: string, words?: (capability: string) => string | null): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return [row.code, row.label, ...(row.capabilities ?? [])].some((v) => v.toLowerCase().includes(q));
+  const caps = row.capabilities ?? [];
+  return [row.code, row.label, ...caps, ...caps.map((c) => words?.(c) ?? "")].some((v) => v.toLowerCase().includes(q));
+}
+
+/** AA-1311: the matrix under the page's filter. Permissions that match show for every role; when none matches, the roles
+ *  whose name matches show with all permissions; when neither matches there is no matrix. */
+export function filterMatrix(roles: MatrixRow[], permissions: PermissionRow[], query: string):
+  { roles: MatrixRow[]; permissions: PermissionRow[] } {
+  const matching = permissions.filter((p) => permissionMatches(p, query));
+  if (matching.length) return { roles, permissions: matching };
+  return { roles: roles.filter((r) => matchesFilter({ ...r, capabilities: null }, query)), permissions };
 }
 
 // ── AA-1155 T9: the Staff page pickers (the same catalogue) ──────────────────────────────────────────────────────

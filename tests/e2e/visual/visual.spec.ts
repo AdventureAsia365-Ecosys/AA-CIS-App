@@ -4,7 +4,8 @@
 //   - no page-level horizontal overflow: the document (`scrollWidth` of html / body vs the viewport) and the kit frame
 //     (PageFrame `[data-kit-frame]` / ShellFrame main: they scroll on their own, so a wide child there never shows in
 //     the document's scrollWidth; lesson S254) — the widest offenders are named;
-//   - no console error and no uncaught page error (allowlist.json for known noise);
+//   - no console error and no uncaught page error (allowlist.json for known noise; a report that did not reach Sentry is
+//     no defect of the page, helpers/telemetryNoise.ts);
 //   - no failed same-origin request (status >= 400 or a network failure), except the document's own expected status;
 //   - the kit frame is on the page (`[data-kit-frame]`), unless the page says frame: false;
 //   - a dynamic route (`openFirst`) is captured on the page its list's first matching link or row opens (a row by
@@ -28,6 +29,7 @@ import path from 'path';
 import { expect, test, type Page } from '@playwright/test';
 import { PAGES, selectPages } from './pages';
 import { unnamedControls } from '../helpers/a11yNames';
+import { isTelemetryNoise } from '../helpers/telemetryNoise';
 import { ADMIN_STATE, baseOrigin, growViewportToContent, installBypassRoute, roleMaySeePage, smokeRole } from '../smoke/smoke-helpers';
 
 const THEMES = ['light', 'dark'] as const;
@@ -171,6 +173,7 @@ for (const p of selectPages(PAGES, { auth: AUTH, slugs: SLUGS, gallery: GALLERY,
 
       page.on('console', (m) => {
         if (m.type() !== 'error' || allowed(ALLOW.console, m.text())) return;
+        if (isTelemetryNoise(m.text(), m.location().url)) return;
         // Chromium logs the document's own non-200 answer ("Failed to load resource: … 404"): expected on the 404 page.
         if (p.status && m.location().url === docUrl && m.text().startsWith('Failed to load resource')) return;
         consoleErrors.push(m.text().slice(0, 300));

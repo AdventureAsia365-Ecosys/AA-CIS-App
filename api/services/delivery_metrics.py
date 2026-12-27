@@ -449,6 +449,7 @@ async def view(refresh: bool = False, section: str = "dora", range_: str = "28d"
     th = await thresholds()
     # AA-1273: the flaky budget's target (CIS 539); the block itself is the collector's 30 days, never the range
     th["non_code_red_target_pct"] = await settings.aget(ds.NON_CODE_RED_TARGET_PCT)
+    th["workflow_failure_red_pct"] = await settings.aget(ds.WORKFLOW_FAILURE_RED_PCT)   # AA-1255: the CI tab
     target, floor = float(th["non_code_red_target_pct"]), float(th["min_sample"])
     apps = [with_non_code_red({**{k: v for k, v in a.items() if k not in _HEAVY}, "status": grade(a, th)}, target,
                               floor)

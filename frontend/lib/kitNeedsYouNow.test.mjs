@@ -21,11 +21,12 @@
 //      entries the visual spec opens.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { scratchDir } from "./testScratch.mjs";
 
 const FRONTEND = fileURLToPath(new URL("..", import.meta.url));
 const CORE = join(FRONTEND, "app", "_kit", "core");
@@ -45,7 +46,7 @@ let React;
 let render;
 
 before(async () => {
-  dir = mkdtempSync(join(FRONTEND, ".kit-needs-"));
+  dir = scratchDir(FRONTEND, ".kit-needs-");
   for (const name of readdirSync(CORE).filter((n) => /\.(ts|tsx)$/.test(n))) {
     const src = readFileSync(join(CORE, name), "utf8");
     const out = ts.transpileModule(src, {
@@ -290,6 +291,21 @@ test("sources: checked-at chips, a failed source with its last time and a named 
   assert.ok(html.includes("At least 1 waiting on you"));
   assert.ok(html.includes("Booking did not answer, so the total may be higher."));
   assert.ok(html.includes(">1+<"), "the header badge marks the floor");
+});
+
+test("clock: one app formatter writes every source chip's checked-at time (AA-1459: the server and browser zones differed)", () => {
+  const seen = [];
+  const clock = (iso, now) => {
+    seen.push([iso, now]);
+    return `T<${iso}>`;
+  };
+  const html = render(h(C.NeedsYouNow, {
+    rows: [item("a", "waiting")], now: NOW, clock,
+    sources: [ok("crm"), ok("studio"), { id: "partner", label: "Partner", state: "loading", checkedAt: "2026-10-09T06:00:00Z" }],
+  }));
+  assert.equal((html.match(/T&lt;2026-10-09T07:04:00Z&gt;/g) ?? []).length, 2, "both answered chips print the formatter's text");
+  assert.deepEqual(seen, [["2026-10-09T07:04:00Z", NOW], ["2026-10-09T07:04:00Z", NOW]], "a loading chip shows no time");
+  assert.ok(!html.includes("T&lt;2026-10-09T06:00:00Z&gt;"));
 });
 
 test("all clear only when every source answered; otherwise 'not an all clear yet'; the next job either way", () => {

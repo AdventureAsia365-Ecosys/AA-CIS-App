@@ -45,7 +45,7 @@ plus `places.read` and `place_cards.review`), Booking custom role `custom_b2b_de
 only". A custom role without `content.publish` (since AA-1429, S314: any staff role without it, the built-in `content`
 role included) never publishes tour content, whatever the two-person switch: every
 publish route answers 403 `approval_required` (`api/services/content_publish_gate.py`), the supply content unpublish
-too, and an S1 run it starts (run-tour, run-tour-async, s1-batch/submit) is held: the server sets
+too, and an S1 run it starts (s1/runs, run-tour-async, s1-batch/submit) is held: the server sets
 `hold_for_approval` from the caller's role, and an approved version goes to the Review Queue instead of the S1 auto
 publish (`admin_pipeline/_engine._route_approved`). AA-1410 (CIS 538): a custom role's S1 runs (AA-1429: and those
 of any role without `content.publish`) have a daily AI limit
@@ -89,7 +89,7 @@ gone (CIS 375, S269: the A10 E2E row is `content`, `admin_users_role_not_alias_c
 root `docs/audits/2026-11-03-S265-ecosystem-restructure/clarifications.md` section 3), deny by default: a POLICY entry
 is one capability or `any_of(...)`; a GET with no entry needs `content.read` (so `customer_success`, `support` and
 `finance` reach only their listed routes). `tenant.read` still means "every tenant" (admin); the split adds
-`tenant_content.read` (tenant text: Tenant QA, Content Trace, A4 logs, Writing Lab text), `catalog.read` (the atom
+`tenant_content.read` (tenant text: Tenant QA, A4 logs, Writing Lab text), `catalog.read` (the atom
 store), `tenant.book.read` / `tenant.member.write` (the tenant desk: directory and the non-money Tenant 360 tabs;
 member actions customer_success only), `tenant.member.resend` (support: send an editor / viewer invitation again,
 nothing else), `tenant.book.write` (customer_success: config, brand identity, RPM and publish limit of its book; plan,
@@ -154,7 +154,7 @@ support): `GET /admin/tenant-assignments` (every partner tenant of the caller's 
 the pool flag) and `GET /admin/tenant-assignments/staff` (the assignable staff, `tenant.assign`); writes stay the
 per-tenant routes (admin only). *View as tenant* (root ADR 0019 d5, capability `tenant.view_as`: admin,
 customer_success own book, support own book + pool): `POST /admin/tenants/{tenant_id}/view-as` (scoped; reason 3-500,
-optional ticket, 5-60 minutes; one open session per staff member; refused 409 for the AA internal tenant, an
+optional ticket, 5 minutes up to `cis.tenant.view_as_max_minutes` (60 by default, the table's bound); one open session per staff member; refused 409 for the AA internal tenant, an
 offboarded one or one that is not live, `view_as.tenant_refusal`; refused 409 when the caller's `shared.admin_users`
 row differs from its sign-in role) writes `shared.staff_view_as_session` + audit
 `tenant.view_as_started` and returns a short-lived tenant JWT (`api/core/view_as.py`: `csr` viewer, `client` portal,
@@ -371,8 +371,8 @@ AA-Booking) + `api/core/identity_config.py` (CIS surface) + `api/core/staff_iden
   rules (`failedRules`), a wrong current password, a reused password and too many attempts are said in place.
 - **Reset sign-in (AA-1373, root ADR 0006e; `api/services/staff_sign_in_reset.py`, `frontend/app/admin/platform/staff/ResetSignIn.tsx`).**
   For a person who lost the phone with their authenticator app: on Platform › Staff (manage panel) a platform owner
-  (`staff.write`: owner + admin on a Cognito session) presses **Reset sign-in**, gives a reason (at least 20
-  characters, `settings_registry.REASON_MIN`), and `POST /admin/platform/staff/{id}/reset-sign-in` calls
+  (`staff.write`: owner + admin on a Cognito session) presses **Reset sign-in**, gives a reason (as long as
+  `cis.platform.reason_high_impact_min_chars` asks, 20 by default), and `POST /admin/platform/staff/{id}/reset-sign-in` calls
   `AdminSetUserMFAPreference` (TOTP off, not preferred) then `AdminUserGlobalSignOut` with the CIS task role (the
   only admin MFA call it may make; the Deny on `AdminSetUserPassword` stays) and ends the person's view-as sessions.
   The password is not touched (Cognito cannot remove one; a random one would block re-enrolment on Security,
@@ -516,15 +516,20 @@ NavGroup, S264; no sections, no footer Settings entry):
 - **Home** — Overview, App health (`/admin/platform/apps`), Reports, Data coverage;
 - **Tenants** — Directory (`/admin/tenants`, a row opens **Tenant 360**, a route since AA-1039 R6 rest:
   `/admin/tenants/<id>[?tab=cost]`, panel in `tenants/_components/TenantDetail.tsx`; an old `?tenant=<id>` link is
-  replaced in the browser by the route), CRM agencies
+  replaced in the browser by the route. Since AA-1308 it is the kit RecordLayout with five tabs, Content, Usage & money,
+  Brand & markets, People and Audit; the fourteen tabs before are sections of these and keep their `?tab=` value, map and
+  role rules in `frontend/lib/tenant360Tabs.ts`. The list filters by status in the URL, `?status=`, and its row menu
+  follows `frontend/lib/tenantDirectory.ts tenantRowActions`), CRM agencies
   (`/admin/tenants/agencies`), Data erasure (`/admin/tenants/data-erasure`), Plans & add-ons
   (`/admin/tenants/plans`, AA-1028 R1 slice 3: the plan catalogue, see "Tenant control plane");
-- **AA Catalogue** — Upload (S0), Rewrite (S1), Review Queue, Master Content, Atoms & routes (`/admin/atom-curation`),
+- **AA Catalogue** — Import tours (`/admin/upload`), Rewrite (S1), Review Queue, Master Content, Atoms & routes (`/admin/atom-curation`),
   Places, Place cards (`/admin/places/cards`, R6 rest option A: was Content quality's Cards tab; its own page rule =
   admin, content_lead, tenant_qa, before the admin-only `/admin/places` rule; API `/admin/content-quality/place-cards*`
   unchanged), Photos, Facts, Supply copy, AA content, SEO Intelligence (no Spend tab since R6 rest: DataForSEO spend is
   Spend › DataForSEO; `GET /admin/seo-intelligence` no longer sends `spend`), Catalogue settings (`/admin/settings`);
-- **Tenant content QA** — Content quality, Content Trace, Review log, Slate (`/admin/tenant-qa/*`, admin only);
+- **Tenant content QA** — Content quality (the one Pieces workspace since AA-1309: list, saved views, group by gate, drawer
+  with Text · Lineage · Gates · Publish; Content Trace became that drawer), Review log, Slate, Compliance
+  (`/admin/tenant-qa/*`; capabilities in `lib/rbac.ts PAGE_RULES`);
 - **AI & spend** — AI gateway (`/admin/ai-gateway`, was "AI providers": tabs Providers, Routing incl. "Routing by data
   class", Models & trials, Budgets, Calls, Guide), Spend (`/admin/spend`, R6 slice 3: was Cost Operations at
   `/admin/cost-ops` and Cost per app at `/admin/platform/cost`, now its By app tab `?tab=apps`);
@@ -543,7 +548,7 @@ NavGroup, S264; no sections, no footer Settings entry):
 
 Moved pages answer **307** from their old URL with the query string kept (`ADMIN_ROUTE_MOVES`, served by
 `next.config.ts` before `proxy.ts`): `/admin/content-quality` → `/admin/tenant-qa/quality`, `/admin/tenant-activity`
-→ `/admin/tenant-qa/trace`, `/admin/platform-stats` → `/admin/tenant-qa/review-log`,
+and `/admin/tenant-qa/trace` (AA-1309) → `/admin/tenant-qa/quality`, `/admin/platform-stats` → `/admin/tenant-qa/review-log`,
 `/admin/atom-curation?section=slate` → `/admin/tenant-qa/slate`, `/admin/platform/agencies` →
 `/admin/tenants/agencies`, `/admin/data-erasure` → `/admin/tenants/data-erasure`; R6 slice 3: `/admin/writing-memory`
 → `/admin/lab/writing-memory`, `/admin/cost-ops` → `/admin/spend`, `/admin/platform/cost` → `/admin/spend?tab=apps`; R6 rest:
@@ -734,7 +739,7 @@ entries; no deploy/scale button, no AWS/Vercel/GitHub write token):
   read returns that total as `totals.llm_month_usd`. A Bedrock row's account follows `cost_ops.ledger_account` (acc2,
   acc3, a live registry satellite, else `retired`) in the forecast split and in FI-02, and `ce.account_key()` names a
   live satellite's Cost Explorer rows by its key, so the forecast and the AWS bill tab show it as its own account.
-- **Alerts catalogue (AA-1171, S287 decisions D1–D7).** Platform › Alerts (`/admin/platform/alerts`, tabs Catalogue —
+- **Alerts catalogue (AA-1171, S287 decisions D1–D7).** Platform › Alerts (`/admin/platform/alerts`, tabs On call —
   the default — and Recipients) is the one full list of what the platform watches: one row per alert condition
   (CloudWatch alarm, EventBridge rule that notifies a topic, budget / cost anomaly alert, CIS / Booking / CRM in-app
   check) with app, component, type, severity (`page` / `ticket`, the Infra `Severity` tag), condition and threshold,
@@ -750,6 +755,10 @@ entries; no deploy/scale button, no AWS/Vercel/GitHub write token):
   static (D7), account IDs at run time (`shared/aws_client/accounts.py`, env `AWS_MGMT_ACCOUNT_ID`). Overview ›
   Apps health groups alarms by the `App` tag (name prefix as fallback) and shows the account total per type
   (`alarm_totals`). Notes: `docs/implementation-notes/AA-1171.md`.
+  AA-1311: the tab opens on what fires now, one card each (page severity first): the meaning in one sentence, since
+  when, what to do, the runbook, `open_href` (the admin page of a CIS check, the alarm in the AWS console) and the
+  confirmed recipients; "Nothing is firing" shows only when every source answered. Below it the whole list: counted
+  chips, six columns, details in a drawer, every filter and the open row (`?alert=`) in the URL.
 - **Alert recipients (AA-913).** Who gets the platform alert e-mails, chosen on the admin page instead of a
   Terraform variable. One list for everything: the CIS api manages the **e-mail subscriptions of the SNS alerts
   topic** (CloudWatch alarms of CIS, Booking, TripPlanner and shared; security EventBridge rules; cost anomalies;
@@ -772,8 +781,8 @@ entries; no deploy/scale button, no AWS/Vercel/GitHub write token):
   clicked later is unsubscribed again — the api's ops metrics sampler reconciles every 5 minutes, so that happens
   without a page view; an address removed while still pending is listed as "leaving" until AWS drops it; other topic
   subscriptions are listed read-only ("unmanaged"). A 429 carries `retry_after_s` in the body (the BFF forwards only
-  Content-Type). Limits: 10
-  active, 10 adds / 24 h, resend 1 per 10 min and 3 per 24 h per row, test e-mail 1 per 5 min (429 + Retry-After).
+  Content-Type). Limits: the settings
+  `cis.ops.alert_recipients_max` and `cis.ops.alert_recipient_adds_per_day`, resend 1 per 10 min and 3 per 24 h per row, test e-mail 1 per 5 min (429 + Retry-After).
   IAM (AA-CIS-Infra): Subscribe (e-mail protocol), ListSubscriptionsByTopic, Unsubscribe, GetSubscriptionAttributes
   on that topic only; no `sns:Publish`, so the test e-mail tests the SES path and SNS delivery is checked with
   `aws cloudwatch set-alarm-state`. Page `/admin/platform/alerts?tab=recipients` (Platform › **Alerts** ›
@@ -784,7 +793,9 @@ entries; no deploy/scale button, no AWS/Vercel/GitHub write token):
 - **Pages** (admin only, kit + react-query, no polling; types in `frontend/lib/platform.ts`, links from
   `frontend/lib/apps.ts` `APP_REGISTRY`): `/admin/platform/apps` (nav group **Apps**; one card per app, Refresh =
   `?refresh=1`), `/admin/platform/audit` (People & access › **Audit log**; server filters, keyset "load older", chain
-  badge, Legacy badge for `legacy_unverified` rows, link to Booking's own audit log) and Cost per app (since AA-1039
+  badge; AA-1311: opens on **Changes** = `view=changes`, without the raw `staff.request` / `machine.request` rows, which
+  are one click away under Everything; events in words and object links from `frontend/lib/auditEvents.ts`, an unknown key
+  shown as it is; filters in the URL, one search `q` over who, event key, route and object id; Legacy badge for `legacy_unverified` rows, link to Booking's own audit log) and Cost per app (since AA-1039
   R6 slice 3 the By app tab of AI & spend › **Spend**, `/admin/spend?tab=apps`, `?month=YYYY-MM` opens a month; month picker, "Refresh from AWS" = `POST /admin/cost-explorer/check` for the month,
   ~$0.04). Notes: `docs/implementation-notes/AA-884-ui.md`.
 
@@ -828,6 +839,12 @@ good 24 h; `?refresh=1` recomputes the fast tier only when older than 15 s). A f
 `timeout: time_budget`); only a final answer is `unavailable` (`contract_view_missing` for an owner view not applied
 yet, `cognito_session_required`, no tenant pool), a busy catalog gate or any CRM non-200 is `error` (cached 60 s,
 never the last good copy). $0: no model call, no DFS.
+**Tours missing data (AA-1316).** `GET /admin/tours-missing-data` (`content.read`; reference price items only with
+`reference_price.read`) feeds `/admin/tours`: live tours per country, tours with a gap, the count per item, and the
+tours of a filter, most gaps first. `api/services/tours_missing.py` runs the data coverage statements grouped by tour
+(`data_coverage/by_tour.py`), so Data coverage, the tour workspace and this page share one definition of "missing". A
+source that fails is "not known", never 0. The menu entry carries `withTab: "master-content"`: it is not a tab an
+administrator sets, it shows to whoever has Master Content, and a tour's workspace stays outside the tabs.
 **Ecosystem status (AA-1140, S289).** `/admin/overview` is the Ecosystem status page (S285 advisory, mockup v2):
 one verdict and its Needs attention list, app tiles, golden-signal charts with deploy ticks, alarm bands, warn /
 critical lines and headroom, the services grid with an uptime strip against the objective, shared resources, job
@@ -863,9 +880,9 @@ crash in the page's data views fails CI, not only one in its "unavailable" state
 
 | Area | admin | reviewer | content | viewer | tenant |
 |---|---|---|---|---|---|
-| Content work pages: Upload, Rewrite (S1) | ✓ | ✓ | ✓ | — | — |
+| Content work pages: Import tours, Rewrite (S1) | ✓ | ✓ | ✓ | — | — |
 | Content pages: Review Queue, Master Content, Settings (viewer: read only, write controls hidden by `can()`) | ✓ | ✓ | ✓ | read | — |
-| Overview, Photos, Atoms & routes (atom curation), Tenant content QA (`/admin/tenant-qa/*`: Content quality, Content Trace, Review log, Slate), SEO Intelligence, Tenants (`/admin/tenants/*`), Cost Operations, Jobs, Jev Decisions, API Docs | ✓ | — | — | — | — |
+| Overview, Photos, Atoms & routes (atom curation), Tenant content QA (`/admin/tenant-qa/*`: Content quality, Review log, Slate, Compliance), SEO Intelligence, Tenants (`/admin/tenants/*`), Cost Operations, Jobs, Jev Decisions, API Docs | ✓ | — | — | — | — |
 | Platform pages `/admin/platform/*` (AA-883 Staff directory; writes need `staff.write`, owners only; AA-913 Alert recipients, changes need `alerts.write` + Cognito) | ✓ | — | — | — | — |
 | BFF `/api/admin/openapi.json` and `/api/admin/platform/*` (any method; `lib/rbac.ts` API_READ_RULES, backend re-checks the role) | ✓ | — | — | — | — |
 | Backend docs `openapi.json`, `docs`, `redoc` through the staff branch of `/api/tenant/*` (`lib/rbac.ts` isApiDocsPath) | ✓ | — | — | — | — |

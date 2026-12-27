@@ -27,7 +27,7 @@ def _ctx(payload=PAYLOAD):
 
 def test_kind_runs_one_tour_at_a_time():
     k = registry.get_kind(a3.KIND)
-    assert k is not None and k.concurrency == 1 and k.max_attempts == 2
+    assert k is not None and k.cap() == 1 and k.max_attempts == 2      # AA-1474: a setting, default 1
 
 
 @pytest.mark.asyncio

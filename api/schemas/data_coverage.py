@@ -29,6 +29,7 @@ class CoverageRow(_Model):
     reason: Optional[str]
     issue: Optional[str]
     drill: Optional[str]
+    per_tour: bool   # AA-1316: "Tours missing data" lists the tours of this row
     source: str
     timing_ms: int
     as_of: Optional[str]

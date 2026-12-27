@@ -5,7 +5,8 @@
 //   2. no agent rows, no E2E rows, no person names, no issue ids (a row named after a test or an agent is dropped, an
 //      issue id is cut from a label);
 //   3. the page module names no person, no E2E address and no issue id in its UI text;
-//   4. the helpers: capability columns, areas, the filter.
+//   4. the helpers: capability columns, areas, the filter;
+//   6. AA-1311: the matrix rows by area with plain labels (an unknown permission shows its code, last), and its filter.
 // Invented role names only. Run: npm run test:unit.
 
 import assert from "node:assert/strict";
@@ -13,8 +14,11 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
-  capabilityArea, cisCapabilityColumns, matchesFilter, matrixRows, rowsForApp, visibleRows,
+  capabilityArea, cisCapabilityColumns, filterMatrix, matchesFilter, matrixRows, rowsForApp, visibleRows,
 } from "./rolesMatrix.ts";
+import { permissionArea, permissionLabel, permissionRows } from "./permissionLabels.ts";
+import { PERMISSION_AREAS } from "./permissionLabels.messages.ts";
+import { ROLE_PERMS } from "./rbac.ts";
 
 const DATA = {
   cis: {
@@ -97,4 +101,29 @@ test("5. the Staff page pickers: active custom roles by name, labels of archived
   assert.equal(customRoleLabel(DATA, "cis", "custom_none"), null);
   assert.equal(cisRoleOf({ role: "content_lead", custom_role: "custom_desk" }), "custom_desk");
   assert.equal(cisRoleOf({ role: "content", custom_role: null }), "content");
+});
+
+test("6. matrix rows: by area, in words; an unknown permission keeps its code and goes last", () => {
+  const rows = permissionRows(["zeta.do", "staff.read", "docs.read", "content.write", "content.read"]);
+  assert.deepEqual(rows.map((r) => r.code), ["content.read", "content.write", "staff.read", "docs.read", "zeta.do"]);
+  assert.deepEqual(rows.at(-1), { code: "zeta.do", label: null, area: "other" });
+  assert.equal(permissionLabel("constructor"), null);
+  assert.notEqual(permissionLabel("content.read", "vi"), permissionLabel("content.read", "en"));
+  for (const code of ROLE_PERMS.admin) {
+    assert.ok(permissionLabel(code) && permissionLabel(code, "vi"), code);
+    assert.notEqual(permissionArea(code), "other", code);
+  }
+  assert.deepEqual(Object.keys(PERMISSION_AREAS.en), Object.keys(PERMISSION_AREAS.vi));
+});
+
+test("6b. the matrix filter: permissions first (code or words), else roles by name, else nothing", () => {
+  const roles = rowsForApp(matrixRows(DATA), "cis");
+  const perms = permissionRows(cisCapabilityColumns(roles));
+  const at = (q) => { const m = filterMatrix(roles, perms, q); return [m.roles.length, m.permissions.map((p) => p.code)]; };
+  assert.deepEqual(at(""), [roles.length, perms.map((p) => p.code)]);
+  assert.deepEqual(at("every tenant"), [roles.length, ["tenant.read"]]);
+  assert.deepEqual(at("desk crew"), [1, perms.map((p) => p.code)]);
+  assert.deepEqual(at("nothing like it"), [0, perms.map((p) => p.code)]);
+  const desk = roles.find((r) => r.code === "custom_desk");
+  assert.ok(matchesFilter(desk, "every tenant", (c) => permissionLabel(c)) && !matchesFilter(desk, "every tenant"));
 });

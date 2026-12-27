@@ -1,67 +1,44 @@
 "use client";
-// app/admin/tenants/page.tsx — AA-159: lifecycle stats + country + count fix
+// app/admin/tenants/page.tsx — the tenant list. AA-1308: the status counts are filter tabs (in the URL, `?status=`), a
+// "Usage vs quota" column, and the actions of a row in one kit menu; the activity of the last 7 days is under the list,
+// so on a phone the first tenant is on the first screen (measured by the browser test tenants-list.spec.ts).
 // AA-473: Gate A removed entirely (ADR-2026-038 §0.2) — a new tenant is is_active=true
-// immediately, no onboarding approval step left. The "Onboarding" tab and its pending-tenant
-// UI (added AA-389, trimmed AA-472) are gone.
-// AA-797: three states (active / suspended / offboarded). Suspend <-> active is the status
-// toggle (PATCH body); Offboard (reason required) revokes the key and replaces the old unaudited
-// Delete; Restore (tech lead decision, 14/10/2026) brings an offboarded tenant back with its data and settings
-// and a new key.
-// AA-766 (S236): Tenant 360 — Settings editors (plan, RPM, markets, channels, posts/week), and new
-// Cost, Quality (per T10 gate + edit rate) and Markets tabs, in ./_components (admin-only data).
-// AA-994: text in the UI language (messages.ts, _components/tenant360.messages.ts); values from the API stay as sent.
-// AA-1031 (S264): Members tab (Content studio memberships: invite, send again, change role, remove), ./_components.
-// AA-1028 R1 slice 3: Subscription tab (subscriptions, entitlements, overrides, add-ons); the create modal's tier choices
-// come from the plan catalogue (useContentTiers), not a hard-coded list.
+// immediately, no onboarding approval step left.
+// AA-797: three states (active / suspended / offboarded). Suspend <-> resume is a confirmed PATCH; Offboard (reason
+// required) replaces the old unaudited Delete; Restore (tech lead decision, 14/10/2026) brings an offboarded tenant
+// back with its data and settings. All of them: _components/TenantRowMenu.tsx.
+// AA-994: text in the UI language (messages.ts); values from the API stay as sent.
 // AA-1116: New tenant (./_components/CreateTenantModal) runs the tenant_provision saga with its add-ons; a CRM add-on
 // sets up the CRM agency and invites its owner in the same request.
 // AA-1035 (directory capability UI): the write controls follow the role (lib/tenantDirectory.ts): New tenant and
-// Offboard / Restore need tenant.write, the status pill toggles for tenant.write or billing.write, and the
-// unmapped-markets banner (tenant.read) is not even fetched for the desk roles. The backend stays the authority.
+// Offboard / Restore need tenant.write, Suspend / Resume tenant.write or billing.write, and the
+// unmapped-markets notice (tenant.read) is not even fetched for the desk roles. The backend stays the authority.
 
-import { Suspense, useState, useEffect, useCallback } from "react";
-import { TenantActivity } from "./TenantActivity";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { CheckCircle, Globe, Plus, RefreshCw } from "lucide-react";
 import {
-  Plus, RefreshCw, ChevronRight,
-  AlertCircle, Loader2, CheckCircle, Ban, Globe, RotateCcw,
-} from "lucide-react";
-import {
-  Button, PageFrame, Modal, PageHeader, useT, Textarea,
-  K, serif, mono, sans, Section, Eyebrow, Badge, LoadingScreen,
-  DataTable, type ColumnDef,
-  type Tone,
-  ButtonGroup, ChipButton, Pressable, useAdminIdentity, useCanWrite, useConfirm, SPACE, TYPE, space,
+  Badge, Button, Callout, DataTable, K, LinkButton, Modal, PageFrame, PageHeader, SPACE, Section, TYPE, Tabs, mono,
+  serif, tabFromSearch, useAdminIdentity, useCanWrite, useT, NEG_HAIRLINE, type ColumnDef,
 } from "../../_kit";
 import { legacyTenantLinkTarget, tenant360Href } from "@/lib/adminIa";
-import { tenantDirectoryControls, type TenantDirectoryControls } from "@/lib/tenantDirectory";
+import { tenantDirectoryControls } from "@/lib/tenantDirectory";
 import { CreateTenantModal, OutcomeList, type TenantNotice } from "./_components/CreateTenantModal";
-import type { Lifecycle, Tenant, TenantStatus } from "./_components/tenantRow";
+import { PanelError, PanelLoading } from "./_components/PanelState";
+import { TenantRowMenu, type RestoreResult } from "./_components/TenantRowMenu";
+import { PLAN_BADGE, TENANT_STATUS_STYLE, TenantStatusBadge, tenantStatus } from "./_components/TenantStatus";
+import { TenantUsageCell } from "./_components/TenantUsage";
+import type { Lifecycle, Tenant } from "./_components/tenantRow";
+import { showParam } from "./_components/showParam";
+import { useTenants } from "./_components/useTenants";
+import { TenantActivity } from "./TenantActivity";
 import { TEN } from "./messages";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+const STATUS_TABS = ["all", "active", "suspended", "offboarded"] as const;
+type StatusFilter = (typeof STATUS_TABS)[number];
 
-type StatusFilter = "all" | TenantStatus;
-const TENANT_STATUS_STYLE: Record<
-  TenantStatus, { label: "statusActive" | "statusSuspended" | "statusOffboarded"; tone: Tone }
-> = {
-  active:     { label: "statusActive",     tone: "success" },
-  suspended:  { label: "statusSuspended",  tone: "warning" },
-  offboarded: { label: "statusOffboarded", tone: "danger" },
-};
-
-// AA-1036 R3 slice 3 (root ADR 0019 d6): no tenant API key is issued, rotated or shown any more; create and restore
-// end in a small result dialog (TenantNotice, ./_components/CreateTenantModal) instead of the old one-time key dialog.
-
-// AA-629 Tier 2 — GET /admin/unmapped-market-requests
-interface UnmappedMarketRequest {
-  country_code: string; tenant_count: number;
-  first_seen_at: string | null; last_requested_at: string | null; tenant_ids: string[];
-}
-
-const PLAN_BADGE: Record<string, Tone> = {
-  starter: "info", growth: "purple", business: "success", internal: "accent",
-};
+const showStatus = (key: string) => showParam("status", key);
 
 // ─── Lifecycle Bar ────────────────────────────────────────────────────────────
 
@@ -95,7 +72,7 @@ function LifecycleBar({ lc }: { lc: Lifecycle }) {
           <StatPill n={lc.source_trashed}    label={t("trashed")}    color={K.danger} />
         </div>
         {sourceTotal > 0 && (
-          <span style={{ fontSize: TYPE.caption, color: K.muted2, marginLeft: "auto" }}>{t("total", sourceTotal)}</span>
+          <span style={{ fontSize: TYPE.caption, color: K.muted2, marginLeft: "auto", whiteSpace: "nowrap" }}>{t("total", sourceTotal)}</span>
         )}
       </div>
       {/* Master row */}
@@ -107,7 +84,7 @@ function LifecycleBar({ lc }: { lc: Lifecycle }) {
           <StatPill n={lc.master_trashed}  label={t("trashed")}  color={K.danger} />
         </div>
         {masterTotal > 0 && (
-          <span style={{ fontSize: TYPE.caption, color: K.muted2, marginLeft: "auto" }}>{t("total", masterTotal)}</span>
+          <span style={{ fontSize: TYPE.caption, color: K.muted2, marginLeft: "auto", whiteSpace: "nowrap" }}>{t("total", masterTotal)}</span>
         )}
       </div>
     </div>
@@ -141,288 +118,122 @@ function TenantNoticeModal({ notice, onClose }: { notice: TenantNotice; onClose:
 }
 
 
-// ─── Tenant Row ───────────────────────────────────────────────────────────────
+// ─── The list ─────────────────────────────────────────────────────────────────
 
-async function errorDetail(res: Response, fallback: string): Promise<string> {
-  const body = await res.json().catch(() => ({}));
-  return typeof body?.detail === "string" ? body.detail : fallback;
-}
+const NO_LIFECYCLE: Lifecycle = {
+  source_active: 0, source_superseded: 0, source_trashed: 0, master_active: 0, master_inactive: 0, master_trashed: 0,
+};
 
-// AA-797 — Offboard needs a reason (offboarding audit trail): the account becomes offboarding (no studio sign-in)
-// and queued jobs are cancelled. Data and settings are kept, so Restore can bring the tenant back.
-function OffboardModal({ tenant, onClose, onDone }: {
-  tenant: Tenant; onClose: () => void; onDone: () => void;
-}) {
-  const t = useT(TEN);
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function submit() {
-    if (!reason.trim()) { setError(t("reasonRequired")); return; }
-    setBusy(true); setError("");
-    try {
-      const res = await fetch(`/api/admin/tenants/${tenant.tenant_id}/offboard`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: reason.trim() }),
-      });
-      if (!res.ok) { setError(await errorDetail(res, t("offboardFailed"))); return; }
-      onDone();
-    } catch { setError(t("connectionError")); } finally { setBusy(false); }
-  }
+function TenantName({ tenant }: { tenant: Tenant }) {
   return (
-    <Modal open onClose={busy ? () => {} : onClose} title={t("offboardTitle", tenant.name)}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
-          <Button variant="danger" onClick={submit} disabled={busy}>
-            {busy && <Loader2 size={13} style={{ animation: "spin 1s linear infinite" }} />} {t("offboard")}
-          </Button>
-        </>
-      }>
-      <p style={{ margin: `0 0 ${SPACE.md}`, fontSize: TYPE.small, color: K.muted }}>
-        {t("offboardBody")}
-      </p>
-      <label style={{ display: "block", fontSize: TYPE.caption, fontWeight: 600, color: K.ink, marginBottom: SPACE.xs }}>{t("reasonLabel")}</label>
-      <Textarea value={reason} onChange={e => setReason(e.target.value)} rows={3}
-        style={{ width: "100%", boxSizing: "border-box", padding: SPACE.sm, borderRadius: 8, border: `1px solid ${K.line}`,
-          background: K.bg, color: K.ink, fontSize: TYPE.small, fontFamily: "inherit", resize: "vertical" }} />
-      {error && (
-        <div style={{ marginTop: SPACE.sm, fontSize: TYPE.caption, color: K.danger, display: "flex", alignItems: "center", gap: SPACE.xs }}>
-          <AlertCircle size={13} /> {error}
-        </div>
-      )}
-    </Modal>
-  );
-}
-
-interface RestoreResult {
-  tenant_id: string; tenant_name: string;
-  cancelled_jobs: { id: string; kind: string }[];
-}
-
-// AA-797 — Restore (tech lead decision, 14/10/2026): offboarded -> active with the same plan, brand rules,
-// config and content; jobs the offboard cancelled are not re-run. AA-1036: no API key is issued.
-function RestoreModal({ tenant, onClose, onDone }: {
-  tenant: Tenant; onClose: () => void; onDone: (r: RestoreResult) => void;
-}) {
-  const t = useT(TEN);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function submit() {
-    setBusy(true); setError("");
-    try {
-      const res = await fetch(`/api/admin/tenants/${tenant.tenant_id}/restore`, { method: "POST" });
-      if (!res.ok) { setError(await errorDetail(res, t("restoreFailed"))); return; }
-      onDone(await res.json());
-    } catch { setError(t("connectionError")); } finally { setBusy(false); }
-  }
-  return (
-    <Modal open onClose={busy ? () => {} : onClose} title={t("restoreTitle", tenant.name)}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
-          <Button variant="primary" onClick={submit} disabled={busy}>
-            {busy && <Loader2 size={13} style={{ animation: "spin 1s linear infinite" }} />} {t("restore")}
-          </Button>
-        </>
-      }>
-      <p style={{ margin: `0 0 ${SPACE.sm}`, fontSize: TYPE.small, color: K.muted }}>
-        {t("restoreBody")}
-      </p>
-      <ul style={{ margin: `0 0 ${SPACE.xs}`, paddingLeft: SPACE.lg, fontSize: TYPE.small, color: K.muted }}>
-        <li>{t("restoreSignIn")}</li>
-        <li>{t("restoreJobsA")} <strong style={{ color: K.ink }}>{t("restoreJobsB")}</strong>{t("restoreJobsC")}</li>
-      </ul>
-      {error && (
-        <div style={{ marginTop: SPACE.sm, fontSize: TYPE.caption, color: K.danger, display: "flex", alignItems: "center", gap: SPACE.xs }}>
-          <AlertCircle size={13} /> {error}
-        </div>
-      )}
-    </Modal>
-  );
-}
-
-// AA-1006: the tenant list is a kit DataTable (a card per tenant on a phone); the status toggle and the row actions are
-// small components that keep their own state (busy, error, the offboard / restore dialogs), and Detail opens the
-// tenant at its Tenant 360 route (AA-1039 R6 rest; a kit Drawer before, a table row expanded under the tenant first).
-function tenantStatus(tenant: Tenant): TenantStatus {
-  return tenant.status ?? (tenant.is_active ? "active" : "suspended");
-}
-
-function tenantLifecycle(tenant: Tenant): Lifecycle {
-  return tenant.lifecycle ?? {
-    source_active: 0, source_superseded: 0, source_trashed: 0,
-    master_active: 0, master_inactive: 0, master_trashed: 0,
-  };
-}
-
-/** Status pill that toggles active <-> suspended (AA-797; offboarded is read-only). A role that may not suspend or
- *  resume (AA-1035: neither tenant.write nor billing.write) gets the pill as read-only text. AA-1217 (S300 audit
- *  P0-07): a click opens a confirm naming the tenant and the consequence; suspend needs a reason, resume takes an
- *  optional note; the API writes it into the status audit row. */
-function TenantStatusToggle({ tenant, onChanged, canToggle }: {
-  tenant: Tenant; onChanged: () => void; canToggle: boolean;
-}) {
-  const t = useT(TEN);
-  const [toggling, setToggling] = useState(false);
-  const [rowError, setRowError] = useState("");
-  const status = tenantStatus(tenant);
-  const offboarded = status === "offboarded";
-  const chip = TENANT_STATUS_STYLE[status];
-  const { confirm, confirmDialog } = useConfirm();
-
-  async function toggle() {
-    if (offboarded) return;
-    const suspending = status === "active";
-    const answer = await confirm({
-      title: t(suspending ? "suspendTitle" : "resumeTitle"),
-      objectLabel: t("tenantObject"),
-      object: tenant.name,
-      consequence: t(suspending ? "suspendConsequence" : "resumeConsequence"),
-      confirmLabel: t(suspending ? "suspendAction" : "resumeAction"),
-      destructive: suspending,
-      reason: { label: t(suspending ? "suspendReason" : "resumeReason"), required: suspending, maxLength: 2000 },
-      testId: "tenant-status-confirm",
-    });
-    if (!answer) return;
-    setToggling(true); setRowError("");
-    try {
-      const res = await fetch(`/api/admin/tenants/${tenant.tenant_id}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ is_active: !suspending, ...(answer.reason ? { reason: answer.reason } : {}) }),
-      });
-      if (!res.ok) { setRowError(await errorDetail(res, t("statusUpdateFailed"))); return; }
-      onChanged();
-    } catch { setRowError(t("connectionError")); } finally { setToggling(false); }
-  }
-
-  if (!canToggle) return <Badge tone={chip.tone} dot={false}>{t(chip.label)}</Badge>;
-  // AA-1131 (S283 UI audit): offboarded is read-only, so it is plain text with its hint, not a disabled button (a
-  // disabled kit button is drawn at half opacity, which left the danger chip unreadable in dark mode).
-  if (offboarded) {
-    return <span title={t("offboardedHint")}><Badge tone={chip.tone} dot={false}>{t(chip.label)}</Badge></span>;
-  }
-  const toggleTitle = status === "active" ? t("suspendHint") : t("resumeHint");
-  return (
-    <div onClick={e => e.stopPropagation()}>
-      {confirmDialog}
-      <Pressable display="inline" onClick={toggle} disabled={toggling} title={toggleTitle}>
-        <Badge tone={chip.tone} dot={false}>{toggling ? "…" : t(chip.label)}</Badge>
-      </Pressable>
-      {rowError && (
-        <div style={{ marginTop: SPACE.xs, fontSize: TYPE.caption, color: K.danger, display: "flex", alignItems: "center", gap: SPACE.xs }}>
-          <AlertCircle size={12} /> {rowError}
-        </div>
-      )}
+    <div style={{ minWidth: 0 }}>
+      <div style={{ fontWeight: 600, color: K.ink, fontSize: TYPE.small, overflowWrap: "anywhere" }}>{tenant.name}</div>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, marginTop: SPACE["2xs"], flexWrap: "wrap" }}>
+        <code style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: mono }}>{tenant.slug}</code>
+        {tenant.country && (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE["2xs"], fontSize: TYPE.caption, color: K.muted }}>
+            <Globe size={10} aria-hidden="true" />
+            {tenant.country}
+          </span>
+        )}
+      </div>
     </div>
   );
 }
 
-/** Offboard / restore (same slot, AA-1035: tenant.write only) and Detail (every role). */
-function TenantActions({ tenant, onChanged, onRestored, onOpen, canOffboardRestore }: {
-  tenant: Tenant;
-  onChanged: () => void;
-  onRestored: (r: RestoreResult) => void;
-  onOpen: (tenantId: string) => void;
-  canOffboardRestore: boolean;
-}) {
+function TenantPlan({ tenant }: { tenant: Tenant }) {
   const t = useT(TEN);
-  const [offboarding, setOffboarding] = useState(false);
-  const [restoring, setRestoring] = useState(false);
-  const offboarded = tenantStatus(tenant) === "offboarded";
   return (
-    <div onClick={e => e.stopPropagation()}>
-      <ButtonGroup label={t("actionsFor", tenant.name)} gap="sm">
-        {canOffboardRestore && (offboarded ? (
-          <Button size="sm" variant="ghost" onClick={() => setRestoring(true)} title={t("restoreHint")}>
-            <RotateCcw size={12} /> {t("restore")}
-          </Button>
-        ) : (
-          <Button size="sm" variant="danger" onClick={() => setOffboarding(true)} title={t("offboardHint")}>
-            <Ban size={12} /> {t("offboard")}
-          </Button>
-        ))}
-        <Button size="sm" variant="ghost" onClick={() => onOpen(tenant.tenant_id)}>
-          <ChevronRight size={12} /> {t("detail")}
-        </Button>
-      </ButtonGroup>
-      {canOffboardRestore && offboarding && (
-        <OffboardModal tenant={tenant} onClose={() => setOffboarding(false)}
-          onDone={() => { setOffboarding(false); onChanged(); }} />
-      )}
-      {canOffboardRestore && restoring && (
-        <RestoreModal tenant={tenant} onClose={() => setRestoring(false)}
-          onDone={r => { setRestoring(false); onRestored(r); }} />
-      )}
+    <div>
+      <Badge tone={PLAN_BADGE[tenant.plan_tier] ?? "neutral"}>{tenant.plan_tier}</Badge>
+      <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE.xs }}>
+        {tenant.posts_per_week != null ? t("postsPerWeek", tenant.posts_per_week) : "—"}
+      </div>
     </div>
   );
 }
 
-function TenantsTable({ tenants, onChanged, onRestored, onOpen, controls }: {
-  tenants: Tenant[];
-  onChanged: () => void;
-  onRestored: (r: RestoreResult) => void;
-  onOpen: (tenantId: string) => void;
-  controls: TenantDirectoryControls;
+function TenantsTable({ tenants, filtered, onOpen, menu }: {
+  tenants: Tenant[]; filtered: boolean; onOpen: (tenantId: string) => void; menu: (x: Tenant) => React.ReactNode;
 }) {
   const t = useT(TEN);
   const columns: ColumnDef<Tenant, unknown>[] = [
-    { id: "tenant", header: t("colTenant"), accessorKey: "name", cell: ({ row: { original: x } }) => (
-      <div>
-        <div style={{ fontWeight: 600, color: K.ink, fontSize: TYPE.small }}>{x.name}</div>
-        <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, marginTop: SPACE["2xs"], flexWrap: "wrap" }}>
-          <code style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: mono }}>{x.slug}</code>
-          {x.country && (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE["2xs"], fontSize: TYPE.caption, color: K.muted2 }}>
-              <Globe size={10} />
-              {x.country}
-            </span>
-          )}
-        </div>
-      </div>
-    ) },
-    { id: "plan", header: t("plan"), accessorKey: "plan_tier", cell: ({ row: { original: x } }) => (
-      <div>
-        <Badge tone={PLAN_BADGE[x.plan_tier] ?? "neutral"}>{x.plan_tier}</Badge>
-        <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE.xs }}>
-          {x.posts_per_week != null ? t("postsPerWeek", x.posts_per_week) : "—"}
-        </div>
-      </div>
-    ) },
-    { id: "lifecycle", header: t("colLifecycle"), enableSorting: false,
-      cell: ({ row: { original: x } }) => <div style={{ minWidth: 200 }}><LifecycleBar lc={tenantLifecycle(x)} /></div> },
-    { id: "sourceActive", header: t("colSourceActive"), accessorFn: (x) => tenantLifecycle(x).source_active, meta: { align: "right" },
-      cell: ({ row: { original: x } }) => (
-        <div>
-          <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("activeCount", tenantLifecycle(x).source_active)}</div>
-          <div style={{ fontSize: TYPE.caption, color: K.success }}>{t("calls", x.this_month.api_calls_used.toLocaleString())}</div>
-        </div>
-      ) },
-    { id: "quota", header: t("colQuota"), accessorFn: (x) => x.this_month.quota_tours_pct, meta: { align: "right" },
-      cell: ({ row: { original: x } }) => <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("tourQuota", x.this_month.quota_tours_pct)}</span> },
+    { id: "tenant", header: t("colTenant"), accessorKey: "name", cell: ({ row }) => <TenantName tenant={row.original} /> },
+    { id: "plan", header: t("plan"), accessorKey: "plan_tier", cell: ({ row }) => <TenantPlan tenant={row.original} /> },
+    { id: "usage", header: t("colUsage"), accessorFn: (x) => x.this_month.quota_tours_pct,
+      cell: ({ row }) => <TenantUsageCell tenant={row.original} /> },
+    { id: "lifecycle", header: t("colLifecycle"), accessorFn: (x) => (x.lifecycle ?? NO_LIFECYCLE).source_active,
+      cell: ({ row }) => <div style={{ minWidth: 180 }}><LifecycleBar lc={row.original.lifecycle ?? NO_LIFECYCLE} /></div> },
     { id: "status", header: t("colStatus"), accessorFn: (x) => tenantStatus(x),
-      cell: ({ row: { original: x } }) => (
-        <TenantStatusToggle tenant={x} onChanged={onChanged} canToggle={controls.statusToggle} />
-      ) },
-    { id: "actions", header: "", enableSorting: false, enableHiding: false, meta: { hideLabelOnCard: true },
-      cell: ({ row: { original: x } }) => (
-        <TenantActions tenant={x} onChanged={onChanged} onRestored={onRestored} onOpen={onOpen}
-          canOffboardRestore={controls.offboardRestore} />
-      ) },
+      cell: ({ row }) => <TenantStatusBadge tenant={row.original} /> },
+    { id: "actions", header: "", enableSorting: false, enableHiding: false, meta: { align: "right" },
+      cell: ({ row }) => menu(row.original) },
   ];
   return (
     <DataTable<Tenant>
       tableId="admin-tenants"
+      caption={t("title")}
       data={tenants}
       columns={columns}
       getRowId={(x) => x.tenant_id}
       onRowClick={(x) => onOpen(x.tenant_id)}
       rowTestId={() => "tenant-row"}
       searchPlaceholder={t("searchTenants")}
+      searchLabel={t("searchTenants")}
       searchText={(x) => [x.name, x.slug, x.tenant_id, x.country].filter(Boolean).join(" ")}
       paginate={false}
+      filtered={filtered}
+      onClearFilters={() => showStatus("all")}
       emptyTitle={t("noTenants")}
+      phoneCard={(x) => (
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: SPACE.sm }}>
+            <TenantName tenant={x} />
+            {menu(x)}
+          </div>
+          <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
+            <TenantStatusBadge tenant={x} />
+            <Badge tone={PLAN_BADGE[x.plan_tier] ?? "neutral"}>{x.plan_tier}</Badge>
+          </div>
+          <TenantUsageCell tenant={x} />
+        </div>
+      )}
     />
+  );
+}
+
+// ─── Unsupported markets (AA-629 Tier 2) ──────────────────────────────────────
+// Tenants waiting on a market outside DFS_LOCATION_MAP: data for the decision to add the market, no action here.
+
+interface UnmappedMarketRequest {
+  country_code: string; tenant_count: number;
+  first_seen_at: string | null; last_requested_at: string | null; tenant_ids: string[];
+}
+
+function UnmappedMarkets() {
+  const t = useT(TEN);
+  const [open, setOpen] = useState(false);
+  // Best effort: the list never waits for it, and a failed read shows nothing.
+  const { data: markets = [] } = useQuery({
+    queryKey: ["admin-unmapped-markets"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/unmapped-market-requests");
+      if (!res.ok) throw new Error(String(res.status));
+      return ((await res.json()).requests ?? []) as UnmappedMarketRequest[];
+    },
+  });
+  if (markets.length === 0) return null;
+  const waiting = new Set(markets.flatMap((m) => m.tenant_ids ?? [])).size;
+  return (
+    <Callout tone="warning" testId="tenant-unmapped-markets" style={{ marginBottom: SPACE.md }}>
+      {t("marketsWaiting", waiting, markets.length)}{" "}
+      <LinkButton onClick={() => setOpen(!open)} aria-expanded={open}>{t(open ? "hide" : "show")}</LinkButton>
+      {open && (
+        <div style={{ marginTop: SPACE.xs }}>
+          {markets.map((m) => `${m.country_code} (${m.tenant_count})`).join(" · ")}
+        </div>
+      )}
+    </Callout>
   );
 }
 
@@ -447,56 +258,68 @@ function TenantsRouter() {
   return target ? null : <TenantsPageInner />;
 }
 
+/** The status tabs with their counts (no count before the list is read). */
+function StatusTabs({ tenants, active }: { tenants: Tenant[] | undefined; active: StatusFilter }) {
+  const t = useT(TEN);
+  const count = (f: StatusFilter) => tenants && (f === "all" ? tenants.length : tenants.filter((x) => tenantStatus(x) === f).length);
+  return (
+    <div style={{ borderBottom: `1px solid ${K.line}`, marginBottom: SPACE.md }}>
+      <Tabs variant="underline" gap={18} ariaLabel={t("statusTabs")} testId="tenant-status-tabs" active={active} onChange={showStatus}
+        tabs={STATUS_TABS.map((f) => ({ key: f, label: t(f === "all" ? "all" : TENANT_STATUS_STYLE[f].label), count: count(f) }))}
+        style={{ marginBottom: NEG_HAIRLINE }} />
+    </div>
+  );
+}
+
+/** The card of the list: loading, failed (Retry), or the tenants of the open status tab. */
+function TenantList({ q, status, onOpen, menu }: {
+  q: ReturnType<typeof useTenants>; status: StatusFilter; onOpen: (tenantId: string) => void; menu: (x: Tenant) => React.ReactNode;
+}) {
+  const t = useT(TEN);
+  const shown = q.data?.filter((x) => status === "all" || tenantStatus(x) === status);
+  return (
+    <Section padded={false} style={{ overflow: "hidden", marginBottom: SPACE.lg }} bodyStyle={{ padding: SPACE.md }}>
+      {shown ? <TenantsTable tenants={shown} filtered={status !== "all"} onOpen={onOpen} menu={menu} />
+        : q.isError ? <PanelError message={t("loadError")} onRetry={() => q.refetch()} />
+          : <PanelLoading label={t("loadingTenants")} rows={6} cols={5} />}
+    </Section>
+  );
+}
+
+/** What went wrong while the list stays on screen: a refused status change, a refresh that failed. */
+function ListProblems({ stale, actionError }: { stale: boolean; actionError: string }) {
+  const t = useT(TEN);
+  return (
+    <>
+      {stale && <Callout tone="danger" style={{ marginBottom: SPACE.md }}>{t("refreshFailed")}</Callout>}
+      {actionError && <Callout tone="danger" testId="tenant-action-error" style={{ marginBottom: SPACE.md }}>{actionError}</Callout>}
+    </>
+  );
+}
+
+function listSummary(rows: Tenant[], t: ReturnType<typeof useT<typeof TEN.en>>): string {
+  return t("description", rows.filter((x) => tenantStatus(x) === "active").length,
+    sumOf(rows, (lc) => lc.source_active), sumOf(rows, (lc) => lc.master_active));
+}
+
+const sumOf = (rows: Tenant[], pick: (lc: Lifecycle) => number) =>
+  rows.reduce((n, x) => n + pick(x.lifecycle ?? NO_LIFECYCLE), 0).toLocaleString();
+
 function TenantsPageInner() {
   const tr = useT(TEN);
   const router = useRouter();
-  // AA-1039 R6 rest: Tenant 360 is its own route (/admin/tenants/<id>); a row opens it. An old deep link
-  // (/admin/tenants?tenant=<id>[&tab=cost]: bookmarks, the ⌘K palette and Job drawer links before this change) is replaced
-  // by the route (TenantsRouter below), so it never lands on the bare Directory.
   const openTenant = useCallback((tenantId: string) => router.push(tenant360Href(tenantId)), [router]);
   // AA-1035: the controls this role may use (the role reads "" until the identity cookie is read: no controls).
   // AA-1215: a read-only session (view-as, read-only role, Dev E2E identity) gets none of them.
   const mayWrite = useCanWrite();
   const controls = tenantDirectoryControls(useAdminIdentity().role, mayWrite);
-  const showUnmapped = controls.unmappedMarkets;
-  const [tenants, setTenants]       = useState<Tenant[]>([]);
-  const [loading, setLoading]       = useState(true);
+  const listQ = useTenants();
+  const tenants = listQ.data;
+  const status = (tabFromSearch(useSearchParams().toString(), "status", STATUS_TABS) ?? "all") as StatusFilter;
   const [showCreate, setShowCreate] = useState(false);
-  const [notice, setNotice]         = useState<TenantNotice | null>(null);
-  const [error, setError]           = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  // AA-629 Tier 2 — best-effort, tolerate failure so the whole page still loads without it.
-  const [unmappedMarkets, setUnmappedMarkets] = useState<UnmappedMarketRequest[]>([]);
-
-  // The fetches alone (state set only once an answer arrives), so the mount effect can call it; `loading` starts true.
-  const fetchTenants = useCallback(() => {
-    // AA-797 — this page manages suspended/offboarded tenants too; other callers stay active-only.
-    const tenantsP = fetch("/api/admin/tenants?include_inactive=true")
-      .then(async (res) => {
-        if (!res.ok) { setError(tr("loadError")); return; }
-        const data = await res.json();
-        setError("");
-        setTenants(data.tenants ?? []);
-      })
-      .catch(() => setError(tr("connectionError")))
-      .finally(() => setLoading(false));
-    return tenantsP;
-  }, [tr]);
-  // AA-1035: only a role with tenant.read asks (the API answers 403 to every desk role); its own effect, so the call
-  // goes out once the role is known and never for a role without the read.
-  const fetchUnmapped = useCallback(() => fetch("/api/admin/unmapped-market-requests")
-    .then(r => r.ok ? r.json() : null)
-    .then(d => setUnmappedMarkets(d?.requests ?? []))
-    .catch(() => setUnmappedMarkets([])), []);
-  // silent = refresh in place after a row action (keeps expanded rows; no loading screen).
-  const load = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    if (showUnmapped) fetchUnmapped();
-    await fetchTenants();
-  }, [fetchTenants, fetchUnmapped, showUnmapped]);
-
-  useEffect(() => { fetchTenants(); }, [fetchTenants]);
-  useEffect(() => { if (showUnmapped) fetchUnmapped(); }, [showUnmapped, fetchUnmapped]);
+  const [notice, setNotice] = useState<TenantNotice | null>(null);
+  const [actionError, setActionError] = useState("");
+  const reload = () => { void listQ.refetch(); };
 
   function restored(r: RestoreResult) {
     const n = r.cancelled_jobs?.length ?? 0;
@@ -506,97 +329,39 @@ function TenantsPageInner() {
       note: n ? tr("restoredJobs", n, r.cancelled_jobs.map(j => j.kind).join(", "))
         : tr("restoredNoJobs"),
     });
-    load(true);
+    reload();
   }
-
-  const statusOf = (t: Tenant): TenantStatus => t.status ?? (t.is_active ? "active" : "suspended");
-  const countBy = (st: TenantStatus) => tenants.filter(t => statusOf(t) === st).length;
-  const totalActive     = countBy("active");
-  const shown = statusFilter === "all" ? tenants : tenants.filter(t => statusOf(t) === statusFilter);
-  const totalSrcActive  = tenants.reduce((s, t) => s + (t.lifecycle?.source_active ?? 0), 0);
-  const totalMstrActive = tenants.reduce((s, t) => s + (t.lifecycle?.master_active ?? 0), 0);
 
   return (
     <>
-        <PageFrame>
-          <PageHeader
-            title={tr("title")}
-            description={tr("description", totalActive, totalSrcActive.toLocaleString(), totalMstrActive.toLocaleString())}
-            actions={
-              <>
-                <Button variant="secondary" onClick={() => load()}><RefreshCw size={13} /> {tr("refresh")}</Button>
-                {controls.create && (
-                  <Button variant="primary" onClick={() => setShowCreate(true)}><Plus size={14} /> {tr("newTenant")}</Button>
-                )}
-              </>
-            }
-          />
+      <PageFrame>
+        <PageHeader
+          title={tr("title")}
+          description={tenants && listSummary(tenants, tr)}
+          actions={
+            <>
+              <Button variant="secondary" onClick={reload} disabled={listQ.isFetching}><RefreshCw size={13} /> {tr("refresh")}</Button>
+              {controls.create && (
+                <Button variant="primary" onClick={() => setShowCreate(true)}><Plus size={14} /> {tr("newTenant")}</Button>
+              )}
+            </>
+          }
+        />
 
-          {error && (
-            <div style={{ marginBottom: SPACE.lg, padding: `${SPACE.sm} ${SPACE.md}`, background: K.dangerSoft, border: `1px solid ${K.dangerBorder}`, borderRadius: 8, fontSize: TYPE.small, color: K.danger, display: "flex", alignItems: "center", gap: SPACE.sm }}>
-              <AlertCircle size={14} /> {error}
-            </div>
-          )}
+        <ListProblems stale={listQ.isError && !!tenants} actionError={actionError} />
+        {controls.unmappedMarkets && <UnmappedMarkets />}
 
-          {/* AA-629 Tier 2 — tenants waiting on a market outside DFS_LOCATION_MAP. Data-driven
-              visibility for the Tier 3 decision (add the market? worth the DFS spend?) — no
-              action here, just the queue. */}
-          {showUnmapped && unmappedMarkets.length > 0 && (
-            <div style={{ marginBottom: SPACE.lg, padding: `${SPACE.sm} ${SPACE.md}`, background: K.amberSoft, border: `1px solid ${K.amber}`, borderRadius: 8, fontSize: TYPE.small, color: K.ink, display: "flex", alignItems: "flex-start", gap: SPACE.sm }}>
-              <Globe size={14} style={{ marginTop: SPACE["2xs"], flexShrink: 0, color: K.amber }} />
-              <span>
-                {unmappedMarkets.map((u, i) => (
-                  <span key={u.country_code}>
-                    {i > 0 && " · "}
-                    <strong>{u.tenant_count}</strong> {tr("waitingOnMarket", u.tenant_count)} <strong>{u.country_code}</strong> {tr("notSupported")}
-                  </span>
-                ))}
-              </span>
-            </div>
-          )}
+        <StatusTabs tenants={tenants} active={status} />
+        <TenantList q={listQ} status={status} onOpen={openTenant} menu={(x) => (
+          <TenantRowMenu tenant={x} controls={controls} onOpen={openTenant} onChanged={reload} onRestored={restored}
+            onError={setActionError} />
+        )} />
 
-          {/* Summary cards */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: SPACE.md, marginBottom: space(5) }}>
-            {[
-              { label: tr("statusActive"),     value: String(totalActive),               color: K.success },
-              { label: tr("statusSuspended"),  value: String(countBy("suspended")),      color: K.amber },
-              { label: tr("statusOffboarded"), value: String(countBy("offboarded")),     color: K.danger },
-              { label: tr("masterActive"),     value: totalMstrActive.toLocaleString(),  color: K.ink },
-            ].map(c => (
-              <Section key={c.label}>
-                <Eyebrow>{c.label}</Eyebrow>
-                <div style={{ fontFamily: sans, fontVariantNumeric: "tabular-nums", fontSize: TYPE.h1, fontWeight: 600, color: c.color, letterSpacing: "-0.02em" }}>{c.value}</div>
-              </Section>
-            ))}
-          </div>
+        {/* AA-1140: tenant activity of the last 7 days and the quota outliers (ops.read only) */}
+        <TenantActivity />
+      </PageFrame>
 
-          {/* AA-797 — status filter */}
-          <div style={{ display: "flex", gap: SPACE.xs, marginBottom: SPACE.md, flexWrap: "wrap" }}>
-            {(["all", "active", "suspended", "offboarded"] as StatusFilter[]).map(f => {
-              const on = statusFilter === f;
-              const n = f === "all" ? tenants.length : countBy(f);
-              return (
-                <ChipButton key={f} size="sm" selected={on} onClick={() => setStatusFilter(f)}>
-                  {f === "all" ? tr("all") : tr(TENANT_STATUS_STYLE[f].label)} ({n})
-                </ChipButton>
-              );
-            })}
-          </div>
-
-          {/* AA-1140: tenant activity and quota outliers moved here from the old Overview (ops.read only) */}
-          <TenantActivity />
-
-          {/* Table */}
-          <Section padded={false} style={{ overflow: "hidden" }} bodyStyle={{ padding: loading ? 0 : SPACE.md }}>
-            {loading ? <LoadingScreen message={tr("loadingTenants")} /> : (
-              <TenantsTable tenants={shown} onChanged={() => load(true)} onRestored={restored}
-                onOpen={openTenant} controls={controls} />
-            )}
-          </Section>
-        </PageFrame>
-
-
-      {controls.create && showCreate && <CreateTenantModal onClose={() => setShowCreate(false)} onCreated={k => { setShowCreate(false); setNotice(k); load(); }} />}
+      {controls.create && showCreate && <CreateTenantModal onClose={() => setShowCreate(false)} onCreated={k => { setShowCreate(false); setNotice(k); reload(); }} />}
       {notice && <TenantNoticeModal notice={notice} onClose={() => setNotice(null)} />}
     </>
   );

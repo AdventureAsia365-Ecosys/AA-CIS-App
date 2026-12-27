@@ -1,13 +1,16 @@
 "use client";
 // app/admin/ai-gateway/AiGateway.tsx — AA-804 (root ADR 0009): Platform › AI & spend › AI providers.
 //
-// The one page for every paid AI and data source. Tabs:
+// The one page for every paid AI and data source. AA-1310: the budget-health strip on top (BudgetHealthStrip.tsx, the
+// figures of the budget bell; `?budget=&notice=` is a bell's link to its line), then five tabs (lib/aiGatewayTabs
+// TAB_GROUPS): Providers, Routes (Routing, Route control, Trace, Guide), Models & trials, Budgets, Calls (Calls,
+// Batches). The `?tab=` values are the sections, unchanged:
 //   Providers        one row per paid source (ProvidersTab.tsx): health, spend today / this month, budget, balance;
 //                    its views Connections (connection settings and test call) and Jev credit (the top-up ledger).
 //   Routing          the model route of every stage (RoutingTab.tsx): primary, fallbacks, shadow, LLM availability.
 //   Route control    AA-1042: order mode, presets, chain editor, provider order, preview, versions (RouteControlTab.tsx).
 //   Models & trials  the model catalog (on / off; prices view-only) and the shadow comparisons (ModelsTab.tsx).
-//   Budgets          every spending cap by tier (BudgetsTab.tsx).
+//   Budgets          every spending cap by tier, the app switches and daily budgets, TripPlanner's caps (BudgetsTab.tsx).
 //   Calls            every logged paid call, newest first, across the CIS ledgers and the CRM's (CallsTab.tsx).
 //   Batches          AA-1076: the gateway batch lane: status, outcomes and spend per batch; send a wave, cancel one
 //                    (BatchesTab.tsx).
@@ -31,11 +34,13 @@ import { RefreshCw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
-  Button, GuidePanel, LinkButton, PageFrame, PageHeader, Tabs, ToastProvider, useLocalized, useT, SPACE,
+  Button, GuidePanel, LinkButton, PageFrame, PageHeader, SegmentedControl, Tabs, ToastProvider, useLocalized, useT, SPACE,
 } from "../../_kit";
 import {
   parseTab, parseTraceTarget, parseView, traceParam, type ProviderView, type TabKey, type TraceTarget,
 } from "@/lib/aiGateway";
+import { TAB_GROUPS, TAB_GROUP_KEYS, tabGroupOf, type TabGroup } from "@/lib/aiGatewayTabs";
+import BudgetHealthStrip from "../_components/BudgetHealthStrip";
 import BatchesTab from "./BatchesTab";
 import BudgetsTab from "./BudgetsTab";
 import CallsTab from "./CallsTab";
@@ -52,12 +57,13 @@ import RoutingTab from "./RoutingTab";
 import TraceDrawer from "./TraceDrawer";
 
 /** Rewrite one query parameter in the address bar without a navigation (no re-render, no history entry). */
+/** State null: Next then keeps its own history state and useSearchParams follows (with the current state it does not). */
 function setParam(name: string, value: string | null): void {
   try {
     const url = new URL(window.location.href);
     if (value == null) url.searchParams.delete(name);
     else url.searchParams.set(name, value);
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   } catch {
     /* the address bar is a convenience: the page works without it */
   }
@@ -65,36 +71,67 @@ function setParam(name: string, value: string | null): void {
 
 /** Every query key the page's tabs read, refreshed together by the header button. */
 const PAGE_QUERIES = [
-  ["ai-gateway"], ["llm-config"], ["llm-catalog"], ["llm-shadow-report"], ["llm-availability"], ["llm-connections"],
+  ["ai-gateway"], ["budget-health"], ["platform-apps"], ["llm-config"], ["llm-catalog"],
+  ["llm-shadow-report"], ["llm-availability"], ["llm-connections"],
   ["llm-connection-costs"], ["jev-credit"], ["decisions-summary"], ["ai-gateway", "guide"], ["ai-gateway", "batches"],
 ] as const;
+
+const GROUP_LABEL = {
+  providers: "tabProviders", routes: "tabRoutes", models: "tabModels", budgets: "tabBudgets", calls: "tabCalls",
+} as const satisfies Record<TabGroup, string>;
+const SECTION_LABEL = {
+  providers: "tabProviders", routing: "tabRouting", controls: "tabRouteControl", trace: "tabTrace", guide: "tabGuide",
+  models: "tabModels", budgets: "tabBudgets", calls: "tabCalls", batches: "tabBatches",
+} as const satisfies Record<TabKey, string>;
+
+/** The open section, read from `?tab=` once. A bell link opened while the page is already on screen is a client
+ *  navigation that does not read the state again, so a new `?notice=` also moves to its tab. */
+function useTabOfUrl(params: { get: (name: string) => string | null }) {
+  const state = useState<TabKey>(() => parseTab(params.get("tab")));
+  const notice = params.get("notice");
+  const [seen, setSeen] = useState(notice);
+  if (notice !== seen) {
+    setSeen(notice);
+    if (notice) state[1](parseTab(params.get("tab")));
+  }
+  return state;
+}
+
+/** The five tabs and, under a tab with more than one section, the switch between them. */
+function GatewayTabs({ tab, onTab }: { tab: TabKey; onTab: (key: string) => void }) {
+  const t = useT(M);
+  const group = tabGroupOf(tab);
+  const sections = TAB_GROUPS[group].map((value) => ({ value: value as TabKey, label: t(SECTION_LABEL[value]) }));
+  return (
+    <>
+      <div style={{ marginBottom: SPACE.md }} data-testid="ai-gateway-tabs">
+        <Tabs tabs={TAB_GROUP_KEYS.map((key) => ({ key, label: t(GROUP_LABEL[key]) }))} active={group}
+          onChange={(k) => { if (k !== group) onTab(TAB_GROUPS[k as TabGroup][0]); }} />
+      </div>
+      {sections.length > 1 && (
+        <SegmentedControl label={t(GROUP_LABEL[group])} options={sections} value={tab}
+          onChange={onTab} testId="ai-gateway-sections" style={{ marginBottom: SPACE.md }} />
+      )}
+    </>
+  );
+}
 
 export default function AiGateway() {
   const t = useT(M);
   const qc = useQueryClient();
   const params = useSearchParams();
   const guide = useLocalized({ en: AI_GATEWAY_GUIDE, vi: AI_GATEWAY_GUIDE_VI });
-  const [tab, setTabState] = useState<TabKey>(() => parseTab(params.get("tab")));
+  const [tab, setTabState] = useTabOfUrl(params);
   const [view, setViewState] = useState<ProviderView>(() => parseView(params.get("view")));
   const [trace, setTraceState] = useState<TraceTarget | null>(() => parseTraceTarget(params.get("trace")));
   const [route, setRouteState] = useState<RouteTarget | null>(
     () => parseRouteTarget(params.get("rt"), params.get("rt_at")));
-  const tabs = [
-    { key: "providers", label: t("tabProviders") },
-    { key: "routing", label: t("tabRouting") },
-    { key: "controls", label: t("tabRouteControl") },
-    { key: "models", label: t("tabModels") },
-    { key: "budgets", label: t("tabBudgets") },
-    { key: "calls", label: t("tabCalls") },
-    { key: "batches", label: t("tabBatches") },
-    { key: "trace", label: t("tabTrace") },
-    { key: "guide", label: t("tabGuide") },
-  ];
 
   const setTab = (k: string) => {
     const next = parseTab(k);
     setTabState(next);
     setParam("tab", next === "providers" ? null : next);
+    setParam("notice", null);           // so the same bell, opened again, moves back to its tab
     if (next !== "providers") setParam("view", null);
     else setParam("view", view === "overview" ? null : view);
   };
@@ -133,10 +170,9 @@ export default function AiGateway() {
               onClick={() => PAGE_QUERIES.forEach((queryKey) => qc.invalidateQueries({ queryKey: [...queryKey] }))}>
               <RefreshCw size={14} /> {t("refresh")}</Button>
           } />
-        <div style={{ marginBottom: SPACE.md }} data-testid="ai-gateway-tabs">
-          <Tabs tabs={tabs} active={tab} onChange={setTab} />
-        </div>
-        {tab === "providers" && <ProvidersTab view={view} onView={setView} />}
+        <BudgetHealthStrip />
+        <GatewayTabs tab={tab} onTab={setTab} />
+        {tab === "providers" && <ProvidersTab view={view} onView={setView} onOpenBudgets={() => setTab("budgets")} />}
         {tab === "routing" && <RoutingTab />}
         {tab === "controls" && <RouteControlTab />}
         {tab === "models" && <ModelsTab />}

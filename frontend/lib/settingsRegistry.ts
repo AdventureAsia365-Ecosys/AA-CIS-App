@@ -1,4 +1,5 @@
 import { formatMoney, formatUsd } from "../app/_kit/core/format.ts";
+import type { ReasonRule } from "./pageLimits";
 // frontend/lib/settingsRegistry.ts — S279 thresholds L1: Platform › Settings, the admin-editable settings registry.
 //
 // Types of the backend API (api/routers/admin_settings_registry.py, BFF /api/admin/settings/registry) and the pure
@@ -136,7 +137,6 @@ export const API = "/api/admin/settings/registry";
 /** The apps of the page, in tab order. Booking keeps its own policy page (Pricing › Policy, maker-checker): its tab
  *  links there. */
 export const APPS: SettingApp[] = ["cis", "tripplanner", "crm", "booking"];
-export const REASON_MIN = 20;
 const NUMERIC: ValueType[] = ["int", "numeric", "duration_s", "usd", "pct"];
 const WHOLE: ValueType[] = ["int", "duration_s"];
 
@@ -317,15 +317,21 @@ export function localMinute(now: Date = new Date()): string {
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}T${p(now.getHours())}:${p(now.getMinutes())}`;
 }
 
-/** Why the form cannot be sent (null = it can), checked like the server: value, reason length, evidence, a date in the
- *  past. */
-export function draftProblem(d: SettingDefinition, draft: ProposalDraft, now: Date = new Date()): Problem | null {
+/** The field of the change form a problem belongs to: its message is shown there. */
+export type DraftField = "value" | "reason" | "evidence" | "effectiveFrom";
+
+/** Every problem of the form by field ({} = it can be sent), checked like the server: value, reason length, evidence, a
+ *  date in the past. */
+export function draftProblems(d: SettingDefinition, draft: ProposalDraft, rule: ReasonRule,
+  now: Date = new Date()): Partial<Record<DraftField, Problem>> {
+  const out: Partial<Record<DraftField, Problem>> = {};
   const parsed = parseDraft(d, draft.text);
-  if (parsed.error) return parsed.error;
-  if (draft.reason.trim().length < REASON_MIN) return { id: "reasonShort", arg: String(REASON_MIN) };
-  if (d.evidence_required && draft.evidence.trim().length < 3) return { id: "evidence" };
-  if (effectiveInPast(draft.effectiveFrom, now)) return { id: "effectivePast" };
-  return null;
+  if (parsed.error) out.value = parsed.error;
+  if (!rule.ok(draft.reason)) out.reason = { id: "reasonShort", arg: String(rule.min ?? 1) };
+  // technical-constant: the shortest reference (a run or issue id), not a reason
+  if (d.evidence_required && draft.evidence.trim().length < 3) out.evidence = { id: "evidence" };
+  if (effectiveInPast(draft.effectiveFrom, now)) out.effectiveFrom = { id: "effectivePast" };
+  return out;
 }
 
 /** The POST body of a proposal (the server re-checks everything). `item.version` is the approved version of the
@@ -494,7 +500,7 @@ export function scheduledOf(item: Pick<SettingItem, "scheduled" | "last_change">
 }
 
 /** The longest browser timer (about 24.8 days); a later change is picked up by a later reload. */
-const MAX_TIMER_MS = 2_147_483_647;
+const MAX_TIMER_MS = 2_147_483_647;   // technical-constant: the longest browser timer
 
 /** Milliseconds until the soonest scheduled change of any listed setting and scope comes into force (plus a second,
  *  so the server already serves it), or null when none is ahead. The page reloads the list then, so the value in
@@ -541,6 +547,12 @@ export function canApplyAtOnce(item: Pick<SettingDefinition, "approval">, twoPer
   loosening = false): boolean {
   if (loosening) return false;
   return !twoPerson || item.approval === "single";
+}
+
+/** AA-1311: does "approve it now" start ticked? Only for a key that needs one approval. A maker_checker key goes to
+ *  another administrator unless the proposer ticks the box; who may approve does not change (canApplyAtOnce). */
+export function approvesByDefault(item: Pick<SettingDefinition, "approval">, twoPerson: boolean): boolean {
+  return item.approval === "single" && canApplyAtOnce(item, twoPerson);
 }
 
 /** AA-1410: does changing `item` from `before` (the value in force) to `after` (the form's value) raise a key whose

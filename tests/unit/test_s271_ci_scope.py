@@ -225,11 +225,19 @@ def test_heavy_jobs_never_run_on_a_plain_pull_request_and_always_on_the_queue():
     assert all(runs[j] for j in HEAVY)
 
 
+@pytest.mark.parametrize("job", ["frontend-lint", "frontend-build"])
+def test_both_frontend_jobs_run_every_frontend_unit_test(job):
+    """AA-1431: one glob, never a hand-kept list (163 of 184 files were missing from it, one of them red on main)."""
+    steps = _ci()["jobs"][job]["steps"]
+    lines = [line.strip() for s in steps for line in s.get("run", "").splitlines()]
+    assert "node --test --experimental-strip-types --no-warnings lib/*.test.mjs" in lines
+
+
 def test_frontend_lint_runs_the_fast_part_of_frontend_build_on_a_pull_request():
     jobs = _ci()["jobs"]
     lint_steps = {s.get("name"): s for s in jobs["frontend-lint"]["steps"]}
     build_runs = "\n".join(s.get("run", "") for s in jobs["frontend-build"]["steps"])
-    kit = lint_steps["Kit core self-check and kit render tests (pull request)"]
+    kit = lint_steps["Kit core self-check and frontend unit tests (pull request)"]
     tsc = lint_steps["Type-check (tsc --noEmit, pull request)"]
     for step in (kit, tsc):
         assert "github.event_name == 'pull_request'" in step["if"]

@@ -11,9 +11,10 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, ErrorState, K, SkeletonBar, apiGet, formatUsd, mono, useFormat, useT, type ColumnDef, type Tone, SPACE, TYPE,
+  Badge, Button, DataTable, ErrorState, K, SkeletonBar, apiGet, formatUsd, mono, useFormat, useT, type ColumnDef,
+  type Tone, SPACE, TYPE, Eyebrow, KpiTile, Section,
 } from "../../_kit";
-import { PanelTitle, Stat, int, noteStyle, numStyle, panelStyle, statGrid } from "./costOpsUi";
+import { int, noteStyle, numStyle, panelGap, statGrid } from "./costOpsUi";
 import { PANELS } from "./panels.messages";
 import { principalLabel } from "@/lib/jobPrincipal";
 import IncidentCard, { type IncidentView } from "./IncidentCard";
@@ -102,7 +103,7 @@ function when(first: string | null, last: string | null, formatDateTime: (d: str
 }
 
 // The backend matches calls without a job only over windows of at most this many days (422 beyond).
-const INFER_MAX_DAYS = 31;
+const INFER_MAX_DAYS = 31;   // technical-constant: query bound, same as cost_ops.INFER_MAX_DAYS
 
 export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
   rangeQs: string; rangeLabel: string; windowDays: number;
@@ -206,26 +207,23 @@ export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
   ], [t, formatDateTime]);
 
   return (
-    <div style={panelStyle} data-testid="cost-ops-dfs-runs">
-      <PanelTitle aside={
+    <Section testId="cost-ops-dfs-runs" style={panelGap} title={t("runsTitle")} actions={
         <Button size="sm" variant={inferOn ? "primary" : "secondary"} onClick={() => setInfer((v) => !v)}
                 disabled={!canInfer}
                 title={canInfer ? undefined : t("inferWindowTitle", INFER_MAX_DAYS)}>
           {inferOn ? t("hideMatched") : t("matchCalls")}
         </Button>
       }>
-        {t("runsTitle")}
-      </PanelTitle>
       {isLoading && <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}><SkeletonBar /><SkeletonBar w="80%" /></div>}
       {isError && <ErrorState message={t("runsLoadError", (error as Error)?.message ?? "")} onRetry={() => refetch()} />}
       {data && (
         <>
           {(data.incidents ?? []).map((inc) => <IncidentCard key={inc.id} incident={inc} />)}
           <div style={statGrid}>
-            <Stat label={t("dfsSpend")} value={formatUsd(data.summary.dfs_cost_usd, { form: "whole" })} sub={rangeLabel} />
-            <Stat label={t("linkedToJob")} value={formatUsd(data.summary.linked_cost_usd, { form: "whole" })}
-                  sub={t("linkedOf", int(data.summary.linked_calls), int(data.summary.calls))} />
-            <Stat label={t("jobs")} value={int(data.summary.jobs)} />
+            <KpiTile size="sm" label={t("dfsSpend")} value={formatUsd(data.summary.dfs_cost_usd, { form: "whole" })} hint={rangeLabel} />
+            <KpiTile size="sm" label={t("linkedToJob")} value={formatUsd(data.summary.linked_cost_usd, { form: "whole" })}
+                  hint={t("linkedOf", int(data.summary.linked_calls), int(data.summary.calls))} />
+            <KpiTile size="sm" label={t("jobs")} value={int(data.summary.jobs)} />
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)" }}>
             <DataTable<Run>
@@ -245,7 +243,7 @@ export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
           {data.truncated && <div style={{ ...noteStyle, marginTop: SPACE.xs }}>{t("top200")}</div>}
           {inferOn && data.inferred && (
             <div style={{ marginTop: SPACE.lg }}>
-              <PanelTitle>{t("matchedTitle")}</PanelTitle>
+              <Eyebrow as="h3">{t("matchedTitle")}</Eyebrow>
               <div style={{ ...noteStyle, marginBottom: SPACE.sm }}>{t("matchedNote")}</div>
               <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)" }}>
                 <DataTable<Inferred>
@@ -263,6 +261,6 @@ export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
           )}
         </>
       )}
-    </div>
+    </Section>
   );
 }

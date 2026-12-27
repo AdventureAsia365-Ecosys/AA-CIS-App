@@ -38,7 +38,8 @@ held, so their jobs **wait in the queue** instead of failing:
 Wave pause (``sync_waves``). While a prod guard circuit refuses or the bulk pause is on, the worker marks every open
 wave paused (``shared.rerun_wave.paused_at``, ``paused_by 'capacity'``, migration 349; the status stays ``open``) with
 one admin bell per wave, and resumes the waves it paused once neither holds. A wave a person paused stays paused until
-a person resumes it.
+a person resumes it. A wave over its DB-time cap is paused by ``shared/jobs/db_budget.py`` (``paused_by 'db_time'``):
+that holds the items of the open waves only, never a line.
 
 Fail open everywhere: no table (before 348 / 349), an unreadable row or a DB error = no limit, no hold, nothing
 paused (logged). ``LLM_CAPACITY=off`` (ECS env, read per call) turns the limiter and the holds off. The DB-derived hold
@@ -78,6 +79,7 @@ HOLD_TTL_S = 10.0                   # the worker's claim hold (the breaker's sna
 TPM_MAX = 100_000_000
 NOTES_MAX = 500
 WAVE_PAUSED_BY = "capacity"
+WAVE_PAUSED_BY_DB_TIME = "db_time"    # AA-1474: shared/jobs/db_budget.py; it holds the wave items, not a line
 WAVE_PAUSED_EVENT = "platform.rerun_wave.paused"
 _PLATFORM_TENANT_ID = "00000000-0000-0000-0000-000000000001"
 
@@ -105,6 +107,7 @@ KIND_LINES: dict[str, Optional[str]] = {
     "ops_alert_email": None,
     "ops_status_sample": None,   # AA-1140: the 5-minute Ecosystem status sampler (ECS / CloudWatch / database reads)
     "compliance_db_checks": None,  # AA-1173: the daily read-only DB checks of Platform > Compliance (catalog reads)
+    "tour_sku_proposal": None,   # AA-1482: the dry run of the new tour SKUs (database reads only)
     "tour_sync_check": None,     # AA-1428: the read-only checks of what is made from the live tours (database reads)
     "ops_external_check": None,  # AA-1142: DNS / TLS / health GET of the public hosts from the worker (no LLM call)
     "photo_destination_match": None, "photo_match": None, "photo_medium_backfill": None, "photo_sync": None,
@@ -125,6 +128,7 @@ KIND_LINES: dict[str, Optional[str]] = {
     "staff_security_notice_email": None,   # AA-1373: the sign-in reset notice (SES only, no LLM call)
     "tenant_account_tick": None, "tenant_billing_tick": None, "tenant_provision": None,
     "tenant_backup": None,       # per-tenant CIS backup and restore drill (database + S3 only, no LLM call)
+    "place_card_sample": None,   # weekly stratified place card sample (AA-1402; database only, no LLM call)
     "tenant_erasure_saga": None,  # the offboarding erasure saga (database reads / writes, queues CIS jobs; no LLM)
     "tour_retirement_fanout": None, "retired_page_draft": None,
     "tour_notice_email": None,
@@ -595,7 +599,7 @@ def held_kinds(lines: Iterable[str], kinds: Iterable[str]) -> frozenset:
 
 
 _STAFF_PAUSED_SQL = ("SELECT count(*)::int AS n FROM shared.rerun_wave "
-                     "WHERE status = 'open' AND paused_at IS NOT NULL AND paused_by <> $1")
+                     "WHERE status = 'open' AND paused_at IS NOT NULL AND paused_by <> ALL($1::text[])")
 _hold: Optional[Hold] = None
 _hold_at = 0.0
 
@@ -615,7 +619,7 @@ async def _read_hold(pool) -> Hold:
     paused = app_profile.profile(APP, await app_profile.profiles_async(pool)).bulk_paused
     staff = 0
     try:
-        staff = int(await pool.fetchval(_STAFF_PAUSED_SQL, WAVE_PAUSED_BY) or 0)
+        staff = int(await pool.fetchval(_STAFF_PAUSED_SQL, [WAVE_PAUSED_BY, WAVE_PAUSED_BY_DB_TIME]) or 0)
     except (asyncpg.exceptions.UndefinedColumnError, asyncpg.exceptions.UndefinedTableError):
         staff = 0                       # before migration 349: no wave can be paused
     return hold_of(rows, health, bulk_paused=paused, waves_paused_by_staff=staff)

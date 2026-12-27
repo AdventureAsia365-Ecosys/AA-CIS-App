@@ -1,6 +1,6 @@
 // tests/e2e/admin-routes/photos-coverage.spec.ts
 // AA-1414 (AA-1315) — photo coverage on Content › Photos › Overview (per country, per Drive source, CSV) and what the Tours
-// tab says for a country without any photo. A real browser as the administrator on the stub API; the answers below are
+// tab says for a country without any photo; AA-1458: the last nightly run with its time and counts. A real browser as the administrator on the stub API; the answers below are
 // invented, the route itself is tested on Postgres (tests/integration/test_aa1414_photo_coverage_pg.py).
 
 import AxeBuilder from "@axe-core/playwright";
@@ -66,4 +66,23 @@ test("a country without photos says so and links to Sources; a failed read can b
   await page.route("**/api/admin/photos/coverage*", (r) => r.fulfill({ status: 200, json: COVERAGE }));
   await page.getByTestId("photo-coverage-error").getByRole("button").click();
   await expect(page.getByTestId("photo-coverage")).toBeVisible();
+});
+
+test("the last nightly run shows its time and counts (AA-1458)", async ({ page }) => {
+  const run = { started_at: "2026-12-20T21:00:03Z", finished_at: "2026-12-20T21:06:41Z", sources: 1, folders_seen: 17,
+    folders_matched: 14, images: 50, downloaded: 3 };
+  const lastScheduled = { day: "2026-12-20", all_ok: true, run, countries: [{ source_id: "s-1", label: "Zalm library",
+    country: "Laos", status: "succeeded", errors: 0, job_id: "j-1", finished_at: run.finished_at, started_at: run.started_at,
+    folders_seen: 17, folders_matched: 14, images: 50, downloaded: 3 }] };
+  await page.route("**/api/admin/photos/summary", (r) => r.fulfill({ status: 200, json: { ...SUMMARY, last_scheduled: lastScheduled } }));
+  await page.goto("/admin/photos", { waitUntil: "load" });
+  const marker = page.getByTestId("photo-sync-run");
+  await expect(marker).toContainText("Last night's run", { timeout: 20_000 });
+  await expect(marker).toContainText("17 folders seen · 14 linked to a tour · 50 photos · 3 new");
+  await expect(page.getByText("14/17 folders")).toBeVisible();
+  await page.route("**/api/admin/photos/summary", (r) => r.fulfill({ status: 200, json: { ...SUMMARY, last_scheduled:
+    { ...lastScheduled, run: { ...run, finished_at: null, folders_seen: null, folders_matched: null, images: null, downloaded: null } } } }));
+  await page.reload({ waitUntil: "load" });
+  await expect(page.getByTestId("photo-sync-run")).toContainText("still running", { timeout: 20_000 });
+  await expect(page.getByTestId("photo-sync-run")).toContainText("— folders seen");
 });

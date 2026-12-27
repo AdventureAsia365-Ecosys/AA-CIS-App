@@ -20,17 +20,17 @@
 //                                    each CIS stage is under.
 // C4 live findings: "Last changed" names a person, never a raw id (F5, lib/aiGateway actorLabel); state badges do not
 // wrap (F5); a connection without a budget says "no cap set" instead of "Stops at the cap · 80 %" (F6).
-// Built on the kit only (KpiTile, Section, DataTable, Drawer, Field/Input/Select, ConfirmModal, Badge, Toast).
 
 import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Wallet } from "lucide-react";
 import {
-  formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, Drawer, EmptyState, ErrorState, Field, Input, K, KpiTile, Section,
-  Select, apiGet, apiSend, mono, useT, useToast, type ColumnDef, SPACE, TYPE,
+  formatUsd, Badge, Button, ConfirmModal, DataTable, Drawer, EmptyState, ErrorState, Field, Input, K, KpiTile, Section,
+  Select, apiGet, apiSend, mono, useT, useToast, useUnsavedClose, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import {
-  BUDGETS_API, CENTRAL_SCOPE_KINDS, actorLabel, budgetBody, budgetDraftOf, budgetProviderLabel, budgetPutPath,
+  BUDGETS_API, CENTRAL_SCOPE_KINDS, budgetBody, budgetDraftOf, budgetProviderLabel, budgetPutPath,
   budgetTone, centralBody, centralDraftOf, centralPath, pct, sameCentralDraft, sameDraft, tenantBudgetTone,
   tenantCostHref, validScope, type BudgetDraft, type BudgetsResp,
   type CallSiteRow, type CentralBudgetRow, type CentralDraft, type CentralError, type CentralScopeKind,
@@ -39,8 +39,11 @@ import {
 import { NEW_BUDGET_DRAFT, newCentralDraft } from "@/lib/capTighten";
 import { connectionName } from "@/lib/llmConnections";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
-import { BUDGETS, BUDGET_STATE, CENTRAL } from "./budgets.messages";
-import SpendControlsSection, { RunCapCell, RunCapEditorNote, useAtCapText, useRunCapRule } from "./SpendControlsSection";
+import { BUDGETS, CENTRAL } from "./budgets.messages";
+import AppBudgets from "./AppBudgets";
+import SpendControlsSection, {
+  RunCapCell, RunCapEditorNote, useAtCapText, useRunCapRule, useRunCapSetting,
+} from "./SpendControlsSection";
 import ConnectionBudgetsSection from "./ConnectionBudgetsSection";
 import { usePageAccess } from "./usePageAccess";
 import { LevelsCell, UsedOfCap } from "./tenantBudgetParts";
@@ -49,39 +52,11 @@ import {
   AlertLines, AlertPctField, AtCapField, CapField, NameOptions, TightenNote, anyOf, knownTargets, targetOptions,
   tightenState, unknownName, useJobKinds, useTighten,
 } from "./capEditorParts";
+import { ChangedCell, Lines, StateBadge } from "./budgetCells";
 
 export const BUDGETS_KEY = ["ai-gateway", "budgets"] as const;
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
-
-function Lines({ children }: { children: React.ReactNode }) {
-  return <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>{children}</div>;
-}
-
-function StateBadge({ state, tone }: { state: string; tone?: ReturnType<typeof budgetTone> }) {
-  const ts = useT(BUDGET_STATE);
-  const known = state in BUDGET_STATE.en;
-  // whiteSpace nowrap: a two-word state in a narrow column wrapped into a round blob (live finding F5).
-  return (
-    <Badge tone={tone ?? budgetTone(state)} dot={false} style={{ whiteSpace: "nowrap" }}>
-      {known ? ts(state as keyof typeof BUDGET_STATE.en) : state}
-    </Badge>
-  );
-}
-
-/** "Last changed": who (a person's name, "Migration NNN", never a raw id) and when. */
-function ChangedCell({ row }: {
-  row: Pick<SpendBudgetRow, "updated_at" | "updated_by" | "updated_by_kind" | "updated_by_name">;
-}) {
-  const t = useT(BUDGETS);
-  const who = actorLabel(row, t("staffMember"), (ref) => t("staffLogin", ref));
-  return (
-    <Lines>
-      <span style={small}>{who ?? "—"}</span>
-      {row.updated_at && <span style={small}><DateText value={row.updated_at} relative /></span>}
-    </Lines>
-  );
-}
 
 // ── the editor (one spend_budget row; new when `row` is null) ──────────────────────────────────────────────────────
 
@@ -103,6 +78,7 @@ function BudgetEditor({ editing, providers, existing, sites, tightenOnly, onClos
   const [draft, setDraft] = useState<BudgetDraft>(start);
   const [provider, setProvider] = useState(row?.provider ?? providers[0] ?? "dfs");
   const [scope, setScope] = useState(row?.scope ?? "global");
+  const [target] = useState({ provider, scope });
   const [confirming, setConfirming] = useState(false);
   const [apiError, setApiError] = useState("");
 
@@ -132,14 +108,17 @@ function BudgetEditor({ editing, providers, existing, sites, tightenOnly, onClos
 
   const set = (p: Partial<BudgetDraft>) => setDraft((d) => ({ ...d, ...p }));
   const busy = mut.isPending;
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    anyOf(!sameDraft(draft, start), draftChanged({ provider, scope }, target)), { saving: busy });
+  const close = () => ifClean(onClose);
   const blocked = anyOf(!body, !scopeOk, duplicate, !changed, worse.length, busy);
   const scopeErr = !scopeOk ? t("errScope") : duplicate ? t("errExists") : undefined;
 
   return (
-    <Drawer open onClose={onClose} title={row ? t("editTitle", name) : t("addTitle")} width={520}
+    <Drawer open onClose={close} title={row ? t("editTitle", name) : t("addTitle")} width={520}
       footer={
         <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+          <Button variant="ghost" onClick={close} disabled={busy}>{t("cancel")}</Button>
           <Button variant="primary" disabled={blocked} onClick={() => setConfirming(true)} testId="budget-save">
             {busy ? t("saving") : t("save")}
           </Button>
@@ -178,6 +157,7 @@ function BudgetEditor({ editing, providers, existing, sites, tightenOnly, onClos
       <ConfirmModal open={confirming} onClose={() => setConfirming(false)} onConfirm={() => mut.mutate()}
         title={t("confirmTitle", name)} body={t("confirmBody")} confirmLabel={t("save")} busy={busy}
         testId="budget-confirm" />
+      {unsavedDialog}
     </Drawer>
   );
 }
@@ -474,6 +454,8 @@ function CentralEditor({ row, existing, sites, tightenOnly, onClose }: {
     onError: fail,
   });
   const busy = save.isPending || remove.isPending;
+  const { ifClean, unsavedDialog } = useUnsavedClose(!sameCentralDraft(draft, start), { saving: busy });
+  const close = () => ifClean(onClose);
   const set = (p: Partial<CentralDraft>) => setDraft((d) => ({ ...d, ...p }));
   const target = useCentralTarget(draft, error === "scope", duplicate, sites);
   const otherErr = error !== "scope" && changed && errText(error);
@@ -484,7 +466,7 @@ function CentralEditor({ row, existing, sites, tightenOnly, onClose }: {
   const blocked = anyOf(!body, duplicate, !changed, worse.length, busy, run.error);
 
   return (
-    <Drawer open onClose={onClose} title={row ? tc("editTitle", row.scope) : tc("addTitle")} width={520}
+    <Drawer open onClose={close} title={row ? tc("editTitle", row.scope) : tc("addTitle")} width={520}
       footer={
         <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "space-between", flexWrap: "wrap" }}>
           <span>
@@ -494,7 +476,7 @@ function CentralEditor({ row, existing, sites, tightenOnly, onClose }: {
             )}
           </span>
           <span style={{ display: "flex", gap: SPACE.sm }}>
-            <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+            <Button variant="ghost" onClick={close} disabled={busy}>{t("cancel")}</Button>
             <Button variant="primary" disabled={blocked} onClick={() => setConfirming("save")} testId="central-save">
               {save.isPending ? t("saving") : t("save")}
             </Button>
@@ -529,6 +511,7 @@ function CentralEditor({ row, existing, sites, tightenOnly, onClose }: {
       <ConfirmModal open={confirming === "remove"} onClose={() => setConfirming(null)} onConfirm={() => remove.mutate()}
         title={tc("removeTitle", name)} body={tc("removeBody")} confirmLabel={tc("remove")} busy={remove.isPending}
         testId="central-remove-confirm" />
+      {unsavedDialog}
     </Drawer>
   );
 }
@@ -581,6 +564,7 @@ function CentralTable({ rows, loading, onEdit }: {
   const t = useT(BUDGETS);
   const tc = useT(CENTRAL);
   const label = useScopeLabel();
+  const runCap = useRunCapSetting();
   const columns = useMemo<ColumnDef<CentralBudgetRow, unknown>[]>(() => [
     { id: "scope", header: tc("colScope"), accessorKey: "scope",
       cell: (c) => (
@@ -590,7 +574,7 @@ function CentralTable({ rows, loading, onEdit }: {
         </Lines>
       ) },
     { id: "per_run", header: t("colPerRun"), accessorFn: (r) => r.per_run_usd ?? -1, meta: { align: "right" },
-      cell: (c) => <RunCapCell scope={c.row.original.scope} otherwise={<Money value={c.row.original.per_run_usd} />} /> },
+      cell: (c) => <RunCapCell setting={runCap(c.row.original.scope)} otherwise={<Money value={c.row.original.per_run_usd} />} /> },
     { id: "per_day", header: t("colPerDay"), accessorFn: (r) => r.per_day_usd ?? -1, meta: { align: "right" },
       cell: (c) => <Money value={c.row.original.per_day_usd} /> },
     { id: "per_month", header: tc("colPerMonth"), accessorFn: (r) => r.per_month_usd ?? -1, meta: { align: "right" },
@@ -626,7 +610,7 @@ function CentralTable({ rows, loading, onEdit }: {
             testId={`central-edit-${c.row.original.scope}`}>{t("edit")}</Button>
         </span>
       ) : null },
-  ], [t, tc, label, onEdit]);
+  ], [t, tc, label, runCap, onEdit]);
   return (
     <DataTable<CentralBudgetRow>
       tableId="ai-gateway-budgets-central" data={rows} columns={columns} getRowId={(r) => r.scope} loading={loading}
@@ -704,6 +688,9 @@ export default function BudgetsTab({ onOpenConnections }: { onOpenConnections: (
   });
   const [editing, setEditing] = useState<Editing | null>(null);
   const [centralEditing, setCentralEditing] = useState<{ row: CentralBudgetRow | null } | null>(null);
+  // One function each for the life of the tab: a new one on every render would draw the tables' rows anew.
+  const editBudget = useCallback((row: SpendBudgetRow) => setEditing({ row }), []);
+  const editCentral = useCallback((row: CentralBudgetRow) => setCentralEditing({ row }), []);
   const tc = useT(CENTRAL);
   const data = q.data;
   const tiers = data?.tiers;
@@ -744,30 +731,30 @@ export default function BudgetsTab({ onOpenConnections }: { onOpenConnections: (
         <div role="status" style={{ ...small, color: K.danger }}>{t("sourceErrors")}</div>
       )}
       <SpendControlsSection />
+      <AppBudgets />
       <Section title={t("groupProvider")} description={t("groupProviderHelp")} padded={false}
         actions={canEdit ? (
           <Button size="sm" variant="secondary" disabled={!data} onClick={() => setEditing({ row: null })}
             testId="budget-add"><Plus size={13} /> {t("addBudget")}</Button>
         ) : undefined}>
         <SpendBudgetTable id="ai-gateway-budgets-provider" rows={tiers?.provider ?? []} loading={loading}
-          onEdit={canEdit ? (row) => setEditing({ row }) : undefined} />
+          onEdit={canEdit ? editBudget : undefined} />
       </Section>
       <Section title={t("groupJob")} description={t("groupJobHelp")} padded={false}>
         <SpendBudgetTable id="ai-gateway-budgets-job" rows={tiers?.job ?? []} loading={loading}
-          onEdit={canEdit ? (row) => setEditing({ row }) : undefined} />
+          onEdit={canEdit ? editBudget : undefined} />
       </Section>
       <Section title={tc("group")} description={tc("groupHelp")} padded={false} testId="ai-gateway-budgets-central-tier"
         actions={canEdit ? (
           <Button size="sm" variant="secondary" disabled={!data} onClick={() => setCentralEditing({ row: null })}
             testId="central-add"><Plus size={13} /> {tc("add")}</Button>
         ) : undefined}>
-        <CentralTable rows={central} loading={loading} onEdit={canEdit ? (row) => setCentralEditing({ row }) : undefined} />
+        <CentralTable rows={central} loading={loading} onEdit={canEdit ? editCentral : undefined} />
       </Section>
       <Section title={t("groupConnection")} description={t("groupConnectionHelp")} padded={false}
         actions={<Button size="sm" variant="secondary" onClick={onOpenConnections}>{t("editConnections")}</Button>}>
         <ConnectionBudgetTable rows={tiers?.connection ?? []} loading={loading} />
       </Section>
-      {/* AA-1113: the provider budget of each connection split between the CIS and CRM shares (own query). */}
       <ConnectionBudgetsSection />
       {data?.tenant_ready ? (
         <Section title={t("groupTenant")} description={t("groupTenantHelp")}

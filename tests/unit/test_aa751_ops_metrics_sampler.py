@@ -753,8 +753,9 @@ def test_job_kind_removed_and_no_kind_is_exempt():
     # AA-1368: and the daily Review Queue assignment pass ($0; assigns only the unassigned, one bell per reviewer a day)
     assert sorted(k.name for k in registry.kinds().values() if k.deploy_gate_exempt) == [
         "ai_usage_rollup", "compliance_db_checks", "llm_connection_probe", "llm_model_lifecycle_sync",
-        "llm_route_watch", "ops_external_check", "ops_status_sample", "quality_funnel_watch", "review_assignment_tick",
-        "tour_sync_check"]   # AA-1428: the tour sync check ($0 reads; a run a deploy stops is run again)
+        "llm_route_watch", "ops_external_check", "ops_status_sample", "place_card_sample", "quality_funnel_watch",
+        "review_assignment_tick",
+        "tour_sync_check"]   # AA-1428: the tour sync check ($0 reads; a run a deploy stops is run again); AA-1402
 
 
 @pytest.fixture
@@ -783,7 +784,8 @@ async def test_deploy_gate_still_excludes_an_exempt_kind(monkeypatch, exempt_tes
     expected = sorted([exempt_test_kind, "ai_usage_rollup", "llm_connection_probe", "llm_model_lifecycle_sync",
                        "llm_route_watch", "ops_status_sample", "quality_funnel_watch",
                        "compliance_db_checks", "ops_external_check",   # AA-1042, AA-900, AA-1140, AA-1173, AA-1142
-                       "review_assignment_tick", "tour_sync_check"])   # AA-1368, AA-1428
+                       "review_assignment_tick", "tour_sync_check",   # AA-1368, AA-1428
+                       "place_card_sample"])   # AA-1402: the weekly place card sample ($0; drawn again after a stop)
     assert out["safe_to_deploy"] is True and sorted(out["exempt_kinds"]) == expected
     # AA-990: + the scheduled-later horizon. AA-993 G5: the first fetch is active_count, the second deploy_blockers.
     sql, exempt, *rest = pool.fetch.call_args_list[0][0]

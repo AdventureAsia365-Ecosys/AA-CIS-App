@@ -22,6 +22,24 @@
   row in the order of Commit and answers four lists with their counts: `tours` / `ready_count` (saved), `warning_tours` /
   `warning_count` (saved with an empty price, duration or country), `review_tours` / `review_count` (held in Duplicate
   Review) and `blocked_tours` / `blocked_count` (skipped: not saved and not held).
+- **A0 limits** (AA-1307, CIS 570, `services/ingestion/upload_limits.py`): the settings
+  `cis.content.upload.max_file_mb` (50), `.max_tours` (500) and `.default_tours` (50, the number the page fills in;
+  never above `max_tours`). `GET /admin/upload-limits` gives the page all three; the API refuses on its own: 413 for a
+  file over the size (from the declared size at `POST /admin/upload-url`, from the stored object before the download at
+  `POST /admin/ingest-s3`), 422 for a `max_tours` out of range and for a save of a file with more tours than
+  `max_tours`, before any row is written. `max_tours` in a request limits what the **preview** reads; a save always
+  takes every tour of the file, and the preview answers `tours_found` / `tours_checked` so the page can say so.
+- **A0 page** (AA-1307, **Import tours**, `/admin/upload`): files, options, preview, save, Duplicate Review, result and
+  Recent imports, nothing else. The tours ready for rewrite, with trash and restore, are on Rewrite
+  (`/admin/s1-rewrite`, `ToursReady.tsx`; filters `?ready_country=` / `?ready_file=`, old links redirect);
+  `?tour_id=<id>` there selects that tour and never starts a run.
+- **A1 rewrite run** (AA-1305, `services/content_generation/s1_rewrite_run.py`): the Rewrite page starts a whole run with
+  one request and the server owns it. `POST /admin/s1/runs` checks every tour and queues all or none, once per client key;
+  `GET /admin/s1/runs` answers the limits, every active run, the newest one and the caller's own newest one, to any staff
+  who may open the page; `POST /admin/s1/runs/{run_id}/stop` cancels the waiting tours only. A run has no table: it is the
+  `s1_rewrite` jobs (and one `s1_seo_prefetch`, never awaited) that share `rewrite_run_id` in the payload. A tour is
+  refused when it is not available, locked by a person or already queued / running (`409 tours_refused`, with each tour and
+  its reason). Limits: `cis.spend.rerun_wave_max_tours` tours per run, `cis.ops.rewrite_run_parallel_tours` at a time.
 - **A0 sheet reconcile** (AA-1415): AA Catalogue › Sheet reconcile (`/admin/upload/reconcile`, `GET
   /admin/sheet-reconcile`, read only) compares the content team's sheet tours with the AA tenant's raw tours per country:
   matched, off sale, missing, only in CIS, removal list still active, with a reason per row and a CSV. Matcher
@@ -88,6 +106,20 @@
   and changes no score or verdict. A code moves to enforce (`DAY_ORACLE_MODES`) only after a precision read on
   stored tours (`scripts/aa925/day_oracle_report.py`, D5: ≥ 0.70 with the Wilson bound); an enforced code is an
   A1 hard code (`_HARD_BLOCK_CODES`, rewrite class) and stays shadow on a tenant rewrite (T2/T3).
+  AA-1468 (D6 b): a code set to enforce acts only on the tech lead's labels (`services/quality/day_oracle_gate.py`:
+  at least `cis.quality.day_oracle_enforce_min_labels` labels, precision at least
+  `cis.quality.day_oracle_enforce_precision_floor`, counts in `services/quality/day_oracle_precision.json`; agent
+  pre-labels never count); without them it stays shadow. The report's `--labels-template` / `--precision` steps run
+  offline on a saved report.
+- **A1 cheap publish gate** (AA-1468, `services/quality/publish_sample.py`): before an S1 auto publish, a tour the
+  pilot agency has a tour text of, and a stratified share of each open rerun wave (`cis.content.s1.auto_publish_sample_pct`,
+  default 5 %, per country `ceil(share x tours)`; a run outside a wave drawn alone at the share) take the approval hold
+  (`hitl`, Review Queue `pending`; Ready to approve tab when its newest evaluation has no failure or brand code, else
+  Needs a fix), outcomes `held_pilot` / `held_sample`. Such a row is held for every guard (only an approver closes it:
+  `content_publish_gate.HELD_SUMMARIES`); the pilot read fails closed (the run fails and retries), the sample read fails
+  open. A meal promise (the
+  copy guard `meal_promise`, redraft mode) still on the final page after the one redraft is held
+  (`graph.meal_promise_hold`: `INCLUSION_CONTRADICTED`, `manual_check`, no rewrite).
   A day list in the source ("Day 05 & 06", "Day 11, 12 & 13") is a range (S248). A meta ending in a two-word
   capitalised place name ("…and Hoi An.") is not a weak ending (S248).
 - **S1 fact table + code checks** (S248, M2a S1-first step 1, Refs AA-645; offline only, not wired into the graph —
@@ -355,8 +387,9 @@
     person's publish of a hand-edited version (`process_export` exits approve / promote / human_publish) sets
     `published_tours.human_lock_*`; a writer's version published by a person lifts it. Automatic exits (auto_publish,
     recompose, lambda) over a locked Master are refused (`HumanLockedError`, the version → hitl), the `s1_rewrite` job
-    skips a locked tour before any paid call (result `{skipped, reason: human_locked}`), `run-tour` answers 409
-    `human_locked` and the S1 batch submit leaves locked tours out (`services/content_generation/human_lock.py`).
+    skips a locked tour before any paid call (result `{skipped, reason: human_locked}`), a run start (`POST
+    /admin/s1/runs`) refuses it (`409 tours_refused`, reason `locked`) and the S1 batch submit leaves locked tours
+    out (`services/content_generation/human_lock.py`).
     **Source tour history**: every raw edit writes `silver_aa_internal.raw_tour_revision` (append-only, before / after,
     actor, optional reason) and an audit row (`raw_tour.fields_edited`); `price_raw` needs `reference_price.write`
     (admin, customer_success; AA-1146 D5 — content_lead lost the reference price write). **Excel re-import (T1)**: the
@@ -659,6 +692,12 @@
     values the switch knows). Honoured for an audit tenant only (`shared.tenants.kind = 'demo'`, not the pilot);
     anything else runs main's path. Scoped to the job's task (a ContextVar), never the worker env; the job result
     records `trial_flags` (requested / applied / refused). No router sets it: paid trials enqueue it by script.
+- **T2 follow (AA-1442)**: when a tour's Master is published, the `source_fanout` job also follows the agency copies
+  (`services/quality/t2_follow.py`): a copy whose facts changed gets a new `pending` version (`edit_source`
+  `re_rewrite`) and a `t2_rewrite` job with `trigger: fact_change`, within `cis.content.t2_rerun_monthly_cap_usd`
+  (alert at `cis.content.t2_rerun_alert_pct`), for agencies in service (trial, active, past_due); an agency's hand
+  edit, approved or still pending its approval, is never overwritten (kept, notice
+  `tour.copy_kept`); past the cap the copy waits (notice `tour.copy_refresh_waits`). See [tour sync](tour-sync.md).
 - **T3 — QA Gate**: an automatic validate→repair loop (max 2 repairs) on T2's output. There is no
   manual tenant approval step: `status='approved'` is T3's own automatic result, not a button.
   - **Blocking and repair (AA-639).** T3 blocks only on `_HARD_BLOCK_CODES` and passes the specific
@@ -745,7 +784,11 @@
   cards' facts at seed time unless verified; the identity rules likewise to older cards' `Location:` line); a
   rejected card stored under a compound country (pre-AA-990) blocks a draft naming it (a hold only an admin
   lifts); `place_cards_build` with `{"card_ids": [...]}` re-drafts named cards
-  in place — admin `POST /admin/content-quality/place-cards/rebuild`),
+  in place — admin `POST /admin/content-quality/place-cards/rebuild`; AA-1402: the cards a person checks come from the
+  weekly stratified sample `place_card_sample` (weighted by live tours, strata of era / country / generic name / empty
+  locality or region / few facts / new card; a verdict PATCH with `sample_id` writes `details.source = 'weekly_sample'`,
+  `sample_id` and `stratum`; a stratum over `cis.content.place_card_sample.rebuild_error_pct` raises one admin bell,
+  never a rebuild)),
   `Day N`, same-country sibling evidence labelled "other trips", and a SCOPE line (which days and
   places the piece covers). S234: sibling lines only when the card has <3 facts (≤2, none naming
   another place); a Route's moments are in day order, skip Segments ranking excluded, carry no

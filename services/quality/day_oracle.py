@@ -45,8 +45,8 @@ DAY_COUNT_VS_DURATION = "DAY_COUNT_VS_DURATION"
 SOURCE_DAY_CONTRADICTION = "SOURCE_DAY_CONTRADICTION"
 DAY_CHECK_SKIPPED = "DAY_CHECK_SKIPPED"
 
-# shadow | enforce. Enforce applies to A1 only (graph.validate_node); flipping a code needs its precision read
-# (D5) in the same PR. Every code ships in shadow.
+# shadow | enforce. Enforce applies to A1 only (graph.validate_node); flipping a code needs its tech-lead-labelled
+# precision in services/quality/day_oracle_precision.json (AA-1468, D6 b) in the same PR. Every code ships in shadow.
 DAY_ORACLE_MODES: dict[str, str] = {
     DAY_SUBDAY_SPLIT: "shadow",
     DAY_OUTPUT_DUPLICATE: "shadow",
@@ -63,8 +63,16 @@ CLASS_OF = {code: (CLASS_SOURCE if code == SOURCE_DAY_CONTRADICTION else CLASS_D
 
 
 def enforced_codes() -> frozenset[str]:
-    """Codes in enforce mode (A1 hard-block codes; graph._HARD_BLOCK_CODES includes them)."""
-    return frozenset(c for c, m in DAY_ORACLE_MODES.items() if m == "enforce" and c not in NEVER_ENFORCED)
+    """Codes in enforce mode (A1 hard-block codes; graph._HARD_BLOCK_CODES includes them).
+
+    AA-1468 (D6 b): only a code whose tech-lead-labelled precision passes the two settings
+    (services/quality/day_oracle_gate.py); a code set to enforce without it stays in shadow. With no code in enforce
+    mode (today) the gate is not even imported, so this module stays pure."""
+    wanted = [c for c, m in DAY_ORACLE_MODES.items() if m == "enforce" and c not in NEVER_ENFORCED]
+    if not wanted:
+        return frozenset()
+    from services.quality import day_oracle_gate
+    return day_oracle_gate.enforce_filter(wanted)
 
 
 _DEPARTURE_RE = re.compile(r"\b(departure|depart(?:s|ing)? for home|fly(?:ing)? home|farewell|final day|"

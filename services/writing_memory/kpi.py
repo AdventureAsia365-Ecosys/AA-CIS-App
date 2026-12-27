@@ -46,6 +46,7 @@ import structlog
 
 from services.writing_memory import config as cfg
 from shared.repository.jsonb_sql import json_array  # S282: unnest gate_ledger only as an array
+from shared import admin_limits
 
 _LEDGER = json_array("cp.gate_ledger")
 
@@ -587,8 +588,8 @@ async def record_keep(conn, release_id: str, *, reason: str, actor: str, codes: 
     if not 1 <= int(days) <= KEEP_MAX_DAYS:
         raise KeepError(422, "invalid", f"a keep lasts 1 to {KEEP_MAX_DAYS} days")
     reason = " ".join((reason or "").split())
-    if len(reason) < 3:
-        raise KeepError(422, "invalid", "a reason is required")
+    if admin_limits.reason_too_short(reason):
+        raise KeepError(422, "invalid", f"a reason of at least {admin_limits.reason_min()} characters is required")
     r = await rel.get_release(conn, release_id)
     if r is None:
         raise KeepError(404, "not_found", "Unknown release")

@@ -19,14 +19,13 @@ import {
   type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
-  accountText, billPath, billRows, canClose, csvFilename, downloadFile, monthText, officialTotal, pdfFilename, sealNote,
+  BILLS_LIST_API, BILLS_LIST_KEY, accountText, billPath, billRows, canClose, csvFilename, downloadFile, lastClosedMonth, monthText, officialTotal, pdfFilename, sealNote,
   statusTone, type BillAccount, type BillDetail, type BillGroup, type BillRow, type BillStatus, type BillsResp,
 } from "@/lib/awsBills";
 import InvoicePanel from "./AwsBillInvoice";
 import { INVOICE } from "./awsBillInvoice.messages";
 import { BILLS } from "./awsBills.messages";
 
-const LIST_KEY = ["aws-bills"] as const;
 const STATUS_WORD: Record<BillStatus, "statusEstimated" | "statusFinal" | "statusClosed"> = {
   estimated: "statusEstimated", final: "statusFinal", closed: "statusClosed",
 };
@@ -65,8 +64,8 @@ export default function AwsBills() {
   const qc = useQueryClient();
   const [open, setOpen] = useState<{ account: string; month: string } | null>(null);
   const bills = useQuery({
-    queryKey: LIST_KEY,
-    queryFn: () => apiGet<BillsResp>("/api/admin/aws-bills"),
+    queryKey: BILLS_LIST_KEY,
+    queryFn: () => apiGet<BillsResp>(BILLS_LIST_API),
     staleTime: 60_000,
     retry: false,
   });
@@ -76,7 +75,7 @@ export default function AwsBills() {
       <BillsHeader data={bills.data} />
       <BillsBody bills={bills} onOpen={(r) => setOpen({ account: r.account_key, month: r.month })} />
       <BillDrawer open={open} onClose={() => setOpen(null)}
-        onClosed={() => qc.invalidateQueries({ queryKey: LIST_KEY })} />
+        onClosed={() => qc.invalidateQueries({ queryKey: BILLS_LIST_KEY })} />
     </div>
   );
 }
@@ -86,6 +85,8 @@ function BillsHeader({ data }: { data: BillsResp | undefined }) {
   const refresh = useMutation({
     mutationFn: () => apiSend<{ job_id: string; created: boolean }>("/api/admin/aws-bills/refresh", { method: "POST" }),
   });
+  const lang = useLang();
+  const closed = lastClosedMonth(data);
   const waiting = (data?.accounts ?? []).filter(notReadYet);
   return (
     <>
@@ -95,6 +96,7 @@ function BillsHeader({ data }: { data: BillsResp | undefined }) {
           {t("intro")}
           {data && <div style={{ marginTop: SPACE.xs }}>{t("settingsLine", data.settings.close_day,
             data.settings.refresh_enabled)}</div>}
+          {closed && <div data-testid="spend-aws-bills-closed">{t("closedMonth", monthText(closed, lang))}</div>}
         </div>
         <WriteOnly>
           <Button variant="secondary" size="sm" onClick={() => refresh.mutate()} disabled={refresh.isPending}

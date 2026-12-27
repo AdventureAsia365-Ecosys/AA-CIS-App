@@ -13,7 +13,8 @@ One call assembles the page from what already exists, each part read once (no pe
   workspace's reads (:mod:`services.content_workspace.store`, :mod:`services.content_workspace.impact`);
 - suppliers: :func:`services.content_workspace.suppliers.by_ids` (Booking contract view);
 - channels: the content workspace impact box (:func:`services.content_workspace.impact.impact`);
-- history: versions, Review Queue rows and lifecycle events of the tour's source versions (bounded);
+- history: versions, Review Queue rows and lifecycle events of the tour's source versions (bounded), and who sent the
+  version that waits for review (:mod:`api.services.tour_workspace_waiting`, AA-1304);
 - missing data: :func:`api.services.data_coverage.tour.tour_gaps` (the data coverage page's own rules) plus the
   reference price status (:func:`services.reference_price.store.status_of`), the from price and the supplier link.
 
@@ -157,28 +158,42 @@ def places_of(rows: list, build: Optional[dict]) -> dict:
     }
 
 
+# Missing-data items outside the data coverage page: id -> (label, group, where it is fixed). All are backlog rows.
+EXTRA_ITEMS: dict[str, tuple[str, str, Optional[str]]] = {
+    "reference_price.missing": ("No reference price", "prices", "/admin/reference-prices"),
+    "reference_price.suggested": ("Reference price not saved (a suggestion waits)", "prices",
+                                  "/admin/reference-prices"),
+    "reference_price.needs_review": ("Reference price needs review", "prices", "/admin/reference-prices"),
+    "booking.no_trip_plan": ("No Booking trip plan", "prices", None),
+    "booking.no_from_price": ("No price agencies can see", "prices", None),
+    "supplier.not_linked": ("No supplier linked", "suppliers", "/admin/content-workspace/supplier-links"),
+}
+
+
+def _extra(item_id: str) -> dict:
+    label, group, drill = EXTRA_ITEMS[item_id]
+    return {"id": item_id, "label": label, "group": group, "kind": "backlog", "status": "gap", "drill": drill}
+
+
 def extra_gaps(prices: dict, supplier: dict, summary: dict) -> list[dict]:
-    """Missing-data items outside the data coverage page: the reference price status (the Reference prices page's
-    own status), the Booking from price and the supplier link (the content workspace's reads)."""
-    items: list[dict] = []
+    """The :data:`EXTRA_ITEMS` a tour misses: the reference price status (the Reference prices page's own status), the
+    Booking from price and the supplier link (the content workspace's reads). Also the rule of "Tours missing data"
+    (:mod:`api.services.tours_missing`), which calls it per tour with its set-based reads."""
+    ids: list[str] = []
     ref = prices.get("reference") or {}
-    if ref.get("available") and ref.get("status") in ("missing", "suggested", "needs_review"):
-        label = {"missing": "No reference price", "suggested": "Reference price not saved (a suggestion waits)",
-                 "needs_review": "Reference price needs review"}[ref["status"]]
-        items.append({"id": f"reference_price.{ref['status']}", "label": label, "group": "prices",
-                      "kind": "backlog", "status": "gap", "drill": "/admin/reference-prices"})
+    if ref.get("available") and f"reference_price.{ref.get('status')}" in EXTRA_ITEMS:
+        ids.append(f"reference_price.{ref['status']}")
     booking = prices.get("booking") or {}
     if booking.get("available") and summary.get("state") == "live":
+        # ``from_price`` None in the Booking box = the price view could not be read: not known, never "no price"
+        unreadable = booking.get("from_price", False) is None
         if not booking.get("plans"):
-            items.append({"id": "booking.no_trip_plan", "label": "No Booking trip plan", "group": "prices",
-                          "kind": "backlog", "status": "gap", "drill": None})
-        elif prices.get("from_price") is None:
-            items.append({"id": "booking.no_from_price", "label": "No price agencies can see", "group": "prices",
-                          "kind": "backlog", "status": "gap", "drill": None})
+            ids.append("booking.no_trip_plan")
+        elif prices.get("from_price") is None and not unreadable:
+            ids.append("booking.no_from_price")
     if supplier.get("available") and supplier.get("supplier") is None:
-        items.append({"id": "supplier.not_linked", "label": "No supplier linked", "group": "suppliers",
-                      "kind": "backlog", "status": "gap", "drill": "/admin/content-workspace/supplier-links"})
-    return items
+        ids.append("supplier.not_linked")
+    return [_extra(i) for i in ids]
 
 
 @dataclass(frozen=True)
@@ -262,7 +277,16 @@ async def _read_history(ctx: _Ctx) -> dict:
         versions = [_row(r) for r in await conn.fetch(VERSIONS_SQL, ctx.key, MASTER_TENANT)]
         reviews = [_row(r) for r in await conn.fetch(REVIEWS_SQL, ctx.key)]
         events = [_row(r) for r in await conn.fetch(LIFECYCLE_SQL, ctx.key)]
-    return {"versions": versions, "reviews": reviews, "lifecycle": events}
+    return {"versions": versions, "reviews": reviews, "lifecycle": events,
+            "waiting": await _soft("waiting", partial(_read_waiting, ctx))}
+
+
+async def _read_waiting(ctx: _Ctx) -> dict:
+    """AA-1304: who sent the version that waits for review, and when."""
+    from api.services import tour_workspace_waiting as WT
+
+    async with ctx.pool.acquire() as conn:
+        return await WT.read(conn, ctx.tour_id)
 
 
 async def _read_gaps(ctx: _Ctx) -> dict:

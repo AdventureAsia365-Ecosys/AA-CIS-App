@@ -20,7 +20,6 @@ const ts = createRequire(join(FRONTEND, "package.json"))("typescript");
 const BASELINE = {
   'app/admin/_components/TenantSelect.tsx placeholder="Name, slug or id"':
     "the search box of the name picker itself: a name is enough, an id is accepted",
-  'app/admin/platform/audit/AuditLog.tsx placeholder="admin:<id>"': "reviewed S313: an actor filter of the audit log",
   // To fix: build a tour's place cards from a tour picked by name (follow-up of AA-1425).
   'app/admin/places/cards/page.tsx placeholder="tour_id (uuid)"': "open: needs a tour picker by name",
   'app/admin/places/cards/page.tsx aria-label="Tour id"': "open: needs a tour picker by name",

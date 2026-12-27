@@ -11,7 +11,6 @@
 import { formatUsd, K, useT, TYPE } from "../../_kit";
 import { type AppProfile } from "@/lib/aiGateway";
 import type { Connection, EditField } from "@/lib/llmConnections";
-import { DEFAULT_ALERT_PCT } from "@/lib/llmConnections";
 import {
   APP_PROFILE_KINDS, CONNECTION_KINDS, connectionLimits, loosenedFields, profileLimits,
 } from "@/lib/capTighten";
@@ -74,8 +73,8 @@ export function useProfileTighten(profile: AppProfile, body: Record<string, unkn
 export function useConnectionTighten(conn: Connection, body: Record<string, unknown>, locked: boolean, busy: boolean) {
   const t = useT(CONNECTIONS);
   const tightenOnly = usePageAccess().tightenOnly && !locked;
-  const now = connectionLimits(conn, DEFAULT_ALERT_PCT);
-  const worse = tightenOnly ? loosenedFields(now, connectionLimits(conn, DEFAULT_ALERT_PCT, body), CONNECTION_KINDS) : [];
+  const now = connectionLimits(conn);
+  const worse = tightenOnly ? loosenedFields(now, connectionLimits(conn, body), CONNECTION_KINDS) : [];
   const stopLocked = tightenOnly && now.budget_hard_stop === true;
   const name: Partial<Record<string, string>> = {
     max_retries: t("retries"), max_concurrency: t("concurrency"), rpm_limit: t("rpm"), monthly_budget_usd: t("budget"),

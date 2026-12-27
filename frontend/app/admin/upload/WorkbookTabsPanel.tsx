@@ -48,11 +48,13 @@ type PanelUpdate<R> = { parseResult?: R; tabs?: string[]; status?: "parsed" | "b
 
 /** Every tab of a parsed file (nothing for a file that is not parsed or a response without tabs). Ticking tour tabs and
  * "Preview with these tabs" reads the uploaded file again with exactly those tabs; Commit sends the same list. */
-export function WorkbookTabsPanel<R extends { status: string; tabs?: WorkbookTab[] }>({ file, maxTours, tenantId, onUpdate }: {
+export function WorkbookTabsPanel<R extends { status: string; tabs?: WorkbookTab[] }>({ file, maxTours, tenantId, onUpdate, onFailed }: {
   file: PanelFile<R>;
   maxTours: number;
   tenantId: string;
   onUpdate: (id: string, update: PanelUpdate<R>) => void;
+  /** After a refused preview: the limits may have changed, so the page reads them again. */
+  onFailed: () => void;
 }) {
   const tabs = file.status === "parsed" ? file.parseResult?.tabs ?? [] : [];
   return tabs.length === 0 ? null : (
@@ -69,6 +71,7 @@ export function WorkbookTabsPanel<R extends { status: string; tabs?: WorkbookTab
         onUpdate(file.id, { parseResult: data as R, tabs: chosen, status: data.status === "blocked" ? "blocked-file" : "parsed" });
       } catch (err) {
         onUpdate(file.id, { status: "error", parseError: err instanceof Error ? err.message : String(err) });
+        onFailed();
       } finally {
         setBusy(false);
       }

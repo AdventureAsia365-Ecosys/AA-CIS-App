@@ -13,6 +13,9 @@
 // changes roles / access from this page; everyone else sees it read-only. Who may write comes from
 // the list's `viewer` block (lib/rbac.ts canWriteStaff); the backend refuses everyone else anyway.
 //
+// AA-1311: the table comes first, the directory health callout after it; the drawer has three blocks (Access, Sign-in,
+// Record) and a link to the audit log filtered on the account.
+//
 // The drawer is driven by local state; the URL follows it (/admin/platform/staff/{id}) through
 // history.replaceState, so a deep link (from Booking later, §6.3) opens the same drawer. The initial
 // id comes from the [id] route as a prop — no setState in an effect (React Compiler).
@@ -26,7 +29,10 @@ import {
   DataTable,
   Drawer,
   ErrorState,
+  Fact,
+  FactList,
   K,
+  KitLink,
   PageHeader,
   RADIUS,
   apiGet,
@@ -36,8 +42,7 @@ import {
   useT,
   type ColumnDef,
   type Tone, PageFrame,
-  Checkbox, useCanWrite, SPACE, TYPE, space, negSpace,
-} from "../../../_kit";
+  Checkbox, useCanWrite, SPACE, TYPE, space, } from "../../../_kit";
 import { canWriteStaff, type StaffViewer } from "@/lib/rbac";
 import { cisRoleOf } from "@/lib/rolesMatrix";
 import { BOOKING_ADMIN_URL, bookingStaffUrl } from "@/lib/apps";
@@ -50,7 +55,7 @@ import {
   type Outcome,
   type StaffAccount,
 } from "./StaffManage";
-import DirectoryHealth from "./DirectoryHealth";
+import DirectoryHealth, { DirectoryHealthLink } from "./DirectoryHealth";
 import { PresetEditor } from "./PresetEditor";
 import { RoleEditor } from "./RoleEditor";
 import { STAFF } from "./messages";
@@ -69,6 +74,8 @@ interface StaffListResp {
 
 const LIST_KEY = ["platform-staff"] as const;
 const BASE_PATH = "/admin/platform/staff";
+/** The audit log filtered on one account: `q` matches the actor ("admin:<id>") and the object id; every kind of actor. */
+const auditTrailPath = (id: string) => `/admin/platform/audit?scope=all&q=${encodeURIComponent(id)}`;
 
 const ROLE_TONE: Record<string, Tone> = { admin: "accent", content: "purple" };
 
@@ -255,40 +262,39 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
               ))}
             </div>
           )}
+          <DirectoryHealthLink />
         </div>
       )}
 
+      {/* AA-1311: the table comes first; a failed read shows in its place, and the directory health callout follows. */}
+      <DataTable<StaffAccount>
+        tableId="platform-staff"
+        data={visibleStaff}
+        columns={columns}
+        getRowId={(r) => r.id}
+        loading={list.isLoading}
+        error={list.isError ? ((list.error as Error)?.message || t("loadError")) : null}
+        onRetry={() => list.refetch()}
+        searchable
+        searchPlaceholder={t("searchPlaceholder")}
+        searchText={(r) => [r.id, roleLabel(cisRoleOf(r)), r.booking_role ? bookingRoleLabel(r.booking_role) : ""].join(" ")}
+        toolbarExtra={disabledCount > 0 && (
+          <label data-testid="staff-show-disabled"
+            style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm, fontSize: TYPE.small, color: K.ink, cursor: "pointer", fontFamily: sans }}>
+            <Checkbox checked={showDisabled} onChange={(e) => setShowDisabled(e.target.checked)} />
+            {t("showDisabled", disabledCount)}
+          </label>
+        )}
+        enableCsv
+        csvFilename="cis-staff.csv"
+        emptyTitle={t("emptyTitle")}
+        emptyDescription={t("emptyDescription")}
+        onRowClick={(r) => open(r.id)}
+        rowTestId={() => "staff-row"}
+        tableMinWidth={1080}
+      />
+
       <DirectoryHealth />
-
-      {disabledCount > 0 && (
-        <label data-testid="staff-show-disabled"
-          style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm, margin: `${SPACE.xs} 0 ${SPACE.sm}`, fontSize: TYPE.small, color: K.ink, cursor: "pointer", fontFamily: sans }}>
-          <Checkbox checked={showDisabled} onChange={(e) => setShowDisabled(e.target.checked)} />
-          {t("showDisabled", disabledCount)}
-        </label>
-      )}
-
-      {list.isError ? (
-        <ErrorState message={(list.error as Error)?.message || t("loadError")} onRetry={() => list.refetch()} />
-      ) : (
-        <DataTable<StaffAccount>
-          tableId="platform-staff"
-          data={visibleStaff}
-          columns={columns}
-          getRowId={(r) => r.id}
-          loading={list.isLoading}
-          searchable
-          searchPlaceholder={t("searchPlaceholder")}
-          searchText={(r) => [r.id, roleLabel(cisRoleOf(r)), r.booking_role ? bookingRoleLabel(r.booking_role) : ""].join(" ")}
-          enableCsv
-          csvFilename="cis-staff.csv"
-          emptyTitle={t("emptyTitle")}
-          emptyDescription={t("emptyDescription")}
-          onRowClick={(r) => open(r.id)}
-          rowTestId={() => "staff-row"}
-          tableMinWidth={1080}
-        />
-      )}
 
       {/* AA-1155 T14 / T13: the people-role presets and the CIS custom roles, as data an owner edits (others read). */}
       <div style={{ display: "flex", flexDirection: "column", gap: space(5), marginTop: SPACE.xl }}>
@@ -341,6 +347,54 @@ function NameCell({ s }: { s: StaffAccount }) {
   );
 }
 
+/** One block of the drawer: a heading and its label / value rows. */
+function Block({ title, testId, children }: { title: string; testId: string; children: React.ReactNode }) {
+  return (
+    <section data-testid={testId}>
+      <h3 style={{ margin: `0 0 ${SPACE.sm}`, fontSize: TYPE.body, fontWeight: 600, color: K.ink }}>{title}</h3>
+      <FactList layout="rows">{children}</FactList>
+    </section>
+  );
+}
+
+/** AA-1311: the account in three blocks: what it may do, how it signs in, and its record. The link opens the audit log
+ *  on this account's id: what the person did and what was changed on the account. */
+function StaffFacts({ s }: { s: StaffAccount }) {
+  const t = useT(STAFF);
+  const { formatDateTime } = useFormat();
+  const { roleLabel, bookingRoleLabel, crmRolesLabel, inviteLabel } = useStaffWords();
+  return (
+    <>
+      <Block title={t("blockAccess")} testId="staff-block-access">
+        <Fact label={t("colCisRole")}>{roleLabel(cisRoleOf(s))}</Fact>
+        {/* AA-816 C6: the Booking role is the shared.staff_app_grant row, written here together with the
+            booking-<role> Cognito group. */}
+        <Fact label={t("colBookingRole")}>{bookingRoleLabel(s.booking_role)}</Fact>
+        {/* AA-1031: shared.staff_crm_grant rows, written here with the crm-* Cognito groups. */}
+        <Fact label={t("colCrmRole")}>{crmRolesLabel(crmRolesOf(s))}</Fact>
+        <Fact label={t("fStatus")}>{s.is_active ? t("active") : t("disabledLong")}</Fact>
+      </Block>
+      <Block title={t("blockSignIn")} testId="staff-block-sign-in">
+        <Fact label={t("fWorkEmail")}>{s.email || t("noCompanySignIn")}</Fact>
+        <Fact label={t("fUsername")}>{s.username}</Fact>
+        <Fact label={t("fCompanySignIn")}>{s.linked ? t("linked") : t("notLinked")}</Fact>
+        <Fact label={t("colLastSignIn")}>{s.last_login_at ? formatDateTime(s.last_login_at) : t("never")}</Fact>
+        {/* S242: the invitation e-mail (SES), read from the audit log; "Resend invite" is in Manage access. */}
+        <Fact label={t("colLastInvited")}>{inviteLabel(s, formatDateTime)}</Fact>
+      </Block>
+      <Block title={t("blockRecord")} testId="staff-block-record">
+        <Fact label={t("colCreated")}>{formatDateTime(s.created_at)}</Fact>
+        <Fact label={t("fUpdated")}>{formatDateTime(s.updated_at)}</Fact>
+        {/* Full width, one line, with a copy button (S241 UI verify: the UUID wrapped at 390px). */}
+        <Fact wide label={t("fAccountId")}><AccountId id={s.id} /></Fact>
+        <Fact wide label={t("fHistory")}>
+          <KitLink look="inline" href={auditTrailPath(s.id)} data-testid="staff-audit-trail">{t("seeAuditTrail")}</KitLink>
+        </Fact>
+      </Block>
+    </>
+  );
+}
+
 function StaffDrawer({ id, fallback, onClose, canWrite, selfId, crmAvailable }: {
   id: string | null;
   fallback: StaffAccount | null;
@@ -350,8 +404,6 @@ function StaffDrawer({ id, fallback, onClose, canWrite, selfId, crmAvailable }: 
   crmAvailable: boolean;
 }) {
   const t = useT(STAFF);
-  const { formatDateTime } = useFormat();
-  const { roleLabel, bookingRoleLabel, crmRolesLabel, inviteLabel } = useStaffWords();
   // The last write's outcome, kept per account id so it survives the panel remounting after a refresh.
   const [outcome, setOutcome] = useState<{ id: string; outcome: Outcome } | null>(null);
   const detail = useQuery({
@@ -381,27 +433,7 @@ function StaffDrawer({ id, fallback, onClose, canWrite, selfId, crmAvailable }: 
             <ActiveBadge active={s.is_active} />
             <AccountMarks s={s} />
           </div>
-          <dl style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: `${SPACE.sm} ${SPACE.lg}`, margin: 0, fontSize: TYPE.small }}>
-            <Field label={t("fName")} value={s.display_name || "—"} />
-            <Field label={t("fWorkEmail")} value={s.email || t("noCompanySignIn")} />
-            <Field label={t("fUsername")} value={s.username} />
-            <Field label={t("colCisRole")} value={roleLabel(cisRoleOf(s))} />
-            {/* AA-816 C6: the Booking role is the shared.staff_app_grant row, written here together with the
-                booking-<role> Cognito group. */}
-            <Field label={t("colBookingRole")} value={bookingRoleLabel(s.booking_role)} />
-            {/* AA-1031: shared.staff_crm_grant rows, written here with the crm-* Cognito groups. */}
-            <Field label={t("colCrmRole")} value={crmRolesLabel(crmRolesOf(s))} />
-            <Field label={t("fStatus")} value={s.is_active ? t("active") : t("disabledLong")} />
-            <Field label={t("fCompanySignIn")} value={s.linked ? t("linked") : t("notLinked")} />
-            <Field label={t("colLastSignIn")} value={s.last_login_at ? formatDateTime(s.last_login_at) : t("never")} />
-            {/* S242: the invitation e-mail (SES), read from the audit log; "Resend invite" is in Manage access. */}
-            <Field label={t("colLastInvited")} value={inviteLabel(s, formatDateTime)} />
-            <Field label={t("colCreated")} value={formatDateTime(s.created_at)} />
-            <Field label={t("fUpdated")} value={formatDateTime(s.updated_at)} />
-            {/* Full width, one line, with a copy button: in the label/value grid the UUID wrapped at
-                390px and left one character alone on the second line (S241 UI verify). */}
-            <Field wide label={t("fAccountId")} value={<AccountId id={s.id} />} />
-          </dl>
+          <StaffFacts s={s} />
           {outcome && outcome.id === s.id && (
             <OutcomeBanner outcome={outcome.outcome} onRetried={(o) => setOutcome({ id: s.id, outcome: o })} />
           )}
@@ -477,16 +509,5 @@ function AccountId({ id }: { id: string }) {
         {state === "failed" && t("copyFailed")}
       </span>
     </span>
-  );
-}
-
-function Field({ label, value, hint, wide = false }: { label: string; value: React.ReactNode; hint?: string; wide?: boolean }) {
-  // `wide`: label above the value, across both grid columns (long values such as the account id).
-  const span = wide ? { gridColumn: "1 / -1" } : undefined;
-  return (
-    <>
-      <dt style={{ color: K.muted, fontWeight: 500, ...span, ...(wide ? { marginBottom: negSpace(1) } : null) }}>{label}</dt>
-      <dd style={{ margin: 0, color: K.ink, minWidth: 0, ...span }} title={hint}>{value}</dd>
-    </>
   );
 }

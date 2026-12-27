@@ -269,7 +269,7 @@ export type DocSearchResp = {
 };
 
 /** Server search runs from this many typed characters (the API refuses a shorter query). */
-export const DOC_SEARCH_MIN_CHARS = 2;
+export const DOC_SEARCH_MIN_CHARS = 2;   // technical-constant: query bound, same as the API's
 
 export function searchUrl(query: string, limit = 20): string {
   return `/api/admin/docs/search?q=${encodeURIComponent(query.trim())}&limit=${limit}`;
@@ -482,7 +482,7 @@ export function tableOfContents(markdown: string): TocItem[] {
 // the viewport: market docs sites keep the text about 650-750px wide next to a right-hand table of contents.
 export const DOC_TOC_COLUMN = 210;
 export const DOC_TOC_GAP = 28;
-export const DOC_TEXT_MIN_WITH_TOC = 660;
+export const DOC_TEXT_MIN_WITH_TOC = 660;   // technical-constant: layout width
 
 /** True when a reader `width` px wide keeps at least DOC_TEXT_MIN_WITH_TOC px of text beside the sticky contents. */
 export function tocColumnFits(width: number): boolean {

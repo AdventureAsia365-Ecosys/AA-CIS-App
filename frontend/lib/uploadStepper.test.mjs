@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const PAGE = fileURLToPath(new URL("../app/admin/upload/page.tsx", import.meta.url));
+const PAGE = fileURLToPath(new URL("../app/admin/upload/ImportSteps.tsx", import.meta.url));
 
 /** Source without comments, so a comment that quotes a style never satisfies or trips a check. */
 function code() {
@@ -22,10 +22,8 @@ function code() {
 
 function stepper() {
   const src = code();
-  const start = src.indexOf("function StepIndicator(");
-  const end = src.indexOf("\nfunction ", start + 1);
-  assert.ok(start > 0 && end > start, "StepIndicator not found (renamed? update this guard)");
-  return src.slice(start, end);
+  assert.ok(src.includes("function StepIndicator("), "StepIndicator not found (renamed? update this guard)");
+  return src;
 }
 
 test("the stepper row wraps and never grows wider than its container", () => {
@@ -41,11 +39,11 @@ test("the stepper row wraps and never grows wider than its container", () => {
 test("on a phone only the current step shows its label; the others keep it for screen readers and as a tooltip", () => {
   const src = stepper();
   assert.match(src, /const isPhone = useIsPhone\(\);/);
-  assert.match(src, /const showLabel = active \|\| !isPhone;/);
+  assert.match(src, /const showLabel = s\.state === "active" \|\| !isPhone;/);
   assert.match(src, /\{showLabel && \(/, "the label must be conditional on showLabel");
   assert.match(src, /aria-label=\{showLabel \? undefined : s\.label\}/);
   assert.match(src, /title=\{showLabel \? undefined : s\.label\}/);
-  assert.match(src, /aria-current=\{active \? "step" : undefined\}/);
+  assert.match(src, /aria-current=\{s\.state === "active" \? "step" : undefined\}/);
 });
 
 test("the phone pills and connectors are compact (five steps fit 358 px)", () => {
@@ -59,6 +57,6 @@ test("the phone pills and connectors are compact (five steps fit 358 px)", () =>
 });
 
 test("the page renders the stepper once, above the steps", () => {
-  const src = code();
+  const src = readFileSync(fileURLToPath(new URL("../app/admin/upload/ImportFlow.tsx", import.meta.url)), "utf8");
   assert.equal(src.match(/<StepIndicator step=\{step\} \/>/g)?.length, 1);
 });

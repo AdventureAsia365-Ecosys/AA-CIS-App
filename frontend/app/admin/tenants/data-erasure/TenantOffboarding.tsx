@@ -15,8 +15,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Play, RefreshCw, RotateCcw, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, DateText, ErrorState, Input, K, ReadOnlyNote, StatusBadge, TableSkeleton, apiGet, mono,
-  useCanWrite, useConfirm, useT, type ColumnDef, SPACE, TYPE,
+  Badge, Button, DataTable, DateText, ErrorState, Input, K, ReadOnlyNote, StatusBadge, TableSkeleton, apiGet,
+  mono, useCanWrite, useConfirm, useT, type ColumnDef, SPACE, TYPE, Callout, Fact, FactList, Section,
 } from "../../../_kit";
 import {
   APPS, ERASURE_REQUESTS_API, FINGERPRINT_PREFIX, WORKING_PHASES, approvalBlockers, decisionActions, notBefore,
@@ -25,7 +25,7 @@ import {
 } from "@/lib/tenantErasure";
 import { TenantName, TenantSelect, useTenants } from "../../_components/TenantSelect";
 import { tenantSearchText } from "@/lib/tenants";
-import { Facts, Notice, Section, hintStyle, inputStyle, labelStyle } from "./erasureUi";
+import { hintStyle, inputStyle, labelStyle, NOTICE_GAP, SECTION_GAP } from "./erasureUi";
 import { TO } from "./offboarding.messages";
 
 const LIST_POLL_MS = 15_000;
@@ -34,6 +34,9 @@ const APP_LABEL: Record<App, string> = { cis: "CIS", booking: "Booking", trippla
 function stepTone(s: string): "neutral" | "info" | "success" | "danger" {
   return s === "done" ? "success" : s === "failed" ? "danger" : s === "active" ? "info" : "neutral";
 }
+
+/** A failed call interrupts a screen reader; an accepted one is read when it is idle. */
+const noteRole = (tone: string) => (tone === "danger" ? "alert" : "status");
 
 type Sent = { ok: true; data: Record<string, unknown> } | { ok: false; status: number; message: string };
 
@@ -125,18 +128,20 @@ function DetailFacts({ req }: { req: SagaRequest }) {
   ] : [];
   const job = req.job ? [{ label: t("factJob"), value: <StatusBadge status={req.job.status} /> }] : [];
   return (
-    <Facts items={[
-      { label: t("colPhase"), value: <Badge tone={phaseTone(req.phase)}>{req.phase}</Badge> },
-      { label: t("colMode"), value: req.mode === "drill" ? t("drill") : t("live") },
-      { label: t("colRound"), value: req.round },
-      { label: t("factOffboarded"), value: <DateText value={req.opened_at} withTime /> },
-      ...APPS.map((app) => ({
-        label: t("factNotBefore", APP_LABEL[app]), value: <DateText value={notBefore(req, app)} withTime />,
-      })),
-      { label: t("factFingerprint"), value: <span style={{ fontFamily: mono }}>{shortHash(req.combined_fingerprint)}</span> },
-      ...approval,
-      ...job,
-    ]} />
+    <FactList minColumn={160}>
+      {[
+        { label: t("colPhase"), value: <Badge tone={phaseTone(req.phase)}>{req.phase}</Badge> },
+        { label: t("colMode"), value: req.mode === "drill" ? t("drill") : t("live") },
+        { label: t("colRound"), value: req.round },
+        { label: t("factOffboarded"), value: <DateText value={req.opened_at} withTime /> },
+        ...APPS.map((app) => ({
+          label: t("factNotBefore", APP_LABEL[app]), value: <DateText value={notBefore(req, app)} withTime />,
+        })),
+        { label: t("factFingerprint"), value: <span style={{ fontFamily: mono }}>{shortHash(req.combined_fingerprint)}</span> },
+        ...approval,
+        ...job,
+      ].map((it) => <Fact key={it.label} label={it.label}>{it.value}</Fact>)}
+    </FactList>
   );
 }
 
@@ -145,7 +150,7 @@ function BlockerList({ req }: { req: SagaRequest }) {
   if (req.blockers.length === 0) return null;
   return (
     <div style={{ marginTop: SPACE.md }} data-testid="tenant-erasure-blockers">
-      <Notice tone="warning">
+      <Callout tone="warning" role="alert" style={NOTICE_GAP}>
         <strong>{t("blockersTitle")}</strong>
         <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>
           {req.blockers.map((b) => (
@@ -154,7 +159,7 @@ function BlockerList({ req }: { req: SagaRequest }) {
             </li>
           ))}
         </ul>
-      </Notice>
+      </Callout>
     </div>
   );
 }
@@ -167,15 +172,15 @@ function ApprovalForm({ req, closed, busy, act }: { req: SagaRequest; closed: st
   const write = useSagaWrites();
   if (closed.length > 0) {
     return (
-      <Notice tone="warning">
+      <Callout tone="warning" role="alert" style={NOTICE_GAP}>
         <strong>{t("approveClosed")}</strong>
         <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>{closed.map((r) => <li key={r}>{r}</li>)}</ul>
-      </Notice>
+      </Callout>
     );
   }
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
-      <Notice tone="danger">{t("approveLead")}</Notice>
+      <Callout tone="danger" role="alert" style={NOTICE_GAP}>{t("approveLead")}</Callout>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: SPACE.md }}>
         <label style={labelStyle}>
           {t("fingerprintPrefix", FINGERPRINT_PREFIX)}
@@ -247,10 +252,10 @@ function RequestDetail({ id, onChanged }: { id: string; onChanged: () => void })
   const [note, setNote] = useState<Note>(null);
   const stepColumns = useStepColumns(q.data?.request);
 
-  if (q.isLoading) return <Section title={t("detailTitle")}><TableSkeleton rows={4} cols={4} /></Section>;
+  if (q.isLoading) return <Section style={SECTION_GAP} title={t("detailTitle")}><TableSkeleton rows={4} cols={4} /></Section>;
   if (q.error || !q.data) {
     return (
-      <Section title={t("detailTitle")}>
+      <Section style={SECTION_GAP} title={t("detailTitle")}>
         <ErrorState message={(q.error as Error | null)?.message ?? ""} onRetry={() => void q.refetch()} />
       </Section>
     );
@@ -272,27 +277,27 @@ function RequestDetail({ id, onChanged }: { id: string; onChanged: () => void })
 
   return (
     <div data-testid="tenant-erasure-detail">
-      <Section title={<>{t("detailTitle")} · <TenantName id={req.tenant_id} /></>}
-        right={<DetailActions req={req} busy={busy} act={act} />}>
-        {note && <Notice tone={note.tone}>{note.text}</Notice>}
+      <Section style={SECTION_GAP} title={<>{t("detailTitle")} · <TenantName id={req.tenant_id} /></>}
+        actions={<DetailActions req={req} busy={busy} act={act} />}>
+        {note && <Callout tone={note.tone} role={noteRole(note.tone)} style={NOTICE_GAP}>{note.text}</Callout>}
         <DetailFacts req={req} />
         <BlockerList req={req} />
       </Section>
 
-      <Section title={t("stepsTitle", req.round)} testId="tenant-erasure-steps">
+      <Section style={SECTION_GAP} title={t("stepsTitle", req.round)} testId="tenant-erasure-steps">
         <DataTable tableId="tenant-erasure-steps" data={APPS.map((app) => ({ app }))} columns={stepColumns}
           getRowId={(r) => r.app} paginate={false} tableMinWidth={720} emptyTitle="—" />
       </Section>
 
       {req.phase === "awaiting_approval" && (
-        <Section title={<span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}><ShieldCheck size={15} /> {t("approveTitle")}</span>}
+        <Section style={SECTION_GAP} title={<span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}><ShieldCheck size={15} /> {t("approveTitle")}</span>}
           testId="tenant-erasure-approve">
           <ApprovalForm req={req} closed={closed} busy={busy} act={act} />
         </Section>
       )}
 
       {req.receipt && (
-        <Section title={t("receiptTitle")} testId="tenant-erasure-receipt">
+        <Section style={SECTION_GAP} title={t("receiptTitle")} testId="tenant-erasure-receipt">
           <pre style={{ margin: 0, fontSize: TYPE.caption, fontFamily: mono, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
             {JSON.stringify(req.receipt, null, 2)}
           </pre>
@@ -339,14 +344,16 @@ function SettingsSection({ s, onRefresh }: { s: SagaList["settings"] | undefined
   const t = useT(TO);
   const dash = (v: number | undefined) => String(v ?? "—");
   return (
-    <Section title={t("settingsTitle")} testId="tenant-erasure-settings"
-      right={<Button variant="ghost" size="sm" onClick={onRefresh}><RefreshCw size={13} /> {t("refresh")}</Button>}>
-      <Facts items={[
-        { label: t("factApply"), value: s?.apply_enabled ? <Badge tone="danger">{t("applyOn")}</Badge> : <Badge tone="neutral">{t("applyOff")}</Badge> },
-        { label: t("factWindowOthers"), value: t("days", dash(s?.window_days.cis)) },
-        { label: t("factWindowCrm"), value: t("days", dash(s?.window_days.crm)) },
-        { label: t("factValid"), value: t("hours", dash(s?.approval_valid_hours)) },
-      ]} />
+    <Section style={SECTION_GAP} title={t("settingsTitle")} testId="tenant-erasure-settings"
+      actions={<Button variant="ghost" size="sm" onClick={onRefresh}><RefreshCw size={13} /> {t("refresh")}</Button>}>
+      <FactList minColumn={160}>
+        {[
+          { label: t("factApply"), value: s?.apply_enabled ? <Badge tone="danger">{t("applyOn")}</Badge> : <Badge tone="neutral">{t("applyOff")}</Badge> },
+          { label: t("factWindowOthers"), value: t("days", dash(s?.window_days.cis)) },
+          { label: t("factWindowCrm"), value: t("days", dash(s?.window_days.crm)) },
+          { label: t("factValid"), value: t("hours", dash(s?.approval_valid_hours)) },
+        ].map((it) => <Fact key={it.label} label={it.label}>{it.value}</Fact>)}
+      </FactList>
     </Section>
   );
 }
@@ -368,9 +375,9 @@ function DrillSection({ onStarted }: { onStarted: (requestId: string | undefined
   };
   if (!drill) return null;
   return (
-    <Section title={t("drillTitle")} testId="tenant-erasure-drill">
+    <Section style={SECTION_GAP} title={t("drillTitle")} testId="tenant-erasure-drill">
       <p style={{ ...hintStyle, margin: `0 0 ${SPACE.sm}` }}>{t("drillHelp")}</p>
-      {drillNote && <Notice tone={drillNote.tone}>{drillNote.text}</Notice>}
+      {drillNote && <Callout tone={drillNote.tone} role={noteRole(drillNote.tone)} style={NOTICE_GAP}>{drillNote.text}</Callout>}
       <div style={{ display: "flex", gap: SPACE.sm, alignItems: "flex-end", flexWrap: "wrap" }}>
         <div style={{ minWidth: 260, flex: "1 1 260px" }}>
           <TenantSelect value={drillTenant} onChange={(id) => setDrillTenant(id)} includeInactive
@@ -413,7 +420,7 @@ export default function TenantOffboarding({ active = true }: { active?: boolean 
       <p style={{ margin: `0 0 ${SPACE.md}`, fontSize: TYPE.small, color: K.body, lineHeight: 1.55 }}>{t("intro")}</p>
       <SettingsSection s={list.data?.settings} onRefresh={refresh} />
 
-      <Section title={t("requestsTitle")} testId="tenant-erasure-requests">
+      <Section style={SECTION_GAP} title={t("requestsTitle")} testId="tenant-erasure-requests">
         <DataTable tableId="tenant-erasure-requests" data={list.data?.requests ?? []} columns={columns}
           getRowId={(r) => r.request_id} paginate={false} tableMinWidth={860} searchText={requestSearch}
           emptyTitle={t("empty")} emptyDescription={t("emptyDesc")} />

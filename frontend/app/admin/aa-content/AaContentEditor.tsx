@@ -19,26 +19,11 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
-  Badge,
-  Button,
-  ConfirmModal,
-  Drawer,
-  ErrorState,
-  K,
-  RADIUS,
-  SkeletonBar,
-  apiGet,
-  mono,
-  sans,
-  useAdminIdentity,
-  useCanWrite,
-  useFormat,
-  useT,
-  useToast,
-  Input, Textarea,
-  ChipButton, Pressable, useConfirm, SPACE, TYPE,
+  Badge, Button, ConfirmModal, Drawer, ErrorState, K, RADIUS, SkeletonBar, apiGet, mono, sans, useAdminIdentity,
+  useCanWrite, useFormat, useT, useToast, Input, Textarea, ChipButton, Pressable, useUnsavedClose, SPACE, TYPE,
+  Callout, Field,
 } from "../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -77,31 +62,9 @@ export const fieldStyle: React.CSSProperties = {
 
 export const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5, fontFamily: sans };
 
-export function Field({ label, htmlFor, hint, error, children }: {
-  label: string; htmlFor: string; hint?: React.ReactNode; error?: string | null; children: React.ReactNode;
-}) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 }}>
-      <label htmlFor={htmlFor} style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{label}</label>
-      {children}
-      {error ? <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>
-        : hint ? <span style={{ fontSize: TYPE.caption, color: K.muted }}>{hint}</span> : null}
-    </div>
-  );
-}
-
-export function InlineError({ message, action }: { message: string; action?: React.ReactNode }) {
-  return (
-    <div role="alert" style={{
-      display: "flex", gap: SPACE.sm, alignItems: "flex-start", padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: RADIUS.md,
-      background: K.dangerSoft, color: K.danger, fontSize: TYPE.small, lineHeight: 1.45, fontFamily: sans, flexWrap: "wrap",
-    }}>
-      <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: SPACE["2xs"] }} />
-      <span style={{ color: K.ink, overflowWrap: "anywhere", flex: "1 1 200px", minWidth: 0 }}>{message}</span>
-      {action}
-    </div>
-  );
-}
+/** A field's error, announced when it appears: the kit Field only links it to the control, and a refused save leaves the
+ *  focus on the Save button. */
+const spoken = (error: string | null | undefined | false) => (error ? <span role="alert">{error}</span> : null);
 
 // ── the drawer ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -116,9 +79,15 @@ export default function AaContentEditor({ groupKey, onClose, onChanged }: {
   const role = useAdminIdentity().role;
   const canWrite = can(role, "content.write");
   const canAdmin = can(role, "master.admin");
-  // content_ids with unsaved edits: read only when the drawer is closed (a ref, so typing re-renders nothing here).
-  const dirty = useRef<Set<string>>(new Set());
-  const { confirm, confirmDialog } = useConfirm();   // AA-1217: unsaved-changes confirm in the kit, not the browser
+  // The panels (by their React key) with unsaved edits. It changes only when a panel turns dirty or clean, not on each
+  // key. A panel that was replaced (saved, or a newer version arrived) has another key, so it no longer counts.
+  const [dirty, setDirty] = useState<ReadonlySet<string>>(new Set());
+  const mark = (panel: string, on: boolean) => setDirty((s) => {
+    if (s.has(panel) === on) return s;
+    const next = new Set(s);
+    if (on) next.add(panel); else next.delete(panel);
+    return next;
+  });
 
   const group = useQuery({
     queryKey: groupKeyOf(groupKey),
@@ -127,12 +96,10 @@ export default function AaContentEditor({ groupKey, onClose, onChanged }: {
   });
 
   const reload = () => {
-    dirty.current.clear();
     void qc.invalidateQueries({ queryKey: groupKeyOf(groupKey) });
     onChanged();
   };
   const changed = (item: AaItem) => {
-    dirty.current.delete(item.content_id);
     // Put the answer in place at once (the panel remounts on the new updated_at), then refetch the list.
     qc.setQueryData<AaGroup>(groupKeyOf(groupKey), (g) => g && {
       ...g, items: g.items.some((x) => x.content_id === item.content_id)
@@ -141,17 +108,17 @@ export default function AaContentEditor({ groupKey, onClose, onChanged }: {
     });
     onChanged();
   };
-  const close = async () => {
-    if (dirty.current.size && !(await confirm({ title: t("unsavedClose"), consequence: t("unsavedConsequence"),
-      confirmLabel: t("discardChanges"), destructive: true }))) return;
-    onClose();
-  };
 
   const items = group.data?.items ?? [];
   const first = items[0];
+  const panelOf = (loc: AaLocale) => {
+    const item = items.find((x) => x.locale === loc);
+    return item ? `${item.content_id}:${item.updated_at}` : loc;
+  };
+  const { ifClean, unsavedDialog } = useUnsavedClose(LOCALES.some((loc) => dirty.has(panelOf(loc))));
 
   return (
-    <Drawer open onClose={close} width={1120}
+    <Drawer open onClose={() => ifClean(onClose)} width={1120}
       title={
         <span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
           <span>{groupKey}</span>
@@ -172,19 +139,20 @@ export default function AaContentEditor({ groupKey, onClose, onChanged }: {
               const item = items.find((x) => x.locale === loc);
               if (item) {
                 return (
-                  <LocalePanel key={`${item.content_id}:${item.updated_at}`} item={item} canWrite={canWrite}
+                  <LocalePanel key={panelOf(loc)} item={item} canWrite={canWrite}
                     canAdmin={canAdmin} onChanged={changed} onReload={reload}
-                    onDirty={(d) => { if (d) dirty.current.add(item.content_id); else dirty.current.delete(item.content_id); }} />
+                    onDirty={(d) => mark(panelOf(loc), d)} />
                 );
               }
               return first ? (
-                <MissingLocale key={loc} locale={loc} sibling={first} canWrite={canWrite} onCreated={changed} />
+                <MissingLocale key={loc} locale={loc} sibling={first} canWrite={canWrite} onCreated={changed}
+                  onDirty={(d) => mark(loc, d)} />
               ) : null;
             })}
           </div>
         )}
       </div>
-      {confirmDialog}
+      {unsavedDialog}
     </Drawer>
   );
 }
@@ -289,13 +257,13 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
         </div>
       )}
 
-      <Field label={t("fieldTitle")} htmlFor={fid("title")} error={(dirty && problems.title) || fieldError("title")}>
+      <Field label={t("fieldTitle")} error={spoken((dirty && problems.title) || fieldError("title"))}>
         <Input id={fid("title")} type="text" autoComplete="off" value={form.title} readOnly={!editable}
           onChange={(e) => edit({ title: e.target.value })} style={fieldStyle} maxLength={400} />
       </Field>
 
-      <Field label={t("text")} htmlFor={fid("body")}
-        error={problems.body_markdown ?? fieldError("body_markdown")}
+      <Field as="div" label={t("text")}
+        error={spoken(problems.body_markdown ?? fieldError("body_markdown"))}
         hint={t("textHint", form.body_markdown.length.toLocaleString("en"), BODY_MAX.toLocaleString("en"))}>
         <div style={{ display: "flex", gap: SPACE.xs }} role="tablist" aria-label={t("textView")}>
           <Button size="sm" variant={preview ? "ghost" : "secondary"} onClick={() => setPreview(false)}>{t("write")}</Button>
@@ -309,7 +277,7 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
             {form.body_markdown || <span style={{ color: K.muted }}>{t("empty")}</span>}
           </div>
         ) : (
-          <Textarea id={fid("body")} value={form.body_markdown} readOnly={!editable} rows={14}
+          <Textarea id={fid("body")} aria-label={t("text")} value={form.body_markdown} readOnly={!editable} rows={14}
             onChange={(e) => edit({ body_markdown: e.target.value })}
             style={{ ...fieldStyle, fontFamily: mono, fontSize: TYPE.small, lineHeight: 1.5, resize: "vertical", minHeight: 260 }} />
         )}
@@ -331,7 +299,7 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
         )
       )}
 
-      <Field label={t("countries")} htmlFor={fid("countries")} error={fieldError("applies_to.country_codes")}
+      <Field as="div" label={t("countries")} error={spoken(fieldError("applies_to.country_codes"))}
         hint={form.country_codes.length ? null : t("noCountries")}>
         <div id={fid("countries")} role="group" aria-label={t("countries")} style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
           {countryOptions(form.country_codes, tx.lang).map((c) => {
@@ -348,8 +316,8 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
         </div>
       </Field>
 
-      <Field label={t("tours")} htmlFor={fid("tours")}
-        error={problems["applies_to.tours"] ?? fieldError("applies_to.tours")}
+      <Field label={t("tours")}
+        error={spoken(problems["applies_to.tours"] ?? fieldError("applies_to.tours"))}
         hint={t("toursHint")}>
         <Textarea id={fid("tours")} value={form.tours_text} readOnly={!editable} rows={2}
           onChange={(e) => edit({ tours_text: e.target.value })}
@@ -357,13 +325,13 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
       </Field>
 
       {refusal && !refusal.field && (
-        <InlineError message={refusal.message}
-          action={refusal.code === "stale" ? (
+        <Callout tone="danger" role="alert"
+          actions={refusal.code === "stale" ? (
             <Button size="sm" variant="secondary" onClick={onReload}><RefreshCw size={12} /> {t("reload")}</Button>
-          ) : undefined} />
+          ) : undefined}>{refusal.message}</Callout>
       )}
       {refusal?.field && refusal.field !== "title" && refusal.field !== "body_markdown"
-        && !refusal.field.startsWith("applies_to") && <InlineError message={refusal.message} />}
+        && !refusal.field.startsWith("applies_to") && <Callout tone="danger" role="alert">{refusal.message}</Callout>}
 
       {(canWrite || canAdmin) && (
         <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
@@ -490,8 +458,8 @@ function History({ versions }: { versions: AaVersion[] }) {
 
 // ── the other locale, not written yet ───────────────────────────────────────────────────────────────────────────
 
-function MissingLocale({ locale, sibling, canWrite, onCreated }: {
-  locale: AaLocale; sibling: AaItem; canWrite: boolean; onCreated: (item: AaItem) => void;
+function MissingLocale({ locale, sibling, canWrite, onCreated, onDirty }: {
+  locale: AaLocale; sibling: AaItem; canWrite: boolean; onCreated: (item: AaItem) => void; onDirty: (dirty: boolean) => void;
 }) {
   const t = useT(AC);
   const tx = useAaText();
@@ -529,16 +497,16 @@ function MissingLocale({ locale, sibling, canWrite, onCreated }: {
       {canWrite && (
         <form onSubmit={(e) => { e.preventDefault(); void create(); }}
           style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
-          <Field label={t("localeTitle", label)} htmlFor={`aa-missing-${locale}`}>
+          <Field label={t("localeTitle", label)}>
             <Input id={`aa-missing-${locale}`} type="text" autoComplete="off" maxLength={300} value={title}
-              onChange={(e) => setTitle(e.target.value)} style={fieldStyle} />
+              onChange={(e) => { setTitle(e.target.value); onDirty(!!e.target.value.trim()); }} style={fieldStyle} />
           </Field>
           <div>
             <Button type="submit" variant="secondary" size="sm" disabled={!title.trim() || busy}>
               {busy ? t("creating") : t("createLocaleDraft", label)}
             </Button>
           </div>
-          {error && <InlineError message={error} />}
+          {error && <Callout tone="danger" role="alert">{error}</Callout>}
         </form>
       )}
     </section>

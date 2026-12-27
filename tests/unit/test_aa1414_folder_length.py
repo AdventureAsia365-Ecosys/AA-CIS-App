@@ -5,6 +5,7 @@ import itertools
 
 import pytest
 
+from services.content_workspace.sku_alias import ALIAS_ROWS_SQL
 from services.photos import match as M
 from services.photos import sync as S
 from services.photos import tour_length as L
@@ -96,7 +97,7 @@ async def test_the_sync_matcher_reads_the_lengths():
 
     class Conn:
         async def fetch(self, sql, *args):
-            return [] if sql == S.SKU_TOURS_SQL else [
+            return [] if sql in (S.SKU_TOURS_SQL, ALIAS_ROWS_SQL) else [
                 {"tour_id": t, "src_name": n, "aa_name": o, "duration": d} for t, n, o, d in TOURS]
     match = await S.folder_matcher(Conn(), "Zalm", name_fallback=True)
     assert match("The Copper Loop - 4 DAYS").tour_id == "loop-4"

@@ -39,7 +39,7 @@ _seo_redis_client = _aioredis.from_url(_redis_url, encoding="utf-8", decode_resp
 _SEO_CACHE_TTL_SECONDS = 7 * 24 * 3600  # 604800
 
 # AA-642 (S0): every live DataForSEO fetch of process_seo runs under a cost_guard.RunBudget. The S1 rewrite (the
-# s1_rewrite job, the sync /admin/run-tour and the S1 batch prep, one tour each) uses the job kind below
+# s1_rewrite job and the S1 batch prep, one tour each) uses the job kind below
 # (shared.spend_budget dfs / job:s1_rewrite, migration 318: 0.50 USD per tour, hard stop); a caller that names no
 # kind gets DEFAULT_BUDGET_KIND, i.e. the dfs `global` row only.
 S1_REWRITE_BUDGET_KIND = "s1_rewrite"

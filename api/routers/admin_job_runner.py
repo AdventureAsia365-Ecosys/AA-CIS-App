@@ -42,7 +42,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from api.core.staff_authz import has_perm, request_staff_identity, staff_policy
 from api.routers.admin import verify_admin_secret
 from shared.jobs import queue
-from shared.jobs.registry import get_kind, kinds, run_terminal_hook
+from shared.jobs.registry import failed_non_retryable, get_kind, kinds, run_terminal_hook
 
 logger = structlog.get_logger()
 
@@ -92,6 +92,17 @@ def _redact_for_caller(request: Request, jobs: list[dict]) -> list[dict]:
         rule = rules.get(j.get("kind"))
         if rule is not None and not has_perm(role, rule[0]):
             rule[1](j)
+    return jobs
+
+
+def _with_retry_class(jobs: list[dict]) -> list[dict]:
+    """AA-1311: `non_retryable` on each job read: the job failed on an error the runner never repeats, so a retry of
+    the same job fails the same way. The pages offer no Retry for it; the retry route itself is unchanged."""
+    if any(j.get("status") == "failed" for j in jobs):
+        from shared.jobs.worker import load_kinds
+        load_kinds()                     # the kinds' own NonRetryable subclasses, idempotent
+    for j in jobs:
+        j["non_retryable"] = failed_non_retryable(j.get("status"), j.get("error"))
     return jobs
 
 
@@ -149,7 +160,7 @@ async def list_jobs(request: Request, kind: Optional[str] = None,
                                  include_blobs=fields != "summary", **filters)
     total = await queue.count_jobs(pool, **filters)
     return {
-        "jobs": _redact_for_caller(request, [_iso(r) for r in rows]),
+        "jobs": _redact_for_caller(request, _with_retry_class([_iso(r) for r in rows])),
         "total": total,
         "pagination": {"page": page, "page_size": size, "total": total,
                        "pages": max(1, (total + size - 1) // size)},
@@ -184,7 +195,8 @@ async def summary(request: Request):
     rows = await request.app.state.pool.fetch(JOB_COST_SUMMARY_SQL)  # AA-1460: one ledger pass
     return {
         "counts": [dict(r) for r in rows],
-        "kinds": [{"kind": k.name, "concurrency": k.concurrency, "max_attempts": k.max_attempts,
+        # AA-1474: the running cap in force (a setting can hold it below the registered one), as the worker reads it.
+        "kinds": [{"kind": k.name, "concurrency": k.cap(), "max_attempts": k.max_attempts,
                    "expected_seconds": k.expected_seconds,
                    # AA-993 G1: what a deploy does to this kind's running job.
                    "deploy_gate_exempt": k.deploy_gate_exempt, "deploy_blocking": k.deploy_blocking,
@@ -253,7 +265,7 @@ async def get_job(job_id: str, request: Request):
     except Exception as e:  # a missing domain table must not hide the job itself
         logger.warning("job_links_failed", job_id=job_id, error=str(e)[:200])
         row["links"] = None
-    return _redact_for_caller(request, [_iso(row)])[0]
+    return _redact_for_caller(request, _with_retry_class([_iso(row)]))[0]
 
 
 @router.get("/jobs/{job_id}/llm-calls", summary="LLM calls made by one job")

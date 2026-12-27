@@ -2,8 +2,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  bulkItems, canSaveSku, normalSku, reasonNeeded, skuCheckUrl, skuFormatProblem, skuReportUrl, skuSaveUrl,
+  bulkItems, canSaveSku, normalSku, proposalFacts, proposalUrl, reasonNeeded, skuCheckUrl, skuFormatProblem, skuReportUrl, skuSaveUrl,
 } from "./tourSku.ts";
+import { reasonRule } from "./pageLimits.ts";
+
+const RULE = reasonRule(3);
 
 test("the SKU is normalised like the API stores it", () => {
   assert.equal(normalSku("  zq-01 "), "ZQ-01");
@@ -30,14 +33,14 @@ test("a change of an existing SKU needs a reason, a first fill does not", () => 
 test("Save waits for a change, a good format, a free SKU and the reason", () => {
   const free = { sku: "ZQ-02", ok: true, problem: null, message: null, holders: [] };
   const taken = { sku: "ZQ-02", ok: false, problem: "sku_taken", message: "taken", holders: [] };
-  assert.equal(canSaveSku({ current: null, typed: "zq-02", reason: "", check: free }), true);
-  assert.equal(canSaveSku({ current: null, typed: "zq-02", reason: "", check: taken }), false);
-  assert.equal(canSaveSku({ current: null, typed: "zq", reason: "", check: null }), false);
-  assert.equal(canSaveSku({ current: "ZQ-01", typed: "ZQ-01", reason: "abc", check: null }), false);
-  assert.equal(canSaveSku({ current: "ZQ-01", typed: "ZQ-02", reason: "ab", check: free }), false);
-  assert.equal(canSaveSku({ current: "ZQ-01", typed: "ZQ-02", reason: "abc", check: free }), true);
+  assert.equal(canSaveSku({ current: null, typed: "zq-02", reason: "", check: free, rule: RULE }), true);
+  assert.equal(canSaveSku({ current: null, typed: "zq-02", reason: "", check: taken, rule: RULE }), false);
+  assert.equal(canSaveSku({ current: null, typed: "zq", reason: "", check: null, rule: RULE }), false);
+  assert.equal(canSaveSku({ current: "ZQ-01", typed: "ZQ-01", reason: "abc", check: null, rule: RULE }), false);
+  assert.equal(canSaveSku({ current: "ZQ-01", typed: "ZQ-02", reason: "ab", check: free, rule: RULE }), false);
+  assert.equal(canSaveSku({ current: "ZQ-01", typed: "ZQ-02", reason: "abc", check: free, rule: RULE }), true);
   // the answer of an older check (another SKU) does not refuse the one typed now
-  assert.equal(canSaveSku({ current: null, typed: "ZQ-03", reason: "", check: taken }), true);
+  assert.equal(canSaveSku({ current: null, typed: "ZQ-03", reason: "", check: taken, rule: RULE }), true);
 });
 
 test("the URLs carry the normalised SKU and the filters", () => {
@@ -55,4 +58,21 @@ test("the list sends only the tours whose typed SKU changes", () => {
   ];
   assert.deepEqual(bulkItems(rows, { a: " zq-1 ", b: "zq-icn", c: "" }), [{ tour_id: "a", sku: "ZQ-1" }]);
   assert.deepEqual(bulkItems(rows, { b: "ZQ-ICN-02" }), [{ tour_id: "b", sku: "ZQ-ICN-02" }]);
+});
+
+test("the new format is a good SKU while typing", () => {
+  assert.equal(skuFormatProblem("th-bkk-26001"), null);
+});
+
+test("the dry run's list sends its filters, a reason only for the undecided tours", () => {
+  const base = { reason: "no_place_code", country: "LA", q: " mill ", limit: 50, offset: 50 };
+  assert.ok(proposalUrl({ ...base, state: "undecided" })
+    .endsWith("/skus/proposal?state=undecided&reason=no_place_code&country=LA&q=mill&limit=50&offset=50"));
+  assert.ok(!proposalUrl({ ...base, state: "proposed" }).includes("reason"));
+});
+
+test("the facts of a tour are its places, codes and the SKU it would share", () => {
+  assert.equal(proposalFacts({ places: ["Velmora", "Orrin"], codes: ["VLM"], wanted: "ZA-VLM-26028" }),
+    "Velmora, Orrin · VLM · ZA-VLM-26028");
+  assert.equal(proposalFacts({}), "");
 });

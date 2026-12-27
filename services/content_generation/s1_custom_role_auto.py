@@ -55,6 +55,9 @@ OUTCOMES = {
     "held_would_publish": "Held: waiting for an approver (all checks passed, would have published)",
     "held_check": "Held: a check failed",
     "held_hand_made": "Held: hand-made tour, an approver publishes it",
+    # AA-1468: the cheap publish gate (services/quality/publish_sample.py)
+    "held_sample": "Held: picked for the sample check, an approver publishes it (all checks passed)",
+    "held_pilot": "Held: pilot agency tour, an approver publishes it (all checks passed)",
 }
 
 _MODE_SQL = """

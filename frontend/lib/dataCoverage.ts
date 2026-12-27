@@ -31,6 +31,8 @@ export interface CoverageRow {
   reason: string | null;
   issue: string | null;
   drill: string | null;
+  /** AA-1316: "Tours missing data" lists the tours of this row (absent from an older API). */
+  per_tour?: boolean;
   source: string;
   timing_ms: number;
   as_of: string | null;
@@ -151,6 +153,22 @@ export function formatUtcTime(iso: string | null | undefined): string {
 /** Rows of a group whose status is a gap (must or backlog), for the stage header "n rows · k gaps". */
 export function groupGaps(group: CoverageGroup): number {
   return group.rows.filter((r) => r.status === "gap").length;
+}
+
+export interface GapRow extends CoverageRow {
+  stage: string;
+}
+
+/** How much a row misses beyond its expected gap; the order of the queue. */
+function overGap(row: CoverageRow): number {
+  return (row.missing ?? 0) - (row.expected_gap ?? 0);
+}
+
+/** AA-1316: what is missing, every stage in one list. Defects first, then known work; the largest gap first in each. */
+export function gapQueue(data: Pick<DataCoverageResponse, "groups">): GapRow[] {
+  return data.groups
+    .flatMap((g) => g.rows.filter((r) => r.status === "gap").map((r) => ({ ...r, stage: g.label })))
+    .sort((a, b) => Number(a.kind === "backlog") - Number(b.kind === "backlog") || overGap(b) - overGap(a));
 }
 
 /** True when every row of a group is n/a with one reason: the page then shows that reason once. */

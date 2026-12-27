@@ -96,8 +96,8 @@ SELECT count(*)::int AS eligible,
   FROM e"""
 
 # Master of each live tour: current writer, quality score, newer generated version waiting / rejected. The kept set
-# of AA-645 (masters kept on the v1 writer on purpose) is read from one shared.rerun_wave row; NULL when it is not
-# recorded (the row then shows "expected gap unavailable").
+# of AA-645 (masters kept on the v1 writer on purpose) is read from one shared.rerun_wave row; without that row no tour
+# is kept, so every tour on another writer counts as a gap.
 KEPT_WAVE_NAME = "aa645-kept-on-v1"
 MASTER = f"""
 WITH {LIVE},
@@ -116,8 +116,7 @@ nw AS (
       FROM cur c)
 SELECT count(*)::int AS live,
        count(*) FILTER (WHERE writer_version = 'v2')::int AS writer_v2,
-       CASE WHEN EXISTS (SELECT 1 FROM kept)
-            THEN count(*) FILTER (WHERE tour_id IN (SELECT tour_id FROM kept_ids))::int END AS kept_live,
+       count(*) FILTER (WHERE tour_id IN (SELECT tour_id FROM kept_ids))::int AS kept_live,
        count(*) FILTER (WHERE quality_score_id IS NOT NULL)::int AS with_quality_score,
        count(*) FILTER (WHERE newest_status IN ('pending', 'hitl'))::int AS newer_waiting_review,
        count(*) FILTER (WHERE newest_status IN ('rejected', 'failed'))::int AS newer_rejected,
@@ -293,9 +292,11 @@ SELECT count(*)::int AS place_atoms,
   LEFT JOIN acp_shared.atom_place_card k ON k.atom_id = a.atom_id
  WHERE {PLACE_ATOM}"""
 
+# A tour has a photo when the owner view lists one for it (shared by PHOTO and its per-tour reading below).
+PHOTO_DIRECT = "direct AS (SELECT DISTINCT tour_id FROM shared.v_tour_photos)"
 PHOTO = f"""
 WITH {LIVE},
-direct AS (SELECT DISTINCT tour_id FROM shared.v_tour_photos),
+{PHOTO_DIRECT},
 dest AS (SELECT DISTINCT gp.destination_id FROM geo.tour_place gp JOIN live l ON l.source_key = gp.source_id
           JOIN shared.destinations d ON d.id = gp.destination_id WHERE {SERVED_DEST})
 SELECT (SELECT count(*) FROM live)::int AS live,
@@ -306,6 +307,13 @@ SELECT (SELECT count(*) FROM live)::int AS live,
            AS dest_with_photo,
        (SELECT count(*) FROM shared.place_photo)::int AS photos,
        (SELECT count(*) FROM shared.place_photo WHERE status = 'unmatched')::int AS unmatched"""
+# AA-1316: PHOTO is made of scalar subqueries, so its reading per live tour (:mod:`.by_tour`) is written out here.
+PHOTO_BY_TOUR = f"""
+WITH {LIVE},
+{PHOTO_DIRECT}
+SELECT l.tour_id::text AS tour_key, count(*)::int AS live, count(d.tour_id)::int AS with_photo
+  FROM live l LEFT JOIN direct d ON d.tour_id = l.tour_id
+ GROUP BY l.tour_id"""
 
 # ── 1.6 Tenants and T-series ────────────────────────────────────────────────────────────────────────────────────────
 # Canary (E2E / synthetic) tenants are counted but left out of the T0 targets (critic item 5).

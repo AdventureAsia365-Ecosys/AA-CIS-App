@@ -166,7 +166,8 @@ TENANT_QA_BOOK_READS = (
 @pytest.mark.parametrize("role", ["customer_success", "support", "finance"])
 def test_the_tenant_desk_never_reaches_the_catalogue_or_tenant_text(role):
     allowed = _allowed(role)
-    assert _any(allowed, "/admin/tours", "/admin/review-queue", "/admin/run-tour", "/admin/atoms", "/admin/master",
+    assert _any(allowed, "/admin/tours", "/admin/review-queue", "/admin/run-tour-async", "/admin/s1/runs",
+                "/admin/atoms", "/admin/master",
                 "/admin/a4", "/admin/writing-memory", "/admin/tenant-qa", "/admin/llm-config", "/v1/pipeline") == []
     # customer_success: the Tenant QA lists / details of its book only (no labels, place cards or writes)
     assert _any(allowed, "/admin/content-quality") == (sorted(TENANT_QA_BOOK_READS) if role == "customer_success"

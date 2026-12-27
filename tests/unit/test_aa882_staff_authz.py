@@ -126,6 +126,7 @@ def test_policy_reads_are_admin_only_and_the_s1_reads_stay_open():
         # AA-1035 slice 2: the bell has its own capability (every role) so the tenant desk roles read it too
         ("GET", "/admin/notifications"), ("GET", "/admin/notifications/count"),
         ("GET", "/admin/session"),   # AA-1127 C3: the shell's read-only hint, every role (notifications.read)
+        ("GET", "/admin/page-limits"),   # AA-1255: the limits every form shows, every role (notifications.read)
         # AA-1091: the Reference prices page has its own read capability (customer_success holds no content.read)
         ("GET", "/admin/reference-prices"), ("GET", "/admin/reference-prices/export"),
         ("GET", "/admin/reference-prices/{source_key}/history"),
@@ -142,6 +143,7 @@ def test_policy_reads_are_admin_only_and_the_s1_reads_stay_open():
         # AA-1393: the Place cards page reads (places.read; tenant_content.read keeps them for Tenant QA)
         ("GET", "/admin/content-quality/place-cards"), ("GET", "/admin/content-quality/place-cards/duplicates"),
         ("GET", "/admin/content-quality/place-cards/{card_id}"),
+        ("GET", "/admin/content-quality/place-cards/sample"),            # AA-1402: the weekly sample to check
     }
     for open_read in ["/admin/llm-config", "/admin/job-runner/jobs/{job_id}", "/admin/review-queue",
                       "/admin/search"]:
@@ -204,7 +206,8 @@ def test_content_work_routes_are_the_every_staff_pages():
     assert {p for _, p in _CONTENT_WORK_KEYS} == {
         "/admin/upload-url", "/admin/ingest-s3", "/admin/upload-staging/{staging_id}/decide",
         "/admin/raw-tours/{tour_id}/set-active", "/admin/raw-tours/{tour_id}",
-        "/admin/run-tour", "/admin/run-tour-async", "/admin/s1-batch/submit", "/admin/s1/seo-prefetch",
+        "/admin/run-tour-async", "/admin/s1-batch/submit", "/admin/s1/seo-prefetch",
+        "/admin/s1/runs", "/admin/s1/runs/{run_id}/stop",
         "/admin/review-queue/{review_id}/approve", "/admin/review-queue/{review_id}/reject",
         "/admin/review-queue/{review_id}/dismiss", "/admin/review-queue/{review_id}/supersede",
         "/admin/review-queue/{review_id}/claims/label",
@@ -222,6 +225,7 @@ def test_content_work_routes_are_the_every_staff_pages():
         "/admin/notifications/read-all", "/admin/notifications/{notif_id}/read",
         "/admin/notifications", "/admin/notifications/count",           # AA-1035 slice 2: notifications.read
         "/admin/session",                                                 # AA-1127 C3: shell hint, every role
+        "/admin/page-limits",                                             # AA-1255: the limits the forms show, every role
         "/admin/aa-content", "/admin/aa-content/{content_id}/draft",      # AA-977: drafts are content work
         "/admin/quality/thresholds",                                      # S279 L2: the score views' bands
         "/admin/my-work/summary",                                         # AA-1156: My work (tiles by capability)
@@ -247,6 +251,7 @@ def test_content_work_routes_are_the_every_staff_pages():
         "/admin/content-workspace/tours/{tour_id}/tripplanner-preview",   # AA-1181 b: a preview link is content work
         "/admin/content-workspace/supplier-links",
         "/admin/content-workspace/tours/{tour_id}/sku", "/admin/content-workspace/skus",   # AA-1427: the tour SKU
+        "/admin/content-workspace/skus/proposal",   # AA-1482: queues a dry run
         # AA-1035 R2: AA Catalogue R (catalog.read) and the aa_internal catalog of Master Content (scoped)
         "/admin/atoms", "/admin/atoms/summary", "/admin/atoms/unatomized-tours", "/admin/tenants/{tenant_id}/details",
         # AA-1091: content reads the Reference prices page (reference_price.read; writes stay with the writers)
@@ -257,8 +262,10 @@ def test_content_work_routes_are_the_every_staff_pages():
         "/admin/photos/folders/{drive_folder_id}/decision",   # AA-1414: which tour one photo folder belongs to
         "/admin/photos/review/places/decision",               # AA-1414: which place the photos of one label show
         "/admin/photos/tours/{tour_id}/cover",                # AA-1435: choose / undo a tour's cover photo
+        "/admin/photos/places/{destination_id}/cover",        # AA-1452: choose / undo a place's cover photo
         "/admin/content-quality/place-cards", "/admin/content-quality/place-cards/duplicates",
         "/admin/content-quality/place-cards/{card_id}",
+        "/admin/content-quality/place-cards/sample",                      # AA-1402: the weekly sample to check
     }
 
 

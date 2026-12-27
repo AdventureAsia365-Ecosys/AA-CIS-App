@@ -1,6 +1,6 @@
 // frontend/lib/adminUiS263.test.mjs
 // AA-1006 follow-up — the S263 production UI check (four findings). Source guards, so a later edit does not bring a
-// finding back; the logic parts are tested in pageRange.test.mjs and contentTrace.test.mjs. Run: npm run test:unit.
+// finding back; the logic parts are tested in pageRange.test.mjs and tenantQa.test.mjs. Run: npm run test:unit.
 //
 //   F1 /admin/overview Alerts at 390: a long alert key ("tenant_ai_budget:<uuid>") and the date pushed the page frame
 //      65 px wider than the phone → the key wraps anywhere, the row stacks on a phone, the date never breaks inside.
@@ -62,30 +62,21 @@ test("F2: the Master Content table sits at the header's inset (36 px, 16 px on a
   assert.match(src, new RegExp(`padding: \`\\$\\{SPACE\\.sm\\} ${inset} \\$\\{SPACE\\.sm\\}\``));
 });
 
-test("F2: every DataTable on the Upload page sits in the card inset (TableInset)", () => {
-  const src = code("upload/page.tsx");
-  assert.match(src, /function TableInset\(/);
+test("F2: every DataTable of Import tours and of the ready list sits in the card inset (TableInset)", () => {
+  const inset = code("_components/TableInset.tsx");
   // AA-1288: the inset is on the kit spacing scale (8 / 20 / 16 px); 20 px matches the card padding.
-  assert.match(src, /padding: `\$\{SPACE\.sm\} \$\{space\(5\)\} \$\{SPACE\.lg\}`/);
-  // ReadyToursTable's own DataTable is wrapped where ReadyToursTable is used, so its body is skipped.
-  const rtStart = src.indexOf("function ReadyToursTable(");
-  const rtEnd = src.indexOf("\nfunction ", rtStart + 1);
-  assert.ok(rtStart > 0 && rtEnd > rtStart, "ReadyToursTable not found (renamed? update this guard)");
-  const lines = src.split("\n");
-  let at = 0;
-  let prev = "";
+  assert.match(inset, /padding: `\$\{SPACE\.sm\} \$\{space\(5\)\} \$\{SPACE\.lg\}`/);
+  // AA-1307: the tables moved out of upload/page.tsx. ParsedTours holds a bare table and is wrapped where it is used.
   let checked = 0;
-  for (const [i, line] of lines.entries()) {
-    const tag = line.trim();
-    const start = at;
-    at += line.length + 1;
-    if ((tag.startsWith("<DataTable") || tag.startsWith("<ReadyToursTable")) && !(start > rtStart && start < rtEnd)) {
-      assert.equal(prev, "<TableInset>", `line ${i + 1} (${tag.slice(0, 40)}) is not wrapped in <TableInset>`);
+  for (const file of ["upload/RecentImports.tsx", "upload/FileCard.tsx", "s1-rewrite/ToursReady.tsx"]) {
+    const lines = code(file).split("\n").map((l) => l.trim()).filter(Boolean);
+    for (const [i, line] of lines.entries()) {
+      if (!line.startsWith("<DataTable") && !line.startsWith("<ParsedTours")) continue;
+      assert.equal(lines[i - 1], "<TableInset>", `${file}: ${line.slice(0, 40)} is not wrapped in <TableInset>`);
       checked++;
     }
-    if (tag) prev = tag;
   }
-  assert.ok(checked >= 4, `expected the four Upload tables of the page, checked ${checked}`);
+  assert.equal(checked, 4, "Recent imports, the parsed tours, the ready list and the trash");
   // AA-1415: the outcome tables of the preview (empty fields, Duplicate Review, skipped) share one wrapper with that inset.
   const outcome = code("upload/PreviewOutcome.tsx");
   assert.match(outcome, /<div data-testid="upload-table-inset" style=\{\{ padding: `\$\{SPACE\.sm\} \$\{space\(5\)\} \$\{SPACE\.lg\}`, minWidth: 0 \}\}>\s*<DataTable/);
@@ -93,21 +84,11 @@ test("F2: every DataTable on the Upload page sits in the card inset (TableInset)
 
 // ── F3 ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test("F3: Content Trace pages on the server and counts from the API", () => {
-  const src = code("tenant-qa/trace/page.tsx");
-  assert.match(src, /traceQuery\(filterQuery, pageIndex, pageSize\)/);
-  assert.match(src, /serverPagination=\{paging\}/);
-  assert.match(src, /traceStats\(answer\)/);
-  assert.doesNotMatch(src, /total: list\.length/, "the header counts the loaded rows again");
+test("F3: the pieces list (the former Content Trace) pages on the server and counts from the API", () => {
+  const src = code("tenant-qa/quality/PiecesList.tsx");
+  assert.match(src, /piecesQuery\(get\)/);
+  assert.match(src, /serverPagination=\{\{[^}]*pageSize: QA_PAGE_SIZE, total,/);
   assert.doesNotMatch(src, /paginate=\{false\}/, "the table shows every loaded row with no pager again");
-});
-
-test("F3: Content Trace has seven columns, the text ones wrap with a readable minimum", () => {
-  const src = code("tenant-qa/trace/page.tsx");
-  const cols = [...src.matchAll(/\bcol\("(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(cols, ["topic", "tenant", "channel", "angle", "status", "gate", "created_at"]);
-  assert.match(src, /col\("topic"[^\n]*textBox\(150, 220\)/);
-  assert.match(src, /col\("angle"[^\n]*textBox\(140, 200\)/);
 });
 
 // ── F4 ───────────────────────────────────────────────────────────────────────────────────────────────────────────

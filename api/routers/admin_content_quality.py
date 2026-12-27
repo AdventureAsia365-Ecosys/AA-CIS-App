@@ -33,6 +33,7 @@ import asyncio
 import hashlib
 import json
 import re
+from datetime import date
 from decimal import Decimal
 from typing import Any, Literal, Optional
 from uuid import UUID
@@ -46,12 +47,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from api.core.tenant_scope import tenant_scope_filter
 from api.routers.admin import verify_admin_secret
+from api.services.tenant_qa_filters import GATE_RUNS, PIECE_CHANNEL, piece_filters as _piece_filters, stats_window
 from services.acp_content_writing import f9_policy, hygiene, sentence_repair, text_integrity
 from services.acp_content_writing.generate import SentenceRepairError, repair_sentences_detailed
 from services.acp_shared.token_budget import T9_REPAIR_MAX_TOKENS
 from services.acp_content_writing.quality_gates import _length_bounds_for_channel
 from services.acp_content_writing.service import grounding_from_writer_input
-from services.acp_shared import atom_replaced, place_card_list, place_cards, route_guard, seed_audit
+from services.acp_shared import atom_replaced, place_card_list, place_card_sample, place_cards, route_guard, seed_audit
 from services.acp_shared.atom_seed import WRITER_FACT_KINDS
 from services.acp_shared.audit_log import AdminAuditAction, PlatformAuditAction, write_audit_log
 from services.acp_shared.brand_pack import fetch_brand_pack_conn
@@ -61,6 +63,8 @@ from services.quality import final_contract  # AA-1047 W1 (REPORT-mode exit cont
 from services.writing_memory import signals as wm  # AA-916
 from services.writing_memory.reason_codes import FACT_NOT_IN_SOURCE, ReasonCode, suggested_reason
 from shared.repository.jsonb_sql import FLAGS as _FLAGS, GATE_LEDGER as _LEDGER  # S282/AA-922: arrays only
+from shared.admin_limits import OrdinaryReason
+from shared import admin_limits
 
 logger = structlog.get_logger()
 
@@ -150,29 +154,6 @@ _COST_SQL = """
 """
 
 
-def _piece_filters(tenant_id, channel, status, gate, q) -> tuple[str, list]:
-    where, params = ["true"], []
-    if tenant_id:
-        params.append(tenant_id)
-        where.append(f"cp.tenant_id = ${len(params)}::uuid")
-    if channel:
-        params.append(channel)
-        where.append(f"COALESCE(cp.channel, agr.channel) = ${len(params)}")
-    if status:
-        params.append(status)
-        where.append(f"cp.status = ${len(params)}")
-    if gate:
-        params.append(gate)
-        where.append(
-            f"EXISTS (SELECT 1 FROM jsonb_array_elements({_LEDGER} || {_FLAGS}) g "
-            f"WHERE g->>'gate' = ${len(params)} AND (g->>'passed')::boolean = false)")
-    if q:
-        params.append(f"%{q}%")
-        where.append(f"(cp.seo_title ILIKE ${len(params)} OR ago.name ILIKE ${len(params)} "
-                     f"OR cp.content_text ILIKE ${len(params)})")
-    return " AND ".join(where), params
-
-
 # ── AA-791: human labels (acp_shared.content_piece_label, migration 231) ──────────────────────
 
 _LABEL_TABLE = "acp_shared.content_piece_label"
@@ -213,6 +194,7 @@ async def list_pieces(
     gate: Optional[str] = None, q: Optional[str] = None, label: Optional[str] = None,
     sort: str = "created_at", sort_dir: str = "desc",
     x_admin_secret: str = Header(None),
+    published: Optional[Literal["yes", "no"]] = None, date_from: Optional[date] = None, date_to: Optional[date] = None,
 ):
     """Every tenant's T9 pieces: final status, the blocking gates that failed (from gate_ledger),
     the warn flags, attempts and the LLM cost of the write job. AA-791: the latest human label and
@@ -221,7 +203,8 @@ async def list_pieces(
     verify_admin_secret(x_admin_secret)
     if label and label not in _LABEL_FILTERS:
         raise HTTPException(status_code=422, detail=f"label must be one of {', '.join(_LABEL_FILTERS)}")
-    where, params = _piece_filters(tenant_id, channel, status, gate, q)
+    where, params = _piece_filters(tenant_id, channel, status, gate, q, published=published,
+                                   date_from=date_from, date_to=date_to)
     order = _PIECE_SORTS.get(sort, "cp.created_at")
     direction = "ASC" if sort_dir == "asc" else "DESC"
     pool = request.app.state.pool
@@ -232,6 +215,8 @@ async def list_pieces(
         if labels_enabled and label:
             where, params = _label_filter(where, params, label)
         total = await conn.fetchval(f"SELECT count(*) {_PIECE_FROM} WHERE {where}", *params)
+        by_channel = await conn.fetch(   # AA-1309: how many of the matches each channel has
+            f"SELECT {PIECE_CHANNEL} AS channel, count(*) AS n {_PIECE_FROM} WHERE {where} GROUP BY 1", *params)
         rows = await conn.fetch(
             f"""
             SELECT cp.piece_id, cp.tenant_id, t.name AS tenant_name,
@@ -253,7 +238,7 @@ async def list_pieces(
     for d in data:
         d["seed"] = seeds.get(str(d.get("piece_id")))
     return {"data": data, "total": total, "limit": limit, "offset": offset,
-            "labels_enabled": labels_enabled}
+            "labels_enabled": labels_enabled, "by_channel": {(r["channel"] or ""): r["n"] for r in by_channel}}
 
 
 # Highlights: where in the final text each flagged sentence / phrase sits.
@@ -1169,26 +1154,23 @@ async def set_a1_content_label(content_id: str, body: PieceLabelBody, request: R
 
 @router.get("/stats")
 async def stats(request: Request, days: int = Query(30, ge=1, le=365), tenant_id: Optional[str] = None,
-                x_admin_secret: str = Header(None)):
-    """Per-gate runs / fails / blocking fails on final pieces, and per-tenant outcomes."""
+                x_admin_secret: str = Header(None),
+                date_from: Optional[date] = None, date_to: Optional[date] = None):
+    """Per-gate runs / fails / blocking fails on final pieces, and per-tenant outcomes: of the last `days` days, or of
+    the days asked for (`days` answers null then). `date_from` answers the first day counted, for the pieces list."""
     verify_admin_secret(x_admin_secret)
-    params: list = [days]
-    tenant_clause = ""
-    if tenant_id:
-        params.append(tenant_id)
-        tenant_clause = "AND cp.tenant_id = $2::uuid"
+    window, params, first_day = stats_window(days, tenant_id, date_from, date_to)
     pool = request.app.state.pool
     async with pool.acquire() as conn:
-        tenant_clause += _scope_clause(await tenant_scope_filter(request, conn), "cp.tenant_id", params)   # AA-1035
+        window += _scope_clause(await tenant_scope_filter(request, conn), "cp.tenant_id", params)   # AA-1035
         gates = await conn.fetch(
             f"""
-            SELECT g->>'gate' AS gate, COALESCE(cp.channel, 'unknown') AS channel,
+            SELECT g.gate, COALESCE({PIECE_CHANNEL}, 'unknown') AS channel,
                    count(*) AS runs,
-                   count(*) FILTER (WHERE (g->>'passed')::boolean = false) AS failed,
-                   count(*) FILTER (WHERE (g->>'passed')::boolean = false
-                                      AND COALESCE((g->>'blocking')::boolean, true)) AS blocking_failed
-            FROM acp_shared.content_piece cp, jsonb_array_elements({_LEDGER}) g
-            WHERE cp.created_at > now() - make_interval(days => $1) AND cp.status <> 'processing' {tenant_clause}
+                   count(*) FILTER (WHERE g.failed) AS failed,
+                   count(*) FILTER (WHERE g.blocking_failed) AS blocking_failed
+            {GATE_RUNS}
+              AND {window}
             GROUP BY 1, 2 ORDER BY failed DESC, gate
             """, *params)
         tenants = await conn.fetch(
@@ -1201,25 +1183,26 @@ async def stats(request: Request, days: int = Query(30, ge=1, le=365), tenant_id
                    COALESCE(sum((SELECT sum(l.cost_usd) FROM shared.llm_call_log l WHERE l.job_id = cp.job_id)), 0)
                        AS cost_usd
             FROM acp_shared.content_piece cp JOIN shared.tenants t ON t.tenant_id = cp.tenant_id
-            WHERE cp.created_at > now() - make_interval(days => $1) {tenant_clause}
+            WHERE {window}
             GROUP BY 1, 2 ORDER BY pieces DESC
             """, *params)
         # AA-1047 W1 (W0 review #1356): the failed F9_cta_fact entries, split by the classes the entry recorded
-        # (f9_policy.classes) — a judge outage or TEXT_INTEGRITY is not a fidelity failure.
+        # (f9_policy.classes) — a judge outage or TEXT_INTEGRITY is no fidelity failure. AA-1309: `failed` stays whole.
         f9_rows = await conn.fetch(
             f"""
-            SELECT COALESCE(cp.channel, 'unknown') AS channel, g AS entry
-            FROM acp_shared.content_piece cp, jsonb_array_elements({_LEDGER}) g
-            WHERE cp.created_at > now() - make_interval(days => $1) AND cp.status <> 'processing' {tenant_clause}
-              AND g->>'gate' = '{qr.F9_CTA_FACT}' AND (g->>'passed')::boolean = false
+            SELECT COALESCE({PIECE_CHANNEL}, 'unknown') AS channel,
+                   g.entry || jsonb_build_object('blocking', g.blocking_failed) AS entry
+            {GATE_RUNS}
+              AND {window}
+              AND g.gate = '{qr.F9_CTA_FACT}' AND g.failed
             """, *params)
     gate_rows = [_row(r) for r in gates]
     split = f9_stats_split([(r["channel"], _j(r["entry"])) for r in f9_rows])
     for g in gate_rows:
         if g.get("gate") == qr.F9_CTA_FACT:
             g.update(split["by_channel"].get(g.get("channel"), {}))
-    return {"days": days, "gates": gate_rows, "tenants": [_row(r) for r in tenants],
-            "f9_classes": split["classes"]}
+    return {"days": None if date_from or date_to else days, "date_from": first_day, "gates": gate_rows,
+            "tenants": [_row(r) for r in tenants], "f9_classes": split["classes"]}
 
 
 # The F9 classes that are not a fidelity failure of the text (f9_policy): no verdict, or a broken sentence.
@@ -1227,8 +1210,8 @@ _F9_NOT_FIDELITY = frozenset({f9_policy.JUDGE_UNAVAILABLE, f9_policy.TEXT_INTEGR
 
 
 def f9_stats_split(entries: list[tuple[str, Any]]) -> dict:
-    """AA-1047 W1: /stats' view of the failed F9_cta_fact entries. Per channel, ``failed`` / ``blocking_failed``
-    count only the entries with a class other than a judge outage or TEXT_INTEGRITY (the content failures);
+    """AA-1047 W1: /stats' view of the failed F9_cta_fact entries. Per channel, ``failed_content`` and
+    ``blocking_failed_content`` count only the entries with a class other than a judge outage or TEXT_INTEGRITY;
     ``failed_judge_unavailable`` / ``failed_text_integrity`` count the rest (an entry with both counts in both);
     ``classes`` sums every class over the window ({channel: {class: n}})."""
     by_channel: dict[str, dict] = {}
@@ -1237,11 +1220,11 @@ def f9_stats_split(entries: list[tuple[str, Any]]) -> dict:
         if not isinstance(g, dict):
             continue
         cls = f9_policy.entry_classes(g)
-        row = by_channel.setdefault(channel, {"failed": 0, "blocking_failed": 0, "failed_judge_unavailable": 0,
-                                              "failed_text_integrity": 0})
+        row = by_channel.setdefault(channel, {"failed_content": 0, "blocking_failed_content": 0,
+                                              "failed_judge_unavailable": 0, "failed_text_integrity": 0})
         if set(cls) - _F9_NOT_FIDELITY or not cls:
-            row["failed"] += 1
-            row["blocking_failed"] += 1 if g.get("blocking", True) else 0
+            row["failed_content"] += 1
+            row["blocking_failed_content"] += 1 if g.get("blocking", True) else 0
         if f9_policy.JUDGE_UNAVAILABLE in cls:
             row["failed_judge_unavailable"] += 1
         if f9_policy.TEXT_INTEGRITY in cls:
@@ -1808,25 +1791,29 @@ async def list_place_cards(
     status: Optional[str] = None, q: Optional[str] = None, x_admin_secret: str = Header(None),
 ):
     verify_admin_secret(x_admin_secret)
-    w, params = place_card_list.list_filter(status, q)   # AA-1156: the My work tile counts with the same filter
-    pool = request.app.state.pool
-    async with pool.acquire() as conn:
-        total = await conn.fetchval(f"SELECT count(*) FROM acp_shared.place_card pc WHERE {w}", *params)
-        rows = await conn.fetch(
-            f"""
-            SELECT pc.card_id, pc.display_name, pc.locality, pc.region, pc.country, pc.naming_note, pc.facts,
-                   pc.status, pc.cost_usd, pc.verified_by, pc.verified_at, pc.created_at,
-                   (SELECT count(*) FROM acp_shared.atom_place_card a WHERE a.card_id = pc.card_id) AS atoms
-            FROM acp_shared.place_card pc
-            WHERE {w}
-            ORDER BY pc.created_at DESC, pc.card_id
-            LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}
-            """, *params, limit, offset)
+    async with request.app.state.pool.acquire() as conn:   # AA-1156: the My work tile counts with the same filter
+        total, rows = await place_card_list.page(conn, status, q, limit, offset)
     return {"data": [_row(r) for r in rows], "total": total, "limit": limit, "offset": offset}
 
 
 class PlaceCardVerdict(BaseModel):
     status: str  # verified | rejected | auto_checked
+    sample_id: Optional[str] = None    # AA-1402: a card of the weekly sample (its job id; the stratum is read there)
+    error_kind: Optional[str] = None   # AA-1402: identity | fact, only on a reject of a sampled card
+
+
+@router.get("/place-cards/sample")   # AA-1402: the weekly sample to check (newest or by id); its sample_id goes on
+async def get_place_card_sample(request: Request, sample_id: str = Query("latest", max_length=64),   # each verdict
+                                x_admin_secret: str = Header(None)):
+    verify_admin_secret(x_admin_secret)
+    async with request.app.state.pool.acquire() as conn:
+        try:
+            out = await place_card_sample.read_sample(conn, sample_id)
+        except place_card_sample.VerdictError as e:
+            raise HTTPException(status_code=422, detail=str(e))
+    if out is None:
+        raise HTTPException(status_code=404, detail="No weekly place card sample yet")
+    return out
 
 
 @router.get("/place-cards/duplicates")
@@ -1835,17 +1822,8 @@ async def list_place_card_duplicates(request: Request, x_admin_secret: str = Hea
     containment, or an alias), for the admin to merge by hand. Never merged automatically:
     'Punakha' and 'Punakha Dzong' are two places."""
     verify_admin_secret(x_admin_secret)
-    pool = request.app.state.pool
-    async with pool.acquire() as conn:
-        cards = await conn.fetch(
-            """
-            SELECT pc.card_id, pc.display_name, pc.locality, pc.region, pc.country, pc.status, pc.facts,
-                   pc.cost_usd, pc.created_at,
-                   (SELECT count(*) FROM acp_shared.atom_place_card a WHERE a.card_id = pc.card_id) AS atoms
-            FROM acp_shared.place_card pc
-            ORDER BY pc.country, pc.display_name, pc.created_at
-            """)
-        aliases = await conn.fetch("SELECT alias_norm, country_norm, card_id FROM acp_shared.place_card_alias")
+    async with request.app.state.pool.acquire() as conn:
+        cards, aliases = await place_card_list.duplicate_inputs(conn)
     rows = [_row(c) for c in cards]
     for r in rows:
         r["facts"] = len(r.get("facts") or [])
@@ -1858,11 +1836,13 @@ async def set_place_card_status(card_id: str, body: PlaceCardVerdict, request: R
                                 x_admin_secret: str = Header(None),
                                 x_admin_user_id: Optional[str] = Header(None)):
     verify_admin_secret(x_admin_secret)
-    if body.status not in ("verified", "rejected", "auto_checked"):
-        raise HTTPException(status_code=422, detail="status must be verified, rejected or auto_checked")
     pool = request.app.state.pool
     actor = x_admin_user_id or "admin"
     async with pool.acquire() as conn, conn.transaction():
+        try:   # AA-1402: the status, and for a sampled card its sample fields ({} for an ordinary verdict)
+            extra = await place_card_sample.verdict_details(conn, card_id, body.status, body.sample_id, body.error_kind)
+        except place_card_sample.VerdictError as e:
+            raise HTTPException(status_code=422, detail=str(e))
         row = await conn.fetchrow(
             """
             UPDATE acp_shared.place_card
@@ -1875,26 +1855,22 @@ async def set_place_card_status(card_id: str, body: PlaceCardVerdict, request: R
             await write_audit_log(
                 conn, tenant_id=None, actor=f"admin:{actor}", action=PlatformAuditAction.PLACE_CARD_STATUS,
                 resource_type="place_card", resource_id=card_id,
-                details={"status": body.status, "display_name": row["display_name"], "country": row["country"]})
+                details={"status": body.status, "display_name": row["display_name"], "country": row["country"],
+                         **extra})
     if row is None:
         raise HTTPException(status_code=404, detail="Place card not found")
     await _source_fanout_card(pool, card_id, "place_card_status_changed", dict(row).get("changed_at"))   # AA-1052 W6
+    if extra:
+        await place_card_sample.evaluate_safe(pool)   # AA-1402: an identity error is reported on its first occurrence
     out = _row(row)
     out.pop("changed_at", None)
     return out
 
 
 async def _source_fanout_card(pool, card_id: str, reason: str, changed_at) -> None:
-    """AA-1052 W6: a place card change re-checks the T9 pieces citing an atom linked to the card (job source_fanout,
-    $0; marks only). Best-effort after the commit: never fails the edit."""
-    from datetime import datetime as _dt, timezone as _tz
-
+    """AA-1052 W6: a place card change re-checks the T9 pieces citing the card (source_fanout.enqueue_place_card)."""
     from services.quality import source_fanout
-    if not isinstance(changed_at, _dt):
-        changed_at = _dt.now(_tz.utc)
-    await source_fanout.enqueue_safe(pool, source_fanout.Change(
-        source_kind=source_fanout.PLACE_CARD, reason=reason, changed_at=changed_at, source_ref=str(card_id)),
-        created_by="admin:place_card")
+    await source_fanout.enqueue_place_card(pool, card_id, reason, changed_at)
 
 
 class PlaceCardMerge(BaseModel):
@@ -1982,7 +1958,7 @@ class FactEdit(BaseModel):
 
 class PlaceCardFactsEdit(BaseModel):
     edits: list[FactEdit] = Field(min_length=1, max_length=place_cards.MAX_FACTS * 2)
-    reason: str = Field(min_length=3, max_length=500)
+    reason: OrdinaryReason = Field(min_length=3, max_length=500)
 
 
 @router.patch("/place-cards/{card_id}/facts")
@@ -1998,8 +1974,9 @@ async def edit_place_card_facts(card_id: str, body: PlaceCardFactsEdit, request:
         raise HTTPException(status_code=403, detail="Your staff role can not edit place-card facts")
     cid = _card_uuid(card_id)
     reason = " ".join(body.reason.split())
-    if len(reason) < 3:
-        raise HTTPException(status_code=422, detail="reason is required")
+    if admin_limits.reason_too_short(reason):
+        raise HTTPException(status_code=422,
+                            detail=f"Give a reason of at least {admin_limits.reason_min()} characters")
     actor = x_admin_user_id or "admin"
     async with request.app.state.pool.acquire() as conn, conn.transaction():
         cur = await conn.fetchrow(

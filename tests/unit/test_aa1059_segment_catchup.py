@@ -78,12 +78,21 @@ def _lock(busy=()):
     return fake
 
 
+def _segment_lock():
+    @asynccontextmanager
+    async def fake(tour_id, *, wait):
+        assert wait is False                                 # AA-1474: nor for the segment stage of another tour
+        yield
+
+    return patch("services.export.a3_segment_lock.a3_segment_lock", fake)
+
+
 @pytest.mark.asyncio
 async def test_run_segments_each_candidate_under_its_tour_lock_and_returns_counts():
     pool, _ = _pool(ROWS, [{"segment_id": "seg-b"}, {"segment_id": "seg-a"}])
     seg = AsyncMock(side_effect=lambda tour, p, *, clear_brand_fit: {"segments_written": int(tour == T1 and clear_brand_fit)})
     with patch("services.acp_contract.segment_matching.run_segment_matching", seg), \
-         patch("services.export.handler.a3_tour_lock", _lock()):
+         patch("services.export.handler.a3_tour_lock", _lock()), _segment_lock():
         out = await sc.run_segment_catchup(pool, max_tours=10)
     assert sorted(c.args[0] for c in seg.await_args_list) == [T1, T3]
     assert out["status"] == "ok" and out["candidates"] == 2 and out["all_excluded"] == 1
@@ -100,7 +109,7 @@ async def test_a_busy_tour_is_skipped_and_a_failure_is_counted_by_class_only():
         raise ValueError("a message that must not reach the result")
 
     with patch("services.acp_contract.segment_matching.run_segment_matching", AsyncMock(side_effect=seg)), \
-         patch("services.export.handler.a3_tour_lock", _lock(busy={T1})):
+         patch("services.export.handler.a3_tour_lock", _lock(busy={T1})), _segment_lock():
         out = await sc.run_segment_catchup(pool, max_tours=10)
     assert out["busy"] == 1 and out["failed"] == 1 and out["failed_by"] == {"ValueError": 1}
     assert out["run"] == 0 and out["segment_ids"] == []
@@ -112,7 +121,7 @@ async def test_cap_defers_the_rest_and_zero_turns_the_stage_off():
     pool, conn = _pool(ROWS)
     seg = AsyncMock(return_value={"segments_written": 0})
     with patch("services.acp_contract.segment_matching.run_segment_matching", seg), \
-         patch("services.export.handler.a3_tour_lock", _lock()):
+         patch("services.export.handler.a3_tour_lock", _lock()), _segment_lock():
         out = await sc.run_segment_catchup(pool, max_tours=1, rng=random.Random(1))
         assert out["run"] == 1 and out["deferred"] == 1
         assert await sc.run_segment_catchup(pool, max_tours=0) == {"status": "off"}
@@ -124,7 +133,7 @@ async def test_scope_tour_ids_limits_the_pass():
     pool, _ = _pool(ROWS)
     seg = AsyncMock(return_value={"segments_written": 0})
     with patch("services.acp_contract.segment_matching.run_segment_matching", seg), \
-         patch("services.export.handler.a3_tour_lock", _lock()):
+         patch("services.export.handler.a3_tour_lock", _lock()), _segment_lock():
         out = await sc.run_segment_catchup(pool, max_tours=10, scope_tour_ids=[T3])
     assert [c.args[0] for c in seg.await_args_list] == [T3] and out["candidates"] == 1 and out["all_excluded"] == 0
 

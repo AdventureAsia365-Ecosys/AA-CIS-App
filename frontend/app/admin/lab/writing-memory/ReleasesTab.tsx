@@ -39,6 +39,7 @@ import { CHECK_CODE_MESSAGES, EVIDENCE_WORD_MESSAGES } from "@/lib/writingMemory
 import { CHECK_VERDICT, R, RELEASE_STATUS } from "./releases.messages";
 import { useWmAdmin } from "./useWmAdmin";
 import { useWmText } from "./useWmText";
+import { useReasonRule } from "../../_components/usePageLimits";
 
 const SLOTS = [["r0", "slotR0"], ["eval", "slotEval"], ["shadow", "slotShadow"]] as const;
 
@@ -364,6 +365,7 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
   const toast = useToast();
   const qc = useQueryClient();
   const t = useT(R);
+  const rule = useReasonRule("ordinary", 400);
   const status = useT(RELEASE_STATUS);
   const wm = useWmText();
   const { formatDateTime } = useFormat();
@@ -508,13 +510,13 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
               )}
               {(allowed.rollback || allowed.reject || r.status === "active") && (
                 <div style={{ display: "grid", gap: SPACE.xs }}>
-                  <Input placeholder={allowed.rollback ? t("whyRollback") : t("whyReject")} value={reason}
-                    onChange={(e) => setReason(e.target.value)} style={inputStyle} maxLength={400}
+                  <Input placeholder={`${allowed.rollback ? t("whyRollback") : t("whyReject")} (${rule.range})`} value={reason}
+                    onChange={(e) => setReason(e.target.value)} style={inputStyle} maxLength={rule.max}
                     aria-label={allowed.rollback ? t("rollbackAria") : t("rejectAria")} />
                   <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
-                    {allowed.rollback && <Button variant="danger" disabled={reason.trim().length < 3 || busy}
+                    {allowed.rollback && <Button variant="danger" disabled={!rule.ok(reason) || busy}
                       onClick={() => setConfirm("rollback")}>{t("rollBack")}</Button>}
-                    {allowed.reject && <Button variant="danger" disabled={reason.trim().length < 3 || busy}
+                    {allowed.reject && <Button variant="danger" disabled={!rule.ok(reason) || busy}
                       onClick={() => act("reject", { reason: reason.trim() }, () => t("releaseRejected"))}>{t("reject")}</Button>}
                   </div>
                   {r.status === "active" && !r.previous_release_id && <div style={{ color: K.muted, fontSize: TYPE.caption }}>

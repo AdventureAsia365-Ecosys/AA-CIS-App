@@ -6,7 +6,7 @@
 //     are client-side tab state (`SectionKey`) inside that ONE page: rendered there, pass `onSelectSection` so they are
 //     same-page tab switches (no navigation — AA-554's instant switch). Rendered without it they are real links to
 //     `/admin/atom-curation?section=<key>`, which the page reads on mount.
-//   - Tenant content QA (/admin/tenant-qa/*): Content quality · Content Trace · Review log · Slate, real routes, always
+//   - Tenant content QA (/admin/tenant-qa/*): Content quality · Review log · Slate, real routes, always
 //     links (lib/adminIa.ts holds the same hrefs for the sidebar; root ADR 0019 d13 separates the AA store from
 //     tenant-written content).
 // `active` picks the area: a catalogue section key shows the catalogue list, a QA key the QA list.
@@ -14,13 +14,13 @@
 // at every width (it took a 200 px column and pushed the Content quality table's gate columns off screen at 1440);
 // the QA pages render their split with `stack`. The catalogue list keeps its column (in-page tab state).
 import Link from "next/link";
-import { Puzzle, Layers, TrendingUp, GitBranch, FileStack, Radio, BarChart3, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Puzzle, Layers, TrendingUp, GitBranch, FileStack, BarChart3, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useT } from "../../_kit/core/useI18n";
 import { M } from "./components.messages";
 import { K, ListButton, sans, useMediaQuery, SPACE, TYPE } from "../../_kit";
 
 export type SectionKey = "atomize" | "segment" | "score" | "route_hub";
-export type QaKey = "content_quality" | "content_trace" | "review_log" | "slate" | "compliance";
+export type QaKey = "content_quality" | "review_log" | "slate" | "compliance";
 export type SubNavKey = SectionKey | QaKey;
 
 const SECTIONS: { key: SectionKey; label: keyof typeof M.en; icon: React.ReactNode }[] = [
@@ -32,7 +32,6 @@ const SECTIONS: { key: SectionKey; label: keyof typeof M.en; icon: React.ReactNo
 
 export const QA_PAGES: { key: QaKey; href: string; label: keyof typeof M.en; icon: React.ReactNode }[] = [
   { key: "content_quality", href: "/admin/tenant-qa/quality",    label: "navQuality",      icon: <ShieldCheck size={15} /> },
-  { key: "content_trace",   href: "/admin/tenant-qa/trace",      label: "navContentTrace", icon: <Radio size={15} /> },
   { key: "review_log",      href: "/admin/tenant-qa/review-log", label: "navReviewLog",    icon: <BarChart3 size={15} /> },
   { key: "slate",           href: "/admin/tenant-qa/slate",      label: "navSlate",        icon: <FileStack size={15} /> },
   { key: "compliance",      href: "/admin/tenant-qa/compliance", label: "navCompliance",   icon: <ShieldAlert size={15} /> },

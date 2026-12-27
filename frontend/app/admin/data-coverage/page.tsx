@@ -8,6 +8,9 @@
 // 60 s, the slow sources 600 s, the CRM 600 s). One load on open, no polling; Refresh sends ?refresh=1 (the backend
 // recomputes the DB counts only when its copy is older than 15 s) and is disabled for 15 s after a click.
 //
+// AA-1316: the page opens on what is missing (GapQueue: every row with a gap, defects first), then Tour sync, then every
+// stage in full.
+//
 // The page computes nothing: status, missing and the expected gap come from the API; the badge colour is `status` +
 // `kind` (lib/dataCoverage.ts statusBadge). Admin only (lib/rbac.ts PAGE_RULES). AA-994: text in the UI language
 // (messages.ts + lib/dataCoverage.messages.ts); API labels, notes and reasons stay as sent.
@@ -26,6 +29,7 @@ import {
   ErrorState,
   InfoTip,
   K,
+  KitLink,
   PageHeader,
   RADIUS,
   SkeletonBar,
@@ -50,6 +54,7 @@ import {
   formatOf,
   formatPct,
   formatUtcTime,
+  gapQueue,
   groupGaps,
   groupUnavailableReason,
   statusBadge,
@@ -57,8 +62,11 @@ import {
   type CoverageRow,
   type DataCoverageResponse,
   type DcWords,
+  type GapRow,
 } from "@/lib/dataCoverage";
+import { toursMissingHref } from "@/lib/toursMissing";
 import { DC_MESSAGES } from "@/lib/dataCoverage.messages";
+import { TOUR_SYNC_ANCHOR } from "@/lib/tourSync";
 import { DC } from "./messages";
 
 type T = Translator<typeof DC.en>;
@@ -68,6 +76,13 @@ function useDcWords(): DcWords {
 }
 
 const QUERY_KEY = ["data-coverage"] as const;
+
+/** The queue above Tour sync is drawn when the counts arrive and pushes it down: a link to #tour-sync lands again then. */
+function useTourSyncLink(counted: boolean) {
+  useEffect(() => {
+    if (counted && window.location.hash === `#${TOUR_SYNC_ANCHOR}`) document.getElementById(TOUR_SYNC_ANCHOR)?.scrollIntoView();
+  }, [counted]);
+}
 
 export default function DataCoveragePage() {
   const t = useT(DC);
@@ -96,6 +111,8 @@ export default function DataCoveragePage() {
   const throttled = throttledUntil > now;
   const busy = query.isFetching || refresh.isPending;
   const error = (refresh.error as Error | null) ?? (query.error as Error | null);
+
+  useTourSyncLink(Boolean(data));
 
   const onRefresh = () => {
     const at = Date.now();
@@ -129,30 +146,46 @@ export default function DataCoveragePage() {
         }
       />
 
-      {/* AA-1428: is everything made from the live tours in step (Today's row opens it here) */}
-      <TourSync />
-
       {error && !data ? (
         <ErrorState message={error.message || t("loadError")} onRetry={() => query.refetch()} />
       ) : !data ? (
         <PageSkeleton />
       ) : (
         <div data-testid="data-coverage-ready">
-          {refresh.isError && (
-            <div style={{ ...noteStyle, color: K.danger, marginBottom: SPACE.md }}>
-              {t("refreshFailed", (refresh.error as Error)?.message || t("unknownError"))}
-            </div>
-          )}
+          {refresh.isError && <RefreshFailed error={refresh.error} />}
           <SummaryStrip data={data} />
-          {data.groups.map((g) => <GroupSection key={g.id} group={g} />)}
-          <div style={{ ...noteStyle, marginTop: SPACE.md }}>
-            {t("legend")} {t("builtIn", formatCount(data.generated_ms))}
-          </div>
+          <GapQueue data={data} />
         </div>
       )}
+
+      {/* AA-1428: is everything made from the live tours in step (Today's row opens it here) */}
+      <TourSync />
+
+      {data && <AllStages data={data} />}
       {/* AA-1140: the content pipeline funnel and the content counts moved here from the old Overview */}
       <ContentPipeline />
     </PageFrame>
+  );
+}
+
+function RefreshFailed({ error }: { error: Error }) {
+  const t = useT(DC);
+  return (
+    <div style={{ ...noteStyle, color: K.danger, marginBottom: SPACE.md }}>
+      {t("refreshFailed", error.message || t("unknownError"))}
+    </div>
+  );
+}
+
+function AllStages({ data }: { data: DataCoverageResponse }) {
+  const t = useT(DC);
+  return (
+    <div>
+      {data.groups.map((g) => <GroupSection key={g.id} group={g} />)}
+      <div style={{ ...noteStyle, marginTop: SPACE.md }}>
+        {t("legend")} {t("builtIn", formatCount(data.generated_ms))}
+      </div>
+    </div>
   );
 }
 
@@ -193,6 +226,46 @@ function SummaryStrip({ data }: { data: DataCoverageResponse }) {
   );
 }
 
+/** AA-1316: what the page opens on. A count that could not be read is named, so an empty list never means "all fine". */
+function GapQueue({ data }: { data: DataCoverageResponse }) {
+  const t = useT(DC);
+  const w = useDcWords();
+  const rows = useMemo(() => gapQueue(data), [data]);
+  const columns = useMemo(() => {
+    const [metric, ...rest] = buildColumns(t, w, "dc-queue") as ColumnDef<GapRow, unknown>[];
+    return [metric, stageColumn(t), ...rest]; // the metric first: it is the title of the card on a phone
+  }, [t, w]);
+  const unread = data.summary.na;
+  return (
+    <section data-testid="dc-queue" style={{ marginBottom: SPACE.xl }}>
+      <h2 style={{ fontSize: TYPE.body, fontWeight: 700, color: K.ink, margin: 0, marginBottom: SPACE.sm, fontFamily: sans }}>
+        {t("queueTitle", rows.length)}
+      </h2>
+      {unread > 0 && <div style={{ ...noteStyle, marginBottom: SPACE.sm }} data-testid="dc-queue-unread">{t("queueUnread", unread)}</div>}
+      {rows.length === 0 ? (
+        <div style={noteStyle}>{t("queueEmpty")}</div>
+      ) : (
+        <DataTable<GapRow>
+          tableId="data-coverage-queue"
+          data={rows}
+          columns={columns}
+          getRowId={(r) => r.id}
+          compact
+          paginate={false}
+          searchable={false}
+          enableCsv={false}
+        />
+      )}
+    </section>
+  );
+}
+
+const stageColumn = (t: T): ColumnDef<GapRow, unknown> => ({
+  id: "stage",
+  header: t("colStage"),
+  accessorFn: (r) => r.stage,
+});
+
 function GroupSection({ group }: { group: CoverageGroup }) {
   const t = useT(DC);
   const w = useDcWords();
@@ -224,7 +297,8 @@ function GroupSection({ group }: { group: CoverageGroup }) {
   );
 }
 
-const buildColumns = (t: T, w: DcWords): ColumnDef<CoverageRow, unknown>[] => [
+/** `pre` keeps the test ids apart: a row with a gap is in the queue and in its stage. */
+const buildColumns = (t: T, w: DcWords, pre = "dc"): ColumnDef<CoverageRow, unknown>[] => [
   {
     id: "metric",
     header: t("colMetric"),
@@ -235,7 +309,7 @@ const buildColumns = (t: T, w: DcWords): ColumnDef<CoverageRow, unknown>[] => [
         <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, flexWrap: "wrap" }}>
           <span>{r.label}</span>
           {r.issue && <Badge tone="neutral" dot={false} style={{ textTransform: "none", letterSpacing: 0 }}>{r.issue}</Badge>}
-          <InfoTip text={t("sourceTip", r.source, r.timing_ms)} label={t("sourceOf", r.label)} testId={`dc-src-${r.id}`} />
+          <InfoTip text={t("sourceTip", r.source, r.timing_ms)} label={t("sourceOf", r.label)} testId={`${pre}-src-${r.id}`} />
         </span>
       );
     },
@@ -265,7 +339,14 @@ const buildColumns = (t: T, w: DcWords): ColumnDef<CoverageRow, unknown>[] => [
     header: t("colMissing"),
     accessorFn: (r) => r.missing,
     meta: { align: "right" },
-    cell: ({ row }) => <span style={numStyle}>{formatCount(row.original.missing)}</span>,
+    cell: ({ row: { original: r } }) => (
+      <span style={numStyle}>
+        {r.per_tour && r.missing
+          ? <KitLink look="inline" href={toursMissingHref({ item: r.id })} aria-label={t("missingTours", formatCount(r.missing), r.label, r.expected_gap ?? 0)}
+              title={r.expected_gap ? t("missingTours", formatCount(r.missing), r.label, r.expected_gap) : undefined} data-testid={`${pre}-tours-${r.id}`}>{formatCount(r.missing)}</KitLink>
+          : formatCount(r.missing)}
+      </span>
+    ),
   },
   {
     id: "expected",
@@ -281,9 +362,9 @@ const buildColumns = (t: T, w: DcWords): ColumnDef<CoverageRow, unknown>[] => [
       const r = row.original;
       const b = statusBadge(r, w);
       return (
-        <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }} data-testid={`dc-status-${r.id}`}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }} data-testid={`${pre}-status-${r.id}`}>
           <Badge tone={b.tone}>{b.label}</Badge>
-          {r.status === "na" && r.reason && <InfoTip text={r.reason} label={t("whyNa", r.label)} testId={`dc-na-${r.id}`} />}
+          {r.status === "na" && r.reason && <InfoTip text={r.reason} label={t("whyNa", r.label)} testId={`${pre}-na-${r.id}`} />}
         </span>
       );
     },

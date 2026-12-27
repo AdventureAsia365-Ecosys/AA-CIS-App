@@ -62,13 +62,19 @@ def test_replay_applied_301(cur):
 
 
 def test_301_from_the_pre_301_state_and_again(cur):
-    cur.execute("ALTER TABLE shared.place_photo DROP COLUMN s3_key_medium")
-    cur.execute("DELETE FROM shared.schema_versions WHERE version = '301'")
-    assert _column(cur) is None
-    _run(cur)
-    _run(cur)                       # idempotent: ADD COLUMN IF NOT EXISTS, ON CONFLICT DO NOTHING
-    assert _column(cur)[:3] == ("text", False, None)
-    assert _registered(cur) == 1
+    # 566 (AA-1480): the photo views read the column, so it cannot be dropped. They follow a renamed column.
+    cur.execute("ALTER TABLE shared.place_photo RENAME COLUMN s3_key_medium TO s3_key_medium_kept")
+    try:
+        cur.execute("DELETE FROM shared.schema_versions WHERE version = '301'")
+        assert _column(cur) is None
+        _run(cur)
+        _run(cur)                   # idempotent: ADD COLUMN IF NOT EXISTS, ON CONFLICT DO NOTHING
+        assert _column(cur)[:3] == ("text", False, None)
+        assert _registered(cur) == 1
+    finally:
+        cur.execute("ROLLBACK")
+        cur.execute("ALTER TABLE shared.place_photo DROP COLUMN IF EXISTS s3_key_medium")
+        cur.execute("ALTER TABLE shared.place_photo RENAME COLUMN s3_key_medium_kept TO s3_key_medium")
 
 
 def test_existing_rows_read_null_and_keep_their_keys(cur):

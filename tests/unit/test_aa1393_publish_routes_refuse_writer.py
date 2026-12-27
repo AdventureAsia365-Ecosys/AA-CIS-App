@@ -191,6 +191,44 @@ def test_an_approver_closes_a_held_row_without_the_held_read(monkeypatch, as_rol
     assert len(conn.closed) == 1
 
 
+class _SummaryConn(_ReviewConn):
+    """The row holds ``summary``; the held read answers the way its SQL does (one of the text[] summaries in it)."""
+
+    def __init__(self, summary: str):
+        super().__init__(held=False)
+        self.summary = summary
+
+    async def fetchval(self, sql, review_id, summaries, *a, **k):
+        assert "unnest($2::text[])" in sql and isinstance(summaries, list)
+        return any(s in self.summary for s in summaries)
+
+
+HOLD_SUMMARIES = ["held_pilot", "held_wave_sample", "held_run_sample"]
+
+
+def _hold_summary(name: str) -> str:
+    from services.quality import publish_sample as ps
+    return {"held_pilot": ps.SUMMARY[ps.PILOT], "held_wave_sample": ps.SUMMARY[ps.WAVE],
+            "held_run_sample": ps.SUMMARY[ps.RUN]}[name]
+
+
+@pytest.mark.parametrize("action", sorted(CLOSERS))
+@pytest.mark.parametrize("hold", HOLD_SUMMARIES)
+def test_the_content_writer_never_closes_a_pilot_or_sample_hold(monkeypatch, as_role, action, hold):
+    """AA-1468: a pilot or sample hold of the cheap publish gate waits for an approver like a staff-role hold, so the
+    role being sampled cannot dismiss or supersede its own spot check (a policy review may prefix the summary)."""
+    conn = _SummaryConn(f"POLICY_REVIEW zz: x; {_hold_summary(hold)}")
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(CLOSERS[action](_request(conn)))
+    assert e.value.status_code == 403 and e.value.headers["X-Error-Code"] == gate.HELD_FOR_APPROVAL
+    assert conn.closed == []
+
+
+@pytest.mark.parametrize("hold", HOLD_SUMMARIES)
+def test_the_ui_flags_a_pilot_or_sample_hold(hold):
+    assert review.is_held_summary(_hold_summary(hold)) is True
+
+
 def test_the_held_read_matches_the_summary_the_engine_writes():
     from api.routers.admin_pipeline import _engine
     assert _engine.HELD_FOR_APPROVAL_SUMMARY == gate.HELD_SUMMARY

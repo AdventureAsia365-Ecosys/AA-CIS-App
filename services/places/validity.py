@@ -38,6 +38,7 @@ explicitly — cis_app's RLS policies are USING (true)):
 """
 from __future__ import annotations
 
+import asyncio
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -414,10 +415,17 @@ async def load(conn, country: Optional[str] = None) -> tuple[list[dict], list[di
     return tours, comps
 
 
+async def findings(tours: list[dict], comps: list[dict]) -> tuple[dict, list[Item]]:
+    """(summary, items) of loaded rows, read in a thread (AA-1474): the whole catalog takes seconds to tens of seconds
+    of pure Python, which on the event loop stopped every other request of the API."""
+    def read():
+        items = evaluate(tours, comps)
+        return summarize(tours, items), items
+    return await asyncio.to_thread(read)
+
+
 async def report(conn, country: Optional[str] = None) -> tuple[dict, list[Item]]:
-    tours, comps = await load(conn, country)
-    items = evaluate(tours, comps)
-    return summarize(tours, items), items
+    return await findings(*await load(conn, country))
 
 
 def page(items: list[Item], *, check: Optional[str] = None, reason: Optional[str] = None, page_no: int = 1,

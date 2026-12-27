@@ -93,9 +93,9 @@ export const AA_WORDS = {
 };
 export type AaWords = typeof AA_WORDS;
 
-export const TITLE_MAX = 300;
-export const BODY_MAX = 20000;
-export const SOURCE_ID_MAX = 128;
+export const TITLE_MAX = 300;   // technical-constant: storage length
+export const BODY_MAX = 20000;   // technical-constant: storage length
+export const SOURCE_ID_MAX = 128;   // technical-constant: storage length
 export const GROUP_KEY_RE = /^[a-z0-9][a-z0-9-]{1,79}$/;
 
 // ── responses ───────────────────────────────────────────────────────────────────────────────────────────────────

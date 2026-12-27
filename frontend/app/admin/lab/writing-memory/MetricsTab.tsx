@@ -29,6 +29,7 @@ import {
 import { MX } from "./metrics.messages";
 import { useWmAdmin } from "./useWmAdmin";
 import { useWmText } from "./useWmText";
+import { useReasonRule } from "../../_components/usePageLimits";
 
 type KpiRow = { writer: Writer; b: WriterBlock };
 
@@ -38,6 +39,7 @@ function H({ children }: { children: React.ReactNode }) {
 
 function KeepModal({ target, onClose }: { target: ReleaseStops | null; onClose: () => void }) {
   const t = useT(MX);
+  const rule = useReasonRule();
   const toast = useToast();
   const qc = useQueryClient();
   const wm = useWmText();
@@ -62,10 +64,10 @@ function KeepModal({ target, onClose }: { target: ReleaseStops | null; onClose: 
 
   return (
     <Modal open={!!target} onClose={onClose} title={target ? t("keepTitle", target.release_no) : ""}
-      footer={<Button variant="primary" onClick={save} disabled={busy || reason.trim().length < 3}>{t("keep")}</Button>}>
+      footer={<Button variant="primary" onClick={save} disabled={busy || !rule.ok(reason)}>{t("keep")}</Button>}>
       <div style={{ display: "grid", gap: SPACE.sm, fontSize: TYPE.small }}>
         <div style={{ fontFamily: mono, fontSize: TYPE.caption }}>{codes.length ? codes.join(", ") : t("keepAll")}</div>
-        <Field label={t("keepReason")} required>
+        <Field label={t("keepReason")} required hint={rule.range}>
           <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
         </Field>
         <Field label={t("keepDays")}>

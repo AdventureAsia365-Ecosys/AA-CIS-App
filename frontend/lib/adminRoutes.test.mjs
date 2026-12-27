@@ -107,12 +107,12 @@ test("the S291 crash and the other faults are problems", () => {
 });
 
 test("known problems are tolerated while they happen and fail the run once they stop", () => {
-  const path = Object.keys(R.KNOWN_PROBLEMS)[0];
-  assert.ok(path, "the list has its first-run entry");
+  const path = "/admin/some-page";
+  const list = { [path]: [{ match: /^uncaught error: \{"detail":"admin_route_check_stub"/, reason: "invented" }] };
   const p = 'uncaught error: {"detail":"admin_route_check_stub","message":"x"}';
-  assert.deepEqual(R.triage(path, [p]), { fresh: [], known: [p], stale: [] });
-  assert.equal(R.triage(path, []).stale.length, 1);
-  assert.deepEqual(R.triage(path, ["uncaught error: other"]).fresh, ["uncaught error: other"]);
+  assert.deepEqual(R.triage(path, [p], list), { fresh: [], known: [p], stale: [] });
+  assert.equal(R.triage(path, [], list).stale.length, 1);
+  assert.deepEqual(R.triage(path, ["uncaught error: other"], list).fresh, ["uncaught error: other"]);
   assert.deepEqual(R.triage("/admin/overview", ["x"]), { fresh: ["x"], known: [], stale: [] });
   for (const entries of Object.values(R.KNOWN_PROBLEMS)) {
     for (const e of entries) assert.ok(e.reason.length > 40 && /follow-up/i.test(e.reason), "a reason and its follow-up");

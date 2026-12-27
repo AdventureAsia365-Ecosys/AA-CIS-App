@@ -27,14 +27,13 @@
 // AA-1025 B3 / B5: the Health cell of Jev / DataForSEO / Geoapify says their shared circuit (open until, the probe,
 // failures in a row); a vendor API connection shows its balance estimated from the credit ledger, whose view
 // (`?view=credit`, ProviderCreditPanel) records top-ups and balance reads and sets the low-balance threshold.
-// AA-1025 H1a: the App profiles card (AppProfilesCard) above the LLM connections: the AI switch, bulk pause, default
-// daily budget and degrade mode of each app; Edit only for a session that may use it (usePageAccess "app_profiles").
+// AA-1310: the App profiles card (the AI switch and daily budget of each app) moved to Budgets; a line links there.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Power, RotateCcw } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import {
-  formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, ErrorState, K, KpiTile, Section, Tabs, apiGet, apiSend, mono,
+  formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, ErrorState, K, KpiTile, LinkButton, Section, Tabs, apiGet, apiSend, mono,
   useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
@@ -55,7 +54,6 @@ import { ACCESS, M, REASON, STATUS } from "./messages";
 import { useDomainText } from "./useDomainText";
 import { useErrorClassText } from "./useErrorClassText";
 import { useLlmConnections } from "./useLlmConnections";
-import AppProfilesCard from "./AppProfilesCard";
 import { usePageAccess } from "./usePageAccess";
 
 export const PROVIDERS_KEY = ["ai-gateway", "providers"] as const;
@@ -63,7 +61,7 @@ export const PROVIDERS_KEY = ["ai-gateway", "providers"] as const;
 /** The provider tables' least width. At 1440 px the column is 1440 - 236 (sidebar) - 72 (page padding) - 6 (scrollbar)
  *  - 2 (card border) = 1124 px; 1080 leaves 44 px (lessons: Frontend, keep >= 20 px between a table's least width and
  *  its frame). 1160 cut the last column (Balance) by about 32 px. Narrower screens scroll inside the card. */
-export const PROVIDER_TABLE_MIN_WIDTH = 1080;
+export const PROVIDER_TABLE_MIN_WIDTH = 1080;   // technical-constant: layout width, the card scrolls
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
@@ -72,7 +70,7 @@ function Lines({ children }: { children: React.ReactNode }) {
 }
 
 /** A provider row with the registry facts the overview found for it (C4). */
-type Row = ProviderRow & { facts: RegistryFacts };
+type Row = ProviderRow & { facts: RegistryFacts; levels?: ProvidersResp["error_levels"] };
 
 function ProviderCell({ row }: { row: Row }) {
   const t = useT(M);
@@ -234,8 +232,8 @@ function CallsCell({ row }: { row: Row }) {
               : (
                 <>
                   {t("statsLine", s.calls, pct(s.error_pct ?? 0))}
-                  {errorRateTone(s.error_pct) !== "neutral" && (
-                    <>{" "}<Badge tone={errorRateTone(s.error_pct)} dot={false}>{pct(s.error_pct)}</Badge></>
+                  {errorRateTone(s.error_pct, row.levels) !== "neutral" && (
+                    <>{" "}<Badge tone={errorRateTone(s.error_pct, row.levels)} dot={false}>{pct(s.error_pct)}</Badge></>
                   )}
                   {s.latency_p50_ms != null && <><br />{t("latencyLine", latencyText(s.latency_p50_ms),
                     latencyText(s.latency_p95_ms))}</>}
@@ -341,7 +339,7 @@ function ProviderTable({ id, rows, loading, empty, onSwitch, switching }: {
   );
 }
 
-function ProvidersOverview() {
+function ProvidersOverview({ onOpenBudgets }: { onOpenBudgets: () => void }) {
   const t = useT(M);
   const toast = useToast();
   const qc = useQueryClient();
@@ -386,13 +384,14 @@ function ProvidersOverview() {
   const groups = useMemo(() => {
     const withFacts = (data?.providers ?? []).map((r): Row => {
       if (r.group === "llm") {
-        return { ...r, facts: registryFacts(r.connection_key, conns.data?.connections, avail.data?.connections) };
+        return { ...r, levels: data?.error_levels,
+          facts: registryFacts(r.connection_key, conns.data?.connections, avail.data?.connections) };
       }
       const facts: RegistryFacts = {};
       if ("failure_domain" in r) facts.failure_domain = r.failure_domain;
       if ("access_state" in r) facts.access_state = r.access_state;
       if ("last_probe_at" in r) facts.last_probe_at = r.last_probe_at;
-      return { ...r, facts };
+      return { ...r, levels: data?.error_levels, facts };
     });
     return groupRows(withFacts);
   }, [data, conns.data, avail.data]);
@@ -424,7 +423,10 @@ function ProvidersOverview() {
       {data && data.errors.length > 0 && (
         <div role="status" style={{ ...small, color: K.danger }}>{t("sourceErrors")}</div>
       )}
-      <AppProfilesCard />
+      <div style={{ ...small, display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}
+        data-testid="ai-gateway-profiles-moved">
+        <span>{t("profilesMoved")}</span><LinkButton onClick={onOpenBudgets}>{t("openBudgets")}</LinkButton>
+      </div>
       <Section title={t("groupLlm")} description={t("groupLlmHelp")} padded={false}>
         <ProviderTable id="ai-gateway-llm" rows={groups.llm} loading={!data} empty={t("emptyLlm")} />
         {data?.unattributed_llm && data.unattributed_llm.month_calls > 0 && (
@@ -602,14 +604,16 @@ const VIEW_LABEL = {
 } as const;
 
 /** The Providers tab: the overview (default) or one of its editing views, picked with underline tabs. */
-export default function ProvidersTab({ view, onView }: { view: ProviderView; onView: (v: ProviderView) => void }) {
+export default function ProvidersTab({ view, onView, onOpenBudgets }: {
+  view: ProviderView; onView: (v: ProviderView) => void; onOpenBudgets: () => void;
+}) {
   const t = useT(M);
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
       <Tabs variant="underline" ariaLabel={t("viewsLabel")} testId="ai-gateway-provider-views"
         tabs={PROVIDER_VIEWS.map((v) => ({ key: v, label: t(VIEW_LABEL[v]) }))}
         active={view} onChange={(k) => onView(k as ProviderView)} />
-      {view === "overview" && <ProvidersOverview />}
+      {view === "overview" && <ProvidersOverview onOpenBudgets={onOpenBudgets} />}
       {view === "connections" && <ConnectionsPanel />}
       {view === "jev-credit" && <JevCreditPanel />}
       {view === "credit" && <ProviderCreditPanel />}

@@ -28,7 +28,7 @@ from api.routers._job_status import (_JOB_JOIN, _JOB_STATUS_SQL, _JOB_STOP_COL, 
                                      _with_allowance, _with_job_status)
 from shared.llm_client import tenant_budget
 from services.photos import covers as _covers
-from services.photos.sync import public_base
+from services.photos import urls as photo_urls
 from services.quality import final_contract  # AA-1047 W1 (REPORT-mode exit contract)
 from services.content_generation import t2_fact_lock  # AA-1144 D8: an agency edit keeps the tour facts
 from api.routers import _agency_approval as _aa  # AA-1372: site state, 409 on an unfinished version, decision audit
@@ -192,9 +192,8 @@ def _pool_facets(row: dict) -> dict:
     path = row.pop("cover_photo_path", None)
     row["activities"] = [c for c in codes if c in POOL_ACTIVITIES]
     row["intensity"] = POOL_INTENSITIES[rank - 1] if isinstance(rank, int) and 1 <= rank <= 4 else None
-    base = public_base() + path if isinstance(path, str) and path.startswith("/") else None
-    row["cover_image_url"] = f"{base}?size=small" if base else None
-    row["cover_image_large_url"] = f"{base}?size=large" if base else None
+    row["cover_image_url"] = row["cover_image_large_url"] = (
+        path if isinstance(path, str) and path.startswith("/") else None)   # AA-1480: photo_urls.fill_covers
     return row
 
 
@@ -360,6 +359,7 @@ async def browse_pool(
         countries = await conn.fetch(*_assortment.with_offered(_POOL_COUNTRIES_SQL, offer))
         data = await _annotate_served(conn, [_pool_facets(project_tour(r)) for r in rows])   # AA-986 L3
     _log_t2_read("pool", tenant_id, used_tenant_pool, count=len(rows))
+    await photo_urls.fill_covers(request.app.state.pool, data)     # AA-1480: on MAIN, like the prices
     data = await _with_from_prices(request.app.state.pool, data)   # AA-1029: on MAIN, after the tenant block
 
     return {

@@ -811,7 +811,8 @@ data**: the tenant-safe projection (`_tenant_safe_piece`) drops `status`, `held_
 `not_ready` means there is no content yet). The same rule covers T2 tour versions (see **Tenant
 projection** below). `writer_input` (migration 220) stores what the writer was given. Admins
 see everything on **Content quality** (`/admin/tenant-qa/quality`, AA-769; was `/admin/content-quality`), plus
-Content Trace and the review log (Tenant content QA). An **admin** (staff role `admin` only) can cut or rewrite one flagged sentence of
+the review log (Tenant content QA). The drawer of a Piece holds its text, lineage, gates and publish record (AA-1309, was
+Content Trace). An **admin** (staff role `admin` only) can cut or rewrite one flagged sentence of
 an approved/held Piece from that drawer (S234): *suggest* is one cheap LLM call (stage
 `t9_repair`, logged with `content_piece_id`, nothing saved); *apply* is deterministic (span-text
 match under `FOR UPDATE`, the replacement re-checked by F1/F2/brand-forbidden/F11 and — with the
