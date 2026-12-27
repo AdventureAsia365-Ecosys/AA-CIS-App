@@ -477,6 +477,7 @@ POLICY: dict[tuple[str, str], Any] = {
     # admin_pipeline — S1 rewrite, every staff role
     ("POST", "/admin/run-tour"): CONTENT_WRITE, ("POST", "/admin/run-tour-async"): CONTENT_WRITE,
     ("POST", "/admin/s1-batch/submit"): CONTENT_WRITE, ("POST", "/admin/s1/seo-prefetch"): CONTENT_WRITE,
+    ("POST", "/admin/s1/runs"): CONTENT_WRITE, ("POST", "/admin/s1/runs/{run_id}/stop"): CONTENT_WRITE,   # AA-1305
     # admin_pipeline — Review Queue + tour edits, every staff role
     **{("POST", f"/admin/review-queue/{{review_id}}/{a}"): any_of(CONTENT_PUBLISH, REVIEW_ACT)  # publish: AA-1377
        for a in ("approve", "publish")}, ("GET", "/admin/review-queue/reviewers"): REVIEW_ACT,  # AA-1368: picker

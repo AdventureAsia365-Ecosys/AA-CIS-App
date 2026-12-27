@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql, 553_aa1428_tour_sync_settings.sql, 556_aa1431_role_tabs_setting.sql, 559_aa1402_place_card_sample_settings.sql, 560_aa1186_plan_chat_switch.sql, 561_aa1468_publish_gate_settings.sql, 563_aa1442_t2_rerun_enforced.sql, 564_aa1352_pii_scrub_fence_settings.sql, 566_aa1480_photo_public_url.sql, 568_aa1482_tour_sku_settings.sql, 569_aa1347_shared_trip_wording.sql, 570_aa1307_upload_limit_settings.sql, 571_aa1255_admin_page_limit_settings.sql, 573_aa1474_wave_settings.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql, 553_aa1428_tour_sync_settings.sql, 556_aa1431_role_tabs_setting.sql, 559_aa1402_place_card_sample_settings.sql, 560_aa1186_plan_chat_switch.sql, 561_aa1468_publish_gate_settings.sql, 563_aa1442_t2_rerun_enforced.sql, 564_aa1352_pii_scrub_fence_settings.sql, 566_aa1480_photo_public_url.sql, 568_aa1482_tour_sku_settings.sql, 569_aa1347_shared_trip_wording.sql, 570_aa1307_upload_limit_settings.sql, 571_aa1255_admin_page_limit_settings.sql, 573_aa1474_wave_settings.sql, NEXT_cis_aa1305_rewrite_run_settings.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -7493,6 +7493,42 @@
      "lower": "Cảnh báo sớm hơn, có thể dẫn tới phải chạy nghiên cứu trả phí thường xuyên hơn.",
      "when": "Giảm khi nội dung một thị trường bị chấm điểm thiếu nhu cầu quá thường xuyên; tăng khi đang tạm dừng chi cho nghiên cứu.",
      "example": "Với mặc định 20 %, thị trường có 50 địa điểm sẽ cảnh báo khi 11 địa điểm không có nghiên cứu mới."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.rewrite_run_parallel_tours",
+   "app": "cis",
+   "area": "ops",
+   "label": "Tour rewrites: tours of one run at once",
+   "description": "How many tours of one rewrite run (started on the Rewrite page) are rewritten at the same time, over all workers. The other tours of the run wait in the queue. Read at every claim, no deploy needed. All rewrites together never pass 6 at once, whatever this says. Rerun waves and Regenerate are not a run and do not use it. Read by shared/jobs/lanes.py.",
+   "value_type": "int",
+   "unit": "tours",
+   "min_value": 1,
+   "max_value": 6,
+   "allowed_values": null,
+   "default_value": 3,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many tours of one rewrite run are rewritten at the same time. The others wait their turn.",
+     "raise": "A run finishes sooner; it makes more AI calls a minute and leaves less room for other people's runs and for waves.",
+     "lower": "A run takes longer and leaves more room for other work. 1 is one tour after another.",
+     "when": "Raise it before a large run when nothing else is going on; lower it when AI calls are slowed down or other jobs wait.",
+     "example": "With 3, a run of 30 tours always has 3 in progress until the last ones."
+    },
+    "vi": {
+     "what": "Một lượt viết lại xử lý bao nhiêu tour cùng lúc. Các tour còn lại chờ tới lượt.",
+     "raise": "Lượt chạy xong sớm hơn; gọi AI nhiều hơn mỗi phút và còn ít chỗ hơn cho lượt của người khác và cho các đợt chạy lại.",
+     "lower": "Lượt chạy lâu hơn và để nhiều chỗ hơn cho việc khác. 1 là từng tour một.",
+     "when": "Nâng lên trước một lượt lớn khi không có việc gì khác; hạ xuống khi lần gọi AI bị chậm lại hoặc job khác phải chờ.",
+     "example": "Với 3, một lượt 30 tour luôn có 3 tour đang chạy cho tới những tour cuối."
     }
    }
   },
@@ -19345,8 +19381,8 @@
    "key": "cis.spend.rerun_wave_max_tours",
    "app": "cis",
    "area": "spend",
-   "label": "Rerun wave: maximum tours",
-   "description": "Tours one rerun wave may list (its expected set). The rerun runbook steps 3 tours, then at most 50, then a country.",
+   "label": "Rerun wave or rewrite run: maximum tours",
+   "description": "Tours one rerun wave may list (its expected set), and tours one run started on the Rewrite page may take. The API refuses more. The rerun runbook steps 3 tours, then at most 50, then a country.",
    "value_type": "int",
    "unit": "tours",
    "min_value": 1,
@@ -19362,18 +19398,18 @@
    "enforced": true,
    "guide": {
     "en": {
-     "what": "The most tours one rerun wave may list. A wave rewrites its tours with paid calls, so this caps the size (and cost) of one wave. The rerun runbook still steps up: 3 tours, then up to 50, then a country.",
-     "raise": "Bigger waves are allowed, for example a whole large country at once; one mistake reaches more tours.",
-     "lower": "Waves must stay smaller; a large country is split into several waves.",
-     "when": "Change it when a planned wave is refused for its size (raise it), or to keep waves small while a new writer version is being trialled (lower it).",
-     "example": "With the default of 2,000 tours per wave."
+     "what": "The most tours one rerun wave may list, and the most tours one run on the Rewrite page may take. Both rewrite their tours with paid calls, so this caps the size (and cost) of one start. The rerun runbook still steps up: 3 tours, then up to 50, then a country.",
+     "raise": "Bigger waves and runs are allowed, for example a whole large country at once; one mistake reaches more tours.",
+     "lower": "Waves and runs must stay smaller; a large country is split into several.",
+     "when": "Change it when a planned wave or run is refused for its size (raise it), or to keep them small while a new writer version is being trialled (lower it).",
+     "example": "With the default of 2,000 tours per wave or run."
     },
     "vi": {
-     "what": "Một đợt chạy lại (rerun wave) được liệt kê tối đa bao nhiêu tour. Mỗi đợt viết lại các tour bằng lần gọi trả phí, nên số này chặn quy mô (và chi phí) một đợt. Quy trình rerun vẫn đi từng bậc: 3 tour, rồi tới 50, rồi một nước.",
-     "raise": "Cho phép đợt lớn hơn, ví dụ cả một nước lớn một lúc; một sai sót sẽ lan tới nhiều tour hơn.",
-     "lower": "Đợt phải nhỏ hơn; một nước lớn phải chia thành nhiều đợt.",
-     "when": "Đổi khi một đợt dự định bị từ chối vì quá lớn (nâng lên), hoặc để giữ đợt nhỏ trong lúc thử một phiên bản người viết mới (hạ xuống).",
-     "example": "Với mặc định 2.000 tour mỗi đợt."
+     "what": "Một đợt chạy lại (rerun wave) được liệt kê tối đa bao nhiêu tour, và một lượt chạy ở trang Viết lại được nhận tối đa bao nhiêu tour. Cả hai viết lại tour bằng lần gọi trả phí, nên số này chặn quy mô (và chi phí) một lần bắt đầu. Quy trình rerun vẫn đi từng bậc: 3 tour, rồi tới 50, rồi một nước.",
+     "raise": "Cho phép đợt và lượt lớn hơn, ví dụ cả một nước lớn một lúc; một sai sót sẽ lan tới nhiều tour hơn.",
+     "lower": "Đợt và lượt phải nhỏ hơn; một nước lớn phải chia thành nhiều lần.",
+     "when": "Đổi khi một đợt hoặc một lượt dự định bị từ chối vì quá lớn (nâng lên), hoặc để giữ quy mô nhỏ trong lúc thử một phiên bản người viết mới (hạ xuống).",
+     "example": "Với mặc định 2.000 tour mỗi đợt hoặc mỗi lượt."
     }
    }
   },

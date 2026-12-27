@@ -26,6 +26,7 @@ BACKGROUND_RUNNING_KEY = "cis.ops.jobs_background_max_running"
 MONITOR_RUNNING_KEY = "cis.ops.jobs_monitor_max_running"
 
 ATOMIZE_PARALLEL_KEY = "cis.ops.wave_atomize_parallel_tours"
+REWRITE_RUN_PARALLEL_KEY = "cis.ops.rewrite_run_parallel_tours"
 
 ALL = (BACKGROUND_RUNNING_KEY, MONITOR_RUNNING_KEY)   # the keys of CIS 489
 
@@ -61,6 +62,11 @@ def monitor_max_running() -> int:
 def atomize_parallel_tours() -> int:
     """AA-1474: tours the `a3_atomize` kind reads at once, over every worker (cis.ops.wave_atomize_parallel_tours)."""
     return _read(ATOMIZE_PARALLEL_KEY, 1)
+
+
+def rewrite_run_parallel() -> int:
+    """AA-1305: tours of one rewrite run that run at once, over every worker (cis.ops.rewrite_run_parallel_tours)."""
+    return _read(REWRITE_RUN_PARALLEL_KEY, 3)
 
 
 def atomize_parallel_bound() -> int:

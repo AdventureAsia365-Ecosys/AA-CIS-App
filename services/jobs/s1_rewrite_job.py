@@ -120,12 +120,20 @@ async def run(ctx: JobContext) -> dict:
     # GET /admin/progress/s1/{job_id}. On the worker we reuse the client it owns
     # (ctx.resources["redis"]) instead of opening our own — same precedent as t2_rewrite_job.
     progress = _build_s1_progress_sink(ctx.resources.get("redis"), ctx.job_id)
-    await ctx.progress(phase="writing", tour_id=tour_id, resumed_from=checkpoint.resumed_from)
+    # AA-1305: how often the checks sent the draft back to the writer, so the page reads it from the server.
+    writer_retries = int(prior.get("writer_retries") or 0) if checkpoint.resumed_from else 0
+    await ctx.progress(phase="writing", tour_id=tour_id, resumed_from=checkpoint.resumed_from,
+                       writer_retries=writer_retries)
 
     # AA-250 B2 stage bar — on the worker, each completed LangGraph node goes into
     # shared.job.progress.current_stage (the old in-process path wrote pipeline_jobs instead).
     async def _stage_cb(node_name: str) -> None:
-        await ctx.progress(current_stage=node_name)
+        nonlocal writer_retries
+        if node_name == "increment_retry":
+            writer_retries += 1
+            await ctx.progress(current_stage=node_name, writer_retries=writer_retries)
+        else:
+            await ctx.progress(current_stage=node_name)
 
     result = None
     denied: Optional[BaseException] = None
@@ -186,4 +194,7 @@ async def run(ctx: JobContext) -> dict:
         "publishable":   result.get("publishable"),
         "hard_block_codes": result.get("hard_block_codes", []),
         "failure_codes": result.get("failure_codes", []),
+        # AA-1410 / AA-1305: what happened to the version (published / held, s1_custom_role_auto.OUTCOMES), for the page.
+        "outcome":       result.get("outcome"),
+        "outcome_detail": result.get("outcome_detail"),
     }
