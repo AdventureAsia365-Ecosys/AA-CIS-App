@@ -26,6 +26,9 @@ function MissingCell({ tour, items }: { tour: TourGaps; items: ItemMap }) {
   );
 }
 
+/** The page before the first answer: no rows, and the table shows its loading state. */
+const NO_PAGE: ToursMissing["tours"] = { rows: [], total: 0, page: 1, page_size: 50 };
+
 export function ToursTable({ data, items, filtered, onClearFilters, onPage }: {
   data: ToursMissing | undefined;
   items: ItemMap;
@@ -49,15 +52,15 @@ export function ToursTable({ data, items, filtered, onClearFilters, onPage }: {
     { id: "missing", header: t("colMissing"), enableSorting: false, meta: { priority: 3 },
       cell: ({ row }) => <MissingCell tour={row.original} items={items} /> },
   ], [t, items]);
-  const page = data?.tours;
+  const loaded = data?.tours;
+  const page = loaded ?? NO_PAGE;
   return (
-    <Section title={page ? `${t("toursTitle")} · ${t("toursCount", page.total)}` : t("toursTitle")}>
-      <DataTable<TourGaps> tableId="tours-missing-tours" caption={t("toursTitle")} data={page?.rows ?? []}
-        columns={columns} getRowId={(r) => r.tour_id} rowTestId={() => "tours-missing-row"} loading={!page}
+    <Section title={loaded ? `${t("toursTitle")} · ${t("toursCount", page.total)}` : t("toursTitle")}>
+      <DataTable<TourGaps> tableId="tours-missing-tours" caption={t("toursTitle")} data={page.rows}
+        columns={columns} getRowId={(r) => r.tour_id} rowTestId={() => "tours-missing-row"} loading={!loaded}
         searchable={false} compact filtered={filtered} noMatchTitle={t("noMatch")} noMatchDescription={t("noMatchText")}
         onClearFilters={onClearFilters} emptyTitle={t("none")} emptyDescription={t("noneText")}
-        serverPagination={{ pageIndex: (page?.page ?? 1) - 1, pageSize: page?.page_size ?? 50, total: page?.total ?? 0,
-          onChange: onPage }}
+        serverPagination={{ pageIndex: page.page - 1, pageSize: page.page_size, total: page.total, onChange: onPage }}
         pageSizeOptions={[25, 50, 100, 200]} />
     </Section>
   );
