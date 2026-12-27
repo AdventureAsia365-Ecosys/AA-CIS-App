@@ -13,8 +13,9 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Fact, FactList, Field, Input, K, Section, Textarea, apiGet,
-  apiSend, mono, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
+  apiSend, mono, useT, useToast, useUnsavedClose, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import { BUDGET_ROW_STATE, CONN_BUDGETS as M } from "./connectionBudgets.messages";
 import { usePageAccess } from "./usePageAccess";
 import { useRefusalText } from "./useRefusalText";
@@ -132,7 +133,8 @@ function BudgetEditor({ row, apps, tightenOnly, onClose }: {
   const toast = useToast();
   const qc = useQueryClient();
   const refusal = useRefusalText();
-  const [draft, setDraft] = useState<BudgetDraft>(() => draftOf(row, apps));
+  const [start] = useState<BudgetDraft>(() => draftOf(row, apps));
+  const [draft, setDraft] = useState<BudgetDraft>(start);
   const [confirming, setConfirming] = useState(false);
   const [apiError, setApiError] = useState("");
   const check = checkDraft(row, apps, draft, rule);
@@ -151,12 +153,14 @@ function BudgetEditor({ row, apps, tightenOnly, onClose }: {
     onError: (e) => { setConfirming(false); setApiError(refusal(e)); },
   });
   const busy = mut.isPending;
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged(draft, start), { saving: busy });
+  const close = () => ifClean(onClose);
   const set = (p: Partial<BudgetDraft>) => setDraft((d) => ({ ...d, ...p }));
   return (
-    <Drawer open onClose={onClose} title={t("editTitle", row.label)} width={520}
+    <Drawer open onClose={close} title={t("editTitle", row.label)} width={520}
       footer={
         <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+          <Button variant="ghost" onClick={close} disabled={busy}>{t("cancel")}</Button>
           <Button variant="primary" disabled={!check.body || busy} onClick={() => setConfirming(true)}
             testId="conn-budget-save">{busy ? t("saving") : t("save")}</Button>
         </div>
@@ -187,6 +191,7 @@ function BudgetEditor({ row, apps, tightenOnly, onClose }: {
       <ConfirmModal open={confirming} onClose={() => setConfirming(false)} onConfirm={() => mut.mutate()}
         title={t("confirmTitle", row.label)} body={t("confirmBody")} confirmLabel={t("save")} busy={busy}
         testId="conn-budget-confirm" />
+      {unsavedDialog}
     </Drawer>
   );
 }

@@ -16,9 +16,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import {
   formatUsd, K, mono, ApiError, Badge, Button, ConfirmModal, Drawer, Spinner, apiGet, apiSend, useAdminIdentity,
-  useT, useToast, SPACE, TYPE, Eyebrow,
+  useT, useToast, useUnsavedClose, SPACE, TYPE, Eyebrow,
 } from "../../../_kit";
-import { AdminEdits, ProblemList, RewritePanel, TenantCopyNotice, type Editor } from "./SentenceActions";
+import { useUnsavedParts } from "../../_components/useUnsavedParts";
+import { AdminEdits, ProblemList, RewritePanel, TenantCopyNotice, editorTyped, startEditor, useLeaveEditor,
+  type Editor } from "./SentenceActions";
 import { JudgeBreakdownPanel } from "./JudgeBreakdownPanel";
 import { SubjectLabelSection } from "./PieceLabel";
 import { can } from "@/lib/rbac";
@@ -131,7 +133,7 @@ export default function TourVersionDrawer({ id, onClose }: { id: string; onClose
                 problem: problemText(t), note: note || undefined },
         admin: true,
       }),
-    onSuccess: (r, { t, note }) => { setTarget(t); setEditor({ key: targetKey(t), draft: r.replacement, note, suggestion: r }); },
+    onSuccess: (r, { t, note }) => { setTarget(t); setEditor(startEditor(targetKey(t), r.replacement, note, r)); },
     onError: onFail,
   });
 
@@ -153,6 +155,12 @@ export default function TourVersionDrawer({ id, onClose }: { id: string; onClose
   });
 
   const busy = suggest.isPending || apply.isPending;
+
+  // Closing the drawer drops a typed sentence and the label form; another sentence, or a cut, only the typed sentence.
+  const { parts, report } = useUnsavedParts();
+  const drawer = useUnsavedClose(parts.size > 0);
+  const sentence = useLeaveEditor(editorTyped(editor), apply.isPending, report, () => setEditor(null));
+  const { leaveEditor } = sentence;
 
   const bodyFor = (t: Target, mode: TourApplyBody["mode"], replacement: string, ed?: Editor): TourApplyBody => ({
     field: t.field, index: t.index, start: t.s.start, end: t.s.end, text: t.s.text, replacement, mode,
@@ -196,12 +204,12 @@ export default function TourVersionDrawer({ id, onClose }: { id: string; onClose
     }
     return (
       <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, marginTop: SPACE.sm, alignItems: "center" }}>
-        <span data-testid="cq-tv-cut"><Button size="sm" variant="danger" disabled={busy} onClick={() => setCutting(tg)}>{t("cut")}</Button></span>
+        <span data-testid="cq-tv-cut"><Button size="sm" variant="danger" disabled={busy} onClick={() => leaveEditor(() => setCutting(tg))}>{t("cut")}</Button></span>
         <span data-testid="cq-tv-rewrite">
           <Button size="sm" variant="secondary" disabled={busy} title={t("rewriteFromSourceTitle")}
-                  onClick={() => suggest.mutate({ t: tg, note: "" })}>{t("rewrite")}</Button>
+                  onClick={() => leaveEditor(() => suggest.mutate({ t: tg, note: "" }))}>{t("rewrite")}</Button>
         </span>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setTarget(tg); setEditor({ key, draft: tg.s.sentence, note: "", suggestion: null }); }}>{t("edit")}</Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => leaveEditor(() => { setTarget(tg); setEditor(startEditor(key, tg.s.sentence)); })}>{t("edit")}</Button>
         {loadingThis && <Spinner size={14} />}
       </div>
     );
@@ -211,7 +219,7 @@ export default function TourVersionDrawer({ id, onClose }: { id: string; onClose
   const picked = target && !v?.flagged_sentences.some((f) => targetKey({ field: f.field, index: f.index, s: f }) === targetKey(target)) ? target : null;
 
   return (
-    <Drawer open onClose={onClose} width={860} title={title}>
+    <Drawer open onClose={() => drawer.ifClean(onClose)} width={860} title={title}>
       {isError && <div style={{ color: K.danger, fontSize: TYPE.small }}>{t("couldNotLoadVersion", error instanceof Error ? error.message : String(error))}</div>}
       {!v ? <div style={{ color: K.muted, fontSize: TYPE.small }}>{t("loading")}</div> : (
         <>
@@ -263,7 +271,7 @@ export default function TourVersionDrawer({ id, onClose }: { id: string; onClose
                   <div key={`${sec.field}:${sec.index ?? "-"}`} style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`, background: K.card }}>
                     <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, marginBottom: SPACE.xs }}>{sectionLabel(sec.field, sec.index)}</div>
                     <SectionText sec={sec} canEdit={canEdit} activeKey={target ? targetKey(target) : null}
-                                 onPick={(s) => { setEditor(null); setTarget({ field: sec.field, index: sec.index, s, problems: s.problems }); }} />
+                                 onPick={(s) => leaveEditor(() => { setEditor(null); setTarget({ field: sec.field, index: sec.index, s, problems: s.problems }); })} />
                     {canEdit && picked && picked.field === sec.field && picked.index === sec.index && (
                       <div style={{ marginTop: SPACE.sm, borderTop: `1px dashed ${K.line}`, paddingTop: SPACE.sm }}>
                         <div style={{ fontSize: TYPE.small, color: K.ink, background: K.bg, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, wordBreak: "break-word" }}>{picked.s.sentence}</div>
@@ -284,7 +292,7 @@ export default function TourVersionDrawer({ id, onClose }: { id: string; onClose
 
           {/* AA-923 WM-32 — the human label of this version (same criteria as a T9 piece) */}
           {canLabel && (
-            <Section title={t("labelSection")}><SubjectLabelSection subjectType="t2_version" subjectId={String(v.id)} /></Section>
+            <Section title={t("labelSection")}><SubjectLabelSection subjectType="t2_version" subjectId={String(v.id)} onUnsaved={report} /></Section>
           )}
 
           <Section title={t("escalations", v.reviews.length)}>
@@ -324,6 +332,7 @@ export default function TourVersionDrawer({ id, onClose }: { id: string; onClose
           />
         </>
       )}
+      {drawer.unsavedDialog}{sentence.unsavedDialog}
     </Drawer>
   );
 }

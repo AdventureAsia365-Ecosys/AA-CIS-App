@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import { Ban, ChevronRight, Loader2, Pause, Play, RotateCcw } from "lucide-react";
-import { Button, Field, K, Modal, RowMenu, SPACE, TYPE, Textarea, useConfirm, useT, type RowMenuItem } from "../../../_kit";
+import { Button, Field, K, Modal, RowMenu, SPACE, TYPE, Textarea, useConfirm, useT, useUnsavedClose, type RowMenuItem } from "../../../_kit";
 import { tenantRowActions, type TenantDirectoryControls, type TenantRowAction } from "@/lib/tenantDirectory";
 import { TEN } from "../messages";
 import type { Tenant } from "./tenantRow";
@@ -27,6 +27,8 @@ function OffboardModal({ tenant, onClose, onDone }: { tenant: Tenant; onClose: (
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
+  const { ifClean, unsavedDialog } = useUnsavedClose(!!reason.trim(), { saving: busy });
+  const close = () => { if (!busy) ifClean(onClose); };
   async function submit() {
     if (!reason.trim()) { setMissing(true); return; }
     setBusy(true); setError("");
@@ -40,10 +42,10 @@ function OffboardModal({ tenant, onClose, onDone }: { tenant: Tenant; onClose: (
     } catch { setError(t("connectionError")); } finally { setBusy(false); }
   }
   return (
-    <Modal open onClose={busy ? () => {} : onClose} title={t("offboardTitle", tenant.name)} testId="tenant-offboard-modal"
+    <Modal open onClose={close} title={t("offboardTitle", tenant.name)} testId="tenant-offboard-modal"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+          <Button variant="secondary" onClick={close} disabled={busy}>{t("cancel")}</Button>
           <Button variant="danger" onClick={submit} disabled={busy}>{busy && spin} {t("offboard")}</Button>
         </>
       }>
@@ -52,6 +54,7 @@ function OffboardModal({ tenant, onClose, onDone }: { tenant: Tenant; onClose: (
         <Textarea value={reason} rows={3} disabled={busy} onChange={(e) => setReason(e.target.value)} />
       </Field>
       {error && <p role="alert" style={{ margin: `${SPACE.sm} 0 0`, fontSize: TYPE.small, color: K.danger }}>{error}</p>}
+      {unsavedDialog}
     </Modal>
   );
 }

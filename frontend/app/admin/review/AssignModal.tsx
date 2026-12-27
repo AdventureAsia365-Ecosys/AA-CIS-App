@@ -13,7 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { UserCheck } from "lucide-react";
 import { useState } from "react";
 import {
-  K, Badge, Button, DateField, Field, Modal, Select, useLang, useT, SPACE, TYPE, formatDay, type Lang, type Translator,
+  K, Badge, Button, DateField, Field, Modal, Select, useLang, useT, useUnsavedClose, SPACE, TYPE, formatDay, type Lang, type Translator,
 } from "../../_kit";
 import { assignCountPolicy, assignSkipsPolicyReviews, dueDayProblem } from "@/lib/reviewPolicy";
 import { A } from "./assign.messages";
@@ -81,7 +81,9 @@ function useAssignForm(target: AssignTarget, onDone: (result: AssignResult) => v
   const [error, setError] = useState<string | null>(null);
   const reviewers = query.data?.reviewers ?? [];
   const reviewerId = picked ?? defaultReviewerId(reviewers);
-  const dueDay = day ?? (query.data ? ictDay(query.data.default_due_at) : "");
+  const usualDay = query.data ? ictDay(query.data.default_due_at) : "";
+  const dueDay = day ?? usualDay;
+  const changed = reviewerId !== defaultReviewerId(reviewers) || dueDay !== usualDay;
 
   async function submit() {
     setBusy(true);
@@ -95,7 +97,7 @@ function useAssignForm(target: AssignTarget, onDone: (result: AssignResult) => v
     }
   }
 
-  return { query, reviewers, reviewerId, setPicked, dueDay, setDay, busy, error, submit };
+  return { query, reviewers, reviewerId, setPicked, dueDay, setDay, changed, busy, error, submit };
 }
 
 const NOTE = { fontSize: TYPE.small, color: K.danger } as const;
@@ -122,15 +124,17 @@ export function AssignModal({ target, onClose, onDone }: {
   const f = useAssignForm(target, onDone, t("assignFailed"));
   const selected = "ids" in target;
   const count = useUnassignedCount(target);
+  const { ifClean, unsavedDialog } = useUnsavedClose(f.changed, { saving: f.busy });
+  const close = () => { if (!f.busy) ifClean(onClose); };
 
   return (
     <Modal
       open
-      onClose={() => { if (!f.busy) onClose(); }}
+      onClose={close}
       title={selected ? t("titleSelected", target.ids.length) : t("titleUnassigned")}
       width={520}
       footer={
-        <AssignFooter busy={f.busy} ready={canSubmit(f, selected, count)} onCancel={onClose} onSubmit={f.submit} />
+        <AssignFooter busy={f.busy} ready={canSubmit(f, selected, count)} onCancel={close} onSubmit={f.submit} />
       }
     >
       <p style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.6, margin: `0 0 ${SPACE.md}` }}>{t("body")}</p>
@@ -141,6 +145,7 @@ export function AssignModal({ target, onClose, onDone }: {
       )}
       <AssignFields f={f} />
       {f.error && <p style={{ ...NOTE, marginTop: SPACE.md }}>{f.error}</p>}
+      {unsavedDialog}
     </Modal>
   );
 }

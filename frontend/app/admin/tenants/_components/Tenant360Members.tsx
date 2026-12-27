@@ -19,8 +19,9 @@ import { RefreshCw, UserPlus } from "lucide-react";
 import {
   ApiError, Badge, Button, Checkbox, ConfirmModal, DataTable, ErrorState, Field, Input, K, Modal, RowMenu, Select,
   Spinner,
-  ToastProvider, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef, SPACE, TYPE,
+  ToastProvider, apiGet, apiSend, mono, useFormat, useT, useToast, useUnsavedClose, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import { useMembersAccess } from "../../_components/useMembersAccess";
 import {
   INVITE_LOCALES, anyMemberWrite, deliveryOk, deliveryProblem, invitationsPath, isInviteEmail,
@@ -211,11 +212,15 @@ function InviteDialog({ tenantId, member, roles, sameAddress = false, newAddress
   const [email, setEmail] = useState("");
   // A send again starts on the kept address when the session may use it; a new invitation always types one.
   const [toKept, setToKept] = useState(!!member && sameAddress);
-  const [role, setRole] = useState<StudioRole>(roles.includes("owner") ? "owner" : roles[0] ?? "viewer");
+  const [firstRole] = useState<StudioRole>(roles.includes("owner") ? "owner" : roles[0] ?? "viewer");
+  const [role, setRole] = useState<StudioRole>(firstRole);
   const [locale, setLocale] = useState<InviteLocale>("en");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const emailOk = toKept || isInviteEmail(email);
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    draftChanged({ email: toKept ? "" : email, role, locale }, { email: "", role: firstRole, locale: "en" }), { saving: busy });
+  const close = () => { if (!busy) ifClean(onClose); };
 
   const submit = async () => {
     if (!emailOk || busy) return;
@@ -236,10 +241,10 @@ function InviteDialog({ tenantId, member, roles, sameAddress = false, newAddress
   };
 
   return (
-    <Modal open onClose={busy ? () => {} : onClose} width={500} testId="tenant360-member-invite"
+    <Modal open onClose={close} width={500} testId="tenant360-member-invite"
       title={member ? t("sendAgainTitle") : t("inviteTitle")}
       footer={<>
-        <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+        <Button variant="ghost" onClick={close} disabled={busy}>{t("cancel")}</Button>
         <Button variant="primary" onClick={() => void submit()} disabled={!emailOk || busy}>
           {busy ? t("sending") : t("send")}
         </Button>
@@ -278,6 +283,7 @@ function InviteDialog({ tenantId, member, roles, sameAddress = false, newAddress
         </Field>
         {error && <div role="alert" style={{ fontSize: TYPE.small, color: K.danger, overflowWrap: "anywhere" }}>{error}</div>}
       </form>
+      {unsavedDialog}
     </Modal>
   );
 }

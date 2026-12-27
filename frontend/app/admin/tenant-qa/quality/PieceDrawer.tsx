@@ -18,8 +18,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
-  Drawer, K, SPACE, StatusBadge, TYPE, Tabs, apiGet, formatUsd, useFormat, useT, Callout,
+  Drawer, K, SPACE, StatusBadge, TYPE, Tabs, apiGet, formatUsd, useFormat, useT, useUnsavedClose, Callout,
 } from "../../../_kit";
+import { useUnsavedParts, type ReportUnsaved } from "../../_components/useUnsavedParts";
 import { useChannelLabel } from "../_filters";
 import { D } from "./drawer.messages";
 import { STATUS } from "./messages";
@@ -59,7 +60,9 @@ function PieceHeader({ piece: p }: { piece: PieceDetail }) {
   );
 }
 
-function PieceBody({ piece: p, part, onPart }: { piece: PieceDetail; part: PiecePart; onPart: (p: PiecePart) => void }) {
+function PieceBody({ piece: p, part, onPart, onUnsaved }: {
+  piece: PieceDetail; part: PiecePart; onPart: (p: PiecePart) => void; onUnsaved: ReportUnsaved;
+}) {
   const t = useT(D);
   const w = useT(W);
   const Part = PARTS[part];
@@ -77,7 +80,7 @@ function PieceBody({ piece: p, part, onPart }: { piece: PieceDetail; part: Piece
       )}
       <Tabs variant="underline" tabs={tabs} active={part} onChange={(k) => onPart(piecePart(k))} ariaLabel={t("piece")}
         testId="cq-piece-tabs" />
-      <div data-testid={`cq-piece-part-${part}`} style={{ marginTop: SPACE.lg }}><Part piece={p} /></div>
+      <div data-testid={`cq-piece-part-${part}`} style={{ marginTop: SPACE.lg }}><Part piece={p} onUnsaved={onUnsaved} /></div>
     </>
   );
 }
@@ -90,11 +93,15 @@ export default function PieceDrawer({ pieceId, part, onPart, onClose }: {
     queryKey: ["cq-piece", pieceId],
     queryFn: () => apiGet<PieceDetail>(`/api/admin/content-quality/pieces/${pieceId}`, { admin: true }),
   });
+  // The Text tab holds a sentence being rewritten and the label form: both go away with the tab too.
+  const { parts, report } = useUnsavedParts();
+  const { ifClean, unsavedDialog } = useUnsavedClose(parts.size > 0);
   return (
-    <Drawer open onClose={onClose} title={p ? <PieceHeader piece={p} /> : t("loading")} width={860}>
+    <Drawer open onClose={() => ifClean(onClose)} title={p ? <PieceHeader piece={p} /> : t("loading")} width={860}>
       {isError && <Callout tone="danger" role="alert" style={ERROR_GAP}>{t("couldNotLoadPiece", error instanceof Error ? error.message : String(error))}</Callout>}
       {!p && !isError && <Muted>{t("loading")}</Muted>}
-      {p && <PieceBody piece={p} part={part} onPart={onPart} />}
+      {p && <PieceBody piece={p} part={part} onPart={(k) => ifClean(() => onPart(k))} onUnsaved={report} />}
+      {unsavedDialog}
     </Drawer>
   );
 }

@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Trash2, UserPlus } from "lucide-react";
 import {
   Badge, Button, ChipButton, DataTable, Drawer, ErrorState, Field, Input, K, PageHeader, Section, Select,
-  useCanWrite, useT, useToast, type ColumnDef, type Tone, SPACE, TYPE,
+  useCanWrite, useT, useToast, useUnsavedClose, type ColumnDef, type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import { staffErrorMessage } from "@/lib/rbac";
 import {
@@ -80,9 +80,13 @@ function AssignmentDrawer({ tenant, canAssign, onClose }: {
     } catch (e) { fail(e); } finally { setBusy(null); }
   };
 
+  // A person picked and not added yet: easy to take for done.
+  const { ifClean, unsavedDialog } = useUnsavedClose(!!staffId, { saving: busy === "add" });
+  const close = () => ifClean(onClose);
+
   return (
-    <Drawer open onClose={onClose} title={t("drawerTitle", tenant.name)} width={560}
-      footer={<Button variant="secondary" onClick={onClose}>{t("close")}</Button>}>
+    <Drawer open onClose={close} title={t("drawerTitle", tenant.name)} width={560}
+      footer={<Button variant="secondary" onClick={close}>{t("close")}</Button>}>
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
         <p style={{ margin: 0, fontSize: TYPE.small, color: K.body }}>{t("drawerIntro")}</p>
         <Section title={t("current")} padded={false}>
@@ -135,6 +139,7 @@ function AssignmentDrawer({ tenant, canAssign, onClose }: {
         ) : (
           <p style={{ margin: 0, fontSize: TYPE.caption, color: K.muted }}>{t("onlyAdmin")}</p>
         )}
+        {unsavedDialog}
       </div>
     </Drawer>
   );

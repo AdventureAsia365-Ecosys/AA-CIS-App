@@ -4,6 +4,7 @@
 
 import { can } from "@/lib/rbac";
 import { Badge, K, SPACE, TYPE, useAdminIdentity, useT } from "../../../_kit";
+import type { ReportUnsaved } from "../../_components/useUnsavedParts";
 import { D } from "./drawer.messages";
 import { PieceLabelSection } from "./PieceLabel";
 import { DrawerSection } from "./pieceParts";
@@ -45,7 +46,7 @@ function HighlightedText({ text, highlights, label }: { text: string; highlights
   );
 }
 
-export function PieceTextTab({ piece: p }: { piece: PieceDetail }) {
+export function PieceTextTab({ piece: p, onUnsaved }: { piece: PieceDetail; onUnsaved: ReportUnsaved }) {
   const t = useT(D);
   const w = useT(W);
   const { severityLabel } = useCqText();
@@ -71,7 +72,7 @@ export function PieceTextTab({ piece: p }: { piece: PieceDetail }) {
       </DrawerSection>
 
       <DrawerSection title={t("flaggedSentences", p.flagged_sentences.length)}>
-        <FlaggedSentences piece={p} />
+        <FlaggedSentences piece={p} onUnsaved={onUnsaved} />
       </DrawerSection>
 
       {p.admin_edits.length > 0 && (
@@ -80,7 +81,7 @@ export function PieceTextTab({ piece: p }: { piece: PieceDetail }) {
         </DrawerSection>
       )}
 
-      {canLabel && <DrawerSection title={t("labelSection")}><PieceLabelSection piece={p} /></DrawerSection>}
+      {canLabel && <DrawerSection title={t("labelSection")}><PieceLabelSection piece={p} onUnsaved={onUnsaved} /></DrawerSection>}
     </>
   );
 }

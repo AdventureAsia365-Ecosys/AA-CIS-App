@@ -12,7 +12,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Badge, Button, DateText, Drawer, ErrorState, Field, Input, K, Section, Select, mono, useT, useToast, SPACE, TYPE,
+  Badge, Button, DateText, Drawer, ErrorState, Field, Input, K, Section, Select, mono, useT, useToast, useUnsavedClose, SPACE, TYPE,
 } from "../../../_kit";
 import { PlanApiError, sendJson } from "@/lib/tenantPlans";
 import {
@@ -63,13 +63,16 @@ function LeadRouteDrawer({ data, onClose }: { data: LeadRouteResp; onClose: () =
     if (local?.field === f) { const k = errKey(local.code); return k ? (t(k) as string) : local.code; }
     return undefined;
   };
-  const changed = !data.site || !sameLeadRoute(d, start);
+  const typed = !sameLeadRoute(d, start);
+  const changed = !data.site || typed;   // a first route may be saved as it opens
+  const { ifClean, unsavedDialog } = useUnsavedClose(typed, { saving: save.isPending });
+  const close = () => ifClean(onClose);
 
   return (
-    <Drawer open onClose={onClose} width={520} title={t("editTitle")}
+    <Drawer open onClose={close} width={520} title={t("editTitle")}
       footer={
         <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
-          <Button variant="ghost" onClick={onClose} disabled={save.isPending}>{t("cancel")}</Button>
+          <Button variant="ghost" onClick={close} disabled={save.isPending}>{t("cancel")}</Button>
           <span data-testid="lead-route-save" style={{ display: "inline-flex" }}>
             <Button variant="primary" disabled={!changed || save.isPending}
               onClick={() => { setShownProblem(true); if (body) save.mutate(); }}>
@@ -96,6 +99,7 @@ function LeadRouteDrawer({ data, onClose }: { data: LeadRouteResp; onClose: () =
             onChange={(e) => set({ email: e.target.value })} data-testid="lead-route-email" />
         </Field>
         {apiError && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{apiError}</span>}
+        {unsavedDialog}
       </div>
     </Drawer>
   );
