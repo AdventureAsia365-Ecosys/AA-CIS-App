@@ -9,8 +9,9 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { KitLink } from "./KitLink";
 import { NAV_PATTERN_MESSAGES } from "./navPatterns.messages";
+import type { Lang } from "./i18n";
 import { K, SPACE, TYPE } from "./tokens";
-import { useT } from "./useI18n";
+import { useLang, useT } from "./useI18n";
 
 export type Crumb = { label: string; href?: string };
 
@@ -63,17 +64,24 @@ export function titleHooks(title: React.ReactNode, documentTitle?: string, secti
 /** The current page in the app's information architecture: its nav label and its nav group, in the UI language. */
 export type PageIa = { title: string; section?: string | null };
 
-const PageIaContext = createContext<PageIa | null>(null);
+/** What the shell hands down: the entry itself, or how to name it in a language. A shell with a language switch passes
+ *  the function: a page part inside <Suspense> hydrates after the shell has switched, so a ready-made translated title
+ *  would differ from that part's server HTML (React error 418). Keep the function stable (useCallback). */
+export type PageIaValue = PageIa | null | ((lang: Lang) => PageIa | null);
+
+const PageIaContext = createContext<PageIaValue>(null);
 
 /** Set by the app shell for the current route (the nav entry it highlights). A PageHeader without `title` shows
  *  `title`; the tab title's section defaults to `section`. Null outside the nav (the page passes its own title). */
-export function PageIaProvider({ value, children }: { value: PageIa | null; children: ReactNode }) {
+export function PageIaProvider({ value, children }: { value: PageIaValue; children: ReactNode }) {
   return <PageIaContext.Provider value={value}>{children}</PageIaContext.Provider>;
 }
 
 /** The current page's IA entry, or null (no provider, or a route outside the nav). */
 export function usePageIa(): PageIa | null {
-  return useContext(PageIaContext);
+  const value = useContext(PageIaContext);
+  const lang = useLang();
+  return typeof value === "function" ? value(lang) : value;
 }
 
 /** The header's title and tab section: the page's own, else (no `title` passed) the route's IA entry. An explicit

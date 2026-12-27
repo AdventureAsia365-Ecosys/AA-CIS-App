@@ -29,6 +29,7 @@ import { canSeeNavItem, type Capability } from "@/lib/rbac";
 import { ADMIN_IA, type NavIcon } from "@/lib/adminIa";
 import { shownWithTab, type Tabs } from "@/lib/roleTabs";
 import { appPageUrl } from "@/lib/apps";
+import type { Lang } from "./core/i18n";
 import { useLang } from "./core/useI18n";
 import { NAV_MESSAGES } from "./nav.messages";
 
@@ -200,8 +201,10 @@ export function pageTitle(pathname: string): string {
  */
 export function useNavLabel(): (label: string) => string {
   const lang = useLang();
-  return useCallback((label: string) => {
-    const table = NAV_MESSAGES[lang] as Readonly<Record<string, string>>;
-    return table[label] ?? label;
-  }, [lang]);
+  return useCallback((label: string) => navLabelIn(label, lang), [lang]);
+}
+
+/** The same label in a given language, outside a hook. */
+export function navLabelIn(label: string, lang: Lang): string {
+  return (NAV_MESSAGES[lang] as Readonly<Record<string, string>>)[label] ?? label;
 }

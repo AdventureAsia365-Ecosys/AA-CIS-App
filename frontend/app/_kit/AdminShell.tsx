@@ -31,11 +31,12 @@ import { SessionKeepAlive } from "./SessionKeepAlive";
 import { ShellFrame } from "./core/ShellFrame";
 import { ReadOnlyProvider } from "./core/ReadOnly";
 import { ToastProvider } from "./core/Toast";
-import { PageIaProvider, type PageIa } from "./core/PageHeaderParts";
+import { PageIaProvider } from "./core/PageHeaderParts";
 import { usePathname } from "next/navigation";
-import { useMemo } from "react";
-import { pageSection, pageTitle, useNavLabel } from "./adminNav";
+import { useCallback } from "react";
+import { navLabelIn, pageSection, pageTitle } from "./adminNav";
 import { PRODUCT_NAME } from "../../lib/productName";
+import type { Lang } from "./core/i18n";
 import { I18nProvider } from "./core/useI18n";
 import { langStore } from "./i18n";
 import { useSessionAccess } from "./useSessionAccess";
@@ -67,14 +68,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** The current route's IA entry (nav label and group, translated), or null outside the nav. */
+/** The current route's IA entry (nav label and group), or null outside the nav. Each reader names it in its own
+ *  language (PageIaValue): a page part that hydrates late still matches its server HTML. */
 function AdminPageIa({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
-  const navLabel = useNavLabel();
-  const section = pageSection(pathname);
-  const value = useMemo<PageIa | null>(
-    () => (section ? { title: navLabel(pageTitle(pathname)), section: navLabel(section) } : null),
-    [pathname, section, navLabel],
-  );
+  const value = useCallback((lang: Lang) => {
+    const section = pageSection(pathname);
+    return section ? { title: navLabelIn(pageTitle(pathname), lang), section: navLabelIn(section, lang) } : null;
+  }, [pathname]);
   return <PageIaProvider value={value}>{children}</PageIaProvider>;
 }

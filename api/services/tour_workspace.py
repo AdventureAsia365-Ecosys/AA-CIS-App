@@ -13,7 +13,8 @@ One call assembles the page from what already exists, each part read once (no pe
   workspace's reads (:mod:`services.content_workspace.store`, :mod:`services.content_workspace.impact`);
 - suppliers: :func:`services.content_workspace.suppliers.by_ids` (Booking contract view);
 - channels: the content workspace impact box (:func:`services.content_workspace.impact.impact`);
-- history: versions, Review Queue rows and lifecycle events of the tour's source versions (bounded);
+- history: versions, Review Queue rows and lifecycle events of the tour's source versions (bounded), and who sent the
+  version that waits for review (:mod:`api.services.tour_workspace_waiting`, AA-1304);
 - missing data: :func:`api.services.data_coverage.tour.tour_gaps` (the data coverage page's own rules) plus the
   reference price status (:func:`services.reference_price.store.status_of`), the from price and the supplier link.
 
@@ -276,7 +277,16 @@ async def _read_history(ctx: _Ctx) -> dict:
         versions = [_row(r) for r in await conn.fetch(VERSIONS_SQL, ctx.key, MASTER_TENANT)]
         reviews = [_row(r) for r in await conn.fetch(REVIEWS_SQL, ctx.key)]
         events = [_row(r) for r in await conn.fetch(LIFECYCLE_SQL, ctx.key)]
-    return {"versions": versions, "reviews": reviews, "lifecycle": events}
+    return {"versions": versions, "reviews": reviews, "lifecycle": events,
+            "waiting": await _soft("waiting", partial(_read_waiting, ctx))}
+
+
+async def _read_waiting(ctx: _Ctx) -> dict:
+    """AA-1304: who sent the version that waits for review, and when."""
+    from api.services import tour_workspace_waiting as WT
+
+    async with ctx.pool.acquire() as conn:
+        return await WT.read(conn, ctx.tour_id)
 
 
 async def _read_gaps(ctx: _Ctx) -> dict:

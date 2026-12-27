@@ -87,8 +87,12 @@ export function approveReviewBatch(ids: string[]): Promise<BatchApproveResult> {
     { method: "POST", admin: true, body: { review_ids: ids } });
 }
 
-export function approveReview(id: string): Promise<unknown> {
-  return apiSend(`/api/admin/review-queue/${id}/approve`, { method: "POST", admin: true });
+/** `exported`: the approved version was published to Master. The API answers 200 with false when the approval was saved
+ *  and the publish after it failed. */
+export type ApproveResult = { exported?: boolean };
+
+export function approveReview(id: string): Promise<ApproveResult> {
+  return apiSend<ApproveResult>(`/api/admin/review-queue/${id}/approve`, { method: "POST", admin: true });
 }
 
 // AA-916 WM-07 — Reject / Dismiss carry the reason chip (`reason_code`, a reason-only writing signal). The body is

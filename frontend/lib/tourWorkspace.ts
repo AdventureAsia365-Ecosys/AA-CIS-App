@@ -1,4 +1,4 @@
-// frontend/lib/tourWorkspace.ts — AA-1436 slice 1: the read-only tour workspace (one page per tour, design option B
+// frontend/lib/tourWorkspace.ts — AA-1436 slice 1: the tour workspace (one page per tour, design option B
 // of AA-1417). The API shape of GET /admin/tour-workspace/{key} (api/services/tour_workspace.py), the page URL, and
 // where each edit button goes: the existing editor of that part, which keeps its own approval routing (the master
 // text through the draft → Send → reviewer path of the Master Content drawer, a hand-made tour through the content
@@ -58,6 +58,12 @@ export interface Workspace {
     versions?: { id: string; version_num: number; status: string; origin: string | null; created_at: string }[];
     reviews?: { id: string; review_status: string; created_at: string; reviewed_at: string | null }[];
     lifecycle?: { event: string; reason: string; action: string; occurred_at: string }[];
+    /** AA-1304: who sent the version that waits for review, and when; missing from an older API. */
+    waiting?: Part & {
+      reviews?: { id: string; sent_at: string; sent_by: string | null }[];
+      draft?: { version_num: number; base_version_num: number | null; sent_at: string | null; sent_by: string | null;
+        current: boolean } | null;
+    };
   };
   missing: Part & { live?: boolean | null; as_of?: string; items?: MissingItem[] };
 }
