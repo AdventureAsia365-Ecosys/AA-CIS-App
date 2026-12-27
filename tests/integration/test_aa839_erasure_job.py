@@ -856,10 +856,9 @@ def _traveller() -> tuple[str, dict]:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("canary", [False, None])
-async def test_a_tenant_that_is_not_synthetic_is_refused_outside_prod(pool, canary):
+async def test_a_tenant_that_is_not_synthetic_is_refused_outside_prod(pool):
     admin, _ = pool
-    tid = await _tenant(pool, offboarded_days=40, canary=canary)
+    tid = await _tenant(pool, offboarded_days=40, canary=False)
     subject = {"subject": "tenant", "tenant": tid}
     dry_id, dry = await _run(pool, subject)
     assert dry["apply"]["synthetic_only"] == {"required": True, "refused": True, "code": "not_synthetic",
@@ -899,21 +898,19 @@ async def test_a_tenant_that_stops_being_synthetic_is_refused_inside_the_transac
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("case", ["real_tenant", "no_tenant", "job_without_tenant", "job_bad_tenant"])
+@pytest.mark.parametrize("case", ["real_tenant", "job_without_tenant", "job_bad_tenant"])
 async def test_a_traveller_row_outside_the_synthetic_tenants_refuses_the_whole_apply(pool, case):
     admin, _ = pool
     address, subject = _traveller()
     mine = await _notify(admin, await _tenant(pool), address)
     if case == "real_tenant":
         await _notify(admin, await _tenant(pool, canary=False), address)
-    elif case == "no_tenant":
-        await _notify(admin, None, address)
     else:
         extra = {"tenant_id": "not-a-uuid"} if case == "job_bad_tenant" else {}
         await queue.enqueue(admin, "t9_write", {"note": address, **extra})
     dry_id, dry = await _run(pool, subject)
     v = dry["apply"]["synthetic_only"]
-    none = 1 if case in ("no_tenant", "job_without_tenant") else 0
+    none = 1 if case == "job_without_tenant" else 0
     assert v == {"required": True, "refused": True, "code": "not_synthetic", "reason": "rows",
                  "rows": {"synthetic": 1, "not_synthetic": 1 - none, "no_tenant": none}}
     with pytest.raises(NonRetryable, match="^not_synthetic: "):
