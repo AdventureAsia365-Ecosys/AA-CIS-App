@@ -2,7 +2,7 @@
 // app/admin/tenant-qa/quality/PieceLineageTab.tsx — AA-1309: the drawer's Lineage tab: the tour, atom, segment or route
 // and slate the piece came from, its goal, the angles offered, the seed, and what the writer was given.
 
-import { Badge, K, KitLink, SPACE, TYPE, useAdminIdentity, useLang, useT, Callout } from "../../../_kit";
+import { Badge, Fact, FactList, K, KitLink, SPACE, TYPE, useAdminIdentity, useLang, useT, Callout } from "../../../_kit";
 import { can } from "@/lib/rbac";
 import { SeedLine, seedSkipText } from "../../_components/SeedLine";
 import { D, QUESTION_SOURCE } from "./drawer.messages";
@@ -55,24 +55,16 @@ function SearchQuestions({ wi }: { wi: WriterInput }) {
   );
 }
 
-function Line({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.7, overflowWrap: "anywhere" }}>
-      <strong>{label}:</strong> {children}
-    </div>
-  );
-}
-
 function SourceLines({ source }: { source: PieceTrace["source"] }) {
   const w = useT(W);
   if (source.kind === "segment") {
-    return <Line label={w("segment")}>{source.place ?? "—"}{source.action ? ` (${source.action})` : ""}</Line>;
+    return <Fact label={w("segment")}>{source.place ?? "—"}{source.action ? ` (${source.action})` : ""}</Fact>;
   }
   if (source.kind !== "route") return null;
   return (
     <>
-      <Line label={w("route")}>{w("days", String(source.first_day ?? "—"), String(source.last_day ?? "—"))}</Line>
-      <Line label={w("hub")}>{source.hub_name ?? "—"}</Line>
+      <Fact label={w("route")}>{w("days", String(source.first_day ?? "—"), String(source.last_day ?? "—"))}</Fact>
+      <Fact label={w("hub")}>{source.hub_name ?? "—"}</Fact>
     </>
   );
 }
@@ -103,18 +95,17 @@ function Angles({ angles }: { angles: AngleOption[] }) {
   );
 }
 
-/** What was asked for: the job that wrote it, the goal, the call to action, and whether it is a rewrite. */
+/** What was asked for: the job that wrote it, the goal, and the call to action. */
 function Request({ trace: p }: { trace: PieceTrace }) {
   const w = useT(W);
   const canOpenJob = can(useAdminIdentity().role, "ops.read");
   return (
     <>
       {p.job_id && canOpenJob && (
-        <Line label={w("job")}><KitLink look="inline" href={`/admin/jobs?job=${p.job_id}`}>{w("jobLink")}</KitLink></Line>
+        <Fact label={w("job")}><KitLink look="inline" href={`/admin/jobs?job=${p.job_id}`}>{w("jobLink")}</KitLink></Fact>
       )}
-      {p.goal && <Line label={w("goal")}>{p.goal}</Line>}
-      {p.cta && <Line label={w("cta")}>{p.cta}</Line>}
-      {p.is_buffer_retry && <Muted>{w("rewriteOf", p.sibling_piece_count)}</Muted>}
+      {p.goal && <Fact label={w("goal")}>{p.goal}</Fact>}
+      {p.cta && <Fact label={w("cta")}>{p.cta}</Fact>}
     </>
   );
 }
@@ -124,11 +115,14 @@ function Origin({ trace: p }: { trace: PieceTrace }) {
   return (
     <>
       <DrawerSection title={w("lineage")}>
-        <Line label={w("tour")}>{p.tour?.name ?? "—"}{p.tour?.destination ? ` (${p.tour.destination})` : ""}</Line>
-        {p.atom && <Line label={w("atom")}>{p.atom.text}</Line>}
-        <SourceLines source={p.source} />
-        <Line label={w("slate")}>{p.source.kind === "direct_atom" ? w("slateDirect") : w("slatePicked")}</Line>
-        <Request trace={p} />
+        <FactList layout="rows">
+          <Fact label={w("tour")}>{p.tour?.name ?? "—"}{p.tour?.destination ? ` (${p.tour.destination})` : ""}</Fact>
+          {p.atom && <Fact label={w("atom")}>{p.atom.text}</Fact>}
+          <SourceLines source={p.source} />
+          <Fact label={w("slate")}>{p.source.kind === "direct_atom" ? w("slateDirect") : w("slatePicked")}</Fact>
+          <Request trace={p} />
+        </FactList>
+        {p.is_buffer_retry && <Muted>{w("rewriteOf", p.sibling_piece_count)}</Muted>}
       </DrawerSection>
       <Angles angles={p.angles} />
     </>

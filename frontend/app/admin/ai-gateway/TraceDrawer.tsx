@@ -14,7 +14,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
-  formatUsd, ApiError, Badge, DataTable, DateText, Drawer, Eyebrow, K, LatencyStrip, SegmentedControl, StatusBadge,
+  formatUsd, ApiError, Badge, DataTable, DateText, Drawer, Eyebrow, Fact, FactList, K, LatencyStrip, SegmentedControl, StatusBadge,
   TraceTimeline, apiGet, mono, serif, useT, type ColumnDef, type TimelineEvent, SPACE, TYPE,
 } from "../../_kit";
 import {
@@ -28,15 +28,6 @@ import { useErrorClassText } from "./useErrorClassText";
 type Row = TraceEvent & { _i: number };
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
-
-function Line({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ display: "flex", gap: SPACE.sm, fontSize: TYPE.small, padding: `${SPACE["2xs"]} 0`, flexWrap: "wrap" }}>
-      <span style={{ color: K.muted, minWidth: 110 }}>{label}</span>
-      <span style={{ color: K.body, minWidth: 0, overflowWrap: "anywhere" }}>{children}</span>
-    </div>
-  );
-}
 
 export default function TraceDrawer({ target, onClose }: { target: TraceTarget; onClose: () => void }) {
   const t = useT(M);
@@ -142,40 +133,40 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
         {data && (
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}
             data-testid="ai-gateway-trace-ready">
-            <div>
+            <FactList layout="rows">
               {job && (
-                <Line label={t("traceJob")}>
+                <Fact label={t("traceJob")}>
                   <span style={{ fontFamily: mono }}>{job.id}</span>{" · "}
                   <a href={`/admin/jobs?job=${encodeURIComponent(job.id)}`} style={{ color: K.accentDeep }}>
                     {t("traceOpenJob")}</a>
                   {" · "}
                   <a href={callsHref({ job_id: job.id })} style={{ color: K.accentDeep }}>{t("tabCalls")}</a>
-                </Line>
+                </Fact>
               )}
               {job && data.window && (
-                <Line label={t("traceWindow")}>
+                <Fact label={t("traceWindow")}>
                   <DateText value={data.window.from} withTime /> → <DateText value={job.finished_at} withTime />
-                </Line>
+                </Fact>
               )}
               {tour && (
-                <Line label={t("traceTour")}>
+                <Fact label={t("traceTour")}>
                   <span style={{ fontFamily: mono }}>{tour.id}</span>{" · "}{t("traceTourJobs", tour.jobs_total)}
-                </Line>
+                </Fact>
               )}
               {tour && tour.jobs.length > 0 && (
-                <Line label={t("traceJob")}>
+                <Fact label={t("traceJob")}>
                   <span style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
                     {tour.jobs.slice(0, 12).map((j) => (
                       <a key={j.id} href={traceHref(j.id)} style={{ color: K.accentDeep, fontFamily: mono, fontSize: TYPE.caption }}
                         title={j.id}>{j.kind}</a>
                     ))}
                   </span>
-                </Line>
+                </Fact>
               )}
-              <Line label={t("colCost")}>
+              <Fact label={t("colCost")}>
                 <strong style={{ color: K.ink }}>{t("traceTotals", data.totals.events, formatUsd(data.totals.cost_usd))}</strong>
-              </Line>
-            </div>
+              </Fact>
+            </FactList>
             <div>
               <Eyebrow>{t("traceSources")}</Eyebrow>
               <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>

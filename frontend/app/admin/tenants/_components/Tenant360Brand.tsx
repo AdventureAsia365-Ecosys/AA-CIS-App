@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, Field, Input, K, SPACE, Spinner, TYPE, Textarea, mono, space, useFormat, useT } from "../../../_kit";
+import { Button, Fact, FactList, Field, Input, K, SPACE, Spinner, TYPE, Textarea, mono, space, useFormat, useT } from "../../../_kit";
 import { TEN } from "../messages";
 import { PanelError, PanelLoading } from "./PanelState";
 import { Tenant360VoiceSections } from "./Tenant360VoiceSummary";
@@ -20,15 +20,6 @@ type Tr = ReturnType<typeof useT<typeof TEN.en>>;
 
 /** The system prompt is long: the read view shows its start, Edit shows all of it. */
 const PROMPT_PREVIEW = 400;   // technical-constant: a text preview, not a limit
-
-function Block({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: SPACE.xs }}>{label}</div>
-      {children}
-    </div>
-  );
-}
 
 function Chips({ items, background, color }: { items: string[]; background: string; color: string }) {
   return (
@@ -83,7 +74,7 @@ function BrandView({ rules, saved, reading, onEdit }: { rules: Rules; saved: boo
       {saved && <span role="status" style={{ fontSize: TYPE.caption, color: K.success }}>{t("saved")}</span>}
       {blocks.length === 0
         ? <div style={{ padding: `${space(5)} 0`, textAlign: "center", fontSize: TYPE.caption, color: K.muted }}>{t("noBrand")}</div>
-        : blocks.map((b) => <Block key={b.label} label={b.label}>{b.body}</Block>)}
+        : <FactList>{blocks.map((b) => <Fact key={b.label} label={b.label} wide>{b.body}</Fact>)}</FactList>}
     </div>
   );
 }

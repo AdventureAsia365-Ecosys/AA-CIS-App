@@ -62,6 +62,10 @@ export const fieldStyle: React.CSSProperties = {
 
 export const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5, fontFamily: sans };
 
+/** A field's error, announced when it appears: the kit Field only links it to the control, and a refused save leaves the
+ *  focus on the Save button. */
+const spoken = (error: string | null | undefined | false) => (error ? <span role="alert">{error}</span> : null);
+
 // ── the drawer ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 export const groupKeyOf = (groupKey: string) => ["aa-content-group", groupKey] as const;
@@ -248,13 +252,13 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
         </div>
       )}
 
-      <Field label={t("fieldTitle")} error={(dirty && problems.title) || fieldError("title")}>
+      <Field label={t("fieldTitle")} error={spoken((dirty && problems.title) || fieldError("title"))}>
         <Input id={fid("title")} type="text" autoComplete="off" value={form.title} readOnly={!editable}
           onChange={(e) => edit({ title: e.target.value })} style={fieldStyle} maxLength={400} />
       </Field>
 
       <Field as="div" label={t("text")}
-        error={problems.body_markdown ?? fieldError("body_markdown")}
+        error={spoken(problems.body_markdown ?? fieldError("body_markdown"))}
         hint={t("textHint", form.body_markdown.length.toLocaleString("en"), BODY_MAX.toLocaleString("en"))}>
         <div style={{ display: "flex", gap: SPACE.xs }} role="tablist" aria-label={t("textView")}>
           <Button size="sm" variant={preview ? "ghost" : "secondary"} onClick={() => setPreview(false)}>{t("write")}</Button>
@@ -290,7 +294,7 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
         )
       )}
 
-      <Field as="div" label={t("countries")} error={fieldError("applies_to.country_codes")}
+      <Field as="div" label={t("countries")} error={spoken(fieldError("applies_to.country_codes"))}
         hint={form.country_codes.length ? null : t("noCountries")}>
         <div id={fid("countries")} role="group" aria-label={t("countries")} style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
           {countryOptions(form.country_codes, tx.lang).map((c) => {
@@ -308,7 +312,7 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
       </Field>
 
       <Field label={t("tours")}
-        error={problems["applies_to.tours"] ?? fieldError("applies_to.tours")}
+        error={spoken(problems["applies_to.tours"] ?? fieldError("applies_to.tours"))}
         hint={t("toursHint")}>
         <Textarea id={fid("tours")} value={form.tours_text} readOnly={!editable} rows={2}
           onChange={(e) => edit({ tours_text: e.target.value })}

@@ -29,7 +29,7 @@ import { useMemo, useRef, useState } from "react";
 import {
   formatUsd, ApiError, Badge, Button, DataTable, Drawer, K, RADIUS, SkeletonBar, SkeletonStyle, apiGet, apiSend,
   mono, sans, useFormat, useAdminIdentity, useT, useToast, type ColumnDef, Checkbox, Input, Select, SPACE, TYPE,
-  Callout, Field, Section,
+  Callout, Field, KpiTile, Section,
 } from "../../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -202,22 +202,12 @@ function Loading() {
 
 // ── 1. Usage meters ───────────────────────────────────────────────────────────────────────────────
 
-function Tile({ label, value, sub, children }: { label: string; value: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
-  return (
-    <div style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: `${SPACE.sm} ${SPACE.sm}`, minWidth: 0 }}>
-      <div style={{ fontSize: TYPE.caption, color: K.muted }}>{label}</div>
-      <div style={{ fontSize: TYPE.h3, fontWeight: 700, color: K.ink, marginTop: SPACE["2xs"] }}>{value}</div>
-      {sub && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>{sub}</div>}
-      {children}
-    </div>
-  );
-}
-
+/** The share used, under a tile's number (inside the tile's hint line, so it needs its own width). */
 function Bar({ value, warn }: { value: number; warn: boolean }) {
   return (
-    <div aria-hidden style={{ height: 6, borderRadius: 3, background: K.line, marginTop: SPACE.xs, overflow: "hidden" }}>
-      <div style={{ width: `${value}%`, height: "100%", background: warn ? K.amber : K.accent }} />
-    </div>
+    <span aria-hidden style={{ display: "block", width: 120, maxWidth: "100%", height: 6, borderRadius: 3, background: K.line, marginTop: SPACE.xs, overflow: "hidden" }}>
+      <span style={{ display: "block", width: `${value}%`, height: "100%", background: warn ? K.amber : K.accent }} />
+    </span>
   );
 }
 
@@ -230,19 +220,19 @@ function UsageSection({ q }: { q: Q<AgencyUsage> }) {
     <Section title={t("usage")} testId="crm-usage" bodyStyle={sectionBody}
       actions={u ? <span style={noteStyle}>{t("period", u.period_start?.slice(0, 10) ?? "", u.period_end?.slice(0, 10) ?? "")}</span> : undefined}>
       {q.isLoading ? <Loading /> : q.isError ? <Callout tone="danger" role="alert">{errText(q.error)}</Callout> : u ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))", gap: SPACE.sm }}>
-          <Tile label={t("seats")} value={`${u.seats_used} / ${u.seats_allowed}`}>
-            <Bar value={pct(u.seats_used, u.seats_allowed)} warn={u.seats_used >= u.seats_allowed} />
-          </Tile>
-          <Tile label={t("activeMembers")} value={u.active_members_30d} />
-          <Tile label={t("storage")} value={formatBytes(u.storage_bytes)} />
-          <Tile label={t("aiSpend")} value={formatUsd(u.ai_cost_usd_month, { form: "whole" })} sub={t("ofBudget", formatUsd(u.ai_budget_usd_month))}>
-            <Bar value={usdPct(u.ai_cost_usd_month, u.ai_budget_usd_month)} warn={usdPct(u.ai_cost_usd_month, u.ai_budget_usd_month) >= 80} />
-          </Tile>
-          <Tile label={t("failedJobs24")} value={<span style={{ color: u.failed_jobs_24h ? K.danger : K.ink }}>{u.failed_jobs_24h}</span>} />
-          <Tile label={t("inboundMail")} value={u.inbound_mail_30d || "—"}
-            sub={u.inbound_mail_30d ? undefined : t("notTracked")} />
-          <Tile label={t("lastActivity")} value={<span style={{ fontSize: TYPE.small }}>{u.last_activity_at ? formatDateTime(u.last_activity_at) : t("none")}</span>} />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: SPACE.sm }}>
+          <KpiTile size="sm" label={t("seats")} value={`${u.seats_used} / ${u.seats_allowed}`}
+            hint={<Bar value={pct(u.seats_used, u.seats_allowed)} warn={u.seats_used >= u.seats_allowed} />} />
+          <KpiTile size="sm" label={t("activeMembers")} value={u.active_members_30d} />
+          <KpiTile size="sm" label={t("storage")} value={formatBytes(u.storage_bytes)} />
+          <KpiTile size="sm" label={t("aiSpend")} value={formatUsd(u.ai_cost_usd_month, { form: "whole" })}
+            hint={<>{t("ofBudget", formatUsd(u.ai_budget_usd_month))}
+              <Bar value={usdPct(u.ai_cost_usd_month, u.ai_budget_usd_month)} warn={usdPct(u.ai_cost_usd_month, u.ai_budget_usd_month) >= 80} /></>} />
+          <KpiTile size="sm" label={t("failedJobs24")} value={u.failed_jobs_24h}
+            valueTone={u.failed_jobs_24h ? "danger" : undefined} tone="accent" />
+          <KpiTile size="sm" label={t("inboundMail")} value={u.inbound_mail_30d || "—"}
+            hint={u.inbound_mail_30d ? undefined : t("notTracked")} />
+          <KpiTile size="sm" label={t("lastActivity")} value={<span style={{ fontSize: TYPE.small }}>{u.last_activity_at ? formatDateTime(u.last_activity_at) : t("none")}</span>} />
         </div>
       ) : null}
     </Section>
