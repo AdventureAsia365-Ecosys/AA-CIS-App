@@ -52,11 +52,11 @@ export default function ToursMissingPage() {
       />
       <Filters data={query.data} />
       {query.error ? (
-        <div data-testid="tours-missing-error">
+        <div data-testid="tours-missing-error" style={{ marginTop: SPACE.lg }}>
           <ErrorState message={(query.error as Error).message || t("loadError")} onRetry={() => void query.refetch()} />
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg, marginTop: SPACE.lg }}>
           <Totals data={data} />
           {data && <Notices data={data} />}
           {!filter.country && <CountriesTable data={data} item={filter.item} />}

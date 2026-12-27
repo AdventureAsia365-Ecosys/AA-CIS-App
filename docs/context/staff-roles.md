@@ -839,6 +839,12 @@ good 24 h; `?refresh=1` recomputes the fast tier only when older than 15 s). A f
 `timeout: time_budget`); only a final answer is `unavailable` (`contract_view_missing` for an owner view not applied
 yet, `cognito_session_required`, no tenant pool), a busy catalog gate or any CRM non-200 is `error` (cached 60 s,
 never the last good copy). $0: no model call, no DFS.
+**Tours missing data (AA-1316).** `GET /admin/tours-missing-data` (`content.read`; reference price items only with
+`reference_price.read`) feeds `/admin/tours`: live tours per country, tours with a gap, the count per item, and the
+tours of a filter, most gaps first. `api/services/tours_missing.py` runs the data coverage statements grouped by tour
+(`data_coverage/by_tour.py`), so Data coverage, the tour workspace and this page share one definition of "missing". A
+source that fails is "not known", never 0. The menu entry carries `withTab: "master-content"`: it is not a tab an
+administrator sets, it shows to whoever has Master Content, and a tour's workspace stays outside the tabs.
 **Ecosystem status (AA-1140, S289).** `/admin/overview` is the Ecosystem status page (S285 advisory, mockup v2):
 one verdict and its Needs attention list, app tiles, golden-signal charts with deploy ticks, alarm bands, warn /
 critical lines and headroom, the services grid with an uptime strip against the objective, shared resources, job
