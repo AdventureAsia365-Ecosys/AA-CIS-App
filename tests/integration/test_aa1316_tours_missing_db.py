@@ -157,6 +157,21 @@ async def test_the_country_counts_add_up_to_the_data_coverage_rows(conn, monkeyp
 
 
 @pytest.mark.asyncio
+async def test_without_a_recorded_kept_set_an_old_writer_is_a_gap_not_unknown(conn, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(src, "CIS_CONCURRENCY", 1)
+    keys = await _seed(conn)
+    await conn.execute("DELETE FROM shared.rerun_wave WHERE name = 'aa645-kept-on-v1'")
+    pool = _Pool(conn)
+    report = await TM.report(pool, None)
+    entries = {t["catalog_key"]: t for t in report["tours"]}
+    assert "master.writer_v2" in entries[keys[1]]["items"] and "master.writer_v2" in entries[keys[4]]["items"]
+    current = entries[keys[0]]
+    assert "master.writer_v2" not in current["items"] and "master.writer_v2" not in current["unknown"]
+    item = {i["id"]: i for i in TM.view(report, reference_price_read=True)["items"]}["master.writer_v2"]
+    assert item["missing"] >= 2 and (item["expected"], item["unknown"], item["reason"]) == (0, 0, None)
+
+
+@pytest.mark.asyncio
 async def test_the_statements_do_not_grow_with_the_tours(conn, monkeypatch):  # noqa: F811 — the imported fixture
     monkeypatch.setattr(src, "CIS_CONCURRENCY", 1)
     seen: list[str] = []
