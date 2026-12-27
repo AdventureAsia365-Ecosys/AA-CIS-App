@@ -303,6 +303,22 @@ function HistorySection({ w, t, tourKey }: { w: Workspace; t: T; tourKey: string
   );
 }
 
+/** The tour's state, and the way to the version that waits for review. */
+function HeaderBadges({ w, t }: { w: Workspace; t: T }) {
+  const s = w.summary;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
+      <Badge tone={stateTone(s.state)}>{t(STATE_LABEL[s.state])}</Badge>
+      {s.locked && <Badge tone="warning">{t("locked")}</Badge>}
+      {s.entry_origin === "manual" && <Badge tone="info">{t("handMade")}</Badge>}
+      {(w.history.waiting?.reviews?.length ?? 0) > 0 && (
+        <KitLink href={`#${HISTORY_ID}`} style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.accentDeep }}>
+          {t("waitingBadge")}</KitLink>
+      )}
+    </div>
+  );
+}
+
 function TourPage({ tourKey }: { tourKey: string }) {
   const t = useT(TW);
   const q = useQuery({
@@ -341,17 +357,7 @@ function TourPage({ tourKey }: { tourKey: string }) {
         documentTitle={`${s.name} · ${t("documentTitle")}`}
         back={back}
         description={t("description")}
-        actions={(
-          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
-            <Badge tone={stateTone(s.state)}>{t(STATE_LABEL[s.state])}</Badge>
-            {s.locked && <Badge tone="warning">{t("locked")}</Badge>}
-            {s.entry_origin === "manual" && <Badge tone="info">{t("handMade")}</Badge>}
-            {(w.history.waiting?.reviews?.length ?? 0) > 0 && (
-              <KitLink href={`#${HISTORY_ID}`} style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.accentDeep }}>
-                {t("waitingBadge")}</KitLink>
-            )}
-          </div>
-        )}
+        actions={<HeaderBadges w={w} t={t} />}
       />
       <div style={{ display: "grid", gap: SPACE.lg }}>
         <MissingSection w={w} t={t} />

@@ -47,21 +47,45 @@ const NOTE = { margin: 0, fontSize: TYPE.small, color: K.ink, overflowWrap: "any
 
 const findingsKey = (id: string) => ["review-findings", id] as const;   // the review page's own cache key
 
-function SentLine({ item, ws, waiting }: { item: ReviewItem; ws: ReviewWorkspace | undefined; waiting: Waiting | undefined }) {
+function When({ at }: { at: string | null | undefined }) {
+  return <>{" · "}{at ? <DateText value={at} /> : "—"}</>;
+}
+
+type SentMark = NonNullable<Waiting["draft"]>;
+
+/** "Edited by a person as draft v5 · sent for approval by … · date" (the send part only for a mark that covers it). */
+function DraftLine({ version, mark }: { version: number; mark: SentMark | null }) {
+  const t = useT(HR);
+  return (
+    <>
+      {t("editedAs", version)}
+      {mark && <>{" · "}{mark.sent_by ? t("draftSentBy", mark.sent_by) : t("draftSent")}<When at={mark.sent_at} /></>}
+    </>
+  );
+}
+
+/** The send mark of the tour's open draft, or null when it was never sent or changed since. */
+function currentMark(waiting: Waiting | undefined): SentMark | null {
+  const mark = waiting?.draft;
+  return mark?.current ? mark : null;
+}
+
+function markOf(waiting: Waiting | undefined, version: number): SentMark | null {
+  const mark = currentMark(waiting);
+  return mark?.version_num === version ? mark : null;
+}
+
+function SentLine({ item, draft, waiting }: { item: ReviewItem; draft: ReviewWorkspace["draft"]; waiting: Waiting | undefined }) {
   const t = useT(HR);
   const sent = waiting?.reviews?.find((r) => r.id === item.id);
-  const at = sent?.sent_at ?? item.raw.created_at;
-  const draft = ws?.draft && waiting?.draft?.current && waiting.draft.version_num === ws.draft.version_num ? waiting.draft : null;
   return (
     <>
       <p style={NOTE} data-testid="tw-held-sent">
-        {sent?.sent_by ? t("sentBy", sent.sent_by) : t("sentByNobody")}{" · "}{at ? <DateText value={at} /> : "—"}
+        {sent?.sent_by ? t("sentBy", sent.sent_by) : t("sentByNobody")}<When at={sent?.sent_at ?? item.raw.created_at} />
       </p>
-      {ws?.draft && (
+      {draft && (
         <p style={NOTE} data-testid="tw-held-draft">
-          {t("editedAs", ws.draft.version_num)}
-          {draft && <>{" · "}{draft.sent_by ? t("draftSentBy", draft.sent_by) : t("draftSent")}
-            {" · "}{draft.sent_at ? <DateText value={draft.sent_at} /> : "—"}</>}
+          <DraftLine version={draft.version_num} mark={markOf(waiting, draft.version_num)} />
         </p>
       )}
     </>
@@ -239,7 +263,7 @@ function HeldVersion({ item, waiting, report }: { item: ReviewItem; waiting: Wai
   return (
     <div data-testid="tw-held-version" style={{ display: "grid", gap: SPACE.sm }}>
       <h3 style={{ margin: 0, fontSize: TYPE.h3, color: K.ink }}>{t("title", item.version_num)}</h3>
-      <SentLine item={item} ws={ws} waiting={waiting} />
+      <SentLine item={item} draft={ws?.draft ?? null} waiting={waiting} />
       <Why item={item} />
       {body}
     </div>
@@ -256,35 +280,23 @@ function Failed({ onRetry, children }: { onRetry: () => void; children?: ReactNo
 }
 
 /** A draft a writer sent for approval on a tour with no waiting review: it is published where it was written. */
-function SentDraft({ draft, tourId }: { draft: Waiting["draft"]; tourId: string }) {
+function SentDraft({ mark, tourId }: { mark: SentMark; tourId: string }) {
   const t = useT(HR);
-  if (!draft?.current) return null;
   return (
     <p style={NOTE} data-testid="tw-sent-draft">
-      {t("editedAs", draft.version_num)}{" · "}{draft.sent_by ? t("draftSentBy", draft.sent_by) : t("draftSent")}{" · "}
-      {draft.sent_at ? <DateText value={draft.sent_at} /> : "—"}{" "}
+      <DraftLine version={mark.version_num} mark={mark} />{" "}
       <KitLink href={`/admin/master-content?tour=${encodeURIComponent(tourId)}`}
         style={{ fontWeight: 600, color: K.accentDeep }}>{t("openDraft")}</KitLink>
     </p>
   );
 }
 
-export function HeldReview({ w, tourKey }: { w: Workspace; tourKey: string }) {
-  const tm = useT(M);
-  const lang = useLang();
+/** What the last decision did, and `report`: say it, read the tour and its reviews again, then put the focus on what was
+ *  said (the button that had it may be gone). */
+function useOutcome(tourKey: string) {
   const qc = useQueryClient();
-  const tourId = w.summary.tour_id;
-  const waiting = w.history.waiting;
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const said = useRef<HTMLDivElement>(null);
-  // Under the queue's own key, so a decision on either page reads both again.
-  const q = useQuery({
-    queryKey: ["review-queue", "tour", tourId],
-    queryFn: () => fetchReviewQueue({ status: "pending", page: 1, pageSize: PENDING_ROWS, tourId }),
-    refetchOnMount: "always",
-  });
-  // After a decision or a refusal: say it, read the tour and its reviews again, then put the focus on what was said (the
-  // button that had it may be gone).
   const report = useCallback<Report>(async (o) => {
     setOutcome(o);
     await Promise.all([["review-queue"], ["review-queue-sync"], ["review-findings"], ["tour-workspace", tourKey]]
@@ -292,20 +304,44 @@ export function HeldReview({ w, tourKey }: { w: Workspace; tourKey: string }) {
     // after React has shown the new answers: a refusal keeps its dialog, and the focus in it
     setTimeout(() => { if (!document.querySelector('[role="dialog"]')) said.current?.focus(); }, 0);
   }, [qc, tourKey]);
-  const items = (q.data?.data ?? []).map((r) =>
+  return { outcome, said, report };
+}
+
+/** The waiting reviews of the tour, under the queue's own key, so a decision on either page reads both again. */
+function useWaitingRows(tourId: string) {
+  const tm = useT(M);
+  const lang = useLang();
+  const q = useQuery({
+    queryKey: ["review-queue", "tour", tourId],
+    queryFn: () => fetchReviewQueue({ status: "pending", page: 1, pageSize: PENDING_ROWS, tourId }),
+    refetchOnMount: "always",
+  });
+  const items = q.data?.data.map((r) =>
     mapRow(r, { untitledTour: tm("untitledTour"), unknownCountry: tm("unknownCountry"), lang }));
-  const shown = outcome !== null || items.length > 0 || q.isError || !!waiting?.draft?.current;
+  return { items, failed: q.isError && !q.data, retry: () => void q.refetch() };
+}
+
+function OutcomeNote({ outcome }: { outcome: Outcome | null }) {
+  if (!outcome) return null;
+  return (
+    <Callout tone={outcome.tone} role={outcome.tone === "danger" ? "alert" : "status"} title={outcome.title}
+      testId="tw-held-outcome">{outcome.text}</Callout>
+  );
+}
+
+export function HeldReview({ w, tourKey }: { w: Workspace; tourKey: string }) {
+  const tourId = w.summary.tour_id;
+  const waiting = w.history.waiting;
+  const { outcome, said, report } = useOutcome(tourKey);
+  const { items, failed, retry } = useWaitingRows(tourId);
+  const sent = items?.length === 0 ? currentMark(waiting) : null;
+  const shown = [outcome, failed, sent, items?.length].some(Boolean);
   return (
     <div style={shown ? { display: "grid", gap: SPACE.md, marginBottom: SPACE.lg } : undefined} data-testid="tw-held">
-      <div ref={said} tabIndex={-1} style={{ outlineOffset: 2 }}>
-        {outcome && (
-          <Callout tone={outcome.tone} role={outcome.tone === "danger" ? "alert" : "status"} title={outcome.title}
-            testId="tw-held-outcome">{outcome.text}</Callout>
-        )}
-      </div>
-      {q.isError && !q.data && <Failed onRetry={() => void q.refetch()} />}
-      {items.map((item) => <HeldVersion key={item.id} item={item} waiting={waiting} report={report} />)}
-      {q.data && items.length === 0 && <SentDraft draft={waiting?.draft ?? null} tourId={tourId} />}
+      <div ref={said} tabIndex={-1} style={{ outlineOffset: 2 }}><OutcomeNote outcome={outcome} /></div>
+      {failed && <Failed onRetry={retry} />}
+      {items?.map((item) => <HeldVersion key={item.id} item={item} waiting={waiting} report={report} />)}
+      {sent && <SentDraft mark={sent} tourId={tourId} />}
     </div>
   );
 }

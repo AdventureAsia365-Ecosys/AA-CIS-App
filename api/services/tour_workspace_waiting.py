@@ -1,8 +1,9 @@
 """AA-1304: who sent the version of a tour that waits for review, and when (History & approvals of the tour workspace).
 
-Two things can wait: a pending Review Queue row (the time is the row's; the person is who started the rewrite, from the
-newest ``s1_rewrite`` job of the tour queued before the row, null when that job is gone or no person started it) and an
-open hand-edited draft a writer sent for approval (the draft's own send mark, services/content_generation/to_publish.py).
+Two things can wait: a pending Review Queue row (the time is the row's; the person is who started the rewrite, from
+the newest ``s1_rewrite`` job of the tour queued before the row, null when that job is gone or no person started it)
+and an open hand-edited draft a writer sent for approval (the draft's own send mark,
+services/content_generation/to_publish.py).
 Read only. Whether and by whom the version may be decided is not here: the page asks the Review Queue's own reads.
 """
 from __future__ import annotations
@@ -43,8 +44,8 @@ def _sent_draft(row: Any) -> Optional[dict]:
 
 
 async def read(conn: Any, tour_id: str) -> dict:
-    """``{reviews: [{id, sent_at, sent_by}], draft: {version_num, base_version_num, sent_at, sent_by, current} | None}``;
-    ``sent_by`` is the person's name, or None."""
+    """``{reviews: [{id, sent_at, sent_by}], draft}``; draft: ``{version_num, base_version_num, sent_at, sent_by,
+    current}`` or None. ``sent_by`` is the person's name, or None."""
     from services.quality.sentence_answers import names_of
 
     pending = list(await conn.fetch(PENDING_SQL, tour_id))

@@ -204,6 +204,19 @@ test("somebody else decided first: a refused send back keeps the note until the 
   await expect(page.getByTestId("tw-held-version")).toHaveCount(0);
 });
 
+test("a draft sent for approval with no waiting review is named, with the way to publish it", async ({ page }) => {
+  const s = await api(page, clean());
+  s.open = false;
+  const t = tour(false);
+  const mark = { version_num: 6, base_version_num: 4, sent_at: SENT, sent_by: "Lan Vo", current: true };
+  await page.route(`**/api/admin/tour-workspace/${KEY}`, (r) => r.fulfill({ json: { ...t, history: { ...t.history,
+    waiting: { available: true, reviews: [], draft: mark } } } }));
+  await page.goto(`/admin/tours/${KEY}`, { waitUntil: "load" });
+  const line = page.getByTestId("tw-sent-draft");
+  await expect(line).toContainText("Edited by a person as draft v6 · sent for approval by Lan Vo · 17 Dec 2026", { timeout: 20_000 });
+  await expect(line.getByRole("link", { name: "Open the draft" })).toHaveAttribute("href", `/admin/master-content?tour=${TOUR_ID}`);
+});
+
 for (const [width, height] of [[1440, 900], [390, 844]] as const) {
   for (const scheme of ["light", "dark"] as const) {
     test(`Vietnamese, ${width}px, ${scheme}: words, no sideways scroll, axe`, async ({ page, context, baseURL }) => {
