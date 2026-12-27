@@ -209,6 +209,17 @@ def test_throttle_is_per_identity_not_per_ip(issuer):
     assert _post(client, other).status_code != 429  # another person behind the same NAT address is not blocked
 
 
+def test_the_list_never_uses_up_the_sign_ins(issuer, monkeypatch):
+    # AA-1470: each studio entry asks for the list about twice; with one shared count, repeated entries got 429.
+    monkeypatch.setattr(tenant_session.time, "time", lambda now=time.time(): now)
+    client, _ = _client([_row(T1, M1)])
+    token = issuer.token()
+    asked = [client.get("/auth/tenant-memberships", headers={"Authorization": f"Bearer {token}"}).status_code
+             for _ in range(tenant_session.LIST_LIMIT_PER_MIN + 1)]
+    assert asked == [200] * tenant_session.LIST_LIMIT_PER_MIN + [429]
+    assert _post(client, token).status_code == 200
+
+
 def test_throttle_fails_open_without_redis(issuer):
     class Broken:
         async def incr(self, key):
