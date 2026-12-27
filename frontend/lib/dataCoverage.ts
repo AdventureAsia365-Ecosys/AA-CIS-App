@@ -155,6 +155,22 @@ export function groupGaps(group: CoverageGroup): number {
   return group.rows.filter((r) => r.status === "gap").length;
 }
 
+export interface GapRow extends CoverageRow {
+  stage: string;
+}
+
+/** How much a row misses beyond its expected gap; the order of the queue. */
+function overGap(row: CoverageRow): number {
+  return (row.missing ?? 0) - (row.expected_gap ?? 0);
+}
+
+/** AA-1316: what is missing, every stage in one list. Defects first, then known work; the largest gap first in each. */
+export function gapQueue(data: Pick<DataCoverageResponse, "groups">): GapRow[] {
+  return data.groups
+    .flatMap((g) => g.rows.filter((r) => r.status === "gap").map((r) => ({ ...r, stage: g.label })))
+    .sort((a, b) => Number(a.kind === "backlog") - Number(b.kind === "backlog") || overGap(b) - overGap(a));
+}
+
 /** True when every row of a group is n/a with one reason: the page then shows that reason once. */
 export function groupUnavailableReason(group: CoverageGroup, w: DcWords = DC_WORDS): string | null {
   if (!group.rows.length || group.rows.some((r) => r.status !== "na")) return null;

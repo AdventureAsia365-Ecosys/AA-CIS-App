@@ -14,6 +14,7 @@ import {
   formatOf,
   formatPct,
   formatUtcTime,
+  gapQueue,
   groupGaps,
   groupUnavailableReason,
   statusBadge,
@@ -79,4 +80,19 @@ test("CSV holds every row of every stage, in page order", () => {
   assert.equal(of.value(rows[2]), 30);
   assert.equal(of.value(rows[0]), 892);
   assert.ok(CSV_COLUMNS.some((c) => c.header === "Expected gap") && CSV_COLUMNS.some((c) => c.header === "Source"));
+});
+
+test("the queue: only gaps, defects before known work, the largest gap over what is expected first", () => {
+  const gap = (id, over = {}) => row({ id, status: "gap", expected_gap: 0, ...over });
+  const groups = [
+    { id: "raw", label: "Raw", note: null, rows: [row({ id: "fine" }), gap("small", { missing: 3 }), row({ id: "na", status: "na", missing: null })] },
+    { id: "crm", label: "CRM", note: null, rows: [
+      gap("work", { kind: "backlog", missing: 900 }), gap("mostly-expected", { missing: 50, expected_gap: 49 }),
+      gap("large", { missing: 40, expected_gap: null }), gap("no-count", { missing: null }), row({ id: "info", status: "info" }),
+    ] },
+  ];
+  const queue = gapQueue({ groups });
+  assert.deepEqual(queue.map((r) => r.id), ["large", "small", "mostly-expected", "no-count", "work"]);
+  assert.deepEqual(queue.map((r) => r.stage), ["CRM", "Raw", "CRM", "CRM", "CRM"]);
+  assert.deepEqual(gapQueue({ groups: [] }), []);
 });
