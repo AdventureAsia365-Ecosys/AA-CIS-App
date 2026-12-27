@@ -8,12 +8,12 @@
 
 import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
-import { Button, K, mono, useT, Checkbox, Input, SPACE, TYPE } from "../../../_kit";
+import { Button, K, mono, useT, Checkbox, Input, SPACE, TYPE, Callout, Section } from "../../../_kit";
 import {
   FINGERPRINT_CONFIRM_CHARS, applyBody, applyFormProblems, applyGate, jobSubject, suggestedSnapshotId,
   totalsRows, totalsSentence, type ApplyForm, type ErasureJob, type ErasureSettings,
 } from "@/lib/dataErasure";
-import { Notice, Section, hintStyle, inputStyle, labelStyle, useErasureWords } from "./erasureUi";
+import { hintStyle, inputStyle, labelStyle, useErasureWords, NOTICE_GAP, SECTION_GAP } from "./erasureUi";
 import { ER } from "./messages";
 
 export type SendResult = { ok: true; data: Record<string, unknown> } | { ok: false; status: number; message: string };
@@ -58,9 +58,9 @@ export default function ApplyPanel({ job, settings, now, history, subjectName, s
   };
 
   return (
-    <Section title={<span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}><ShieldAlert size={15} /> {t("applyErasure")}</span>} testId="erasure-apply">
+    <Section style={SECTION_GAP} title={<span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}><ShieldAlert size={15} /> {t("applyErasure")}</span>} testId="erasure-apply">
       {!gate.open ? (
-        <Notice tone="warning" testId="erasure-apply-locked">
+        <Callout tone="warning" testId="erasure-apply-locked" role="alert" style={NOTICE_GAP}>
           <strong>{t("applyUnavailable")}</strong>
           <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>
             {gate.reasons.map((r) => <li key={r}>{r}</li>)}
@@ -70,16 +70,16 @@ export default function ApplyPanel({ job, settings, now, history, subjectName, s
               {t("turnOnHow")}
             </div>
           )}
-        </Notice>
+        </Callout>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
-          <Notice tone="danger">
+          <Callout tone="danger" role="alert" style={NOTICE_GAP}>
             {t("aboutToErase")}{" "}
             <strong data-testid="erasure-apply-subject" style={{ overflowWrap: "anywhere" }}>{subjectName}</strong>.{" "}
             {t("cannotUndo")}{subject === "tenant" ? t("tenantNoRestore") : ""}{t("beforeStart")}{" "}
             <span style={{ fontFamily: mono }}>aws rds create-db-snapshot …</span>{t("applyRunsOnce")}
-          </Notice>
-          {gate.warnings.map((w) => <Notice key={w} tone="warning">{w}</Notice>)}
+          </Callout>
+          {gate.warnings.map((w) => <Callout key={w} tone="warning" role="alert" style={NOTICE_GAP}>{w}</Callout>)}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: SPACE.md }}>
             <label style={labelStyle}>
               {t("firstChars", FINGERPRINT_CONFIRM_CHARS)}
@@ -139,7 +139,7 @@ export default function ApplyPanel({ job, settings, now, history, subjectName, s
               {problems.map((p) => <li key={p}>{p}</li>)}
             </ul>
           )}
-          {error && <Notice tone="danger" testId="erasure-apply-error">{error}</Notice>}
+          {error && <Callout tone="danger" testId="erasure-apply-error" role="alert" style={NOTICE_GAP}>{error}</Callout>}
           <div>
             <Button variant="danger" onClick={submit} disabled={problems.length > 0 || busy}>
               {busy ? t("starting") : t("applyErasure")}

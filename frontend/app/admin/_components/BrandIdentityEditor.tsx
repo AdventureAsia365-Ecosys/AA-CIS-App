@@ -14,8 +14,8 @@ import { Plus, Trash2, ChevronDown, ChevronUp, RefreshCw, Upload, X } from "luci
 import { can } from "@/lib/rbac";
 import { M } from "./BrandIdentityEditor.messages";
 import {
-  Badge, Button, IconButton, K, KX, LinkButton, Pressable, Section, alpha, sans, serif, Input, Textarea, useConfirm,
-  useAdminIdentity, useT, SPACE, TYPE, space, FRAME_PADDING,
+  Badge, Button, IconButton, K, KX, LinkButton, Pressable, Section, alpha, sans, serif, Input, Textarea,
+  useConfirm, useAdminIdentity, useT, SPACE, TYPE, space, FRAME_PADDING, Field,
 } from "../../_kit";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -120,16 +120,7 @@ function TagsInput({ value, onChange, placeholder, readOnly }: {
 
 // ─── Field helpers ────────────────────────────────────────────────────────────
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ marginBottom: SPACE.lg }}>
-      <label style={{ display: "block", fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: SPACE.xs }}>
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
+const FIELD_GAP: React.CSSProperties = { marginBottom: SPACE.lg };
 
 const inputStyle: React.CSSProperties = {
   width: "100%", padding: `${SPACE.sm} ${SPACE.md}`, border: `1px solid ${K.line}`,
@@ -654,7 +645,7 @@ export default function BrandIdentityEditor() {
 
                 <Section style={{ marginBottom: space(5) }}>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: `0 ${SPACE.xl}` }}>
-                    <Field label={t("fBrandName")}>
+                    <Field label={t("fBrandName")} style={FIELD_GAP}>
                       <Input
                         value={form.brand_name}
                         onChange={e => upd("brand_name", e.target.value)}
@@ -663,7 +654,7 @@ export default function BrandIdentityEditor() {
                         style={{ ...inputStyle, opacity: (isNew && !isReadOnly) ? 1 : 0.6 }}
                       />
                     </Field>
-                    <Field label={t("fBrandType")}>
+                    <Field label={t("fBrandType")} style={FIELD_GAP}>
                       <Input
                         value={form.brand_type}
                         onChange={e => upd("brand_type", e.target.value)}
@@ -674,7 +665,7 @@ export default function BrandIdentityEditor() {
                     </Field>
                   </div>
 
-                  <Field label={t("fCoreIdea")}>
+                  <Field label={t("fCoreIdea")} style={FIELD_GAP}>
                     <Textarea
                       value={form.core_idea}
                       onChange={e => upd("core_idea", e.target.value)}
@@ -685,7 +676,7 @@ export default function BrandIdentityEditor() {
                     />
                   </Field>
 
-                  <Field label={t("fTargetMarkets")}>
+                  <Field as="div" label={t("fTargetMarkets")} style={FIELD_GAP}>
                     <TagsInput
                       value={form.target_markets}
                       onChange={v => upd("target_markets", v)}
@@ -695,7 +686,7 @@ export default function BrandIdentityEditor() {
                   </Field>
 
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: `0 ${SPACE.xl}` }}>
-                    <Field label={t("fSegment")}>
+                    <Field label={t("fSegment")} style={FIELD_GAP}>
                       <Textarea
                         value={form.customer_segment}
                         onChange={e => upd("customer_segment", e.target.value)}
@@ -705,7 +696,7 @@ export default function BrandIdentityEditor() {
                         readOnly={isReadOnly}
                       />
                     </Field>
-                    <Field label={t("fMindset")}>
+                    <Field label={t("fMindset")} style={FIELD_GAP}>
                       <Textarea
                         value={form.customer_mindset}
                         onChange={e => upd("customer_mindset", e.target.value)}
@@ -717,7 +708,7 @@ export default function BrandIdentityEditor() {
                     </Field>
                   </div>
 
-                  <Field label={t("fTone")}>
+                  <Field as="div" label={t("fTone")} style={FIELD_GAP}>
                     <TagsInput
                       value={form.tone_of_voice}
                       onChange={v => upd("tone_of_voice", v)}
@@ -726,7 +717,7 @@ export default function BrandIdentityEditor() {
                     />
                   </Field>
 
-                  <Field label={t("fStyle")}>
+                  <Field label={t("fStyle")} style={FIELD_GAP}>
                     <Textarea
                       value={form.writing_style}
                       onChange={e => upd("writing_style", e.target.value)}
@@ -737,7 +728,7 @@ export default function BrandIdentityEditor() {
                     />
                   </Field>
 
-                  <Field label={t("fExamples")}>
+                  <Field label={t("fExamples")} style={FIELD_GAP}>
                     <Textarea
                       value={form.good_examples}
                       onChange={e => upd("good_examples", e.target.value)}
@@ -748,7 +739,7 @@ export default function BrandIdentityEditor() {
                     />
                   </Field>
 
-                  <Field label={t("fShouldWrite")}>
+                  <Field label={t("fShouldWrite")} style={FIELD_GAP}>
                     <Textarea
                       value={form.should_write}
                       onChange={e => upd("should_write", e.target.value)}
@@ -759,7 +750,7 @@ export default function BrandIdentityEditor() {
                     />
                   </Field>
 
-                  <Field label={t("fForbidden")}>
+                  <Field as="div" label={t("fForbidden")} style={FIELD_GAP}>
                     <TagsInput
                       value={form.forbidden_words}
                       onChange={v => upd("forbidden_words", v)}

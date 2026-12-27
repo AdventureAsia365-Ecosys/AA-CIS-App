@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, Section, Textarea, apiGet,
+  formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Fact, FactList, Field, Input, K, Section, Textarea, apiGet,
   apiSend, mono, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { BUDGET_ROW_STATE, CONN_BUDGETS as M } from "./connectionBudgets.messages";
@@ -305,24 +305,16 @@ export function ConnectionBudgetSummary({ connectionKey }: { connectionKey: stri
       <p style={{ ...small, margin: 0 }}>{t("drawerIntro")} <Link href={BUDGETS_TAB_HREF}>{t("drawerOpen")}</Link></p>
       {row && row.total == null && <p style={{ ...small, margin: 0 }}>{t("drawerNone")}</p>}
       {row && row.total != null && (
-        <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: `${SPACE["2xs"]} ${SPACE.md}`, margin: 0, fontSize: TYPE.small }}>
-          <dt style={small}>{t("colTotal")}</dt><dd style={{ margin: 0 }}><Amount value={row.total.usd} empty="—" /></dd>
+        <FactList layout="rows">
+          <Fact label={t("colTotal")}><Amount value={row.total.usd} empty="—" /></Fact>
           {apps.map((app) => (
-            <Pair key={app} label={t("colShare", appLabel(app))}
-              value={row.shares[app]?.usd ?? null} empty={app === "crm" ? formatUsd(0) : t("inPool")} />
+            <Fact key={app} label={t("colShare", appLabel(app))}>
+              <Amount value={row.shares[app]?.usd ?? null} empty={app === "crm" ? formatUsd(0) : t("inPool")} />
+            </Fact>
           ))}
-          <Pair label={t("colCis")} value={row.cis_remainder_usd} empty="—" />
-        </dl>
+          <Fact label={t("colCis")}><Amount value={row.cis_remainder_usd} empty="—" /></Fact>
+        </FactList>
       )}
     </div>
-  );
-}
-
-function Pair({ label, value, empty }: { label: string; value: number | null; empty: string }) {
-  return (
-    <>
-      <dt style={small}>{label}</dt>
-      <dd style={{ margin: 0 }}><Amount value={value} empty={empty} /></dd>
-    </>
   );
 }

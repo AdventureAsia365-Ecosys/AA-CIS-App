@@ -304,8 +304,9 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     helpers. New pages import
     from `app/_kit`. Every CIS admin page is on the kit (AA-1006, S263): the legacy `admin/_components/adminUi.tsx`
     is deleted and `frontend/eslint-suppressions.json` is empty, so any new kit-rule violation fails CI. The admin
-    `_components` that remain (`auditPanels.tsx`, `FilterBar.tsx`, `Pagination.tsx`, …) are page parts built from
-    kit components, not a second primitive layer. Living reference: the **UI kit page of Platform** (`/admin/platform/ui-kit`,
+    `_components` that remain (`auditPanels.tsx`, `Pagination.tsx`, …) are page parts built from
+    kit components, not a second primitive layer. `frontend/lib/noShadowKit.test.mjs` refuses a new local
+    component that redraws a kit part (`Section`, `Field`, `Stat`, `EmptyState`, …); its list of kept ones only shrinks. Living reference: the **UI kit page of Platform** (`/admin/platform/ui-kit`,
     admin only, was the UI Kit tab of Settings until AA-1039 R6 rest; `app/admin/_components/SettingsKitTab.tsx`) —
     renders every primitive with static data.
   - **Data fetching (AA-662)**: `@tanstack/react-query` is the standard for UI v2, wired app-wide

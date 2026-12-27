@@ -16,8 +16,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, BookOpen, ExternalLink, Map as MapIcon, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, Drawer, LinkButton, EmptyState, ErrorState, FilterBar, KpiTile, PageFrame, PageHeader, Section,
-  SkeletonStyle, Tabs, apiGet, mono, useFormat, useLang, useT, useUrlFilters, K, type ColumnDef, type Tone, SPACE, TYPE, space,
+  Badge, Button, DataTable, Drawer, LinkButton, EmptyState, ErrorState, FilterBar, KpiTile, PageFrame,
+  PageHeader, Section, SkeletonStyle, Tabs, apiGet, mono, useFormat, useLang, useT, useUrlFilters, K,
+  type ColumnDef, type Tone, SPACE, TYPE, space, Fact, FactList,
 } from "../../../_kit";
 import {
   CATALOGUE_PATH, CONDITION_KINDS, EXTERNAL, STATUSES, conditionKinds, docHref, graphEdges, graphLayout, localName,
@@ -118,16 +119,6 @@ function ConditionDetail({ c, data }: { c: Conditions; data: CatalogueResp }) {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ display: "grid", gap: SPACE.xs }}>
-      <span style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase",
-        color: K.muted }}>{label}</span>
-      <div style={{ fontSize: TYPE.small, color: K.ink, lineHeight: 1.5 }}>{children}</div>
-    </div>
-  );
-}
-
 function IdChip({ id, onClick }: { id: string; onClick?: () => void }) {
   return onClick
     ? <LinkButton size="sm" onClick={onClick} testId={`catalogue-open-${id}`}
@@ -177,41 +168,43 @@ function FeatureDrawer({ f, data, onClose, openFeature, openLink }: {
           <span style={small}><AppName id={f.app} data={data} /> · {t("module")} <Code nowrap>{f.module}</Code> ·{" "}
             {t("owner")} <Code nowrap>{f.owner}</Code></span>
         </div>
-        <Field label={t("summary")}>{localSummary(f, lang)}</Field>
-        <Field label={t("colRoles")}><span style={chipRow}>{f.roles.map((r) => <IdChip key={r} id={r} />)}</span></Field>
-        <Field label={t("needs")}><ConditionDetail c={f.conditions} data={data} /></Field>
-        {f.surface.length > 0 && (
-          <Field label={t("surface")}>
-            <span style={{ display: "grid", gap: SPACE["2xs"] }}>{f.surface.map((s) => <Code key={s}>{s}</Code>)}</span>
-          </Field>
-        )}
-        {f.depends_on.length > 0 && (
-          <Field label={t("dependsOn")}>
-            <span style={chipRow}>{f.depends_on.map((id) => <IdChip key={id} id={id} onClick={() => openFeature(id)} />)}</span>
-          </Field>
-        )}
-        {f.integrations.length > 0 && (
-          <Field label={t("linksOf")}>
-            <span style={chipRow}>{f.integrations.map((id) => <IdChip key={id} id={id} onClick={() => openLink(id)} />)}</span>
-          </Field>
-        )}
-        {f.uat.length > 0 && (
-          <Field label={t("uat")}>
-            <span style={{ display: "grid", gap: SPACE.xs }}>
-              {f.uat.map((id) => (
-                <span key={id} style={{ display: "flex", gap: SPACE.sm, alignItems: "baseline" }}>
-                  <Code nowrap>{id}</Code><span style={small}>{data.scenarios[id]?.story ?? ""}</span>
-                </span>
-              ))}
-            </span>
-          </Field>
-        )}
-        {f.guide && (
-          <Field label={t("guide")}>
-            <a href={docHref(f.guide)} style={{ color: K.accentDeep, display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
-              <BookOpen size={13} /> {t("openGuide")}</a>
-          </Field>
-        )}
+        <FactList>
+          <Fact wide label={t("summary")}>{localSummary(f, lang)}</Fact>
+          <Fact wide label={t("colRoles")}><span style={chipRow}>{f.roles.map((r) => <IdChip key={r} id={r} />)}</span></Fact>
+          <Fact wide label={t("needs")}><ConditionDetail c={f.conditions} data={data} /></Fact>
+          {f.surface.length > 0 && (
+            <Fact wide label={t("surface")}>
+              <span style={{ display: "grid", gap: SPACE["2xs"] }}>{f.surface.map((s) => <Code key={s}>{s}</Code>)}</span>
+            </Fact>
+          )}
+          {f.depends_on.length > 0 && (
+            <Fact wide label={t("dependsOn")}>
+              <span style={chipRow}>{f.depends_on.map((id) => <IdChip key={id} id={id} onClick={() => openFeature(id)} />)}</span>
+            </Fact>
+          )}
+          {f.integrations.length > 0 && (
+            <Fact wide label={t("linksOf")}>
+              <span style={chipRow}>{f.integrations.map((id) => <IdChip key={id} id={id} onClick={() => openLink(id)} />)}</span>
+            </Fact>
+          )}
+          {f.uat.length > 0 && (
+            <Fact wide label={t("uat")}>
+              <span style={{ display: "grid", gap: SPACE.xs }}>
+                {f.uat.map((id) => (
+                  <span key={id} style={{ display: "flex", gap: SPACE.sm, alignItems: "baseline" }}>
+                    <Code nowrap>{id}</Code><span style={small}>{data.scenarios[id]?.story ?? ""}</span>
+                  </span>
+                ))}
+              </span>
+            </Fact>
+          )}
+          {f.guide && (
+            <Fact wide label={t("guide")}>
+              <a href={docHref(f.guide)} style={{ color: K.accentDeep, display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
+                <BookOpen size={13} /> {t("openGuide")}</a>
+            </Fact>
+          )}
+        </FactList>
       </div>
     </Drawer>
   );
@@ -278,29 +271,31 @@ function LinkDrawer({ i, data, onClose, openFeature }: {
           <Badge tone="purple" dot={false}>{t(KIND_LABEL[i.kind] ?? "kindm2m")}</Badge>
           {i.personal_data && <Badge tone="warning">{t("colPersonal")}</Badge>}
         </div>
-        <Field label={t("colFromTo")}>
-          <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", flexWrap: "wrap" }}>
-            <strong><AppName id={i.producer} data={data} /></strong> <ArrowRight size={13} />
-            {i.consumers.map((c, n) => <span key={c}><AppName id={c} data={data} />{n < i.consumers.length - 1 && ","}</span>)}
-          </span>
-        </Field>
-        <Field label={t("contracts")}>
-          {i.contracts.length
-            ? <span style={{ display: "grid", gap: SPACE["2xs"] }}>
-              {i.contracts.map((c) => <span key={c.file}><Code>{c.file}</Code> <span style={small}>v{c.version}</span></span>)}
-              <span style={small}>{t("contractsWhere")}</span>
+        <FactList>
+          <Fact wide label={t("colFromTo")}>
+            <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", flexWrap: "wrap" }}>
+              <strong><AppName id={i.producer} data={data} /></strong> <ArrowRight size={13} />
+              {i.consumers.map((c, n) => <span key={c}><AppName id={c} data={data} />{n < i.consumers.length - 1 && ","}</span>)}
             </span>
-            : <span style={small}>{t("contractsNone")}</span>}
-        </Field>
-        <Field label={t("auth")}>{i.auth}</Field>
-        <Field label={t("needs")}><ConditionDetail c={i.conditions} data={data} /></Field>
-        <Field label={t("cadence")}>{i.cadence}</Field>
-        <Field label={t("failure")}>{i.failure}</Field>
-        <Field label={t("killSwitch")}>{i.kill_switch}</Field>
-        <Field label={t("featuresOnBothSides")}>
-          <span style={chipRow}>{i.features.map((id) => <IdChip key={id} id={id} onClick={() => openFeature(id)} />)}</span>
-        </Field>
-        <Field label={t("owner")}><Code>{i.owner}</Code></Field>
+          </Fact>
+          <Fact wide label={t("contracts")}>
+            {i.contracts.length
+              ? <span style={{ display: "grid", gap: SPACE["2xs"] }}>
+                {i.contracts.map((c) => <span key={c.file}><Code>{c.file}</Code> <span style={small}>v{c.version}</span></span>)}
+                <span style={small}>{t("contractsWhere")}</span>
+              </span>
+              : <span style={small}>{t("contractsNone")}</span>}
+          </Fact>
+          <Fact wide label={t("auth")}>{i.auth}</Fact>
+          <Fact wide label={t("needs")}><ConditionDetail c={i.conditions} data={data} /></Fact>
+          <Fact wide label={t("cadence")}>{i.cadence}</Fact>
+          <Fact wide label={t("failure")}>{i.failure}</Fact>
+          <Fact wide label={t("killSwitch")}>{i.kill_switch}</Fact>
+          <Fact wide label={t("featuresOnBothSides")}>
+            <span style={chipRow}>{i.features.map((id) => <IdChip key={id} id={id} onClick={() => openFeature(id)} />)}</span>
+          </Fact>
+          <Fact wide label={t("owner")}><Code>{i.owner}</Code></Fact>
+        </FactList>
       </div>
     </Drawer>
   );
@@ -382,9 +377,11 @@ function JourneysTab({ data, openFeature, openLink }: {
             ))}
           </ol>
           {j.uat.length > 0 && (
-            <Field label={t("uat")}>
-              <span style={chipRow}>{j.uat.map((id) => <IdChip key={id} id={id} />)}</span>
-            </Field>
+            <FactList>
+              <Fact wide label={t("uat")}>
+                <span style={chipRow}>{j.uat.map((id) => <IdChip key={id} id={id} />)}</span>
+              </Fact>
+            </FactList>
           )}
         </Section>
       ))}

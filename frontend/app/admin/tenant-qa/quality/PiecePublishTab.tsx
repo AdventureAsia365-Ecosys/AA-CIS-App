@@ -9,9 +9,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { can } from "@/lib/rbac";
 import {
-  Badge, Button, K, SPACE, TYPE, useAdminIdentity, useConfirm, useFormat, useT, type Tone,
+  Badge, Button, K, SPACE, TYPE, useAdminIdentity, useConfirm, useFormat, useT, type Tone, Callout,
 } from "../../../_kit";
-import { DrawerSection, ErrorLine, Muted } from "./pieceParts";
+import { DrawerSection, ERROR_GAP, Muted } from "./pieceParts";
 import { pieceTraceKey, usePieceTrace, type PieceTrace } from "./pieceTrace";
 import type { PieceDetail } from "./shared";
 import { useLookup } from "./useCqText";
@@ -46,7 +46,7 @@ function UnpublishButton({ pieceId, publishId }: { pieceId: string; publishId: s
   return (
     <div style={{ marginTop: SPACE.md }}>
       {confirmDialog}
-      {m.isError && <ErrorLine testId="content-trace-unpublish-error">{m.error.message}</ErrorLine>}
+      {m.isError && <Callout tone="danger" role="alert" testId="content-trace-unpublish-error" style={ERROR_GAP}>{m.error.message}</Callout>}
       <Button size="sm" variant="danger" onClick={() => { void ask(); }} disabled={m.isPending}>
         {m.isPending ? w("marking") : w("markUnpublished")}
       </Button>
@@ -95,7 +95,7 @@ export function PiecePublishTab({ piece: p }: { piece: PieceDetail }) {
   const { trace, loading, error } = usePieceTrace(p.piece_id);
   return (
     <DrawerSection title={w("publishTitle")}>
-      {error && <ErrorLine>{w("publishError", error)}</ErrorLine>}
+      {error && <Callout tone="danger" role="alert" style={ERROR_GAP}>{w("publishError", error)}</Callout>}
       {loading && <Muted>{w("loadingTrace")}</Muted>}
       {trace && <PublishRecord pieceId={p.piece_id} trace={trace} />}
       <div style={{ marginTop: SPACE.sm }}><Delivered piece={p} recorded={Boolean(trace?.publish_published_at)} /></div>

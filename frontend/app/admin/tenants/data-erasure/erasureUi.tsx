@@ -1,9 +1,9 @@
 "use client";
 // app/admin/tenants/data-erasure/erasureUi.tsx — AA-839: small layout pieces of the Data erasure page (kit tokens only).
 
-import { AlertTriangle, Copy } from "lucide-react";
+import { Copy } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, K, RADIUS, Section as KitSection, mono, sans, useLang, useT, SPACE, TYPE } from "../../../_kit";
+import { Badge, Button, K, RADIUS, mono, sans, useLang, useT, SPACE, TYPE } from "../../../_kit";
 import { ERASURE_WORDS_MESSAGES, ACTION_HELP_MESSAGES } from "@/lib/dataErasure.messages";
 import { actionTone, orderedTotals, type ErasureWords } from "@/lib/dataErasure";
 import { ER } from "./messages";
@@ -17,57 +17,9 @@ function useActionHelp(): Record<string, string> {
   return ACTION_HELP_MESSAGES[useLang()];
 }
 
-/** The page's card region: the kit Section (AA-994 S4a) with the page's 16px gap below it; `right` is its actions. */
-export function Section({ title, children, right, testId }: {
-  title: React.ReactNode;
-  children: React.ReactNode;
-  right?: React.ReactNode;
-  testId?: string;
-}) {
-  return (
-    <KitSection title={title} actions={right} testId={testId} style={{ marginBottom: SPACE.lg }}>
-      {children}
-    </KitSection>
-  );
-}
-
-export function Notice({ tone, children, testId }: {
-  tone: "warning" | "info" | "danger" | "success";
-  children: React.ReactNode;
-  testId?: string;
-}) {
-  const color = tone === "danger" ? K.danger : tone === "warning" ? K.amber : tone === "success" ? K.success : K.info;
-  const bg = tone === "danger" ? K.dangerSoft : tone === "warning" ? K.amberSoft : tone === "success" ? K.successSoft : K.infoSoft;
-  return (
-    <div
-      data-testid={testId}
-      role={tone === "danger" || tone === "warning" ? "alert" : "status"}
-      style={{
-        display: "flex", gap: SPACE.sm, alignItems: "flex-start", padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: RADIUS.md,
-        background: bg, color, fontSize: TYPE.small, lineHeight: 1.5, fontFamily: sans, marginBottom: SPACE.md,
-      }}
-    >
-      <AlertTriangle size={16} style={{ flex: "none", marginTop: SPACE["2xs"] }} />
-      <div style={{ color: K.ink, minWidth: 0, overflowWrap: "anywhere" }}>{children}</div>
-    </div>
-  );
-}
-
-/** A grid of small label / value tiles that wraps to one column on a phone. */
-export function Facts({ items }: { items: { label: string; value: React.ReactNode }[] }) {
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: SPACE.sm }}>
-      {items.map((it) => (
-        <div key={it.label} style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: `${SPACE.sm} ${SPACE.md}`, minWidth: 0 }}>
-          <div style={{ fontSize: TYPE.caption, color: K.muted, textTransform: "uppercase", letterSpacing: "0.04em", fontWeight: 600 }}>
-            {it.label}
-          </div>
-          <div style={{ fontSize: TYPE.body, color: K.ink, marginTop: SPACE.xs, fontWeight: 600, overflowWrap: "anywhere" }}>{it.value}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
+/** The gap under a card of the page, and under a notice inside a card. */
+export const SECTION_GAP: React.CSSProperties = { marginBottom: SPACE.lg };
+export const NOTICE_GAP: React.CSSProperties = { marginBottom: SPACE.md };
 
 export function ActionBadge({ action }: { action: string }) {
   const help = useActionHelp();

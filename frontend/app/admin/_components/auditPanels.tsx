@@ -9,42 +9,15 @@
 // finding) and are now ONE merged table + row-accordion, built directly in
 // `tenant-activity/page.tsx` (its own types/component, no longer generic enough to share).
 import { useMemo, useState } from "react";
-import { AlertTriangle, ClipboardList, RotateCw } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useT } from "../../_kit/core/useI18n";
 import { M } from "./components.messages";
-import { Button, DataTable, Field, Input, K, Section, SPACE, TYPE, space } from "../../_kit";
+import { DataTable, Field, Input, SPACE } from "../../_kit";
 
 export async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url} → HTTP ${res.status}`);
   return res.json();
-}
-
-export function EmptyState({ title, body }: { title: string; body: string }) {
-  return (
-    <Section>
-      <div style={{ textAlign: "center", padding: `${SPACE["3xl"]} ${space(5)}` }}>
-        <ClipboardList size={30} color={K.accent} style={{ marginBottom: SPACE.sm }} />
-        <div style={{ fontSize: TYPE.body, fontWeight: 600, color: K.ink, marginBottom: SPACE.xs }}>{title}</div>
-        <div style={{ fontSize: TYPE.small, color: K.muted }}>{body}</div>
-      </div>
-    </Section>
-  );
-}
-
-export function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
-  const t = useT(M);
-  return (
-    <Section style={{ borderColor: K.dangerBorder }}>
-      <div style={{ textAlign: "center", padding: `${SPACE["2xl"]} ${space(5)}` }}>
-        <AlertTriangle size={26} color={K.danger} style={{ marginBottom: SPACE.sm }} />
-        <div style={{ fontSize: TYPE.body, fontWeight: 600, color: K.ink, marginBottom: SPACE.xs }}>{t("panelFailed")}</div>
-        <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: SPACE.md }}>{message}</div>
-        <Button variant="secondary" size="sm" onClick={onRetry}><RotateCw size={13} /> {t("retry")}</Button>
-      </div>
-    </Section>
-  );
 }
 
 // AA-557 D.6/E.8/F.10/G.13 — `sortValue`/`filterValue` are optional per-column accessors that
