@@ -37,27 +37,9 @@ import { ArrowLeft, BookMarked, RefreshCw, Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
-  PageFrame,
-  ApiError,
-  Button,
-  EmptyState,
-  ErrorState,
-  K,
-  PageHeader,
-  RADIUS,
-  SkeletonStyle,
-  Spinner,
-  TableSkeleton,
-  apiGet,
-  mono,
-  sans,
-  useFormat,
-  useIsPhone,
-  useLang,
-  useMediaQuery,
-  useT,
-  useAdminIdentity,
-  IconButton, Input, Select, SPACE, TYPE,
+  PageFrame, ApiError, Button, EmptyState, ErrorState, K, PageHeader, SkeletonStyle, Spinner,
+  TableSkeleton, apiGet, mono, sans, useFormat, useIsPhone, useLang, useMediaQuery, useT, useAdminIdentity,
+  IconButton, Input, Select, SPACE, TYPE, Section,
 } from "../../_kit";
 import { feedbackAllowed } from "@/lib/docsFeedback";
 import { DocHeader } from "./DocHeader";
@@ -111,14 +93,6 @@ const MANIFEST_KEY = ["admin", "docs", "manifest"] as const;
 const DEFAULT_REPO = "AA-Ecosys";
 
 // ── small pieces ────────────────────────────────────────────────────────────────────────────────
-
-function Card({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
-  return (
-    <section style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, minWidth: 0, ...style }}>
-      {children}
-    </section>
-  );
-}
 
 function FilterSelect({
   value,
@@ -594,7 +568,7 @@ function DocsReaderPage() {
   );
 
   const list = (
-    <Card style={{ overflow: "hidden" }}>
+    <Section padded={false} style={{ overflow: "hidden" }}>
       <DocsList
         pages={pages}
         query={query}
@@ -608,7 +582,7 @@ function DocsReaderPage() {
         isPhone={isPhone}
         searchPanel={search.panel}
       />
-    </Card>
+    </Section>
   );
 
   const reader = selectedPath ? (
@@ -645,31 +619,31 @@ function DocsReaderPage() {
       />
 
       {isLoading ? (
-        <Card style={{ padding: SPACE.lg }}>
+        <Section padded={false} style={{ padding: SPACE.lg }}>
           <TableSkeleton rows={8} cols={2} />
-        </Card>
+        </Section>
       ) : notPublished ? (
-        <Card>
+        <Section padded={false}>
           <EmptyState
             icon={<BookMarked size={30} />}
             title={t("noDocs")}
             description={t("noDocsBody")}
           />
-        </Card>
+        </Section>
       ) : loadError && !data ? (
-        <Card>
+        <Section padded={false}>
           <ErrorState message={t("couldNotLoadDocs", loadError.message)} onRetry={() => refetch()} />
-        </Card>
+        </Section>
       ) : isPhone ? (
         view.showReader ? (
-          <Card style={{ padding: `${SPACE.md} ${SPACE.lg}` }}>
+          <Section padded={false} style={{ padding: `${SPACE.md} ${SPACE.lg}` }}>
             <div style={{ marginBottom: SPACE.sm }}>
               <Button variant="ghost" size="sm" onClick={back} ariaLabel={t("backToList")}>
                 <ArrowLeft size={13} /> {t("allDocs")}
               </Button>
             </div>
             {reader}
-          </Card>
+          </Section>
         ) : (
           list
         )
@@ -683,7 +657,7 @@ function DocsReaderPage() {
           }}
         >
           {list}
-          <Card style={{ padding: view.cardPadding(wide), minWidth: 0 }}>{reader}</Card>
+          <Section padded={false} style={{ padding: view.cardPadding(wide), minWidth: 0 }}>{reader}</Section>
         </div>
       )}
     </PageFrame>

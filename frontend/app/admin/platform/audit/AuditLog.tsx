@@ -25,24 +25,9 @@ import { ExternalLink, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react"
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  Badge,
-  Button,
-  DataTable,
-  Drawer,
-  ErrorState,
-  K,
-  PageHeader,
-  RADIUS,
-  apiGet,
-  PHONE_QUERY,
-  mono,
-  sans,
-  useFormat,
-  useIsPhone,
-  useT,
-  type ColumnDef,
-  type Tone, PageFrame,
-  FilterBar, LinkButton, SegmentedControl, SPACE, TYPE, useLang, useUrlFilters,
+  Badge, Button, DataTable, Drawer, ErrorState, K, PageHeader, RADIUS, apiGet, PHONE_QUERY, mono, sans,
+  useFormat, useIsPhone, useT, type ColumnDef, type Tone, PageFrame, FilterBar, LinkButton, SegmentedControl,
+  SPACE, TYPE, useLang, useUrlFilters, Fact, FactList,
 } from "../../../_kit";
 import { BOOKING_AUDIT_LOG_URL } from "@/lib/apps";
 import { TenantName } from "../../_components/TenantSelect";
@@ -480,23 +465,23 @@ function AuditDrawer({ row, onClose }: { row: AuditRow | null; onClose: () => vo
     <Drawer open={!!row} onClose={onClose} title={row ? <EventCell action={row.action} /> : t("auditRow")}>
       {row && (
         <div data-testid="platform-audit-detail" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, fontFamily: sans }}>
-          <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: `${SPACE.sm} ${SPACE.lg}`, margin: 0, fontSize: TYPE.small }}>
-            <DField label={t("colWhen")} value={formatDateTime(row.created_at)} />
-            <DField label={t("colWho")} value={<ActorCell r={row} />} />
-            <DField label={t("fActor")} value={row.actor ? <code style={codeStyle}>{row.actor}</code> : "—"} />
-            <DField label={t("fActorType")} value={row.actor_type ?? "—"} />
-            <DField label={t("colAction")} value={<code style={codeStyle}>{row.action ?? "—"}</code>} />
-            <DField label={t("fMethod")} value={row.http_method ?? "—"} />
-            <DField label={t("fRoute")} value={row.route ? <code style={codeStyle}>{row.route}</code> : "—"} />
-            <DField label={t("fStatus")} value={row.status ?? "—"} />
-            <DField label={t("colResource")} value={<ObjectCell r={row} />} />
-            <DField label={t("fTenant")} value={row.tenant_id ? (
+          <FactList layout="rows">
+            <Fact label={t("colWhen")}>{formatDateTime(row.created_at)}</Fact>
+            <Fact label={t("colWho")}><ActorCell r={row} /></Fact>
+            <Fact label={t("fActor")}>{row.actor ? <code style={codeStyle}>{row.actor}</code> : "—"}</Fact>
+            <Fact label={t("fActorType")}>{row.actor_type ?? "—"}</Fact>
+            <Fact label={t("colAction")}><code style={codeStyle}>{row.action ?? "—"}</code></Fact>
+            <Fact label={t("fMethod")}>{row.http_method ?? "—"}</Fact>
+            <Fact label={t("fRoute")}>{row.route ? <code style={codeStyle}>{row.route}</code> : "—"}</Fact>
+            <Fact label={t("fStatus")}>{row.status ?? "—"}</Fact>
+            <Fact label={t("colResource")}><ObjectCell r={row} /></Fact>
+            <Fact label={t("fTenant")}>{row.tenant_id ? (
               <><TenantName id={row.tenant_id} /> <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{row.tenant_id}</span></>
-            ) : "—"} />
-            <DField label={t("colChain")} value={row.chain_seq ?? t("preChainLong")} />
-            <DField label={t("fRowHash")} value={row.row_hash ? <code style={codeStyle}>{row.row_hash}</code> : "—"} />
-            <DField label={t("fRowId")} value={<code style={codeStyle}>{row.id}</code>} />
-          </dl>
+            ) : "—"}</Fact>
+            <Fact label={t("colChain")}>{row.chain_seq ?? t("preChainLong")}</Fact>
+            <Fact label={t("fRowHash")}>{row.row_hash ? <code style={codeStyle}>{row.row_hash}</code> : "—"}</Fact>
+            <Fact label={t("fRowId")}><code style={codeStyle}>{row.id}</code></Fact>
+          </FactList>
           <div>
             <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.xs }}>{t("details")}</div>
             <pre style={{
@@ -515,11 +500,3 @@ function AuditDrawer({ row, onClose }: { row: AuditRow | null; onClose: () => vo
 
 const codeStyle: React.CSSProperties = { fontFamily: mono, fontSize: TYPE.caption, overflowWrap: "anywhere" };
 
-function DField({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <>
-      <dt style={{ color: K.muted }}>{label}</dt>
-      <dd style={{ margin: 0, minWidth: 0, overflowWrap: "anywhere", color: K.ink }}>{value}</dd>
-    </>
-  );
-}

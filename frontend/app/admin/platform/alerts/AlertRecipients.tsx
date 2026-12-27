@@ -18,28 +18,11 @@
 // the backend refuses everyone else anyway (403 with its reason, shown as-is).
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, BellRing, Lock, MailPlus, RefreshCw, Send, Trash2 } from "lucide-react";
+import { BellRing, Lock, MailPlus, RefreshCw, Send, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Badge,
-  Button,
-  ConfirmModal,
-  DataTable,
-  ErrorState,
-  K,
-  Modal,
-  PageHeader,
-  RADIUS,
-  Section,
-  apiGet,
-  mono,
-  sans,
-  useFormat,
-  useLang,
-  useT,
-  useToast,
-  type ColumnDef,
-  Checkbox, Input, Select, useCanWrite, SPACE, TYPE,
+  Badge, Button, ConfirmModal, DataTable, ErrorState, K, Modal, PageHeader, RADIUS, Section, apiGet, mono, sans,
+  useFormat, useLang, useT, useToast, type ColumnDef, Checkbox, Input, Select, useCanWrite, SPACE, TYPE, Callout,
 } from "../../../_kit";
 import { staffErrorMessage } from "@/lib/rbac";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
@@ -60,6 +43,8 @@ import {
 } from "@/lib/alertRecipients";
 import { ALERT_WORDS_MESSAGES } from "@/lib/alertRecipients.messages";
 import { ALERTS } from "./messages";
+
+const NOTICE_GAP: React.CSSProperties = { marginBottom: SPACE.md };
 
 const API = "/api/admin/platform/alert-recipients";
 const KEY = ["platform-alert-recipients"] as const;
@@ -108,23 +93,6 @@ async function send(method: "POST" | "DELETE", path: string, w: SendWords, body?
     message = staffErrorMessage(res.status, data.detail, w.failed(res.status), w.adminOnly);
   }
   return { ok: false, message, retryAfter: retryAfterSeconds(data, res.headers.get("Retry-After")) };
-}
-
-function Notice({ tone, children }: { tone: "warning" | "info" | "danger"; children: React.ReactNode }) {
-  const color = tone === "danger" ? K.danger : tone === "warning" ? K.amber : K.info;
-  const bg = tone === "danger" ? K.dangerSoft : tone === "warning" ? K.amberSoft : K.infoSoft;
-  return (
-    <div
-      role={tone === "info" ? "status" : "alert"}
-      style={{
-        display: "flex", gap: SPACE.sm, alignItems: "flex-start", padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: RADIUS.md,
-        background: bg, color, fontSize: TYPE.small, lineHeight: 1.5, fontFamily: sans, marginBottom: SPACE.md,
-      }}
-    >
-      <AlertTriangle size={16} style={{ flex: "none", marginTop: SPACE["2xs"] }} />
-      <div style={{ color: K.ink, minWidth: 0 }}>{children}</div>
-    </div>
-  );
 }
 
 function LockedRow({ email, label, state }: { email: string; label: string; state?: SnsState | null }) {
@@ -264,7 +232,7 @@ function AddModal({ open, onClose, onAdded, limits, active, topics }: {
           </div>
         )}
         {suggestion && (
-          <Notice tone="danger">
+          <Callout tone="danger" role="alert" style={NOTICE_GAP}>
             <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
               <span>
                 {t("didYouMean")} <strong style={{ fontFamily: mono }}>{suggestion}</strong>{t("typoNote")}
@@ -279,12 +247,12 @@ function AddModal({ open, onClose, onAdded, limits, active, topics }: {
                 </label>
               </div>
             </div>
-          </Notice>
+          </Callout>
         )}
         {outside && !suggestion && (
-          <Notice tone="warning">
+          <Callout tone="warning" role="alert" style={NOTICE_GAP}>
             {t("outside", "adventure.asia")}
-          </Notice>
+          </Callout>
         )}
         <label style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>
           {t("note")}
@@ -300,7 +268,7 @@ function AddModal({ open, onClose, onAdded, limits, active, topics }: {
           </span>
         </label>
         <TopicChoice topics={topics} value={topic} onChange={setTopic} />
-        {error && <Notice tone="danger">{error}</Notice>}
+        {error && <Callout tone="danger" role="alert" style={NOTICE_GAP}>{error}</Callout>}
       </div>
     </Modal>
   );
@@ -544,16 +512,16 @@ export default function AlertRecipients() {
       {data && (
         <div data-testid="alert-recipients-ready" style={{ minWidth: 0 }}>
           {!data.configured && (
-            <Notice tone="info">
+            <Callout tone="info" role="status" style={NOTICE_GAP}>
               {t("notSetUp")}
-            </Notice>
+            </Callout>
           )}
           {data.reconcile_error && (
-            <Notice tone="warning">
+            <Callout tone="warning" role="alert" style={NOTICE_GAP}>
               {t("reconcileError", data.reconcile_error)}
-            </Notice>
+            </Callout>
           )}
-          {pageError && <Notice tone="danger">{pageError}</Notice>}
+          {pageError && <Callout tone="danger" role="alert" style={NOTICE_GAP}>{pageError}</Callout>}
 
           <Section
             style={{ marginBottom: SPACE.lg }}

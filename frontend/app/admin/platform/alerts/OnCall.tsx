@@ -4,7 +4,7 @@
 // Nothing firing says so only when every source answered; a missing source is said first, never hidden behind a green line.
 import { useState } from "react";
 import {
-  Badge, Button, Callout, K, RADIUS, SPACE, TYPE, ageParts, mono, sans, useFormat, useT,
+  Badge, Button, Callout, Fact, FactList, K, RADIUS, SPACE, TYPE, ageParts, mono, sans, useFormat, useT,
 } from "../../../_kit";
 import {
   firingRows, firingSince, meaning, nextStep, staleSources, type CatalogueResp, type CatalogueRow, type Receivers,
@@ -20,15 +20,6 @@ function Since({ r, now }: { r: CatalogueRow; now: number }) {
   if (!at || !age) return <span style={small}>{t("startUnknown")}</span>;
   const span = t(`span_${age.unit}` as "span_min", age.n);
   return <span style={small}>{t(exact ? "firingFor" : "lastAlerted", span, formatDateTime(at))}</span>;
-}
-
-function Line({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.5 }}>
-      <span style={{ display: "block", fontSize: TYPE.caption, color: K.muted }}>{label}</span>
-      {children}
-    </div>
-  );
 }
 
 function FiringCard({ r, receivers, now, onDetails }: {
@@ -50,8 +41,10 @@ function FiringCard({ r, receivers, now, onDetails }: {
         <h3 style={{ margin: 0, fontSize: TYPE.body, fontWeight: 600, color: K.ink, lineHeight: 1.4 }}>{meaning(r)}</h3>
         <span style={{ ...small, fontFamily: mono, overflowWrap: "anywhere" }}>{r.name}</span>
       </div>
-      {todo && <Line label={t("next")}>{todo}</Line>}
-      <Line label={t("whoGets")}><WhoGets r={r} receivers={receivers} /></Line>
+      <FactList>
+        {todo && <Fact label={t("next")} wide>{todo}</Fact>}
+        <Fact label={t("whoGets")} wide><WhoGets r={r} receivers={receivers} /></Fact>
+      </FactList>
       <div style={{ display: "flex", flexWrap: "wrap", columnGap: SPACE.lg, rowGap: SPACE.sm, alignItems: "center", marginTop: "auto" }}>
         <CauseLinks r={r} />
         <Button size="sm" variant="ghost" onClick={() => onDetails(r.id)}

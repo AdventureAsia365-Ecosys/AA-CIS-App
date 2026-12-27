@@ -10,7 +10,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  formatUsd, ApiError, Badge, Drawer, K, TraceTimeline, apiGet, formatDuration, mono, useT, type TimelineEvent, SPACE, TYPE,
+  formatUsd, ApiError, Badge, Drawer, Fact, FactList, K, TraceTimeline, apiGet, formatDuration, mono, useT, type TimelineEvent, SPACE, TYPE,
 } from "../../_kit";
 import {
   ROUTE_KEY, SKIPPED_STATUS, attemptTone, outcomeTone, rungLabel, tracePath, type RouteTarget, type RouteTrace,
@@ -20,15 +20,6 @@ import { useErrorClassText } from "./useErrorClassText";
 import { stageShown } from "@/lib/issueIds";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
-
-function Line({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ display: "flex", gap: SPACE.sm, fontSize: TYPE.small, padding: `${SPACE["2xs"]} 0`, flexWrap: "wrap" }}>
-      <span style={{ color: K.muted, minWidth: 110 }}>{label}</span>
-      <span style={{ color: K.body, minWidth: 0, overflowWrap: "anywhere" }}>{children}</span>
-    </div>
-  );
-}
 
 export default function RouteTraceDrawer({ target, onClose }: { target: RouteTarget; onClose: () => void }) {
   const t = useT(RT);
@@ -81,23 +72,25 @@ export default function RouteTraceDrawer({ target, onClose }: { target: RouteTar
                 <Badge tone={outcomeTone(data.outcome)}>{to(data.outcome)}</Badge>
                 {data.route_test && <Badge tone="info" dot={false}>{t("testBadge")}</Badge>}
               </div>
-              <Line label={t("drawerServed")}>
-                {data.served ? <span style={{ fontFamily: mono }}>{rungLabel(data.served.model, data.served.connection)}
-                </span> : t("drawerNone")}
-              </Line>
-              {data.route && data.route.length > 0 && (
-                <Line label={t("drawerRoute")}>
-                  <span style={{ fontFamily: mono }}>{data.route.join(" → ")}</span></Line>
-              )}
-              <Line label={t("drawerCost")}><span style={{ fontFamily: mono }}>{formatUsd(data.cost_usd, { form: "unit" })}</span></Line>
-              <Line label={t("drawerTime")}>
-                <span style={{ fontFamily: mono }}>{formatDuration(data.latency_ms)}</span></Line>
-              {data.job_id && (
-                <Line label={t("drawerJob")}>
-                  <a href={`/admin/jobs?job=${encodeURIComponent(data.job_id)}`}
-                    style={{ color: K.accentDeep, fontFamily: mono, overflowWrap: "anywhere" }}>{data.job_id}</a>
-                </Line>
-              )}
+              <FactList layout="rows">
+                <Fact label={t("drawerServed")}>
+                  {data.served ? <span style={{ fontFamily: mono }}>{rungLabel(data.served.model, data.served.connection)}
+                  </span> : t("drawerNone")}
+                </Fact>
+                {data.route && data.route.length > 0 && (
+                  <Fact label={t("drawerRoute")}>
+                    <span style={{ fontFamily: mono }}>{data.route.join(" → ")}</span></Fact>
+                )}
+                <Fact label={t("drawerCost")}><span style={{ fontFamily: mono }}>{formatUsd(data.cost_usd, { form: "unit" })}</span></Fact>
+                <Fact label={t("drawerTime")}>
+                  <span style={{ fontFamily: mono }}>{formatDuration(data.latency_ms)}</span></Fact>
+                {data.job_id && (
+                  <Fact label={t("drawerJob")}>
+                    <a href={`/admin/jobs?job=${encodeURIComponent(data.job_id)}`}
+                      style={{ color: K.accentDeep, fontFamily: mono, overflowWrap: "anywhere" }}>{data.job_id}</a>
+                  </Fact>
+                )}
+              </FactList>
             </div>
             <TraceTimeline events={events} testId="route-trace-attempts" ariaLabel={t("drawerTitle")} />
           </>

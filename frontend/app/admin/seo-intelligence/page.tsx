@@ -17,19 +17,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { Wallet } from "lucide-react";
 import {
-  apiGet,
-  Badge,
-  DataTable,
-  EmptyState,
-  ErrorState,
-  K,
-  LoadingScreen,
-  PageHeader,
-  SkeletonStyle,
-  Tabs, PageFrame, Checkbox,
-  useT,
-  type Translator,
-  useAdminIdentity, SPACE, TYPE, space,
+  apiGet, Badge, DataTable, EmptyState, ErrorState, K, LoadingScreen, PageHeader, SkeletonStyle, Tabs, PageFrame,
+  Checkbox, useT, type Translator, useAdminIdentity, SPACE, TYPE, space, KpiTile,
 } from "../../_kit";
 import { canSeePage } from "@/lib/rbac";
 import { SEO } from "./messages";
@@ -98,36 +87,20 @@ function seoTabFromParam(wanted: string | null): string {
   return wanted && TAB_KEYS.includes(wanted) ? wanted : "overview";
 }
 
-function Stat({ label, value, sub, color = K.ink }: {
-  label: string; value: React.ReactNode; sub?: string; color?: string;
-}) {
-  return (
-    <div style={{ background: K.bg, border: `1px solid ${K.line}`, borderRadius: 10, padding: `${SPACE.md} ${SPACE.md}` }}>
-      <div style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: K.muted2 }}>
-        {label}
-      </div>
-      <div style={{ fontSize: TYPE.h1, fontWeight: 600, color, fontVariantNumeric: "tabular-nums", marginTop: SPACE["2xs"] }}>
-        {value}
-      </div>
-      {sub && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>{sub}</div>}
-    </div>
-  );
-}
-
 function OverviewTab({ d }: { d: SeoData["overview"] }) {
   const t = useT(SEO);
   // AA-1127 (C1): the bar shows the demand our tours use; the raw total (generic terms included) stays as a column
   const maxVol = Math.max(1, ...d.demand_by_market.map((m) => m.linked_volume ?? m.total_volume));
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: SPACE.md }}>
-        <Stat label={t("seoCoverage")} value={`${d.coverage_pct}%`} sub={t("masters", d.seo_covered, d.total_tours)} color={K.accentDeep} />
-        <Stat label={t("withVolume")} value={`${d.with_volume_pct}%`} sub={t("mastersCount", d.tours_with_volume)} color={K.success} />
-        <Stat label={t("paaQuestions")} value={d.paa_total.toLocaleString()} />
-        <Stat label={t("placesResearched")} value={d.freshness.places_researched.toLocaleString()}
-          sub={d.freshness.places_expired > 0 ? t("expired", d.freshness.places_expired, d.freshness.fresh_days) : t("allFresh")}
-          color={d.freshness.places_expired > 0 ? K.amber : K.ink} />
-        <Stat label={t("medianAge")} value={d.freshness.median_age_days != null ? t("days", d.freshness.median_age_days) : "—"} />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 190px), 1fr))", gap: SPACE.md }}>
+        <KpiTile size="sm" label={t("seoCoverage")} value={`${d.coverage_pct}%`} hint={t("masters", d.seo_covered, d.total_tours)} valueTone="accent" />
+        <KpiTile size="sm" label={t("withVolume")} value={`${d.with_volume_pct}%`} hint={t("mastersCount", d.tours_with_volume)} valueTone="success" />
+        <KpiTile size="sm" label={t("paaQuestions")} value={d.paa_total.toLocaleString()} />
+        <KpiTile size="sm" label={t("placesResearched")} value={d.freshness.places_researched.toLocaleString()}
+          hint={d.freshness.places_expired > 0 ? t("expired", d.freshness.places_expired, d.freshness.fresh_days) : t("allFresh")}
+          valueTone={d.freshness.places_expired > 0 ? "warning" : undefined} />
+        <KpiTile size="sm" label={t("medianAge")} value={d.freshness.median_age_days != null ? t("days", d.freshness.median_age_days) : "—"} />
       </div>
       <div style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: 12, padding: `${SPACE.lg} ${SPACE.lg}` }}>
         <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: SPACE.md }}>{t("demandByMarket")}</div>

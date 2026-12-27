@@ -21,6 +21,8 @@ import {
   formatUsd, Badge,
   Button,
   DataTable,
+  Fact,
+  FactList,
   K,
   PageHeader,
   adminHeaders,
@@ -212,15 +214,19 @@ function FeedBoard({ feed, error }: { feed?: FeedStatus; error: string | null })
   const purges = Object.entries(feed.photo_purge_jobs_7d || {}).map(([s, n]) => `${n} ${s}`).join(" · ");
   return (
     <div data-testid="supply-feed" style={boardStyle}>
-      <Item label={t("bookingFeed")}>
-        {feed.feed_available
-          ? <>{t("pendingCursor", feed.pending ?? 0, feed.cursor, feed.head != null ? ` / ${feed.head}` : "")}</>
-          : <span style={{ color: K.danger }}>{t("notReadable", feed.feed_error ?? t("unknown"))}</span>}
-      </Item>
-      <Item label={t("lastPull")}>{feed.last_success_at ? formatDateTime(feed.last_success_at) : t("never")}</Item>
-      <Item label={t("draftJobs")}>{jobs}</Item>
-      {purges && <Item label={t("photoRemovals")}>{purges}</Item>}
-      <Item label={t("llmCostToday")}>{formatUsd(feed.llm_cost_today_usd ?? 0)}</Item>
+      <div style={{ flexBasis: "100%", minWidth: 0 }}>
+        <FactList minColumn={160}>
+          <Fact label={t("bookingFeed")}>
+            {feed.feed_available
+              ? <>{t("pendingCursor", feed.pending ?? 0, feed.cursor, feed.head != null ? ` / ${feed.head}` : "")}</>
+              : <span style={{ color: K.danger }}>{t("notReadable", feed.feed_error ?? t("unknown"))}</span>}
+          </Fact>
+          <Fact label={t("lastPull")}>{feed.last_success_at ? formatDateTime(feed.last_success_at) : t("never")}</Fact>
+          <Fact label={t("draftJobs")}>{jobs}</Fact>
+          {purges && <Fact label={t("photoRemovals")}>{purges}</Fact>}
+          <Fact label={t("llmCostToday")}>{formatUsd(feed.llm_cost_today_usd ?? 0)}</Fact>
+        </FactList>
+      </div>
       {feed.last_error && (
         <div style={{ flexBasis: "100%", color: K.danger, overflowWrap: "anywhere" }}>
           {t("lastError", feed.last_error_at ? `(${formatDateTime(feed.last_error_at)})` : "", feed.last_error)}
@@ -234,12 +240,3 @@ const boardStyle: React.CSSProperties = {
   display: "flex", flexWrap: "wrap", gap: `${SPACE.sm} ${space(5)}`, fontSize: TYPE.small, color: K.body, background: K.card,
   border: `1px solid ${K.line}`, borderRadius: 10, padding: `${SPACE.sm} ${SPACE.md}`, marginBottom: SPACE.lg,
 };
-
-function Item({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <span style={{ display: "inline-flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
-      <span style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: K.muted }}>{label}</span>
-      <span style={{ overflowWrap: "anywhere" }}>{children}</span>
-    </span>
-  );
-}

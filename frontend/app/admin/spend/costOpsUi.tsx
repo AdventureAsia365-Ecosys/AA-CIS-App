@@ -2,38 +2,14 @@
 // built on the kit (Forecast, DataForSEO runs, Jev). The other tabs of page.tsx are on the kit too since AA-1006.
 
 import type React from "react";
-import { K, RADIUS, sans, type Tone, SPACE, TYPE, space } from "../../_kit";
+import { K, sans, type Tone, SPACE, TYPE, space } from "../../_kit";
 
-export const panelStyle: React.CSSProperties = {
-  background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: `${SPACE.md} ${SPACE.lg}`,
-  fontFamily: sans, fontSize: TYPE.small, color: K.ink, minWidth: 0, marginBottom: space(5),
-};
+/** The gap under a panel of the Spend page (its frame is the kit Section). */
+export const panelGap: React.CSSProperties = { marginBottom: space(5) };
 
 export const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
 
 export const numStyle: React.CSSProperties = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
-
-export function PanelTitle({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
-  return (
-    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE.md, flexWrap: "wrap",
-                  marginBottom: SPACE.sm }}>
-      <h2 style={{ fontSize: TYPE.body, fontWeight: 600, margin: 0, color: K.ink }}>{children}</h2>
-      {aside}
-    </div>
-  );
-}
-
-export function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: Tone }) {
-  const colour = tone === "danger" ? K.danger : tone === "warning" ? K.amber : tone === "success" ? K.success : K.ink;
-  return (
-    <div style={{ ...panelStyle, marginBottom: 0, padding: `${SPACE.sm} ${SPACE.md}`, display: "flex", flexDirection: "column",
-                  gap: SPACE["2xs"] }}>
-      <span style={{ fontSize: TYPE.caption, color: K.muted }}>{label}</span>
-      <span style={{ ...numStyle, fontSize: TYPE.h3, fontWeight: 600, color: colour }}>{value}</span>
-      {sub && <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>{sub}</span>}
-    </div>
-  );
-}
 
 export const statGrid: React.CSSProperties = {
   display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: SPACE.md, marginBottom: SPACE.lg,

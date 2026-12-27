@@ -5,8 +5,8 @@
 // GET /api/admin/dfs-usage/runs (field `incidents`). AA-994: labels in the UI language; the incident text stays as sent.
 
 import type React from "react";
-import { Badge, K, RADIUS, formatUsd, mono, useFormat, useT, SPACE, TYPE } from "../../_kit";
-import { Stat, int, noteStyle, numStyle, statGrid } from "./costOpsUi";
+import { Badge, K, RADIUS, formatUsd, mono, useFormat, useT, SPACE, TYPE, Fact, FactList, KpiTile } from "../../_kit";
+import { int, noteStyle, numStyle, statGrid } from "./costOpsUi";
 import { PANELS } from "./panels.messages";
 
 export interface IncidentView {
@@ -42,17 +42,6 @@ const cardStyle: React.CSSProperties = {
   border: `1px solid ${K.dangerBorder}`, background: K.dangerTint, borderRadius: RADIUS.md, padding: `${SPACE.md} ${SPACE.md}`,
   marginBottom: SPACE.md, minWidth: 0,
 };
-const termStyle: React.CSSProperties = { fontSize: TYPE.caption, fontWeight: 600, color: K.ink3, margin: `${SPACE.sm} 0 ${SPACE["2xs"]}` };
-const textStyle: React.CSSProperties = { fontSize: TYPE.small, color: K.ink, lineHeight: 1.5, margin: 0 };
-
-function Field({ term, children }: { term: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <div style={termStyle}>{term}</div>
-      <div style={textStyle}>{children}</div>
-    </div>
-  );
-}
 
 export default function IncidentCard({ incident }: { incident: IncidentView }) {
   const t = useT(PANELS);
@@ -71,12 +60,12 @@ export default function IncidentCard({ incident }: { incident: IncidentView }) {
         {formatDateTime(incident.started_at)} → {formatDateTime(incident.ended_at)}
       </div>
       <div style={{ ...statGrid, marginTop: SPACE.sm }}>
-        <Stat label={t("dfsSpend")} value={formatUsd(dfs.cost_usd, { form: "whole" })} tone="danger"
-              sub={t("callsLive", int(dfs.calls), int(dfs.live_calls))} />
-        <Stat label={t("llmSameRun")} value={formatUsd(llm.cost_usd, { form: "whole" })} sub={t("callsWith", int(llm.calls), llmSub)} />
-        <Stat label={t("firstPaid")} value={dfs.first_paid_at ? formatDateTime(dfs.first_paid_at) : "—"} />
-        <Stat label={t("lastPaid")} value={dfs.last_paid_at ? formatDateTime(dfs.last_paid_at) : "—"}
-              sub={t("whereStopped")} />
+        <KpiTile size="sm" label={t("dfsSpend")} value={formatUsd(dfs.cost_usd, { form: "whole" })} valueTone="danger"
+              hint={t("callsLive", int(dfs.calls), int(dfs.live_calls))} />
+        <KpiTile size="sm" label={t("llmSameRun")} value={formatUsd(llm.cost_usd, { form: "whole" })} hint={t("callsWith", int(llm.calls), llmSub)} />
+        <KpiTile size="sm" label={t("firstPaid")} value={dfs.first_paid_at ? formatDateTime(dfs.first_paid_at) : "—"} />
+        <KpiTile size="sm" label={t("lastPaid")} value={dfs.last_paid_at ? formatDateTime(dfs.last_paid_at) : "—"}
+              hint={t("whereStopped")} />
       </div>
       {dfs.endpoints.length > 0 && (
         <div style={{ ...noteStyle, marginTop: SPACE.xs }}>
@@ -88,17 +77,21 @@ export default function IncidentCard({ incident }: { incident: IncidentView }) {
           ))}
         </div>
       )}
-      <Field term={t("trigger")}>{incident.trigger}</Field>
-      <Field term={t("scope")}>{incident.scope}</Field>
-      <Field term={t("failurePoint")}>{incident.failure_point}</Field>
-      <Field term={t("cause")}>{incident.cause}</Field>
-      {incident.since_fixed.length > 0 && (
-        <Field term={t("changedSince")}>
-          <ul style={{ margin: `${SPACE["2xs"]} 0 0`, paddingLeft: SPACE.lg }}>
-            {incident.since_fixed.map((f) => <li key={f}>{f}</li>)}
-          </ul>
-        </Field>
-      )}
+      <div style={{ marginTop: SPACE.md }}>
+        <FactList>
+          <Fact wide label={t("trigger")}>{incident.trigger}</Fact>
+          <Fact wide label={t("scope")}>{incident.scope}</Fact>
+          <Fact wide label={t("failurePoint")}>{incident.failure_point}</Fact>
+          <Fact wide label={t("cause")}>{incident.cause}</Fact>
+          {incident.since_fixed.length > 0 && (
+            <Fact wide label={t("changedSince")}>
+              <ul style={{ margin: `${SPACE["2xs"]} 0 0`, paddingLeft: SPACE.lg }}>
+                {incident.since_fixed.map((f) => <li key={f}>{f}</li>)}
+              </ul>
+            </Fact>
+          )}
+        </FactList>
+      </div>
       {incident.investigated && <div style={{ ...noteStyle, marginTop: SPACE.sm }}>{incident.investigated}</div>}
     </section>
   );
