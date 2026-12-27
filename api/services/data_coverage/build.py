@@ -173,6 +173,7 @@ def evaluate(row: reg.Row, sources: dict, tier_as_of: dict) -> dict:
         "value": None, "denominator": None, "denominator_label": row.denominator_label, "pct": None,
         "missing": None, "expected_gap": None, "expected_note": _worded(row.expected_note, terms), "limit": limit,
         "status": "na", "reason": None, "issue": row.issue, "drill": row.drill,
+        "per_tour": row.id in reg.TOUR_ROW_IDS,
         "source": "; ".join(s.reads for s in srcs),
         "timing_ms": max((int((sources.get(s.key) or {}).get("timing_ms") or 0) for s in srcs), default=0),
         "as_of": None,

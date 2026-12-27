@@ -659,3 +659,12 @@ ROWS: tuple[Row, ...] = (
         "info", unit="items", denominator=f("aa_content", "items"), denominator_label="content items",
         expected_note="retired items", drill="/admin/aa-content", sources=("aa_content",)),
 )
+
+# AA-1436 / AA-1316: the rows whose unit is one live tour and whose sources are fast-tier statements over the live set
+# (why the others are left out: :mod:`.tour`). The page links them to "Tours missing data", filtered by the row.
+TOUR_ROW_IDS: tuple[str, ...] = (
+    "master.writer_v2", "master.quality_score", "master.newer_waiting", "master.newer_rejected",
+    "seo.with_row", "seo.fresh", "seo.with_paa",
+    "atoms.tours", "atoms.older_than_master", "rank.tours", "route.tours",
+    "geo.built", "geo.served", "geo.built_not_served", "geo.graph", "card.tours", "photo.tours",
+)

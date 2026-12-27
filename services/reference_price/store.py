@@ -11,7 +11,9 @@ Status of a key (``status_of``):
   needs_review  a saved price the parser had doubts about, or whose source text changed since it was set
   suggested     nothing saved, but the parser finds a price in the text (Accept saves it)
   missing       nothing saved and nothing to parse
-"no price" (the page filter) = suggested + missing: no saved reference price.
+"no price" (a page filter) = suggested + missing: no saved reference price.
+"needs work" (the filter the page opens on, AA-1316) = no price + needs_review: the statuses the tour workspace and
+"Tours missing data" list as a gap.
 
 The functions take a connection the caller holds (inside its own transaction for writes) and return plain dicts; the
 router writes one acp_shared.audit_log row per changed key (before / after). Same status rule as the Booking contract
@@ -29,7 +31,8 @@ from services.reference_price import parse as rp
 AA_MASTER_TENANT = "00000000-0000-0000-0000-000000000001"
 TABLE = "silver_aa_internal.tour_reference_price"
 STATUSES: tuple[str, ...] = ("missing", "suggested", "needs_review", "parsed", "confirmed")
-FILTERS: tuple[str, ...] = ("all", "no_price") + STATUSES
+NEEDS_WORK: tuple[str, ...] = ("missing", "suggested", "needs_review")   # AA-1316: what a person still has to do
+FILTERS: tuple[str, ...] = ("all", "no_price", "needs_work") + STATUSES
 ORIGINS: tuple[str, ...] = ("parsed", "staff", "import")
 MAX_NOTE = 500
 MAX_KEY = 64
@@ -140,6 +143,8 @@ def matches(item: dict, *, status: str = "all", country: Optional[str] = None, q
         return True
     if status == "no_price":
         return item["status"] in ("missing", "suggested")
+    if status == "needs_work":
+        return item["status"] in NEEDS_WORK
     return item["status"] == status
 
 
@@ -158,6 +163,7 @@ def page_of(items: list[dict], *, status: str = "all", country: Optional[str] = 
     for i in base:
         counts[i["status"]] += 1
     counts["no_price"] = counts["missing"] + counts["suggested"]
+    counts["needs_work"] = sum(counts[s] for s in NEEDS_WORK)
     counts["all"] = len(base)
     rows = sorted((i for i in base if matches(i, status=status, live_only=False)), key=_sort_key)
     countries = sorted({i["country"] for i in items if i.get("country") and (i["live"] or not live_only)})
