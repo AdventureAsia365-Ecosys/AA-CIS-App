@@ -59,6 +59,10 @@ test("the CSV holds every page of the filter, with labels instead of ids", async
 test("the CSV stops when the list shrinks while it is read", async () => {
   const rows = await M.allTours({}, async () => ({ tours: { total: 3, page: 1, page_size: 200, rows: [] } }));
   assert.deepEqual(rows, []);
+  // The API answers the last page for a page past its end: those rows are not added twice.
+  const row = (id) => ({ tour_id: id });
+  const short = [{ total: 3, page: 1, rows: [row("t1"), row("t2")] }, { total: 2, page: 1, rows: [row("t1"), row("t2")] }];
+  assert.deepEqual((await M.allTours({}, async () => ({ tours: short.shift() }))).map((r) => r.tour_id), ["t1", "t2"]);
 });
 
 test("the menu entry stands next to Master Content and shows to the roles that open the tour workspace", () => {

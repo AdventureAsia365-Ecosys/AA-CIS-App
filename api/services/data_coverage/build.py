@@ -52,7 +52,8 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _settled(result: dict) -> bool:
+def settled(result: dict) -> bool:
+    """The source gave its final answer: read, or ``unavailable`` until a deploy or a migration (see ``sources``)."""
     return result["status"] in ("ok", "unavailable")
 
 
@@ -77,7 +78,7 @@ async def _compute_tier(ctx: Ctx, tier: str) -> dict:
                            ms=int(deadline * 1000))
             sources[k] = {"status": "timeout", "reason": "time_budget", "timing_ms": int(deadline * 1000),
                           "tier": tier, "values": {}}
-    return {"status": "ok" if all(_settled(r) for r in sources.values()) else "partial",
+    return {"status": "ok" if all(settled(r) for r in sources.values()) else "partial",
             "computed_at": _now().isoformat(), "sources": sources}
 
 

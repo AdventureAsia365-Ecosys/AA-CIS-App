@@ -4,9 +4,9 @@
 
 export const TOURS_MISSING_PAGE = "/admin/tours";
 export const TOURS_MISSING_API = "/api/admin/tours-missing-data";
-export const PAGE_SIZE = 50;
+export const PAGE_SIZE = 50;   // technical-constant: rows of the first view; the person picks another size in the table
 /** The largest page the API serves; the CSV reads the filtered tours in pages of it. */
-export const MAX_PAGE_SIZE = 200;   // technical-constant: response bound of the API
+export const MAX_PAGE_SIZE = 200;   // technical-constant: the page_size bound of api/routers/admin_tours_missing.py
 /** The API's name for a tour whose source row has no country. */
 export const NO_COUNTRY = "No country";
 
@@ -115,11 +115,13 @@ export function kindTone(kind: MissingItemCount["kind"]): "danger" | "warning" |
   return ({ must: "danger", backlog: "warning", info: "neutral" } as const)[kind];
 }
 
-/** Every tour of the filter, page after page (the table shows one page; the CSV holds what the filter shows). */
+/** Every tour of the filter, page after page (the table shows one page; the CSV holds what the filter shows).
+ *  A page past the end answers the last page again: when the list got shorter meanwhile, those rows are already held. */
 export async function allTours(f: Filter, get: (url: string) => Promise<ToursMissing>): Promise<TourGaps[]> {
   const rows: TourGaps[] = [];
   for (let page = 1; ; page += 1) {
     const { tours } = await get(toursMissingApi(f, page, MAX_PAGE_SIZE));
+    if (tours.page !== page) return rows;
     rows.push(...tours.rows);
     if (!tours.rows.length || rows.length >= tours.total) return rows;
   }

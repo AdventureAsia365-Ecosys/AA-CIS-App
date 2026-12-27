@@ -3,6 +3,8 @@ source turns into, and who may read it. No database (the SQL and the equality wi
 tests/integration/test_aa1316_tours_missing_db.py). Names and places are invented."""
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -150,6 +152,14 @@ def test_pages_cut_the_tours_only():
     assert out["live"] == 4
 
 
+def test_a_page_past_the_end_is_the_last_page():
+    out = _view(page=9, page_size=2)["tours"]
+    assert (out["page"], out["total"]) == (2, 3) and [r["catalog_key"] for r in out["rows"]] == ["k-d"]
+    assert _view(page=2, page_size=3)["tours"]["page"] == 1             # exactly one full page
+    empty = _view(page=4, country="Nowhere")["tours"]
+    assert (empty["page"], empty["total"], empty["rows"]) == (1, 0, [])
+
+
 def test_the_reference_price_is_left_out_without_the_capability():
     out = _view(reference_price_read=False)
     assert not [i for i in out["items"] if i["id"].startswith("reference_price.")]
@@ -201,6 +211,24 @@ def test_the_workspace_does_not_claim_a_missing_price_when_the_view_is_unreadabl
     prices["booking"]["from_price"] = False
     assert [i["id"] for i in TW.extra_gaps(prices, {"available": False}, {"state": "live"})] == [
         "booking.no_from_price"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["geo", "plans"])
+@pytest.mark.parametrize("status,report_status", [("unavailable", "ok"), ("error", "partial"), ("timeout", "partial")])
+async def test_an_unavailable_source_is_a_final_answer_an_error_is_not(monkeypatch, name, status, report_status):
+    """``ok`` gets the normal TTL and the last good copy; the items of the source read "not known" either way."""
+    broken = _source(status=status, reason="contract_view_missing")
+    tour = {"tour_id": "t-k-a", "source_key": "k-a", "published_id": "p", "name": "Velmora Lakes", "country": "Orskland",
+            "supplier_id": None, "source_status": "active", "lifecycle_stage": "active", "master_status": "active"}
+    coverage = {n: _source({"t-k-a": v} if v else {}) for n in T.TOUR_SOURCES for v in [TOURS["k-a"][3].get(n)]}
+    extras = {"reference": _source(), "plans": _source({"k-a": 1}), "from_price": _source()}
+    (extras if name in extras else coverage)[name] = broken
+    monkeypatch.setattr(TM, "_read", AsyncMock(return_value=([tour], coverage, extras)))
+    report = await TM._compute(MagicMock())
+    assert report["status"] == report_status
+    item = _item(_view(report), {"geo": "geo.built", "plans": "booking.no_trip_plan"}[name])
+    assert item["missing"] is None and item["unknown"] == 1 and "contract_view_missing" in item["reason"]
 
 
 @pytest.mark.asyncio
@@ -266,6 +294,15 @@ def test_bad_filters_are_refused(client, query, status):
     resp = client.get(f"/admin/tours-missing-data?{query}", headers={
         "X-Admin-Secret": _SECRET, "x-admin-user-id": "aa1316", "x-admin-role": "admin"})
     assert resp.status_code == status
+
+
+def test_the_page_size_bound_is_the_one_the_csv_asks_for():
+    from api.main import app
+
+    params = app.openapi()["paths"]["/admin/tours-missing-data"]["get"]["parameters"]
+    bound = next(p["schema"]["maximum"] for p in params if p["name"] == "page_size")
+    source = (Path(__file__).parents[2] / "frontend/lib/toursMissing.ts").read_text(encoding="utf-8")
+    assert re.search(r"MAX_PAGE_SIZE = (\d+);", source).group(1) == str(bound)
 
 
 def test_a_report_being_built_answers_503(client, monkeypatch):

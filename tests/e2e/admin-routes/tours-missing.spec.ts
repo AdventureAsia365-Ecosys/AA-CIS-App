@@ -45,6 +45,8 @@ async function open(page: Page, path = "/admin/tours") {
   await expect(page.getByTestId("tours-missing-open").first()).toBeVisible({ timeout: 20_000 });
 }
 
+test.use({ timezoneId: "UTC" });   // the page shows the time of the count in the viewer's zone
+
 test.beforeEach(async ({ context, baseURL }) => {
   const url = baseURL ?? "http://localhost:3001";
   await context.addCookies([
@@ -102,6 +104,44 @@ test("an item whose gaps are all accepted says how many tours keep it on purpose
   await expect(list).toContainText("2 tours have this gap on purpose (accepted)", { timeout: 20_000 });
   await expect(list).toContainText("Only accepted gaps are left");
   await expect(page.getByText("No tour misses this")).toHaveCount(0);
+});
+
+for (const [lang, counted, earlier] of [
+  ["en", /^Counted 27 Dec 2026, 08:00$/, "The count of 27 Dec 2026, 08:00 is shown while a new one is made."],
+  ["vi", /^Đếm lúc .*2026/, "trong khi đếm lại."],
+] as const) {
+  test(`the page says when it was counted, also for an earlier count (${lang})`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: "cis_lang", value: lang, url: baseURL ?? "http://localhost:3001", sameSite: "Lax" }]);
+    let stale = false;
+    await page.route("**/api/admin/tours-missing-data*", (r) =>
+      r.fulfill({ json: { ...answer(new URL(r.request().url())), stale } }));
+    await page.goto("/admin/tours", { waitUntil: "load" });
+    await expect(page.getByTestId("tours-missing-as-of")).toHaveText(counted, { timeout: 20_000 });
+    await expect(page.getByTestId("tours-missing-stale")).toHaveCount(0);
+    stale = true;
+    await page.reload({ waitUntil: "load" });
+    const note = page.getByTestId("tours-missing-stale");
+    await expect(note).toContainText(earlier, { timeout: 20_000 });
+    await expect(note).toContainText("2026");
+  });
+}
+
+test("a page past the end shows the page the API served, and paging goes on from there", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const asked: string[] = [];
+  await page.route("**/api/admin/tours-missing-data*", (r) => {
+    const url = new URL(r.request().url());
+    asked.push(url.searchParams.get("page") ?? "");
+    const served = Math.min(Number(url.searchParams.get("page")), 3);
+    const body = answer(url);
+    return r.fulfill({ json: { ...body, tours: { ...body.tours, total: 103, page: served } } });
+  });
+  await page.goto("/admin/tours?page=9", { waitUntil: "load" });
+  const list = page.getByTestId("tours-missing-list");
+  await expect(list.getByTestId("tours-missing-row").first()).toBeVisible({ timeout: 20_000 });
+  await list.getByRole("button", { name: /previous/i }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await expect.poll(() => [...new Set(asked)]).toEqual(["9", "2"]);
 });
 
 test("a failed read says so and offers a retry, never an empty list", async ({ page }) => {

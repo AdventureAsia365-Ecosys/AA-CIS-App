@@ -16,11 +16,13 @@ kept on the first writer on purpose): such a tour does not list the item and is 
 expected`` summed over the countries is the data coverage row's own "missing".
 
 Fail soft per source: the items of a source that could not be read are ``null`` with the reason (``unknown``), never 0.
-Only the tour list itself is required.
+Only the tour list itself is required. A source that is ``unavailable`` until a deploy or a migration gave its final
+answer (``data_coverage.build.settled``): the report is cached in full, with that source's items still ``null``.
 """
 from __future__ import annotations
 
 import asyncio
+import math
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Optional
 
@@ -29,7 +31,7 @@ import structlog
 from api.services import tour_workspace as TW
 from api.services.data_coverage import by_tour
 from api.services.data_coverage import tour as coverage_tour
-from api.services.data_coverage.build import LOCK_TTL_S, TIER_TTL_S
+from api.services.data_coverage.build import LOCK_TTL_S, TIER_TTL_S, settled
 from api.services.data_coverage.defs import LIVE, MASTER_TENANT
 from api.services.data_coverage.sources import Ctx, _cis_rows, run_source
 from api.services.ops_overview import cache
@@ -156,8 +158,8 @@ async def _compute(pool: Any) -> dict:
     tours, coverage, extras = await _read(pool)
     # Off the event loop: some 20 rules per tour, plus the parse of its price text.
     entries = await asyncio.to_thread(assemble, tours, coverage, extras, as_of)
-    settled = all(s["status"] == "ok" for s in (*coverage.values(), *extras.values()))
-    return {"status": "ok" if settled else "partial", "as_of": as_of, "tours": entries}
+    final = all(settled(s) for s in (*coverage.values(), *extras.values()))
+    return {"status": "ok" if final else "partial", "as_of": as_of, "tours": entries}
 
 
 # ── the answer ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -204,7 +206,8 @@ def _hide_reference(tours: list[dict]) -> list[dict]:
 def view(report: dict, *, reference_price_read: bool, country: Optional[str] = None, item: Optional[str] = None,
          page: int = 1, page_size: int = 50) -> dict:
     """The answer for one caller: the counts of every item in the scope (all countries, or ``country``), the countries
-    and the tours of the filter, both most gaps first (by ``item`` when one is chosen)."""
+    and the tours of the filter, both most gaps first (by ``item`` when one is chosen). A ``page`` past the end gives
+    the last page, with its number."""
     catalogue = [i for i in CATALOGUE if reference_price_read or not i["id"].startswith(REFERENCE_PREFIX)]
     ids = [i["id"] for i in catalogue]
     if item and item not in ids:
@@ -224,6 +227,7 @@ def view(report: dict, *, reference_price_read: bool, country: Optional[str] = N
     for t in scope:
         reasons.update(t["unknown"])
     rows = sorted((t for t in scope if (item in t["items"] if item else t["items"] or t["unknown"])), key=_tour_order)
+    page = min(page, max(1, math.ceil(len(rows) / page_size)))
     start = (page - 1) * page_size
     return {
         "as_of": report["as_of"], "stale": bool(report.get("_stale")),

@@ -27,6 +27,8 @@ router = APIRouter(prefix="/admin/tours-missing-data", tags=["admin-tours-missin
             summary="Live tours that miss data: counts per country and item, then the tours, most gaps first")
 async def get_tours_missing(request: Request, country: Optional[str] = Query(None, max_length=80),
                             item: Optional[str] = Query(None, max_length=64),
+                            # technical-constant: request bounds; a page past the end answers the last page, and the
+                            # page_size bound equals MAX_PAGE_SIZE of frontend/lib/toursMissing.ts (the CSV asks for it)
                             page: int = Query(1, ge=1, le=10000), page_size: int = Query(50, ge=1, le=200),
                             principal: Any = Depends(staff_policy)) -> dict:
     state = request.app.state

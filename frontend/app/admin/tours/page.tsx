@@ -5,15 +5,15 @@
 // API: GET /api/admin/tours-missing-data (BFF → api/routers/admin_tours_missing.py): the counts, the countries and one
 // page of the tours for the filter. The filter (country, item) and the page are in the URL, so a filtered list can be
 // linked (the Data coverage rows do). Loaded on open and on Refresh: no polling. An item whose source could not be read
-// says "not known", never 0. Who: lib/rbac.ts PAGE_RULES /admin/tours (content.read); the reference price items come
+// says "not known", never 0. The time of the count is shown under the totals. Who: lib/rbac.ts PAGE_RULES /admin/tours (content.read); the reference price items come
 // only for a role that may read it.
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Download, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  Button, Callout, ErrorState, FilterBar, KpiTile, PageFrame, PageHeader, SPACE, apiGet, downloadCsv, toCsv, useT,
-  useToast, useUrlFilters,
+  Button, Callout, ErrorState, FilterBar, KpiTile, PageFrame, PageHeader, SPACE, TYPE, K, apiGet, downloadCsv, toCsv,
+  useFormat, useT, useToast, useUrlFilters,
 } from "../../_kit";
 import {
   PAGE_SIZE, allTours, csvColumns, itemsById, pageOf, toursMissingApi, unknownItems, type Filter, type ToursMissing,
@@ -114,22 +114,29 @@ function Filters({ data }: { data: ToursMissing | undefined }) {
 
 function Totals({ data }: { data: ToursMissing | undefined }) {
   const t = useT(TMD);
+  const { formatDateTime } = useFormat();
   const pct = data?.live ? Math.round((100 * data.with_gap) / data.live) : 0;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 220px))", gap: SPACE.md }}>
-      <KpiTile size="sm" label={t("live")} value={data?.live} reserveHint testId="tours-missing-live" />
-      <KpiTile size="sm" label={t("withGap")} value={data?.with_gap} hint={data && t("withGapHint", pct)} reserveHint
-        valueTone={data?.with_gap ? "warning" : "neutral"} testId="tours-missing-with-gap" />
+    <div style={{ display: "grid", gap: SPACE.sm }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 220px))", gap: SPACE.md }}>
+        <KpiTile size="sm" label={t("live")} value={data?.live} reserveHint testId="tours-missing-live" />
+        <KpiTile size="sm" label={t("withGap")} value={data?.with_gap} hint={data && t("withGapHint", pct)} reserveHint
+          valueTone={data?.with_gap ? "warning" : "neutral"} testId="tours-missing-with-gap" />
+      </div>
+      <span style={{ fontSize: TYPE.caption, color: K.muted }} data-testid="tours-missing-as-of">
+        {data ? t("asOf", formatDateTime(data.as_of)) : "\u00a0"}
+      </span>
     </div>
   );
 }
 
 function Notices({ data }: { data: ToursMissing }) {
   const t = useT(TMD);
+  const { formatDateTime } = useFormat();
   const unknown = unknownItems(data);
   return (
     <>
-      {data.stale && <Callout role="status">{t("stale")}</Callout>}
+      {data.stale && <Callout role="status" testId="tours-missing-stale">{t("stale", formatDateTime(data.as_of))}</Callout>}
       {unknown.length > 0 && (
         <Callout tone="warning" title={t("unknownTitle")} testId="tours-missing-unknown">
           {t("unknownText", unknown.map((i) => i.label).join(", "))}
