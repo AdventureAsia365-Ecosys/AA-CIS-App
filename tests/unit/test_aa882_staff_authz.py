@@ -206,7 +206,7 @@ def test_content_work_routes_are_the_every_staff_pages():
     assert {p for _, p in _CONTENT_WORK_KEYS} == {
         "/admin/upload-url", "/admin/ingest-s3", "/admin/upload-staging/{staging_id}/decide",
         "/admin/raw-tours/{tour_id}/set-active", "/admin/raw-tours/{tour_id}",
-        "/admin/run-tour", "/admin/run-tour-async", "/admin/s1-batch/submit", "/admin/s1/seo-prefetch",
+        "/admin/run-tour-async", "/admin/s1-batch/submit", "/admin/s1/seo-prefetch",
         "/admin/s1/runs", "/admin/s1/runs/{run_id}/stop",
         "/admin/review-queue/{review_id}/approve", "/admin/review-queue/{review_id}/reject",
         "/admin/review-queue/{review_id}/dismiss", "/admin/review-queue/{review_id}/supersede",

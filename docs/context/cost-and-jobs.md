@@ -138,8 +138,8 @@
   (default 10, 0-25) and `cis.content.s1.custom_role_daily_usd` USD (default 10, 0-30) per UTC day, counted from her
   own S1 jobs of the day (`shared.job.created_by` = the verified `admin:<id>`; tours = one per `s1_rewrite` plus the
   tour list of an `s1_batch_ingest`; USD = `llm_call_log` + `dfs_call_log` of those jobs). Checked before anything is
-  queued or paid on run-tour-async (also Regenerate), s1-batch/submit, s1/seo-prefetch and run-tour (which then
-  refuses a capped role anyway, 409 `async_only`: a sync run has no job row); refusal 409 `daily_ai_limit` with the
+  queued or paid on run-tour-async (also Regenerate), s1-batch/submit, s1/seo-prefetch and s1/runs
+  (every rewrite is a job, so its spend is always tied to the person); refusal 409 `daily_ai_limit` with the
   reset time, 503 `daily_ai_limit_unavailable` when the ledger cannot be read (fail closed). `GET
   /admin/s1/daily-limit?tours=<n>` answers the same decision. `services/content_generation/s1_daily_cap.py`. The S1
   jobs' `created_by` is the verified person on every path (was the forwarded header, or `admin:s1-batch`). One

@@ -1,5 +1,5 @@
-# api/routers/admin_pipeline/runs.py — S1 run routes: run-tour, SEO prefetch, async jobs, progress, Bedrock batch,
-# brand rules.
+# api/routers/admin_pipeline/runs.py — S1 run routes: run-tour-async, SEO prefetch, job polls, progress, Bedrock
+# batch, brand rules.
 # Moved verbatim out of the single admin_pipeline.py module (AA-1097); see __init__.py.
 
 import asyncpg
@@ -13,7 +13,6 @@ from shared.secrets import get_database_url  # AA-838 D9: default application_na
 from api.routers.admin_pipeline._shared import (
     TourRunRequest, _MASTER_TENANT_ID, _is_uuid, _record_review_reason, logger, router,
 )
-from api.routers.admin_pipeline._engine import _execute_run_tour
 from api.routers.admin_pipeline._publish import hold_for_approval_of, request_actor
 from services.content_generation import s1_daily_cap, s1_rewrite_run
 
@@ -30,22 +29,6 @@ async def _refuse_locked(request: Request, tour_ids: List[str]) -> List[str]:
         return []
     async with pool.acquire() as conn:
         return sorted((await human_lock.locks_of(conn, [t for t in tour_ids if _is_uuid(t)])).keys())
-
-
-@router.post("/run-tour")
-async def run_tour(req: TourRunRequest, request: Request, x_admin_secret: str = Header(None)):
-    verify_admin_secret(x_admin_secret)
-    # AA-1410: a custom role gets the same daily-limit answer as on every S1 path, then async_only even under the
-    # limit: a sync run has no job row, so its spend could not be tied to the person.
-    if (await s1_daily_cap.enforce(_pool(request), request, 1)).applies:
-        raise s1_daily_cap.async_only_http()
-    if await _refuse_locked(request, [req.tour_id]):   # AA-1146: unlock first (master.admin)
-        raise HTTPException(status_code=409, headers={"X-Error-Code": "human_locked"},
-                            detail={"code": "human_locked",
-                                    "message": "A person locked this tour's published text: unlock it to rewrite it"})
-    # AA-1393: the server decides whether the run waits for approval (never the body).
-    return await _execute_run_tour(req.model_copy(update={"hold_for_approval": hold_for_approval_of(request),
-                                                          "started_by": request_actor(request)}))
 
 
 class S1SeoPrefetchRequest(BaseModel):

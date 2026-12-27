@@ -85,7 +85,7 @@ otherwise. Neither preset ever sets the owner flag.
     source facts") before any write (the same `refuse_live_change`). An administrator or a content lead makes the
     change; on a tour never published the edit stays hers. A change from a new supplier sheet still reaches a
     published tour as a fact draft (Upload page, decision Merge), which only an approver publishes;
-  - an S1 run she starts (POST `/admin/run-tour`, `/admin/run-tour-async`, `/admin/s1-batch/submit`) is held: the
+  - an S1 run she starts (POST `/admin/s1/runs`, `/admin/run-tour-async`, `/admin/s1-batch/submit`) is held: the
     server reads her role (never the request body) and sets `hold_for_approval` on the run; when the AI gate passes,
     the version moves to `hitl` and enters the Review Queue as pending (even for a live tour) instead of the S1 auto
     publish. This covers a hand-made tour whose facts she typed and a sheet tour whose source she edited (PATCH

@@ -11,9 +11,10 @@ custom role) or with any staff role that does not hold ``content.publish`` (the 
   ``admin:<id>``, kinds :data:`KINDS`), minus a job cancelled before it started. Tours = one per ``s1_rewrite`` job plus
   the tour list of each ``s1_batch_ingest`` job. USD = ``shared.llm_call_log`` + ``shared.dfs_call_log`` cost of those
   jobs. A deduplicated enqueue writes no row, so it does not count.
-- When it is checked: before anything is queued or paid, on the five S1 entry points (api/routers/admin_pipeline/
-  runs.py). USD is "spent so far": a run's cost is unknown before it runs, so the overshoot is bounded by the per-run
-  cap (cis.spend.run_cap_s1_rewrite_usd, shared/llm_client/run_cap.py) times the tours still allowed.
+- When it is checked: before anything is queued or paid, on the four S1 entry points (api/routers/admin_pipeline/
+  runs.py, rewrite_runs.py). USD is "spent so far": a run's cost is unknown before it runs, so the overshoot is
+  bounded by the per-run cap (cis.spend.run_cap_s1_rewrite_usd, shared/llm_client/run_cap.py) times the tours still
+  allowed.
 - Fail closed: a custom role without a verified person (``admin:<id>`` of the Cognito identity) is refused, and an
   unreadable ledger answers 503 ``daily_ai_limit_unavailable``.
 - The limits are settings (CIS 538, Platform › Settings, maker_checker, a raise needs a second administrator):
@@ -45,7 +46,6 @@ KINDS = ("s1_rewrite", "s1_seo_prefetch", "s1_batch_ingest")
 CODE = "daily_ai_limit"
 UNAVAILABLE = "daily_ai_limit_unavailable"
 NO_PERSON = "daily_ai_limit_no_person"
-ASYNC_ONLY = "async_only"
 # Per-person lock of the daily limit: held from the usage read until the job row commits (transaction scope, so a
 # rollback or a dropped connection releases it). 1410 seeds the 64-bit hash so the key space differs from other locks.
 LOCK_SQL = "SELECT pg_advisory_xact_lock(hashtextextended('s1_daily_cap:' || $1::text, 1410))"
@@ -243,24 +243,6 @@ def refusal_http(decision: CapDecision):
                                  "usd_max": decision.usd_max})
 
 
-async def enforce(pool: Any, request: Any, n: int) -> CapDecision:
-    """:func:`check`, raising :func:`refusal_http` when refused."""
-    decision = await check(pool, request, n)
-    if not decision.allowed:
-        raise refusal_http(decision)
-    return decision
-
-
-def async_only_http():
-    """409 ``async_only``: a capped caller may not start a synchronous run (it has no job row, so its spend could not
-    be tied to the person)."""
-    from fastapi import HTTPException
-
-    return HTTPException(status_code=409, headers={"X-Error-Code": ASYNC_ONLY}, detail={
-        "code": ASYNC_ONLY, "message": "Your staff role starts tour rewrites from the S1 page (queued runs), where "
-                                       "today's AI limit is counted."})
-
-
-__all__ = ["ASYNC_ONLY", "CODE", "CapDecision", "KINDS", "LOCK_SQL", "NOT_CAPPED", "NO_PERSON", "UNAVAILABLE",
-           "USAGE_SQL", "Usage", "async_only_http", "check", "day_start", "decide", "enforce", "is_capped",
-           "read_usage", "refusal_http", "reserve", "resets_at", "verified_actor"]
+__all__ = ["CODE", "CapDecision", "KINDS", "LOCK_SQL", "NOT_CAPPED", "NO_PERSON", "UNAVAILABLE", "USAGE_SQL",
+           "Usage", "check", "day_start", "decide", "is_capped", "read_usage", "refusal_http", "reserve", "resets_at",
+           "verified_actor"]
