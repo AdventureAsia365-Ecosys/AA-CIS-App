@@ -7,6 +7,7 @@
 import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
 import { Button, K, Modal, sans, useT, useUnsavedClose, Input, SPACE, TYPE, Callout, Field } from "../../../_kit";
+import { anyOf } from "@/lib/capTighten";
 import { isTicket, type WriteResult } from "@/lib/crmConsole";
 import { AGENCIES } from "./messages";
 
@@ -17,7 +18,7 @@ export const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K
 
 /** The confirm dialog of every L1 write: what will happen, the action's own fields, the ticket reference. */
 export function WriteModal<T>({
-  open, onClose, title, children, confirmLabel, destructive = false, canSubmit = true, changed = false,
+  open, onClose, title, children, confirmLabel, destructive = false, canSubmit = true, changed,
   ticketLabel, ticketHint, submit, onDone,
 }: {
   open: boolean;
@@ -40,7 +41,7 @@ export function WriteModal<T>({
   const [error, setError] = useState<string | null>(null);
   const ticketOk = isTicket(ticket);
 
-  const { ifClean, unsavedDialog } = useUnsavedClose(changed || !!ticket.trim(), { saving: busy, open });
+  const { ifClean, unsavedDialog } = useUnsavedClose(anyOf(changed, ticket.trim()), { saving: busy, open });
   const close = () => {
     if (busy) return;
     ifClean(() => {

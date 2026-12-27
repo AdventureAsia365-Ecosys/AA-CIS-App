@@ -49,6 +49,11 @@ function useDegradeText(): (mode: string) => string {
   return (mode) => (mode in DEGRADE.en ? td(mode as keyof typeof DEGRADE.en) : mode);
 }
 
+/** Something typed is not saved. The reason shows, and counts, only while AI is off. */
+function profileChanged(draft: AppProfileDraft, start: AppProfileDraft): boolean {
+  return draftChanged(draft.ai_enabled ? { ...draft, reason: start.reason } : draft, start);
+}
+
 function ProfileEditor({ profile, onClose }: { profile: AppProfile; onClose: () => void }) {
   const t = useT(PROFILES);
   const rule = useReasonRule("ordinary", PROFILE_REASON_MAX);
@@ -77,9 +82,8 @@ function ProfileEditor({ profile, onClose }: { profile: AppProfile; onClose: () 
       setApiError(isReadOnlyRefusal(e) ? t("readOnly") : refusal(e));
     },
   });
-  // The reason shows, and counts, only while AI is off.
   const { ifClean, unsavedDialog } = useUnsavedClose(
-    draftChanged(draft.ai_enabled ? { ...draft, reason: start.reason } : draft, start), { saving: mut.isPending });
+    profileChanged(draft, start), { saving: mut.isPending });
   const close = () => ifClean(onClose);
   // S280: a tighten-only role (no settings.write) may switch AI off, pause bulk work and set or lower the budget only
   // (admin_ai_gateway._check_profile_tighten_only); what it may not loosen is shown before Save (tightenHints.tsx).

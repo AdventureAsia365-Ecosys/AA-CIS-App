@@ -22,6 +22,7 @@ import {
 } from "@/lib/settingsRegistry";
 import { SETTINGS } from "./messages";
 import { DraftNow, GuideDetails } from "./SettingGuide";
+import { draftChanged } from "@/lib/draftChanged";
 import { ScopeCurrent, ScopeFields } from "./SettingScope";
 import { post } from "./settingsApi";
 import { useSettingWords } from "./useSettingWords";
@@ -116,8 +117,9 @@ function useProposeForm(item: SettingItem, twoPerson: boolean, canWrite: boolean
   const tenant = scopeTenant(scope);
   const target = scopeTarget(item, tenant);
   const blocked = Object.keys(problems).length > 0 || busy || !canWrite || !scopeReady(scope) || !!openProposal(item, tenant);
-  const unsaved = !!draft.evidence.trim() || !!draft.reason.trim() || !!draft.effectiveFrom
-    || draft.text !== draftText(item, target.value);
+  const { text, reason, evidence, effectiveFrom } = draft;
+  const unsaved = draftChanged({ text, reason, evidence, effectiveFrom },
+    { text: draftText(item, target.value), reason: "", evidence: "", effectiveFrom: "" });
   const touched = !!draft.reason || !!draft.effectiveFrom || draft.text !== draftText(item, target.value);
   // AA-1410: a raise of a key whose raise needs a second person is sent as a proposal, never approved here
   const loosening = loosens(item, target.value, parseDraft(item, draft.text).value);

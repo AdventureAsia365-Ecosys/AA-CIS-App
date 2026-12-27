@@ -27,6 +27,7 @@ import {
   type AcceptResult, type Answer, type AnswerResult, type ClaimEntry, type ClaimFilters, type ClaimLabel,
   type ClaimsPage, type ItemContext, type ReviewFilters, type ReviewItem, type ReviewPage, type SetSummary,
 } from "@/lib/claimLabels";
+import { draftChanged } from "@/lib/draftChanged";
 import { CL } from "./claimLabels.messages";
 import { useWmAdmin } from "./useWmAdmin";
 import { useWmText } from "./useWmText";
@@ -388,12 +389,12 @@ function ClaimDrawer({ entry, set, classes, canAdmin, onClose }: {
   // the parent remounts the drawer per sentence (key), so the form starts from that sentence's label
   const [label, setLabel] = useState<ClaimLabel>(entry?.label === "ok" ? "violation" : "ok");
   const [cls, setCls] = useState(entry?.claim_class ?? "");
-  const [opened] = useState({ label, cls });
+  const [opened] = useState({ label, cls, reason: "" });
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
 
   const { ifClean, unsavedDialog } = useUnsavedClose(
-    !!reason.trim() || label !== opened.label || cls !== opened.cls, { saving: busy, open: !!entry });
+    draftChanged({ label, cls, reason }, opened), { saving: busy, open: !!entry });
 
   async function save() {
     if (!entry) return;

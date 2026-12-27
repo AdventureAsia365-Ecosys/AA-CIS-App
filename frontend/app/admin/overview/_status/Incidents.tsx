@@ -8,7 +8,7 @@
 // status answer's viewer.can_ack says whether to show the controls). Every write is audited by the API. Kit only.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import {
   Badge, Button, DataTable, Drawer, Field, Input, K, LinkButton, Modal, Select, Textarea, apiErrorMessage, apiGet,
   apiSend, useFormat, useToast, useUnsavedClose, type ColumnDef, type Tone, SPACE, TYPE,
@@ -169,7 +169,8 @@ function UpdateForm({ inc, onDone, onUnsaved }: {
   };
   const changed = status !== inc.status || sev !== inc.severity || note.trim().length > 0;
   const unsaved = changed && !busy;
-  useEffect(() => {
+  // In the same commit as the typed key: an Escape right after it already asks.
+  useLayoutEffect(() => {
     onUnsaved(unsaved);
     return () => onUnsaved(false);
   }, [unsaved, onUnsaved]);

@@ -25,12 +25,12 @@ import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Wallet } from "lucide-react";
 import {
-  formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, Drawer, EmptyState, ErrorState, Field, Input, K, KpiTile, Section,
+  formatUsd, Badge, Button, ConfirmModal, DataTable, Drawer, EmptyState, ErrorState, Field, Input, K, KpiTile, Section,
   Select, apiGet, apiSend, mono, useT, useToast, useUnsavedClose, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import { draftChanged } from "@/lib/draftChanged";
 import {
-  BUDGETS_API, CENTRAL_SCOPE_KINDS, actorLabel, budgetBody, budgetDraftOf, budgetProviderLabel, budgetPutPath,
+  BUDGETS_API, CENTRAL_SCOPE_KINDS, budgetBody, budgetDraftOf, budgetProviderLabel, budgetPutPath,
   budgetTone, centralBody, centralDraftOf, centralPath, pct, sameCentralDraft, sameDraft, tenantBudgetTone,
   tenantCostHref, validScope, type BudgetDraft, type BudgetsResp,
   type CallSiteRow, type CentralBudgetRow, type CentralDraft, type CentralError, type CentralScopeKind,
@@ -39,7 +39,7 @@ import {
 import { NEW_BUDGET_DRAFT, newCentralDraft } from "@/lib/capTighten";
 import { connectionName } from "@/lib/llmConnections";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
-import { BUDGETS, BUDGET_STATE, CENTRAL } from "./budgets.messages";
+import { BUDGETS, CENTRAL } from "./budgets.messages";
 import AppBudgets from "./AppBudgets";
 import SpendControlsSection, { RunCapCell, RunCapEditorNote, useAtCapText, useRunCapRule } from "./SpendControlsSection";
 import ConnectionBudgetsSection from "./ConnectionBudgetsSection";
@@ -50,39 +50,11 @@ import {
   AlertLines, AlertPctField, AtCapField, CapField, NameOptions, TightenNote, anyOf, knownTargets, targetOptions,
   tightenState, unknownName, useJobKinds, useTighten,
 } from "./capEditorParts";
+import { ChangedCell, Lines, StateBadge } from "./budgetCells";
 
 export const BUDGETS_KEY = ["ai-gateway", "budgets"] as const;
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
-
-function Lines({ children }: { children: React.ReactNode }) {
-  return <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>{children}</div>;
-}
-
-function StateBadge({ state, tone }: { state: string; tone?: ReturnType<typeof budgetTone> }) {
-  const ts = useT(BUDGET_STATE);
-  const known = state in BUDGET_STATE.en;
-  // whiteSpace nowrap: a two-word state in a narrow column wrapped into a round blob (live finding F5).
-  return (
-    <Badge tone={tone ?? budgetTone(state)} dot={false} style={{ whiteSpace: "nowrap" }}>
-      {known ? ts(state as keyof typeof BUDGET_STATE.en) : state}
-    </Badge>
-  );
-}
-
-/** "Last changed": who (a person's name, "Migration NNN", never a raw id) and when. */
-function ChangedCell({ row }: {
-  row: Pick<SpendBudgetRow, "updated_at" | "updated_by" | "updated_by_kind" | "updated_by_name">;
-}) {
-  const t = useT(BUDGETS);
-  const who = actorLabel(row, t("staffMember"), (ref) => t("staffLogin", ref));
-  return (
-    <Lines>
-      <span style={small}>{who ?? "—"}</span>
-      {row.updated_at && <span style={small}><DateText value={row.updated_at} relative /></span>}
-    </Lines>
-  );
-}
 
 // ── the editor (one spend_budget row; new when `row` is null) ──────────────────────────────────────────────────────
 
@@ -135,7 +107,7 @@ function BudgetEditor({ editing, providers, existing, sites, tightenOnly, onClos
   const set = (p: Partial<BudgetDraft>) => setDraft((d) => ({ ...d, ...p }));
   const busy = mut.isPending;
   const { ifClean, unsavedDialog } = useUnsavedClose(
-    !sameDraft(draft, start) || draftChanged({ provider, scope }, target), { saving: busy });
+    anyOf(!sameDraft(draft, start), draftChanged({ provider, scope }, target)), { saving: busy });
   const close = () => ifClean(onClose);
   const blocked = anyOf(!body, !scopeOk, duplicate, !changed, worse.length, busy);
   const scopeErr = !scopeOk ? t("errScope") : duplicate ? t("errExists") : undefined;

@@ -97,6 +97,10 @@ function useErrText(): (e: unknown) => string {
   };
 }
 
+function featuresChanged(draft: string[] | null, ent: AgencyEntitlements | undefined): boolean {
+  return draft !== null && draftChanged(draft, ent?.features_allowed ?? []);
+}
+
 export default function AgencyDrawer({ agency, canWrite, onClose, onChanged }: Props) {
   const t = useT(DRAWER);
   const crm = useCrmText();
@@ -141,7 +145,7 @@ export default function AgencyDrawer({ agency, canWrite, onClose, onChanged }: P
   // The ticked features not saved yet: held here, so closing the drawer asks before it drops them.
   const [featuresDraft, setFeaturesDraft] = useState<string[] | null>(null);
   const { ifClean, unsavedDialog } = useUnsavedClose(
-    featuresDraft !== null && draftChanged(featuresDraft, ent.data?.features_allowed ?? []));
+    featuresChanged(featuresDraft, ent.data));
   const refreshAll = () => qc.invalidateQueries({ queryKey: ["crm-agency", tid] });
   const fetching = [summary, usage, ent, requests, members, jobs].some((q) => q.isFetching);
 

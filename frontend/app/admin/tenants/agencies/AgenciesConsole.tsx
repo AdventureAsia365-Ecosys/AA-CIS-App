@@ -36,6 +36,7 @@ import {
   type TenantPage,
   type TenantSummary,
 } from "@/lib/crmConsole";
+import { anyOf } from "@/lib/capTighten";
 import { tenantSearchText, type TenantRef } from "@/lib/tenants";
 import { TenantSelect, useTenants } from "../../_components/TenantSelect";
 import AgencyDrawer from "./AgencyDrawer";
@@ -247,7 +248,7 @@ function CreateAgencyModal({ open, forceSynthetic, agencies, onClose, onCreated 
   const reset = () => {
     setSource("cis"); setTenantId(""); setName(""); setLocale("en-AU"); setSynthetic(true); setTicket(""); setError(null);
   };
-  const { ifClean, unsavedDialog } = useUnsavedClose(!!name.trim() || !!tenantId || !!ticket.trim(), { saving: busy, open });
+  const { ifClean, unsavedDialog } = useUnsavedClose(anyOf(name.trim(), tenantId, ticket.trim()), { saving: busy, open });
   const close = () => { if (!busy) ifClean(() => { reset(); onClose(); }); };
 
   const pickTenant = (id: string, t?: TenantRef) => {
