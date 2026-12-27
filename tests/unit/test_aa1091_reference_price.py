@@ -111,8 +111,8 @@ def test_page_counts_filters_and_paging():
     )]
     page = store.page_of(items, status="no_price", page_size=1)
     assert page["total"] == 2 and len(page["items"]) == 1 and page["items"][0]["source_key"] == "a"
-    assert page["counts"] == {"missing": 1, "suggested": 1, "needs_review": 1, "needs_work": 3, "parsed": 0, "confirmed": 1,
-                              "no_price": 2, "all": 4}
+    assert page["counts"] == {"missing": 1, "suggested": 1, "needs_review": 1, "parsed": 0, "confirmed": 1,
+                              "no_price": 2, "needs_work": 3, "all": 4}
     assert page["countries"] == ["Laos", "Nepal"]
     assert store.page_of(items, status="no_price", page=2, page_size=1)["items"][0]["source_key"] == "b"
     assert [i["source_key"] for i in store.page_of(items, country="nepal")["items"]] == ["d"]

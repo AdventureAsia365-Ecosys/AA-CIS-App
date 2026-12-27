@@ -26,6 +26,7 @@ import {
   ErrorState,
   InfoTip,
   K,
+  KitLink,
   PageHeader,
   RADIUS,
   SkeletonBar,
@@ -58,6 +59,7 @@ import {
   type DataCoverageResponse,
   type DcWords,
 } from "@/lib/dataCoverage";
+import { toursMissingHref } from "@/lib/toursMissing";
 import { DC_MESSAGES } from "@/lib/dataCoverage.messages";
 import { DC } from "./messages";
 
@@ -265,7 +267,14 @@ const buildColumns = (t: T, w: DcWords): ColumnDef<CoverageRow, unknown>[] => [
     header: t("colMissing"),
     accessorFn: (r) => r.missing,
     meta: { align: "right" },
-    cell: ({ row }) => <span style={numStyle}>{formatCount(row.original.missing)}</span>,
+    cell: ({ row: { original: r } }) => (
+      <span style={numStyle}>
+        {r.per_tour && r.missing
+          ? <KitLink look="inline" href={toursMissingHref({ item: r.id })} aria-label={t("missingTours", r.missing, r.label)}
+              data-testid={`dc-tours-${r.id}`}>{formatCount(r.missing)}</KitLink>
+          : formatCount(r.missing)}
+      </span>
+    ),
   },
   {
     id: "expected",

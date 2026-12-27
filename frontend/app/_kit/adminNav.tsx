@@ -22,12 +22,12 @@ import {
   Boxes, ScrollText, ShieldUser, FlaskConical, BellRing, MapPin, Network, Eraser, Building2, FileText, Hotel, Table2, BookMarked, Quote,
   Newspaper, CreditCard, FileStack, PenLine, UserCheck, ChartColumn, Palette, MapPinned,
   CalendarCheck, Receipt, Layers, Briefcase, Tag, Server, Map as MapIcon, GitBranch, Inbox, ClipboardCheck, FileSearch,
-  GitCompareArrows,
+  GitCompareArrows, ListTodo,
 } from "lucide-react";
 import { useCallback } from "react";
 import { canSeeNavItem, type Capability } from "@/lib/rbac";
 import { ADMIN_IA, type NavIcon } from "@/lib/adminIa";
-import { tabIdOf, type Tabs } from "@/lib/roleTabs";
+import { shownWithTab, type Tabs } from "@/lib/roleTabs";
 import { appPageUrl } from "@/lib/apps";
 import { useLang } from "./core/useI18n";
 import { NAV_MESSAGES } from "./nav.messages";
@@ -44,7 +44,7 @@ export interface NavEntry {
   capabilities?: readonly Capability[];
   /** AA-1366 follow-up: the person's own page (Security), shown to every staff member (lib/rbac.ts canSeeNavItem). */
   personal?: boolean;
-  /** AA-1431: the entry's tab id (lib/roleTabs.ts), null when it is never a tab (Today, Security). */
+  /** AA-1431: the entry's tab id (lib/roleTabs.ts), or the tab it follows (`withTab`), null when it is never a tab (Today, Security). */
   tab: string | null;
 }
 
@@ -70,6 +70,7 @@ const ICONS: Record<NavIcon, React.ReactNode> = {
   rewrite: <Wand2 size={16} />,
   review: <ClipboardList size={16} />,
   master: <Library size={16} />,
+  toursMissing: <ListTodo size={16} />,   // AA-1316
   atoms: <Puzzle size={16} />,
   places: <MapPin size={16} />,
   placeCards: <MapPinned size={16} />,
@@ -117,7 +118,7 @@ export const NAV_GROUPS: NavGroup[] = ADMIN_IA.map((g) => ({
   label: g.label,
   items: g.items.filter((it) => !it.hidden).map((it) => ({
     href: it.external ? appPageUrl(it.external, it.href) : it.href, label: it.label, icon: ICONS[it.icon],
-    tab: tabIdOf(it),
+    tab: shownWithTab(it),
     ...(it.also ? { also: it.also } : {}),
     ...(it.personal ? { personal: true } : {}),
     ...(it.external ? { external: true, capabilities: it.capabilities ?? [] } : {}),

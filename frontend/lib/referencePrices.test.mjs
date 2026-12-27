@@ -30,7 +30,7 @@ const EUR_ON = ["USD", "EUR"];
 
 test("listUrl and exportUrl carry the filter, the page only on the list", () => {
   assert.equal(listUrl(EMPTY_FILTERS, { index: 0, size: 50 }),
-    "/api/admin/reference-prices?status=no_price&page=1&page_size=50");
+    "/api/admin/reference-prices?status=needs_work&page=1&page_size=50");
   const f = { status: "all", country: "Laos", q: "  ridge ", liveOnly: false };
   assert.equal(listUrl(f, { index: 2, size: 100 }),
     "/api/admin/reference-prices?status=all&country=Laos&q=ridge&live_only=false&page=3&page_size=100");
