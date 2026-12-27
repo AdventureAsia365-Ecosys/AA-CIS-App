@@ -55,7 +55,8 @@ import { assignForStatus, closedForStatus, closedFromSearch, queueEmpty, statusF
 import { ApproveWouldPublish, WouldPublishBadge, WouldPublishFilter } from "./WouldPublish";
 import { A } from "./assign.messages";
 import type { ReasonCode } from "@/lib/writingReasons";
-import { approveReview, dismissReview, fetchReviewQueue, rejectReview, reopenReview } from "./reviewApi";
+import { dismissReview, fetchReviewQueue, reopenReview } from "./reviewApi";
+import { useRowDecisions } from "./useRowDecisions";
 import { SEV_STYLE, codeSeverity, mapRow, reviewLinkFromSearch, type ReviewItem } from "./reviewModel";
 import { reviewLevel, scoreFilterNumbers } from "@/lib/qualityThresholds";
 import { usePassLine, useScoreBands } from "../_components/useQualityThresholds";
@@ -276,23 +277,15 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   // ── Mutations ──
   const invalidate = () => qc.invalidateQueries({ queryKey: ["review-queue"] });
 
-  const approveM = useMutation({
-    mutationFn: approveReview,
-    onSuccess: () => {
-      toast.success(t("approved"));
+  const { approveM, rejectM } = useRowDecisions({
+    onApproved: () => {
       invalidate();
       qc.invalidateQueries({ queryKey: ["review-queue-sync"] });   // AA-1302: the sync line appears at once
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : t("approveFailed")),
-  });
-  const rejectM = useMutation({
-    mutationFn: ({ id, reason, note }: { id: string; reason: ReasonCode; note?: string }) => rejectReview(id, reason, note),
-    onSuccess: () => {
-      toast.success(t("rejected"));
+    onRejected: () => {
       setReasonAction(null);
       invalidate();
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : t("rejectFailed")),
   });
   const reopenM = useMutation({
     mutationFn: reopenReview,

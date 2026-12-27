@@ -44,7 +44,7 @@ import { dayChanges, fieldChanges, fieldText, publishBlock, stepStates, workspac
 import { allAnswered } from "@/lib/sourceCheck";
 
 /** The queue row of a review (name, country and the AI text of its version), looked up by its tour. */
-async function fetchRow(reviewId: string, tourId: string, lang: "en" | "vi"): Promise<ReviewItem | null> {
+export async function fetchRow(reviewId: string, tourId: string, lang: "en" | "vi"): Promise<ReviewItem | null> {
   const res = await fetchReviewQueue({ status: "all", page: 1, pageSize: 50, tourId });
   const raw = (res.data ?? []).find((r) => String(r.id) === reviewId);
   return raw ? mapRow(raw, { untitledTour: "", unknownCountry: "", lang }) : null;
@@ -52,7 +52,7 @@ async function fetchRow(reviewId: string, tourId: string, lang: "en" | "vi"): Pr
 
 /** What the signed-in role may do on this review (the BFF and the API check every call again); a review that is no
  * longer pending (published, superseded, approved, rejected) opens read only, without the action bar. */
-function accessOf(role: string, ws: ReviewWorkspace) {
+export function accessOf(role: string, ws: ReviewWorkspace) {
   const access = workspaceAccess({
     canWrite: can(role, "content.write"), canAct: can(role, "review.act"), canPublish: can(role, "content.publish"),
     draftConflict: !!ws.draft_conflict, reviewStatus: ws.review_status, publishRefusal: ws.publish_refusal,
@@ -145,7 +145,7 @@ export function ReviewWorkspace({ reviewId }: { reviewId: string }) {
 }
 
 /** The before / after of the confirm step: the review's version (the queue row) against the saved text. */
-function changesOf(row: ReviewItem | null, ws: ReviewWorkspace) {
+export function changesOf(row: ReviewItem | null, ws: ReviewWorkspace) {
   const before = row?.raw ?? null;
   if (!before) return { days: null, fields: [] };
   return {
@@ -170,7 +170,7 @@ function tourName(row: ReviewItem | null, ws: ReviewWorkspace, untitled: string)
 }
 
 /** The inputs of the step bar and of Publish to Master. */
-function stepInputOf(ws: ReviewWorkspace, dirty: boolean, mustFix: number, codes: string[], ticked: Set<string>,
+export function stepInputOf(ws: ReviewWorkspace, dirty: boolean, mustFix: number, codes: string[], ticked: Set<string>,
   checks: boolean | null) {
   return {
     dirty, hasDraft: !!ws.draft, mustFix, attest: ws.human_attest_publish, confirmed: codes.every((c) => ticked.has(c)),
@@ -208,7 +208,7 @@ function AnsweredNotice({ show }: { show: boolean }) {
   return <Callout tone="success" role="status" testId="review-all-answered">{t("allAnswered")}</Callout>;
 }
 
-function toggled(s: Set<string>, c: string, on: boolean): Set<string> {
+export function toggled(s: Set<string>, c: string, on: boolean): Set<string> {
   const next = new Set(s);
   if (on) next.add(c);
   else next.delete(c);

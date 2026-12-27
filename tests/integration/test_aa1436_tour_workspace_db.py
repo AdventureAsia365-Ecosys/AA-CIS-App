@@ -28,6 +28,7 @@ from test_aa992_data_coverage_sql import (  # noqa: E402,F401 — conn is the fi
 
 import api.services.data_coverage.build as b  # noqa: E402
 from api.services import tour_workspace as TW  # noqa: E402
+from api.services import tour_workspace_waiting as WT  # noqa: E402
 from api.services.data_coverage import sources as src  # noqa: E402
 from api.services.data_coverage import tour as T  # noqa: E402
 from api.services.data_coverage.defs import MASTER_TENANT  # noqa: E402
@@ -67,7 +68,8 @@ async def test_one_tour_statement_runs_as_cis_app(conn, name):  # noqa: F811 —
 
 WORKSPACE_STATEMENTS = [("TOUR", TW.TOUR_SQL, (KEY, MASTER_TENANT)), ("PLACES", TW.PLACES_SQL, (KEY,)),
                         ("BUILD", TW.BUILD_SQL, (KEY,)), ("VERSIONS", TW.VERSIONS_SQL, (KEY, MASTER_TENANT)),
-                        ("REVIEWS", TW.REVIEWS_SQL, (KEY,)), ("LIFECYCLE", TW.LIFECYCLE_SQL, (KEY,))]
+                        ("REVIEWS", TW.REVIEWS_SQL, (KEY,)), ("LIFECYCLE", TW.LIFECYCLE_SQL, (KEY,)),
+                        ("PENDING", WT.PENDING_SQL, (KEY,)), ("DRAFT", WT.DRAFT_SQL, (KEY,))]
 
 
 @pytest.mark.asyncio
@@ -188,3 +190,27 @@ async def test_a_taken_down_tour_with_no_live_source_opens_as_retired(conn, monk
                        ids[2])
     out = await TW.build_workspace(_Pool(conn), ids[2], reference_price_read=True, visible=frozenset())
     assert out["summary"]["tour_id"] == ids[2] and out["summary"]["state"] == "retired"
+
+
+@pytest.mark.asyncio
+async def test_a_waiting_review_names_who_started_it(conn, monkeypatch):  # noqa: F811 — the imported fixture
+    """AA-1304: the newest rewrite job of this tour queued before the review row; a later job and another tour's job
+    never count."""
+    monkeypatch.setattr(src, "CIS_CONCURRENCY", 1)
+    tid = await _tour(conn, "AA1304 Velmora Lakes", seo=False)
+    lan = await conn.fetchval("INSERT INTO shared.admin_users (username, email, display_name, role) VALUES "
+                              "('aa1304-lan', 'aa1304-lan@example.com', 'Lan Vo', 'content') RETURNING id::text")
+    version = await conn.fetchval(
+        "INSERT INTO silver_aa_internal.generated_content (tour_id, tenant_id, version_num, aa_name, status) VALUES "
+        "($1::uuid, $2::uuid, 4, 'AA1304 Velmora Lakes', 'hitl') RETURNING id::text", tid, MASTER_TENANT)
+    for tour, by, ago in ((tid, f"admin:{lan}", 60), (tid, "admin:nobody", 120), (tid, "admin:later", -60),
+                          (str(uuid.uuid4()), "admin:other", 30)):
+        await conn.execute("INSERT INTO shared.job (kind, payload, created_by, created_at) VALUES ('s1_rewrite', "
+                           "$1::jsonb, $2, now() - make_interval(mins => $3))", json.dumps({"tour_id": tour}), by, ago)
+    rid = await conn.fetchval("INSERT INTO silver_aa_internal.review_queue (tour_id, generated_content_id, tenant_id, "
+                              "review_status) VALUES ($1::uuid, $2::uuid, $3::uuid, 'pending') RETURNING id::text",
+                              tid, version, MASTER_TENANT)
+    out = await TW.build_workspace(_Pool(conn), tid, reference_price_read=True, visible=frozenset())
+    waiting = out["history"]["waiting"]
+    assert waiting["available"] and waiting["draft"] is None
+    assert [(r["id"], r["sent_by"]) for r in waiting["reviews"]] == [(rid, "Lan Vo")]
