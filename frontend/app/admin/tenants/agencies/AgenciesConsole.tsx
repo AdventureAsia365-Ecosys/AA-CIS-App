@@ -223,6 +223,13 @@ function newUuid(): string {
   return crypto.randomUUID();
 }
 
+const NEW_AGENCY = { name: "", ticket: "", locale: "en-AU", synthetic: true, tenant: "" };
+
+/** The id made for a new test agency is not a pick of the person. */
+function pickedTenant(source: "cis" | "synthetic", tenantId: string): string {
+  return source === "cis" ? tenantId : "";
+}
+
 function CreateAgencyModal({ open, forceSynthetic, agencies, onClose, onCreated }: {
   open: boolean; forceSynthetic: boolean; agencies: TenantSummary[]; onClose: () => void;
   onCreated: (agency: TenantSummary) => void;
@@ -249,9 +256,7 @@ function CreateAgencyModal({ open, forceSynthetic, agencies, onClose, onCreated 
     setSource("cis"); setTenantId(""); setName(""); setLocale("en-AU"); setSynthetic(true); setTicket(""); setError(null);
   };
   const { ifClean, unsavedDialog } = useUnsavedClose(
-    // the id made for a new test agency is not typed
-    draftChanged({ name, ticket, locale, synthetic, tenant: source === "cis" ? tenantId : "" },
-      { name: "", ticket: "", locale: "en-AU", synthetic: true, tenant: "" }), { saving: busy, open });
+    draftChanged({ name, ticket, locale, synthetic, tenant: pickedTenant(source, tenantId) }, NEW_AGENCY), { saving: busy, open });
   const close = () => { if (!busy) ifClean(() => { reset(); onClose(); }); };
 
   const pickTenant = (id: string, t?: TenantRef) => {

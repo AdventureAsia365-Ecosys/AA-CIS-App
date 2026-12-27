@@ -38,6 +38,12 @@ function statusWord(s: IncidentStatus, t: PT): string {
   return t(s);
 }
 
+/** What an alert fills in; `sev` when the alert has no incident severity. */
+function filledFrom(item: AttentionItem | undefined, sev: string): { title: string; app: string; sev: string } {
+  const own = item && SEVERITIES.includes(item.severity as never);
+  return { title: titleFromItem(item?.title), app: item?.app ?? "shared", sev: own ? item.severity : sev };
+}
+
 function DeclareDialog({ items, range, onClose }: { items: AttentionItem[]; range: string; onClose: () => void }) {
   const t = useP2();
   const toast = useToast();
@@ -46,18 +52,17 @@ function DeclareDialog({ items, range, onClose }: { items: AttentionItem[]; rang
   const [itemId, setItemId] = useState<string>(first ? first.id : BY_HAND);
   const item = items.find((i) => i.id === itemId);
   // What an alert fills in is not typed: only what the person changed after that counts as unsaved.
-  const [filled, setFilled] = useState({ title: titleFromItem(first?.title), app: first?.app ?? "shared",
-    sev: first && SEVERITIES.includes(first.severity as never) ? first.severity as string : "sev2" });
+  const [filled, setFilled] = useState(() => filledFrom(first, "sev2"));
   const [title, setTitle] = useState(filled.title);
   const [sev, setSev] = useState(filled.sev);
-  const [app, setApp] = useState<string>(filled.app);
+  const [app, setApp] = useState(filled.app);
   const [summary, setSummary] = useState("");
   const [busy, setBusy] = useState(false);
   const pick = (id: string) => {
     setItemId(id);
     const it = items.find((i) => i.id === id);
     if (it) {
-      const next = { title: titleFromItem(it.title), app: it.app as string, sev: SEVERITIES.includes(it.severity as never) ? it.severity as string : sev };
+      const next = filledFrom(it, sev);
       setFilled(next);
       setTitle(next.title);
       setSev(next.sev);
