@@ -198,8 +198,8 @@ async def test_a_waiting_review_names_who_started_it(conn, monkeypatch):  # noqa
     never count."""
     monkeypatch.setattr(src, "CIS_CONCURRENCY", 1)
     tid = await _tour(conn, "AA1304 Velmora Lakes", seo=False)
-    lan = await conn.fetchval("INSERT INTO shared.admin_users (username, email, display_name, role) VALUES "
-                              "('aa1304-lan', 'aa1304-lan@example.com', 'Lan Vo', 'content') RETURNING id::text")
+    lan = await conn.fetchval("INSERT INTO shared.admin_users (username, display_name, role) VALUES "
+                              "('aa1304-lan', 'Lan Vo', 'content') RETURNING id::text")
     version = await conn.fetchval(
         "INSERT INTO silver_aa_internal.generated_content (tour_id, tenant_id, version_num, aa_name, status) VALUES "
         "($1::uuid, $2::uuid, 4, 'AA1304 Velmora Lakes', 'hitl') RETURNING id::text", tid, MASTER_TENANT)
