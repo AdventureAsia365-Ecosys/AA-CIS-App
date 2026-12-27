@@ -2,13 +2,15 @@
 
 On Dev the planning ran in the coroutine and the worker claimed no job for about a minute. Here one large made-up
 country goes through the real dedupe_run.run (database reads stubbed, no model, dry run) while a ticker counts on the
-same loop. A thread still shares the interpreter lock, and a busy CI machine can stop the whole process for half a second,
-so the test asks for ticks spread over the run and does not bound the longest stall.
+same loop. A thread still shares the interpreter lock, and a full garbage collection of the heap a long test session leaves
+stops every thread for up to a second on CI, so the test measures with collection off and asks for ticks spread over the
+run; it does not bound the longest stall.
 """
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import gc
 import random
 import threading
 import time
@@ -88,7 +90,12 @@ def test_the_loop_keeps_ticking_while_a_large_country_is_planned(run_country):
         await task
         return out, took, [t - started for t in ticks]
 
-    out, took, ticks = asyncio.run(main())
+    gc.collect()
+    gc.disable()
+    try:
+        out, took, ticks = asyncio.run(main())
+    finally:
+        gc.enable()
     assert out["countries"][COUNTRY]["pairs"] > 10_000, "the country is too small to prove anything"
     # on the loop every tick fell at the start or the end of the run
     tenths = {int(10 * t / took) for t in ticks if 0 <= t < took}
