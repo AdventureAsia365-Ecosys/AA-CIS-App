@@ -90,7 +90,7 @@ function fakeBrowser(t, { protocol = "https:", cookie = "" } = {}) {
   };
   globalThis.location = { protocol };
   t.after(() => { delete globalThis.document; delete globalThis.window; delete globalThis.location; });
-  return { jar, writes, attrs, store, fireStorage: (key) => listeners.forEach((f) => f({ key })) };
+  return { jar, writes, attrs, store, listeners, fireStorage: (key) => listeners.forEach((f) => f({ key })) };
 }
 
 test("store: server snapshot and no-DOM reads are English", () => {
@@ -119,6 +119,24 @@ test("store: setLang writes the cookie, the mirror and <html lang>, and notifies
   off();
   s.setLang("vi");
   assert.equal(calls, 2, "unsubscribed");
+});
+
+test("store: many readers share one storage listener, each is called once per event, the last one removes it", (t) => {
+  const b = fakeBrowser(t);
+  const s = createLangStore({ cookieName: "cis_lang" });
+  const calls = new Array(50).fill(0);
+  const offs = calls.map((_, i) => s.subscribe(() => { calls[i] += 1; }));
+  assert.equal(b.listeners.size, 1);
+  b.jar.set("cis_lang", "vi");
+  b.fireStorage("cis_lang");
+  assert.ok(calls.every((n) => n === 1), `each reader once, got ${Math.max(...calls)}`);
+  assert.equal(b.attrs.lang, "vi");
+  offs.slice(1).forEach((off) => off());
+  assert.equal(b.listeners.size, 1, "one reader left");
+  offs[0]();
+  assert.equal(b.listeners.size, 0);
+  s.subscribe(() => {});
+  assert.equal(b.listeners.size, 1, "a reader after an empty store listens again");
 });
 
 test("store: no Secure flag on http (local dev); another tab's change notifies", (t) => {

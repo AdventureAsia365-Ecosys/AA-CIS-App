@@ -131,7 +131,7 @@
       "sha256": "f0d2bc94a4fc96d273cbb6abe79ce7efad7e3d7506380a4c5d69835e35eb89db"
     },
     "PageHeaderParts.tsx": {
-      "sha256": "c82051c387ca318db24cbc81e74ff5b5461d114a343864a076376800b66c3a62"
+      "sha256": "03c653e849c8138427778dc086bef4464147a39e64eb452f0c7b58416def0eb7"
     },
     "PageHeaderStyles.tsx": {
       "sha256": "12621644a3073b02238ecb02f0b7f507af67e902884d929f035d404279c16a02"
@@ -284,7 +284,7 @@
       "sha256": "2f98d7ba5a97579d96ab4b77f7e502167714177171ce8392c488c311cfdd2660"
     },
     "i18n.ts": {
-      "sha256": "44abb6d5201474cbbd8a7eb449d535829bc3c77af044362385156ea88310d583"
+      "sha256": "e3a13d805a83967752647f81f88f74b973d5d302220a4fe46b33f6b3ae672714"
     },
     "kit.messages.ts": {
       "sha256": "321b02573c2c78708fd7450587a7a7bae1614cee993399e69413121e2ea11751"
@@ -320,7 +320,7 @@
       "sha256": "a6f35d60f6e1aa181e7bfbb9480e1aa5ed55f34af7c3a1e047db8cf919ec1d9f"
     },
     "primitives.tsx": {
-      "sha256": "55ca5d632f4ddd27b6c4e8b9ebcc1ae8392c6c1d4040d4a23852eba7e68f4d30"
+      "sha256": "700dc4511632d5a0eb54edee3a53b4f878caac560f8b55797ebf612d82457a41"
     },
     "propose.messages.ts": {
       "sha256": "8d35a5ea9060c8d428b1a76474feb85ab6b5e0b653a0fd1cb6e076ee940956b5"
@@ -359,7 +359,7 @@
       "sha256": "ff03882575b53db53178d782e184fc9844ab02f03e5c89d09ff981f2422180a4"
     },
     "useI18n.ts": {
-      "sha256": "eab93fbaeeb0b3fe976692421852bd0473fc4e74b96ef54f10744ab1fbab483e"
+      "sha256": "ff3abec5a0276b4280ba988379da4ee18f8fcf1164bc9f3e7566acd0db9d4781"
     },
     "useKitForm.ts": {
       "sha256": "ca4416c3a9801e59e5bbb99da26819c39ac3d28a42d43615ac5b52e5cdfec09e"

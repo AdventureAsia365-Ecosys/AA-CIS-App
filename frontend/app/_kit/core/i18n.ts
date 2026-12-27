@@ -180,18 +180,20 @@ export function createLangStore({ cookieName }: { cookieName: string }): LangSto
     for (const l of listeners) l();
   }
 
+  function onStorage(e: StorageEvent): void {
+    if (e.key !== name) return;
+    applyLang(readLang());
+    emit();
+  }
+
+  // One `storage` listener per store, however many readers there are (every useLang subscribes): a listener per reader
+  // would call every reader once per reader when another tab switches.
   function subscribe(cb: () => void): () => void {
+    if (listeners.size === 0 && typeof window !== "undefined") window.addEventListener("storage", onStorage);
     listeners.add(cb);
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === name) {
-        applyLang(readLang());
-        emit();
-      }
-    };
-    if (typeof window !== "undefined") window.addEventListener("storage", onStorage);
     return () => {
       listeners.delete(cb);
-      if (typeof window !== "undefined") window.removeEventListener("storage", onStorage);
+      if (listeners.size === 0 && typeof window !== "undefined") window.removeEventListener("storage", onStorage);
     };
   }
 

@@ -352,7 +352,7 @@ export function ErrorState({
 // v2 (S300 audit P2-06, K-7): `title` may be left out: the header then shows the route's name in the app's IA (the
 // shell's PageIaProvider, the nav label), so the nav, the crumb and the h1 cannot drift; `back` puts "← Back to <list>"
 // above the title of a detail page (instead of an in-page crumb trail).
-export { plainTitle, PageIaProvider, usePageIa, type PageIa, type PageBack } from "./PageHeaderParts";
+export { plainTitle, PageIaProvider, usePageIa, type PageIa, type PageIaValue, type PageBack } from "./PageHeaderParts";
 
 export function PageHeader({
   title: titleProp,
