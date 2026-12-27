@@ -40,12 +40,7 @@ TOUR_SOURCES: dict[str, tuple[str, tuple[Any, ...]]] = {
     "photo": (q.PHOTO, ()),
 }
 
-TOUR_ROW_IDS: tuple[str, ...] = (
-    "master.writer_v2", "master.quality_score", "master.newer_waiting", "master.newer_rejected",
-    "seo.with_row", "seo.fresh", "seo.with_paa",
-    "atoms.tours", "atoms.older_than_master", "rank.tours", "route.tours",
-    "geo.built", "geo.served", "geo.built_not_served", "geo.graph", "card.tours", "photo.tours",
-)
+TOUR_ROW_IDS: tuple[str, ...] = reg.TOUR_ROW_IDS
 
 TOUR_LABELS: dict[str, str] = {
     "master.writer_v2": "Master text is not on the current writer",

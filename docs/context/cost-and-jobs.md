@@ -314,6 +314,10 @@
     `brand-identity/<t>/` are listed in `s3_refs` (more than 200 per column blocks). CIS holds no
     traveller data by design (only staff/alert e-mails are tagged in `shared`), so the traveller DRY RUN is a proof
     of absence (exact hash on the tagged columns, hashed e-mail tokens in notification/job/audit text).
+    **Outside prod** (`ENVIRONMENT` not exactly `prod`, unset included) an apply touches synthetic data only
+    (`services/erasure/synthetic.py`, code `not_synthetic`): the tenant, or the tenant of every traveller row it
+    would write, must be synthetic (`is_synthetic_tenant`); a row without a readable tenant refuses. The DRY RUN
+    carries the verdict in `result.apply.synthetic_only` and the page shows it.
     **Apply** is in the code but OFF: it needs `ERASURE_APPLY_ENABLED=true` (unset everywhere), a verified Cognito
     staff session, a succeeded DRY RUN of the same subject <= `ERASURE_DRY_RUN_MAX_AGE_HOURS` (24) old whose
     fingerprint is passed as `approved_fingerprint`, `approved_by`, `snapshot_id`, and for a tenant an offboard at

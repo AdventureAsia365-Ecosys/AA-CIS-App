@@ -1179,6 +1179,10 @@
     "capability": null,
     "module": "api.routers.admin_pipeline"
   },
+  "GET /admin/tours-missing-data": {
+    "capability": null,
+    "module": "api.routers.admin_tours_missing"
+  },
   "GET /admin/tours-ready": {
     "capability": null,
     "module": "api.routers.admin_pipeline"

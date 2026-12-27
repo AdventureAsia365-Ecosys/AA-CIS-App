@@ -126,6 +126,7 @@ _exempt(_REPORT,
         "api/routers/admin_overview.py", "api/routers/admin_pipeline/billing.py",
         "api/routers/admin_pipeline/metrics.py",
         "api/services/data_coverage/defs.py", "api/services/data_coverage/queries.py",
+        "api/services/tours_missing.py",
         "api/services/ops_status/sections.py", "services/quality/funnel.py", "services/reports/money_sources.py",
         "services/reports/quality.py", "services/waves/quality.py", "services/waves/report.py")
 _exempt(_DEMAND, "services/acp_contract/segment_research.py", "services/acp_contract/segment_research_batch.py",

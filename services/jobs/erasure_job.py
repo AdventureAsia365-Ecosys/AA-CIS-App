@@ -18,6 +18,8 @@ Apply (destructive-ops.md: DRY RUN -> approval -> snapshot -> transaction -> ver
   - dry_run_job_id is a succeeded data_erasure DRY RUN of the same subject, at most ERASURE_DRY_RUN_MAX_AGE_HOURS
     old, whose fingerprint (v2, bound to the subject) equals approved_fingerprint (what Nghiệp approved),
   - approved_by and snapshot_id (the manual RDS snapshot) are given,
+  - outside prod (ENVIRONMENT is not exactly "prod"): only synthetic data would be touched, else `not_synthetic`
+    (services/erasure/synthetic.py; the DRY RUN says it beforehand in `result.apply.synthetic_only`),
   - tenant: offboarded (cancelled_at) at least cis.erasure.tenant_retention_days days ago, never the AA tenant,
   - inside the apply transaction: the recount gives the same fingerprint and no blocker; every statement touches
     exactly the approved rows; a recount finds 0. Otherwise it raises and nothing is committed.
@@ -43,6 +45,7 @@ import structlog
 from services.acp_shared.audit_log import AdminTenantAuditAction, write_audit_log
 from services.erasure import inventory as inv
 from services.erasure import plan as pl
+from services.erasure import synthetic
 from shared import settings as _settings
 from shared.jobs.registry import JobContext, NonRetryable, job_kind
 
@@ -368,6 +371,7 @@ async def run_erasure(ctx: JobContext, *, env: Optional[dict] = None, now: Optio
             else:
                 counted = await pl.count_traveller(conn, payload["email_sha256"], catalog.tables)
                 counted.setdefault("blockers", [])
+            only_synthetic = await synthetic.verdict(conn, payload, counted["rows"], catalog.tables, env=env)
         rows = counted["rows"]
         dry_job = await _dry_job(conn, payload["dry_run_job_id"]) if mode == "apply" else None
         # a traveller DRY RUN draws the salt; a traveller apply reuses its DRY RUN's (apply_refusals refuses a
@@ -410,6 +414,7 @@ async def run_erasure(ctx: JobContext, *, env: Optional[dict] = None, now: Optio
         result["apply"] = {
             "enabled": apply_enabled(env),
             "tenant_retention_days": tenant_retention_days() if subject == "tenant" else None,
+            "synthetic_only": only_synthetic,
             "needs": ["approved_fingerprint = this fingerprint", "approved_by", "snapshot_id (manual RDS snapshot)",
                       "dry_run_job_id = this job", f"{APPLY_FLAG}=true", "a verified Cognito staff session"],
         }
@@ -424,6 +429,7 @@ async def run_erasure(ctx: JobContext, *, env: Optional[dict] = None, now: Optio
             return result
         if refusals:
             raise NonRetryable("apply refused: " + "; ".join(refusals))
+        synthetic.enforce(only_synthetic)    # before the claim: a refused apply writes nothing
         # single use: the apply claims its DRY RUN before it writes anything; a second apply or a retry of this
         # one finds the claim and is refused (AA-839 review)
         claimed = await conn.fetchval(
@@ -473,6 +479,8 @@ async def _apply(ctx: JobContext, conn, payload: dict, plan, tables: set[str], d
             recount = await pl.count_traveller(conn, payload["email_sha256"], tables)
         if pl.fingerprint(subject, key, recount["rows"]) != approved or recount.get("blockers"):
             raise NonRetryable("the recount inside the apply transaction differs from the approved DRY RUN")
+        # judged again on the rows this transaction writes (a row or a tenant may have changed since the first check)
+        synthetic.enforce(await synthetic.verdict(conn, payload, recount["rows"], tables, env=env, lock=True))
         expected = {(r["table"], r["action"]): int(r["rows"]) for r in recount["rows"]}
         if subject == "tenant":
             done = await pl.apply_tenant(conn, plan, payload["tenant"], expected, inv.Registry().merge_sql)

@@ -181,11 +181,13 @@ export default function ReferencePricesConsole() {
 
   const c: Partial<Counts> = counts ?? {};
   const kpis: { key: RefFilter; label: string; hint: string; value: number | undefined; tone: Tone }[] = [
+    { key: "needs_work", label: t("kNeedsWork"), hint: t("kNeedsWorkHint"), value: c.needs_work, tone: "danger" },
     { key: "no_price", label: t("kNoPrice"), hint: t("kNoPriceHint"), value: c.no_price, tone: "danger" },
     { key: "suggested", label: t("kSuggested"), hint: t("kSuggestedHint"), value: c.suggested, tone: "info" },
     { key: "needs_review", label: t("kReview"), hint: t("kReviewHint"), value: c.needs_review, tone: "warning" },
     { key: "parsed", label: t("kParsed"), hint: t("kParsedHint"), value: c.parsed, tone: "neutral" },
     { key: "confirmed", label: t("kConfirmed"), hint: t("kConfirmedHint"), value: c.confirmed, tone: "success" },
+    { key: "all", label: t("kAll"), hint: t("kAllHint"), value: c.all, tone: "neutral" },
   ];
 
   const small = { minHeight: 32, padding: `${SPACE.xs} ${SPACE.sm}`, fontSize: TYPE.small, width: "auto", maxWidth: "100%" } as const;
@@ -209,7 +211,7 @@ export default function ReferencePricesConsole() {
     </div>
   );
 
-  const filtered = filters.status !== "no_price" || !!filters.country || !!filters.q.trim() || !filters.liveOnly;
+  const filtered = filters.status !== EMPTY_FILTERS.status || !!filters.country || !!filters.q.trim() || !filters.liveOnly;
 
   // AA-1219: the currency pickers offer the enabled currencies the list serves (USD only until it answers)
   return (

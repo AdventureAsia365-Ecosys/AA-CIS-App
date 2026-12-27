@@ -73,6 +73,16 @@ export interface S3Ref {
   error?: string;
 }
 
+/** Outside prod an apply touches synthetic data only (services/erasure/synthetic.py): would it be refused here? */
+export interface SyntheticOnly {
+  required: boolean;
+  refused: boolean;
+  code: string | null;
+  reason: "tenant" | "rows" | "unreadable" | null;
+  /** Traveller only: the rows an apply would write, by the tenant they belong to. */
+  rows: { synthetic: number; not_synthetic: number; no_tenant: number } | null;
+}
+
 /** The data_erasure job result: a DRY RUN, an apply, or the redacted shape (counts only). */
 export interface ErasureResult {
   subject?: Subject;
@@ -101,7 +111,11 @@ export interface ErasureResult {
   manual?: PlanRow[];
   hash_stripped?: boolean;
   // DRY RUN only
-  apply?: { enabled: boolean; tenant_retention_days: number | null; needs: string[] };
+  apply?: {
+    enabled: boolean; tenant_retention_days: number | null; needs: string[];
+    /** Absent on a DRY RUN made before the rule existed; the job checks it again either way. */
+    synthetic_only?: SyntheticOnly;
+  };
   used_by_apply?: string;
   // apply only
   applied?: PlanRow[];
@@ -165,6 +179,12 @@ export const ERASURE_WORDS = {
   hashGone: "The job no longer holds the traveller hash; run a new DRY RUN.",
   tooOld: (hours: number) => `The DRY RUN is older than ${hours} h; run a new one and approve it.`,
   applyOff: "Apply is off on this environment (ERASURE_APPLY_ENABLED is not true on the API and worker).",
+  notSyntheticTenant: "Outside production only synthetic data may be erased, and this tenant is not a synthetic one.",
+  notSyntheticRows: (real: number, none: number) =>
+    `Outside production only synthetic data may be erased: rows of a tenant that is not synthetic: ${real}; `
+    + `rows without a tenant: ${none}.`,
+  notSyntheticUnread:
+    "Outside production only synthetic data may be erased, and the job could not check whose rows these are.",
   tenantNotOffboarded: (state: string | null) => `The tenant is ${state ?? "missing"}, not offboarded.`,
   retention: (days: number, window: number) =>
     `Offboarded ${days} day(s) ago; the retention window is ${window} days, so the job will refuse.`,
@@ -332,6 +352,15 @@ export interface ApplyGate {
   warnings: string[];
 }
 
+/** The reason an apply is refused outside production, or none. */
+function syntheticReasons(res: ErasureResult | null, w: ErasureWords): string[] {
+  const v = res?.apply?.synthetic_only;
+  if (!v?.refused) return [];
+  if (v.reason === "tenant") return [w.notSyntheticTenant];
+  if (v.reason === "rows" && v.rows) return [w.notSyntheticRows(v.rows.not_synthetic, v.rows.no_tenant)];
+  return [w.notSyntheticUnread];
+}
+
 /** Whether a DRY RUN may be approved and applied from the page. The job re-checks everything itself. */
 export function applyGate(
   job: ErasureJob | null | undefined,
@@ -366,6 +395,7 @@ export function applyGate(
   if (!settings?.apply_enabled) {
     reasons.push(w.applyOff);
   }
+  reasons.push(...syntheticReasons(res, w));
   if (jobSubject(job) === "tenant" && res) {
     if (res.tenant_state !== "offboarded") {
       reasons.push(w.tenantNotOffboarded(res.tenant_state ?? null));

@@ -9,6 +9,9 @@
 // ("booking", "booking/b2b-desk"). Not tabs, so every signed-in person keeps them: Today (the landing page), the
 // person's own Security page, and the pages outside the navigation (Notifications, the not-allowed page).
 //
+// AA-1316: an entry with `withTab` is not a tab either: it follows the tab it names ("Tours missing data" shows to the
+// roles that see Master Content), so a page added next to another one needs no change of the stored setting.
+//
 // The tab list of a role comes from the setting cis.platform.role_tabs (backend api/core/role_tabs.py, the same TABS;
 // tests/unit/test_aa1431_role_tabs.py keeps the two lists equal): GET /admin/session `tabs`, /auth/verify-admin
 // `role_tabs`, and the cis_tabs display cookie. `null` = no narrowing (an administrator, a role the setting does not
@@ -20,8 +23,8 @@ import { ADMIN_IA, type IaItem } from "./adminIa.ts";
 export const UNTABBED_PAGES: readonly string[] = ["/admin/today"];
 
 /** The tab id of a navigation item, or null when the item is not a tab (hidden slot, personal page, Today). */
-export function tabIdOf(item: Pick<IaItem, "href" | "external" | "hidden" | "personal">): string | null {
-  if (item.hidden || item.personal) return null;
+export function tabIdOf(item: Pick<IaItem, "href" | "external" | "hidden" | "personal" | "withTab">): string | null {
+  if (item.hidden || item.personal || item.withTab) return null;
   if (item.external) {
     const path = item.href.replace(/^\/+|\/+$/g, "");
     return path ? `${item.external}/${path}` : item.external;
@@ -44,6 +47,16 @@ const TAB_ROUTES: readonly { route: string; tab: string }[] = ADMIN_IA
   })
   .sort((a, b) => b.route.length - a.route.length);
 
+/** The pages that follow another page's tab (`withTab`): the exact path only, a page below it (one tour's workspace)
+ *  stays outside the tabs. */
+const FOLLOWED_TAB: ReadonlyMap<string, string> = new Map(ADMIN_IA.flatMap((g) => g.items)
+  .flatMap((it) => (it.withTab ? [[it.href, it.withTab] as const] : [])));
+
+/** The tab that decides whether a navigation item shows: its own, or the one it follows. */
+export function shownWithTab(item: Pick<IaItem, "href" | "external" | "hidden" | "personal" | "withTab">): string | null {
+  return item.withTab ?? tabIdOf(item);
+}
+
 /** A role's tabs: an array narrows, null (or missing) narrows nothing. */
 export type Tabs = readonly string[] | null | undefined;
 
@@ -51,6 +64,8 @@ export type Tabs = readonly string[] | null | undefined;
  *  the tabs. */
 export function tabOf(pathname: string): string | null {
   const path = pathname.replace(/\/+$/, "") || "/";
+  const followed = FOLLOWED_TAB.get(path);
+  if (followed) return followed;
   for (const { route, tab } of TAB_ROUTES) {
     if (path === route || path.startsWith(route + "/")) return tab;
   }

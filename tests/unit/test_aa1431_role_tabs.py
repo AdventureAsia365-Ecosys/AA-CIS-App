@@ -34,7 +34,7 @@ def _frontend_tabs() -> list[str]:
     body = src[src.index("export const ADMIN_IA"):]
     out = []
     for href, rest in ITEM_RE.findall(body):
-        if "hidden: true" in rest or "personal: true" in rest:
+        if "hidden: true" in rest or "personal: true" in rest or "withTab:" in rest:
             continue
         ext = re.search(r"external:\s*\"([a-z]+)\"", rest)
         if ext:
