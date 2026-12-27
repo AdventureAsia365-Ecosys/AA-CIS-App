@@ -5,7 +5,8 @@
 2. Who is limited: a custom role, and (AA-1429) every role without content.publish; administrators, content leads and
    the machine never read the ledger. A custom role without a
    verified person, or with an unreadable ledger, is refused (fail closed).
-3. The S1 entry points refuse an over-limit caller before anything is queued, written or paid; jobs carry the verified person, never a forged header.
+3. The S1 entry points refuse an over-limit caller before anything is queued, written or paid; jobs carry the verified
+   person, never a forged header.
 4. The usage query counts only the person's S1 jobs of today.
 
 No DB, no model call: fake pools and requests; invented ids only."""
