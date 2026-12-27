@@ -16,6 +16,7 @@ No DB, no model call: fake connections and requests; invented ids only."""
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -88,7 +89,8 @@ def test_run_tour_async_puts_the_server_decision_in_the_job(as_caller, principal
     enqueue = AsyncMock(return_value=("job-1393", True))
     req = admin_pipeline.TourRunRequest(tour_id=TOUR, batch_id="b-1393", tenant_id="aa_internal",
                                         hold_for_approval=body)
-    with patch("shared.jobs.registry.enqueue", enqueue):
+    with patch("shared.jobs.registry.enqueue", enqueue), \
+            patch("services.content_generation.s1_rewrite_run.one_tour", lambda db, *_a, **_k: nullcontext(db)):
         asyncio.run(runs.run_tour_async(req, _request(principal), x_admin_secret="s", x_admin_user_id=None))
     payload = enqueue.call_args.args[2]
     assert payload["hold_for_approval"] is held

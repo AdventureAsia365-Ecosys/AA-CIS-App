@@ -132,6 +132,15 @@ async def test_tenant_lifecycle_end_to_end(ctx):
     status_rows = await _audit(pool, tid, A.STATUS_CHANGED)
     assert len(status_rows) == 2
 
+    # AA-1305: a tenant whose row says internal is not switched off, and nothing of the request is written
+    await pool.execute("UPDATE shared.tenants SET kind = 'internal' WHERE tenant_id = $1::uuid", tid)
+    with pytest.raises(admin.HTTPException) as refused:
+        await admin.update_tenant(uuid.UUID(tid), admin.UpdateTenantRequest(is_active=False, rate_limit_rpm=7), req, **HDR)
+    assert (refused.value.status_code, refused.value.detail) == (400, admin.INTERNAL_NOT_SUSPENDED)
+    row = await pool.fetchrow("SELECT is_active, rate_limit_rpm FROM shared.tenants WHERE tenant_id = $1::uuid", tid)
+    assert row["is_active"] is True and row["rate_limit_rpm"] != 7
+    await pool.execute("UPDATE shared.tenants SET kind = 'agency' WHERE tenant_id = $1::uuid", tid)
+
     # plan change: plan_tier, plan_id and rpm together
     await admin.update_tenant(uuid.UUID(tid), admin.UpdateTenantRequest(plan_tier="business"), req, **HDR)
     row = await pool.fetchrow(

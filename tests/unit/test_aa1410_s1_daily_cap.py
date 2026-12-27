@@ -23,7 +23,7 @@ from fastapi import HTTPException
 from api.core.staff_authz import StaffPrincipal, principal_from_role
 from api.routers import admin_pipeline
 from api.routers.admin_pipeline import _publish, runs
-from services.content_generation import s1_daily_cap as cap
+from services.content_generation import s1_daily_cap as cap, s1_rewrite_run
 
 NOW = datetime(2026, 12, 12, 9, 30, tzinfo=timezone.utc)
 TOUR = "71410000-0000-4000-8000-000000000001"
@@ -88,6 +88,9 @@ class _Conn:
 
     async def execute(self, sql, *args):
         self.calls.append((sql, args))
+
+    async def fetch(self, sql, *args):      # AA-1305: no other job is rewriting the tour
+        return []
 
     async def fetchrow(self, sql, *args):
         self.calls.append((sql, args))
@@ -345,6 +348,9 @@ class _Ledger:
                 return _Tx()
 
             async def execute(self, sql, *args):
+                if sql == s1_rewrite_run._LOCK_SQL:     # AA-1305: taken inside the person's lock
+                    assert self.held is not None
+                    return
                 assert sql == cap.LOCK_SQL
                 ledger.lock_calls.append(args)
                 lock = ledger.locks.setdefault(args[0], asyncio.Lock())
@@ -356,6 +362,9 @@ class _Ledger:
                 seen = ledger.committed         # the snapshot of this statement
                 await asyncio.sleep(0.01)       # let the other request run between the read and the insert
                 return {"tours_used": seen, "usd_used": 0.0}
+
+            async def fetch(self, sql, *args):
+                return []
 
         class _LPool:
             def acquire(self_inner):
