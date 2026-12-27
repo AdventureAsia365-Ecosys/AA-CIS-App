@@ -89,6 +89,7 @@ def batch(monkeypatch):
     monkeypatch.setattr(admin, "ADMIN_SECRET", "zz-aa1410")
     approved: list = []
     refusal = {"code": None}
+    not_live: set = set()
 
     async def publish_refusal_of(conn, request, *, editors=()):
         return refusal["code"]
@@ -98,7 +99,7 @@ def batch(monkeypatch):
             raise HTTPException(status_code=409, headers={"X-Error-Code": "approve_blocked"},
                                 detail={"code": "approve_blocked", "message": "A check failed"})
         approved.append(review_id)
-        return {"status": "approved"}
+        return {"status": "approved", "exported": review_id not in not_live}
 
     async def audit(conn, **kw):
         conn.audits.append(kw)
@@ -122,6 +123,7 @@ def batch(monkeypatch):
         return out, conn
     call.approved = approved
     call.refusal = refusal
+    call.not_live = not_live
     return call
 
 
@@ -133,12 +135,20 @@ def test_only_current_would_publish_rows_are_approved_through_the_approve_route(
     assert by_id[ROW_A]["approved"] is True
     assert by_id[ROW_B]["code"] == "approve_blocked" and by_id[ROW_B]["message"] == "A check failed"
     assert by_id[ROW_C]["code"] == review_batch.NOT_WOULD_PUBLISH
-    assert out["approved"] == 1 and out["refused"] == 2
+    assert out["approved"] == 1 and out["refused"] == 2 and out["not_live"] == 0
     assert len(conn.audits) == 1
     audit = conn.audits[0]
     assert audit["action"] == "review_queue.batch_approved" and audit["actor"] == "admin:approver-1"
     assert audit["details"]["approved"] == [ROW_A]
     assert audit["details"]["refused"] == {ROW_B: "approve_blocked", ROW_C: review_batch.NOT_WOULD_PUBLISH}
+
+
+def test_an_approved_row_whose_publish_failed_is_counted_apart(batch):
+    batch.not_live.add(ROW_A)
+    out, conn = batch([ROW_A], eligible=[ROW_A])
+    assert out["approved"] == 1 and out["not_live"] == 1 and out["refused"] == 0
+    assert out["results"][0]["approved"] is True and out["results"][0]["exported"] is False
+    assert conn.audits[0]["details"]["not_live"] == [ROW_A]
 
 
 @pytest.mark.parametrize("code", [gate.APPROVAL_REQUIRED, gate.TWO_PERSON_REQUIRED])

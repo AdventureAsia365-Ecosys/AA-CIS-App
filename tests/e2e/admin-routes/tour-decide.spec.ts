@@ -109,8 +109,10 @@ test("approve in three clicks at most; the new state shows without a reload", as
 });
 
 test("an approval whose publish did not finish is not called live", async ({ page, context, baseURL }) => {
-  for (const [lang, said] of [["en", "the approval of v4 is saved, but publishing it to Master did not finish"],
-    ["vi", "đã lưu quyết định duyệt v4, nhưng bước đưa lên Master chưa hoàn tất"]] as const) {
+  for (const [lang, said, toast] of [["en", "the approval of v4 is saved, but publishing it to Master did not finish",
+    "Approved, but publishing it to Master did not finish."],
+  ["vi", "đã lưu quyết định duyệt v4, nhưng bước đưa lên Master chưa hoàn tất",
+    "Đã duyệt nhưng bước đưa lên Master chưa hoàn tất."]] as const) {
     await page.unrouteAll();
     await signIn(context, baseURL ?? "http://localhost:3001", "admin", lang);
     const s = await api(page, clean());
@@ -120,6 +122,7 @@ test("an approval whose publish did not finish is not called live", async ({ pag
     await page.getByRole("dialog").getByRole("button", { name: lang === "en" ? "Approve" : "Duyệt" }).click();
     await expect(outcome(page)).toContainText(said);
     await expect(outcome(page)).not.toContainText(/is now the live text|giờ là nội dung đang chạy/);
+    await expect(page.getByText(toast)).toBeVisible();   // the toast the Review Queue page shows too
   }
 });
 
