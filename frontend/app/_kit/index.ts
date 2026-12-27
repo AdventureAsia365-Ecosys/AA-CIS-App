@@ -68,6 +68,13 @@ export {
   Field, Input, Select, Textarea, Checkbox, Radio, controlStyle, CONTROL_CLASS,
   type ControlSize, type InputProps, type SelectProps, type SelectOption, type TextareaProps, type ChoiceProps,
 } from "./core/FormControls";
+// AA-1238 — the form hook (errors, focus on the first error, the unsaved-changes guard) and the settings frame.
+export {
+  useKitForm, type KitForm, type KitFormHandle, type KitFormMessage, type KitFormOptions, type KitFormResult,
+} from "./core/useKitForm";
+export type { FieldErrors } from "./core/formState";
+export { useLeaveGuard } from "./core/useLeaveGuard";
+export { SettingsPage, SettingsSection, type SettingsPageProps, type SettingsSectionProps } from "./core/SettingsPage";
 export { Money } from "./core/Money";
 // AA-1219 — the enabled currencies (CIS Platform › Settings, AA-1191): one provider, one hook, one currency picker.
 export { CurrencySelect, CurrencyNotEnabled, type CurrencySelectProps } from "./core/CurrencySelect";
