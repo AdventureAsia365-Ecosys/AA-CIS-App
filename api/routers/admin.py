@@ -1417,6 +1417,9 @@ async def get_rewrite_activity(
 
 # ── POST /admin/tenants/{id}/offboard — tenant offboarding (soft) ───────────
 
+INTERNAL_NOT_OFFBOARDED = "The AA internal tenant cannot be offboarded"
+
+
 class OffboardRequest(BaseModel):
     reason: str
 
@@ -1446,21 +1449,26 @@ async def offboard_tenant(
     if not body.reason.strip():
         raise HTTPException(status_code=400, detail="reason is required for the offboarding audit trail")
 
+    # AA-1308: one spelling from here on. UUID() also reads the id without dashes, in capitals, in braces or as
+    # urn:uuid:, and the text compares below (the internal tenant, payload->>'tenant_id') need the canonical one.
     try:
-        UUID(tenant_id)
+        tenant_id = str(UUID(tenant_id))
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid tenant_id UUID")
     if tenant_id == AA_INTERNAL_TENANT:
-        raise HTTPException(status_code=400, detail="The AA internal tenant cannot be offboarded")
+        raise HTTPException(status_code=400, detail=INTERNAL_NOT_OFFBOARDED)
 
     pool = request.app.state.pool
     async with pool.acquire() as conn:
         tenant = await conn.fetchrow(
-            "SELECT tenant_id, name, cancelled_at FROM shared.tenants WHERE tenant_id=$1::uuid",
+            "SELECT tenant_id, name, cancelled_at, kind::text AS kind, plan_tier::text AS plan_tier "
+            "FROM shared.tenants WHERE tenant_id=$1::uuid",
             tenant_id,
         )
         if not tenant:
             raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
+        if "internal" in (tenant["kind"], tenant["plan_tier"]):
+            raise HTTPException(status_code=400, detail=INTERNAL_NOT_OFFBOARDED)
         if tenant["cancelled_at"]:
             raise HTTPException(
                 status_code=409,

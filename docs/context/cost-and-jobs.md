@@ -227,6 +227,10 @@
     and thread executor for the setting's upper bound. Both caps are read through `shared/jobs/lanes.py`
     (the seeded default when the settings reader cannot answer); `GET /admin/job-runner/summary` lists each
     kind's `lane` (main, background, monitor). Guarded by `test_aa1178_monitor_lane`.
+  - **A run of the Rewrite page (AA-1305)**: at most `cis.ops.rewrite_run_parallel_tours` (setting, default 3, 1 to 6)
+    `s1_rewrite` jobs of one run (payload `rewrite_run_id`) run at once, on all workers together; the claim itself holds
+    the rest back (`shared/jobs/run_slots.py`), under the kind cap of 6. A tour that waits behind its own run does not
+    count as starved (`shared/jobs/backlog.py`).
   - **Waves and the database (AA-1474)**: `a3_atomize` runs `cis.ops.wave_atomize_parallel_tours` tours at once (1 to 4,
     default 1, read at every claim); one tour never twice at once (tour lock) and the segment stage of these jobs and of
     the recompute's catch-up one tour at a time (`services/export/a3_segment_lock.py`). `s1_rewrite` and `a3_atomize` together never take a worker's last main slot. Over

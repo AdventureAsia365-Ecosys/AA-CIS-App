@@ -33,6 +33,13 @@
   Recent imports, nothing else. The tours ready for rewrite, with trash and restore, are on Rewrite
   (`/admin/s1-rewrite`, `ToursReady.tsx`; filters `?ready_country=` / `?ready_file=`, old links redirect);
   `?tour_id=<id>` there selects that tour and never starts a run.
+- **A1 rewrite run** (AA-1305, `services/content_generation/s1_rewrite_run.py`): the Rewrite page starts a whole run with
+  one request and the server owns it. `POST /admin/s1/runs` checks every tour and queues all or none, once per client key;
+  `GET /admin/s1/runs` answers the limits, every active run, the newest one and the caller's own newest one, to any staff
+  who may open the page; `POST /admin/s1/runs/{run_id}/stop` cancels the waiting tours only. A run has no table: it is the
+  `s1_rewrite` jobs (and one `s1_seo_prefetch`, never awaited) that share `rewrite_run_id` in the payload. A tour is
+  refused when it is not available, locked by a person or already queued / running (`409 tours_refused`, with each tour and
+  its reason). Limits: `cis.spend.rerun_wave_max_tours` tours per run, `cis.ops.rewrite_run_parallel_tours` at a time.
 - **A0 sheet reconcile** (AA-1415): AA Catalogue › Sheet reconcile (`/admin/upload/reconcile`, `GET
   /admin/sheet-reconcile`, read only) compares the content team's sheet tours with the AA tenant's raw tours per country:
   matched, off sale, missing, only in CIS, removal list still active, with a reason per row and a CSV. Matcher

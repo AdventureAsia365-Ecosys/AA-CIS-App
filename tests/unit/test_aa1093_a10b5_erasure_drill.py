@@ -159,7 +159,7 @@ class ErasureDirectory(Directory):
             return {"tenant_id": tid, "is_pilot": tid == PILOT, "cancelled_at": cancelled}
         if "FROM shared.tenants WHERE tenant_id" in sql.replace("\n", " "):        # offboard, restore
             return {"tenant_id": tid, "name": "Lantern Bay Trails", "slug": "lantern-bay", "is_active": True,
-                    "cancelled_at": cancelled, "cancellation_reason": None}
+                    "cancelled_at": cancelled, "cancellation_reason": None, "kind": "demo", "plan_tier": "starter"}
         raise AssertionError(sql)
 
     async def fetchval(self, sql: str, *args: Any) -> Any:

@@ -38,6 +38,7 @@ from datetime import datetime
 from typing import Any, Iterable, Mapping, Optional
 
 from . import lanes, queue
+from .run_slots import WAITS_BEHIND_RUN_SQL
 from .wave_items import HELD_SQL, leave_a_slot
 from .worker import claim_caps_for
 
@@ -60,12 +61,13 @@ CLOCK_SQL = """
                AS last_freed_at
 """
 
-# AA-1474: a wave item the DB-time cap holds (shared/jobs/db_budget.py) waits by design, it is not starved.
+# AA-1474: a wave item the DB-time cap holds (shared/jobs/db_budget.py) waits by design, it is not starved. AA-1305: nor
+# is a tour of a rewrite run that waits behind the running tours of its run (run_slots.py).
 QUEUED_DUE_SQL = f"""
     SELECT kind, count(*)::int AS n, min(run_after) AS oldest_run_after
       FROM shared.job j
      WHERE status = 'queued' AND run_after <= now() AND NOT cancel_requested
-       AND NOT {HELD_SQL}
+       AND NOT {HELD_SQL} AND NOT {WAITS_BEHIND_RUN_SQL}
      GROUP BY kind
 """
 

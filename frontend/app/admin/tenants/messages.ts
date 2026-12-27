@@ -174,6 +174,9 @@ export const TEN = defineMessages(
     overageTours: (usd: string, n: number) => `${usd} (${n} tours)`,
     toursQuota: "Tours quota",
     apiCallsQuota: "API calls quota",
+    quotaWord_full: "quota used up",
+    quotaWord_near: "almost used up",
+    quotaWord_high: "high use",
     billingNote:
       "AI cost = this calendar month's AI spend for this agency, from the AI calls log (Jev included, shadow runs excluded). Per-stage cost, $/piece and margin: the Cost section. Invoices are not built yet.",
     // gate telemetry
@@ -413,6 +416,9 @@ export const TEN = defineMessages(
     overageTours: (usd: string, n: number) => `${usd} (${n} tour)`,
     toursQuota: "Hạn mức tour",
     apiCallsQuota: "Hạn mức lượt gọi API",
+    quotaWord_full: "đã dùng hết",
+    quotaWord_near: "sắp dùng hết",
+    quotaWord_high: "dùng nhiều",
     billingNote:
       "Chi phí AI = chi phí AI của tháng dương lịch này cho đại lý này, theo nhật ký gọi AI (gồm Jev, không gồm các lượt chạy bóng). Chi phí theo bước, $/bài và biên lợi nhuận: tab Chi phí. Hoá đơn chưa được xây dựng.",
     loadingQuality: "Đang tải chất lượng…",

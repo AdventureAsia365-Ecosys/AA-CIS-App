@@ -58,8 +58,9 @@ test("the copy exists in English and Vietnamese without issue ids", () => {
 });
 
 test("the S1 page reads the limit only while the confirm dialog is open", () => {
-  const page = read("../app/admin/s1-rewrite/page.tsx");
-  assert.match(page, /<DailyLimitLine tours=\{selectedIds\.size\} enabled=\{showConfirm\} \/>/);
+  // AA-1305: the dialog is mounted only while it is open, and it holds the line.
+  assert.match(read("../app/admin/s1-rewrite/page.tsx"), /\{showConfirm && \(\s+<StartRunDialog/);
+  assert.match(read("../app/admin/s1-rewrite/StartRunDialog.tsx"), /<DailyLimitLine tours=\{n\} enabled \/>/);
   const line = read("../app/admin/s1-rewrite/DailyLimitLine.tsx");
   assert.match(line, /\/api\/admin\/s1\/daily-limit\?tours=/);
   assert.match(line, /enabled,/);

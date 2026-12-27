@@ -13079,6 +13079,66 @@
         "title": "RewriteRequest",
         "type": "object"
       },
+      "RewriteRunStart": {
+        "properties": {
+          "brand_identity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Identity Id"
+          },
+          "brand_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Name"
+          },
+          "client_key": {
+            "description": "Made by the page once per start; sending it again returns the same run",
+            "format": "uuid",
+            "title": "Client Key",
+            "type": "string"
+          },
+          "seo_mode": {
+            "default": "standard",
+            "enum": [
+              "standard",
+              "aggressive",
+              "minimal"
+            ],
+            "title": "Seo Mode",
+            "type": "string"
+          },
+          "tour_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Tour Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client_key",
+          "tour_ids"
+        ],
+        "title": "RewriteRunStart",
+        "type": "object"
+      },
       "RoleStartBody": {
         "additionalProperties": false,
         "properties": {
@@ -57854,6 +57914,214 @@
           }
         },
         "summary": "S1 Daily Limit",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/s1/runs": {
+      "get": {
+        "operationId": "list_rewrite_runs_admin_s1_runs_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The rewrite runs of the page (going, newest, own newest) and the limits in force",
+        "tags": [
+          "admin-pipeline"
+        ]
+      },
+      "post": {
+        "description": "AA-1305: queues every chosen tour in one transaction and answers 202 with the run. The same ``client_key`` again\nreturns the run that exists (``created`` false). 422 ``too_many_tours`` over the setting; 409 ``tours_refused`` with\nthe reason of each tour (``in_progress``, ``locked``, ``not_available``); 409 ``daily_ai_limit`` as on every S1\npath. A refused run queues nothing.",
+        "operationId": "start_rewrite_run_admin_s1_runs_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteRunStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start a tour rewrite run (every tour is queued on the server, all or none)",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/s1/runs/{run_id}/stop": {
+      "post": {
+        "operationId": "stop_rewrite_run_admin_s1_runs__run_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop a rewrite run: waiting tours are cancelled, running ones finish",
         "tags": [
           "admin-pipeline"
         ]

@@ -14,22 +14,17 @@ const path = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 const read = (rel) => readFileSync(path(rel), "utf8");
 const tours = [{ tour_id: "t1" }, { tour_id: "t2" }];
 
-function pressRewrite(tourId, list, running) {
+function pressRewrite(tourId, list) {
   const did = [];
-  const handled = tourLink.rewriteHere(tourId, list, running, { busy: () => did.push("busy"), pick: (x) => did.push(x.tour_id) });
+  const handled = tourLink.rewriteHere(tourId, list, { pick: (x) => did.push(x.tour_id) });
   return { handled, did };
 }
 
-test("Rewrite in the ready list selects the tour, says why during a run, or lets the link open the tour", () => {
-  assert.deepEqual(pressRewrite("t2", tours, false), { handled: true, did: ["t2"] });
-  // Leaving the page during a run would stop following it, so the person stays and is told.
-  assert.deepEqual(pressRewrite("t2", tours, true), { handled: true, did: ["busy"] });
-  assert.deepEqual(pressRewrite("t2", [], true), { handled: true, did: ["busy"] });
+test("Rewrite in the ready list selects the tour, or lets the link open the tour", () => {
+  assert.deepEqual(pressRewrite("t2", tours), { handled: true, did: ["t2"] });
   // The run list did not load, or it is older than the ready list.
-  assert.deepEqual(pressRewrite("t2", [], false), { handled: false, did: [] });
+  assert.deepEqual(pressRewrite("t2", []), { handled: false, did: [] });
   assert.match(read("../app/admin/s1-rewrite/ToursReady.tsx"), /if \(onRewrite\(r\.tour_id\)\) e\.preventDefault\(\);/);
-  assert.match(read("../app/admin/s1-rewrite/page.tsx"), /busy: \(\) => toast\.info\(readyText\("busy"\)\)/);
-  assert.equal(read("../app/admin/s1-rewrite/toursReady.messages.ts").match(/^\s+busy: "/gm)?.length, 2, "EN and VI");
 });
 
 test("a link to a tour selects it, and says so when the tour is gone", () => {

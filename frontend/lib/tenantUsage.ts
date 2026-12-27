@@ -16,6 +16,14 @@ export function fullTone(pct: number): QuotaTone {
   return pct >= FULL_PCT ? "danger" : "ok";
 }
 
+export type QuotaWord = "full" | "near" | "high";
+
+/** The state of a quota in words, next to its colour: null while there is nothing to say. */
+export function quotaWord(pct: number, tone: QuotaTone): QuotaWord | null {
+  if (pct >= FULL_PCT) return "full";
+  return { danger: "near", warning: "high", ok: null }[tone] as QuotaWord | null;
+}
+
 export type QuotaUse =
   | { kind: "no_plan" }
   | { kind: "no_quota"; used: number }
