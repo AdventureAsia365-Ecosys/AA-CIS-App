@@ -103,6 +103,24 @@ for (const r of ROUTES) {
   });
 }
 
+// --- the same pages in Vietnamese (S325): the first text of every part equals its server HTML ------------------------
+// The server renders English and the page switches after hydration. A part inside <Suspense> hydrates later than the
+// shell, so a language handed down as a value had already switched there: React error 418 on every open in Vietnamese
+// (AA content, Alerts). Only uncaught errors are read here; the English run above holds the other rules.
+
+for (const r of ROUTES) {
+  test(`in Vietnamese ${r.path}`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: "cis_lang", value: "vi", url: baseURL ?? "http://localhost:3001", sameSite: "Lax" }]);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e.message || e).split("\n")[0]));
+    await page.goto(r.path, { waitUntil: "load" });
+    await expect(page.locator("[data-kit-frame]").first()).toBeAttached({ timeout: FRAME_TIMEOUT_MS });
+    await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+    await page.waitForTimeout(500);                     // a late <Suspense> part reports just after load
+    expect(errors, `${r.path} in Vietnamese`).toEqual([]);
+  });
+}
+
 // --- the bare admin root (S299): no page of its own; proxy.ts sends a session to its landing page ----------------------
 
 test("bare /admin takes a signed-in administrator to the landing page, not sign-in", async ({ page }) => {
