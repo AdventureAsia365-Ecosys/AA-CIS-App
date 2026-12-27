@@ -28,9 +28,10 @@ import { AlertTriangle, Lock, RefreshCw, Unlock } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import {
   formatUsd, ApiError, Badge, Button, DataTable, Drawer, K, RADIUS, SkeletonBar, SkeletonStyle, apiGet, apiSend,
-  mono, sans, useFormat, useAdminIdentity, useT, useToast, type ColumnDef, Checkbox, Input, Select, SPACE, TYPE,
+  mono, sans, useFormat, useAdminIdentity, useT, useToast, useUnsavedClose, type ColumnDef, Checkbox, Input, Select, SPACE, TYPE,
   Callout, Field, KpiTile, Section,
 } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import { can } from "@/lib/rbac";
 import {
   CRM_API,
@@ -96,6 +97,10 @@ function useErrText(): (e: unknown) => string {
   };
 }
 
+function featuresChanged(draft: string[] | null, ent: AgencyEntitlements | undefined): boolean {
+  return draft !== null && draftChanged(draft, ent?.features_allowed ?? []);
+}
+
 export default function AgencyDrawer({ agency, canWrite, onClose, onChanged }: Props) {
   const t = useT(DRAWER);
   const crm = useCrmText();
@@ -137,6 +142,10 @@ export default function AgencyDrawer({ agency, canWrite, onClose, onChanged }: P
     retry: false,
   });
 
+  // The ticked features not saved yet: held here, so closing the drawer asks before it drops them.
+  const [featuresDraft, setFeaturesDraft] = useState<string[] | null>(null);
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    featuresChanged(featuresDraft, ent.data));
   const refreshAll = () => qc.invalidateQueries({ queryKey: ["crm-agency", tid] });
   const fetching = [summary, usage, ent, requests, members, jobs].some((q) => q.isFetching);
 
@@ -153,7 +162,7 @@ export default function AgencyDrawer({ agency, canWrite, onClose, onChanged }: P
   const lockable = a.state === "active" || a.state === "locked";
 
   return (
-    <Drawer open onClose={onClose} width={640}
+    <Drawer open onClose={() => ifClean(onClose)} width={640}
       title={
         <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
           {a.agency_name} <Badge tone={st.tone}>{st.label}</Badge>
@@ -179,7 +188,8 @@ export default function AgencyDrawer({ agency, canWrite, onClose, onChanged }: P
         {accountReads && <UsageSection q={usage} />}
         <AccessSection agency={a} canWrite={canWrite && lockable} base={base} onDone={done} />
         <FirstOwnerSection agency={a} canWrite={canWrite} base={base} onDone={done} />
-        {accountReads && <FeaturesSection q={ent} canWrite={canWrite && lockable} base={base} onDone={done} />}
+        {accountReads && <FeaturesSection q={ent} canWrite={canWrite && lockable} base={base} onDone={done}
+          draft={featuresDraft} setDraft={setFeaturesDraft} />}
         {accountReads && <InsightsSection q={ent} canWrite={canWrite && lockable} base={base} onDone={done} />}
         <DataRequestsSection q={requests} canWrite={canWrite} active={active} base={base} onDone={done} />
         <RecoverySection q={members} canWrite={canWrite} active={active} base={base} onDone={done} />
@@ -189,6 +199,7 @@ export default function AgencyDrawer({ agency, canWrite, onClose, onChanged }: P
             onDeleted={(message) => { toast.success(message); onChanged(); onClose(); }} />
         )}
       </div>
+      {unsavedDialog}
     </Drawer>
   );
 }
@@ -404,7 +415,7 @@ function FirstOwnerSection({ agency, canWrite, base, onDone }: { agency: TenantS
         <div style={noteStyle}>{t("withdrawNote")}</div>
       </WriteModal>
       <WriteModal open={open} onClose={close} title={t("inviteTitle")} confirmLabel={t("sendInvite")}
-        canSubmit={emailOk}
+        canSubmit={emailOk} changed={!!email.trim()}
         submit={invite}
         onDone={(r) => {
           const studio = lastRef.current?.studio ?? null;
@@ -461,7 +472,7 @@ function DeleteTestAgencySection({ agency, members, canWrite, base, onDeleted }:
         </div>
       )}
       <WriteModal open={open} onClose={close} title={t("deleteTitle", agency.agency_name)} confirmLabel={t("deleteConfirm")}
-        destructive canSubmit={nameOk}
+        destructive canSubmit={nameOk} changed={!!typed.trim()}
         submit={(ticket) => crm.write<AgencyDeleted>("POST", `${path}/delete`, { agency_name: typed, ticket_ref: ticket })}
         onDone={() => { const name = agency.agency_name; close(); onDeleted(t("deleted", name)); }}>
         <div style={noteStyle}>{t("deleteNote")}</div>
@@ -481,17 +492,19 @@ function DeleteTestAgencySection({ agency, members, canWrite, base, onDeleted }:
 // allowed list follows the CIS entitlements and is read-only here (PUT /entitlements-allowed answers 409
 // entitlements_managed_by_cis). While the agency is managed_by "ops" (never projected: no CIS tenant, or CIS holds no
 // crm subscription yet) AA still allows features here, as before 1.11.
-function FeaturesSection({ q, canWrite, base, onDone }: { q: Q<AgencyEntitlements>; canWrite: boolean; base: string; onDone: Done }) {
+function FeaturesSection({ q, canWrite, base, onDone, draft, setDraft }: {
+  q: Q<AgencyEntitlements>; canWrite: boolean; base: string; onDone: Done;
+  draft: string[] | null; setDraft: React.Dispatch<React.SetStateAction<string[] | null>>;
+}) {
   const t = useT(DRAWER);
   const crm = useCrmText();
   const errText = useErrText();
-  const [draft, setDraft] = useState<string[] | null>(null);
   const [open, setOpen] = useState(false);
   const current = q.data?.features_allowed ?? [];
   const managedByCis = q.data?.managed_by === "cis";
   const editable = canWrite && !managedByCis;
   const chosen = draft ?? current;
-  const dirty = draft !== null && (draft.length !== current.length || draft.some((f) => !current.includes(f)));
+  const dirty = draft !== null && draftChanged(draft, current);
   const path = base.slice(CRM_API.length);
   const toggle = (code: string) =>
     setDraft((prev) => {

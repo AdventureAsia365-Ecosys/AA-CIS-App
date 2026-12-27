@@ -10,7 +10,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, Checkbox, Field, Input, K, Modal, Section, Select, Textarea, mono, useT, TYPE, SPACE } from "../../../_kit";
+import {
+  Badge, Button, Checkbox, Field, Input, K, Modal, Section, Select, Textarea, mono, useT, useUnsavedClose, TYPE, SPACE,
+} from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import { ASSIGNABLE_STAFF_ROLES } from "@/lib/rbac";
 import { customRoleOptions } from "@/lib/rolesMatrix";
 import {
@@ -190,15 +193,18 @@ function PresetFormModal({ initial, isNew, busy, onClose, onSubmit }: {
 }) {
   const t = useT(PRESET_EDITOR);
   const options = useRoleOptions();
-  const [f, setF] = useState<PresetForm>(initial);
+  const [start] = useState<PresetForm>(initial);
+  const [f, setF] = useState<PresetForm>(start);
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged(f, start), { saving: busy });
+  const close = () => ifClean(onClose);
   const set: SetField = (k, v) => setF((cur) => ({ ...cur, [k]: v }));
   const problem = presetFormProblem(f, isNew);
   const why = problem ? t(PROBLEM_KEY[problem]) : undefined;
   return (
-    <Modal open onClose={onClose} width={620} pinFooter testId="preset-editor-form"
+    <Modal open onClose={close} width={620} pinFooter testId="preset-editor-form"
       title={isNew ? t("createTitle") : t("editTitle", initial.label)}
       footer={<>
-        <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+        <Button variant="ghost" onClick={close} disabled={busy}>{t("cancel")}</Button>
         <Button variant="primary" testId="preset-editor-submit" disabled={problem !== null || busy} title={why}
           onClick={() => onSubmit(f)}>
           {busy ? t("saving") : t(isNew ? "create" : "save")}
@@ -214,6 +220,7 @@ function PresetFormModal({ initial, isNew, busy, onClose, onSubmit }: {
         </Field>
         {why && <span style={{ fontSize: TYPE.caption, color: K.danger }}>{why}</span>}
       </div>
+      {unsavedDialog}
     </Modal>
   );
 }

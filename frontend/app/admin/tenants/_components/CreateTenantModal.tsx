@@ -11,7 +11,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle, Loader2, MinusCircle } from "lucide-react";
-import { Button, Field, Input, K, Modal, Select, SegmentedControl, useT, SPACE, TYPE } from "../../../_kit";
+import { Button, Field, Input, K, Modal, Select, SegmentedControl, useT, useUnsavedClose, SPACE, TYPE } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import {
   PLANS_API, PLANS_KEY, addOnChoices, crmOnboardingNote, crmOwnerField, newRequestKey, newTenantBody,
   provisionOutcome, provisionedTenantId, runSaga, sendJson, type OutcomeRow, type PlansResp, type ProvisionJob,
@@ -136,8 +137,12 @@ export function CreateTenantModal({ onClose, onCreated }: {
   const [crmPlan, setCrmPlan] = useState("");
   const [tpPlan, setTpPlan] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
+  const form = { name, slug, plan, postsPerWeek, crmPlan, tpPlan, ownerEmail };
+  const [opened] = useState(form);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged(form, opened), { saving: loading });
+  const close = () => ifClean(onClose);
   const addOnPlans = useQuery({
     queryKey: [...PLANS_KEY, "add-ons"],
     queryFn: () => sendJson<PlansResp>(PLANS_API, "GET"),
@@ -163,10 +168,10 @@ export function CreateTenantModal({ onClose, onCreated }: {
   }
 
   return (
-    <Modal open onClose={loading ? () => {} : onClose} title={t("newTenant")} width={480}
+    <Modal open onClose={loading ? () => {} : close} title={t("newTenant")} width={480}
       footer={
         <>
-          <Button variant="secondary" disabled={loading} onClick={onClose}>{t("cancel")}</Button>
+          <Button variant="secondary" disabled={loading} onClick={close}>{t("cancel")}</Button>
           <Button variant="primary" disabled={loading} onClick={submit} testId="create-tenant-submit">
             {loading ? <><Loader2 size={13} style={{ animation: "spin 1s linear infinite" }} /> {t("creating")}</> : t("createTenant")}
           </Button>
@@ -207,6 +212,7 @@ export function CreateTenantModal({ onClose, onCreated }: {
           </div>
         )}
       </div>
+      {unsavedDialog}
     </Modal>
   );
 }

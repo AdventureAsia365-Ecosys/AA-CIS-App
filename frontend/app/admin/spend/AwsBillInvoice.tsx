@@ -13,8 +13,9 @@ import { Check, FilePlus, FileText, Undo2, X } from "lucide-react";
 import { useState } from "react";
 import {
   formatUsd, Badge, Button, ConfirmModal, ErrorState, Field, Input, K, Modal, RADIUS, Textarea, WriteOnly, apiGet, apiSend,
-  sans, useAdminIdentity, useFormat, useLang, useT, SPACE, TYPE, DateField,
+  sans, useAdminIdentity, useFormat, useLang, useT, useUnsavedClose, SPACE, TYPE, DateField,
 } from "../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import {
   base64ToBytes, bytesToBase64, canRecordInvoice, decisionsFor, deltaShare, invoiceFormErrors,
   invoicePath, todayUtc, type BillInvoice, type InvoiceForm, type InvoiceStatus, type InvoicesResp,
@@ -62,8 +63,8 @@ export default function InvoicePanel({ b, onChanged }: { b: BillDetail; onChange
       {list.isError
         ? <ErrorState message={errorText(list.error) || t("loadError")} onRetry={() => list.refetch()} />
         : <PanelBody b={b} data={list.data} onChanged={onChanged} />}
-      <RecordModal b={b} open={recording} onClose={() => setRecording(false)}
-        onDone={() => { setRecording(false); onChanged(); }} />
+      {recording && <RecordModal b={b} onClose={() => setRecording(false)}
+        onDone={() => { setRecording(false); onChanged(); }} />}
     </section>
   );
 }
@@ -273,8 +274,9 @@ function Earlier({ b, invoices }: { b: BillDetail; invoices: BillInvoice[] }) {
 
 const EMPTY_FORM: InvoiceForm = { invoice_number: "", invoice_date: "", amount_usd: "", file: null, note: "" };
 
-function RecordModal({ b, open, onClose, onDone }: {
-  b: BillDetail; open: boolean; onClose: () => void; onDone: () => void;
+// Mounted only while it is open, so what was typed for one bill never shows for the next.
+function RecordModal({ b, onClose, onDone }: {
+  b: BillDetail; onClose: () => void; onDone: () => void;
 }) {
   const t = useT(INVOICE);
   const lang = useLang();
@@ -292,9 +294,6 @@ function RecordModal({ b, open, onClose, onDone }: {
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: invoicesKey(b.account_key, b.month) });
-      setForm(EMPTY_FORM);
-      setFile(null);
-      setTouched(false);
       onDone();
     },
   });
@@ -304,12 +303,14 @@ function RecordModal({ b, open, onClose, onDone }: {
     setTouched(true);
     if (Object.keys(errors).length === 0) save.mutate();
   };
+  const { ifClean, unsavedDialog } = useUnsavedClose(file !== null || draftChanged(form, EMPTY_FORM), { saving: save.isPending });
+  const close = () => ifClean(onClose);
   return (
-    <Modal open={open} onClose={save.isPending ? () => {} : () => { save.reset(); onClose(); }} width={480}
+    <Modal open onClose={save.isPending ? () => {} : close} width={480}
       title={t("recordTitle", monthText(b.month, lang))} testId="aws-bill-invoice-record" pinFooter
       footer={(
         <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, justifyContent: "flex-end" }}>
-          <Button variant="secondary" size="sm" onClick={onClose} disabled={save.isPending}>{t("cancel")}</Button>
+          <Button variant="secondary" size="sm" onClick={close} disabled={save.isPending}>{t("cancel")}</Button>
           <Button variant="primary" size="sm" onClick={submit} disabled={save.isPending}>
             {save.isPending ? t("saving") : t("save")}
           </Button>
@@ -340,6 +341,7 @@ function RecordModal({ b, open, onClose, onDone }: {
         </Field>
         {save.isError && <div style={{ ...noteStyle, color: K.danger }}>{t("saveFailed", errorText(save.error))}</div>}
       </div>
+      {unsavedDialog}
     </Modal>
   );
 }

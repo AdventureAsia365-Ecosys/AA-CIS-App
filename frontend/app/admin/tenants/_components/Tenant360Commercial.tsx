@@ -13,9 +13,10 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  formatMoney, Badge, Button, CurrencySelect, DataTable, Drawer, Field, Input, K, Section, Select, useT, useToast,
+  formatMoney, Badge, Button, CurrencySelect, DataTable, Drawer, Field, Input, K, Section, Select, useT, useToast, useUnsavedClose,
   type ColumnDef, type Translator, SPACE, TYPE, DateField,
 } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import {
   agreedStart, billingDetailsKey, billingDetailsPath, currencyEnabled, currencyOptions, quoteKey, quotePath,
   sendJson, subscriptionTermsPath, termsBody, type BillingDetails, type QuoteLine, type QuoteSubscription, type TenantQuote,
@@ -105,12 +106,13 @@ function BillingDrawer({ tenantId, details, onClose }: { tenantId: string; detai
   const t = useT(T360_COMMERCIAL);
   const toast = useToast();
   const refresh = useRefresh(tenantId);
-  const [f, setF] = useState({
+  const [start] = useState({
     legal_entity_name: details.legal_entity_name ?? "", tax_id: details.tax_id ?? "",
     billing_email: details.billing_email ?? "", billing_address: details.billing_address ?? "",
     billing_country: details.billing_country ?? "", billing_currency: details.billing_currency,
     founding_offer_from: details.founding_offer_from ?? "", founding_offer_until: details.founding_offer_until ?? "",
   });
+  const [f, setF] = useState(start);
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const save = useMutation({
     mutationFn: () => {
@@ -129,13 +131,15 @@ function BillingDrawer({ tenantId, details, onClose }: { tenantId: string; detai
     onSuccess: () => { toast.success(t("saved")); refresh(); onClose(); },
     onError: (e) => toast.error(t("failed", errText(e))),
   });
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged(f, start), { saving: save.isPending });
+  const close = () => ifClean(onClose);
   const text = (k: keyof typeof f, label: string, max: number) => (
     <Field label={label}><Input value={f[k]} maxLength={max} onChange={(e) => set(k, e.target.value)} /></Field>
   );
   return (
-    <Drawer open onClose={onClose} width={560} title={t("billingTitle")}
+    <Drawer open onClose={close} width={560} title={t("billingTitle")}
       footer={<span style={{ display: "inline-flex", gap: SPACE.sm }}>
-        <Button variant="ghost" onClick={onClose}>{t("close")}</Button>
+        <Button variant="ghost" onClick={close}>{t("close")}</Button>
         <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>{t("save")}</Button>
       </span>}>
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
@@ -158,6 +162,7 @@ function BillingDrawer({ tenantId, details, onClose }: { tenantId: string; detai
           </Field>
         </div>
       </div>
+      {unsavedDialog}
     </Drawer>
   );
 }
@@ -167,7 +172,8 @@ function TermsDrawer({ tenantId, sub, details, onClose }: { tenantId: string; su
   const t = useT(T360_COMMERCIAL);
   const toast = useToast();
   const refresh = useRefresh(tenantId);
-  const [interval, setInterval_] = useState(sub.billing_interval);
+  const [startInterval] = useState(sub.billing_interval);
+  const [interval, setInterval_] = useState(startInterval);
   // AA-1191: an agreed price in a currency that is not enabled is not shown (and not applied); it is sent back only
   // when staff type a new price (lib/tenantPlans.ts agreedStart / termsBody)
   const [start] = useState(() => agreedStart(sub, details));
@@ -180,11 +186,15 @@ function TermsDrawer({ tenantId, sub, details, onClose }: { tenantId: string; su
     onSuccess: () => { toast.success(t("saved")); refresh(); onClose(); },
     onError: (e) => toast.error(t("failed", errText(e))),
   });
+  // Locking sets today's list price and sends no agreed price: with a typed one on the screen it would drop it.
+  const typedPrice = draftChanged({ price, cur, until }, { price: start.price, cur: start.cur, until: start.until });
+  const { ifClean, unsavedDialog } = useUnsavedClose(typedPrice || interval !== startInterval, { saving: send.isPending });
+  const close = () => ifClean(onClose);
   return (
-    <Drawer open onClose={onClose} width={480} title={t("termsDrawerTitle", sub.plan_key)}
+    <Drawer open onClose={close} width={480} title={t("termsDrawerTitle", sub.plan_key)}
       footer={<span style={{ display: "inline-flex", gap: SPACE.sm, flexWrap: "wrap" }}>
-        <Button variant="ghost" onClick={onClose}>{t("close")}</Button>
-        <Button variant="secondary" disabled={send.isPending} onClick={() => send.mutate(true)}>{t("lock")}</Button>
+        <Button variant="ghost" onClick={close}>{t("close")}</Button>
+        <Button variant="secondary" disabled={send.isPending || typedPrice} onClick={() => send.mutate(true)}>{t("lock")}</Button>
         <Button variant="primary" disabled={send.isPending} onClick={() => send.mutate(false)}>{t("save")}</Button>
       </span>}>
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
@@ -203,8 +213,9 @@ function TermsDrawer({ tenantId, sub, details, onClose }: { tenantId: string; su
           <DateField value={until} onChange={setUntil} />
         </Field>
         {start.hidden && <p style={small}>{t("agreedHidden")}</p>}
-        <p style={small}>{t("lockHint")}</p>
+        <p style={small}>{typedPrice ? t("lockUnsaved") : t("lockHint")}</p>
       </div>
+      {unsavedDialog}
     </Drawer>
   );
 }

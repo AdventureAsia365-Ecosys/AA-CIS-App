@@ -19,7 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import {
   formatUsd, ApiError, Badge, Button, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, Section, Select,
-  Textarea, apiGet, apiSend, mono, useT, useToast, type ColumnDef, SPACE, TYPE,
+  Textarea, apiGet, apiSend, mono, useT, useToast, useUnsavedClose, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import { budgetRuleOf, capRuleTone } from "@/lib/spendRules";
 import {
@@ -28,6 +28,7 @@ import {
   type DegradeMode,
 } from "@/lib/aiGateway";
 import { appliesKey } from "@/lib/appProfileApplies";
+import { draftChanged } from "@/lib/draftChanged";
 import { DEGRADE, PROFILE_APP, PROFILES } from "./appProfiles.messages";
 import { usePageAccess } from "./usePageAccess";
 import { useRefusalText } from "./useRefusalText";
@@ -48,6 +49,11 @@ function useDegradeText(): (mode: string) => string {
   return (mode) => (mode in DEGRADE.en ? td(mode as keyof typeof DEGRADE.en) : mode);
 }
 
+/** Something typed is not saved. The reason shows, and counts, only while AI is off. */
+function profileChanged(draft: AppProfileDraft, start: AppProfileDraft): boolean {
+  return draftChanged(draft.ai_enabled ? { ...draft, reason: start.reason } : draft, start);
+}
+
 function ProfileEditor({ profile, onClose }: { profile: AppProfile; onClose: () => void }) {
   const t = useT(PROFILES);
   const rule = useReasonRule("ordinary", PROFILE_REASON_MAX);
@@ -57,7 +63,8 @@ function ProfileEditor({ profile, onClose }: { profile: AppProfile; onClose: () 
   const appName = useAppName();
   const degradeText = useDegradeText();
   const name = appName(profile.app);
-  const [draft, setDraft] = useState<AppProfileDraft>(() => appProfileDraft(profile));
+  const [start] = useState<AppProfileDraft>(() => appProfileDraft(profile));
+  const [draft, setDraft] = useState<AppProfileDraft>(start);
   const [confirming, setConfirming] = useState(false);
   const [apiError, setApiError] = useState("");
   const body = appProfileBody(profile, draft, rule);
@@ -75,6 +82,9 @@ function ProfileEditor({ profile, onClose }: { profile: AppProfile; onClose: () 
       setApiError(isReadOnlyRefusal(e) ? t("readOnly") : refusal(e));
     },
   });
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    profileChanged(draft, start), { saving: mut.isPending });
+  const close = () => ifClean(onClose);
   // S280: a tighten-only role (no settings.write) may switch AI off, pause bulk work and set or lower the budget only
   // (admin_ai_gateway._check_profile_tighten_only); what it may not loosen is shown before Save (tightenHints.tsx).
   const tg = useProfileTighten(profile, body, mut.isPending);
@@ -86,10 +96,10 @@ function ProfileEditor({ profile, onClose }: { profile: AppProfile; onClose: () 
   const blocked = typeof body === "string" || tg.blocked;
 
   return (
-    <Drawer open onClose={onClose} title={t("editTitle", name)} width={520}
+    <Drawer open onClose={close} title={t("editTitle", name)} width={520}
       footer={
         <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
-          <Button variant="ghost" onClick={onClose} disabled={mut.isPending}>{t("cancel")}</Button>
+          <Button variant="ghost" onClick={close} disabled={mut.isPending}>{t("cancel")}</Button>
           <Button variant="primary" disabled={blocked} onClick={() => setConfirming(true)} testId="app-profile-save">
             {mut.isPending ? t("saving") : t("save")}
           </Button>
@@ -133,6 +143,7 @@ function ProfileEditor({ profile, onClose }: { profile: AppProfile; onClose: () 
       <ConfirmModal open={confirming} onClose={() => setConfirming(false)} onConfirm={() => mut.mutate()}
         title={confirmTitle} body={confirmBody} confirmLabel={confirmLabel} busy={mut.isPending}
         destructive={switching && !draft.ai_enabled} testId="app-profile-confirm" />
+      {unsavedDialog}
     </Drawer>
   );
 }

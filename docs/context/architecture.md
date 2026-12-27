@@ -147,7 +147,9 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     **AA-1238 (S325, S300 UI audit P2-05 / M7):** one form pattern: `useKitForm.ts` (errors when a field is left, the focus
     on the first error, the server's refusal at its field, `useLeaveGuard.tsx` against leaving with unsaved changes) and
     `SettingsPage.tsx` (SettingsPage / SettingsSection: one width, one Save for every changed section in a sticky footer).
-    First used by the CRM's Settings > Team and Mailbox. Reference: [kit form hook and settings page](kit-form-settings.md).
+    First used by the CRM's Settings > Team and Mailbox. `useUnsavedClose.tsx`: a modal or drawer editor asks before it closes
+    with typed changes that are not saved; the CIS admin editors use it. Reference:
+    [kit form hook and settings page](kit-form-settings.md).
     **AA-1201 (S300 UI audit M1 / P1-02 / P1-03):** one type, spacing and radius scale in `tokens.css` + `tokens.ts`:
     the productive type scale `TYPE` / `LEADING` / `TEXT` (caption 12, small 13, body 14, h3 16, h2 20, h1 24, metric
     28; `--aa-type-*`, `--aa-leading-*`) beside the fluid public scale `--aa-text-*` (now with `--aa-text-h2`), spacing

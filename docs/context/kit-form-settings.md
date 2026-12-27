@@ -69,8 +69,29 @@ Rules:
   bar's height in its `globals.css` (CIS: 60px, the BottomNav).
 - A read-only session (`useReadOnly`) has no footer and sends nothing: Enter in a field and `submit()` do nothing.
 
+## useUnsavedClose
+
+The same question, in the same words, for an editor that closes inside the page: a modal, a drawer or a panel.
+
+```tsx
+const { ifClean, unsavedDialog } = useUnsavedClose(changed, { saving });
+const close = () => ifClean(onClose);
+// <Drawer open onClose={close} ...> ... <Button onClick={close}>Cancel</Button> ... {unsavedDialog}</Drawer>
+```
+
+- **Every way to close goes through `ifClean`**: Escape, the backdrop, the x, Cancel, and opening another record in the
+  same editor. After a successful save call `onClose` itself. `unsavedDialog` is drawn once; it also holds the leave
+  guard's question, so do not add `useLeaveGuard` beside it.
+- **`changed` means different from what was opened or last saved**, not "touched": a value put back closes at once. In the
+  CIS admin `lib/draftChanged.ts` compares two drafts (spaces around a text and the order of picks do not count).
+- **Nothing is asked** while a save runs (`saving`) or while the editor is closed (`open: false`, for an editor that stays
+  mounted).
+- The question takes the focus on "Stay on this page" and gives it back. Enter and Escape there both stay.
+- An editor whose only input is one pick, a filter or a search does not need it.
+
 ## Checks
 
-`frontend/lib/kitForm.test.mjs` (the pure rules, the server render), `tests/e2e/visual/kit-settings.spec.ts` (focus, the
-footer, the leave guard, 1440 and 390) and the pixel baselines of the entry and its `settings-invalid` state
-([kit pixel baselines](kit-pixel-baselines.md)).
+- `frontend/lib/kitForm.test.mjs`, `frontend/lib/unsavedClose.test.mjs`: the pure rules and the server render.
+- `tests/e2e/visual/kit-settings.spec.ts`: focus, the footer, the leave guard, 1440 and 390.
+- `tests/e2e/admin-routes/unsaved-close.spec.ts`: the CIS admin editors that use `useUnsavedClose`.
+- The pixel baselines of the entry and its `settings-invalid` state ([kit pixel baselines](kit-pixel-baselines.md)).

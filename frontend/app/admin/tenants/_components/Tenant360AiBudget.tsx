@@ -19,7 +19,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   formatUsd, Badge, Button, ConfirmModal, DateText, Drawer, Field, Input, K, KpiTile, Select, Textarea, ToastProvider, apiGet,
-  apiSend, useAdminIdentity, useT, useToast, SPACE, TYPE,
+  apiSend, useAdminIdentity, useT, useToast, useUnsavedClose, SPACE, TYPE,
 } from "../../../_kit";
 import {
   actorLabel, isReadOnlyRefusal, pct, sameTenantDraft, tenantBudgetBody, tenantBudgetDraftOf, tenantBudgetPath, tenantBudgetTone, type TenantBudgetDraft, type TenantBudgetError, type TenantBudgetResp, type TenantBudgetSource,
@@ -151,7 +151,9 @@ function BudgetEditor({ data, tightenOnly, onClose }: { data: TenantBudgetResp; 
   const qc = useQueryClient();
   const refusal = useRefusal();
   const start = useMemo(() => startDraft(data, tightenOnly), [data, tightenOnly]);
-  const [draft, setDraft] = useState<TenantBudgetDraft>(start);
+  // `start` follows a refetch of the budget; the question before closing compares with what was opened.
+  const [opened] = useState<TenantBudgetDraft>(start);
+  const [draft, setDraft] = useState<TenantBudgetDraft>(opened);
   const [confirm, setConfirm] = useState<"save" | "remove" | null>(null);
   const [apiError, setApiError] = useState("");
   const { body, error } = tenantBudgetBody(draft);
@@ -179,14 +181,16 @@ function BudgetEditor({ data, tightenOnly, onClose }: { data: TenantBudgetResp; 
     onError: fail,
   });
   const busy = save.isPending || remove.isPending;
+  const { ifClean, unsavedDialog } = useUnsavedClose(!sameTenantDraft(draft, opened), { saving: busy });
+  const close = () => ifClean(onClose);
   const err = (k: TenantBudgetError) => (error === k ? t(ERROR_KEY[k]) : undefined);
   const name = data.tenant_name ?? t("thisTenant");
 
   return (
-    <Drawer open onClose={onClose} title={t("editTitle", name)} width={520}
+    <Drawer open onClose={close} title={t("editTitle", name)} width={520}
       footer={<EditorFooter canRemove={!!data.budget && !tightenOnly} busy={busy} saving={save.isPending}
         blocked={anyOf(!body, !changed, tight.worseText, busy)} onRemove={() => setConfirm("remove")}
-        onSave={() => setConfirm("save")} onClose={onClose} />}>
+        onSave={() => setConfirm("save")} onClose={close} />}>
       <div data-testid="tenant-ai-budget-editor" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <EditorNotes overrideWins={data.effective?.source === "subscription_override"} tightenOnly={tightenOnly} />
         <Field label={t("fieldMonthly")} error={err("monthly")} hint={tight.hints.monthly}>
@@ -220,6 +224,7 @@ function BudgetEditor({ data, tightenOnly, onClose }: { data: TenantBudgetResp; 
       <ConfirmModal open={confirm === "remove"} onClose={() => setConfirm(null)} onConfirm={() => remove.mutate()}
         title={t("confirmRemoveTitle", name)} body={t("confirmRemoveBody")} confirmLabel={t("remove")}
         busy={remove.isPending} destructive testId="tenant-ai-budget-confirm-remove" />
+      {unsavedDialog}
     </Drawer>
   );
 }

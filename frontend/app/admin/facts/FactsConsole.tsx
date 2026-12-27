@@ -20,9 +20,10 @@ import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   PageFrame, Badge, Button, DataTable, Drawer, K, Modal, PageHeader, apiGet, useAdminIdentity, useFormat, useT,
-  useToast, type ColumnDef, type Translator, Checkbox, Input, Select, Textarea, useConfirm, SPACE, TYPE,
+  useToast, type ColumnDef, type Translator, Checkbox, Input, Select, Textarea, useUnsavedClose, SPACE, TYPE,
   DateField, Callout, Field,
 } from "../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import { can } from "@/lib/rbac";
 import {
   EMPTY_FILTERS,
@@ -235,7 +236,8 @@ function CreateModal({ open, onClose, onCreated }: { open: boolean; onClose: () 
   const [error, setError] = useState<string | null>(null);
   const problem = formProblem(form);
 
-  const close = () => { if (!busy) { setForm(EMPTY_FORM); setError(null); onClose(); } };
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged(form, EMPTY_FORM), { saving: busy, open });
+  const close = () => { if (!busy) ifClean(() => { setForm(EMPTY_FORM); setError(null); onClose(); }); };
   const submit = async () => {
     if (problem || busy) { setError(problem ? t(problem) : null); return; }
     setBusy(true);
@@ -264,6 +266,7 @@ function CreateModal({ open, onClose, onCreated }: { open: boolean; onClose: () 
         {problem === "dates" && <div style={noteStyle}>{t("dates")}</div>}
         {error && <Callout tone="danger" role="alert">{error}</Callout>}
       </form>
+      {unsavedDialog}
     </Modal>
   );
 }
@@ -280,9 +283,9 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const { confirm, confirmDialog } = useConfirm();   // AA-1217: unsaved-changes confirm in the kit, not the browser
   const changes = changedFields(fact, form);
   const dirty = Object.keys(changes).length > 0;
+  const { ifClean, unsavedDialog } = useUnsavedClose(dirty, { saving: busy });
   const problem = formProblem(form);
 
   const history = useQuery({
@@ -291,12 +294,7 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
     retry: false,
   });
 
-  const close = async () => {
-    if (busy) return;
-    if (dirty && !(await confirm({ title: t("unsavedClose"), object: fact.title, consequence: t("unsavedConsequence"),
-      confirmLabel: t("discardChanges"), destructive: true }))) return;
-    onClose();
-  };
+  const close = () => { if (!busy) ifClean(onClose); };
 
   const save = async () => {
     if (!dirty) { setError(t("nothingChanged")); return; }
@@ -379,7 +377,7 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
           </div>
         </div>
       </Drawer>
-      {confirmDialog}
+      {unsavedDialog}
       <Modal open={confirmDelete} onClose={() => { if (!busy) setConfirmDelete(false); }} title={t("deleteTitle")}
         footer={
           <>

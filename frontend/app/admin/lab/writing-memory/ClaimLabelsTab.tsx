@@ -18,7 +18,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import {
   Badge, Button, ButtonGroup, DataTable, Drawer, ErrorState, Field, Input, K, SegmentedControl, Select, TableSkeleton,
-  Textarea, apiGet, mono, useFormat, useLang, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
+  Textarea, apiGet, mono, useFormat, useLang, useT, useToast, useUnsavedClose, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../../_kit";
 import {
   ANSWERS, ANSWER_OF_LABEL, CLAIM_API, CLAIM_WRITERS, CLAIMS_PAGE, LABELS, REVIEW_PAGE, acceptable, acceptableCount,
@@ -27,6 +27,7 @@ import {
   type AcceptResult, type Answer, type AnswerResult, type ClaimEntry, type ClaimFilters, type ClaimLabel,
   type ClaimsPage, type ItemContext, type ReviewFilters, type ReviewItem, type ReviewPage, type SetSummary,
 } from "@/lib/claimLabels";
+import { draftChanged } from "@/lib/draftChanged";
 import { CL } from "./claimLabels.messages";
 import { useWmAdmin } from "./useWmAdmin";
 import { useWmText } from "./useWmText";
@@ -388,8 +389,12 @@ function ClaimDrawer({ entry, set, classes, canAdmin, onClose }: {
   // the parent remounts the drawer per sentence (key), so the form starts from that sentence's label
   const [label, setLabel] = useState<ClaimLabel>(entry?.label === "ok" ? "violation" : "ok");
   const [cls, setCls] = useState(entry?.claim_class ?? "");
+  const [opened] = useState({ label, cls, reason: "" });
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    draftChanged({ label, cls, reason }, opened), { saving: busy, open: !!entry });
 
   async function save() {
     if (!entry) return;
@@ -410,7 +415,7 @@ function ClaimDrawer({ entry, set, classes, canAdmin, onClose }: {
 
   const sourceName = (s: string) => (s in SOURCE_KEY ? t(SOURCE_KEY[s as keyof typeof SOURCE_KEY]) : s);
   return (
-    <Drawer open={!!entry} onClose={onClose} title={t("drawerTitle")} width={560}
+    <Drawer open={!!entry} onClose={() => ifClean(onClose)} title={t("drawerTitle")} width={560}
       footer={entry && canAdmin && entry.source !== "none" ? (
         <Button variant="primary" onClick={save} disabled={busy || !rule.ok(reason)}>
           {t("saveRelabel")}</Button>) : undefined}>
@@ -479,6 +484,7 @@ function ClaimDrawer({ entry, set, classes, canAdmin, onClose }: {
           ))}
         </div>
       )}
+      {unsavedDialog}
     </Drawer>
   );
 }

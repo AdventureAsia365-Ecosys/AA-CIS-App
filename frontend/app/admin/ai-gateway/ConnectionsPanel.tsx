@@ -19,13 +19,15 @@
 // S280 (AA-1096): a tighten-only role (no settings.write) sees each limit now in force, the budget stop locked while
 // on, and what its change would loosen before Save (tightenHints.tsx); a refusal reads in the UI language.
 
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import {
   formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, Drawer, Field, Input, K, Select, Textarea, apiGet, apiSend, mono,
-  sans, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
+  sans, useT, useToast, useUnsavedClose, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
+import { anyOf } from "@/lib/capTighten";
+import { draftChanged } from "@/lib/draftChanged";
 import { CONNECTIONS } from "./connections.messages";
 import { ConnectionBudgetSummary } from "./ConnectionBudgetsSection";
 import { CONN_BUDGETS } from "./connectionBudgets.messages";
@@ -197,13 +199,24 @@ function DeploymentsTable({ conn, health, t }: { conn: Connection; health?: Conn
   );
 }
 
-function SettingsForm({ conn, name, t }: { conn: Connection; name: string; t: T }) {
+/** The settings form against what was opened or last saved. */
+type EditState = "clean" | "unsaved" | "saving";
+
+function editStateOf(saving: boolean, form: EditForm, saved: EditForm): EditState {
+  if (saving) return "saving";
+  return draftChanged(form, saved) ? "unsaved" : "clean";
+}
+
+function SettingsForm({ conn, name, onEdit, t }: {
+  conn: Connection; name: string; onEdit: (state: EditState) => void; t: T;
+}) {
   const tb = useT(CONN_BUDGETS);
   const toast = useToast();
   const qc = useQueryClient();
   const locked = !usePageAccess().can("connections");
   const refusal = useRefusalText();   // S280: a tighten-only refusal in the UI language
   const [form, setForm] = useState<EditForm>(() => formOf(conn));
+  const [saved, setSaved] = useState<EditForm>(form);
   const [apiError, setApiError] = useState("");
   const { body, errors } = patchBody(conn, form);
   const changed = Object.keys(body).length > 0;
@@ -214,12 +227,19 @@ function SettingsForm({ conn, name, t }: { conn: Connection; name: string; t: T 
       { method: "PATCH", body, admin: true }),
     onSuccess: () => {
       toast.success(t("saved", name));
+      setSaved(form);   // the fields are locked while it saves
       setApiError("");
       qc.invalidateQueries({ queryKey: ["llm-connections"] });
       qc.invalidateQueries({ queryKey: ["llm-connection-costs"] });
     },
     onError: (e) => setApiError(refusal(e)),
   });
+  const edit = editStateOf(mut.isPending, form, saved);
+  // In the same commit as the typed key: an Escape right after it already asks.
+  useLayoutEffect(() => {
+    onEdit(edit);
+    return () => onEdit("clean");
+  }, [edit, onEdit]);
   // S280: a tighten-only role (no settings.write) sees each limit now in force and what its change would loosen
   // before Save (llm_connections._refuse_loosening refuses it with a 403); tightenHints.tsx.
   const tc = useConnectionTighten(conn, body, locked, mut.isPending);
@@ -306,7 +326,13 @@ function SettingsForm({ conn, name, t }: { conn: Connection; name: string; t: T 
   );
 }
 
-function TestPanel({ conn, name, t }: { conn: Connection; name: string; t: T }) {
+/** Why the test waits: it runs on the saved settings, not on what the form shows. */
+function TestUnsavedNote({ show, t }: { show: boolean; t: T }) {
+  if (!show) return null;
+  return <span role="status" data-testid="conn-test-unsaved" style={{ ...small, flex: "1 1 100%" }}>{t("testUnsaved")}</span>;
+}
+
+function TestPanel({ conn, name, unsaved, t }: { conn: Connection; name: string; unsaved: boolean; t: T }) {
   const errorText = useErrorClassText();
   const mayTest = usePageAccess().can("connection_test");
   const qc = useQueryClient();
@@ -347,13 +373,14 @@ function TestPanel({ conn, name, t }: { conn: Connection; name: string; t: T }) 
                   placeholder={t("testCheapest")} style={{ maxWidth: "100%", minWidth: 0 }}
                   options={choices.map((d) => ({ value: d.model_key, label: `${d.model_key}${d.enabled ? "" : ` (${t("depOff")})`}` }))} />
         </Field>
-        {mayTest && (
+        {mayTest && (<>
           <span data-testid="conn-run-test">
-            <Button variant="secondary" size="md" disabled={mut.isPending} onClick={() => setConfirm(true)}>
+            <Button variant="secondary" size="md" disabled={anyOf(mut.isPending, unsaved)} onClick={() => setConfirm(true)}>
               {mut.isPending ? t("testing") : t("runTest")}
             </Button>
           </span>
-        )}
+          <TestUnsavedNote show={unsaved} t={t} />
+        </>)}
       </div>
       {error && <span style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
       {result && (
@@ -497,6 +524,8 @@ function ConnectionDrawer({ conn, health, name, onClose, t, cost, costs, costsEr
   conn: Connection; health?: ConnectionHealth; name: string; onClose: () => void; t: T;
   cost?: ConnectionCost; costs?: CostsResp; costsError: string;
 }) {
+  const [edit, setEdit] = useState<EditState>("clean");
+  const { ifClean, unsavedDialog } = useUnsavedClose(edit === "unsaved");
   const fact = (label: string, value: React.ReactNode) => (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
       <span style={{ fontSize: TYPE.caption, color: K.muted2, textTransform: "uppercase", letterSpacing: "0.06em" }}>{label}</span>
@@ -510,7 +539,7 @@ function ConnectionDrawer({ conn, health, name, onClose, t, cost, costs, costsEr
     </section>
   );
   return (
-    <Drawer open onClose={onClose} title={t("drawerTitle", name)} width={640}>
+    <Drawer open onClose={() => ifClean(onClose)} title={t("drawerTitle", name)} width={640}>
       <div data-testid="conn-drawer" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
         <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
           <HealthBadge health={health} t={t} />
@@ -536,10 +565,12 @@ function ConnectionDrawer({ conn, health, name, onClose, t, cost, costs, costsEr
                      loadError={costsError} t={t} />
         ))}
         {section(t("editTitle"), (
-          <SettingsForm key={`${conn.updated_at ?? ""}|${conn.cost_policy?.updated_at ?? ""}`} conn={conn} name={name} t={t} />
+          <SettingsForm key={`${conn.updated_at ?? ""}|${conn.cost_policy?.updated_at ?? ""}`} conn={conn} name={name}
+            onEdit={setEdit} t={t} />
         ))}
-        {section(t("testTitle"), <TestPanel conn={conn} name={name} t={t} />)}
+        {section(t("testTitle"), <TestPanel conn={conn} name={name} unsaved={edit !== "clean"} t={t} />)}
       </div>
+      {unsavedDialog}
     </Drawer>
   );
 }

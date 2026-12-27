@@ -6,7 +6,8 @@
 
 import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
-import { Button, K, Modal, sans, useT, Input, SPACE, TYPE, Callout, Field } from "../../../_kit";
+import { Button, K, Modal, sans, useT, useUnsavedClose, Input, SPACE, TYPE, Callout, Field } from "../../../_kit";
+import { anyOf } from "@/lib/capTighten";
 import { isTicket, type WriteResult } from "@/lib/crmConsole";
 import { AGENCIES } from "./messages";
 
@@ -17,7 +18,8 @@ export const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K
 
 /** The confirm dialog of every L1 write: what will happen, the action's own fields, the ticket reference. */
 export function WriteModal<T>({
-  open, onClose, title, children, confirmLabel, destructive = false, canSubmit = true, ticketLabel, ticketHint, submit, onDone,
+  open, onClose, title, children, confirmLabel, destructive = false, canSubmit = true, changed,
+  ticketLabel, ticketHint, submit, onDone,
 }: {
   open: boolean;
   onClose: () => void;
@@ -26,6 +28,8 @@ export function WriteModal<T>({
   confirmLabel: string;
   destructive?: boolean;
   canSubmit?: boolean;
+  /** The action's own fields hold something typed (the ticket reference is counted here). */
+  changed?: boolean;
   ticketLabel?: string;
   ticketHint?: string;
   submit: (ticketRef: string) => Promise<WriteResult<T>>;
@@ -37,11 +41,14 @@ export function WriteModal<T>({
   const [error, setError] = useState<string | null>(null);
   const ticketOk = isTicket(ticket);
 
+  const { ifClean, unsavedDialog } = useUnsavedClose(anyOf(changed, ticket.trim()), { saving: busy, open });
   const close = () => {
     if (busy) return;
-    setTicket("");
-    setError(null);
-    onClose();
+    ifClean(() => {
+      setTicket("");
+      setError(null);
+      onClose();
+    });
   };
 
   const go = async () => {
@@ -85,6 +92,7 @@ export function WriteModal<T>({
         </Field>
         {error && <Callout tone="danger" role="alert">{error}</Callout>}
       </form>
+      {unsavedDialog}
     </Modal>
   );
 }

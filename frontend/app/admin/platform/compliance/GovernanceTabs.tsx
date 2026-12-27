@@ -15,8 +15,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
   Badge, Button, ConfirmModal, DataTable, DateField, ErrorState, Field, Input, K, Modal, Section, Select, Textarea,
-  WriteOnly, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef, SPACE, TYPE,
+  WriteOnly, apiGet, apiSend, mono, useFormat, useT, useToast, useUnsavedClose, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import {
   EXCEPTIONS_PATH, REVIEWS_PATH, exceptionActions, exceptionTone, fmtPct, maxExpiry, riskTone, sortExceptions,
   type ExceptionRow, type ExceptionsResp, type ReviewRow, type ReviewsResp, type RiskLevel, type SubjectKind,
@@ -47,7 +48,8 @@ function who(actor: string | null, viewer: string | null, t: GT): string {
 
 type Decision = { row: ExceptionRow; action: "approve" | "reject" | "revoke" } | null;
 
-function ProposeModal({ open, onClose, maxDays, t }: { open: boolean; onClose: () => void; maxDays: number; t: GT }) {
+// Mounted only while it is open, so each proposal starts empty.
+function ProposeModal({ onClose, maxDays, t }: { onClose: () => void; maxDays: number; t: GT }) {
   const qc = useQueryClient();
   const rule = useReasonRule("high_impact", 2000);
   const toast = useToast();
@@ -64,19 +66,19 @@ function ProposeModal({ open, onClose, maxDays, t }: { open: boolean; onClose: (
     mutationFn: () => apiSend<ExceptionRow>(EXCEPTIONS_PATH, { body: {
       subject_kind: kind, subject_ref: ref.trim(), title: title.trim(), reason: reason.trim(),
       compensating: compensating.trim() || null, risk_level: risk, expires_on: expires } }),
-    onSuccess: () => {
-      toast.success(t("proposed"));
-      setRef(""); setTitle(""); setReason(""); setCompensating(""); setExpires("");
-      onClose();
-    },
+    onSuccess: () => { toast.success(t("proposed")); onClose(); },
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
+  const form = { kind, ref, title, reason, compensating, risk, expires };
+  const [opened] = useState(form);
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged(form, opened), { saving: send.isPending });
+  const close = () => ifClean(onClose);
   const ready = ref.trim() && title.trim().length >= TITLE_MIN && rule.ok(reason) && expires && !send.isPending;
   return (
-    <Modal open={open} onClose={send.isPending ? () => undefined : onClose} title={t("proposeTitle")} width={560}
+    <Modal open onClose={send.isPending ? () => undefined : close} title={t("proposeTitle")} width={560}
       pinFooter testId="compliance-exception-form"
       footer={<span style={{ display: "inline-flex", gap: SPACE.sm }}>
-        <Button variant="ghost" onClick={onClose} disabled={send.isPending}>{t("cancel")}</Button>
+        <Button variant="ghost" onClick={close} disabled={send.isPending}>{t("cancel")}</Button>
         <Button variant="primary" onClick={() => send.mutate()} disabled={!ready}
           testId="compliance-exception-submit">{t("submit")}</Button>
       </span>}>
@@ -106,6 +108,7 @@ function ProposeModal({ open, onClose, maxDays, t }: { open: boolean; onClose: (
           <DateField value={expires} onChange={setExpires} min={todayIso()} max={latest} aria-label={t("expiresOn")} />
         </Field>
       </div>
+      {unsavedDialog}
     </Modal>
   );
 }
@@ -225,7 +228,7 @@ export function ExceptionsTab() {
           getRowId={(r) => String(r.exception_id)} loading={q.isLoading} paginate={false} searchable
           tableMinWidth={1100} enableCsv csvFilename="compliance-exceptions.csv" emptyTitle={t("noExceptions")} />
       </Section>
-      {d && <ProposeModal open={proposing} onClose={() => setProposing(false)} maxDays={d.max_days} t={t} />}
+      {d && proposing && <ProposeModal onClose={() => setProposing(false)} maxDays={d.max_days} t={t} />}
       {decision && <DecisionModal key={`${decision.row.exception_id}-${decision.action}`} decision={decision}
         onClose={() => setDecision(null)} t={t} />}
     </div>
@@ -266,11 +269,13 @@ function RecordReviewModal({ period, onClose, t }: { period: string; onClose: ()
     onSuccess: () => { toast.success(t("recorded")); onClose(); },
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
+  const { ifClean, unsavedDialog } = useUnsavedClose(!!notes.trim() || !!actions.trim(), { saving: record.isPending });
+  const close = () => ifClean(onClose);
   return (
-    <Modal open onClose={record.isPending ? () => undefined : onClose} title={t("recordTitle")}
+    <Modal open onClose={record.isPending ? () => undefined : close} title={t("recordTitle")}
       width={560} pinFooter testId="compliance-review-form"
       footer={<span style={{ display: "inline-flex", gap: SPACE.sm }}>
-        <Button variant="ghost" onClick={onClose} disabled={record.isPending}>{t("cancel")}</Button>
+        <Button variant="ghost" onClick={close} disabled={record.isPending}>{t("cancel")}</Button>
         <Button variant="primary" onClick={() => record.mutate()} testId="compliance-review-submit"
           disabled={!rule.ok(notes) || record.isPending}>{t("recordReview")}</Button>
       </span>}>
@@ -284,6 +289,7 @@ function RecordReviewModal({ period, onClose, t }: { period: string; onClose: ()
           <Textarea value={actions} onChange={(e) => setActions(e.target.value)} maxLength={4000} rows={3} />
         </Field>
       </div>
+      {unsavedDialog}
     </Modal>
   );
 }

@@ -24,7 +24,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Plus, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  ApiError, Badge, Button, DataTable, ErrorState, K, Modal, PageHeader, apiGet, useFormat, useT, useToast,
+  ApiError, Badge, Button, DataTable, ErrorState, K, Modal, PageHeader, apiGet, useFormat, useT, useToast, useUnsavedClose,
   type ColumnDef, PageFrame, Checkbox, Input, Radio, Select, SPACE, TYPE, Callout, Field,
 } from "../../../_kit";
 import {
@@ -36,6 +36,7 @@ import {
   type TenantPage,
   type TenantSummary,
 } from "@/lib/crmConsole";
+import { draftChanged } from "@/lib/draftChanged";
 import { tenantSearchText, type TenantRef } from "@/lib/tenants";
 import { TenantSelect, useTenants } from "../../_components/TenantSelect";
 import AgencyDrawer from "./AgencyDrawer";
@@ -222,6 +223,13 @@ function newUuid(): string {
   return crypto.randomUUID();
 }
 
+const NEW_AGENCY = { name: "", ticket: "", locale: "en-AU", synthetic: true, tenant: "" };
+
+/** The id made for a new test agency is not a pick of the person. */
+function pickedTenant(source: "cis" | "synthetic", tenantId: string): string {
+  return source === "cis" ? tenantId : "";
+}
+
 function CreateAgencyModal({ open, forceSynthetic, agencies, onClose, onCreated }: {
   open: boolean; forceSynthetic: boolean; agencies: TenantSummary[]; onClose: () => void;
   onCreated: (agency: TenantSummary) => void;
@@ -247,7 +255,9 @@ function CreateAgencyModal({ open, forceSynthetic, agencies, onClose, onCreated 
   const reset = () => {
     setSource("cis"); setTenantId(""); setName(""); setLocale("en-AU"); setSynthetic(true); setTicket(""); setError(null);
   };
-  const close = () => { if (!busy) { reset(); onClose(); } };
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    draftChanged({ name, ticket, locale, synthetic, tenant: pickedTenant(source, tenantId) }, NEW_AGENCY), { saving: busy, open });
+  const close = () => { if (!busy) ifClean(() => { reset(); onClose(); }); };
 
   const pickTenant = (id: string, t?: TenantRef) => {
     setTenantId(id);
@@ -334,6 +344,7 @@ function CreateAgencyModal({ open, forceSynthetic, agencies, onClose, onCreated 
         </div>
         {error && <Callout tone="danger" role="alert">{error}</Callout>}
       </form>
+      {unsavedDialog}
     </Modal>
   );
 }
