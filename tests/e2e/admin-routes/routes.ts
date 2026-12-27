@@ -105,8 +105,8 @@ const BOUNDARY_TEXTS = ["Something went wrong", "Application error: a client-sid
 export const KNOWN_PROBLEMS: Record<string, { match: RegExp; reason: string }[]> = {};
 
 /** Split the problems of `path` into new ones (fail the run), tolerated known ones, and stale known entries. */
-export function triage(path: string, problems: string[]): { fresh: string[]; known: string[]; stale: string[] } {
-  const entries = KNOWN_PROBLEMS[path] ?? [];
+export function triage(path: string, problems: string[], tolerated = KNOWN_PROBLEMS): { fresh: string[]; known: string[]; stale: string[] } {
+  const entries = tolerated[path] ?? [];
   const fresh = problems.filter((p) => !entries.some((e) => e.match.test(p)));
   const known = problems.filter((p) => entries.some((e) => e.match.test(p)));
   const stale = entries.filter((e) => !problems.some((p) => e.match.test(p))).map((e) => e.reason);
