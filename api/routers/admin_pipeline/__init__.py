@@ -47,12 +47,13 @@ from api.routers.admin_pipeline import _shared, _engine, _revalidate, _publish  
 from api.routers.admin_pipeline import (  # noqa: F401  route parts, in the original route order
     runs, uploads, tours, review, versions, tour_detail, drafts, fact_drafts, metrics, brands, brand_identity, billing,
     review_days, review_assign, review_batch, sheet_backfill, review_sentences, review_sync,
+    rewrite_runs,
 )
 from api.routers.admin_pipeline._shared import router
 
 _PARTS = (_shared, _engine, _revalidate, _publish, runs, uploads, tours, review, versions, tour_detail, drafts,
           fact_drafts, metrics, brands, brand_identity, billing, review_days, review_assign, review_batch,
-          sheet_backfill, review_sentences, review_sync)
+          sheet_backfill, review_sentences, review_sync, rewrite_runs)
 
 for _part in _PARTS:
     for _name, _value in vars(_part).items():

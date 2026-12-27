@@ -1015,6 +1015,10 @@
     "capability": null,
     "module": "api.routers.admin_pipeline"
   },
+  "GET /admin/s1/runs": {
+    "capability": null,
+    "module": "api.routers.admin_pipeline"
+  },
   "GET /admin/search": {
     "capability": null,
     "module": "api.routers.admin_search"
@@ -2192,6 +2196,14 @@
     "module": "api.routers.admin_pipeline"
   },
   "POST /admin/s1-batch/submit": {
+    "capability": "content.write",
+    "module": "api.routers.admin_pipeline"
+  },
+  "POST /admin/s1/runs": {
+    "capability": "content.write",
+    "module": "api.routers.admin_pipeline"
+  },
+  "POST /admin/s1/runs/{run_id}/stop": {
     "capability": "content.write",
     "module": "api.routers.admin_pipeline"
   },
