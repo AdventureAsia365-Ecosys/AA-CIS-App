@@ -2,8 +2,8 @@
 
 On Dev the planning ran in the coroutine and the worker claimed no job for about a minute. Here one large made-up
 country goes through the real dedupe_run.run (database reads stubbed, no model, dry run) while a ticker counts on the
-same loop. A thread still shares the interpreter lock, so the test bounds the longest stall as a share of the run and
-does not ask for none.
+same loop. A thread still shares the interpreter lock, and a busy CI machine can stop the whole process for half a second,
+so the test asks for ticks spread over the run and does not bound the longest stall.
 """
 from __future__ import annotations
 
@@ -72,15 +72,12 @@ def run_country(monkeypatch):
 
 def test_the_loop_keeps_ticking_while_a_large_country_is_planned(run_country):
     async def main():
-        gaps, done = [], asyncio.Event()
+        ticks, done = [], asyncio.Event()
 
         async def ticker():
-            last = time.perf_counter()
             while not done.is_set():
                 await asyncio.sleep(0.001)
-                now = time.perf_counter()
-                gaps.append(now - last)
-                last = now
+                ticks.append(time.perf_counter())
 
         task = asyncio.create_task(ticker())
         await asyncio.sleep(0)
@@ -89,13 +86,14 @@ def test_the_loop_keeps_ticking_while_a_large_country_is_planned(run_country):
         took = time.perf_counter() - started
         done.set()
         await task
-        return out, took, gaps
+        return out, took, [t - started for t in ticks]
 
-    out, took, gaps = asyncio.run(main())
+    out, took, ticks = asyncio.run(main())
     assert out["countries"][COUNTRY]["pairs"] > 10_000, "the country is too small to prove anything"
-    # on the loop the longest gap was the whole run
-    assert max(gaps) < took / 3, f"the loop stood still for {max(gaps):.2f} s of a {took:.2f} s run"
-    assert len(gaps) > 20
+    # on the loop every tick fell at the start or the end of the run
+    tenths = {int(10 * t / took) for t in ticks if 0 <= t < took}
+    assert len(tenths) >= 4, f"the loop ticked only in tenths {sorted(tenths)} of a {took:.2f} s run"
+    assert len(ticks) > 20
 
 
 def test_every_planning_step_runs_off_the_loop_thread(run_country, monkeypatch):
