@@ -126,6 +126,7 @@ SAMPLES = [
     ("web_vitals", "GET", "/admin/platform/web-vitals", None),   # AA-1201
     ("admin_data_coverage", "GET", "/admin/data-coverage", None),      # AA-992
     ("admin_tour_workspace", "GET", "/admin/tour-workspace/{key}", None),      # AA-1436
+    ("admin_tours_missing", "GET", "/admin/tours-missing-data", None),      # AA-1316
     ("admin_tour_sync", "GET", "/admin/tour-sync", None),        # AA-1428
     ("admin_tour_sync", "POST", "/admin/tour-sync/run", None),
     ("admin_aa_content", "PUT", "/admin/aa-content/{content_id}/draft",      # AA-977

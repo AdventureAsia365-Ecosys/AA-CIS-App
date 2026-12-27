@@ -39,6 +39,8 @@ export const DC = defineMessages(
     sourceOf: (label: string) => `Source of ${label}`,
     whyNa: (label: string) => `Why ${label} is not available`,
     open: (label: string) => `Open ${label}`,
+    missingTours: (n: number, label: string, accepted: number) =>
+      `Show the tours missing: ${label} (${n}${accepted ? ", accepted gaps included; those are counted, not listed" : ""})`,
   },
   {
     title: "Độ phủ dữ liệu",
@@ -75,5 +77,7 @@ export const DC = defineMessages(
     sourceOf: (label: string) => `Nguồn của ${label}`,
     whyNa: (label: string) => `Vì sao ${label} không có dữ liệu`,
     open: (label: string) => `Mở ${label}`,
+    missingTours: (n: number, label: string, accepted: number) =>
+      `Xem các tour còn thiếu: ${label} (${n}${accepted ? ", gồm cả chỗ thiếu đã chấp nhận; các tour đó chỉ đếm, không liệt kê" : ""})`,
   },
 );

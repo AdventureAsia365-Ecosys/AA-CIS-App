@@ -27,7 +27,7 @@ import type { Capability } from "./rbac";
 export type NavIcon =
   | "overview" | "myWork" | "appHealth" | "reports" | "dataCoverage"
   | "tenants" | "agencies" | "erasure" | "plans" | "assignments"
-  | "upload" | "sheetReconcile" | "rewrite" | "review" | "master" | "atoms" | "places" | "placeCards" | "photos" | "facts" | "supply"
+  | "upload" | "sheetReconcile" | "rewrite" | "review" | "master" | "toursMissing" | "atoms" | "places" | "placeCards" | "photos" | "facts" | "supply"
   | "aaContent" | "referencePrices" | "contentWorkspace"
   | "seo" | "settings"
   | "quality" | "reviewLog" | "slate" | "compliance"
@@ -51,6 +51,8 @@ export interface IaItem {
   capabilities?: readonly Capability[];
   /** AA-1366 follow-up: the signed-in person's own page (outside /admin, no PAGE_RULE): shown to every staff member. */
   personal?: boolean;
+  /** AA-1316: this page has no tab of its own (lib/roleTabs.ts): it shows to the roles that see the tab named here. */
+  withTab?: string;
 }
 
 export interface IaGroup {
@@ -98,6 +100,8 @@ export const ADMIN_IA: IaGroup[] = [
     { href: "/admin/s1-rewrite", label: "Rewrite (S1)", icon: "rewrite" },
     { href: "/admin/review", label: "Review Queue", icon: "review" },
     { href: "/admin/master-content", label: "Master Content", icon: "master" },
+    // AA-1316: which live tours miss data, by country; each row opens its workspace (/admin/tours/<key>, AA-1436)
+    { href: "/admin/tours", label: "Tours missing data", icon: "toursMissing", withTab: "master-content" },
     { href: "/admin/atom-curation", label: "Atoms & routes", icon: "atoms" },
     { href: "/admin/places", label: "Places", icon: "places" },
     // AA-1039 R6 rest (IA §6.2, Places & photos): the place cards (was the Cards tab of Content quality), TENANT_QA

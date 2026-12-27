@@ -31,6 +31,8 @@ export interface CoverageRow {
   reason: string | null;
   issue: string | null;
   drill: string | null;
+  /** AA-1316: "Tours missing data" lists the tours of this row (absent from an older API). */
+  per_tour?: boolean;
   source: string;
   timing_ms: number;
   as_of: string | null;

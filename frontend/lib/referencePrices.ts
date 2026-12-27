@@ -15,7 +15,8 @@ export const STATUSES = ["missing", "suggested", "needs_review", "parsed", "conf
 export type RefStatus = (typeof STATUSES)[number];
 // AA-1127 (C1, S283 UI audit): "suggested" (nothing saved, the parser found a price: one click to Accept) is a filter and
 // a tile of its own; the API counted 539 such tours that no tile or filter reached. The API already accepts it.
-export const FILTERS = ["no_price", "suggested", "needs_review", "parsed", "confirmed", "all"] as const;
+// AA-1316: the page opens on "needs_work" (missing, suggested or needs review: the API's NEEDS_WORK).
+export const FILTERS = ["needs_work", "no_price", "suggested", "needs_review", "parsed", "confirmed", "all"] as const;
 export type RefFilter = (typeof FILTERS)[number];
 export const BASES = ["per_person", "per_group", "from"] as const;
 export type Basis = (typeof BASES)[number];
@@ -60,7 +61,7 @@ export interface RefItem {
   parse_reasons: string[];
 }
 
-export type Counts = Record<RefStatus | "no_price" | "all", number>;
+export type Counts = Record<RefStatus | "no_price" | "needs_work" | "all", number>;
 
 export interface RefPage {
   items: RefItem[];
@@ -80,7 +81,7 @@ export interface RefFilters {
   liveOnly: boolean;
 }
 
-export const EMPTY_FILTERS: RefFilters = { status: "no_price", country: "", q: "", liveOnly: true };
+export const EMPTY_FILTERS: RefFilters = { status: "needs_work", country: "", q: "", liveOnly: true };
 
 /** The query string of a filter (and page) — shared by the list and the Excel export. */
 export function filterQuery(f: RefFilters, page?: { index: number; size: number }): string {

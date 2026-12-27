@@ -293,9 +293,11 @@ SELECT count(*)::int AS place_atoms,
   LEFT JOIN acp_shared.atom_place_card k ON k.atom_id = a.atom_id
  WHERE {PLACE_ATOM}"""
 
+# A tour has a photo when the owner view lists one for it (shared by PHOTO and its per-tour reading below).
+PHOTO_DIRECT = "direct AS (SELECT DISTINCT tour_id FROM shared.v_tour_photos)"
 PHOTO = f"""
 WITH {LIVE},
-direct AS (SELECT DISTINCT tour_id FROM shared.v_tour_photos),
+{PHOTO_DIRECT},
 dest AS (SELECT DISTINCT gp.destination_id FROM geo.tour_place gp JOIN live l ON l.source_key = gp.source_id
           JOIN shared.destinations d ON d.id = gp.destination_id WHERE {SERVED_DEST})
 SELECT (SELECT count(*) FROM live)::int AS live,
@@ -306,6 +308,13 @@ SELECT (SELECT count(*) FROM live)::int AS live,
            AS dest_with_photo,
        (SELECT count(*) FROM shared.place_photo)::int AS photos,
        (SELECT count(*) FROM shared.place_photo WHERE status = 'unmatched')::int AS unmatched"""
+# AA-1316: PHOTO is made of scalar subqueries, so its reading per live tour (:mod:`.by_tour`) is written out here.
+PHOTO_BY_TOUR = f"""
+WITH {LIVE},
+{PHOTO_DIRECT}
+SELECT l.tour_id::text AS tour_key, count(*)::int AS live, count(d.tour_id)::int AS with_photo
+  FROM live l LEFT JOIN direct d ON d.tour_id = l.tour_id
+ GROUP BY l.tour_id"""
 
 # ── 1.6 Tenants and T-series ────────────────────────────────────────────────────────────────────────────────────────
 # Canary (E2E / synthetic) tenants are counted but left out of the T0 targets (critic item 5).

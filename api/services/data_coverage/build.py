@@ -52,7 +52,8 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _settled(result: dict) -> bool:
+def settled(result: dict) -> bool:
+    """The source gave its final answer: read, or ``unavailable`` until a deploy or a migration (see ``sources``)."""
     return result["status"] in ("ok", "unavailable")
 
 
@@ -77,7 +78,7 @@ async def _compute_tier(ctx: Ctx, tier: str) -> dict:
                            ms=int(deadline * 1000))
             sources[k] = {"status": "timeout", "reason": "time_budget", "timing_ms": int(deadline * 1000),
                           "tier": tier, "values": {}}
-    return {"status": "ok" if all(_settled(r) for r in sources.values()) else "partial",
+    return {"status": "ok" if all(settled(r) for r in sources.values()) else "partial",
             "computed_at": _now().isoformat(), "sources": sources}
 
 
@@ -173,6 +174,7 @@ def evaluate(row: reg.Row, sources: dict, tier_as_of: dict) -> dict:
         "value": None, "denominator": None, "denominator_label": row.denominator_label, "pct": None,
         "missing": None, "expected_gap": None, "expected_note": _worded(row.expected_note, terms), "limit": limit,
         "status": "na", "reason": None, "issue": row.issue, "drill": row.drill,
+        "per_tour": row.id in reg.TOUR_ROW_IDS,
         "source": "; ".join(s.reads for s in srcs),
         "timing_ms": max((int((sources.get(s.key) or {}).get("timing_ms") or 0) for s in srcs), default=0),
         "as_of": None,

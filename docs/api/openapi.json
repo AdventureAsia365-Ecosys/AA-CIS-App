@@ -3433,6 +3433,50 @@
         "title": "ConnectionBudgetPut",
         "type": "object"
       },
+      "CountryGaps": {
+        "additionalProperties": false,
+        "properties": {
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "gaps": {
+            "title": "Gaps",
+            "type": "integer"
+          },
+          "live": {
+            "title": "Live",
+            "type": "integer"
+          },
+          "missing": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Missing",
+            "type": "object"
+          },
+          "with_gap": {
+            "title": "With Gap",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "country",
+          "live",
+          "with_gap",
+          "gaps",
+          "missing"
+        ],
+        "title": "CountryGaps",
+        "type": "object"
+      },
       "CountryUpdateRequest": {
         "properties": {
           "country": {
@@ -3644,6 +3688,10 @@
             ],
             "title": "Pct"
           },
+          "per_tour": {
+            "title": "Per Tour",
+            "type": "boolean"
+          },
           "polarity": {
             "enum": [
               "coverage",
@@ -3717,6 +3765,7 @@
           "reason",
           "issue",
           "drill",
+          "per_tour",
           "source",
           "timing_ms",
           "as_of"
@@ -8269,6 +8318,86 @@
           }
         },
         "title": "MetricsRunBody",
+        "type": "object"
+      },
+      "MissingItemCount": {
+        "additionalProperties": false,
+        "properties": {
+          "drill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drill"
+          },
+          "expected": {
+            "title": "Expected",
+            "type": "integer"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "must",
+              "backlog",
+              "info"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "group",
+          "kind",
+          "drill",
+          "missing",
+          "expected",
+          "unknown",
+          "reason"
+        ],
+        "title": "MissingItemCount",
         "type": "object"
       },
       "Module": {
@@ -16041,6 +16170,63 @@
         "title": "TopupCreate",
         "type": "object"
       },
+      "TourGaps": {
+        "additionalProperties": false,
+        "properties": {
+          "catalog_key": {
+            "title": "Catalog Key",
+            "type": "string"
+          },
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "gaps": {
+            "title": "Gaps",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "tour_id": {
+            "title": "Tour Id",
+            "type": "string"
+          },
+          "unknown": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown",
+            "type": "array"
+          }
+        },
+        "required": [
+          "catalog_key",
+          "tour_id",
+          "name",
+          "country",
+          "gaps",
+          "items",
+          "unknown"
+        ],
+        "title": "TourGaps",
+        "type": "object"
+      },
       "TourPaaScope": {
         "properties": {
           "paid": {
@@ -16066,6 +16252,38 @@
           }
         },
         "title": "TourPaaScope",
+        "type": "object"
+      },
+      "TourPage": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TourGaps"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "page_size",
+          "rows"
+        ],
+        "title": "TourPage",
         "type": "object"
       },
       "TourPreview": {
@@ -17035,6 +17253,63 @@
           "failing"
         ],
         "title": "TourSyncRun",
+        "type": "object"
+      },
+      "ToursMissingResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/CountryGaps"
+            },
+            "title": "Countries",
+            "type": "array"
+          },
+          "country_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Country Names",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MissingItemCount"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "live": {
+            "title": "Live",
+            "type": "integer"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "tours": {
+            "$ref": "#/components/schemas/TourPage"
+          },
+          "with_gap": {
+            "title": "With Gap",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "stale",
+          "live",
+          "with_gap",
+          "items",
+          "country_names",
+          "countries",
+          "tours"
+        ],
+        "title": "ToursMissingResponse",
         "type": "object"
       },
       "TripPlannerModule": {
@@ -65742,6 +66017,129 @@
         "summary": "Get All Tours",
         "tags": [
           "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/tours-missing-data": {
+      "get": {
+        "operationId": "get_tours_missing_admin_tours_missing_data_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "in": "query",
+            "name": "item",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Item"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToursMissingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Live tours that miss data: counts per country and item, then the tours, most gaps first",
+        "tags": [
+          "admin-tours-missing"
         ]
       }
     },
