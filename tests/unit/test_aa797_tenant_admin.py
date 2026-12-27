@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi import HTTPException
+from pydantic import TypeAdapter
 
 from api.core import view_as
 from api.routers import admin
@@ -78,7 +79,7 @@ def erasure_hooks(monkeypatch):
 
 def _before(**kw):
     row = {"plan_tier": "starter", "plan_id": PLAN_ID, "rate_limit_rpm": 60,
-           "is_active": True, "cancelled_at": None}
+           "is_active": True, "cancelled_at": None, "kind": "agency"}
     row.update(kw)
     return row
 
@@ -145,6 +146,37 @@ class TestUpdateTenant:
         assert _audit_rows(conn) == [(AdminTenantAuditAction.STATUS_CHANGED, "admin:u-1",
                                       {"before": "active", "after": "suspended"})]
         redis.delete.assert_awaited_once_with(f"tenant_meta:{TENANT_ID}")
+
+    # AA-1305: the internal tenant is never switched off, by its id (every spelling the route reads) or by its row
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("spell", [str, lambda u: str(u).upper(), lambda u: u.hex, lambda u: "{%s}" % u,
+                                       lambda u: u.urn], ids=["plain", "capitals", "no_dashes", "braces", "urn"])
+    async def test_suspending_the_internal_tenant_is_refused_before_any_read(self, spell):
+        conn = _conn()
+        tenant = TypeAdapter(uuid.UUID).validate_python(spell(uuid.UUID(admin.AA_INTERNAL_TENANT)))
+        with pytest.raises(HTTPException) as e:
+            await admin.update_tenant(tenant, admin.UpdateTenantRequest(is_active=False), _request(conn),
+                                      x_admin_secret=_SECRET, x_admin_user_id="u-1", x_admin_role="admin")
+        assert (e.value.status_code, e.value.detail) == (400, admin.INTERNAL_NOT_SUSPENDED)
+        conn.fetchrow.assert_not_awaited()
+        conn.execute.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("row", [{"kind": "internal"}, {"plan_tier": "internal"}], ids=["kind", "plan_tier"])
+    async def test_suspending_a_tenant_marked_internal_writes_nothing_of_the_request(self, row):
+        conn = _conn()
+        conn.fetchrow.return_value = _before(**row)
+        with pytest.raises(HTTPException) as e:
+            await self._patch(conn, {"is_active": False, "rate_limit_rpm": 10})
+        assert (e.value.status_code, e.value.detail) == (400, admin.INTERNAL_NOT_SUSPENDED)
+        conn.execute.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_the_internal_tenant_may_still_be_resumed_and_have_its_limit_changed(self):
+        for body, changed in (({"is_active": True}, ["status"]), ({"rate_limit_rpm": 10}, ["rate_limit"])):
+            conn = _conn()
+            conn.fetchrow.return_value = _before(kind="internal", plan_tier="internal", is_active=False)
+            assert (await self._patch(conn, body))["changed"] == changed
 
     @pytest.mark.asyncio
     async def test_plan_change_sets_plan_id_and_rpm(self):

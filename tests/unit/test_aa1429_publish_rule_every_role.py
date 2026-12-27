@@ -167,6 +167,9 @@ class _Conn:
     async def execute(self, sql, *args):
         self.calls.append((sql, args))
 
+    async def fetch(self, sql, *args):      # AA-1305: no other job is rewriting the tour
+        return []
+
     async def fetchrow(self, sql, *args):
         self.calls.append((sql, args))
         return self.row

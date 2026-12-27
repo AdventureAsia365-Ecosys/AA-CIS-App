@@ -15,7 +15,7 @@ from api.routers.admin_pipeline._shared import (
 )
 from api.routers.admin_pipeline._engine import _execute_run_tour
 from api.routers.admin_pipeline._publish import hold_for_approval_of, request_actor
-from services.content_generation import s1_daily_cap
+from services.content_generation import s1_daily_cap, s1_rewrite_run
 
 
 def _pool(request: Request):
@@ -91,7 +91,9 @@ async def run_tour_async(req: TourRunRequest, request: Request, x_admin_secret: 
     asyncio.create_task(_run_tour_job) path (shared.pipeline_jobs), which died on every API deploy
     and never showed on the Jobs page. The job survives deploys, is retryable, and lists on
     /admin/job-runner/*. The poll contract is unchanged: GET /admin/jobs/{job_id} maps the
-    shared.job row to the same shape the S1 page already reads."""
+    shared.job row to the same shape the S1 page already reads. AA-1305: 409 ``tours_refused`` (reason
+    ``in_progress``), as at a run start, for a tour another job is rewriting; the same tour + batch again still
+    answers with its own job."""
     verify_admin_secret(x_admin_secret)
     from fastapi.responses import JSONResponse
     from shared.jobs.registry import enqueue
@@ -110,10 +112,14 @@ async def run_tour_async(req: TourRunRequest, request: Request, x_admin_secret: 
     idem = f"s1_rewrite:{payload.get('tour_id')}:{payload.get('batch_id')}"
     # AA-1410: a custom role's daily AI limit, before anything is queued or written (also a Regenerate); the person's
     # limit is held until the job row commits, so parallel starts of one person cannot all pass the same tours left.
-    async with s1_daily_cap.reserve(_pool(request), request, 1) as (_decision, db):
-        job_id, created = await enqueue(
-            db, "s1_rewrite", payload,
-            idempotency_key=idem, created_by=actor)   # AA-1410: the verified person (the daily limit counts by it)
+    try:
+        async with s1_daily_cap.reserve(_pool(request), request, 1) as (_decision, db), \
+                s1_rewrite_run.one_tour(db, req.tour_id, own_key=idem) as conn:
+            job_id, created = await enqueue(
+                conn, "s1_rewrite", payload,
+                idempotency_key=idem, created_by=actor)   # AA-1410: the verified person (the daily limit counts by it)
+    except s1_rewrite_run.RunRefused as e:
+        raise HTTPException(status_code=e.status, headers={"X-Error-Code": e.detail["code"]}, detail=e.detail) from None
 
     if created and req.review_id and _is_uuid(req.review_id):  # AA-916: one signal per real regeneration
         await _record_review_reason(request.app.state.pool, req.review_id, "regenerate", req.reason_code,

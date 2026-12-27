@@ -15,7 +15,7 @@
 
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
-import { K, Button, Modal, useT, Spinner, SPACE, TYPE } from "../../_kit";
+import { K, Button, Modal, useT, useToast, Spinner, SPACE, TYPE } from "../../_kit";
 import { M } from "./messages";
 import { startRegenerate } from "./reviewApi";
 import { WritingReasonChips } from "../_components/WritingReasonChips";
@@ -35,6 +35,7 @@ export function RegenerateModal({
   onEnqueued: (tourIds: string[], reviewIds: string[]) => void;
 }) {
   const t = useT(M);
+  const toast = useToast();
   const bulk = items.length > 1;
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +56,7 @@ export function RegenerateModal({
       try {
         await startRegenerate({
           tourId: it.raw.tour_id, reviewId: it.id, reasonCode: reason,
-          failMessage: (s) => t("regenStartFailed", s),
+          failMessage: (s) => t("regenStartFailed", s), inProgressMessage: t("regenInProgress"),
         });
         startedTours.push(String(it.raw.tour_id));
         startedReviews.push(it.id);
@@ -71,6 +72,8 @@ export function RegenerateModal({
       // Nothing started — keep the modal open and show why.
       setError(errors.join("; "));
     } else {
+      // Some started: the modal closes, so the tours that did not start are named in a toast.
+      if (errors.length > 0) toast.error(errors.join("; "));
       onClose();
     }
   }

@@ -46,12 +46,13 @@ _TOURS_SQL = """
       FROM silver_aa_internal.raw_tours WHERE tour_id = ANY($1::uuid[])
 """
 # A rewrite of the tour on its way, by every job that writes one: the rewrite itself, or a batch that lists the tour.
+# $2: the caller's own job key, never counted against itself (a double click finds its own job); NULL counts every job.
 _IN_PROGRESS_SQL = """
     SELECT DISTINCT t.id FROM shared.job j
       JOIN unnest($1::text[]) AS t(id)
         ON j.payload ->> 'tour_id' = t.id
         OR (jsonb_typeof(j.payload -> 'tour_ids') = 'array' AND j.payload -> 'tour_ids' ? t.id)
-     WHERE j.status IN ('queued', 'running')
+     WHERE j.status IN ('queued', 'running') AND ($2::text IS NULL OR j.idempotency_key IS DISTINCT FROM $2)
        AND (j.kind IN ('s1_rewrite', 's1_batch_ingest')
             OR (j.kind = 'llm_batch' AND j.payload ->> 'consumer' = 's1_attempt1'))
 """
@@ -139,12 +140,17 @@ async def existing(db: Any, req: RunRequest) -> bool:
     return True
 
 
+async def in_progress(conn: Any, tour_ids: Sequence[str], own_key: Optional[str] = None) -> set[str]:
+    """The tours among ``tour_ids`` that a queued or running job is rewriting, the job of ``own_key`` left out."""
+    return {r["id"] for r in await conn.fetch(_IN_PROGRESS_SQL, list(tour_ids), own_key)}
+
+
 async def refusals(conn: Any, tour_ids: Sequence[str]) -> tuple[list[dict], dict[str, dict]]:
     """(the tours that cannot be rewritten now, each with its reason; the row of every tour that exists)."""
     ids = list(tour_ids)
     rows = {r["tour_id"]: dict(r) for r in await conn.fetch(_TOURS_SQL, ids)}
     locked = await human_lock.locks_of(conn, ids)
-    busy = {r["id"] for r in await conn.fetch(_IN_PROGRESS_SQL, ids)}
+    busy = await in_progress(conn, ids)
     out = []
     for tid in ids:
         row = rows.get(tid)
@@ -193,6 +199,30 @@ async def start(db: Any, req: RunRequest, *, fallback_batch: str) -> bool:
         await _queue(conn, req, rows, fallback_batch)
     logger.info("s1_rewrite_run_started", run_id=req.run_id, tours=len(req.tour_ids), actor=req.actor)
     return True
+
+
+def _canonical(tour_id: str) -> str:
+    """The one spelling of an id a run queues; a text that is no UUID stays as it is."""
+    try:
+        return str(uuid.UUID(tour_id))
+    except ValueError:
+        return tour_id
+
+
+@asynccontextmanager
+async def one_tour(db: Any, tour_id: str, *, own_key: str) -> AsyncIterator[Any]:
+    """The connection to queue a single tour's rewrite on (Regenerate), under the lock of a run start: the check and the
+    insert are one step, so neither a run nor another Regenerate can take the tour in between. Refuses a tour another
+    job is rewriting; a tour whose job ended, failed or was cancelled is free."""
+    async with _transaction(db) as conn:
+        await conn.execute(_LOCK_SQL)
+        if await in_progress(conn, sorted({tour_id, _canonical(tour_id)}), own_key):
+            name = await conn.fetchval("SELECT src_name FROM silver_aa_internal.raw_tours WHERE tour_id::text = $1",
+                                       _canonical(tour_id))
+            raise RunRefused("tours_refused", "This tour is already being rewritten, so nothing was started. Try again "
+                                              "when that rewrite has ended.",
+                             extra={"tours": [{"tour_id": tour_id, "name": name, "reason": IN_PROGRESS}]})
+        yield conn
 
 
 # ── the run as the page shows it ─────────────────────────────────────────────────────────────────────────────────
@@ -261,5 +291,5 @@ async def current(db: Any, *, actor: str, may_stop_any: bool) -> list[dict]:
 
 
 __all__ = ["IN_PROGRESS", "LOCKED", "MAX_TOURS_SETTING", "NOT_AVAILABLE", "NO_SEO_MODE", "RunRefused", "RunRequest",
-           "check_size", "current", "existing", "limits", "refusals", "run_id_of", "run_view", "start", "tour_status",
+           "check_size", "current", "existing", "in_progress", "limits", "one_tour", "refusals", "run_id_of", "run_view", "start", "tour_status",
            "views"]

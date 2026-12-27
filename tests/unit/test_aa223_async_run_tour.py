@@ -14,7 +14,8 @@ path (get_job, find_active_duplicate) and the shared.job-backed poll endpoints r
 
 import json
 import uuid
-from unittest.mock import AsyncMock, patch
+from contextlib import nullcontext
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import HTTPException
@@ -71,9 +72,14 @@ async def test_find_active_duplicate_none():
 # AA-723: run_tour_async enqueues an `s1_rewrite` job onto shared.job and the poll endpoint reads
 # shared.job (mapped to the legacy shape), falling back to the read-only pipeline_jobs row.
 
-def _request():
+def _request(busy=()):
     from types import SimpleNamespace
-    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=object())))
+    conn = AsyncMock()
+    conn.transaction = MagicMock(return_value=nullcontext())
+    conn.fetch.return_value = [{"id": t} for t in busy]     # AA-1305: the tours another job is rewriting
+    conn.fetchval.return_value = "Quenna Walk"
+    pool = SimpleNamespace(acquire=lambda: nullcontext(conn))
+    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=pool)))
 
 
 @pytest.mark.asyncio
@@ -105,6 +111,21 @@ async def test_run_tour_async_dedup_returns_existing_job():
     assert body["job_id"] == "existing-uuid"
     assert body["dedup"] is True
     assert body["status"] == "running"
+
+
+@pytest.mark.asyncio
+async def test_run_tour_async_refuses_a_tour_another_job_is_rewriting():
+    """AA-1305: the answer of a run start (code, reason word, tour), nothing queued, no review reason written."""
+    req = _req(review_id=FAKE_UUID, reason_code="style_only")
+    with patch("api.routers.admin_pipeline.verify_admin_secret"), \
+         patch("api.routers.admin_pipeline.runs._record_review_reason", AsyncMock()) as reason, \
+         patch("shared.jobs.registry.enqueue", AsyncMock()) as enq, pytest.raises(HTTPException) as e:
+        await admin_pipeline.run_tour_async(req, _request(busy=[FAKE_UUID]), x_admin_secret="secret")
+    assert e.value.status_code == 409 and e.value.headers == {"X-Error-Code": "tours_refused"}
+    assert e.value.detail["code"] == "tours_refused"
+    assert e.value.detail["tours"] == [{"tour_id": FAKE_UUID, "name": "Quenna Walk", "reason": "in_progress"}]
+    enq.assert_not_awaited()
+    reason.assert_not_awaited()
 
 
 @pytest.mark.asyncio
