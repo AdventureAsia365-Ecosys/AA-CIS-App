@@ -8,14 +8,16 @@
 
 import { Play } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { Button, K, ReadOnlyNote, Tabs, mono, useFormat, useT, Input, SPACE, TYPE } from "../../../_kit";
+import {
+  Button, K, ReadOnlyNote, Tabs, mono, useFormat, useT, Input, SPACE, TYPE, Callout, Section,
+} from "../../../_kit";
 import {
   emailLooksValid, emailSha256, hoursSince, tenantIdProblem, type Subject, type TenantOption,
 } from "@/lib/dataErasure";
 import { tenantOptionText, type TenantRef } from "@/lib/tenants";
 import { TenantSelect } from "../../_components/TenantSelect";
 import type { SendResult } from "./ApplyPanel";
-import { Notice, Section, hintStyle, inputStyle, labelStyle, useErasureWords } from "./erasureUi";
+import { hintStyle, inputStyle, labelStyle, useErasureWords, NOTICE_GAP, SECTION_GAP } from "./erasureUi";
 import { ER } from "./messages";
 
 const OTHER = "__other__";
@@ -101,7 +103,7 @@ export default function SubjectForm({ canWrite, tenants, tenantsError, retention
   };
 
   return (
-    <Section title={t("subjectTitle")} testId="erasure-subject">
+    <Section style={SECTION_GAP} title={t("subjectTitle")} testId="erasure-subject">
       <div style={{ marginBottom: SPACE.md }}>
         <Tabs
           tabs={[{ key: "tenant", label: t("tabTenant") }, { key: "traveller", label: t("tabTraveller") }]}
@@ -167,9 +169,9 @@ export default function SubjectForm({ canWrite, tenants, tenantsError, retention
         </div>
       )}
       {tenantsError && subject === "tenant" && (
-        <div style={{ marginTop: SPACE.sm }}><Notice tone="warning">{t("tenantsNotLoaded", tenantsError)}</Notice></div>
+        <div style={{ marginTop: SPACE.sm }}><Callout tone="warning" role="alert" style={NOTICE_GAP}>{t("tenantsNotLoaded", tenantsError)}</Callout></div>
       )}
-      {error && <div style={{ marginTop: SPACE.md }}><Notice tone="danger" testId="erasure-run-error">{error}</Notice></div>}
+      {error && <div style={{ marginTop: SPACE.md }}><Callout tone="danger" testId="erasure-run-error" role="alert" style={NOTICE_GAP}>{error}</Callout></div>}
       <div style={{ marginTop: SPACE.md, display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
         <RunDryRun canWrite={canWrite} disabled={!canRun} busy={busy} onRun={run} />
       </div>

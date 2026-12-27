@@ -4,13 +4,14 @@
 
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, K, StatusBadge, mono, useFormat, useT, type ColumnDef, type Translator, SPACE, TYPE, space,
+  Badge, Button, DataTable, K, StatusBadge, mono, useFormat, useT, type ColumnDef, type Translator, SPACE, TYPE,
+  space, Callout, Fact, FactList, Section,
 } from "../../../_kit";
 import {
   jobMode, jobSubject, isVerifyRun,
   type Blocker, type ChecklistItem, type ErasureJob, type PlanRow,
 } from "@/lib/dataErasure";
-import { ActionBadge, Facts, Fingerprint, Notice, Section, TotalsRow } from "./erasureUi";
+import { ActionBadge, Fingerprint, TotalsRow, NOTICE_GAP, SECTION_GAP } from "./erasureUi";
 import { ER } from "./messages";
 
 type T = Translator<typeof ER.en>;
@@ -172,59 +173,63 @@ export default function ErasurePlan({ job, tenantName }: { job: ErasureJob; tena
   const progress = job.progress as { phase?: string } | null;
 
   const header = (
-    <Facts items={[
-      { label: t("factJob"), value: <span style={{ fontFamily: mono, fontSize: TYPE.small }}>{job.id}</span> },
-      {
-        label: t("factStatus"),
-        value: <StatusBadge status={job.status} label={job.status === "running" && progress?.phase ? t("runningPhase", progress.phase) : undefined} />,
-      },
-      { label: t("factMode"), value: mode === "apply" ? t("modeApply") : isVerifyRun(job) ? t("modeDryVerify") : "DRY RUN" },
-      {
-        label: t("factSubject"),
-        value: subject === "tenant" ? (tenantName ?? r?.tenant ?? t("tenantWord")) : t("travellerHashOnly"),
-      },
-      { label: t("factFinished"), value: job.finished_at ? formatDateTime(job.finished_at) : "—" },
-    ]} />
+    <FactList minColumn={160}>
+      {[
+        { label: t("factJob"), value: <span style={{ fontFamily: mono, fontSize: TYPE.small }}>{job.id}</span> },
+        {
+          label: t("factStatus"),
+          value: <StatusBadge status={job.status} label={job.status === "running" && progress?.phase ? t("runningPhase", progress.phase) : undefined} />,
+        },
+        { label: t("factMode"), value: mode === "apply" ? t("modeApply") : isVerifyRun(job) ? t("modeDryVerify") : "DRY RUN" },
+        {
+          label: t("factSubject"),
+          value: subject === "tenant" ? (tenantName ?? r?.tenant ?? t("tenantWord")) : t("travellerHashOnly"),
+        },
+        { label: t("factFinished"), value: job.finished_at ? formatDateTime(job.finished_at) : "—" },
+      ].map((it) => <Fact key={it.label} label={it.label}>{it.value}</Fact>)}
+    </FactList>
   );
 
   if (!r || job.status === "queued" || job.status === "running") {
     return (
-      <Section title={mode === "apply" ? t("modeApply") : "DRY RUN"} testId="erasure-plan">
+      <Section style={SECTION_GAP} title={mode === "apply" ? t("modeApply") : "DRY RUN"} testId="erasure-plan">
         {header}
         <p style={{ fontSize: TYPE.small, color: K.muted, marginBottom: 0 }}>
           {job.status === "queued" ? t("waitingWorker")
             : job.status === "running" ? (mode === "apply" ? t("applying") : t("counting"))
               : job.error ? t("endedError") : t("endedNoResult")}
         </p>
-        {job.error && <Notice tone="danger">{job.error}</Notice>}
+        {job.error && <Callout tone="danger" role="alert" style={NOTICE_GAP}>{job.error}</Callout>}
       </Section>
     );
   }
 
   const rows = (mode === "apply" ? r.applied : r.rows) ?? [];
   return (
-    <Section
+    <Section style={SECTION_GAP}
       title={mode === "apply" ? t("applyResult") : t("dryPlan")}
       testId="erasure-plan"
-      right={r.blocked ? <Badge tone="danger">{t("blocked")}</Badge> : mode === "apply"
+      actions={r.blocked ? <Badge tone="danger">{t("blocked")}</Badge> : mode === "apply"
         ? <Badge tone={r.verified ? "success" : "danger"}>{r.verified ? t("verified") : t("notVerified")}</Badge>
         : <Badge tone="success">{t("noBlockers")}</Badge>}
     >
       {header}
-      {job.error && <div style={{ marginTop: SPACE.md }}><Notice tone="danger">{job.error}</Notice></div>}
-      {r.redacted && <div style={{ marginTop: SPACE.md }}><Notice tone="info">{t("redacted")}</Notice></div>}
+      {job.error && <div style={{ marginTop: SPACE.md }}><Callout tone="danger" role="alert" style={NOTICE_GAP}>{job.error}</Callout></div>}
+      {r.redacted && <div style={{ marginTop: SPACE.md }}><Callout tone="info" role="status" style={NOTICE_GAP}>{t("redacted")}</Callout></div>}
 
       {subject === "tenant" && mode === "dry_run" && (
         <div style={{ marginTop: SPACE.md }}>
-          <Facts items={[
-            {
-              label: t("factTenantState"),
-              value: <Badge tone={r.tenant_state === "offboarded" ? "warning" : r.tenant_state ? "danger" : "neutral"}>{r.tenant_state ?? t("stateGone")}</Badge>,
-            },
-            { label: t("factOffboarded"), value: r.offboarded_at ? formatDateTime(r.offboarded_at) : "—" },
-            { label: t("factChecksPassed"), value: (r.checks_passed ?? []).length },
-            { label: t("factUnregistered"), value: (r.unregistered ?? []).length },
-          ]} />
+          <FactList minColumn={160}>
+            {[
+              {
+                label: t("factTenantState"),
+                value: <Badge tone={r.tenant_state === "offboarded" ? "warning" : r.tenant_state ? "danger" : "neutral"}>{r.tenant_state ?? t("stateGone")}</Badge>,
+              },
+              { label: t("factOffboarded"), value: r.offboarded_at ? formatDateTime(r.offboarded_at) : "—" },
+              { label: t("factChecksPassed"), value: (r.checks_passed ?? []).length },
+              { label: t("factUnregistered"), value: (r.unregistered ?? []).length },
+            ].map((it) => <Fact key={it.label} label={it.label}>{it.value}</Fact>)}
+          </FactList>
         </div>
       )}
 
@@ -241,15 +246,15 @@ export default function ErasurePlan({ job, tenantName }: { job: ErasureJob; tena
       {mode === "apply" && (
         <Sub title={t("verification")}>
           {r.verified ? (
-            <Notice tone="success">
+            <Callout tone="success" role="status" style={NOTICE_GAP}>
               {t("verifiedLead")}
               {subject === "tenant" ? <code>tenant.erased</code> : <code>dsar.cis_erased</code>}{t("verifiedMid")}{" "}
               <a href="/admin/platform/audit" style={{ color: K.accentDeep }}>{t("auditLink")}</a>.
-            </Notice>
+            </Callout>
           ) : (
-            <Notice tone="danger">
+            <Callout tone="danger" role="alert" style={NOTICE_GAP}>
               {t("rowsLeft", Object.entries(r.verified_left ?? {}).map(([tb, n]) => `${tb} ${n}`).join(", ") || t("unknown"))}
-            </Notice>
+            </Callout>
           )}
         </Sub>
       )}

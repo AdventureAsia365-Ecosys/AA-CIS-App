@@ -14,7 +14,10 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
-import { formatUsd, K, mono, ApiError, Badge, Button, ConfirmModal, Drawer, Spinner, apiGet, apiSend, useAdminIdentity, useT, useToast, SPACE, TYPE } from "../../../_kit";
+import {
+  formatUsd, K, mono, ApiError, Badge, Button, ConfirmModal, Drawer, Spinner, apiGet, apiSend, useAdminIdentity,
+  useT, useToast, SPACE, TYPE, Eyebrow,
+} from "../../../_kit";
 import { AdminEdits, ProblemList, RewritePanel, TenantCopyNotice, type Editor } from "./SentenceActions";
 import { JudgeBreakdownPanel } from "./JudgeBreakdownPanel";
 import { SubjectLabelSection } from "./PieceLabel";
@@ -38,7 +41,7 @@ const problemText = (t: Target) => t.problems.map((p) => `${p.gate}: ${p.problem
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div style={{ marginTop: SPACE.lg }}>
-      <div style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted, marginBottom: SPACE.xs }}>{title}</div>
+      <Eyebrow as="h3" style={{ marginBottom: SPACE.xs }}>{title}</Eyebrow>
       {children}
     </div>
   );

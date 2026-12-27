@@ -136,6 +136,8 @@ export { AiNotice, type AiNoticeForm } from "./core/AiNotice";
 // PageHeader v2's PageIaProvider come with ./core/primitives).
 export { tabFromSearch, searchWithTab, splitOverflow } from "./core/tabsUrl";
 export { Callout, type CalloutProps, type CalloutRole, type CalloutTone } from "./core/Callout";
+// AA-1252 — a card or panel whose read failed (Retry), in place of its content.
+export { LoadError, type LoadErrorProps } from "./core/LoadError";
 export { PageNotFound, type PageNotFoundProps } from "./core/PageNotFound";
 // S300 UI audit P2-11 / P2-13 — the record page frame, its label / value rows, and the one-card page.
 export {

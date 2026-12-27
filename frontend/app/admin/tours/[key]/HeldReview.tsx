@@ -273,9 +273,8 @@ function HeldVersion({ item, waiting, report }: { item: ReviewItem; waiting: Wai
 function Failed({ onRetry, children }: { onRetry: () => void; children?: ReactNode }) {
   const t = useT(HR);
   return (
-    <div role="alert" style={{ ...ROW, fontSize: TYPE.small, color: K.danger }}>
-      {t("loadFailed")} <Button variant="ghost" size="sm" onClick={onRetry}>{t("retry")}</Button> {children}
-    </div>
+    <Callout tone="danger" role="alert"
+      actions={<><Button variant="ghost" size="sm" onClick={onRetry}>{t("retry")}</Button>{children}</>}>{t("loadFailed")}</Callout>
   );
 }
 

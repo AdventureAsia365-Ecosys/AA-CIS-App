@@ -78,7 +78,10 @@ test("auto-fit / auto-fill tracks never force a column wider than the screen", (
 
 test("the summary tiles wrap a long token instead of sticking out of the frame", () => {
   const src = code("WritingMemory.tsx");
-  const stat = src.slice(src.indexOf("function Stat("), src.indexOf("function Pair("));
-  assert.match(stat, /overflowWrap: "anywhere"/);
-  assert.match(stat, /minWidth: "min\(150px, 100%\)"/);
+  const style = src.match(/const STAT_TILE[^;]*;/)?.[0] ?? "";
+  assert.match(style, /overflowWrap: "anywhere"/);
+  assert.match(style, /minWidth: "min\(150px, 100%\)"/);
+  const tiles = src.match(/<KpiTile [^\n]*/g) ?? [];
+  assert.ok(tiles.length > 0, "no summary tile found");
+  assert.deepEqual(tiles.filter((t) => !t.includes("style={STAT_TILE}")), []);
 });

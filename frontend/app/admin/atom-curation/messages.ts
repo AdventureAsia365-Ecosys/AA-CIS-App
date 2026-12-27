@@ -48,6 +48,7 @@ export const AT = defineMessages(
     lifecycleRetired: "Retired",
     unreviewedOnly: "Unreviewed only",
     allActive: (n: number) => `All ${n} tours are currently Active — Phasing out/Retired not yet in use.`,
+    panelFailed: "Could not load this panel",
     loadingAtoms: "Loading atoms…",
     noAtoms: "No atoms match this filter",
     noAtomsBody: "Atoms are extracted automatically once a tour is approved into Master Content — nothing to trigger here.",
@@ -196,6 +197,7 @@ export const AT = defineMessages(
     unreviewedOnly: "Chỉ mục chưa duyệt",
     allActive: (n: number) =>
       `Cả ${n} tour hiện đều Đang hoạt động — Đang ngừng dần/Đã ngừng chưa được dùng.`,
+    panelFailed: "Không tải được bảng này",
     loadingAtoms: "Đang tải atom…",
     noAtoms: "Không có atom nào khớp bộ lọc",
     noAtomsBody: "Atom được tự động trích ra khi một tour được duyệt vào Master Content — không có gì cần kích hoạt ở đây.",

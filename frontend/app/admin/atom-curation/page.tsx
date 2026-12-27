@@ -55,12 +55,11 @@ import {
   Trash2, ChevronDown, ChevronRight, Layers, Milestone,
 } from "lucide-react";
 import SocialContentSubNav, { SocialContentSplit, type SectionKey } from "../_components/SocialContentSubNav";
-import { fetchJson, EmptyState, ErrorState, AuditTable, Col } from "../_components/auditPanels";
+import { fetchJson, AuditTable, Col } from "../_components/auditPanels";
 import {
-  Button, PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, Checkbox, Input, Select,
-  K, mono, sans, Section, Badge, LoadingScreen,
-  type Tone,
-  DataTable, IconButton, KX, LinkButton, ListButton, Pressable, useConfirm, useIsPhone, type ColumnDef, SPACE, TYPE, negSpace, NEG_HAIRLINE,
+  Button, PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, Checkbox, Input, Select, K,
+  mono, sans, Section, Badge, LoadingScreen, type Tone, DataTable, IconButton, KX, LinkButton, ListButton,
+  Pressable, useConfirm, useIsPhone, type ColumnDef, SPACE, TYPE, negSpace, NEG_HAIRLINE, EmptyState, LoadError,
 } from "../../_kit";
 import { phoneCardColumns } from "@/lib/tableSort";
 import { AT } from "./messages";
@@ -431,9 +430,9 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
                 </div>
               )}
 
-              {atomsError ? <ErrorState message={atomsError} onRetry={() => setReloadTick(n => n + 1)} /> :
+              {atomsError ? <LoadError message={t("panelFailed")} detail={atomsError} onRetry={() => setReloadTick(n => n + 1)} /> :
                 atomsLoading ? <LoadingScreen message={t("loadingAtoms")} /> : atoms.length === 0 ? (
-                <EmptyState title={t("noAtoms")} body={t("noAtomsBody")} />
+                <Section><EmptyState title={t("noAtoms")} description={t("noAtomsBody")} /></Section>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
                   {groupBySegment(atoms).map(row =>
@@ -723,10 +722,10 @@ function SegmentSection({ tourId, market, focusRouteId, focusSegmentId, onClearF
           per-row column, never merged into the Segment cell — the moment 2 tours share a
           Segment, each becomes its own row here rather than being hidden by a merge that assumes
           1 Segment = 1 Tour. See docs/implementation-notes/AA-561.md for the full trace. */}
-      {error ? <ErrorState message={error} onRetry={reload} /> :
+      {error ? <LoadError message={t("panelFailed")} detail={error} onRetry={reload} /> :
         loading ? <LoadingScreen message={t("loadingSegments")} /> :
         (!data || data.total === 0 || groups.length === 0) ? (
-          <EmptyState title={t("noSegments")} body={t("noSegmentsBody")} />
+          <Section><EmptyState title={t("noSegments")} description={t("noSegmentsBody")} /></Section>
         ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
           {/* AA-1006: a kit DataTable; the Segment and Route/Hub cells show on the first row of their group only (the
@@ -818,9 +817,9 @@ function ScoreSection({ tourId, market, onNavigateToSegment }: {
         <Input style={{ ...inputStyle, width: 110 }} type="number" placeholder={t("maxTotalRank")} value={maxRank} onChange={e => setMaxRank(e.target.value)} />
       </div>
       <MarketLegend />
-      {error ? <ErrorState message={error} onRetry={reload} /> :
+      {error ? <LoadError message={t("panelFailed")} detail={error} onRetry={reload} /> :
         loading ? <LoadingScreen message={t("loadingScore")} /> :
-        (!data || data.total === 0) ? <EmptyState title={t("noScore")} body={t("noScoreBody")} /> : (
+        (!data || data.total === 0) ? <Section><EmptyState title={t("noScore")} description={t("noScoreBody")} /></Section> : (
         <>
           {/* AA-557 E.8 — real table: sortable + per-column filter. */}
           <AuditTable sortable rows={numbered} rowKey={r => `${r.tour_id}-${r.segment_id}-${r.market ?? "none"}`} columns={[
@@ -936,10 +935,10 @@ function RouteHubSection({ tourId, market, focusRouteId, onClearFocus, onNavigat
       </div>
       {/* AA-554 G.21 — shared market legend (same one Segment/Score already render). */}
       <MarketLegend />
-      {error ? <ErrorState message={error} onRetry={reload} /> :
+      {error ? <LoadError message={t("panelFailed")} detail={error} onRetry={reload} /> :
         loading ? <LoadingScreen message={t("loadingRoutes")} /> :
         (!data || data.total === 0 || (focusRouteId != null && filteredRows.length === 0)) ? (
-          <EmptyState title={t("noRoutes")} body={t("noRoutesBody")} />
+          <Section><EmptyState title={t("noRoutes")} description={t("noRoutesBody")} /></Section>
         ) : (
         <>
           {/* AA-557 F.10 — real table: sortable + per-column filter. F.12 — click a row (or its
@@ -996,10 +995,10 @@ function RouteHubSection({ tourId, market, focusRouteId, onClearFocus, onNavigat
       <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: SPACE.sm }}>
         {t("hubIntro")}
       </div>
-      {hubFetch.error ? <ErrorState message={hubFetch.error} onRetry={hubFetch.reload} /> :
+      {hubFetch.error ? <LoadError message={t("panelFailed")} detail={hubFetch.error} onRetry={hubFetch.reload} /> :
         hubFetch.loading ? <LoadingScreen message={t("loadingHubs")} /> :
         (!hubFetch.data || hubFetch.data.total === 0) ? (
-          <EmptyState title={t("noHub")} body={t("noHubBody")} />
+          <Section><EmptyState title={t("noHub")} description={t("noHubBody")} /></Section>
         ) : (
         <>
           <AuditTable rows={hubFetch.data.data} rowKey={r => r.hub_id} columns={[

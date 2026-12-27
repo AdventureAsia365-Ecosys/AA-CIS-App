@@ -10,10 +10,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  Badge, DataTable, ErrorState, K, SkeletonBar, apiGet, formatUsd, useFormat, useT, type ColumnDef, type Translator, SPACE, TYPE,
+  Badge, DataTable, ErrorState, K, SkeletonBar, apiGet, formatUsd, useFormat, useT, type ColumnDef,
+  type Translator, SPACE, TYPE, Section,
 } from "../../_kit";
 import { CeFreshnessBadge, type CeFreshness } from "./CeFreshness";
-import { PanelTitle, STATUS_META, noteStyle, numStyle, panelStyle, type BudgetStatus } from "./costOpsUi";
+import { STATUS_META, noteStyle, numStyle, panelGap, type BudgetStatus } from "./costOpsUi";
 import { PANELS } from "./panels.messages";
 
 interface Projection {
@@ -136,27 +137,25 @@ export default function ForecastPanel() {
 
   if (isLoading) {
     return (
-      <div style={{ ...panelStyle, display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+      <Section style={panelGap} bodyStyle={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
         <SkeletonBar w="40%" h={16} />
         <SkeletonBar />
         <SkeletonBar w="85%" />
-      </div>
+      </Section>
     );
   }
   if (isError || !data) {
     return (
-      <div style={panelStyle}>
+      <Section style={panelGap}>
         <ErrorState message={t("forecastLoadError", (error as Error)?.message ?? "")}
                     onRetry={() => refetch()} />
-      </div>
+      </Section>
     );
   }
   const over = [...data.providers, ...data.aws_accounts].filter((r) => r.status === "over");
   return (
-    <div style={panelStyle} data-testid="cost-ops-forecast">
-      <PanelTitle aside={<span style={noteStyle}>{t("asOf", formatDateTime(data.generated_at))}</span>}>
-        {t("forecastTitle", data.month)}
-      </PanelTitle>
+    <Section testId="cost-ops-forecast" style={panelGap} title={t("forecastTitle", data.month)}
+      actions={<span style={noteStyle}>{t("asOf", formatDateTime(data.generated_at))}</span>}>
       {data.ce_freshness && (
         <div style={{ marginBottom: SPACE.sm, minWidth: 0 }}><CeFreshnessBadge f={data.ce_freshness} /></div>
       )}
@@ -193,6 +192,6 @@ export default function ForecastPanel() {
       <div style={{ ...noteStyle, marginTop: SPACE.sm }}>
         {t("forecastFootnote")}
       </div>
-    </div>
+    </Section>
   );
 }
