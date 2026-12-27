@@ -331,8 +331,8 @@ def totals(tables: Iterable[Mapping[str, Any]]) -> dict[str, int]:
 
 def request_guard(request: Mapping[str, Any], *, environment: str) -> list[str]:
     """Why the saga may not approve or apply for this request (empty = it may). Reads is_pilot / is_synthetic as copied
-    at T0, so it still holds after CIS erased the tenant row (stage 2). Only ``prod`` lifts the synthetic rule: an
-    unset or unknown environment keeps it (as services/erasure/synthetic.py does)."""
+    at T0, so it still holds after CIS erased the tenant row (stage 2). Only exactly ``prod`` lifts the synthetic rule:
+    an unset or unknown environment keeps it."""
     out = []
     if request.get("is_pilot"):
         out.append("the pilot tenant is never erased by the saga (decision D8; handled by hand)")

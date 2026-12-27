@@ -11,7 +11,7 @@ tests/integration/test_aa1093_erasure_saga_db.py).
     0 stops;
   * report normalisation (the contract's ErasureReport: round, sha256, codes, no row values);
   * the approval: refused for a non-Cognito caller (the admin secret alone), the switch off, a wrong phase, a stale
-    fingerprint, a fingerprint older than 24 h, the pilot / a non-synthetic tenant on Dev;
+    fingerprint, a fingerprint older than 24 h, the pilot / a non-synthetic tenant outside prod;
   * the CRM report rules (round_superseded, phase_mismatch, verify after its own apply).
 """
 from __future__ import annotations
@@ -229,10 +229,15 @@ def test_latest_report_per_mode_wins():
 
 # ── guards and the approval ─────────────────────────────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("environment", ["dev", "", "staging", "production"])
+@pytest.mark.parametrize("environment", ["dev", "", "staging", "production", "PROD", "prod "])
 def test_request_guard_keeps_the_synthetic_rule_everywhere_but_prod(environment):
     assert saga.request_guard(_request(), environment=environment) == []
     assert any("synthetic" in r for r in saga.request_guard(_request(is_synthetic=False), environment=environment))
+
+
+def test_the_environment_is_read_as_set_and_empty_when_unset():
+    assert policy.environment({}) == ""
+    assert policy.environment({"ENVIRONMENT": "PROD "}) == "PROD "
 
 
 def test_request_guard_refuses_the_pilot_and_non_synthetic_on_dev_and_in_a_drill():

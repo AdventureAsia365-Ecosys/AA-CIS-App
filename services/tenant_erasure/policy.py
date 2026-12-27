@@ -55,4 +55,6 @@ def approval_validity() -> timedelta:
 
 
 def environment(env: Optional[dict] = None) -> str:
-    return ((env if env is not None else os.environ).get("ENVIRONMENT") or "").strip().lower()
+    """ENVIRONMENT exactly as set ("" when unset). Never normalised: only the exact ``prod`` lifts the synthetic rule,
+    here and in the data_erasure job, so the two never disagree on one value."""
+    return (env if env is not None else os.environ).get("ENVIRONMENT") or ""
