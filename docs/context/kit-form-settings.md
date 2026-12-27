@@ -31,7 +31,7 @@ const form = useKitForm({
 |---|---|
 | `initial` | The saved values (plain JSON-like values). A new `initial` reaches the fields the person has not changed |
 | `validate(values)` | The error of each field; pure, it runs on every render |
-| `onSubmit(values)` | Sends the values. `{ ok: true, values?, message? }` or `{ ok: false, errors?, message? }` |
+| `onSubmit(values, saved)` | Sends the values (`saved`: what they differ from, for an API that takes only the changes). `{ ok: true, values?, message? }` or `{ ok: false, errors?, message? }` |
 | `isDirty(values, saved)` | What counts as unsaved; any differing field by default |
 
 | Result | Meaning |

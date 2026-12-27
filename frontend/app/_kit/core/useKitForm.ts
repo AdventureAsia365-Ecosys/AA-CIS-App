@@ -42,7 +42,8 @@ export interface KitFormOptions<V extends object> {
   initial: V;
   /** The error of each field, undefined or "" when it is right. Pure: it runs on every render. */
   validate?: (values: V) => FieldErrors<V>;
-  onSubmit: (values: V) => Promise<KitFormResult<V>>;
+  /** Sends the values; `saved` is what they are compared with (an API that takes only the changed fields). */
+  onSubmit: (values: V, saved: V) => Promise<KitFormResult<V>>;
   /** What counts as unsaved (default: any field that differs from the saved values). */
   isDirty?: (values: V, saved: V) => boolean;
 }
@@ -100,11 +101,9 @@ function focusIn(formId: string, names: string[]) {
 function useFormValues<V extends object>(initial: V) {
   const [state, setState] = useState({ values: initial, saved: initial });
   const [seen, setSeen] = useState(initial);
-  if (seen !== initial) {
+  if (isUnsaved(initial, seen)) { // by content: a page may write `initial={{ … }}`, a new object on every render
     setSeen(initial);
-    if (isUnsaved(initial, seen)) {
-      setState((s) => ({ values: moveUntouched(s.values, s.saved, initial), saved: initial }));
-    }
+    setState((s) => ({ values: moveUntouched(s.values, s.saved, initial), saved: initial }));
   }
   return [state, setState] as const;
 }
@@ -164,7 +163,7 @@ export function useKitForm<V extends object>({ initial, validate, onSubmit, isDi
     setMessage(null);
     setRefused({});
     try {
-      const result = await onSubmit(values);
+      const result = await onSubmit(values, saved);
       settle(result, focus);
       return result.ok;
     } finally {

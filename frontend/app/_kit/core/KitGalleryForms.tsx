@@ -159,8 +159,7 @@ export function SettingsPageDemo() {
       ? { ok: false, errors: { code: t("codeTaken") }, message: t("refused") }
       : { ok: true, message: t("saved") }),
   });
-  const [notices] = useState({ weekly: true });
-  const mail = useKitForm({ initial: notices, onSubmit: async () => ({ ok: true, message: t("saved") }) });
+  const mail = useKitForm({ initial: { weekly: true }, onSubmit: async () => ({ ok: true, message: t("saved") }) });
   return (
     <div data-kit-gallery-state="settings-invalid">
       <SettingsPage testId="kit-gallery-settings">
