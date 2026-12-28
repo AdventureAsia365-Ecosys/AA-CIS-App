@@ -43,7 +43,8 @@ import {
   type ColumnDef,
   type Tone, PageFrame,
   Checkbox, useCanWrite, SPACE, TYPE, space, } from "../../../_kit";
-import { canWriteStaff, type StaffViewer } from "@/lib/rbac";
+import { canAddLockStaff, canWriteStaff, type StaffViewer } from "@/lib/rbac";
+import { NO_DELEGATE_ROLES, type DelegateRoles } from "@/lib/staffAddLock";
 import { cisRoleOf } from "@/lib/rolesMatrix";
 import { BOOKING_ADMIN_URL, bookingStaffUrl } from "@/lib/apps";
 import {
@@ -55,6 +56,7 @@ import {
   type Outcome,
   type StaffAccount,
 } from "./StaffManage";
+import { AddLockPanel } from "./AddLockPanel";
 import DirectoryHealth, { DirectoryHealthLink } from "./DirectoryHealth";
 import { PresetEditor } from "./PresetEditor";
 import { RoleEditor } from "./RoleEditor";
@@ -119,6 +121,20 @@ function useStaffWrite(viewer: StaffViewer | null | undefined): boolean {
   return canWriteStaff(viewer) && mayWrite;
 }
 
+/** AA-1110: the business owner's roles to hand out when this session may only add staff and lock or unlock; else null. */
+function useAddLock(viewer: StaffViewer | null | undefined): DelegateRoles | null {
+  const mayWrite = useCanWrite();
+  return canAddLockStaff(viewer) && mayWrite ? viewer?.delegate_roles ?? NO_DELEGATE_ROLES : null;
+}
+
+/** The sentence under the title: what this session may do here. */
+function accessNote(viewer: StaffViewer | undefined, canWrite: boolean, addLock: DelegateRoles | null):
+  "canWrite" | "canAddLock" | "readOnlyLegacy" | "readOnly" {
+  if (canWrite) return "canWrite";
+  if (addLock) return "canAddLock";
+  return viewer?.auth === "legacy" ? "readOnlyLegacy" : "readOnly";
+}
+
 export default function StaffDirectory({ initialId = null }: { initialId?: string | null }) {
   const t = useT(STAFF);
   const { formatDate, formatDateTime } = useFormat();
@@ -139,6 +155,8 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
   const visibleStaff = useMemo(() => (showDisabled ? staff : staff.filter((s) => s.is_active)), [staff, showDisabled]);
   const viewer = list.data?.viewer;
   const canWrite = useStaffWrite(viewer);
+  const addLock = useAddLock(viewer);
+  const canAdd = canWrite || addLock !== null;
   const crmAvailable = list.data?.crm_roles_available !== false;
 
   const open = (id: string) => { setOpenId(id); setUrl(id); };
@@ -214,16 +232,12 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
             <a href={BOOKING_ADMIN_URL} target="_blank" rel="noopener noreferrer" style={{ color: K.accentDeep, fontWeight: 600 }}>
               {t("bookingAdmin")}
             </a>
-            . {canWrite
-              ? t("canWrite")
-              : viewer?.auth === "legacy"
-                ? t("readOnlyLegacy")
-                : t("readOnly")}
+            . {t(accessNote(viewer, canWrite, addLock))}
           </>
         }
         actions={
           <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
-            {canWrite && (
+            {canAdd && (
               <Button variant="primary" size="sm" onClick={() => { setPageOutcome(null); setCreating(true); }}>
                 <UserPlus size={13} /> {t("addStaff")}
               </Button>
@@ -240,8 +254,9 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
           <OutcomeBanner outcome={pageOutcome} onRetried={setPageOutcome} />
         </div>
       )}
-      {canWrite && (
+      {canAdd && (
         <CreateStaffModal open={creating} onClose={() => setCreating(false)} crmAvailable={crmAvailable}
+          delegate={addLock ?? undefined}
           onDone={(o) => { setCreating(false); setPageOutcome(o); }} />
       )}
 
@@ -303,7 +318,7 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
       </div>
 
       <StaffDrawer id={openId} fallback={staff.find((s) => s.id === openId) ?? null} onClose={close}
-        canWrite={canWrite} selfId={viewer?.admin_id ?? null} crmAvailable={crmAvailable} />
+        canWrite={canWrite} addLock={addLock} selfId={viewer?.admin_id ?? null} crmAvailable={crmAvailable} />
     </PageFrame>
   );
 }
@@ -395,11 +410,13 @@ function StaffFacts({ s }: { s: StaffAccount }) {
   );
 }
 
-function StaffDrawer({ id, fallback, onClose, canWrite, selfId, crmAvailable }: {
+function StaffDrawer({ id, fallback, onClose, canWrite, addLock, selfId, crmAvailable }: {
   id: string | null;
   fallback: StaffAccount | null;
   onClose: () => void;
   canWrite: boolean;
+  /** AA-1110: the business owner's roles to hand out, when she may only lock and unlock here. */
+  addLock: DelegateRoles | null;
   selfId: string | null;
   crmAvailable: boolean;
 }) {
@@ -440,6 +457,9 @@ function StaffDrawer({ id, fallback, onClose, canWrite, selfId, crmAvailable }: 
           {canWrite ? (
             <StaffManagePanel key={`${s.id}:${s.role}:${s.booking_role ?? ""}:${crmRolesOf(s).join(",")}:${s.is_active}`}
               staff={s} selfId={selfId} crmAvailable={crmAvailable}
+              onOutcome={(o) => setOutcome({ id: s.id, outcome: o })} />
+          ) : addLock ? (
+            <AddLockPanel key={`${s.id}:${s.is_active}`} staff={s} selfId={selfId} delegateRoles={addLock}
               onOutcome={(o) => setOutcome({ id: s.id, outcome: o })} />
           ) : (
             <div style={{ fontSize: TYPE.small, color: K.muted, lineHeight: 1.5 }}>

@@ -862,7 +862,7 @@ def test_non_owner_cognito_admin_is_refused(api, db, issuer):
     db.add(email="plain.admin@adventure.asia", role="admin", iss=ISS, sub=sub)
     token = issuer.token(sub=sub, email="plain.admin@adventure.asia", **{"cognito:groups": ["cis-admin"]})
     resp = client.post("/admin/platform/staff/" + db.owner + "/disable", headers=_h(token))
-    assert resp.status_code == 403 and resp.json()["detail"] == "Only a platform owner can change staff accounts"
+    assert resp.status_code == 403 and resp.json()["detail"] == sd.staff_delegate.NOT_ALLOWED
 
 
 def test_owner_with_only_a_reviewer_group_is_refused(api, db, issuer):
@@ -871,7 +871,7 @@ def test_owner_with_only_a_reviewer_group_is_refused(api, db, issuer):
                          **{"cognito:groups": ["cis-content"]})
     resp = client.post("/admin/platform/staff", headers=_h(token),
                        json={"email": NEW_EMAIL, "display_name": "N", "role": "content"})
-    assert resp.status_code == 403 and "staff.write" in resp.json()["detail"]
+    assert resp.status_code == 403 and "staff.add_lock" in resp.json()["detail"]
 
 
 def test_forged_role_header_does_not_help_a_reviewer(api, db, issuer):
@@ -926,7 +926,7 @@ def test_roles_route_sends_only_the_given_fields(api, db):
 def test_list_tells_the_ui_who_may_write(api, db, issuer):
     client, _, token = api
     body = client.get("/admin/platform/staff", headers=_h(token)).json()
-    assert body["viewer"] == {"auth": "cognito", "is_owner": True, "can_write": True, "admin_id": db.owner}
+    assert body["viewer"].items() >= {"auth": "cognito", "can_write": True, "can_add_lock": False, "admin_id": db.owner}.items()
     legacy = client.get("/admin/platform/staff", headers=_h(None, role="admin")).json()
     assert legacy["viewer"]["can_write"] is False and legacy["viewer"]["auth"] == "legacy"
 

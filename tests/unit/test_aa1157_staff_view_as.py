@@ -27,7 +27,7 @@ from fastapi import HTTPException
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
-from api.core import staff_authz, staff_identity, staff_roles, staff_view_as, view_as
+from api.core import staff_authz, staff_identity, staff_owner_refusals, staff_roles, staff_view_as, view_as
 from api.core.staff_authz import ROLE_PERMS, STAFF_PATH_PREFIXES, principal_from_role
 from api.core.staff_identity import StaffIdentity
 from api.routers import admin
@@ -575,7 +575,7 @@ def test_a_non_owner_admin_cannot_start(world):
     client, db, _, who = world
     who["identity"] = _identity(is_owner=False)
     r = _start(client)
-    assert (r.status_code, r.json()["detail"]) == (403, staff_authz.VIEW_AS_ROLE_NEEDS_OWNER)
+    assert (r.status_code, r.json()["detail"]) == (403, staff_owner_refusals.VIEW_AS_ROLE_NEEDS_OWNER)
     assert not db.inserted and not db.audit or all(a["action"] == "staff.request" for a in db.audit)
 
 
@@ -588,7 +588,7 @@ def test_a_business_owner_without_the_owner_flag_cannot_start(world):
 def test_a_legacy_session_cannot_start(world):
     client, db, *_ = world
     r = _start(client, headers={"X-Admin-Secret": SECRET, "x-admin-role": "admin", "x-admin-user-id": OWNER})
-    assert (r.status_code, r.json()["detail"]) == (403, staff_authz.VIEW_AS_ROLE_NEEDS_COGNITO)
+    assert (r.status_code, r.json()["detail"]) == (403, staff_owner_refusals.VIEW_AS_ROLE_NEEDS_COGNITO)
 
 
 def test_only_the_bff_may_start(world):

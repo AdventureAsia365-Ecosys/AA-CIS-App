@@ -41,9 +41,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 from api.core import e2e_staff, staff_view_as, view_as
-from api.core.staff_authz import (
-    TENANT_READ, VIEW_AS_ROLE_NEEDS_OWNER, StaffPrincipal, principal_from_role, request_staff_identity, staff_policy,
-)
+from api.core.staff_authz import TENANT_READ, StaffPrincipal, principal_from_role, request_staff_identity, staff_policy
+from api.core.staff_owner_refusals import VIEW_AS_ROLE_NEEDS_OWNER
 from api.core.tenant_scope import TENANT_SCOPED, staff_id_of
 from api.routers.admin import verify_admin_secret
 from services.acp_shared.audit_log import AdminTenantAuditAction, StaffViewAsAuditAction, write_audit_log
