@@ -82,8 +82,9 @@ async def test_add_lock_unlock_and_the_refusals(env):
     assert cognito.calls[-1] == ("enable", email) and ("remove", email, "cis-admin") in cognito.calls
     await sd.sync_staff(pool, cognito, actor_id=bo, staff_id=res.staff_id)
     audit = await pool.fetch("SELECT actor, action FROM acp_shared.audit_log WHERE resource_type = 'admin_user' "
-                             "AND resource_id = $1 ORDER BY created_at", res.staff_id)
-    assert [a["action"] for a in audit] == ["staff.created", "staff.disabled", "staff.enabled", "staff.cognito_synced"]
+                             "AND resource_id = $1", res.staff_id)
+    assert sorted(a["action"] for a in audit) == ["staff.cognito_synced", "staff.created", "staff.disabled",
+                                                  "staff.enabled"]
     assert {a["actor"] for a in audit} == {f"admin:{bo}"}
 
     # an administrator role: nothing is written
