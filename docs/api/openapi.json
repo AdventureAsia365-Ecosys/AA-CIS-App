@@ -47709,6 +47709,16 @@
           },
           {
             "in": "query",
+            "name": "gate",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Gate",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {

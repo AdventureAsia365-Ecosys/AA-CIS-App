@@ -365,8 +365,10 @@ SELECT id::text AS id, created_at, result FROM shared.job
 SAMPLE_BY_ID_SQL = "SELECT id::text AS id, created_at, result FROM shared.job WHERE id = $1::uuid AND kind = $2 " \
                    "AND status = 'succeeded'"
 SAMPLE_CARDS_SQL = """
-SELECT card_id::text AS card_id, display_name, locality, region, country, status, verified_by, verified_at
-  FROM acp_shared.place_card WHERE card_id = ANY($1::uuid[])
+SELECT pc.card_id::text AS card_id, pc.display_name, pc.locality, pc.region, pc.country, pc.status, pc.verified_by,
+       pc.verified_at, pc.naming_note, pc.facts,
+       (SELECT count(*) FROM acp_shared.atom_place_card a WHERE a.card_id = pc.card_id) AS atoms
+  FROM acp_shared.place_card pc WHERE pc.card_id = ANY($1::uuid[])
 """
 SAMPLE_VERDICTS_SQL = """
 SELECT DISTINCT ON (resource_id) resource_id, details->>'status' AS status, details->>'error_kind' AS error_kind,
@@ -383,9 +385,11 @@ def _iso(value: Any) -> Any:
 
 async def read_sample(conn, sample_id: str = "latest") -> Optional[dict]:
     """A weekly sample for review: its id (the ``sample_id`` a verdict sends), week, mode and each card with its
-    stratum, the card's current status and its latest sampled verdict. ``latest`` = the newest succeeded sample that
+    stratum, what the reviewer judges (naming note, facts, atoms), the card's current status and its latest sampled
+    verdict. ``latest`` = the newest succeeded sample that
     drew cards (a week skipped by the kill switch draws none). None when there is no such sample. Raises
     :class:`VerdictError` for a malformed id."""
+    from services.acp_shared import place_cards
     if str(sample_id).strip().lower() == "latest":
         job_row = await conn.fetchrow(LATEST_SAMPLE_SQL, KIND)
     else:
@@ -414,7 +418,8 @@ async def read_sample(conn, sample_id: str = "latest") -> Optional[dict]:
             "card_id": cid, "stratum": c.get("stratum"), "strata": c.get("strata") or [],
             "display_name": card.get("display_name"), "locality": card.get("locality"), "region": card.get("region"),
             "country": card.get("country"), "status": card.get("status"), "verified_by": card.get("verified_by"),
-            "verified_at": _iso(card.get("verified_at")),
+            "verified_at": _iso(card.get("verified_at")), "naming_note": card.get("naming_note"),
+            "facts": place_cards.stored_facts(card.get("facts")), "atoms": card.get("atoms") or 0,
             "sampled_verdict": None if verdict is None else {
                 "status": verdict["status"], "error_kind": verdict["error_kind"], "actor": verdict["actor"],
                 "at": _iso(verdict["created_at"])},

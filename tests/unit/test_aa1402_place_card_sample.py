@@ -410,7 +410,9 @@ async def test_the_weekly_sample_lists_each_card_with_stratum_status_and_sampled
         "cards": [{"card_id": CARD_ID, "stratum": "generic_name", "strata": ["generic_name"]},
                   {"card_id": other, "stratum": "thin_facts"}]})}
     cards = [{"card_id": CARD_ID, "display_name": "Mount Quillon", "locality": "Zorvan", "region": "Kelda Province",
-              "country": "Testland", "status": "rejected", "verified_by": "u1", "verified_at": NOW},
+              "country": "Testland", "status": "rejected", "verified_by": "u1", "verified_at": NOW,
+              "naming_note": "Named after a stone.", "facts": json.dumps([{"text": "A hill.", "kind": "what_it_is"}]),
+              "atoms": 3},
              {"card_id": other, "display_name": "Vessa Falls", "locality": None, "region": None,
               "country": "Testland", "status": "auto_checked", "verified_by": None, "verified_at": None}]
     verdicts = [{"resource_id": CARD_ID, "status": "rejected", "error_kind": "identity", "actor": "admin:u1",
@@ -422,6 +424,9 @@ async def test_the_weekly_sample_lists_each_card_with_stratum_status_and_sampled
     first, second = out["cards"]
     assert (first["stratum"], first["status"], first["sampled_verdict"]["error_kind"]) == (
         "generic_name", "rejected", "identity")
+    assert (first["naming_note"], first["facts"], first["atoms"]) == (    # AA-1314: what the reviewer judges
+        "Named after a stone.", [{"text": "A hill.", "kind": "what_it_is"}], 3)
+    assert (second["naming_note"], second["facts"], second["atoms"]) == (None, [], 0)
     assert (second["stratum"], second["status"], second["sampled_verdict"]) == ("thin_facts", "auto_checked", None)
 
 

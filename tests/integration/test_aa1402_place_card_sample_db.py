@@ -182,4 +182,5 @@ async def test_the_sample_read_lists_the_newest_drawn_sample_with_each_cards_ver
     assert by_id[first["card_id"]]["sampled_verdict"]["status"] == "rejected"
     assert by_id[first["card_id"]]["sampled_verdict"]["error_kind"] == "fact"
     assert all(c["status"] == "auto_checked" and c["display_name"] for c in out["cards"])
+    assert all(isinstance(c["facts"], list) and c["atoms"] == 1 for c in out["cards"])   # AA-1314
     assert (await pcs.read_sample(conn, skipped_id))["total"] == 0
