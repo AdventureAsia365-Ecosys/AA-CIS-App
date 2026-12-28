@@ -20,12 +20,13 @@ import { Gauge, Play } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   formatUsd, Badge, Button, DataTable, ErrorState, Field, Input, K, KpiTile, Modal, TableSkeleton, apiGet, mono,
-  useT, useToast, type ColumnDef, SPACE, TYPE,
+  useT, useToast, useUnsavedClose, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
   SOFT_STOP_CODES, WM_API, WRITERS, actionTone, pctOrDash, type Disagreement, type KpiAction, type KpiReport, type MetricsPage, type ReleaseStops, type Resolution,
   type SoftStopCode, type Writer, type WriterBlock,
 } from "@/lib/writingMemory";
+import { draftChanged } from "@/lib/draftChanged";
 import { MX } from "./metrics.messages";
 import { useWmAdmin } from "./useWmAdmin";
 import { useWmText } from "./useWmText";
@@ -37,19 +38,23 @@ function H({ children }: { children: React.ReactNode }) {
   return <h2 style={{ fontSize: TYPE.body, margin: `${SPACE.xs} 0 ${SPACE.xs}` }}>{children}</h2>;
 }
 
-function KeepModal({ target, onClose }: { target: ReleaseStops | null; onClose: () => void }) {
+const KEEP_DRAFT = { reason: "", days: "14" };
+
+/** Mounted for one release: a typed reason never shows for the next one. */
+function KeepModal({ target, onClose }: { target: ReleaseStops; onClose: () => void }) {
   const t = useT(MX);
   const rule = useReasonRule();
   const toast = useToast();
   const qc = useQueryClient();
   const wm = useWmText();
-  const [reason, setReason] = useState("");
-  const [days, setDays] = useState("14");
+  const [reason, setReason] = useState(KEEP_DRAFT.reason);
+  const [days, setDays] = useState(KEEP_DRAFT.days);
   const [busy, setBusy] = useState(false);
-  const codes = (target?.stops ?? []).map((s) => s.code);
+  const codes = target.stops.map((s) => s.code);
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged({ reason, days }, KEEP_DRAFT), { saving: busy });
+  const close = () => { if (!busy) ifClean(onClose); };
 
   async function save() {
-    if (!target) return;
     setBusy(true);
     const r = await wm.send(`/releases/${target.release_id}/keep`, "POST",
       { reason: reason.trim(), codes, days: Number(days) || 14 });
@@ -57,13 +62,12 @@ function KeepModal({ target, onClose }: { target: ReleaseStops | null; onClose: 
     if (r.ok) {
       toast.success(t("keepSaved"));
       qc.invalidateQueries({ queryKey: ["wm"] });
-      setReason("");
       onClose();
     } else toast.error(r.message);
   }
 
   return (
-    <Modal open={!!target} onClose={onClose} title={target ? t("keepTitle", target.release_no) : ""}
+    <Modal open onClose={close} title={t("keepTitle", target.release_no)}
       footer={<Button variant="primary" onClick={save} disabled={busy || !rule.ok(reason)}>{t("keep")}</Button>}>
       <div style={{ display: "grid", gap: SPACE.sm, fontSize: TYPE.small }}>
         <div style={{ fontFamily: mono, fontSize: TYPE.caption }}>{codes.length ? codes.join(", ") : t("keepAll")}</div>
@@ -73,6 +77,7 @@ function KeepModal({ target, onClose }: { target: ReleaseStops | null; onClose: 
         <Field label={t("keepDays")}>
           <Input value={days} onChange={(e) => setDays(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" />
         </Field>
+        {unsavedDialog}
       </div>
     </Modal>
   );
@@ -130,6 +135,10 @@ function Queue({ canAdmin }: { canAdmin: boolean }) {
       )}
     </section>
   );
+}
+
+function KeepDialog({ target, onClose }: { target: ReleaseStops | null; onClose: () => void }) {
+  return target && <KeepModal key={target.release_id} target={target} onClose={onClose} />;
 }
 
 export default function MetricsTab() {
@@ -259,7 +268,7 @@ export default function MetricsTab() {
           </>
         )}
       <Queue canAdmin={canAdmin} />
-      <KeepModal target={keeping} onClose={() => setKeeping(null)} />
+      <KeepDialog target={keeping} onClose={() => setKeeping(null)} />
     </div>
   );
 }

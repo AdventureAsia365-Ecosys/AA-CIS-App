@@ -131,6 +131,10 @@ export const RM = defineMessages(
     parseClosed: (n: number) =>
       `${n} text(s) name a price in a currency that is not enabled: not saved, they stay suggestions to convert to USD.`,
     parseApply: "Save these suggestions",
+    applyTypedQ: "Apply and lose the prices you typed?",
+    applyTypedBody: "Some rows of the list hold prices you typed and did not save. Applying reads the list again and they are lost. To keep them, go back and save those rows first.",
+    applyTypedGo: "Apply, lose typed prices",
+    applyTypedStay: "Go back",
     parseDone: (n: number) => `${n} suggestion(s) saved as Not reviewed / Needs review.`,
     sample: "First tours",
   },
@@ -255,6 +259,10 @@ export const RM = defineMessages(
     parseClosed: (n: number) =>
       `${n} đoạn ghi giá bằng tiền tệ chưa bật: không lưu, vẫn là gợi ý để quy đổi sang USD.`,
     parseApply: "Lưu các gợi ý này",
+    applyTypedQ: "Áp dụng và mất các giá bạn đã gõ?",
+    applyTypedBody: "Một số dòng trong danh sách có giá bạn đã gõ nhưng chưa lưu. Khi áp dụng, danh sách được đọc lại và các giá đó sẽ mất. Muốn giữ, hãy quay lại và lưu các dòng đó trước.",
+    applyTypedGo: "Áp dụng, bỏ giá đã gõ",
+    applyTypedStay: "Quay lại",
     parseDone: (n: number) => `Đã lưu ${n} gợi ý ở trạng thái Chưa duyệt / Cần xem lại.`,
     sample: "Các tour đầu",
   },

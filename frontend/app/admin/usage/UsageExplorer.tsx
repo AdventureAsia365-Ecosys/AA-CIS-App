@@ -20,7 +20,7 @@ import {
   Badge, Button, CHART_TOOLTIP, ChipButton, DataTable, Drawer, ErrorState, Field, FilterBar, FilterField, Input,
   K, KpiTile, LinkButton, Modal, PageFrame, PageHeader, Section, SegmentedControl, Select, Switch, ToastProvider,
   apiGet, apiSend, downloadCsv, filterControlStyle, formatUsd, mono, toCsv, useT, useToast,
-  useUrlFilters, WriteOnly, type ColumnDef, type FilterSelect, SPACE, TYPE,
+  useUnsavedClose, useUrlFilters, WriteOnly, type ColumnDef, type FilterSelect, SPACE, TYPE,
 } from "../../_kit";
 import { useChartColors } from "../../_kit/useTheme";
 import {
@@ -67,6 +67,7 @@ function Explorer() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
   const [viewName, setViewName] = useState("");
+  const [openedName, setOpenedName] = useState("");
   const [chartMetric, setChartMetric] = useState<ChartMetric>("cost_usd");
   const [month, setMonth] = useState(() => lastMonths()[1]);
   const chart = useChartColors({ accent: "--aa-accent", line: "--aa-line", line2: "--aa-line2", muted: "--aa-muted" });
@@ -102,6 +103,10 @@ function Explorer() {
     },
     onError: (e) => toast.error(t("viewError", ApiError(e))),
   });
+  // only the name is typed; the query it saves stays on the page
+  const { ifClean, unsavedDialog } = useUnsavedClose(viewName.trim() !== openedName.trim(),
+    { saving: saveView.isPending, open: saveOpen });
+  const closeSave = () => { if (!saveView.isPending) ifClean(() => setSaveOpen(false)); };
   const deleteView = useMutation({
     mutationFn: (id: string) => apiSend<{ deleted: boolean }>(`${VIEWS_API}/${id}`, { method: "DELETE", admin: true }),
     onSuccess: () => {
@@ -116,6 +121,11 @@ function Explorer() {
     [options.data, resp]);
   const filters = resp?.filters ?? {};
   const activeView = views.data?.views.find((v) => viewHref(v.query) === viewHref(q));
+  const openSave = () => {
+    setViewName(activeView?.name ?? "");
+    setOpenedName(activeView?.name ?? "");
+    setSaveOpen(true);
+  };
 
   const accounts = useAwsAccounts();
   const accountWords = useAccountText();
@@ -252,7 +262,7 @@ function Explorer() {
               <WriteOnly>
                 <span data-testid="usage-explorer-save-view" style={{ display: "inline-flex" }}>
                   <Button size="sm" variant="secondary"
-                    onClick={() => { setViewName(activeView?.name ?? ""); setSaveOpen(true); }}>
+                    onClick={openSave}>
                     <Save size={13} /> {t("saveView")}</Button>
                 </span>
                 {activeView && (
@@ -414,10 +424,10 @@ function Explorer() {
         </div>
       </Drawer>
 
-      <Modal open={saveOpen} onClose={() => setSaveOpen(false)} title={t("saveView")} testId="usage-explorer-save-modal"
+      <Modal open={saveOpen} onClose={closeSave} title={t("saveView")} testId="usage-explorer-save-modal"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setSaveOpen(false)}>{t("cancel")}</Button>
+            <Button variant="ghost" onClick={closeSave} disabled={saveView.isPending}>{t("cancel")}</Button>
             <Button variant="primary" disabled={!viewName.trim() || saveView.isPending}
               onClick={() => saveView.mutate(viewName.trim())}>{t("save")}</Button>
           </>
@@ -426,6 +436,7 @@ function Explorer() {
           <Input value={viewName} maxLength={80} onChange={(e) => setViewName(e.target.value)}
             style={{ width: "100%" }} />
         </Field>
+        {unsavedDialog}
       </Modal>
     </PageFrame>
   );

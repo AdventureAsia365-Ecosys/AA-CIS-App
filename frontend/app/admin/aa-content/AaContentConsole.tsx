@@ -18,11 +18,10 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Plus, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, K, Modal, PageHeader, apiGet, useAdminIdentity, useFormat, useT, useToast, useUnsavedClose,
+  Badge, Button, DataTable, K, Modal, PageHeader, apiGet, useCanWrite, useFormat, useT, useToast, useUnsavedClose,
   type ColumnDef, PageFrame, Input, Select, SPACE, TYPE, Callout, Field,
 } from "../../_kit";
 import { draftChanged } from "@/lib/draftChanged";
-import { can } from "@/lib/rbac";
 import {
   KINDS,
   LOCALES,
@@ -58,8 +57,7 @@ export default function AaContentConsole() {
   const tx = useAaText();
   const { formatDateTime } = useFormat();
   const qc = useQueryClient();
-  const role = useAdminIdentity().role;
-  const canWrite = can(role, "content.write");
+  const canWrite = useCanWrite("content.write");
   // AA-1156: a link may open the list filtered (?status=draft, the My work tile)
   const [filters, setFilters] = useLinkFilters(filtersFromSearch);
   const [pageIndex, setPageIndex] = useState(0);
