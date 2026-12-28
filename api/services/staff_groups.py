@@ -78,8 +78,11 @@ def remove_other_groups_steps(cognito: Any, email: str, wanted: list[str],
 def existing_user_steps(cognito: Any, email: str, wanted: list[str],
                          include_crm: bool = True, enable_last: bool = False) -> list[Step]:
     """Enable the user and drop every staff group the row does not grant. ``enable_last`` (AA-1110, a write of the
-    business owner): the groups go first, so a leftover administrator group in the pool is gone before the person can
-    sign in again; a failed removal stops there and leaves the user as it was."""
+    business owner): the user is disabled, then the groups go, then the enable. The pool user may still be enabled when
+    the row is locked (a disable that never finished), so a failed removal must end in a disabled user, never in one who
+    still holds a leftover administrator group."""
     enable: list[Step] = [("enable_user", lambda: cognito.enable(email))]
     remove = remove_other_groups_steps(cognito, email, wanted, include_crm=include_crm)
-    return remove + enable if enable_last else enable + remove
+    if enable_last:
+        return [("disable_user", lambda: cognito.disable(email)), *remove, *enable]
+    return enable + remove

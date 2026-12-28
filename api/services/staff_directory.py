@@ -679,7 +679,7 @@ async def create_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, e
         async with conn.transaction():
             actor = await _require_add_lock(conn, actor_id)
             await staff_delegate.check_new_account(   # AA-1110: the business owner, roles on her allow-list only
-                conn, actor, staff_delegate.role_codes(role, booking_role, crm_roles))
+                conn, actor, email, staff_delegate.role_codes(role, booking_role, crm_roles))
             crm_ok = await crm_grants_available(conn)
             if crm_roles and not crm_ok:
                 raise _crm_unavailable()

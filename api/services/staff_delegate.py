@@ -48,6 +48,7 @@ TARGET_OWNER = "Only a platform owner can change the account of a platform owner
 TARGET_ADMIN = "Only a platform owner can change the account of an administrator"
 TARGET_ROLES = ("This account holds a role outside the ones you may hand out; ask a platform owner to enable, sync or "
                 "invite it")
+PLUS_ADDRESS = "Use the person's own address, without a plus sign"
 ROLES_REFUSED = "You cannot hand out this role: {roles}. Ask a platform owner to add this person"
 
 # The stored value in force, else the seeded default. No definition row (the seed is not applied) = no row = nothing.
@@ -108,10 +109,13 @@ async def delegate_roles(conn: Any) -> frozenset[str]:
         return frozenset()
 
 
-async def check_new_account(conn: Any, actor: Any, codes: list[str]) -> None:
-    """403 when an added account would hold a role the actor may not hand out. No-op for a platform owner."""
+async def check_new_account(conn: Any, actor: Any, email: str, codes: list[str]) -> None:
+    """403 when an added account would hold a role the actor may not hand out, or uses a plus address (``name+2@``
+    reaches the mailbox of ``name@``, so one person would hold two accounts). No-op for a platform owner."""
     if not is_delegate(actor):
         return
+    if "+" in email:
+        raise _refused(PLUS_ADDRESS, "plus_address", actor["id"])
     allowed = await delegate_roles(conn)
     refused = [c for c in codes if c not in allowed]
     if refused:

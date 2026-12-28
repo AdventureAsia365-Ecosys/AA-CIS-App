@@ -276,6 +276,17 @@ async def test_a_failed_group_removal_never_ends_in_an_enabled_user(db, op):
     res = await _op(db, op, uid, cognito=cognito)
     assert res.pending and res.failed_step == "remove_group:cis-admin"
     assert "enable" not in {c[0] for c in cognito.calls}
+    # The pool user may have been enabled all along: it is disabled before the first removal is tried.
+    # (a failed step ends the run, so a disable listed after the removals would not be here)
+    assert ("disable", "one@adventure.asia") in cognito.calls
+
+
+@pytest.mark.asyncio
+async def test_she_cannot_add_a_second_account_on_a_plus_address(db):
+    before = len(db.rows)
+    cognito = Pool()
+    await _refused(_create(db, cognito, email="bo+2@adventure.asia"))
+    assert len(db.rows) == before and not cognito.calls and not db.audit
 
 
 ALL_OPS = ["disable", "enable", "sync", "invite"]
