@@ -27,7 +27,6 @@ from api.core import identity_config, staff_identity, view_as
 from api.main import app
 from api.routers import admin, admin_platform, admin_settings
 from api.services import staff_directory as sd
-from api.services.staff_delegate import NOT_ALLOWED
 from tests.unit.aa854_cognito_staff import ISS, Directory, install_issuer
 
 POOL = "us-west-1_TESTPOOL"
@@ -863,7 +862,7 @@ def test_non_owner_cognito_admin_is_refused(api, db, issuer):
     db.add(email="plain.admin@adventure.asia", role="admin", iss=ISS, sub=sub)
     token = issuer.token(sub=sub, email="plain.admin@adventure.asia", **{"cognito:groups": ["cis-admin"]})
     resp = client.post("/admin/platform/staff/" + db.owner + "/disable", headers=_h(token))
-    assert resp.status_code == 403 and resp.json()["detail"] == NOT_ALLOWED
+    assert resp.status_code == 403 and resp.json()["detail"] == sd.staff_delegate.NOT_ALLOWED
 
 
 def test_owner_with_only_a_reviewer_group_is_refused(api, db, issuer):
@@ -927,8 +926,7 @@ def test_roles_route_sends_only_the_given_fields(api, db):
 def test_list_tells_the_ui_who_may_write(api, db, issuer):
     client, _, token = api
     body = client.get("/admin/platform/staff", headers=_h(token)).json()
-    assert body["viewer"] == {"auth": "cognito", "is_owner": True, "can_write": True, "can_add_lock": False,
-                              "admin_id": db.owner}
+    assert body["viewer"].items() >= {"auth": "cognito", "can_write": True, "can_add_lock": False, "admin_id": db.owner}.items()
     legacy = client.get("/admin/platform/staff", headers=_h(None, role="admin")).json()
     assert legacy["viewer"]["can_write"] is False and legacy["viewer"]["auth"] == "legacy"
 

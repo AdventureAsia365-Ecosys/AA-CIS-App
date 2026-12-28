@@ -98,6 +98,11 @@ from api.services import staff_e2e_owner as e2e_owner   # AA-1176 (A10h D5): the
 # Presets are data since AA-1155 T14 (CIS 465); the retired Booking roles (AA-1150) stay a code rule, re-exported.
 from api.services import staff_presets
 from api.services.staff_presets import RETIRED_BOOKING_ROLES  # noqa: F401
+from api.services import staff_groups
+from api.services.staff_groups import (  # noqa: F401 - re-exported
+    BOOKING_GROUPS, BOOKING_ROLES, CIS_GROUPS, CIS_ROLES, CRM_GROUPS, CRM_ROLE_GROUPS, CRM_ROLES, RETIRED_BOOKING_GROUPS,
+    RETIRED_CIS_GROUPS, Step, booking_group, cis_group, crm_group,
+)
 from services.acp_shared.audit_log import write_audit_log
 
 logger = structlog.get_logger()
@@ -109,29 +114,7 @@ MAX_EMAIL_LEN = 254  # technical-constant: RFC 5321 address length
 MAX_DISPLAY_NAME_LEN = 120
 MAX_USERNAME_LEN = 100  # technical-constant: shared.admin_users.username varchar(100)
 _USERNAME_SUFFIX_TRIES = 50
-
-# shared.admin_role minus 'viewer' (AA-878, migration 249: never assigned from here) and minus 'reviewer' (AA-1035 R2:
-# CIS 363 merged it into content, CIS 375 removed the alias and forbids it; root ADR 0019 d3). Group cis-<role>.
-CIS_ROLES: tuple[str, ...] = (
-    "admin", "content_lead", "content", "tenant_qa", "customer_success", "support", "finance", "ai_ops",
-)
-# AA-1035: WORKFORCE groups of a retired role. No role reads them; Sync and the create-over-an-existing-user path still
-# remove them (a leftover membership is drift), and a group the pool no longer has counts as removed
-# (CognitoDirectory.remove_from_group). cis-reviewer goes from the pool after the alias removal (AA-CIS-Infra).
-RETIRED_CIS_GROUPS: tuple[str, ...] = ("cis-reviewer",)
-# staff_app_grant_role_chk (CIS 363 added finance: Booking reads it from the group booking-finance, root ADR 0019 d9).
-# AA-1150 (lean staff roles step 1, S285 T13): content_creator is no longer assignable (the CHECK still allows it until
-# no grant holds it); "contracting" is shown as "Product & operations".
-BOOKING_ROLES: tuple[str, ...] = ("admin", "sales", "contracting", "finance")
 APP_BOOKING = "booking"
-# AA-1031 (migration 330, staff_crm_grant_role_chk): the AA-Partner staff roles, a SET per person, and their WORKFORCE
-# groups (root ADR 0006b decision 6). Spelled out: the group names carry a hyphen the role codes do not.
-CRM_ROLE_GROUPS = MappingProxyType({
-    "platform_admin": "crm-platform-admin",   # Agency admin: L1 platform console writes (/crm/ops/v1)
-    "ops": "crm-ops",                         # Operations (/crm/staff/v1)
-    "support": "crm-support",                 # Support (/crm/staff/v1; also needs an owner grant in the CRM)
-})
-CRM_ROLES: tuple[str, ...] = tuple(CRM_ROLE_GROUPS)
 
 # TEMPORARY (AA-816, S243 decision "option B"; root ADR 0006a): the ONE non-company address the directory accepts,
 # the SES inbound test mailbox the Cognito email-code E2E test reads its sign-in code from. Exact match only, CIS
@@ -212,26 +195,6 @@ class StaffAudit:
 
 
 RESOURCE_TYPE = "admin_user"
-
-
-def cis_group(role: str) -> str:   # AA-1155: a custom role code -> cis-custom
-    return staff_roles.CIS_CUSTOM_GROUP if staff_roles.is_custom_code(role) else f"cis-{role}"
-
-
-def booking_group(role: str) -> str:   # AA-1155: a custom role code -> booking-custom
-    return staff_roles.BOOKING_CUSTOM_GROUP if staff_roles.is_custom_code(role) else f"booking-{role}"
-
-
-def crm_group(role: str) -> str:
-    return CRM_ROLE_GROUPS[role]
-
-
-CIS_GROUPS: tuple[str, ...] = tuple(cis_group(r) for r in CIS_ROLES) + scr.CIS_EXTRA + RETIRED_CIS_GROUPS
-# AA-1150: the retired Booking groups (booking-content_creator) are in the list Sync and create-over-an-existing-user
-# remove, after the assignable ones.
-RETIRED_BOOKING_GROUPS: tuple[str, ...] = tuple(booking_group(r) for r in RETIRED_BOOKING_ROLES)
-BOOKING_GROUPS: tuple[str, ...] = tuple(booking_group(r) for r in BOOKING_ROLES) + scr.BK_EXTRA + RETIRED_BOOKING_GROUPS
-CRM_GROUPS: tuple[str, ...] = tuple(crm_group(r) for r in CRM_ROLES)
 
 
 class StaffDirectoryError(Exception):
@@ -496,9 +459,6 @@ def get_cognito() -> CognitoDirectory:
             if _cognito is None:
                 _cognito = CognitoDirectory()
     return _cognito
-
-
-Step = tuple[str, Callable[[], Any]]
 
 
 def _mark_pending(result: WriteResult, step: str, error_code: str) -> WriteResult:
@@ -771,7 +731,7 @@ async def create_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, e
 
     result = WriteResult(staff_id=staff_id, operation="create", created=created, invite=invite,
                          invite_job_id=invite_job_id)
-    wanted = _wanted_groups(role, booking_role, crm_roles)
+    wanted = staff_groups.wanted_groups(role, booking_role, crm_roles)
     steps: list[Step] = []
 
     def _create_user() -> None:
@@ -779,40 +739,12 @@ async def create_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, e
             # The user already existed in the pool, in an unknown state: make it match the row like an active-row sync
             # (enable, then drop every staff group the row does not grant; the wanted groups are added by the steps
             # already listed, so add-before-remove holds). CRM groups only once the directory can hold them (mig 330).
-            steps.extend(_existing_user_steps(cognito, email, wanted, include_crm=crm_ok,
+            steps.extend(staff_groups.existing_user_steps(cognito, email, wanted, include_crm=crm_ok,
                                               enable_last=staff_delegate.is_delegate(actor)))
 
     steps.append(("create_user", _create_user))
-    steps += _add_group_steps(cognito, email, wanted)
+    steps += staff_groups.add_group_steps(cognito, email, wanted)
     return await _finish(pool, actor_id, result, steps)
-
-
-def _add_group_steps(cognito: CognitoDirectory, email: str, groups: list[str]) -> list[Step]:
-    return [(f"add_group:{g}", (lambda g=g: cognito.add_to_group(email, g))) for g in groups]
-
-
-def _wanted_groups(role: str, booking_role: Optional[str], crm_roles: tuple[str, ...]) -> list[str]:
-    return ([cis_group(role)] + ([booking_group(booking_role)] if booking_role is not None else [])
-            + [crm_group(r) for r in crm_roles])
-
-
-def _remove_other_groups_steps(cognito: CognitoDirectory, email: str, wanted: list[str],
-                               include_crm: bool = True) -> list[Step]:
-    """Remove every staff group not in ``wanted``. ``include_crm=False`` (migration 330 not applied: the directory
-    cannot see CRM roles) leaves the CRM groups alone."""
-    groups = CIS_GROUPS + BOOKING_GROUPS + (CRM_GROUPS if include_crm else ())
-    return [(f"remove_group:{g}", (lambda g=g: cognito.remove_from_group(email, g)))
-            for g in groups if g not in wanted]
-
-
-def _existing_user_steps(cognito: CognitoDirectory, email: str, wanted: list[str],
-                         include_crm: bool = True, enable_last: bool = False) -> list[Step]:
-    """Enable the user and drop every staff group the row does not grant. ``enable_last`` (AA-1110, a write of the
-    business owner): the groups go first, so a leftover administrator group in the pool is gone before the person can
-    sign in again; a failed removal stops there and leaves the user as it was."""
-    enable: list[Step] = [("enable_user", lambda: cognito.enable(email))]
-    remove = _remove_other_groups_steps(cognito, email, wanted, include_crm=include_crm)
-    return remove + enable if enable_last else enable + remove
 
 
 async def _free_username(conn: Any, base: str) -> str:
@@ -930,7 +862,7 @@ async def change_roles(pool: Any, cognito: CognitoDirectory, *, actor_id: str, s
             steps.append((f"remove_group:{booking_group(old_booking)}",
                           lambda: cognito.remove_from_group(email, booking_group(old_booking))))
     if crm_given:
-        steps += _add_group_steps(cognito, email, [crm_group(r) for r in new_crm])
+        steps += staff_groups.add_group_steps(cognito, email, [crm_group(r) for r in new_crm])
         steps += [(f"remove_group:{crm_group(r)}", (lambda g=crm_group(r): cognito.remove_from_group(email, g)))
                   for r in old_crm if r not in new_crm]
     result = WriteResult(staff_id=staff_id, operation="roles")
@@ -994,7 +926,7 @@ async def enable_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, s
     email = target["email"]
     steps: list[Step] = [("enable_user", lambda: cognito.enable(email))]
     if delegate:
-        steps = _existing_user_steps(cognito, email, _wanted_groups(scr.cis_code(target), booking, crm),
+        steps = staff_groups.existing_user_steps(cognito, email, staff_groups.wanted_groups(scr.cis_code(target), booking, crm),
                                      enable_last=True)
     return await _finish(pool, actor_id, WriteResult(staff_id=staff_id, operation="enable"), steps,
                          has_email=bool(email))
@@ -1094,13 +1026,13 @@ async def sync_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, sta
         # never sync a drifted E2E row into more groups
         require_e2e_test_scope(email, scr.cis_code(target), booking, crm)
         require_dev_only_e2e_environment(email)
-        wanted = _wanted_groups(scr.cis_code(target), booking, crm)   # AA-1155: cis-custom / booking-custom
+        wanted = staff_groups.wanted_groups(scr.cis_code(target), booking, crm)   # AA-1155: cis-custom / booking-custom
         steps = [("create_user", lambda: cognito.create_user(email))]
         if staff_delegate.is_delegate(actor):   # AA-1110: enabled only once the groups are right
-            steps += _add_group_steps(cognito, email, wanted)
-            steps += _existing_user_steps(cognito, email, wanted, include_crm=crm_ok, enable_last=True)
+            steps += staff_groups.add_group_steps(cognito, email, wanted)
+            steps += staff_groups.existing_user_steps(cognito, email, wanted, include_crm=crm_ok, enable_last=True)
         else:
             steps.append(("enable_user", lambda: cognito.enable(email)))
-            steps += _add_group_steps(cognito, email, wanted)
-            steps += _remove_other_groups_steps(cognito, email, wanted, include_crm=crm_ok)
+            steps += staff_groups.add_group_steps(cognito, email, wanted)
+            steps += staff_groups.remove_other_groups_steps(cognito, email, wanted, include_crm=crm_ok)
     return await _finish(pool, actor_id, WriteResult(staff_id=staff_id, operation="sync"), steps)

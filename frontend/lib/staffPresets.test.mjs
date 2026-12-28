@@ -117,9 +117,9 @@ test("content_creator is retired: never offered, still named on an old grant", (
 
 test("the backend lists the same roles and guard sets", () => {
   const services = join(FRONTEND, "..", "api", "services");
-  const directory = readFileSync(join(services, "staff_directory.py"), "utf8");
+  const groups = readFileSync(join(services, "staff_groups.py"), "utf8");
   const presets = readFileSync(join(services, "staff_presets.py"), "utf8");
-  assert.match(directory, /BOOKING_ROLES: tuple\[str, \.\.\.\] = \("admin", "sales", "contracting", "finance"\)/);
+  assert.match(groups, /BOOKING_ROLES: tuple\[str, \.\.\.\] = \("admin", "sales", "contracting", "finance"\)/);
   assert.match(presets, /RETIRED_BOOKING_ROLES: tuple\[str, \.\.\.\] = \("content_creator",\)/);
   assert.match(presets, /CIS_EMPTY_ROLES = frozenset\(\{"viewer"\}\)/);
   assert.match(presets, /BOOKING_MODES: tuple\[str, \.\.\.\] = \("keep", "set", "clear"\)/);

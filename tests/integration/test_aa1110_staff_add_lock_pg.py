@@ -109,9 +109,12 @@ async def test_the_list_in_force(env):
     pool, _, _, value, _ = env
     d = settings.definition(delegate.DELEGATE_ROLES_KEY)
     async with pool.acquire() as conn:
+        def widens(value):
+            return delegate.widens_right(conn, d, value, reg._value_in_force, reg._UNKNOWN)
+
         assert await delegate.delegate_roles(conn) == set(d.default_value)
         await value(["cis:content", "cis:support"], 1)
         await value(["cis:content"], 2, later=True)
         assert await delegate.delegate_roles(conn) == {"cis:content", "cis:support"}   # not the scheduled one
-        assert await reg._widens_staff_right(conn, d, ["cis:content", "cis:support"]) is True   # it would undo it
-        assert await reg._widens_staff_right(conn, d, ["cis:content"]) is False
+        assert await widens(["cis:content", "cis:support"]) is True   # it would undo it
+        assert await widens(["cis:content"]) is False

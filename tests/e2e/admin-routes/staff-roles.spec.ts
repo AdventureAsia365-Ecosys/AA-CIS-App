@@ -181,3 +181,40 @@ test("roles on a phone: a permission names the roles that hold it", async ({ pag
   await page.goto("/admin/platform/roles", { waitUntil: "load" });
   await expect(page.getByTestId("permission-content.publish")).toContainText("Held by: Administrator, Content Lead", { timeout: 20_000 });
 });
+
+test("staff for the business owner: she adds with her roles, locks and unlocks, and sees no owner action", async ({ page }) => {
+  const viewer = { ...STAFF.viewer, can_add_lock: true, delegate_roles: { cis: ["content", "support"], booking: ["sales"], crm: ["ops"] } };
+  const locked = person(9, { is_active: false });
+  await page.route("**/api/admin/platform/staff", (r) => r.fulfill({ status: 200, json: { ...STAFF, viewer } }));
+  for (const [n, account] of [[2, PEOPLE[1]], [9, locked]] as const) {
+    await page.route(`**/api/admin/platform/staff/${id(n)}`, (r) => r.fulfill({ status: 200, json: account }));
+  }
+  const posted: string[] = [];
+  await page.route("**/api/admin/platform/staff/*/disable", (r) => {
+    posted.push(new URL(r.request().url()).pathname);
+    return r.fulfill({ status: 200, json: { status: "ok", staff: { ...PEOPLE[1], is_active: false } } });
+  });
+
+  await page.goto(`/admin/platform/staff/${id(2)}`, { waitUntil: "load" });
+  const panel = page.getByTestId("staff-add-lock");
+  await expect(panel).toBeVisible({ timeout: 20_000 });
+  await clean(page, "business-owner-drawer", "[role=dialog]");
+  for (const name of [/sign out/i, /reset sign-in/i, /save roles/i, /business owner/i]) {
+    await expect(page.getByRole("dialog").getByRole("button", { name })).toHaveCount(0);
+  }
+  await page.getByTestId("staff-lock").click();
+  await page.getByRole("dialog").last().getByRole("button", { name: "Disable" }).click();
+  await expect.poll(() => posted).toEqual([`/api/admin/platform/staff/${id(2)}/disable`]);
+
+  await page.goto(`/admin/platform/staff/${id(1)}`, { waitUntil: "load" });
+  await expect(panel).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("staff-lock")).toHaveCount(0);   // an administrator, and herself
+  await page.goto(`/admin/platform/staff/${id(9)}`, { waitUntil: "load" });
+  await expect(page.getByTestId("staff-unlock")).toBeVisible({ timeout: 20_000 });
+
+  await page.goto("/admin/platform/staff", { waitUntil: "load" });
+  await page.getByRole("button", { name: /add staff/i }).click();
+  await page.getByTestId("staff-create-access").selectOption("custom");
+  await expect(page.locator("#staff-create-role option")).toHaveText(["Content Team", "Support"]);
+  await clean(page, "business-owner-add", "[role=dialog]");
+});

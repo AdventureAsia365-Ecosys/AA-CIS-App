@@ -2088,7 +2088,7 @@
     "module": "api.routers.admin_platform_roles"
   },
   "POST /admin/platform/staff": {
-    "capability": "staff.write",
+    "capability": "staff.add_lock",
     "module": "api.routers.admin_platform"
   },
   "POST /admin/platform/staff-directory/reconcile": {
@@ -2096,15 +2096,15 @@
     "module": "api.routers.admin_platform"
   },
   "POST /admin/platform/staff/{staff_id}/disable": {
-    "capability": "staff.write",
+    "capability": "staff.add_lock",
     "module": "api.routers.admin_platform"
   },
   "POST /admin/platform/staff/{staff_id}/enable": {
-    "capability": "staff.write",
+    "capability": "staff.add_lock",
     "module": "api.routers.admin_platform"
   },
   "POST /admin/platform/staff/{staff_id}/invite": {
-    "capability": "staff.write",
+    "capability": "staff.add_lock",
     "module": "api.routers.admin_platform"
   },
   "POST /admin/platform/staff/{staff_id}/reset-sign-in": {
@@ -2116,7 +2116,7 @@
     "module": "api.routers.admin_platform"
   },
   "POST /admin/platform/staff/{staff_id}/sync": {
-    "capability": "staff.write",
+    "capability": "staff.add_lock",
     "module": "api.routers.admin_platform"
   },
   "POST /admin/quality/lineage/fanout/{tour_id}/recheck": {

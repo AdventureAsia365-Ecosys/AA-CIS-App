@@ -87,7 +87,7 @@ export function isReadMethod(method: string): boolean {
   return m === "GET" || m === "HEAD" || m === "OPTIONS";
 }
 
-// The CIS roles the Staff page may assign (api/services/staff_directory.py CIS_ROLES): never the viewer.
+// The CIS roles the Staff page may assign (api/services/staff_groups.py CIS_ROLES): never the viewer.
 export const ASSIGNABLE_STAFF_ROLES: readonly StaffRole[] = [
   "admin", "content_lead", "content", "tenant_qa", "customer_success", "support", "finance", "ai_ops",
 ];
@@ -598,12 +598,22 @@ export interface StaffViewer {
   auth: "cognito" | "legacy";
   is_owner: boolean;
   can_write: boolean;
+  /** AA-1110: the business owner (not a platform owner), who may add staff and lock or unlock ordinary accounts. */
+  can_add_lock?: boolean;
+  /** AA-1110: the roles she may hand out, per app (only with can_add_lock; lib/staffAddLock.ts). */
+  delegate_roles?: { cis: string[]; booking: string[]; crm: string[] };
   admin_id: string | null;
 }
 
 /** May this session change staff accounts? (owner on a Cognito session; the backend re-checks every call) */
 export function canWriteStaff(viewer: StaffViewer | null | undefined): boolean {
   return !!viewer && viewer.auth === "cognito" && viewer.is_owner && viewer.can_write;
+}
+
+/** AA-1110: may this session add staff and lock or unlock ordinary accounts, and nothing more? (staff.add_lock without
+ *  the owner flag; the backend re-checks every call) */
+export function canAddLockStaff(viewer: StaffViewer | null | undefined): boolean {
+  return !!viewer && viewer.auth === "cognito" && viewer.can_add_lock === true;
 }
 
 /** A readable message for a failed staff call: the backend's policy 403 reads "Role 'x' lacks …". `adminOnly` is

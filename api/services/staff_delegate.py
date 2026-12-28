@@ -13,7 +13,7 @@ route policy (:mod:`api.core.staff_authz`) opens five routes to her; this module
 The allow-list is the setting ``cis.staff.delegate_roles`` (``app:role`` entries), read in the same transaction. Only
 :data:`DELEGABLE` entries of it count, so an administrator role or a custom role in the setting changes nothing. No row,
 an unreadable value or a database error = an empty list: nothing is handed out (fail closed). Adding a role to the list
-needs a second administrator (:func:`widens`, used by ``api/services/settings_registry.py``), so she cannot widen her
+needs a second administrator (:func:`widens_right`, used by ``api/services/settings_registry.py``), so she cannot widen her
 own right.
 
 A platform owner is never limited here: :func:`is_delegate` is False for an owner who also holds the marker.
@@ -21,7 +21,7 @@ A platform owner is never limited here: :func:`is_delegate` is False for an owne
 from __future__ import annotations
 
 import json
-from typing import Any, Iterable, Optional
+from typing import Any, Awaitable, Callable, Iterable, Optional
 
 import structlog
 
@@ -56,6 +56,11 @@ SQL_DELEGATE_ROLES = """
                       WHERE v.key = d.key AND v.tenant_id IS NULL AND v.status = 'approved' AND v.effective_from <= now()
                       ORDER BY v.effective_from DESC, v.version DESC LIMIT 1), d.default_value)::text AS value_text
       FROM shared.setting_definition d WHERE d.key = $1
+"""
+# Approved values that start later.
+SQL_SCHEDULED_ROLES = """
+    SELECT value::text AS value_text FROM shared.setting_value
+     WHERE key = $1 AND tenant_id IS NULL AND status = 'approved' AND effective_from > now()
 """
 
 
@@ -131,6 +136,27 @@ def widens(before: Any, after: Any) -> bool:
     """Does ``after`` hand out a role ``before`` does not? (the settings registry: such a change needs a second
     administrator)."""
     return bool(delegable(after) - delegable(before))
+
+
+async def widens_right(conn: Any, definition: Any, value: Any, value_in_force: Callable[..., Awaitable[Any]],
+                       unknown: Any) -> bool:
+    """Does this proposed setting value add a role to the ones the business owner may hand out? She is an administrator,
+    so she may propose it: then a second administrator approves it, whatever cis.settings.two_person_approval says;
+    removing a role stays a recorded self-approval. Compared with the value in force and with every approved later one
+    (an earlier wide value must not come back over a scheduled narrower one). ``unknown`` marks a value the caller could
+    not read: unreadable = widens (fail closed)."""
+    if definition.key != DELEGATE_ROLES_KEY:
+        return False
+    before = unknown if value is unknown else await value_in_force(conn, definition)
+    if before is unknown or widens(before, value):
+        return True
+    try:
+        async with conn.transaction():
+            scheduled = await conn.fetch(SQL_SCHEDULED_ROLES, DELEGATE_ROLES_KEY)
+        return any(widens(json.loads(r["value_text"]), value) for r in scheduled)
+    except Exception as exc:  # noqa: BLE001 - fail closed
+        logger.warning("staff_delegate_scheduled_read_failed", error=type(exc).__name__)
+        return True
 
 
 def roles_by_app(codes: Iterable[str]) -> dict[str, list[str]]:

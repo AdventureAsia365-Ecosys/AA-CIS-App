@@ -40,6 +40,7 @@ from typing import Any, Optional
 import asyncpg
 import structlog
 
+from api.services import staff_delegate
 from services.acp_shared.audit_log import PlatformAuditAction, write_audit_log
 from services.tenant_account.agency_approval_settings import T2_REQUIRES_AGENCY_APPROVAL
 from shared import admin_limits, settings
@@ -329,35 +330,6 @@ async def _loosens_money_limit(conn: Any, d: Definition, value: Any) -> bool:
     return before is _UNKNOWN or s1_keys.loosens(d.key, before, value)
 
 
-_SCHEDULED_SQL = """
-    SELECT value::text AS value_text FROM shared.setting_value
-     WHERE key = $1 AND tenant_id IS NULL AND status = 'approved' AND effective_from > now()
-"""
-
-
-async def _widens_staff_right(conn: Any, d: Definition, value: Any) -> bool:
-    """AA-1110: does this proposal add a role to the ones the business owner may hand out (she is an administrator, so
-    she may propose it)? Then a second administrator approves it, whatever cis.settings.two_person_approval says;
-    removing a role stays a recorded self-approval. Compared with the value in force and with every approved later one
-    (an earlier wide value must not come back over a scheduled narrower one). Unreadable = widens (fail closed)."""
-    from api.services import staff_delegate
-
-    if d.key != staff_delegate.DELEGATE_ROLES_KEY:
-        return False
-    if value is _UNKNOWN:
-        return True
-    before = await _value_in_force(conn, d)
-    if before is _UNKNOWN or staff_delegate.widens(before, value):
-        return True
-    try:
-        async with conn.transaction():
-            scheduled = await conn.fetch(_SCHEDULED_SQL, d.key)
-        return any(staff_delegate.widens(_json(r["value_text"]), value) for r in scheduled)
-    except Exception as exc:  # noqa: BLE001 — fail closed
-        logger.warning("settings_scheduled_values_read_failed", key=d.key, error=repr(exc)[:200])
-        return True
-
-
 async def _own_refused(conn: Any, d: Definition, switches: dict[str, bool], *, value: Any = _UNKNOWN) -> bool:
     """Would :func:`_decide` refuse its proposer's approval of ``d`` (409 second_person_required)? The same predicate;
     ``switches`` caches the two switch reads for one summary. ``value``: the proposed value (AA-1410, the money limits
@@ -368,7 +340,8 @@ async def _own_refused(conn: Any, d: Definition, switches: dict[str, bool], *, v
         switches["two_person"] = await two_person_on(conn)
     if switches["two_person"]:
         return True
-    if await _loosens_money_limit(conn, d, value) or await _widens_staff_right(conn, d, value):
+    if await _loosens_money_limit(conn, d, value) or await staff_delegate.widens_right(
+            conn, d, value, _value_in_force, _UNKNOWN):
         return True
     if d.key != _PUBLISH_TWO_PERSON_KEY:
         return False
@@ -679,7 +652,6 @@ async def two_person_on(conn: Any) -> bool:
 
 
 def _second_person_why(d: Definition) -> str:
-    from api.services import staff_delegate
     from services.content_generation import s1_custom_role_settings as s1_keys
 
     if d.key in s1_keys.SECOND_PERSON_TO_LOOSEN:
