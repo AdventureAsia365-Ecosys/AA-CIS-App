@@ -204,7 +204,7 @@ READ_METHODS: frozenset[str] = frozenset({"GET", "HEAD", "OPTIONS"})
 # The caller must also hold the admin role (staff.read). A legacy password session or the machine gets 403 even
 # when the row is an owner. The staff directory writer
 # (api/services/staff_directory.py) re-reads is_owner from the DB inside its transaction before each write.
-# AA-1110 (root ADR 0006a A16): staff.add_lock also passes for the business-owner marker; its limits are staff_delegate.py.
+# AA-1110 (root ADR 0006a A16): staff.add_lock also passes for the business-owner marker; limits: staff_delegate.py.
 OWNER_PERMS: frozenset[str] = frozenset({STAFF_WRITE, STAFF_VIEW_AS_ROLE, STAFF_ADD_LOCK})   # AA-1157: OWNER_REFUSALS
 
 CAPABILITIES: frozenset[str] = frozenset().union(*ROLE_PERMS.values(), OWNER_PERMS)

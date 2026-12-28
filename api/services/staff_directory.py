@@ -100,8 +100,8 @@ from api.services import staff_presets
 from api.services.staff_presets import RETIRED_BOOKING_ROLES  # noqa: F401
 from api.services import staff_groups
 from api.services.staff_groups import (  # noqa: F401 - re-exported
-    BOOKING_GROUPS, BOOKING_ROLES, CIS_GROUPS, CIS_ROLES, CRM_GROUPS, CRM_ROLE_GROUPS, CRM_ROLES, RETIRED_BOOKING_GROUPS,
-    RETIRED_CIS_GROUPS, Step, booking_group, cis_group, crm_group,
+    BOOKING_GROUPS, BOOKING_ROLES, CIS_GROUPS, CIS_ROLES, CRM_GROUPS, CRM_ROLE_GROUPS, CRM_ROLES,
+    RETIRED_BOOKING_GROUPS, RETIRED_CIS_GROUPS, Step, booking_group, cis_group, crm_group,
 )
 from services.acp_shared.audit_log import write_audit_log
 
@@ -926,8 +926,8 @@ async def enable_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, s
     email = target["email"]
     steps: list[Step] = [("enable_user", lambda: cognito.enable(email))]
     if delegate:
-        steps = staff_groups.existing_user_steps(cognito, email, staff_groups.wanted_groups(scr.cis_code(target), booking, crm),
-                                     enable_last=True)
+        wanted = staff_groups.wanted_groups(scr.cis_code(target), booking, crm)
+        steps = staff_groups.existing_user_steps(cognito, email, wanted, enable_last=True)
     return await _finish(pool, actor_id, WriteResult(staff_id=staff_id, operation="enable"), steps,
                          has_email=bool(email))
 

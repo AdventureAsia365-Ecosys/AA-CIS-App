@@ -1,4 +1,4 @@
-"""The staff roles of each app, their WORKFORCE groups, and the Cognito steps that make a user's groups match the directory.
+"""The staff roles of each app, their WORKFORCE groups, and the steps that make a user's groups match the directory.
 
 Split from :mod:`api.services.staff_directory` (AA-1110), which re-exports the names and runs the steps. ``cognito`` is
 its ``CognitoDirectory``.

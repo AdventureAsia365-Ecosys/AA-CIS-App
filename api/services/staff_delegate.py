@@ -13,8 +13,8 @@ route policy (:mod:`api.core.staff_authz`) opens five routes to her; this module
 The allow-list is the setting ``cis.staff.delegate_roles`` (``app:role`` entries), read in the same transaction. Only
 :data:`DELEGABLE` entries of it count, so an administrator role or a custom role in the setting changes nothing. No row,
 an unreadable value or a database error = an empty list: nothing is handed out (fail closed). Adding a role to the list
-needs a second administrator (:func:`widens_right`, used by ``api/services/settings_registry.py``), so she cannot widen her
-own right.
+needs a second administrator (:func:`widens_right`, used by ``api/services/settings_registry.py``), so she cannot widen
+her own right.
 
 A platform owner is never limited here: :func:`is_delegate` is False for an owner who also holds the marker.
 """
@@ -53,7 +53,8 @@ ROLES_REFUSED = "You cannot hand out this role: {roles}. Ask a platform owner to
 # The stored value in force, else the seeded default. No definition row (the seed is not applied) = no row = nothing.
 SQL_DELEGATE_ROLES = """
     SELECT coalesce((SELECT v.value FROM shared.setting_value v
-                      WHERE v.key = d.key AND v.tenant_id IS NULL AND v.status = 'approved' AND v.effective_from <= now()
+                      WHERE v.key = d.key AND v.tenant_id IS NULL AND v.status = 'approved'
+                        AND v.effective_from <= now()
                       ORDER BY v.effective_from DESC, v.version DESC LIMIT 1), d.default_value)::text AS value_text
       FROM shared.setting_definition d WHERE d.key = $1
 """
