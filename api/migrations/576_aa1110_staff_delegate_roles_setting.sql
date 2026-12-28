@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1110 (S326) — the roles the business owner may hand out, as a setting (CIS 407; tech lead S279: a
+-- Migration 576: AA-1110 (S326) — the roles the business owner may hand out, as a setting (CIS 407; tech lead S279: a
 -- policy list is a setting on Platform › Settings, never a code literal or an env var alone).
 --
 -- Why. The tech lead approved a narrow staff right on 28/12/2026: the business owner may add staff with ordinary roles
@@ -9,7 +9,7 @@
 --      shared/settings/compiled_defaults.json in this PR): cis.staff.delegate_roles, app cis, area platform, list,
 --      scope platform, maker_checker, high impact, no env override. allowed_values holds no administrator role and no
 --      custom role; the code refuses both as well. The row carries its plain label and its EN + VI guide (CIS 416 rule).
---   2. A post-check of the row, and register NEXT_cis.
+--   2. A post-check of the row, and register 576.
 --
 -- Behaviour on apply. The business owner's add / lock right starts to work for the roles below. Until the row exists the
 -- code finds no list and refuses her every add, unlock, sync and invitation (fail closed). No data changes.
@@ -32,7 +32,7 @@ DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition.guide missing (apply 407 and 416 first)';
+        RAISE EXCEPTION 'migration 576: shared.setting_definition.guide missing (apply 407 and 416 first)';
     END IF;
 END $$;
 
@@ -61,12 +61,12 @@ BEGIN
                       AND approval = 'maker_checker' AND env_override IS NULL AND enforced
                       AND NOT allowed_values ?| ARRAY['cis:admin', 'booking:admin', 'crm:platform_admin']
                       AND shared.setting_guide_complete(guide)) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: cis.staff.delegate_roles is not the row of this file';
+        RAISE EXCEPTION 'migration 576: cis.staff.delegate_roles is not the row of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1110: setting cis.staff.delegate_roles (roles the business owner may hand out)')
+VALUES ('576', now(), 'AA-1110: setting cis.staff.delegate_roles (roles the business owner may hand out)')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;
