@@ -35,6 +35,9 @@ live. Design record: root ADR 0006a A10j. The right itself: `AA-1110.md`.
 
 ## Should know
 
-- Live order: migration applied, code deployed, Infra trigger and mailbox recipient applied, then the E2E owner adds the
-  row on Platform › Staff (role Admin, no invitation). Until then nobody can sign in with the address.
+- The CIS cap covers CIS only. AA-Partner must recognise the address first (its `cis-admin` token reaches
+  `/crm/ops/v1` without CIS), so the Infra trigger holds the address behind its own switch (root ADR 0006a A10j).
+- Live order: migration applied, code deployed, Infra trigger and mailbox recipient applied, the AA-Partner change live,
+  the Infra switch `identity_e2e_business_owner_enabled` turned on, then the E2E owner adds the row on
+  Platform › Staff (role Admin, no invitation). Until then nobody can sign in with the address.
 - After it locks `e2e-cis-admin@`, only a platform owner or the E2E owner can bring that account back.
