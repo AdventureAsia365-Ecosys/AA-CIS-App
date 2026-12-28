@@ -428,11 +428,20 @@ async def report(conn, country: Optional[str] = None) -> tuple[dict, list[Item]]
     return await findings(*await load(conn, country))
 
 
+def _matches(item: Item, words: list[str]) -> bool:
+    """Every word of the search is in the tour's title or ids, a place name, the country or the detail."""
+    text = _strip(" ".join([item.title or "", item.source_id, item.tour_id, *item.names, item.country or "",
+                            item.detail or ""])).casefold()
+    return all(w in text for w in words)
+
+
 def page(items: list[Item], *, check: Optional[str] = None, reason: Optional[str] = None, gate: bool = False,
-         page_no: int = 1, page_size: int = 50) -> dict:
-    """One page of the findings that pass every filter; ``gate`` keeps those that block the map (GATE_REASONS)."""
+         q: Optional[str] = None, page_no: int = 1, page_size: int = 50) -> dict:
+    """One page of the findings that pass every filter; ``gate`` keeps those that block the map (GATE_REASONS), ``q``
+    those that hold every word of a search (accents and case do not count)."""
+    words = _strip(q or "").casefold().split()
     sel = [i for i in items if (check is None or i.check == check) and (reason is None or i.reason == reason)
-           and (not gate or i.reason in GATE_REASONS)]
+           and (not gate or i.reason in GATE_REASONS) and _matches(i, words)]
     page_no = max(1, page_no)
     start = (page_no - 1) * page_size
     return {"total": len(sel), "page": page_no, "page_size": page_size,

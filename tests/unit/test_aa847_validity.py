@@ -218,6 +218,13 @@ def test_report_flags_each_defect_once_with_reason_codes():
     assert {i["reason"] for i in gate["items"] + second} == {"near_duplicate", "linear_feature"}
     assert v.page(items, gate=True, reason="same_destination_names")["total"] == 0
     assert v.page(items)["total"] == len(items) == 4
+    # the search reads every finding, not one page: words in any order, accents and case do not count
+    one = next(i for i in items if i.names)
+    name = one.names[0]
+    assert v.page(items, q=f"  {name.upper()} ")["total"] == sum(name in i.names for i in items) > 0
+    assert v.page(items, q=f"{one.country} {one.source_id}", page_size=1)["total"] >= 1
+    assert v.page(items, q=f"{name} no-such-word")["total"] == 0
+    assert v.page(items, q=" ")["total"] == 4
 
 
 def test_after_the_fixes_the_kuang_si_tour_passes_the_gate():
