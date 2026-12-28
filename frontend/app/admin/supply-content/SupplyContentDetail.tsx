@@ -46,7 +46,7 @@ import {
   useT,
   useToast, useUnsavedClose, PageFrame,
   Checkbox, Textarea,
-  Pressable, SPACE, TYPE,
+  Pressable, SPACE, TYPE, type Translator,
 } from "../../_kit";
 import { draftChanged } from "@/lib/draftChanged";
 import { can } from "@/lib/rbac";
@@ -83,7 +83,7 @@ import { supplyActions } from "@/lib/publishRefusal";
 import { ApprovalNote } from "../_components/ApprovalNote";
 import { mayHandOver } from "../_components/DraftSendControl";
 import { HandOver, SentWarning } from "../_components/HandOver";
-import { EvidenceTarget, ReviewPanel } from "../_components/ReviewPanel";
+import { EvidenceTarget, ReviewPanel, type EvidenceLink } from "../_components/ReviewPanel";
 import { SC } from "./messages";
 import { useSupplyText } from "./useSupplyText";
 
@@ -163,6 +163,53 @@ function DraftPublishButton({ acts, title, disabled, label, message, onPublish }
   );
 }
 
+/** Why the draft waits: what blocks its publish (or that nothing does), and whether it is the text that was sent. */
+function DraftReasons({ draft, draftBlockers, canPublish }: { draft: Version; draftBlockers: string[]; canPublish: boolean }) {
+  return (
+    <>
+      <Blockers items={draftBlockers} />
+      <div style={{ marginTop: SPACE.sm }}>
+        <SentWarning mark={draft.sent_for_approval} canPublish={canPublish} testId="supply-sent-warning" />
+      </div>
+    </>
+  );
+}
+
+/** Publish (or who approves, said to any role the API would refuse) and Reject. `mayReview`: the session may write. */
+function DraftDecisions({ acts, draftBlockers, mayReview, message, onDecide }: {
+  acts: SupplyActs; draftBlockers: string[]; mayReview: boolean; message?: string | null;
+  onDecide: (kind: "publish" | "reject") => void;
+}) {
+  const t = useT(SC);
+  return (
+    <>
+      {/* AA-1127 (C1): the same blockers the reasons list disable Publish (review.publish refuses them) */}
+      <DraftPublishButton acts={acts} title={whenBlocked(draftBlockers, t("publishBlockedTitle"))}
+        disabled={draftBlockers.length > 0} label={t("publish")} message={message} onPublish={() => onDecide("publish")} />
+      {mayReview && (
+        <span data-testid="supply-reject">
+          <Button size="sm" variant="danger" onClick={() => onDecide("reject")}>{t("reject")}</Button>
+        </span>
+      )}
+    </>
+  );
+}
+
+function NoDraft({ status }: { status: Entity["content_status"] }) {
+  const t = useT(SC);
+  return (
+    <div style={{ ...card, color: K.muted, fontSize: TYPE.small }}>
+      {t("noOpenDraft")}{status === "stale" || status === "draft" ? t("draftQueuedHint") : ""}
+    </div>
+  );
+}
+
+/** The sections of the page the evidence buttons lead to. */
+function evidenceOf(d: Detail, t: Translator<typeof SC.en>): EvidenceLink[] {
+  const changes = d.current_draft && d.diff.length > 0 ? [{ label: t("changes"), targetId: CHANGES_ID }] : [];
+  return [...changes, { label: t("photos"), targetId: PHOTOS_ID }, { label: t("factsReadOnly"), targetId: FACTS_ID }];
+}
+
 export default function SupplyContentDetail({ entityId }: { entityId: string }) {
   const t = useT(SC);
   const st = useSupplyText();
@@ -233,34 +280,7 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
     refresh();
     if (decidedDraft) queue.onNext?.();
   };
-  const reasons = draft && (
-    <>
-      <Blockers items={draftBlockers} />
-      <div style={{ marginTop: SPACE.sm }}>
-        <SentWarning mark={draft.sent_for_approval} canPublish={canReview && acts.publish}
-          testId="supply-sent-warning" />
-      </div>
-    </>
-  );
-  const evidence = [
-    ...(draft && d.diff.length > 0 ? [{ label: t("changes"), targetId: CHANGES_ID }] : []),
-    { label: t("photos"), targetId: PHOTOS_ID },
-    { label: t("factsReadOnly"), targetId: FACTS_ID },
-  ];
-  // Who approves is said to any role the API would refuse; the buttons need a session that may write.
-  const decisions = draft && canReview && (mayReview || !acts.publish) && (
-    <>
-      {/* AA-1127 (C1): the same blockers the reasons list disable Publish (review.publish refuses them) */}
-      <DraftPublishButton acts={acts} title={whenBlocked(draftBlockers, t("publishBlockedTitle"))}
-        disabled={draftBlockers.length > 0} label={t("publish")} message={d.publish_refusal_message}
-        onPublish={() => setPending({ kind: "publish", version: draft })} />
-      {mayReview && (
-        <span data-testid="supply-reject">
-          <Button size="sm" variant="danger" onClick={() => setPending({ kind: "reject", version: draft })}>{t("reject")}</Button>
-        </span>
-      )}
-    </>
-  );
+  const decide = (kind: "publish" | "reject") => draft && setPending({ kind, version: draft });
 
   return (
     <Shell>
@@ -319,12 +339,16 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
       </section>
 
       <ReviewPanel frame="page" title={draft ? t("draftToReviewV", draft.content_version) : t("draftToReview")}
-        reasons={reasons} evidence={evidence} decisions={decisions} position={queue.position} onPrev={queue.onPrev}
+        reasons={draft && <DraftReasons draft={draft} draftBlockers={draftBlockers} canPublish={canReview && acts.publish} />}
+        evidence={evidenceOf(d, t)}
+        decisions={draft && canReview && (mayReview || !acts.publish) && (
+          <DraftDecisions acts={acts} draftBlockers={draftBlockers} mayReview={mayReview}
+            message={d.publish_refusal_message} onDecide={decide} />
+        )}
+        position={queue.position} onPrev={queue.onPrev}
         onNext={queue.onNext} busy={queue.moving} testId="supply-review">
         {!draft ? (
-          <div style={{ ...card, color: K.muted, fontSize: TYPE.small }}>
-            {t("noOpenDraft")}{entity.content_status === "stale" || entity.content_status === "draft" ? t("draftQueuedHint") : ""}
-          </div>
+          <NoDraft status={entity.content_status} />
         ) : (
           <div data-testid="supply-draft" style={card}>
             <VersionMeta v={draft} />

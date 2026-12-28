@@ -360,12 +360,36 @@ function PostActivationCheck({ r }: { r: Release }) {
   );
 }
 
+/** Roll back or Reject with its reason; an active release with nothing before it says why it offers neither. */
+function CloseActions({ r, allowed, reason, onReason, busy, onRollback, onReject }: {
+  r: Pick<Release, "status">; allowed: { rollback: boolean; reject: boolean }; reason: string;
+  onReason: (v: string) => void; busy: boolean; onRollback: () => void; onReject: () => void;
+}) {
+  const t = useT(R);
+  const rule = useReasonRule("ordinary", 400);
+  if (!allowed.rollback && !allowed.reject) {
+    // Roll back is offered for every active release that has one before it (lib/writingMemory.ts)
+    return r.status === "active" ? <div style={{ color: K.muted, fontSize: TYPE.caption }}>{t("noPrevious")}</div> : null;
+  }
+  const off = !rule.ok(reason) || busy;
+  const [why, name] = allowed.rollback ? [t("whyRollback"), t("rollbackAria")] : [t("whyReject"), t("rejectAria")];
+  return (
+    <div style={{ display: "grid", gap: SPACE.xs }}>
+      <Input placeholder={`${why} (${rule.range})`} value={reason} onChange={(e) => onReason(e.target.value)}
+        style={inputStyle} maxLength={rule.max} aria-label={name} />
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
+        {allowed.rollback && <Button variant="danger" disabled={off} onClick={onRollback}>{t("rollBack")}</Button>}
+        {allowed.reject && <Button variant="danger" disabled={off} onClick={onReject}>{t("reject")}</Button>}
+      </div>
+    </div>
+  );
+}
+
 function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { releaseId: string | null;
   onClose: () => void; canAdmin: boolean; active: ActiveReleases | undefined; ownerOf: (r: Release) => string }) {
   const toast = useToast();
   const qc = useQueryClient();
   const t = useT(R);
-  const rule = useReasonRule("ordinary", 400);
   const status = useT(RELEASE_STATUS);
   const wm = useWmText();
   const { formatDateTime } = useFormat();
@@ -511,23 +535,9 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
                     {r.activation.detail}</div>}
                 </div>
               )}
-              {(allowed.rollback || allowed.reject || r.status === "active") && (
-                <div style={{ display: "grid", gap: SPACE.xs }}>
-                  {(allowed.rollback || allowed.reject) && (
-                    <Input placeholder={`${allowed.rollback ? t("whyRollback") : t("whyReject")} (${rule.range})`} value={reason}
-                      onChange={(e) => setReason(e.target.value)} style={inputStyle} maxLength={rule.max}
-                      aria-label={allowed.rollback ? t("rollbackAria") : t("rejectAria")} />
-                  )}
-                  <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
-                    {allowed.rollback && <Button variant="danger" disabled={!rule.ok(reason) || busy}
-                      onClick={() => setConfirm("rollback")}>{t("rollBack")}</Button>}
-                    {allowed.reject && <Button variant="danger" disabled={!rule.ok(reason) || busy}
-                      onClick={() => act("reject", { reason: reason.trim() }, () => t("releaseRejected"))}>{t("reject")}</Button>}
-                  </div>
-                  {r.status === "active" && !r.previous_release_id && <div style={{ color: K.muted, fontSize: TYPE.caption }}>
-                    {t("noPrevious")}</div>}
-                </div>
-              )}
+              <CloseActions r={r} allowed={allowed} reason={reason} onReason={setReason} busy={busy}
+                onRollback={() => setConfirm("rollback")}
+                onReject={() => act("reject", { reason: reason.trim() }, () => t("releaseRejected"))} />
             </div>
           )}
           <ConfirmModal open={confirm === "activate"} onClose={() => setConfirm(null)} busy={busy}

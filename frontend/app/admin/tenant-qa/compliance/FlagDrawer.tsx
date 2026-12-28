@@ -7,9 +7,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  Button, Field, K, SPACE, TYPE, Textarea, apiSend, mono, useCanWrite, useFormat, useT, useUnsavedClose, Callout,
+  Button, Field, K, SPACE, TYPE, Textarea, apiSend, mono, useCanWrite, useFormat, useT, useUnsavedClose, Callout, type Translator,
 } from "../../../_kit";
-import { EvidenceTarget, ReviewPanel } from "../../_components/ReviewPanel";
+import { EvidenceTarget, ReviewPanel, type EvidenceLink } from "../../_components/ReviewPanel";
 import { useReasonRule } from "../../_components/usePageLimits";
 import { DrawerSection, ERROR_GAP } from "../quality/pieceParts";
 import { COMPLIANCE } from "./messages";
@@ -98,6 +98,34 @@ function Resolution({ flag }: { flag: FlagRow }) {
   );
 }
 
+function evidenceOf(flag: FlagRow, t: Translator<typeof COMPLIANCE.en>): EvidenceLink[] {
+  const links = flag.detail.refused_links?.length ? [{ label: t("drawerLinks"), targetId: LINKS_ID }] : [];
+  return [...links, { label: t("colTenantSees"), targetId: TENANT_READS_ID }];
+}
+
+/** The release of a held text; `error` stays with the typed reason. */
+function useRelease(flag: FlagRow, reason: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      // the hash of the text the check read: the API refuses (409) when the tenant changed the text since
+      apiSend(`/api/admin/tenant-qa/compliance/${flag.flag_id}/release`, {
+        body: { reason: reason.trim(), content_sha256: flag.detail.content_sha256 ?? "" },
+      }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["tenant-qa-compliance"] }); },
+  });
+}
+
+/** Release, off until the reason has its length. */
+function ReleaseButton({ ready, busy, onRelease }: { ready: boolean; busy: boolean; onRelease: () => void }) {
+  const t = useT(COMPLIANCE);
+  return (
+    <Button variant="primary" size="sm" disabled={!ready || busy} onClick={onRelease}>
+      {busy ? t("releasing") : t("releaseButton")}
+    </Button>
+  );
+}
+
 export function FlagDrawer({ flag, notice, position, onPrev, onNext, onReleased, onClose }: {
   flag: FlagRow;
   /** What the decision before this one did, when it opened this flag. */
@@ -112,33 +140,20 @@ export function FlagDrawer({ flag, notice, position, onPrev, onNext, onReleased,
 }) {
   const t = useT(COMPLIANCE);
   const rule = useReasonRule();
-  const qc = useQueryClient();
   const [reason, setReason] = useState("");
   const mayWrite = useCanWrite("quality.write", { e2eAllowlisted: true });
   const mayRelease = flag.kind === "subject_gate" && flag.state === "open" && mayWrite;
-  const release = useMutation({
-    mutationFn: () =>
-      // the hash of the text the check read: the API refuses (409) when the tenant changed the text since
-      apiSend(`/api/admin/tenant-qa/compliance/${flag.flag_id}/release`, {
-        body: { reason: reason.trim(), content_sha256: flag.detail.content_sha256 ?? "" },
-      }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["tenant-qa-compliance"] }); },
-  });
+  const release = useRelease(flag, reason);
   const { ifClean, unsavedDialog } = useUnsavedClose(!!reason.trim(), { saving: release.isPending });
+  const asked = (go: (() => void) | null) => go && (() => ifClean(go));   // a typed reason is asked about first
   // onReleased is given to mutate(), not to the mutation: it does not run for a drawer closed in the meantime
   const decisions = mayRelease ? (
-    <Button variant="primary" size="sm" disabled={!rule.ok(reason) || release.isPending}
-      onClick={() => release.mutate(undefined, { onSuccess: onReleased })}>
-      {release.isPending ? t("releasing") : t("releaseButton")}
-    </Button>
+    <ReleaseButton ready={rule.ok(reason)} busy={release.isPending}
+      onRelease={() => release.mutate(undefined, { onSuccess: onReleased })} />
   ) : undefined;
-  const evidence = [
-    ...(flag.detail.refused_links?.length ? [{ label: t("drawerLinks"), targetId: LINKS_ID }] : []),
-    { label: t("colTenantSees"), targetId: TENANT_READS_ID },
-  ];
   return (
-    <ReviewPanel frame="drawer" title={flag.piece_title || t("noTitle")} reasons={<Why flag={flag} />} evidence={evidence}
-      position={position} onPrev={onPrev && (() => ifClean(onPrev))} onNext={onNext && (() => ifClean(onNext))}
+    <ReviewPanel frame="drawer" title={flag.piece_title || t("noTitle")} reasons={<Why flag={flag} />} evidence={evidenceOf(flag, t)}
+      position={position} onPrev={asked(onPrev)} onNext={asked(onNext)}
       decisions={decisions} busy={release.isPending} onClose={() => ifClean(onClose)}>
       <div style={{ fontSize: TYPE.small }}>
         {notice && <Callout tone="success" role="status" style={ERROR_GAP}>{notice}</Callout>}
