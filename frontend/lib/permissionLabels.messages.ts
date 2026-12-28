@@ -50,6 +50,7 @@ export const PERMISSIONS = defineMessages(
     // platform
     "staff.read": "See staff, roles and platform pages",
     "staff.write": "Add staff and change their access (platform owners)",
+    "staff.add_lock": "Add staff, lock or unlock ordinary accounts, lock an administrator (platform owners and the business owner)",
     "staff.view_as_role": "View the admin as a lower role (platform owners)",
     "audit.read": "Read the audit log",
     "alerts.write": "Change who gets alerts",
@@ -108,6 +109,7 @@ export const PERMISSIONS = defineMessages(
     // platform
     "staff.read": "Xem nhân sự, vai trò và các trang nền tảng",
     "staff.write": "Thêm nhân sự và đổi quyền truy cập (chủ sở hữu nền tảng)",
+    "staff.add_lock": "Thêm nhân sự, khoá hoặc mở khoá tài khoản thông thường, khoá quản trị viên (chủ sở hữu nền tảng và chủ doanh nghiệp)",
     "staff.view_as_role": "Xem trang quản trị theo vai trò thấp hơn (chủ sở hữu nền tảng)",
     "audit.read": "Đọc nhật ký kiểm tra",
     "alerts.write": "Đổi người nhận cảnh báo",

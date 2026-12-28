@@ -34,6 +34,7 @@ from api.main import app
 from api.routers import admin, admin_platform, admin_settings
 from api.services import staff_directory as sd
 from api.services import staff_invite as si
+from api.services.staff_delegate import NOT_ALLOWED
 from services.jobs import staff_invite_email_job as job_mod
 from shared.jobs import registry
 from shared.jobs.queue import Job
@@ -520,7 +521,7 @@ def test_route_resend_policy_refuses_legacy_non_owner_and_reviewer(api, db):
     db.add(email="plain.admin@adventure.asia", role="admin", iss=ISS, sub=sub)
     token = iss.token(sub=sub, email="plain.admin@adventure.asia", **{"cognito:groups": ["cis-admin"]})
     resp = client.post(f"/admin/platform/staff/{uid}/invite", headers=c6._h(token))
-    assert resp.status_code == 403 and resp.json()["detail"] == "Only a platform owner can change staff accounts"
+    assert resp.status_code == 403 and resp.json()["detail"] == NOT_ALLOWED
     sub2 = "cccccccc-0000-4000-8000-00000000000c"
     db.add(owner=True, email="rev@adventure.asia", role="content", iss=ISS, sub=sub2)
     token = iss.token(sub=sub2, email="rev@adventure.asia", **{"cognito:groups": ["cis-content"]})

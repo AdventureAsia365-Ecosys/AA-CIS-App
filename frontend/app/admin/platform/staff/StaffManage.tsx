@@ -9,6 +9,9 @@
 // in api/core/staff_authz.py; api/services/staff_directory.py writes the DB first, then Cognito) and refuses
 // every write from a password session or a non-owner.
 //
+// AA-1110: the business owner gets "Add staff" with only the roles she may hand out (`delegate` of CreateStaffModal) and
+// AddLockPanel.tsx in the drawer, never this file's StaffManagePanel.
+//
 // Outcomes: "ok" (saved everywhere), "pending" (HTTP 502 status saved_cognito_pending: saved in CIS, a Cognito
 // step failed; the banner offers "Retry Cognito", POST …/sync), "error" (nothing changed; the backend's reason).
 //
@@ -50,7 +53,8 @@ import type { Translator } from "../../../_kit/core/i18n";
 import {
   BOOKING_ROLES, CRM_ROLES, RETIRED_BOOKING_ROLES, createRoles, crmRolesOf, type CrmRole, type StaffPreset,
 } from "@/lib/staffPresets";
-import { BOOKING_ROLE, CRM_ROLE, MANAGE } from "./messages";
+import { delegatePresets, type DelegateRoles } from "@/lib/staffAddLock";
+import { ADD_LOCK, BOOKING_ROLE, CRM_ROLE, MANAGE } from "./messages";
 import { BusinessOwnerControl } from "./BusinessOwner";
 import { PeoplePresets, PresetConfirm, useActivePresets } from "./PeoplePresets";
 import { ResetSignIn } from "./ResetSignIn";
@@ -137,7 +141,7 @@ export function useStaffWords() {
 }
 
 /** The refusal words of staffWrite(), in the UI language. */
-interface WriteWords {
+export interface WriteWords {
   checkForm: (msgs: string) => string;
   network: string;
   savedPending: string;
@@ -145,7 +149,7 @@ interface WriteWords {
   adminOnly: string;
 }
 
-function useWriteWords(): WriteWords {
+export function useWriteWords(): WriteWords {
   const m = useT(MANAGE);
   const role = useT(RBAC_MESSAGES);
   return useMemo(() => ({
@@ -159,10 +163,11 @@ function useWriteWords(): WriteWords {
 
 const STAFF_DOMAIN = "@adventure.asia";
 const API = "/api/admin/platform/staff";
+export { API as STAFF_API };
 
 export type Outcome =
   | { kind: "ok"; message: string; invite?: string }
-  | { kind: "pending"; message: string; staffId: string | null; invite?: string }
+  | { kind: "pending"; message: string; staffId: string | null; invite?: string; retry?: "sync" | "disable" }
   | { kind: "error"; message: string };
 
 type WriteBody = {
@@ -183,7 +188,7 @@ function detailText(detail: unknown, fallback: string, status: number, w: WriteW
 }
 
 /** One staff directory write through the BFF. Never throws: the result is an Outcome. */
-async function staffWrite(
+export async function staffWrite(
   method: "POST" | "PATCH" | "PUT", path: string, okMessage: string, w: WriteWords, body?: unknown,
 ): Promise<Outcome> {
   let res: Response;
@@ -224,7 +229,7 @@ function createdMessage(email: string, invite: string | undefined, m: Translator
   }
 }
 
-function useRefreshStaff() {
+export function useRefreshStaff() {
   const qc = useQueryClient();
   // ["platform-staff"] is the list; ["platform-staff", id] the drawer: one prefix refreshes both.
   return () => qc.invalidateQueries({ queryKey: ["platform-staff"] });
@@ -246,10 +251,11 @@ export function OutcomeBanner({ outcome, onRetried }: { outcome: Outcome; onRetr
   const retry = async () => {
     if (outcome.kind !== "pending" || !outcome.staffId) return;
     setBusy(true);
-    const next = await staffWrite("POST", `${API}/${encodeURIComponent(outcome.staffId)}/sync`, m("inSync"), w);
+    const op = outcome.retry ?? "sync";   // AA-1110: a lock is repeated as a lock (the same call is idempotent)
+    const next = await staffWrite("POST", `${API}/${encodeURIComponent(outcome.staffId)}/${op}`, m("inSync"), w);
     setBusy(false);
     await refresh();
-    onRetried(next);
+    onRetried(next.kind === "pending" ? { ...next, retry: outcome.retry } : next);
   };
 
   return (
@@ -278,11 +284,18 @@ const fieldStyle: React.CSSProperties = {
   color: K.ink, width: "100%", boxSizing: "border-box", fontFamily: sans, minHeight: 36,
 };
 
-function CisRoleSelect({ id, value, onChange, disabled }: { id: string; value: string; onChange: (v: string) => void; disabled?: boolean }) {
+function CisRoleSelect({ id, value, onChange, disabled, only }: {
+  id: string;
+  value: string;
+  onChange: (v: string) => void;
+  disabled?: boolean;
+  /** AA-1110: offer only these roles (the ones the business owner may hand out). */
+  only?: readonly string[];
+}) {
   const { roleLabel } = useStaffWords();
   // AA-1431 (standard roles only): no custom role is offered any more; a person who still holds one sees it, not
   // selectable, until an owner moves them to a standard role.
-  const listed = (ASSIGNABLE_STAFF_ROLES as readonly string[]).includes(value);
+  const listed = (ASSIGNABLE_STAFF_ROLES as readonly string[]).includes(value) && (!only || only.includes(value));
   return (
     <Select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} style={fieldStyle}>
       {/* AA-878 — the read-only viewer is never assignable here; a viewer row shows its role, not selectable.
@@ -290,15 +303,22 @@ function CisRoleSelect({ id, value, onChange, disabled }: { id: string; value: s
       {!listed && value && (
         <option value={value} disabled>{roleLabel(value)}</option>
       )}
-      {ASSIGNABLE_STAFF_ROLES.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
+      {ASSIGNABLE_STAFF_ROLES.map((r) => (!only || only.includes(r)) && <option key={r} value={r}>{roleLabel(r)}</option>)}
     </Select>
   );
 }
 
-function BookingRoleSelect({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+function BookingRoleSelect({ id, value, onChange, only }: {
+  id: string;
+  value: string;
+  onChange: (v: string) => void;
+  /** AA-1110: offer only these built-in roles, no custom role. */
+  only?: readonly string[];
+}) {
   const m = useT(MANAGE);
   const { bookingRoleLabel } = useStaffWords();
-  const custom = customRoleOptions(useRolesCatalogue().data, "booking");   // AA-1155: active Booking custom roles
+  const catalogue = useRolesCatalogue().data;
+  const custom = only ? [] : customRoleOptions(catalogue, "booking");   // AA-1155: active Booking custom roles
   const unlisted = !!value && !RETIRED_BOOKING_ROLES.includes(value)
     && !(BOOKING_ROLES as readonly string[]).includes(value) && !custom.some((c) => c.code === value);
   return (
@@ -309,7 +329,7 @@ function BookingRoleSelect({ id, value, onChange }: { id: string; value: string;
       {(RETIRED_BOOKING_ROLES.includes(value) || unlisted) && (
         <option value={value} disabled>{bookingRoleLabel(value)}</option>
       )}
-      {BOOKING_ROLES.map((r) => <option key={r} value={r}>{bookingRoleLabel(r)}</option>)}
+      {BOOKING_ROLES.filter((r) => !only || only.includes(r)).map((r) => <option key={r} value={r}>{bookingRoleLabel(r)}</option>)}
       {custom.length > 0 && (
         <optgroup label={m("customRoleGroup")}>
           {custom.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
@@ -320,11 +340,12 @@ function BookingRoleSelect({ id, value, onChange }: { id: string; value: string;
 }
 
 /** AA-1031: CRM roles as a group of kit checkboxes (any number, none = no CRM staff access). */
-function CrmRolesField({ idPrefix, value, onChange, disabled }: {
+function CrmRolesField({ idPrefix, value, onChange, disabled, only }: {
   idPrefix: string;
   value: readonly CrmRole[];
   onChange: (v: CrmRole[]) => void;
   disabled?: boolean;
+  only?: readonly string[];   // AA-1110
 }) {
   const m = useT(MANAGE);
   const crm = useT(CRM_ROLE);
@@ -336,7 +357,7 @@ function CrmRolesField({ idPrefix, value, onChange, disabled }: {
   return (
     <Field as="div" label={m("crmRole")} hint={disabled ? m("crmUnavailable") : m("crmHint")} locked={disabled}>
       <div data-testid={`${idPrefix}-crm`} style={{ display: "flex", gap: `${SPACE.xs} ${SPACE.lg}`, flexWrap: "wrap" }}>
-        {CRM_ROLES.map((r) => (
+        {CRM_ROLES.filter((r) => !only || only.includes(r)).map((r) => (
           <Checkbox key={r} id={`${idPrefix}-crm-${r}`} data-testid={`${idPrefix}-crm-${r}`} label={crm(r)}
             checked={value.includes(r)} disabled={disabled} onChange={(e) => toggle(r, e.target.checked)}
             style={{ fontSize: TYPE.body }} />
@@ -357,12 +378,14 @@ const NEW_STAFF = {
   email: "", name: "", access: "custom", role: "content", booking: "", crmRoles: [] as CrmRole[], sendInvite: true,
 };
 
-export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }: {
+export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true, delegate }: {
   open: boolean;
   onClose: () => void;
   onDone: (o: Outcome) => void;
   /** AA-1031: false until the database update for CRM roles is applied (the list's crm_roles_available). */
   crmAvailable?: boolean;
+  /** AA-1110: the business owner's form: only these roles and the presets made of them. */
+  delegate?: DelegateRoles;
 }) {
   const m = useT(MANAGE);
   const w = useWriteWords();
@@ -371,7 +394,8 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }:
   const [name, setName] = useState(NEW_STAFF.name);
   // AA-1150: least privilege by default (CIS content, no Booking / CRM role, as before); a preset is a deliberate choice.
   const [access, setAccess] = useState<string>(NEW_STAFF.access);   // a preset code (AA-1155 T14: data) or "custom"
-  const { presets } = useActivePresets();
+  const active = useActivePresets().presets;
+  const presets = useMemo(() => (delegate ? delegatePresets(active, delegate) : active), [active, delegate]);
   const [role, setRole] = useState<string>(NEW_STAFF.role);
   const [booking, setBooking] = useState<string>(NEW_STAFF.booking);
   const [crmRoles, setCrmRoles] = useState<CrmRole[]>(NEW_STAFF.crmRoles);
@@ -435,7 +459,8 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }:
             onChange={(e) => setName(e.target.value)} style={fieldStyle} />
         </Field>
         <CreateRoleFields presets={presets} access={access} onAccess={setAccess} role={role} onRole={setRole} booking={booking}
-          onBooking={setBooking} crmRoles={crmRoles} onCrmRoles={setCrmRoles} crmAvailable={crmAvailable} />
+          onBooking={setBooking} crmRoles={crmRoles} onCrmRoles={setCrmRoles} crmAvailable={crmAvailable}
+          delegate={delegate} />
         <label htmlFor="staff-create-invite" style={{ display: "flex", gap: SPACE.sm, alignItems: "flex-start", cursor: "pointer" }}>
           <Checkbox id="staff-create-invite" checked={sendInvite} data-testid="staff-create-invite"
             onChange={(e) => setSendInvite(e.target.checked)} style={{ marginTop: SPACE["2xs"], accentColor: K.accent }} />
@@ -454,7 +479,8 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }:
 
 /** AA-1150: Add staff's role: a people-role preset (its description shown as the hint), or "Custom" with the three
  *  fields. AA-1155 T14: the presets come from the API. */
-function CreateRoleFields({ presets, access, onAccess, role, onRole, booking, onBooking, crmRoles, onCrmRoles, crmAvailable }: {
+function CreateRoleFields({ presets, access, onAccess, role, onRole, booking, onBooking, crmRoles, onCrmRoles, crmAvailable,
+  delegate }: {
   presets: StaffPreset[];
   access: string;
   onAccess: (v: string) => void;
@@ -465,6 +491,7 @@ function CreateRoleFields({ presets, access, onAccess, role, onRole, booking, on
   crmRoles: CrmRole[];
   onCrmRoles: (v: CrmRole[]) => void;
   crmAvailable: boolean;
+  delegate?: DelegateRoles;
 }) {
   const m = useT(MANAGE);
   const chosen = presets.find((p) => p.code === access);
@@ -478,21 +505,29 @@ function CreateRoleFields({ presets, access, onAccess, role, onRole, booking, on
           <option value="custom">{m("customRoles")}</option>
         </Select>
       </Field>
+      <NoRolesNote delegate={delegate} />
       {custom && (
         <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: SPACE.md }}>
             <Field label={m("cisRole")}>
-              <CisRoleSelect id="staff-create-role" value={role} onChange={onRole} />
+              <CisRoleSelect id="staff-create-role" value={role} onChange={onRole} only={delegate?.cis} />
             </Field>
             <Field label={m("bookingRole")}>
-              <BookingRoleSelect id="staff-create-booking" value={booking} onChange={onBooking} />
+              <BookingRoleSelect id="staff-create-booking" value={booking} onChange={onBooking} only={delegate?.booking} />
             </Field>
           </div>
-          <CrmRolesField idPrefix="staff-create" value={crmRoles} onChange={onCrmRoles} disabled={!crmAvailable} />
+          <CrmRolesField idPrefix="staff-create" value={crmRoles} onChange={onCrmRoles} disabled={!crmAvailable}
+            only={delegate?.crm} />
         </>
       )}
     </>
   );
+}
+
+/** AA-1110: the business owner's list is empty (or could not be read), so she cannot add anybody now. */
+function NoRolesNote({ delegate }: { delegate?: DelegateRoles }) {
+  const t = useT(ADD_LOCK);
+  return delegate && delegate.cis.length === 0 ? <Note>{t("noRoles")}</Note> : null;
 }
 
 // ── Manage one account (drawer) ──────────────────────────────────────────────────────────────────
@@ -670,7 +705,7 @@ function isPreset(c: Confirm): c is { preset: StaffPreset } {
   return typeof c === "object" && c !== null;
 }
 
-function Note({ children }: { children: React.ReactNode }) {
+export function Note({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ fontSize: TYPE.small, color: K.muted, lineHeight: 1.5, padding: `${SPACE.sm} ${SPACE.sm}`, background: K.line2,
       borderRadius: RADIUS.sm }}>

@@ -40,6 +40,7 @@ from typing import Any, Optional
 import asyncpg
 import structlog
 
+from api.services import staff_delegate
 from services.acp_shared.audit_log import PlatformAuditAction, write_audit_log
 from services.tenant_account.agency_approval_settings import T2_REQUIRES_AGENCY_APPROVAL
 from shared import admin_limits, settings
@@ -339,7 +340,8 @@ async def _own_refused(conn: Any, d: Definition, switches: dict[str, bool], *, v
         switches["two_person"] = await two_person_on(conn)
     if switches["two_person"]:
         return True
-    if await _loosens_money_limit(conn, d, value):
+    if await _loosens_money_limit(conn, d, value) or await staff_delegate.widens_right(
+            conn, d, value, _value_in_force, _UNKNOWN):
         return True
     if d.key != _PUBLISH_TWO_PERSON_KEY:
         return False
@@ -654,6 +656,8 @@ def _second_person_why(d: Definition) -> str:
 
     if d.key in s1_keys.SECOND_PERSON_TO_LOOSEN:
         return "raising a daily AI limit or the automatic publishing switch needs a second administrator"
+    if d.key == staff_delegate.DELEGATE_ROLES_KEY:
+        return "adding a role the business owner may hand out needs a second administrator"
     return "two-person approval is on"
 
 

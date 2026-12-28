@@ -122,7 +122,7 @@ are pinned in `tests/unit/snapshots/aa1035_role_route_matrix.json`.
 in `staff_authz.ROLE_PERMS`; CIS custom roles are data (`shared.staff_role` + `staff_role_capability`, code
 `custom_<name>`), read by `api/core/staff_roles.py`. A token whose only CIS group is `cis-custom` resolves to the
 row's `admin_users.custom_role`: the session's role is that code and its capabilities the role's rows the code knows
-(never the approve class, `staff.write` / `staff.admin`, or an unknown name); `admin_users.role` keeps the role's
+(never the approve class, `staff.write` / `staff.admin` / `staff.add_lock`, or an unknown name); `admin_users.role` keeps the role's
 `based_on` and authorisation never falls back to it. Fail closed for these holders only (no custom role, unknown or
 archived role, no usable capability, a read error: 403 `custom_role_unavailable`); built-in holders never read the
 tables. `staff_roles.role_perms()` is the one lookup (a custom code holds capabilities only with its verified Cognito
@@ -482,6 +482,18 @@ sign-out; staff have no password) and `/sync` (retry). DB first, then Cognito; a
   **and** `admin_users.is_owner`. The owner flag is set out of band (`scripts/link_staff_identity.py`), never
   through the API. Writes lock the owner rows and re-read the actor in the transaction; the last active owner
   cannot be demoted or disabled; nobody demotes or disables themselves.
+- `staff.add_lock` (AA-1110, root ADR 0006a A16) = `staff.write`'s conditions with the owner flag **or** the
+  business-owner marker. It opens five routes: create, disable, enable, sync and invite. For the business owner
+  `api/services/staff_delegate.py` limits each write inside its transaction, on the rows it locked:
+  - add: only roles of the setting `cis.staff.delegate_roles` (`app:role` entries, read in the transaction; no
+    readable list = none). Administrator roles of any app and custom roles are refused in code even when listed.
+  - disable: never herself, an owner or the break-glass row. An administrator who is not an owner can be disabled.
+  - enable, sync, invite: as disable, never an administrator of any app, and every role the account holds is on the list. Leftover Cognito groups are
+    removed before the user is enabled, so an old administrator group never comes back.
+  - Adding a role to the setting needs a second administrator whatever `cis.settings.two_person_approval` says
+    (`settings_registry._widens_staff_right`); removing one does not.
+  - Roles, presets, the role editor, sign-out, reset sign-in, the marker and view-as stay owner-only. The Staff page
+    shows her "Add staff" with her roles and `AddLockPanel.tsx` (`viewer.can_add_lock`, `viewer.delegate_roles`).
 - The break-glass row (`admin@adventure.asia`, username `admin`) is read-only in the UI (403 on every write).
   Break-glass itself is password + TOTP through `/api/auth/signin/cognito-breakglass` (no button), disabled
   between uses; runbook in root ADR 0006a A4.
@@ -883,7 +895,7 @@ crash in the page's data views fails CI, not only one in its "unavailable" state
 | Content work pages: Import tours, Rewrite (S1) | ✓ | ✓ | ✓ | — | — |
 | Content pages: Review Queue, Master Content, Settings (viewer: read only, write controls hidden by `can()`) | ✓ | ✓ | ✓ | read | — |
 | Overview, Photos, Atoms & routes (atom curation), Tenant content QA (`/admin/tenant-qa/*`: Content quality, Review log, Slate, Compliance), SEO Intelligence, Tenants (`/admin/tenants/*`), Cost Operations, Jobs, Jev Decisions, API Docs | ✓ | — | — | — | — |
-| Platform pages `/admin/platform/*` (AA-883 Staff directory; writes need `staff.write`, owners only; AA-913 Alert recipients, changes need `alerts.write` + Cognito) | ✓ | — | — | — | — |
+| Platform pages `/admin/platform/*` (AA-883 Staff directory; writes need `staff.write`, owners only, and add / lock `staff.add_lock`, also the business owner; AA-913 Alert recipients, changes need `alerts.write` + Cognito) | ✓ | — | — | — | — |
 | BFF `/api/admin/openapi.json` and `/api/admin/platform/*` (any method; `lib/rbac.ts` API_READ_RULES, backend re-checks the role) | ✓ | — | — | — | — |
 | Backend docs `openapi.json`, `docs`, `redoc` through the staff branch of `/api/tenant/*` (`lib/rbac.ts` isApiDocsPath) | ✓ | — | — | — | — |
 | Tenant portal `/portal/*` — **portal app** (AA-Partner `portal/`, `portal.lumiguides.it.com`, AA-885 / AA-979; no staff access) | — | — | — | — | ✓ |

@@ -10,12 +10,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   Button, Field, Input, K, LinkButton, Modal, SegmentedControl, Textarea, apiErrorMessage, apiSend, useFormat,
-  useToast, SPACE,
+  useToast, useUnsavedClose, SPACE,
 } from "../../../_kit";
 import {
   isoToLocal, localToIso, muteProblem, reasonOk, snoozeHoursOf, snoozeOptions, snoozeRequest, STATUS_QUERY_KEY,
   type AckRules, type AttentionItem, type SnoozeOption,
 } from "@/lib/opsStatus";
+import { draftChanged } from "@/lib/draftChanged";
 import { rowWrap, small, useST, type ST } from "./ui";
 
 type Action = "ack" | "snooze" | "mute";
@@ -75,6 +76,10 @@ function AckDialog({ item, rules, range, onClose }: {
   const [muteAt, setMuteAt] = useState(() => isoToLocal(new Date(now + 24 * 3_600_000).toISOString()));
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [start] = useState({ action, snooze, muteAt, reason });
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    draftChanged({ action, snooze, muteAt, reason }, start), { saving: busy });
+  const close = () => { if (!busy) ifClean(onClose); };
   const min = rules.reason_min_chars;
   // checked against the clock when the dialog opened; the server checks again against its own clock
   const mute = action === "mute" ? muteProblem(muteAt, now, rules.mute_max_days) : null;
@@ -96,9 +101,9 @@ function AckDialog({ item, rules, range, onClose }: {
     }
   };
   return (
-    <Modal open onClose={onClose} title={item.title} testId={`status-ack-dialog-${item.id}`}
+    <Modal open onClose={close} title={item.title} testId={`status-ack-dialog-${item.id}`}
       footer={<span style={rowWrap}>
-        <Button variant="ghost" onClick={onClose}>{t("cancel")}</Button>
+        <Button variant="ghost" onClick={close} disabled={busy}>{t("cancel")}</Button>
         <Button disabled={!ready} onClick={save} testId="status-ack-save">{busy ? t("ackSaving") : t("ackSave")}</Button>
       </span>}>
       <div style={{ display: "grid", gap: SPACE.md }}>
@@ -123,6 +128,7 @@ function AckDialog({ item, rules, range, onClose }: {
           <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000}
             data-testid="status-ack-reason" />
         </Field>
+        {unsavedDialog}
       </div>
     </Modal>
   );

@@ -39,10 +39,11 @@ import {
   useCanWrite,
   useFormat,
   useT,
-  useToast, PageFrame,
+  useToast, useUnsavedClose, PageFrame,
   Checkbox, Textarea,
   Pressable, SPACE, TYPE,
 } from "../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import { can } from "@/lib/rbac";
 import { BOOKING_ADMIN_URL } from "@/lib/apps";
 import {
@@ -548,11 +549,14 @@ function ActionModal({ pending, entityId, onClose, onDone, onError }: {
     onDone(t(copy.done));
   };
 
+  const { ifClean, unsavedDialog } = useUnsavedClose(!!note.trim(), { saving: busy });
+  const close = () => { if (!busy) ifClean(onClose); };
+
   return (
-    <Modal open onClose={() => { if (!busy) onClose(); }} title={t(copy.title)} width={500}
+    <Modal open onClose={close} title={t(copy.title)} width={500}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+          <Button variant="ghost" onClick={close} disabled={busy}>{t("cancel")}</Button>
           <span data-testid={`supply-confirm-${pending.kind}`}>
             <Button variant={pending.kind === "reject" || pending.kind === "unpublish" ? "danger" : "primary"} onClick={() => void run()} disabled={busy}>
               {busy ? t("working") : t(copy.confirm)}
@@ -569,6 +573,7 @@ function ActionModal({ pending, entityId, onClose, onDone, onError }: {
           </label>
         )}
         {error && <div role="alert" style={{ color: K.danger, fontSize: TYPE.small }}>{error}</div>}
+        {unsavedDialog}
       </div>
     </Modal>
   );
@@ -584,7 +589,8 @@ function EditModal({ entityId, base, media, onClose, onSaved }: {
 }) {
   const t = useT(SC);
   const sx = useSupplyText();
-  const [form, setForm] = useState<EditForm>(() => formFrom(base));
+  const [start] = useState<EditForm>(() => formFrom(base));
+  const [form, setForm] = useState<EditForm>(start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const problems = formProblems(form, sx.words);
@@ -602,12 +608,15 @@ function EditModal({ entityId, base, media, onClose, onSaved }: {
     onSaved(r.body);
   };
 
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged(form, start), { saving: busy });
+  const close = () => { if (!busy) ifClean(onClose); };
+
   return (
-    <Modal open onClose={() => { if (!busy) onClose(); }} width={640}
+    <Modal open onClose={close} width={640}
       title={base ? t("newVersionFrom", base.content_version) : t("writeText")}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+          <Button variant="ghost" onClick={close} disabled={busy}>{t("cancel")}</Button>
           <span data-testid="supply-edit-save">
             <Button variant="primary" onClick={() => void save()} disabled={busy || problems.length > 0}>{busy ? t("saving") : t("saveDraft")}</Button>
           </span>
@@ -645,6 +654,7 @@ function EditModal({ entityId, base, media, onClose, onSaved }: {
         {problems.length > 0 && <ul style={{ margin: 0, paddingLeft: SPACE.lg, color: K.amber }}>{problems.map((p, i) => <li key={i}>{p}</li>)}</ul>}
         {error && <div role="alert" style={{ color: K.danger }}>{error}</div>}
       </form>
+      {unsavedDialog}
     </Modal>
   );
 }

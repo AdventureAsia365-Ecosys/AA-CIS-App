@@ -50,6 +50,8 @@ export const STAFF = defineMessages(
     bookingAdmin: "Booking admin",
     canWrite:
       "As a platform owner you can add accounts and change roles and access here; each change is saved in CIS, then in the company sign-in, and recorded in the audit log.",
+    canAddLock:
+      "As the business owner you can add staff and lock or unlock ordinary accounts here. You can also lock an administrator; only a platform owner unlocks one or changes roles. Each change is recorded in the audit log.",
     readOnlyLegacy: "Read-only on a password session: platform owners sign in with their company email to change accounts.",
     readOnly: "Read-only: only a platform owner can change accounts.",
     addStaff: "Add staff",
@@ -113,6 +115,8 @@ export const STAFF = defineMessages(
     bookingAdmin: "trang quản trị Booking",
     canWrite:
       "Với vai trò chủ sở hữu nền tảng, bạn có thể thêm tài khoản và đổi vai trò, quyền truy cập ở đây; mỗi thay đổi được lưu trong CIS, sau đó trong hệ thống đăng nhập công ty, và được ghi vào nhật ký kiểm tra.",
+    canAddLock:
+      "Với vai trò chủ doanh nghiệp, bạn có thể thêm nhân sự và khoá hoặc mở khoá tài khoản thông thường ở đây. Bạn cũng khoá được tài khoản quản trị; chỉ chủ sở hữu nền tảng mới mở khoá tài khoản đó hoặc đổi vai trò. Mỗi thay đổi được ghi vào nhật ký kiểm tra.",
     readOnlyLegacy:
       "Chỉ xem với phiên đăng nhập bằng mật khẩu: chủ sở hữu nền tảng đăng nhập bằng e-mail công ty để thay đổi tài khoản.",
     readOnly: "Chỉ xem: chỉ chủ sở hữu nền tảng mới thay đổi được tài khoản.",
@@ -153,6 +157,34 @@ export const STAFF = defineMessages(
     copyTitle: "Sao chép id tài khoản",
     copied: "Đã sao chép",
     copyFailed: "Không sao chép được ở đây: id đã được chọn, hãy bấm Ctrl+C (⌘C).",
+  },
+);
+
+// AA-1110: the business owner's panel (AddLockPanel.tsx): why an account is out of reach, or can only be locked.
+export const ADD_LOCK = defineMessages(
+  {
+    breakGlass: "Break-glass account: it is enabled and disabled only through its runbook, never from this page.",
+    self: "This is your own account. A platform owner changes it.",
+    owner: "This person is a platform owner. Only a platform owner can change this account.",
+    admin: "This person is an administrator. You can disable this account, but only a platform owner can enable it again.",
+    roles: "This account holds a role you may not hand out. You can disable it, but only a platform owner can enable it again.",
+    lockOnlyBody:
+      "can no longer sign in, and every session is ended. An access token already issued stays valid for up to 15 minutes. You cannot undo this yourself: only a platform owner can enable this account again.",
+    lockAgain: "Repeat the lock",
+    lockAgainTitle: "Blocks sign-in and ends every session again, in case the first try did not finish",
+    noRoles: "You have no roles to hand out yet. Ask a platform owner to add this person.",
+  },
+  {
+    breakGlass: "Tài khoản khẩn cấp: chỉ bật và tắt theo runbook của nó, không bao giờ từ trang này.",
+    self: "Đây là tài khoản của bạn. Chủ sở hữu nền tảng mới thay đổi được.",
+    owner: "Người này là chủ sở hữu nền tảng. Chỉ chủ sở hữu nền tảng mới thay đổi được tài khoản này.",
+    admin: "Người này là quản trị viên. Bạn có thể vô hiệu hoá tài khoản này, nhưng chỉ chủ sở hữu nền tảng mới bật lại được.",
+    roles: "Tài khoản này giữ một vai trò bạn không được cấp. Bạn có thể vô hiệu hoá, nhưng chỉ chủ sở hữu nền tảng mới bật lại được.",
+    lockOnlyBody:
+      "không đăng nhập được nữa và mọi phiên bị kết thúc. Mã truy cập đã cấp còn hiệu lực tối đa 15 phút. Bạn không tự hoàn tác được: chỉ chủ sở hữu nền tảng mới bật lại tài khoản này.",
+    lockAgain: "Khoá lại lần nữa",
+    lockAgainTitle: "Chặn đăng nhập và kết thúc mọi phiên thêm một lần, phòng khi lần đầu chưa xong",
+    noRoles: "Bạn chưa được cấp vai trò nào cho người khác. Hãy nhờ chủ sở hữu nền tảng thêm người này.",
   },
 );
 

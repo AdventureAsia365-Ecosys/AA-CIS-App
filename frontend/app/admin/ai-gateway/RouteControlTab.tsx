@@ -18,7 +18,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ArrowDown, ArrowUp, GripVertical, X } from "lucide-react";
 import {
   ApiError, Badge, Button, DataTable, DateText, Drawer, ErrorState, Field, IconButton, K, Modal, Section, Select,
-  Spinner, Textarea, apiGet, apiSend, mono, useLocalized, useT, useToast, useUnsavedClose, type ColumnDef, SPACE, TYPE,
+  Spinner, Textarea, apiGet, apiSend, mono, useLocalized, useT, useToast, useUnsavedClose, type ColumnDef, type UnsavedClose, SPACE, TYPE,
 } from "../../_kit";
 import { draftChanged } from "@/lib/draftChanged";
 import { useReportUnsaved, type ReportUnsaved } from "../_components/useUnsavedParts";
@@ -364,7 +364,10 @@ function draftUnsaved(changed: boolean, write: { isPending: boolean; data?: { ve
   return changed && !write.isPending && !landed;
 }
 
-export default function RouteControlTab({ onUnsaved }: { onUnsaved: ReportUnsaved }) {
+/** `ifClean`: the page asks before a revert, which replaces the changed draft (a preset waits for an unchanged one). */
+export default function RouteControlTab({ onUnsaved, ifClean }: {
+  onUnsaved: ReportUnsaved; ifClean: UnsavedClose["ifClean"];
+}) {
   const t = useRc();
   const rule = useReasonRule("high_impact");
   const toast = useToast();
@@ -558,7 +561,7 @@ export default function RouteControlTab({ onUnsaved }: { onUnsaved: ReportUnsave
       </Section>
 
       <VersionsSection current={state.version} canEdit={canEdit} modelLabel={modelLabel}
-        onRevert={(v) => setPending({ kind: "revert", version: v.version })} />
+        onRevert={(v) => ifClean(() => setPending({ kind: "revert", version: v.version }))} />
 
       <Modal open={!!pending} onClose={cancel} width={560}
         testId="route-control-confirm"

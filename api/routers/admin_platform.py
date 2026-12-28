@@ -32,6 +32,10 @@ Reads (AA-883): admin only, staff_policy staff.read (api/core/staff_authz.py POL
 (frontend/lib/rbac.ts API_READ_RULES "platform"), the page is behind PAGE_RULES /admin/platform. password_hash and
 the Cognito identity values are never selected; ``linked`` only says whether a Cognito identity is bound.
 
+AA-1110 (root ADR 0006a A16): create, disable, enable, sync and invite are ``staff.add_lock``: an owner, or the business
+owner (admin_users.is_business_owner) inside the limits of api/services/staff_delegate.py. Every other write stays
+``staff.write``.
+
 Writes (C6): staff.write = an owner (admin_users.is_owner) on a verified Cognito session (the staff bearer
 middleware); a legacy password session, a forged x-admin-role or the machine gets 403 from staff_policy. The work
 is in api/services/staff_directory.py (DB first, then Cognito; guards; audit). A Cognito failure after the DB
@@ -60,7 +64,9 @@ from api.core import staff_roles, staff_view_as
 from api.core.staff_authz import STAFF_ROLES, request_staff_identity, staff_policy
 from api.core.staff_read_only import request_session_read_only
 from api.routers.admin import verify_admin_secret
-from api.services import staff_custom_roles, staff_directory, staff_invite, staff_presets, staff_sign_in_reset
+from api.services import (
+    staff_custom_roles, staff_delegate, staff_directory, staff_invite, staff_presets, staff_sign_in_reset,
+)
 from api.services.staff_directory import CognitoDirectory, StaffDirectoryError, WriteResult, get_cognito
 
 router = APIRouter(prefix="/admin/platform", tags=["admin-platform"],
@@ -130,15 +136,20 @@ def _staff_row(row: Any) -> dict:
 
 
 def _viewer(request: Request) -> dict:
-    """Who is looking, for the UI only (the backend re-checks every write): may this session write?"""
+    """Who is looking, for the UI only (the backend re-checks every write): may this session write? ``can_add_lock``
+    (AA-1110): the business owner without the owner flag, who gets the add / lock controls only."""
     identity = request_staff_identity(request)
     cognito = identity is not None and getattr(identity, "auth", None) == "cognito"
     is_owner = bool(cognito and getattr(identity, "is_owner", False))
+    may_write = not request_session_read_only(request)
+    add_lock = bool(cognito and not is_owner and getattr(identity, "is_business_owner", False)
+                    and getattr(identity, "role", None) == "admin")
     return {
         "auth": "cognito" if cognito else "legacy",
         "is_owner": is_owner,
         # AA-1215: an owner's view-as session (or any read-only session) is never offered a staff write.
-        "can_write": is_owner and not request_session_read_only(request),
+        "can_write": is_owner and may_write,
+        "can_add_lock": add_lock and may_write,
         "admin_id": getattr(identity, "admin_id", None) if cognito else None,
     }
 
@@ -149,6 +160,9 @@ async def list_staff(request: Request):
     async with pool.acquire() as conn:
         select, crm_available = await _select_sql(conn)
         rows = await conn.fetch(select + " ORDER BY u.is_active DESC, u.role, lower(u.username)")
+        viewer = _viewer(request)
+        if viewer["can_add_lock"]:   # AA-1110: the roles she may hand out (the setting in force, re-read on a write)
+            viewer["delegate_roles"] = staff_delegate.roles_by_app(await staff_delegate.delegate_roles(conn))
     staff = [_staff_row(r) for r in rows]
     by_role = {role: 0 for role in STAFF_ROLES}
     for s in staff:
@@ -160,7 +174,7 @@ async def list_staff(request: Request):
         "active": sum(1 for s in staff if s["is_active"]),
         "active_by_role": by_role,
         "crm_roles_available": crm_available,
-        "viewer": _viewer(request),
+        "viewer": viewer,
     }
 
 
