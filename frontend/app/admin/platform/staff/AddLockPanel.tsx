@@ -6,8 +6,9 @@
 
 import { Mail, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { Button, ConfirmModal, K, RADIUS, SPACE, TYPE, sans, useT } from "../../../_kit";
+import { Button, K, RADIUS, SPACE, TYPE, sans, useT } from "../../../_kit";
 import { addLockActions, type DelegateRoles } from "@/lib/staffAddLock";
+import { LockConfirm, type LockOp } from "./LockConfirm";
 import { ADD_LOCK, MANAGE } from "./messages";
 import {
   Note, STAFF_API, staffWrite, useRefreshStaff, useWriteWords, type Outcome, type StaffAccount,
@@ -24,7 +25,7 @@ export function AddLockPanel({ staff, selfId, delegateRoles, onOutcome }: {
   const w = useWriteWords();
   const refresh = useRefreshStaff();
   const [busy, setBusy] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<LockOp | null>(null);
   const { lock, restore, why } = addLockActions(staff, selfId, delegateRoles);
   const base = `${STAFF_API}/${encodeURIComponent(staff.id)}`;
 
@@ -32,7 +33,7 @@ export function AddLockPanel({ staff, selfId, delegateRoles, onOutcome }: {
     setBusy(op);
     const outcome = await staffWrite("POST", `${base}/${op}`, ok, w);
     setBusy(null);
-    setAsking(false);
+    setAsking(null);
     await refresh();
     // A lock that did not finish is repeated as a lock: she may not sync an account with a role outside her list.
     onOutcome(outcome.kind === "pending" && op === "disable" ? { ...outcome, retry: "disable" } : outcome);
@@ -48,7 +49,7 @@ export function AddLockPanel({ staff, selfId, delegateRoles, onOutcome }: {
       <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
         {lock && staff.is_active && (
           <Button size="sm" variant="danger" testId="staff-lock" title={m("disableTitle")} disabled={!!busy}
-            onClick={() => setAsking(true)}>
+            onClick={() => setAsking("disable")}>
             {m("disable")}
           </Button>
         )}
@@ -58,28 +59,27 @@ export function AddLockPanel({ staff, selfId, delegateRoles, onOutcome }: {
             <RefreshCw size={12} /> {t("lockAgain")}
           </Button>
         )}
-        {restore && <RestoreButtons staff={staff} busy={busy} onRun={(op, ok) => void run(op, ok)} />}
+        {restore && <RestoreButtons staff={staff} busy={busy} onUnlock={() => setAsking("enable")} onRun={(op, ok) => void run(op, ok)} />}
       </div>
-      <ConfirmModal open={asking} onClose={() => setAsking(false)} destructive busy={busy === "disable"}
-        title={m("disableQ")} confirmLabel={m("disable")}
-        body={<><strong>{staff.display_name || staff.username}</strong> {restore ? m("disableBody") : t("lockOnlyBody")}</>}
-        onConfirm={() => void run("disable", m("disabledDone"))} />
+      <LockConfirm ask={asking} staff={staff} busy={busy} lockBody={restore ? undefined : t("lockOnlyBody")}
+        onClose={() => setAsking(null)} onRun={(op, ok) => void run(op, ok)} />
     </section>
   );
 }
 
 /** Enable, invite again and repeat the sign-in update: only for an account whose roles she may hand out. */
-function RestoreButtons({ staff, busy, onRun }: {
+function RestoreButtons({ staff, busy, onUnlock, onRun }: {
   staff: StaffAccount;
   busy: string | null;
-  onRun: (op: "enable" | "invite" | "sync", ok: string) => void;
+  onUnlock: () => void;
+  onRun: (op: "invite" | "sync", ok: string) => void;
 }) {
   const m = useT(MANAGE);
   return (
     <>
       {!staff.is_active && (
         <Button size="sm" variant="secondary" testId="staff-unlock" disabled={!!busy}
-          onClick={() => onRun("enable", m("enabled"))}>
+          onClick={onUnlock}>
           {busy === "enable" ? m("enabling") : m("enable")}
         </Button>
       )}

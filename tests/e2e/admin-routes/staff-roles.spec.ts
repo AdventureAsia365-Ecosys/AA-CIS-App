@@ -205,7 +205,7 @@ test("staff for the business owner: she adds with her roles, locks and unlocks, 
     await expect(page.getByRole("dialog").getByRole("button", { name })).toHaveCount(0);
   }
   await page.getByTestId("staff-lock").click();
-  await page.getByRole("dialog").last().getByRole("button", { name: "Disable" }).click();
+  await page.getByRole("dialog").last().getByRole("button", { name: "Lock account" }).click();
   await expect.poll(() => posted).toEqual([`/api/admin/platform/staff/${id(2)}/disable`]);
 
   await page.goto(`/admin/platform/staff/${id(1)}`, { waitUntil: "load" });
@@ -213,13 +213,16 @@ test("staff for the business owner: she adds with her roles, locks and unlocks, 
   await expect(page.getByTestId("staff-lock")).toHaveCount(0);   // a platform owner or herself
   await page.goto(`/admin/platform/staff/${id(9)}`, { waitUntil: "load" });
   await expect(page.getByTestId("staff-unlock")).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId("staff-unlock").click();   // unlocking gives access back, so it asks first
+  await expect(page.getByRole("dialog").last()).toContainText("same roles as before");
+  await expect(page.getByRole("dialog").last().getByRole("button", { name: "Unlock account" })).toBeVisible();
 
   // An administrator who is not a platform owner: she locks, or finishes a lock, and only a platform owner unlocks.
   for (const [n, button] of [[3, "staff-lock"], [4, "staff-lock-again"]] as const) {
     await page.goto(`/admin/platform/staff/${id(n)}`, { waitUntil: "load" });
     await expect(page.getByTestId(button)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("staff-unlock")).toHaveCount(0);
-    await expect(panel).toContainText("only a platform owner can enable it again");
+    await expect(panel).toContainText("only a platform owner can unlock it");
   }
   await page.getByTestId("staff-lock-again").click();
   await expect.poll(() => posted.at(-1)).toBe(`/api/admin/platform/staff/${id(4)}/disable`);

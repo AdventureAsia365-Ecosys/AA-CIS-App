@@ -54,6 +54,7 @@ import {
   BOOKING_ROLES, CRM_ROLES, RETIRED_BOOKING_ROLES, createRoles, crmRolesOf, type CrmRole, type StaffPreset,
 } from "@/lib/staffPresets";
 import { delegatePresets, type DelegateRoles } from "@/lib/staffAddLock";
+import { LockConfirm, type LockOp } from "./LockConfirm";
 import { ADD_LOCK, BOOKING_ROLE, CRM_ROLE, MANAGE } from "./messages";
 import { BusinessOwnerControl } from "./BusinessOwner";
 import { PeoplePresets, PresetConfirm, useActivePresets } from "./PeoplePresets";
@@ -532,7 +533,7 @@ function NoRolesNote({ delegate }: { delegate?: DelegateRoles }) {
 
 // ── Manage one account (drawer) ──────────────────────────────────────────────────────────────────
 
-type Confirm = null | "disable" | "sign-out" | { preset: StaffPreset };
+type Confirm = null | LockOp | "sign-out" | { preset: StaffPreset };
 
 export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true }: {
   staff: StaffAccount;
@@ -640,7 +641,7 @@ export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true
           </Button>
         ) : (
           <Button size="sm" variant="secondary" disabled={!!busy}
-            onClick={() => void run("enable", "POST", `${base}/enable`, m("enabled"))}>
+            onClick={() => setConfirm("enable")}>
             {busy === "enable" ? m("enabling") : m("enable")}
           </Button>
         )}
@@ -667,18 +668,8 @@ export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true
         )}
       </div>
 
-      <ConfirmModal
-        open={confirm === "disable"}
-        onClose={() => setConfirm(null)}
-        destructive
-        busy={busy === "disable"}
-        title={m("disableQ")}
-        confirmLabel={m("disable")}
-        body={<>
-          <strong>{staff.display_name || staff.username}</strong> {m("disableBody")}
-        </>}
-        onConfirm={() => void run("disable", "POST", `${base}/disable`, m("disabledDone"))}
-      />
+      <LockConfirm ask={lockOp(confirm)} staff={staff} busy={busy} onClose={() => setConfirm(null)}
+        onRun={(op, ok) => void run(op, "POST", `${base}/${op}`, ok)} />
       <PresetConfirm staff={staff} role={savedRole} preset={isPreset(confirm) ? confirm.preset : null}
         busy={busy === "preset"} onClose={() => setConfirm(null)}
         onConfirm={(p, done) => void run("preset", "PATCH", `${base}/roles`, done, { preset: p.code })} />
@@ -699,6 +690,10 @@ export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true
       />
     </section>
   );
+}
+
+function lockOp(c: Confirm): LockOp | null {
+  return c === "disable" || c === "enable" ? c : null;
 }
 
 function isPreset(c: Confirm): c is { preset: StaffPreset } {

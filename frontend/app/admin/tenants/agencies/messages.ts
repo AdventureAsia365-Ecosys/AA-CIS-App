@@ -26,11 +26,11 @@ export const AGENCIES = defineMessages(
     title: "CRM agencies",
     crumbTenants: "Tenants",
     description:
-      "The partner CRM's agencies, as AA support sees them (L1): state, owner, usage meters and the support actions. No trips, pipeline or revenue are shown here. Loaded when you open the page; nothing refreshes in the background.",
+      "Each agency's status, owner and usage, and the support actions. Trips, sales and revenue are not shown. The page loads when you open it; press Refresh for newer figures.",
     loading: "Loading…",
     refresh: "Refresh",
     createAgency: "Create agency",
-    readOnly: "Read only: your staff account is not in the crm-platform-admin group, so the actions are hidden.",
+    readOnly: "You can view agencies here. Only staff with the CRM role Agency admin can change them.",
     feedLine: "CIS membership feed, as the CRM reports it (all agencies):",
     lastPull: (when: string) => `last successful pull: ${when}`,
     filterPlaceholder: "Filter the loaded agencies",
@@ -75,11 +75,11 @@ export const AGENCIES = defineMessages(
     title: "Đại lý CRM",
     crumbTenants: "Tenant",
     description:
-      "Các đại lý của CRM đối tác, theo góc nhìn hỗ trợ của AA (L1): trạng thái, chủ sở hữu, chỉ số sử dụng và các thao tác hỗ trợ. Trang này không hiện chuyến đi, pipeline hay doanh thu. Dữ liệu tải khi mở trang; không có gì tự làm mới ở nền.",
+      "Trạng thái, chủ sở hữu, mức sử dụng của từng đại lý và các thao tác hỗ trợ. Trang này không hiện chuyến đi, doanh số hay doanh thu. Dữ liệu tải khi mở trang; bấm Làm mới để lấy số mới hơn.",
     loading: "Đang tải…",
     refresh: "Làm mới",
     createAgency: "Tạo đại lý",
-    readOnly: "Chỉ xem: tài khoản nhân sự của bạn không thuộc nhóm crm-platform-admin, nên các thao tác bị ẩn.",
+    readOnly: "Bạn xem được các đại lý ở đây. Chỉ nhân sự có vai trò CRM Quản trị đại lý mới thay đổi được.",
     feedLine: "Luồng thành viên CIS, theo báo cáo của CRM (mọi đại lý):",
     lastPull: (when: string) => `lần lấy thành công gần nhất: ${when}`,
     filterPlaceholder: "Lọc các đại lý đã tải",
@@ -115,7 +115,7 @@ export const DRAWER = defineMessages(
     agencyId: (id: string) => `Agency id ${id}`,
     lockedNote:
       "Locked: members cannot sign in to the CRM, new inquiries are refused, and owner recovery, first-owner invites and data requests wait until the agency is unlocked. A pending owner recovery's 14 days keep running.",
-    readOnly: "Read only: your staff account is not in the crm-platform-admin group.",
+    readOnly: "You can view this agency. Only staff with the CRM role Agency admin can change it.",
     // usage
     usage: "Usage",
     period: (from: string, to: string) => `${from} to ${to} (UTC)`,
@@ -290,7 +290,7 @@ export const DRAWER = defineMessages(
     agencyId: (id: string) => `Id đại lý ${id}`,
     lockedNote:
       "Đã khoá: thành viên không đăng nhập được vào CRM, yêu cầu tư vấn mới bị từ chối, còn việc khôi phục chủ sở hữu, lời mời chủ sở hữu đầu tiên và yêu cầu dữ liệu phải chờ đến khi đại lý được mở khoá. 14 ngày của một yêu cầu khôi phục chủ sở hữu đang chờ vẫn tiếp tục chạy.",
-    readOnly: "Chỉ xem: tài khoản nhân sự của bạn không thuộc nhóm crm-platform-admin.",
+    readOnly: "Bạn xem được đại lý này. Chỉ nhân sự có vai trò CRM Quản trị đại lý mới thay đổi được.",
     usage: "Mức sử dụng",
     period: (from: string, to: string) => `${from} đến ${to} (UTC)`,
     seats: "Chỗ",
