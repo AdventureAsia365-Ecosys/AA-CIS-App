@@ -18,6 +18,8 @@ import {
   K, ApiError, Badge, Button, apiGet, apiSend, useAdminIdentity, useT, useToast, Input, Select, Textarea,
   ChipButton, SPACE, TYPE,
 } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
+import { useReportUnsaved, type ReportUnsaved } from "../../_components/useUnsavedParts";
 import {
   fmtTime, subjectLabelPath,
   type DefectLevel, type LabelSubjectType, type PieceDetail, type PieceLabel as Label, type PieceLabelBody,
@@ -64,7 +66,7 @@ function labelBodyFrom(d: LabelDraft): PieceLabelBody | null {
 /** Where the form saves and which cached queries a save refreshes. */
 interface LabelTarget { path: string; queryKey: readonly unknown[]; invalidate?: readonly unknown[] }
 
-function LabelForm({ target, mine }: { target: LabelTarget; mine: Label | null }) {
+function LabelForm({ target, mine, onUnsaved }: { target: LabelTarget; mine: Label | null; onUnsaved?: ReportUnsaved }) {
   const t = useT(D);
   const labelName = useT(LABEL_NAME);
   const labelHint = useT(LABEL_HINT);
@@ -85,6 +87,8 @@ function LabelForm({ target, mine }: { target: LabelTarget; mine: Label | null }
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : String(e), 8000),
   });
+  const plain = (x: LabelDraft) => ({ ...x, reason: x.reason ?? "" });
+  useReportUnsaved(onUnsaved, "label", draftChanged(plain(d), plain(draftFrom(mine))) && !save.isPending);
   const setDefect = (k: string, v: DefectLevel | "") => setD((x) => {
     const defects = { ...x.defects };
     if (v) defects[k] = v; else delete defects[k];
@@ -180,14 +184,16 @@ function LabelLoadState({ error }: { error: unknown }) {
 }
 
 /** The form (or why there is none), the "edited after your label" note and the other labellers. */
-function LabelBody({ target, data, form, emptyText }: {
+function LabelBody({ target, data, form, emptyText, onUnsaved }: {
   target: LabelTarget; data: PieceLabels | SubjectLabels; form: React.ReactNode | null; emptyText: string;
+  onUnsaved?: ReportUnsaved;
 }) {
   const t = useT(D);
   const others = data.labels.filter((l) => l.labelled_by !== data.mine?.labelled_by);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
-      {form ?? <LabelForm key={data.mine?.labelled_at ?? "new"} target={target} mine={data.mine} />}
+      {form ?? <LabelForm key={data.mine?.labelled_at ?? "new"} target={target} mine={data.mine}
+        onUnsaved={onUnsaved} />}
       {data.mine?.text_changed_since_label && (
         <div style={{ fontSize: TYPE.caption, background: K.amberSoft, padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, color: K.ink }}>
           {t("editedAfterLabel")}
@@ -201,7 +207,7 @@ function LabelBody({ target, data, form, emptyText }: {
   );
 }
 
-export function PieceLabelSection({ piece }: { piece: PieceDetail }) {
+export function PieceLabelSection({ piece, onUnsaved }: { piece: PieceDetail; onUnsaved?: ReportUnsaved }) {
   const t = useT(D);
   const status = useLookup(STATUS);
   const { isAdmin } = useAdminIdentity();
@@ -220,11 +226,13 @@ export function PieceLabelSection({ piece }: { piece: PieceDetail }) {
   const form = EDITABLE.includes(piece.status)
     ? null
     : <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noFinalText", status(piece.status))}</div>;
-  return <LabelBody target={target} data={data} form={form} emptyText={t("noLabels")} />;
+  return <LabelBody target={target} data={data} form={form} emptyText={t("noLabels")} onUnsaved={onUnsaved} />;
 }
 
 /** AA-923 WM-32 — the label of one T2 tour version or one A1 (S1) rewrite, same form and rules as a T9 piece. */
-export function SubjectLabelSection({ subjectType, subjectId }: { subjectType: LabelSubjectType; subjectId: string }) {
+export function SubjectLabelSection({ subjectType, subjectId, onUnsaved }: {
+  subjectType: LabelSubjectType; subjectId: string; onUnsaved?: ReportUnsaved;
+}) {
   const t = useT(D);
   const { isAdmin } = useAdminIdentity();
   const target: LabelTarget = {
@@ -243,7 +251,7 @@ export function SubjectLabelSection({ subjectType, subjectId }: { subjectType: L
     : <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noFinishedText", data.status)}</div>;
   return (
     <div data-testid={`cq-subject-label-${subjectType}`}>
-      <LabelBody target={target} data={data} form={form} emptyText={t("noTextLabels")} />
+      <LabelBody target={target} data={data} form={form} emptyText={t("noTextLabels")} onUnsaved={onUnsaved} />
     </div>
   );
 }

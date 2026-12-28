@@ -244,6 +244,8 @@ test("somebody else decided first: a refused send back keeps the note until the 
   await expect(page.getByText("Review already processed or not found").first()).toBeVisible();
   await expect(note).toHaveValue("Name the inn on day 2.");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  // AA-1484: the typed note is not saved, so Cancel asks before it is lost.
+  await page.getByTestId("unsaved-close-confirm").getByRole("button", { name: "Leave" }).click();
   await expect(outcome(page)).toContainText("Review already processed or not found");
   await expect(page.getByTestId("tw-held-version")).toHaveCount(0);
 });

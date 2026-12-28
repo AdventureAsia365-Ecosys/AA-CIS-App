@@ -7,7 +7,7 @@
 
 import { Ban, X } from "lucide-react";
 import { useState } from "react";
-import { K, Button, Field, Modal, Textarea, useT, SPACE, TYPE } from "../../_kit";
+import { K, Button, Field, Modal, Textarea, useT, useUnsavedClose, SPACE, TYPE } from "../../_kit";
 import { M } from "./messages";
 import { A } from "./assign.messages";
 import { WritingReasonChips } from "../_components/WritingReasonChips";
@@ -33,17 +33,19 @@ export function ReasonActionModal({ action, item, busy, onClose, onConfirm }: {
   const [note, setNote] = useState("");
   const t = useT(M);
   const ta = useT(A);
+  const { ifClean, unsavedDialog } = useUnsavedClose(!!note.trim(), { saving: busy });
+  const close = () => { if (!busy) ifClean(onClose); };
   const keys = COPY[action];
   const copy = { title: t(keys.title), body: t(keys.body), confirm: t(keys.confirm) };
   return (
     <Modal
       open
-      onClose={() => { if (!busy) onClose(); }}
+      onClose={close}
       title={copy.title}
       width={520}
       footer={
         <>
-          <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+          <Button variant="ghost" size="sm" onClick={close} disabled={busy}>{t("cancel")}</Button>
           <span data-testid={`review-${action}-confirm`}>
             <Button variant={action === "reject" ? "danger" : "primary"} size="sm" disabled={busy} onClick={() => onConfirm(reason, action === "reject" ? note : undefined)}>
               {action === "reject" ? <X size={12} /> : <Ban size={12} />} {copy.confirm}
@@ -61,6 +63,7 @@ export function ReasonActionModal({ action, item, busy, onClose, onConfirm }: {
             placeholder={ta("notePlaceholder")} />
         </Field>
       )}
+      {unsavedDialog}
     </Modal>
   );
 }

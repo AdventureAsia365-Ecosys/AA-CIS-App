@@ -29,13 +29,14 @@ import {
   useAdminIdentity,
   useFormat,
   useT,
-  useToast,
+  useToast, useUnsavedClose,
   type ColumnDef,
   type Translator,
   type Tone,
   Checkbox, Input, Select,
   CurrencySelect, CurrencyNotEnabled, EnabledCurrenciesProvider, useEnabledCurrencies, SPACE, TYPE,
 } from "../../_kit";
+import { useReportUnsaved, useUnsavedParts, type ReportUnsaved } from "../_components/useUnsavedParts";
 import { can } from "@/lib/rbac";
 import {
   BASES,
@@ -46,6 +47,7 @@ import {
   SHOWN_ACTIONS,
   canAccept,
   draftChanged,
+  draftEdited,
   draftOf,
   offersAccept,
   savedCurrency,
@@ -113,7 +115,16 @@ export default function ReferencePricesConsole() {
     retry: false,
   });
   const refresh = () => { void qc.invalidateQueries({ queryKey: LIST_KEY }); };
-  const setFilter = (next: Partial<RefFilters>) => { setFilters((f) => ({ ...f, ...next })); setPage((p) => ({ ...p, index: 0 })); };
+  // The prices typed in the rows and not saved go away with another filter or page: ask first. After "Leave" the rows
+  // start again from the saved prices (`round`), also those that stay in the list.
+  const { parts: typed, report } = useUnsavedParts();
+  const { ifClean, unsavedDialog } = useUnsavedClose(typed.size > 0);
+  const [round, setRound] = useState(0);
+  const leaveRows = (go: () => void) => ifClean(() => { if (typed.size > 0) setRound((n) => n + 1); go(); });
+  const setFilter = (next: Partial<RefFilters>) => leaveRows(() => {
+    setFilters((f) => ({ ...f, ...next }));
+    setPage((p) => ({ ...p, index: 0 }));
+  });
 
   const notMigrated = list.error instanceof ApiError && list.error.status === 503;
   const listError = list.error ? (notMigrated ? t("notMigrated") : (list.error as Error).message || t("listError")) : null;
@@ -169,15 +180,15 @@ export default function ReferencePricesConsole() {
     },
     {
       id: "price", header: t("colPrice"), enableSorting: false,
-      cell: (c) => <PriceEditor key={`${c.row.original.source_key}:${c.row.original.saved?.updated_at ?? "-"}`}
-        item={c.row.original} canWrite={canWrite} onSaved={refresh} onAccept={(k) => accept([k])} />,
+      cell: (c) => <PriceEditor key={`${c.row.original.source_key}:${c.row.original.saved?.updated_at ?? "-"}:${round}`}
+        item={c.row.original} canWrite={canWrite} onUnsaved={report} onSaved={refresh} onAccept={(k) => accept([k])} />,
     },
     {
       id: "status", header: t("colStatus"), enableSorting: false,
       cell: (c) => <StatusCell item={c.row.original} />,
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [t, canWrite]);
+  ], [t, canWrite, round, report]);
 
   const c: Partial<Counts> = counts ?? {};
   const kpis: { key: RefFilter; label: string; hint: string; value: number | undefined; tone: Tone }[] = [
@@ -272,13 +283,17 @@ export default function ReferencePricesConsole() {
         bulkActions={canWrite ? ({ selectedRows, clearSelection }) => (
           <Button size="sm" variant="primary" testId="refprice-accept-selected"
             disabled={!selectedRows.some(canAccept)}
-            onClick={() => void accept(selectedRows.filter(canAccept).map((r) => r.source_key), clearSelection)}>
+            onClick={() => {
+              const keys = selectedRows.filter(canAccept).map((r) => r.source_key);
+              const go = () => void accept(keys, clearSelection);
+              if (keys.some((k) => typed.has(k))) leaveRows(go); else go();   // Accept stores the suggestion, not what was typed
+            }}>
             <Check size={13} /> {t("acceptSelected", selectedRows.filter(canAccept).length)}
           </Button>
         ) : undefined}
         serverPagination={{
           pageIndex: page.index, pageSize: page.size, total: list.data?.total ?? 0,
-          onChange: (index, size) => setPage({ index, size }),
+          onChange: (index, size) => leaveRows(() => setPage({ index, size })),
         }}
         pageSizeOptions={[25, 50, 100, 200]}
         emptyTitle={filtered ? t("emptyFiltered") : t("emptyNone")}
@@ -287,6 +302,7 @@ export default function ReferencePricesConsole() {
         compact
       />
 
+      {unsavedDialog}
       {canWrite && importing && <ImportModal onClose={() => setImporting(false)} onApplied={refresh} />}
       {canWrite && parsing && <ParseModal onClose={() => setParsing(false)} onApplied={refresh} />}
     </PageFrame>
@@ -325,8 +341,8 @@ function CurrencyScope({ page, children }: { page: RefPage | undefined; children
 
 // ── one row: the inline editor ───────────────────────────────────────────────────────────────────────────────────
 
-function PriceEditor({ item, canWrite, onSaved, onAccept }: {
-  item: RefItem; canWrite: boolean; onSaved: () => void; onAccept: (key: string) => void;
+function PriceEditor({ item, canWrite, onUnsaved, onSaved, onAccept }: {
+  item: RefItem; canWrite: boolean; onUnsaved: ReportUnsaved; onSaved: () => void; onAccept: (key: string) => void;
 }) {
   const t = useT(RM);
   const toast = useToast();
@@ -335,6 +351,8 @@ function PriceEditor({ item, canWrite, onSaved, onAccept }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [stored, setStored] = useState<Draft | null>(null);   // saved, and the list is not read again yet
+  useReportUnsaved(onUnsaved, item.source_key, draftEdited(item, draft, enabled) && !busy && draft !== stored);
   const set = <F extends keyof Draft>(k: F, v: Draft[F]) => { setDraft((d) => ({ ...d, [k]: v })); setError(null); };
   const changed = draftChanged(item, draft);
   // Accept confirms the row as it opened; offered (and primary) until someone edits it.
@@ -362,6 +380,7 @@ function PriceEditor({ item, canWrite, onSaved, onAccept }: {
     const r = await refCall<RefItem>("PATCH", `/${encodeURIComponent(item.source_key)}`, saveBody(item, draft));
     setBusy(false);
     if (!r.ok) { setError(r.message); return; }
+    setStored(draft);
     toast.success(t("saved"));
     onSaved();
   };
@@ -437,6 +456,9 @@ function ImportModal({ onClose, onApplied }: { onClose: () => void; onApplied: (
   const [busy, setBusy] = useState<"check" | "apply" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const { ifClean, unsavedDialog } = useUnsavedClose(!!file, { saving: !!busy });
+  const close = () => { if (!busy) ifClean(onClose); };
+
   const pick = async (f: File | undefined) => {
     setResult(null);
     setError(null);
@@ -480,10 +502,10 @@ function ImportModal({ onClose, onApplied }: { onClose: () => void; onApplied: (
   const canApply = !!result && result.summary.errors === 0 && result.summary.changes > 0 && !busy;
 
   return (
-    <Modal open onClose={() => { if (!busy) onClose(); }} title={t("importTitle")} width={720} pinFooter
+    <Modal open onClose={close} title={t("importTitle")} width={720} pinFooter
       testId="refprice-import-modal"
       footer={<>
-        <Button variant="ghost" size="sm" onClick={onClose} disabled={!!busy}>{t("close")}</Button>
+        <Button variant="ghost" size="sm" onClick={close} disabled={!!busy}>{t("close")}</Button>
         <Button variant="secondary" size="sm" onClick={() => void send(true)} disabled={!file || !!busy}
           testId="refprice-import-check">
           {busy === "check" ? t("checking") : t("dryRun")}
@@ -522,6 +544,7 @@ function ImportModal({ onClose, onApplied }: { onClose: () => void; onApplied: (
           </div>
         )}
         {error && <span role="alert" style={{ color: K.danger }}>{error}</span>}
+        {unsavedDialog}
       </div>
     </Modal>
   );

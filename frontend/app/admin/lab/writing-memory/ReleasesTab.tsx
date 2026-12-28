@@ -24,7 +24,7 @@ import { Plus, ShieldCheck } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import {
   formatUsd, Badge, Button, ConfirmModal, DataTable, Drawer, ErrorState, K, Modal, TableSkeleton, apiGet,
-  mono, useFormat, useT, useToast, type ColumnDef,
+  mono, useFormat, useT, useToast, useUnsavedClose, type ColumnDef,
   Input, Select, Textarea, SPACE, TYPE, space,
 } from "../../../_kit";
 import { TenantSelect, useTenants } from "../../_components/TenantSelect";
@@ -386,6 +386,9 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
     onClose();
   }
 
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    [reason, ref, ev.r0, ev.eval, ev.shadow].some((x) => !!x.trim()), { saving: busy, open: !!releaseId });
+
   async function act(path: string, body: unknown, ok: (d: Release) => string) {
     if (!r) return;
     setBusy(true);
@@ -410,7 +413,7 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
   const evBad = Object.keys(evBody).length === 0 || Object.values(evBody).some((v) => !isUuid(v as string));
 
   return (
-    <Drawer open={!!releaseId} onClose={close} width={640}
+    <Drawer open={!!releaseId} onClose={() => ifClean(close)} width={640}
       title={r ? t("releaseTitle", r.release_no, r.writer, ownerOf(r)) : t("release")}>
       {q.isLoading || !r ? (q.error ? <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} />
         : <TableSkeleton rows={5} cols={2} />) : (
@@ -535,6 +538,7 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
             body={<div style={{ fontSize: TYPE.small, lineHeight: 1.5 }}>{t("rollbackBody")}</div>} />
         </div>
       )}
+      {unsavedDialog}
     </Drawer>
   );
 }

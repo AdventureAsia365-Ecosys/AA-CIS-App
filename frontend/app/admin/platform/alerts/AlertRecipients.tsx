@@ -22,8 +22,9 @@ import { BellRing, Lock, MailPlus, RefreshCw, Send, Trash2 } from "lucide-react"
 import { useEffect, useMemo, useState } from "react";
 import {
   Badge, Button, ConfirmModal, DataTable, ErrorState, K, Modal, PageHeader, RADIUS, Section, apiGet, mono, sans,
-  useFormat, useLang, useT, useToast, type ColumnDef, Checkbox, Input, Select, useCanWrite, SPACE, TYPE, Callout,
+  useFormat, useLang, useT, useToast, useUnsavedClose, type ColumnDef, Checkbox, Input, Select, useCanWrite, SPACE, TYPE, Callout,
 } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import { staffErrorMessage } from "@/lib/rbac";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
 import {
@@ -169,13 +170,17 @@ function AddModal({ open, onClose, onAdded, limits, active, topics }: {
   const blockedByTypo = !!suggestion && !keepTypo;
   const noteTooLong = note.trim().length > maxNote;
 
-  const close = () => {
-    if (busy) return;
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    draftChanged({ email, note, topic }, { email: "", note: "", topic: "alerts" }), { saving: busy, open });
+  const reset = () => {
     setEmail("");
     setKeepTypo(false);
     setNote("");
+    setTopic("alerts");
     setError(null);
-    onClose();
+  };
+  const close = () => {
+    if (!busy) ifClean(() => { reset(); onClose(); });
   };
 
   const submit = async () => {
@@ -189,8 +194,7 @@ function AddModal({ open, onClose, onAdded, limits, active, topics }: {
       return;
     }
     onAdded(trimmed.toLowerCase(), String(out.data.sns_state ?? "pending"));
-    setEmail("");
-    setNote("");
+    reset();
   };
 
   return (
@@ -269,6 +273,7 @@ function AddModal({ open, onClose, onAdded, limits, active, topics }: {
         </label>
         <TopicChoice topics={topics} value={topic} onChange={setTopic} />
         {error && <Callout tone="danger" role="alert" style={NOTICE_GAP}>{error}</Callout>}
+        {unsavedDialog}
       </div>
     </Modal>
   );

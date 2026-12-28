@@ -88,10 +88,13 @@ const close = () => ifClean(onClose);
   mounted).
 - The question takes the focus on "Stay on this page" and gives it back. Enter and Escape there both stay.
 - An editor whose only input is one pick, a filter or a search does not need it.
+- In the CIS admin, an editor whose text lives in its parts (table rows, tabs, a form in a drawer) collects them with
+  `app/admin/_components/useUnsavedParts.ts` and asks once for all.
 
 ## Checks
 
-- `frontend/lib/kitForm.test.mjs`, `frontend/lib/unsavedClose.test.mjs`: the pure rules and the server render.
+- `frontend/lib/kitForm.test.mjs`, `frontend/lib/unsavedClose.test.mjs`: the pure rules and the server render. The second
+  also scans the CIS admin: a file with a dialog and a typed field uses `useUnsavedClose` or is listed with the reason.
 - `tests/e2e/visual/kit-settings.spec.ts`: focus, the footer, the leave guard, 1440 and 390.
 - `tests/e2e/admin-routes/unsaved-close.spec.ts`: the CIS admin editors that use `useUnsavedClose`.
 - The pixel baselines of the entry and its `settings-invalid` state ([kit pixel baselines](kit-pixel-baselines.md)).

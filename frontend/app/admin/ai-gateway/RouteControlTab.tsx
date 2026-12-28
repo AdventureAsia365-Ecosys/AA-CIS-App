@@ -18,8 +18,10 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ArrowDown, ArrowUp, GripVertical, X } from "lucide-react";
 import {
   ApiError, Badge, Button, DataTable, DateText, Drawer, ErrorState, Field, IconButton, K, Modal, Section, Select,
-  Spinner, Textarea, apiGet, apiSend, mono, useLocalized, useT, useToast, type ColumnDef, SPACE, TYPE,
+  Spinner, Textarea, apiGet, apiSend, mono, useLocalized, useT, useToast, useUnsavedClose, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
+import { useReportUnsaved, type ReportUnsaved } from "../_components/useUnsavedParts";
 import {
   NOTE_MAX, ROUTE_CONTROL_API, ROUTE_CONTROL_KEY, ROUTE_VERSIONS_KEY, addableOptions, draftOf, groupStages,
   isEmptyProposal, moveItem, presetPath, problemsOf, proposalBody, skippedWhere, versionPath, type ControlStage,
@@ -348,7 +350,21 @@ function missingEvidence(evidence: ChangeEvidence, rule: ReasonRule, text: strin
   return evidenceReady(evidence, rule) ? null : text;
 }
 
-export default function RouteControlTab() {
+/** The confirm dialog asks before a typed note or evidence is dropped. The route draft under it stays when the dialog closes,
+ *  and is lost only when the tab or the page is left (AiGateway asks). */
+function useConfirmClose(open: boolean, saving: boolean, note: string, evidence: ChangeEvidence, close: () => void) {
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    draftChanged({ note, evidence }, { note: "", evidence: EMPTY_EVIDENCE }), { saving, open });
+  return { cancel: () => { if (!saving) ifClean(close); }, unsavedDialog };
+}
+
+/** A saved draft is not unsaved while the new version is being read. */
+function draftUnsaved(changed: boolean, write: { isPending: boolean; data?: { version: number } }, read?: RouteControlState) {
+  const landed = (write.data?.version ?? 0) > (read?.version ?? 0);
+  return changed && !write.isPending && !landed;
+}
+
+export default function RouteControlTab({ onUnsaved }: { onUnsaved: ReportUnsaved }) {
   const t = useRc();
   const rule = useReasonRule("high_impact");
   const toast = useToast();
@@ -425,6 +441,9 @@ export default function RouteControlTab() {
         : e instanceof Error ? e.message : String(e));
     },
   });
+
+  const { cancel, unsavedDialog } = useConfirmClose(!!pending, write.isPending, note, evidence, close);
+  useReportUnsaved(onUnsaved, "routes", draftUnsaved(changed, write, state));
 
   const modelLabel = (k: string) => state?.models[k]?.label ?? k;
   const stageLabel = (s: string) => stageLabels[s] ?? STAGE_LABELS[s] ?? s;
@@ -541,13 +560,13 @@ export default function RouteControlTab() {
       <VersionsSection current={state.version} canEdit={canEdit} modelLabel={modelLabel}
         onRevert={(v) => setPending({ kind: "revert", version: v.version })} />
 
-      <Modal open={!!pending} onClose={write.isPending ? () => undefined : close} width={560}
+      <Modal open={!!pending} onClose={cancel} width={560}
         testId="route-control-confirm"
         title={pending?.kind === "preset" ? t("presetTitle", pending.label)
           : pending?.kind === "revert" ? t("revertTitle", pending.version) : t("saveTitle")}
         footer={
           <>
-            <Button variant="ghost" onClick={close} disabled={write.isPending}>{t("cancel")}</Button>
+            <Button variant="ghost" onClick={cancel} disabled={write.isPending}>{t("cancel")}</Button>
             <Button variant="primary" disabled={confirmBlocked} onClick={() => write.mutate()}
               testId="route-control-confirm-go">
               {write.isPending ? t("saving") : pending?.kind === "preset" ? t("presetApply")
@@ -589,6 +608,7 @@ export default function RouteControlTab() {
               data-testid="route-control-note" />
           </Field>
           {actionError && <p role="alert" style={{ margin: 0, fontSize: TYPE.small, color: K.danger }}>{actionError}</p>}
+          {unsavedDialog}
         </div>
       </Modal>
     </div>
