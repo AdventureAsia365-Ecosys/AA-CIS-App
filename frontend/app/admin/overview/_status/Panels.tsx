@@ -12,6 +12,7 @@ import {
 } from "@/lib/opsStatus";
 import { fmtCount } from "@/lib/numberFormat";
 import { freeLimitText } from "@/lib/opsStatusText";
+import { PageLink } from "../../../_kit/PageLink";
 import { Card, LevelGlyph, NotMeasured, WhenUp, levelColor, num, rowWrap, small, useST, type ST } from "./ui";
 import { useWords, type StatusWords } from "./words";
 import { useAccountText, useAwsAccounts } from "../../_components/useAwsAccounts";
@@ -65,7 +66,7 @@ export function JobsCard({ section, view, setView }: { section: Section<Jobs>; v
   const w = useWords();
   return (
     <Card title={t("jobsTitle")} testId="status-jobs" asOf={section.as_of} refreshS={section.refresh_s}
-      actions={<Link href="/admin/jobs" style={link}>{t("lJobs")}</Link>}>
+      actions={<PageLink href="/admin/jobs" style={link}>{t("lJobs")}</PageLink>}>
       <WhenUp section={section}>
         {(jobs) => (
           <>

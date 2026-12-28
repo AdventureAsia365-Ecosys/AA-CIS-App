@@ -8,10 +8,9 @@
 // AA-994: text in the UI language (panels.messages.ts); job kinds, statuses, scopes and endpoints stay as sent.
 
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, ErrorState, K, SkeletonBar, apiGet, formatUsd, mono, useFormat, useT, type ColumnDef,
+  PageLink, Badge, Button, DataTable, ErrorState, K, SkeletonBar, apiGet, formatUsd, mono, useFormat, useT, type ColumnDef,
   type Tone, SPACE, TYPE, Eyebrow, KpiTile, Section,
 } from "../../_kit";
 import { int, noteStyle, numStyle, panelGap, statGrid } from "./costOpsUi";
@@ -84,9 +83,10 @@ function JobCell({ jobId, job, fallback }: { jobId: string | null; job: JobView 
   return (
     <div style={{ minWidth: 0 }}>
       <div style={{ fontWeight: 600 }}>{job?.kind ?? t("jobGone")}</div>
-      <Link href={`/admin/jobs?job=${jobId}`} style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.accentDeep }}>
+      <PageLink href={`/admin/jobs?job=${jobId}`} fallback={<span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{jobId.slice(0, 8)}</span>}
+        style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.accentDeep }}>
         {jobId.slice(0, 8)}
-      </Link>
+      </PageLink>
     </div>
   );
 }

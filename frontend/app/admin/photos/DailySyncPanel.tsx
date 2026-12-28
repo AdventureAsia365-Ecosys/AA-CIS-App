@@ -2,7 +2,7 @@
 // AA-844: the daily scheduled sync, latest UTC day it ran. AA-1413: one entry per Drive source (label + country).
 // AA-1458: the marker of the night's run (start, end, folders seen, folders linked to a tour, photos), summed by the
 // API from that day's scheduled jobs (GET /admin/photos/summary last_scheduled.run). Moved out of page.tsx.
-import { Badge, Eyebrow, K, Section, SPACE, TYPE, mono, useFormat, useT, type Tone } from "../../_kit";
+import { PageLink, Badge, Eyebrow, K, Section, SPACE, TYPE, mono, useFormat, useT, type Tone } from "../../_kit";
 import { PH } from "./messages";
 
 type ScheduledCountry = {
@@ -37,7 +37,7 @@ function SourceChip({ c }: { c: ScheduledCountry }) {
       <Badge tone={statusTone(c)}>{c.status ?? t("notRun")}</Badge>
       {c.errors != null && <span style={caption}>{t("errShort", c.errors)}</span>}
       {folders && <span style={caption}>{t("folderShort", c.folders_matched ?? 0, c.folders_seen ?? 0)}</span>}
-      {c.job_id && <a href={`/admin/jobs?job=${c.job_id}`} style={{ ...inTextLink, fontSize: TYPE.caption }}>{t("job")}</a>}
+      {c.job_id && <PageLink href={`/admin/jobs?job=${c.job_id}`} style={{ ...inTextLink, fontSize: TYPE.caption }}>{t("job")}</PageLink>}
     </span>
   );
 }

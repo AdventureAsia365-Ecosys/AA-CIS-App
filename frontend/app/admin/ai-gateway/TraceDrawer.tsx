@@ -14,7 +14,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
-  formatUsd, ApiError, Badge, DataTable, DateText, Drawer, Eyebrow, Fact, FactList, K, LatencyStrip, SegmentedControl, StatusBadge,
+  PageLink, formatUsd, ApiError, Badge, DataTable, DateText, Drawer, Eyebrow, Fact, FactList, K, LatencyStrip, SegmentedControl, StatusBadge,
   TraceTimeline, apiGet, mono, serif, useT, type ColumnDef, type TimelineEvent, SPACE, TYPE,
 } from "../../_kit";
 import {
@@ -136,9 +136,9 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
             <FactList layout="rows">
               {job && (
                 <Fact label={t("traceJob")}>
-                  <span style={{ fontFamily: mono }}>{job.id}</span>{" · "}
-                  <a href={`/admin/jobs?job=${encodeURIComponent(job.id)}`} style={{ color: K.accentDeep }}>
-                    {t("traceOpenJob")}</a>
+                  <span style={{ fontFamily: mono }}>{job.id}</span>
+                  <PageLink href={`/admin/jobs?job=${encodeURIComponent(job.id)}`} style={{ color: K.accentDeep }}>
+                    {" · "}{t("traceOpenJob")}</PageLink>
                   {" · "}
                   <a href={callsHref({ job_id: job.id })} style={{ color: K.accentDeep }}>{t("tabCalls")}</a>
                 </Fact>

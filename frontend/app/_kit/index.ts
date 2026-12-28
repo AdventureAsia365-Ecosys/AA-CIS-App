@@ -179,5 +179,6 @@ export { CommandPalette } from "./CommandPalette";
 export { BottomNav } from "./BottomNav";
 export * from "./adminNav";
 export { useAdminIdentity } from "./useAdminIdentity";
+export { PageLink } from "./PageLink";
 export { useCanWrite } from "./useCanWrite";
 export { useReviewPendingCount, REVIEW_PENDING_KEY } from "./useReviewPendingCount";

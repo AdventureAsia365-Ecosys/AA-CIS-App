@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, ChevronRight, Download, X, Trash2, RotateCcw } from "lucide-react";
 import {
-  formatUsd, Button,
+  PageLink, formatUsd, Button,
   PageFrame, PageFrameHeader, PageHeader, useFormat, useIsPhone, useAdminIdentity, useT, type Translator,
   Checkbox, Select,
   K, alpha, serif, sans, mono, Eyebrow, Badge, LoadingScreen, KpiTile, Section,
@@ -1412,7 +1412,7 @@ function MasterContentPageInner() {
             <div>
               {/* AA-687 — the background jobs for this tour (atomize, tenant rewrites). */}
               <div style={{ padding: `0 0 ${SPACE.sm}`, fontSize: TYPE.caption }}>
-                <a href={`/admin/jobs?tour_id=${tourId}`} style={{ color: K.accentDeep }}>{t("jobsLink")}</a>
+                <PageLink href={`/admin/jobs?tour_id=${tourId}`} style={{ color: K.accentDeep }}>{t("jobsLink")}</PageLink>
               </div>
               {vLoading ? (
                 <div style={{ padding: `${SPACE.md} 0`, fontSize: TYPE.caption, color: K.muted }}>{t("loadingVersions")}</div>

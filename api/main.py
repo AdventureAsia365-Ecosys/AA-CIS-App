@@ -717,7 +717,7 @@ async def _verify_admin(request: Request, db: asyncpg.Pool):
             admin_id=identity.admin_id, username=identity.username, role=identity.role, valid=True,
             email=identity.email, display_name=identity.display_name, auth=staff_identity.AUTH_COGNITO,
             capabilities=sorted(identity.capabilities), custom_role_label=identity.custom_label,
-            **(await _role_tabs_fields(identity.role)),
+            **(await _role_tabs_fields(identity.role, identity)),
         )
 
     if not staff_identity.legacy_login_enabled():
@@ -747,10 +747,11 @@ async def _verify_admin(request: Request, db: asyncpg.Pool):
     )
 
 
-async def _role_tabs_fields(role: str) -> dict:
+async def _role_tabs_fields(role: str, identity: object = None) -> dict:
     """AA-1431: ``role_tabs`` (every narrowed role's tabs) and ``tabs`` (this role's, None = no narrowing) of the
-    verify-admin answer; never raises (api/core/role_tabs.matrix serves the compiled default on a read error)."""
-    tabs_by_role = await role_tabs.matrix()
+    verify-admin answer; never raises (api/core/role_tabs.matrix serves the compiled default on a read error).
+    AA-1110: with the business owner's verified ``identity``, ``role_tabs`` also holds ``admin``: her shorter menu."""
+    tabs_by_role = await role_tabs.session_matrix(identity)
     return {"role_tabs": tabs_by_role, "tabs": role_tabs.tabs_for(role, tabs_by_role)}
 
 # AA-911 (root ADR 0019 d23, S271): the CIS -> AA-Booking sign-in bridge is retired. POST /auth/booking-token and

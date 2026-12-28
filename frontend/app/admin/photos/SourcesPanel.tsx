@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Badge, Button, Callout, CountrySelect, DataTable, DateText, Drawer, Field, Input, K, LinkButton, Section, Select,
+  PageLink, Badge, Button, Callout, CountrySelect, DataTable, DateText, Drawer, Field, Input, K, LinkButton, Section, Select,
   SPACE, TYPE, mono, useT, useToast, useUnsavedClose, type ColumnDef, type Tone,
 } from "../../_kit";
 import { draftChanged } from "@/lib/draftChanged";
@@ -150,8 +150,8 @@ function SourcesTable({ sources, mayBulk, busy, onSync, onToggle }: {
           {s.last_walk_at ? <DateText value={s.last_walk_at} withTime /> : <span style={{ color: K.muted }}>{t("never")}</span>}
           {s.job_status && (
             <div><Badge tone={JOB_TONE[s.job_status] ?? "neutral"}>{s.job_status}</Badge>{" "}
-              {s.job_id && <a href={`/admin/jobs?job=${s.job_id}`} style={{ fontSize: TYPE.caption, color: K.accentDeep,
-                textDecoration: "underline" }}>{t("job")}</a>}
+              {s.job_id && <PageLink href={`/admin/jobs?job=${s.job_id}`} style={{ fontSize: TYPE.caption, color: K.accentDeep,
+                textDecoration: "underline" }}>{t("job")}</PageLink>}
             </div>
           )}
           {s.last_error && (

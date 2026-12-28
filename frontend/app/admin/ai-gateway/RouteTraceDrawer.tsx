@@ -10,7 +10,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  formatUsd, ApiError, Badge, Drawer, Fact, FactList, K, TraceTimeline, apiGet, formatDuration, mono, useT, type TimelineEvent, SPACE, TYPE,
+  PageLink, formatUsd, ApiError, Badge, Drawer, Fact, FactList, K, TraceTimeline, apiGet, formatDuration, mono, useT, type TimelineEvent, SPACE, TYPE,
 } from "../../_kit";
 import {
   ROUTE_KEY, SKIPPED_STATUS, attemptTone, outcomeTone, rungLabel, tracePath, type RouteTarget, type RouteTrace,
@@ -86,8 +86,8 @@ export default function RouteTraceDrawer({ target, onClose }: { target: RouteTar
                   <span style={{ fontFamily: mono }}>{formatDuration(data.latency_ms)}</span></Fact>
                 {data.job_id && (
                   <Fact label={t("drawerJob")}>
-                    <a href={`/admin/jobs?job=${encodeURIComponent(data.job_id)}`}
-                      style={{ color: K.accentDeep, fontFamily: mono, overflowWrap: "anywhere" }}>{data.job_id}</a>
+                    <PageLink href={`/admin/jobs?job=${encodeURIComponent(data.job_id)}`} fallback={data.job_id}
+                      style={{ color: K.accentDeep, fontFamily: mono, overflowWrap: "anywhere" }}>{data.job_id}</PageLink>
                   </Fact>
                 )}
               </FactList>
