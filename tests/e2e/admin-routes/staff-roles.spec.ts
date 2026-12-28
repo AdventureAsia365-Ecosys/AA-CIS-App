@@ -229,6 +229,9 @@ test("staff for the business owner: she adds with her roles, locks and unlocks, 
 
   await page.goto("/admin/platform/staff", { waitUntil: "load" });
   await page.getByRole("button", { name: /add staff/i }).click();
+  await expect(page.getByTestId("staff-create-access")).toHaveValue("");   // nobody gets a role by default
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Create account" })).toBeDisabled();
+  await expect(page.locator("#staff-create-role")).toHaveCount(0);
   await page.getByTestId("staff-create-access").selectOption("custom");
   await expect(page.locator("#staff-create-role option")).toHaveText(["Content Team", "Support"]);
   await clean(page, "business-owner-add", "[role=dialog]");

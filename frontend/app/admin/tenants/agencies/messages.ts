@@ -26,7 +26,7 @@ export const AGENCIES = defineMessages(
     title: "CRM agencies",
     crumbTenants: "Tenants",
     description:
-      "Each agency's status, owner and usage, and the support actions. Trips, sales and revenue are not shown. The page loads when you open it; press Refresh for newer figures.",
+      "Each agency's status, owner and usage. Trips, sales and revenue are not shown. The page loads when you open it; press Refresh for newer figures.",
     loading: "Loading…",
     refresh: "Refresh",
     createAgency: "Create agency",
@@ -75,7 +75,7 @@ export const AGENCIES = defineMessages(
     title: "Đại lý CRM",
     crumbTenants: "Tenant",
     description:
-      "Trạng thái, chủ sở hữu, mức sử dụng của từng đại lý và các thao tác hỗ trợ. Trang này không hiện chuyến đi, doanh số hay doanh thu. Dữ liệu tải khi mở trang; bấm Làm mới để lấy số mới hơn.",
+      "Trạng thái, chủ sở hữu, mức sử dụng của từng đại lý. Trang này không hiện chuyến đi, doanh số hay doanh thu. Dữ liệu tải khi mở trang; bấm Làm mới để lấy số mới hơn.",
     loading: "Đang tải…",
     refresh: "Làm mới",
     createAgency: "Tạo đại lý",
