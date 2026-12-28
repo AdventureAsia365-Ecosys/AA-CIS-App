@@ -195,3 +195,60 @@ def test_two_callers_share_one_validity_read_and_a_fix_meanwhile_is_not_hidden(m
         await validity_cache.read(_Pool(), None)
         assert len(loads) == 3   # the answer read before the fix was not kept
     asyncio.run(main())
+
+
+def test_an_older_report_is_shown_at_once_while_the_next_is_read(monkeypatch):
+    """AA-1314: past the minute the caller gets the old answer without waiting and one background read replaces it; a
+    failed read keeps the old answer; after a fix, or when the answer is too old to show, the caller waits."""
+    reads, clock, broken = [], [1000.0], []
+    gate = asyncio.Event()
+
+    async def load(_conn, country):
+        reads.append(country)
+        await gate.wait()
+        if broken:
+            raise OSError("no database")
+        return [], []
+
+    async def findings(_tours, _comps):
+        return {"read": len(reads)}, []
+
+    monkeypatch.setattr(validity, "load", load)
+    monkeypatch.setattr(validity, "findings", findings)
+    monkeypatch.setattr(validity_cache.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(validity_cache, "_answers", {})
+    monkeypatch.setattr(validity_cache, "_refreshing", {})
+
+    async def main():
+        monkeypatch.setattr(validity_cache, "_lock", asyncio.Lock())
+
+        async def shown():
+            return (await validity_cache.read(_Pool(), None))[0]["read"]
+
+        async def settle():
+            gate.set()
+            await asyncio.gather(*validity_cache._refreshing.values())
+            await asyncio.sleep(0)
+
+        gate.set()
+        assert await shown() == 1
+        gate.clear()
+        clock[0] += validity_cache.KEEP_S + 1
+        assert [await shown(), await shown()] == [1, 1]   # the gate is closed: neither waited
+        await settle()
+        assert await shown() == 2 and len(reads) == 2      # two callers, one background read
+        clock[0] += validity_cache.KEEP_S + 1
+        broken.append(True)
+        assert await shown() == 2
+        await settle()
+        assert await shown() == 2                          # the failed read left the old answer
+        await settle()
+        broken.clear()
+        validity_cache.clear()
+        n = len(reads)
+        assert await shown() == n + 1                      # a fix was written: a new read, waited for
+        clock[0] += validity_cache.SHOW_S + 1
+        assert await shown() == n + 2                      # too old to show
+        assert not validity_cache._refreshing
+    # the clock is patched for the module only through its own name, so the loop's timers are not used here
+    asyncio.run(main())

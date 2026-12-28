@@ -54,7 +54,7 @@ export const PL = defineMessages(
     allCountries: "All countries",
     allChecks: "All checks",
     allReasons: "All reasons",
-    findings: (n: number) => `${n} findings`,
+    findings: (n: number) => (n === 1 ? "1 finding" : `${n} findings`),
     previewFix: (what: string) => `Preview fix (${what})`,
     dryRun: "Dry run",
     applied: "Applied",
