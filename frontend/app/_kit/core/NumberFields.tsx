@@ -67,6 +67,15 @@ function spinAria(value: string, min: NumberLimit, max: NumberLimit) {
   };
 }
 
+/** The mark and the tooltip of a value that is not accepted; without one the Field around it decides. */
+function noteAria(error: string | null, own: { invalid?: boolean; title?: string }) {
+  return { invalid: own.invalid || !!error || undefined, title: own.title ?? error ?? undefined };
+}
+
+function joinIds(...ids: (string | null | undefined)[]): string | undefined {
+  return ids.filter(Boolean).join(" ") || undefined;
+}
+
 /** +1 for ArrowUp, -1 for ArrowDown, 0 for every other key and for a key with a modifier. */
 function arrowOf(e: KeyboardEvent): 1 | -1 | 0 {
   if (e.altKey || e.ctrlKey || e.metaKey) return 0;
@@ -116,7 +125,6 @@ export function NumberStepper({
   const locked = !!rest.disabled || !!rest.readOnly;
   const up = stepValue(value, step, min, max);
   const down = stepValue(value, `-${step}`, min, max);
-  const describe = [describedBy, unit && `${id}-unit`, error && `${id}-error`].filter(Boolean).join(" ");
   const button = { nameId, ariaLabel, small: size === "sm" };
 
   function onArrow(e: KeyboardEvent<HTMLInputElement>) {
@@ -142,11 +150,10 @@ export function NumberStepper({
         {...spinAria(value, min, max)}
         size={size}
         value={value}
-        invalid={invalid || !!error || undefined}
-        title={title ?? error ?? undefined}
+        {...noteAria(error, { invalid, title })}
         aria-label={ariaLabel}
         aria-labelledby={nameId}
-        aria-describedby={describe || undefined}
+        aria-describedby={joinIds(describedBy, unit && `${id}-unit`, error && `${id}-error`)}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onArrow}
         style={{ flex: "1 1 auto", width: "100%", fontVariantNumeric: "tabular-nums", ...style }}
