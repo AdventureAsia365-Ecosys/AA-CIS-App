@@ -69,10 +69,82 @@ const version = { id: VERSION_ID, tenant_id: "t-1", tenant_name: "Corran Ridge T
   flagged_sentences: [{ ...flagged("s1", ONE, 0), field: "summary", index: null }, { ...flagged("s2", TWO, ONE.length + 1), field: "summary", index: null }],
   admin_edits: [], editable: true, edit_block_reason: null, tenant_copy: tenantCopy, judge_breakdown: null };
 
+// ── the last group: batches, writing rules, metrics, photo sources, place cards, settings, staff, supply content ────
+const rule = (id: string, text: string) => ({ rule_id: id, kind: "style", scope: "platform", tenant_id: null, writer: "t2", applies_to: [],
+  reason_code: null, gate_class: null, cluster_key: `example-${id}`, rule_text: text, replacement: null, match_phrases: ["example"],
+  token_estimate: 5, status: "candidate", signal_ids: [], support_signals: 3, support_pieces: 3, support_tenants: 0, support_reviewers: 0,
+  lint: {}, drafted_by: null, expires_at: AT, rejected_by: null, rejected_reason: null, created_at: AT });
+const rules = [rule("rule-1", "The first invented rule."), rule("rule-2", "The second invented rule.")];
+const ruleDetail = (r: (typeof rules)[number]) => ({ ...r, provenance: [], l0_activation: null, r0_fresh: false });
+const stops = (n: number) => ({ release_id: `rel-${n}`, writer: "t9_social", scope: "platform", tenant_id: null, release_no: n,
+  stops: [{ code: "reflag_over_8pct", value: 1, baseline: 0, n: 9 }], kept: [], after_writes: 9, before_writes: 9 });
+const metrics = { items: [{ report_id: "rep-1", week_start: "2026-11-30", trigger: "schedule", created_at: AT, kpis: { writers: {},
+  learning_spend: { month_spent_usd: 1, month_cap_usd: 25, share: null } }, soft_stops: [stops(7), stops(8)], actions: [],
+  rules: { expired: [], reconfirmed: [] }, project_stop: { flagged: [], rule: "" }, disagreements: 0 }], soft_stop_codes: [] };
+
+/** POST photos/sources/preview: a folder that can be read, with one folder in it. */
+export const sourcePreview = { drive_id: "drive-example-1", readable: true, name: "Example folder", is_folder: true, existing: null,
+  suggested_country_iso2: null, suggested_kind: null, folders: 1, photos: 2, distinct_md5: 2, sheets: 0, max_depth: 1, complete: true,
+  skipped: {}, children: [{ id: "child-1", name: "Inner folder", source_id: null }], children_total: 1, nested_sources: [] };
+
+const card = { card_id: "card-1", display_name: "Quillmoor Pier", locality: null, region: null, country: "Velmora", naming_note: null,
+  facts: [{ text: "An invented place fact.", kind: "what_it_is" }], status: "auto_checked", cost_usd: 0, verified_by: null, verified_at: null,
+  created_at: AT, atoms: 1 };
+const cardDetail = { ...card, updated_at: AT, fact_kinds: ["what_it_is"],
+  fact_rows: [{ index: 0, kind: "what_it_is", text: "An invented place fact.", in_writer_seed: true }] };
+
+const STAFF_ID = "00000000-0000-4000-8000-000000000515";
+export const staffRow = { id: STAFF_ID, username: "person-2", role: "content", is_active: true, created_at: AT, updated_at: AT,
+  email: "person-2@example.com", display_name: "Second Person", is_owner: false, last_login_at: null, linked: true, booking_role: null,
+  crm_roles: [], breakglass: false, custom_role: null, custom_role_label: null, is_business_owner: false };
+
+/** The open proposal of one setting, for the note of the person who decides. */
+export const settingProposal = { id: "prop-1", key: "cis.example.two", tenant_id: null, value: 6, version: 2, status: "proposed",
+  effective_from: null, proposed_by: "admin:u-9", proposed_by_name: "Another Person", proposed_at: AT, reason: "An invented reason.",
+  evidence_ref: null, self_approved: false, decided_by: null, decided_at: null, decision_note: null, previous_value: 5 };
+
+export const SUPPLY_ID = "00000000-0000-4000-8000-000000000516";
+const supplyDraft = { id: "ver-1", content_version: 2, supply_version: 1, origin: "llm", description: "An invented hotel text.", highlights: [],
+  good_to_know: [], photos: [], status: "draft", based_on_version_id: null, llm_job_id: null, created_by: null, created_at: AT,
+  reviewed_by: null, reviewed_at: null, review_note: null };
+const supply = { entity: { id: SUPPLY_ID, source_system: "booking", source_id: "h-1", entity_type: "hotel", service_type: null,
+  title: "Osmere Lodge", country_code: null, facts: {}, applied_supply_version: 1, active: true, content_status: "in_review",
+  published_version_id: null, created_at: AT, updated_at: AT }, versions: [supplyDraft], current_draft: supplyDraft, published: null,
+  diff_base_version: null, diff: [], media: [], edit_in_booking_path: "/supply" };
+
+const usageTotals = { requests: 1, ledger_rows: 1, tokens_in: 1, tokens_out: 1, cache_read_tokens: 0, cache_write_tokens: 0,
+  reasoning_tokens: 0, cost_usd: 1, avg_latency_ms: null, p95_latency_ms: null, error_rate: null, fallback_rate: null, cost_per_tour: null,
+  cost_per_piece: null };
+const usage = { generated_at: AT, timezone: "Asia/Ho_Chi_Minh", range: { key: "7d", from: "2026-11-26", to: "2026-12-02", from_utc: AT,
+  to_utc: AT }, granularity: "day", group: ["provider"], filters: {}, sort: { key: "cost_usd", dir: "desc" }, rows: [], truncated: false,
+  groups: 0, series: [], totals: usageTotals, labels: { tenant: {} }, crm: { status: "ok" }, rollup: null, notes: [] };
+
+const lastReads = (tenantId: string): Record<string, unknown> => ({
+  "ai-gateway/batches": { batches: [], totals: { batches: 0, spend_usd: 0, standard_usd: 0, saved_usd: 0, open: 0 }, lane_closed_reason: null },
+  "writing-memory/candidates": { items: rules, total: 2, limit: 200, offset: 0 },
+  "writing-memory/candidates/rule-1": ruleDetail(rules[0]), "writing-memory/candidates/rule-2": ruleDetail(rules[1]),
+  "writing-memory/metrics": metrics, "writing-memory/disagreements": { items: [] },
+  "photos/summary": { countries: [], totals: { photos: 0, with_file: 0, with_tour: 0, with_destination: 0, unmatched: 0, rejected: 0,
+    errors: 0, tour_folders: 0, tours_covered: 0, active_tours: 0, destinations: 0, destinations_with_cover: 0, source_bytes: 0, manual: 0 },
+    last_job: null, last_scheduled: null },
+  "photos/sources": { sources: [] },
+  "content-quality/place-cards": { data: [card], total: 1 }, "content-quality/place-cards/duplicates": { data: [], total: 0 },
+  "content-quality/place-cards/card-1": cardDetail,
+  [`platform/staff/${STAFF_ID}`]: staffRow,
+  "settings/registry/cis.example.two/history": { key: "cis.example.two", tenant_id: null, history: [settingProposal] },
+  [`supply-content/${SUPPLY_ID}`]: supply,
+  [`tenants/${tenantId}/addon-requests`]: { pending: 1, items: [{ request_id: "req-1", product: "crm", status: "pending", note: null,
+    requested_by: "person-3", requested_at: AT, decided_at: null, decided_by: null, decision_note: null, plan_key: null, provision_job_id: null }] },
+  "usage-explorer/query": usage, "usage-explorer/views": { views: [], limit: 20 },
+  "usage-explorer/invoices": { month: "2026-11", from: "2026-11-01", to: "2026-11-30", rows: [], missing: "" },
+});
+
 /** GET answers by path, for the tenant of the spec. */
 export const moreReads = (tenantId: string): Record<string, unknown> => ({
+  ...lastReads(tenantId),
   "ai-gateway/connection-budgets": connectionBudgets,
-  "ai-gateway/route-control": routeControl, "ai-gateway/route-control/versions": { versions: [] },
+  "ai-gateway/route-control": routeControl, "ai-gateway/route-control/versions": { versions: [{ version: 3, created_at: AT, created_by: "u-9",
+    created_by_name: "Another Person", created_by_kind: "staff", action: "save", preset: null, reverted_from: null, note: null, diff: [] }] },
   "content-workspace/options": { countries: [], limits: { bulk_max: 50 } },
   "content-workspace/supplier-links": { items: [{ tour_id: "tour-1", name: "Quillmoor Coast", provider: "Example DMC", country: "Velmora",
     live: true, entry_origin: "import", suggestion: null }], total: 1, unlinked: 1, with_suggestion: 0, linked: 0, suppliers_available: true },

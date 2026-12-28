@@ -538,7 +538,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
         onRetry={() => refetch()}
         searchable
         searchPlaceholder={t("searchTours")}
-        enableSelection
+        enableSelection={canAct}
         enableSavedViews
         enableCsv
         csvFilename="review-queue"

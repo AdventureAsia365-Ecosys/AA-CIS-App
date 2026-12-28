@@ -5,7 +5,9 @@
 // in. A real browser as the administrator on the stub API; every answer below is invented.
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { moreReads, PIECE_ID, routePreview, VERSION_ID } from "./fixtures/unsaved-editors";
+import {
+  moreReads, PIECE_ID, routePreview, settingProposal, sourcePreview, staffRow, SUPPLY_ID, VERSION_ID,
+} from "./fixtures/unsaved-editors";
 
 const TENANT = "00000000-0000-4000-8000-000000000402";
 const AT = "2026-12-02T08:00:00Z";
@@ -72,6 +74,7 @@ const setting = { key: "cis.example.one", app: "cis", area: "publish", label: "E
   value_type: "int", unit: null, min_value: 1, max_value: 10, allowed_values: null, default_value: 5, scope_kind: "platform", impact: "high",
   approval: "single", evidence_required: false, env_override: null, cache_s: 30, enforced: true, guide: null, value: 5, source: "default",
   version: null, overridden_by_env: false, env_ignored: null, refused: null, last_change: null, proposals: [], tenant_overrides: [] };
+const settingToDecide = { ...setting, key: "cis.example.two", label: "Second example limit", proposals: [settingProposal] };
 const fact = { fact_id: "fact-1", scope: "platform", kind: "award", title: "Example award", body: "An invented fact.",
   provenance: "Example register", country: null, stated_on: null, valid_until: null, updated_by: null, created_at: AT, updated_at: AT, expired: false };
 const pack = { content_id: "c-1", kind: "prep_pack", locale: "en", group_key: "example-pack", state: "draft", published_version: null,
@@ -94,7 +97,7 @@ const claim = { claim_hash: "h1", anchor_label_id: "l1", writer: "a1", field: "b
 type Api = { reads: Record<string, unknown>; writes: Record<string, unknown>; sent: { path: string; body: unknown }[] };
 const READS: Record<string, unknown> = {
   ...moreReads(TENANT),
-  "platform/staff": { staff: [], total: 0, active: 0, active_by_role: {}, crm_roles_available: true,
+  "platform/staff": { staff: [staffRow], total: 1, active: 1, active_by_role: { content: 1 }, crm_roles_available: true,
     viewer: { auth: "cognito", admin_id: "a", is_owner: true, can_write: true } },
   "platform/presets": { presets: [preset], available: true, can_edit: true }, "platform/roles": roles, "platform/roles/cis": roleEditor,
   "plans": { plans: [plan, crmPlan], assignable_tiers: ["starter"], enabled_currencies: ["USD"] }, "plans/features": { features: [feature] },
@@ -114,7 +117,7 @@ const READS: Record<string, unknown> = {
   "platform/compliance/exceptions": { exceptions: [], counts: {}, max_days: 90, two_person_approval: true, viewer: "a" },
   "platform/compliance/reviews": { reviews: [], current_period: "2026-12-01", current_recorded: false, max_age_days: 35 },
   "overview/incidents": { incidents: [incident], open: 1, lessons_url: "https://example.com/lessons" }, "overview/incidents/7": incidentDetail,
-  "settings/registry": { app: "cis", areas: ["publish"], settings: [setting], two_person_approval: false, reader_error: null },
+  "settings/registry": { app: "cis", areas: ["publish"], settings: [setting, settingToDecide], two_person_approval: false, reader_error: null },
   "facts": { facts: [fact], kinds: ["award"], count: 1 }, "facts/fact-1/history": { history: [] },
   "aa-content": { items: [], total: 0, limit: 25, offset: 0 }, "aa-content/groups/example-pack": { group_key: "example-pack", items: [pack] },
   "aws-bills": bills, "writing-memory/claim-labels/sets": { sets: [claimSet] },
@@ -144,6 +147,8 @@ async function serve(page: Page, base: string, writes: Api["writes"] = {}): Prom
   return api;
 }
 
+const TEXT = "Typed by the check, long enough for a rule.";
+
 type Editor = {
   name: string; url: string;
   open: (page: Page) => Promise<void>;
@@ -161,6 +166,7 @@ const click = (id: string) => (page: Page) => page.getByTestId(id).click();
 const button = (name: string, exact = true) => (page: Page) => page.getByRole("button", { name, exact }).first().click();
 const label = (name: string | RegExp) => (page: Page) => page.getByRole("dialog").last().getByLabel(name).first();
 const row = (text: string) => (page: Page) => page.getByRole("cell", { name: text }).first().click();
+const text = (value: string) => (page: Page) => page.getByText(value, { exact: true }).filter({ visible: true }).first().click();   // a table is cards on a phone
 const inDialog = (name: string) => (page: Page) => page.getByRole("dialog").last().getByRole("button", { name, exact: true }).click();
 const FILE = { name: "example.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from("example") };
 const T360 = `/admin/tenants/${TENANT}?tab=`;
@@ -245,15 +251,42 @@ const EDITORS: Editor[] = [
   { name: "a compliance flag", url: "/admin/tenant-qa/compliance", open: row("Example piece"), field: label(/^Reason/) },
 ];
 
+/** AA-1484, the last group: each one at 1440 and at 390 px. */
+const LAST_EDITORS: Editor[] = [
+  { name: "a batch", url: "/admin/ai-gateway?tab=batches", open: click("batch-send-open"), field: byId("batch-send-tours"), typed: "tour-1" },
+  { name: "the reason to keep a release", url: "/admin/lab/writing-memory?tab=metrics", open: button("Keep"), field: label(/^Why keep it/),
+    save: { writes: { "writing-memory/releases/rel-7/keep": {} }, go: inDialog("Keep") } },
+  { name: "the reason to reject a rule", url: "/admin/lab/writing-memory?tab=candidates", open: text("The first invented rule."),
+    field: (p) => p.getByRole("dialog").getByPlaceholder(/^Why reject it/) },
+  { name: "a status acknowledgement", url: "/admin/overview", open: click("status-att-forecast-actions_cache:AA-CIS-App-ack-btn"), field: byId("status-ack-reason"),
+    save: { writes: { "overview/status/acks": {} }, go: click("status-ack-save") } },
+  { name: "a photo source", url: "/admin/photos?tab=sources", open: button("Add source"), field: label(/^Drive folder link/) },
+  { name: "the facts of a place card", url: "/admin/places/cards", open: button("Facts"), field: (p) => p.getByRole("dialog").locator("textarea").first() },
+  { name: "the note on a setting proposal", url: "/admin/platform/settings?app=cis&key=cis.example.two", open: button("Review"), field: label(/^Note/),
+    save: { writes: { "settings/registry/proposals/prop-1/approve": {} }, go: click("settings-approve") } },
+  { name: "a sign-in reset", url: `/admin/platform/staff/${staffRow.id}`, open: click("staff-reset-sign-in"), field: byId("staff-reset-reason") },
+  { name: "a supply text", url: `/admin/supply-content/${SUPPLY_ID}`, open: button("Edit (new version from v2)"), field: label(/^Description/) },
+  { name: "a rejected supply text", url: `/admin/supply-content/${SUPPLY_ID}`, open: (p) => p.getByTestId("supply-reject").getByRole("button").click(),
+    field: label(/^Note/) },
+  { name: "a declined add-on request", url: `${T360}subscription`, open: (p) => p.getByTestId("addon-request-actions-req-1").getByRole("button", { name: "Decline" }).click(),
+    field: label(/^Reason/), save: { writes: { [`tenants/${TENANT}/addon-requests/req-1/decline`]: {} }, go: click("addon-request-decline-submit") } },
+  { name: "a saved usage view", url: "/admin/usage", open: button("Save view"), field: label(/^Name/),
+    save: { writes: { "usage-explorer/views": { id: "v-1", name: TEXT, query: {}, created_at: AT, updated_at: AT } }, go: inDialog("Save") } },
+];
+const CASES: { e: Editor; at?: readonly [number, number] }[] = [
+  ...EDITORS.map((e) => ({ e })),
+  ...LAST_EDITORS.flatMap((e) => ([[1440, 900], [390, 844]] as const).map((at) => ({ e, at }))),
+];
+
 const question = (page: Page) => page.getByTestId("unsaved-close-confirm");
 const stay = (page: Page) => question(page).getByRole("button", { name: "Stay" }).click();
 const leave = (page: Page) => question(page).getByRole("button", { name: "Leave" }).click();
-const TEXT = "Typed by the check, long enough for a rule.";
 
 test.setTimeout(90_000);
 
-for (const e of EDITORS) {
-  test(`${e.name}: closes at once unchanged, asks once something is typed`, async ({ page, baseURL }) => {
+for (const { e, at } of CASES) {
+  test(`${e.name}${at ? ` (${at[0]}px)` : ""}: closes at once unchanged, asks once something is typed`, async ({ page, baseURL }) => {
+    if (at) await page.setViewportSize({ width: at[0], height: at[1] });
     await serve(page, baseURL ?? "http://localhost:3001", e.save?.writes);
     await page.goto(e.url, { waitUntil: "load" });
     const field = e.field(page);
@@ -277,7 +310,9 @@ for (const e of EDITORS) {
     // the x, Cancel and a press outside ask as Escape does
     const buttons = await page.getByRole("dialog").last().getByRole("button", { name: /^(Cancel|Close)$/ }).all();
     expect(buttons.length).toBeGreaterThan(0);
-    for (const go of [...buttons.map((b) => () => b.click()), () => page.mouse.click(4, 4)]) {
+    // a drawer fills a phone; its width, not a point: a point is still beside a drawer that slides in
+    const outside = await page.getByRole("dialog").last().evaluate((d) => (d as HTMLElement).offsetWidth < window.innerWidth);
+    for (const go of [...buttons.map((b) => () => b.click()), ...(outside ? [() => page.mouse.click(4, 4)] : [])]) {
       await go();
       await stay(page);
       await expect(question(page)).toHaveCount(0);
@@ -303,7 +338,7 @@ for (const e of EDITORS) {
 }
 
 async function openEditor(page: Page, name: string): Promise<Locator> {
-  const e = EDITORS.find((x) => x.name === name)!;
+  const e = [...EDITORS, ...LAST_EDITORS].find((x) => x.name === name)!;
   await page.goto(e.url, { waitUntil: "load" });
   await e.open(page);
   const field = e.field(page);
@@ -526,6 +561,158 @@ test("changed routes are kept until the person leaves the tab", async ({ page, b
   await budgets.click();
   await expect(order).toBeHidden();
   await expect(question(page)).toHaveCount(0);
+});
+
+test("a revert asks before it replaces changed routes", async ({ page, baseURL }) => {
+  const api = await serve(page, baseURL ?? "http://localhost:3001", { "ai-gateway/route-control/preview": routePreview });
+  await page.goto("/admin/ai-gateway?tab=controls", { waitUntil: "load" });
+  const order = page.getByTestId("route-control-order-mode");
+  const revert = click("route-version-revert-3");
+  const dialog = page.getByTestId("route-control-confirm");
+  await revert(page);                                             // nothing changed: the revert dialog opens at once
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await order.selectOption("aws_first");
+  await revert(page);
+  await stay(page);
+  await expect(dialog).toBeHidden();
+  await expect(order).toHaveValue("aws_first");
+  await revert(page);
+  await leave(page);
+  await expect(dialog).toBeVisible();
+  expect(api.sent.filter((x) => x.path.endsWith("/revert"))).toEqual([]);
+});
+
+for (const [what, open, apply, path] of [
+  ["an import", async (page: Page) => {
+    await click("refprice-import")(page);
+    await page.getByTestId("refprice-import-modal").locator('input[type="file"]').setInputFiles(FILE);
+    await click("refprice-import-check")(page);
+  }, "refprice-import-apply", "reference-prices/import"],
+  ["a parse", click("refprice-parse"), "refprice-parse-apply", "reference-prices/parse"],
+] as const) {
+  test(`${what} asks before it reads the prices again under typed ones`, async ({ page, baseURL }) => {
+    const plan = { dry_run: true, applied: 1, summary: { rows: 1, changes: 1, errors: 0 }, rows: [], would_create: 1, would_update: 0,
+      unparseable: 0, needs_review: 0, sample: [] };
+    const api = await serve(page, baseURL ?? "http://localhost:3001", { [path]: plan });
+    const applied = () => api.sent.filter((x) => x.path === path && !(x.body as { dry_run: boolean }).dry_run).length;
+    const ask = page.getByTestId("refprice-apply-confirm");
+    await page.goto("/admin/reference-prices", { waitUntil: "load" });
+    const amount = page.locator("#refprice-ref-1-amount");
+    await amount.fill("120");
+    await open(page);
+    await click(apply)(page);
+    await expect(ask).toBeVisible();
+    await page.keyboard.press("Escape");                          // answers the question, the dialog under it stays
+    await expect(ask).toHaveCount(0);
+    await expect(question(page)).toHaveCount(0);
+    await expect(page.getByTestId(apply)).toBeVisible();
+    await expect(amount).toHaveValue("120");
+    expect(applied()).toBe(0);
+    await click(apply)(page);
+    await ask.getByRole("button", { name: "Apply, lose typed prices" }).click();
+    await expect(page.getByTestId(apply)).toBeHidden();
+    await expect(amount, "starts again from the saved price").toHaveValue("100");
+    expect(applied()).toBe(1);
+    await open(page);                                             // nothing typed: applies at once
+    await click(apply)(page);
+    await expect(page.getByTestId(apply)).toBeHidden();
+    await expect(ask).toHaveCount(0);
+    expect(applied()).toBe(2);
+  });
+}
+
+test("a typed reason does not show for the next rule or release", async ({ page, baseURL }) => {
+  await serve(page, baseURL ?? "http://localhost:3001");
+  const reject = await openEditor(page, "the reason to reject a rule");
+  await reject.fill(TEXT);
+  await page.keyboard.press("Escape");
+  await leave(page);
+  await row("The second invented rule.")(page);
+  await expect(reject).toHaveValue("");
+
+  // Cancel of the rule text asks as well, and only for the text
+  const dialog = page.getByRole("dialog").first();
+  await reject.fill(TEXT);
+  await dialog.getByRole("button", { name: "Edit", exact: true }).click();
+  const text = dialog.getByLabel(/^Rule/);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(question(page)).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Edit", exact: true }).click();
+  await text.fill("Another invented rule.");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await stay(page);
+  await expect(text).toHaveValue("Another invented rule.");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await leave(page);
+  await expect(reject).toHaveValue(TEXT);
+
+  const keep = await openEditor(page, "the reason to keep a release");
+  await keep.fill(TEXT);
+  await page.keyboard.press("Escape");
+  await leave(page);
+  await page.getByRole("button", { name: "Keep", exact: true }).nth(1).click();
+  await expect(keep).toHaveValue("");
+});
+
+test("a photo source: another folder asks before it replaces the typed fields", async ({ page, baseURL }) => {
+  await serve(page, baseURL ?? "http://localhost:3001", { "photos/sources/preview": sourcePreview });
+  const link = await openEditor(page, "a photo source");
+  const drawer = page.getByTestId("sources-add-drawer");
+  const name = drawer.getByLabel(/^Name shown here/);
+  const child = async () => {
+    const use = drawer.getByRole("button", { name: "Use this folder" });
+    await expect(drawer.getByText(/^Child folders/)).toBeVisible();
+    if (!(await use.isVisible())) await drawer.getByText(/^Child folders/).click();
+    await use.click();
+  };
+  await link.fill("https://drive.google.com/drive/folders/example");
+  await drawer.getByRole("button", { name: "Preview" }).click();
+  await expect(name).toHaveValue("Example folder");
+  await child();                                                  // the fields are the folder's own: nothing to ask
+  await expect(question(page)).toHaveCount(0);
+  await expect(name).toHaveValue("Inner folder");
+  await name.fill("My own name");
+  await child();
+  await stay(page);
+  await expect(name).toHaveValue("My own name");
+  await child();
+  await leave(page);
+  await expect(name).toHaveValue("Inner folder");
+});
+
+test("a read-only session reads the five pages without an edit control", async ({ page, baseURL }) => {
+  const api = await serve(page, baseURL ?? "http://localhost:3001");
+  // the same pages, read-only and not: the second round shows that the control would be there
+  for (const readOnly of [true, false]) {
+    api.reads.session = { role: "admin", read_only: readOnly, reason: readOnly ? "role" : null };
+    const control = async (target: Locator) => {
+      if (readOnly) await expect(target).toHaveCount(0); else await expect(target.first()).toBeVisible();
+    };
+    await page.goto("/admin/reference-prices", { waitUntil: "load" });
+    await expect(page.getByTestId("refprice-row-ref-1")).toBeVisible({ timeout: 20_000 });
+    await control(page.locator("#refprice-ref-1-amount"));
+    await control(page.getByTestId("refprice-import"));
+    await control(page.getByTestId("refprice-parse"));
+
+    await page.goto("/admin/review", { waitUntil: "load" });
+    await expect(page.getByTestId("review-open").first()).toBeVisible({ timeout: 20_000 });
+    await control(page.getByTestId("review-row-menu"));
+    await control(page.getByRole("row", { name: /Quillmoor Coast/ }).getByRole("checkbox"));
+
+    await page.goto("/admin/aa-content?group=example-pack", { waitUntil: "load" });
+    const panel = page.getByTestId("aa-content-panel-en");
+    await expect(panel).toBeVisible({ timeout: 20_000 });
+    await control(panel.getByRole("button", { name: /^Save (draft|as draft)/ }));
+    await control(panel.getByRole("button", { name: /^Publish/ }));
+    await control(page.getByRole("button", { name: "New content" }));
+
+    await page.goto(`${T360}subscription`, { waitUntil: "load" });
+    await expect(page.getByTestId("tenant-overrides")).toBeVisible({ timeout: 20_000 });
+    await control(page.getByTestId("lead-route-edit"));
+    await control(page.getByTestId("tp-domain-add"));
+  }
 });
 
 test("a failed save keeps the text and asks again", async ({ page, baseURL }) => {

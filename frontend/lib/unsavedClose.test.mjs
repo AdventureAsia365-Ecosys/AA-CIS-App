@@ -75,7 +75,6 @@ test("a draft differs from what was opened, not from being touched", () => {
 const ADMIN = join(FRONTEND, "app", "admin");
 const SEARCH = "the field outside or inside the dialog is a search or a filter";
 const KEEPS = "stays mounted: the typed text is still there when it opens again";
-const OPEN = "not checked yet (AA-1484 notes, Should know)";
 
 /** Files with a dialog and a typed field that do not ask, and why. A file that starts to ask leaves this list. */
 const NOT_ASKING = {
@@ -87,17 +86,6 @@ const NOT_ASKING = {
   "spend/page.tsx": SEARCH,
   "platform/roles/RoleViewStart.tsx": KEEPS,
   "tenants/_components/ViewAsStart.tsx": KEEPS,
-  "ai-gateway/BatchesTab.tsx": OPEN,
-  "lab/writing-memory/MetricsTab.tsx": OPEN,
-  "lab/writing-memory/WritingMemory.tsx": OPEN,
-  "overview/_status/Ack.tsx": OPEN,
-  "photos/SourcesPanel.tsx": OPEN,
-  "places/cards/PlaceCardFactsDrawer.tsx": OPEN,
-  "platform/settings/SettingHistory.tsx": OPEN,
-  "platform/staff/ResetSignIn.tsx": OPEN,
-  "supply-content/SupplyContentDetail.tsx": OPEN,
-  "tenants/_components/Tenant360AddOnRequests.tsx": OPEN,
-  "usage/UsageExplorer.tsx": OPEN,
 };
 
 function adminSources() {
