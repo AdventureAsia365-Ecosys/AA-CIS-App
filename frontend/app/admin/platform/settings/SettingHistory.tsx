@@ -106,6 +106,9 @@ function DecisionButtons({ busy, note, onDecide }: { busy: boolean; note: string
   );
 }
 
+/** The note counts only while there is a proposal to decide on. */
+const noteTyped = (deciding: boolean, note: string) => deciding && !!note.trim();
+
 export function HistoryModal({ item, canApprove, onClose, onDone }: {
   item: SettingItem; canApprove: boolean; onClose: () => void; onDone: () => void;
 }) {
@@ -135,7 +138,7 @@ export function HistoryModal({ item, canApprove, onClose, onDone }: {
     onDone();
   };
   const deciding = !!open && canApprove;
-  const { ifClean, unsavedDialog } = useUnsavedClose(deciding && !!note.trim(), { saving: busy });
+  const { ifClean, unsavedDialog } = useUnsavedClose(noteTyped(deciding, note), { saving: busy });
   const close = () => { if (!busy) ifClean(onClose); };
   // another scope has its own proposal: a note typed for this one does not go with it
   const showScope = (next: string | null) => {

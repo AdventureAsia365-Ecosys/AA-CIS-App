@@ -263,6 +263,23 @@ function R0Panel({ r0, fresh }: { r0: R0Result; fresh: boolean }) {
 
 type RuleDraft = { text: string; replacement: string; phrases: string };
 
+/** The text of a rule while it is edited, and the question before typed text (also `reason`) is lost. */
+function useRuleDraft(reason: string) {
+  const [draft, setDraft] = useState<RuleDraft | null>(null);
+  const [opened, setOpened] = useState<RuleDraft | null>(null);   // the text Edit started from
+  const edited = draftChanged(draft, draft && opened);
+  const { ifClean, unsavedDialog } = useUnsavedClose(edited || !!reason.trim());
+  const startEdit = (r: Rule) => {
+    const start = { text: r.rule_text, replacement: r.replacement ?? "", phrases: r.match_phrases.join("\n") };
+    setOpened(start);
+    setDraft(start);
+  };
+  const stopEdit = () => setDraft(null);
+  /** Cancel of the rule text asks for that text only: a typed reason stays anyway. */
+  const cancelEdit = () => (edited ? ifClean(stopEdit) : stopEdit());
+  return { draft, setDraft, startEdit, cancelEdit, ifClean, unsavedDialog };
+}
+
 /** Mounted for one rule: a typed reason or edit never shows for the next one. */
 function RuleDrawer({ ruleId, onClose }: { ruleId: string; onClose: () => void }) {
   const toast = useToast();
@@ -275,19 +292,10 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string; onClose: () => void }
   const { formatDateTime } = useFormat();
   const q = useQuery({ queryKey: ["wm", "rule", ruleId],
     queryFn: () => apiGet<RuleDetail>(`${WM_API}/candidates/${ruleId}`) });
-  const [draft, setDraft] = useState<RuleDraft | null>(null);
-  const [opened, setOpened] = useState<RuleDraft | null>(null);   // the text Edit started from
   const [reason, setReason] = useState("");
+  const { draft, setDraft, startEdit, cancelEdit, ifClean, unsavedDialog } = useRuleDraft(reason);
   const rule = q.data;
   const editing = draft && rule;
-  const edited = draftChanged(draft, draft && opened);
-  const { ifClean, unsavedDialog } = useUnsavedClose(edited || !!reason.trim());
-  const startEdit = (r: Rule) => {
-    const start = { text: r.rule_text, replacement: r.replacement ?? "", phrases: r.match_phrases.join("\n") };
-    setOpened(start);
-    setDraft(start);
-  };
-  const stopEdit = () => setDraft(null);
 
   async function save() {
     if (!rule || !draft) return;
@@ -348,7 +356,7 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string; onClose: () => void }
                   rows={3} style={{ width: "100%", fontSize: TYPE.small, fontFamily: mono }} /></label>
               <div style={{ display: "flex", gap: SPACE.sm }}>
                 <Button variant="primary" onClick={save}>{t("saveAndLint")}</Button>
-                <Button variant="ghost" onClick={() => (edited ? ifClean(stopEdit) : stopEdit())}>{t("cancel")}</Button>
+                <Button variant="ghost" onClick={cancelEdit}>{t("cancel")}</Button>
               </div>
             </div>
           ) : (

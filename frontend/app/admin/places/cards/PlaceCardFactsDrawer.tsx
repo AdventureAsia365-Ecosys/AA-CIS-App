@@ -38,6 +38,8 @@ function editsFrom(rows: PlaceCardFactRow[], drafts: Record<number, Draft>): Fac
   return out;
 }
 
+const unsavedFacts = (edits: FactEdit[], reason: string, saving: boolean) => !saving && (edits.length > 0 || !!reason.trim());
+
 function FactsForm({ card, onUnsaved, onSaved }: {
   card: PlaceCardDetail; onUnsaved: ReportUnsaved; onSaved: (c: PlaceCardDetail) => void;
 }) {
@@ -67,7 +69,7 @@ function FactsForm({ card, onUnsaved, onSaved }: {
       if (e instanceof ApiError && e.status === 409) qc.invalidateQueries({ queryKey: ["cq-card", card.card_id] });
     },
   });
-  useReportUnsaved(onUnsaved, "facts", (edits.length > 0 || !!reason.trim()) && !save.isPending);
+  useReportUnsaved(onUnsaved, "facts", unsavedFacts(edits, reason, save.isPending));
   const canSave = isAdmin && edits.length > 0 && !emptyText && rule.ok(reason) && !save.isPending;
 
   if (!card.fact_rows.length) return <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("noFacts")}</div>;

@@ -137,6 +137,10 @@ function Queue({ canAdmin }: { canAdmin: boolean }) {
   );
 }
 
+function KeepDialog({ target, onClose }: { target: ReleaseStops | null; onClose: () => void }) {
+  return target && <KeepModal key={target.release_id} target={target} onClose={onClose} />;
+}
+
 export default function MetricsTab() {
   const t = useT(MX);
   const toast = useToast();
@@ -264,7 +268,7 @@ export default function MetricsTab() {
           </>
         )}
       <Queue canAdmin={canAdmin} />
-      {keeping && <KeepModal key={keeping.release_id} target={keeping} onClose={() => setKeeping(null)} />}
+      <KeepDialog target={keeping} onClose={() => setKeeping(null)} />
     </div>
   );
 }

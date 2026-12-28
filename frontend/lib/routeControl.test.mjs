@@ -91,7 +91,7 @@ test("the tab is wired into the page and its writes follow the route_control acc
   assert.ok(PAGE_ACTIONS.includes("route_control"));
   assert.equal(ACTION_CAPABILITY.route_control, "ai.admin");
   const page = read("../app/admin/ai-gateway/AiGateway.tsx");
-  assert.match(page, /tab === "controls" && <RouteControlTab onUnsaved={report} \/>/);
+  assert.match(page, /tab === "controls" && <RouteControlTab onUnsaved={report} ifClean={ifClean} \/>/);
   const tab = read("../app/admin/ai-gateway/RouteControlTab.tsx");
   assert.match(tab, /usePageAccess\(\)\.can\("route_control"\)/);
   assert.doesNotMatch(tab, /<(button|select|input|textarea)\b/, "kit controls only");
