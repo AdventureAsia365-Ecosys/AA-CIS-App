@@ -85,6 +85,13 @@ export { CountrySelect, type CountrySelectProps } from "./core/CountrySelect";
 export {
   COUNTRY_CODES, countryChoices, countryCode, countryName, isCountryCode, type CountryChoice,
 } from "./core/country";
+// AA-1243 — number, percentage, day-of-year and search fields (string values, like Input) and their pure rules.
+export { NumberStepper, PercentField, type NumberStepperProps, type PercentFieldProps } from "./core/NumberFields";
+export { MonthDayField, type MonthDayFieldProps } from "./core/MonthDayField";
+export { SearchField, type SearchFieldProps } from "./core/SearchField";
+export {
+  daysInMonth, monthDayText, parseMonthDay, parseNumberText, stepValue, type NumberLimit, type NumberTextError,
+} from "./core/numberFields";
 export {
   BASE_CURRENCY, currencyCode, normaliseCurrencies, isCurrencyEnabled, currencyNotEnabled, currencyChoices,
   offeredCurrencies, defaultCurrency, type CurrencyChoice,

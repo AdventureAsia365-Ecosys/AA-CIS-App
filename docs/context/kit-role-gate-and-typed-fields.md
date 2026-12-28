@@ -1,9 +1,11 @@
-# UI kit: RoleGate and typed fields (DateField read-back, CountrySelect)
+# UI kit: RoleGate and typed fields (dates, countries, numbers, search)
 
-Reference for three kit patterns of the S300 UI audit (P2-07 RoleGate and read-only rendering, P2-09 typed fields).
+Reference for the RoleGate and the typed fields of the S300 UI audit (P2-07 RoleGate and read-only rendering, P2-09 and
+P2-10 typed fields).
 The canonical code is in `frontend/app/_kit/core` of this repo; Booking, AA-Partner and TripPlanner get byte-identical
 copies through the kit sync (root ADR 0016). See them in the kit gallery (admin Settings > UI kit, and the gated
-`/kit-gallery` route of the visual job): entries **Role gate** and **Typed fields**.
+`/kit-gallery` route of the visual job): entries **Role gate**,
+**Typed fields** and **Number, percentage, day of the year and search fields**.
 
 ## RoleGate
 
@@ -90,3 +92,100 @@ import { CountrySelect, Field } from "@/app/_kit";
 - A stored value written another way ("vn", " VN ") selects its country: the select is handed the canonical code, so an
   uncontrolled form submits "VN" instead of the empty placeholder.
 - The pure rules are in `core/country.ts` (`countryChoices`, `countryName`, `countryCode`, `COUNTRY_CODES`).
+
+## NumberStepper
+
+A number in a text box with minus and plus buttons. Pure rules: `core/numberFields.ts` (`parseNumberText`, `stepValue`).
+
+```tsx
+import { Field, NumberStepper, parseNumberText } from "@/app/_kit";
+
+<Field label="Free cancellation" hint="Before the trip starts.">
+  <NumberStepper value={days} onChange={setDays} min={limits.min} max={limits.max} unit="days" />
+</Field>
+```
+
+| Prop | Meaning |
+|---|---|
+| `value`, `onChange(value)` | The text in the box, `""` when empty. A page swaps `<Input>` without touching its state |
+| `min`, `max` | Inclusive limits, a number or a decimal string; unset means no limit. From the page's settings or API |
+| `step` | What one press adds or takes away, above 0 (default 1) |
+| `decimals` | Digits accepted after the point (default 0) |
+| `unit` | Text after the box ("days") |
+| `wrapperStyle`, `wrapperClassName` | The row of box, unit and buttons. `style` and every other `Input` prop go to the box |
+
+- What is typed is passed up as typed. Text that is no number, has too many decimals or is out of range is marked
+  invalid and is **never clamped or rounded**. A step does stay inside the limits: it lands on the limit it would pass.
+- The arithmetic is exact in decimals (0.1 + 0.2 is "0.3"), also for numbers a float cannot hold.
+- The decimal mark is a point in both languages. "12,5" is marked invalid, because "1,000" could be read two ways.
+
+**Do** check the value with `parseNumberText(value, { min, max, decimals })` before saving and send its `value`.
+**Do** say the range in the Field's hint. **Don't** write a policy limit in the page: `min` and `max` come from the API.
+**Don't** treat `onChange` as "valid": it also carries text that is marked invalid.
+
+Accessibility: role `spinbutton` with its value and limits; named by the Field's label alone; the hint, the unit and the
+reason a value is not accepted are its description. ArrowUp and ArrowDown step. The buttons are named "Increase
+<label>" and "Decrease <label>", are not Tab stops (the arrow keys do the same) and leave the focus where it is.
+
+## PercentField
+
+A `NumberStepper` with the unit "%" and two decimals.
+
+```tsx
+<Field label="Deposit"><PercentField value={percent} onChange={setPercent} min={0} max={limits.maxPercent} /></Field>
+```
+
+Props: those of `NumberStepper` without `unit`; `decimals` defaults to 2.
+
+**The value is the percentage as typed**: "12.5" means 12.5 %, never 0.125. **Do** convert in the page when the API
+stores a fraction or basis points. **Don't** pass a fraction in. It sets no limits of its own: pass `min` and `max`.
+
+Accessibility: as `NumberStepper`; "%" is part of the description.
+
+## MonthDayField
+
+A day of the year without a year (a season start, a yearly cut-off): a month select and a day select.
+
+```tsx
+<Field label="High season starts"><MonthDayField value={start} onChange={setStart} /></Field>
+```
+
+| Prop | Meaning |
+|---|---|
+| `value`, `onChange(value)` | `"MM-DD"`, or `""` when empty |
+| `size`, `disabled`, `invalid`, `aria-describedby`, `aria-required` | Reach both selects |
+| `name` | A hidden input holds the page's value for a native form |
+| `id`, `style`, `className`, `data-*`, `aria-label` | Go to the group around the selects |
+
+- The day list has the chosen month's days. 29 February can be chosen; the page decides what it means in a common year.
+- `onChange` fires only when both parts are chosen or both are cleared. A month that has no such day clears the day.
+- A stored value that is no day ("02-30") stays visible as "02-30 (not a day)" and is marked invalid.
+
+**Don't** forget that with one part chosen **the page still holds its old value**: the empty part is marked invalid, and
+a Save at that moment sends the old value. **Do** use `DateField` for a day with a year.
+
+Accessibility: a group named by the Field's label, with the selects "Month" and "Day". Month names come from the browser
+in the UI language, after hydration (numbers before, like `CountrySelect`).
+
+## SearchField
+
+A search box with an icon and a clear button.
+
+```tsx
+<SearchField aria-label="Search suppliers" value={q} onChange={setQ} />                    // filter loaded rows
+<SearchField aria-label="Search tours" value={q} onChange={setQ} onSearch={loadTours} />   // ask the API
+```
+
+| Prop | Meaning |
+|---|---|
+| `value`, `onChange(value)` | The text; fires on every key |
+| `onSearch(term)` | Fires when typing pauses, and at once on Enter and on clear |
+| `debounceMs` | That pause (default 300 ms) |
+| `wrapperStyle`, `wrapperClassName` | The box with its icon and button. Every other `Input` prop goes to the box |
+
+**Do** keep `FilterBar`'s own search on list pages (it lives in the URL). **Do** drop late answers in the page: the field
+debounces, it does not cancel requests. **Don't** use a placeholder as the only name.
+
+Accessibility: a native search input; the clear button is named "Clear search" and gives the focus back to the box.
+Escape clears the text and stops there, so a Drawer around it stays open; on an empty box Escape goes through. A kit
+`Modal` hears Escape first and closes.
