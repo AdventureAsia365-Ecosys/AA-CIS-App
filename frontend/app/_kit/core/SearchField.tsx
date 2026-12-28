@@ -16,7 +16,7 @@ import { useEffect, useRef, type ChangeEvent, type CSSProperties, type KeyboardE
 import { Search, X } from "lucide-react";
 import { IconButton } from "./Buttons";
 import { Input, type InputProps } from "./FormControls";
-import { K } from "./tokens";
+import { K, SPACE } from "./tokens";
 import { TYPED_FIELD_MESSAGES } from "./typedFields.messages";
 import { useT } from "./useI18n";
 
@@ -117,7 +117,7 @@ export function SearchField({
         onChange={type}
         onKeyDown={onKey}
         className={["aa-kit-search", className].filter(Boolean).join(" ")}
-        style={{ flex: "1 1 auto", width: "100%", ...style, paddingLeft: 34, paddingRight: 36 }}
+        style={{ flex: "1 1 auto", width: "100%", ...style, paddingLeft: SPACE["3xl"], paddingRight: SPACE["3xl"] }}
       />
       {canClear && (
         <IconButton

@@ -15,7 +15,7 @@
 // - Month names only after hydration, like CountrySelect: the server's ICU and the browser's may differ.
 
 import { useId, useState, type HTMLAttributes } from "react";
-import { HiddenFieldNote, Select, useFieldLabelId, type ControlSize } from "./FormControls";
+import { HiddenFieldNote, Select, useNameId, type ControlSize } from "./FormControls";
 import { daysInMonth, monthDayText, parseMonthDay } from "./numberFields";
 import { SPACE } from "./tokens";
 import { TYPED_FIELD_MESSAGES } from "./typedFields.messages";
@@ -34,6 +34,8 @@ function monthName(month: number, lang: "en" | "vi"): string {
 
 type Parts = { month: string; day: string };
 
+const NO_PARTS: Parts = { month: "", day: "" };
+
 export type MonthDayFieldProps = Omit<HTMLAttributes<HTMLSpanElement>, "onChange" | "defaultValue" | "children" | "role"> & {
   value: string;
   onChange: (value: string) => void;
@@ -43,15 +45,8 @@ export type MonthDayFieldProps = Omit<HTMLAttributes<HTMLSpanElement>, "onChange
   name?: string;
 };
 
-export function MonthDayField({
-  value, onChange, size = "md", invalid, disabled, name, style, "aria-describedby": describedBy,
-  "aria-invalid": ariaInvalid, "aria-required": ariaRequired, "aria-labelledby": labelledBy, ...rest
-}: MonthDayFieldProps) {
-  const t = useT(TYPED_FIELD_MESSAGES);
-  const lang = useLang();
-  const hydrated = useHydrated();
-  const noteId = useId();
-  const fieldLabelId = useFieldLabelId();
+/** What the two selects show, and how a pick becomes a value. */
+function useMonthDay(value: string, onChange: (value: string) => void) {
   // One part chosen so far; null = show the page's value.
   const [draft, setDraft] = useState<Parts | null>(null);
   // A new value from outside drops the pending part (state adjusted during render, no effect).
@@ -61,56 +56,75 @@ export function MonthDayField({
     setDraft(null);
   }
   const stored = parseMonthDay(value);
-  const parts = draft ?? (stored ? { month: String(stored.month), day: String(stored.day) } : { month: "", day: "" });
-  const unreadable = !draft && !stored && value !== "";
+  const parts = draft ?? (stored ? { month: String(stored.month), day: String(stored.day) } : NO_PARTS);
 
-  function pick(next: Parts) {
-    if (next.day && next.month && Number(next.day) > daysInMonth(Number(next.month))) next = { ...next, day: "" };
-    const text = next.month && next.day ? monthDayText(Number(next.month), Number(next.day)) : "";
-    if (!text && (next.month || next.day)) {
-      setDraft(next);
+  function pick(change: Partial<Parts>) {
+    const { month, day: picked } = { ...parts, ...change };
+    const day = Number(picked) > daysInMonth(Number(month)) ? "" : picked;
+    if (!month !== !day) {
+      setDraft({ month, day });
       return;
     }
     setDraft(null);
+    const text = month ? monthDayText(Number(month), Number(day)) : "";
     if (text !== value) onChange(text);
   }
 
+  return { parts, pick, partial: draft !== null, unreadable: !draft && !stored && value !== "" };
+}
+
+/** The twelve months by name; before hydration by number. */
+function MonthOptions() {
+  const lang = useLang();
+  const hydrated = useHydrated();
+  return MONTHS.map((m) => (
+    <option key={m} value={String(m)}>{hydrated ? monthName(m, lang) : String(m).padStart(2, "0")}</option>
+  ));
+}
+
+export function MonthDayField({
+  value, onChange, size, invalid, disabled, name, style, "aria-describedby": describedBy, "aria-invalid": ariaInvalid,
+  "aria-required": ariaRequired, "aria-label": ariaLabel, "aria-labelledby": labelledBy, ...rest
+}: MonthDayFieldProps) {
+  const t = useT(TYPED_FIELD_MESSAGES);
+  const noteId = useId();
+  const nameId = useNameId(labelledBy, ariaLabel);
+  const { parts, pick, partial, unreadable } = useMonthDay(value, onChange);
+  const describe = [describedBy, partial && noteId].filter(Boolean).join(" ") || undefined;
   const control = {
-    size, disabled, "aria-required": ariaRequired,
-    "aria-describedby": [describedBy, draft ? noteId : ""].filter(Boolean).join(" ") || undefined,
+    size, disabled, "aria-required": ariaRequired, "aria-invalid": ariaInvalid, "aria-describedby": describe,
   };
   // undefined leaves the answer to the Field around it.
-  const wrong = (missing: boolean) => invalid || ariaInvalid === true || ariaInvalid === "true" || unreadable || missing || undefined;
+  const wrong = (part: string) => invalid || unreadable || (partial && !part) || undefined;
 
   return (
     <span
       {...rest}
       role="group"
       data-kit-field="month-day"
-      aria-labelledby={labelledBy ?? (rest["aria-label"] ? undefined : fieldLabelId)}
+      aria-label={ariaLabel}
+      aria-labelledby={nameId}
       style={{ position: "relative", display: "flex", gap: SPACE.sm, minWidth: 0, ...style }}
     >
       <Select
         {...control}
         aria-label={t("month")}
         placeholder={t("month")}
-        invalid={wrong(!!draft && !draft.month)}
+        invalid={wrong(parts.month)}
         value={unreadable ? value : parts.month}
-        onChange={(e) => pick({ ...parts, month: e.target.value })}
+        onChange={(e) => pick({ month: e.target.value })}
         style={{ flex: "2 1 0" }}
       >
-        {MONTHS.map((m) => (
-          <option key={m} value={String(m)}>{hydrated ? monthName(m, lang) : monthDayText(m, 1).slice(0, 2)}</option>
-        ))}
+        <MonthOptions />
         {unreadable && <option value={value} disabled>{t("notADay", value)}</option>}
       </Select>
       <Select
         {...control}
         aria-label={t("day")}
         placeholder={t("day")}
-        invalid={wrong(!!draft && !draft.day)}
+        invalid={wrong(parts.day)}
         value={parts.day}
-        onChange={(e) => pick({ ...parts, day: e.target.value })}
+        onChange={(e) => pick({ day: e.target.value })}
         style={{ flex: "1 1 0" }}
       >
         {Array.from({ length: daysInMonth(Number(parts.month)) }, (_, i) => String(i + 1)).map((d) => (
@@ -118,7 +132,7 @@ export function MonthDayField({
         ))}
       </Select>
       {name && <input type="hidden" name={name} value={value} disabled={disabled} />}
-      {draft && <HiddenFieldNote id={noteId}>{t("choosePart")}</HiddenFieldNote>}
+      {partial && <HiddenFieldNote id={noteId}>{t("choosePart")}</HiddenFieldNote>}
     </span>
   );
 }

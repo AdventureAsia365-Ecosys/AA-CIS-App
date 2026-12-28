@@ -20,7 +20,7 @@
 import { useId, type CSSProperties, type KeyboardEvent } from "react";
 import { Minus, Plus } from "lucide-react";
 import { IconButton } from "./Buttons";
-import { HiddenFieldNote, Input, useFieldLabelId, type InputProps } from "./FormControls";
+import { HiddenFieldNote, Input, useNameId, type InputProps } from "./FormControls";
 import { parseNumberText, stepValue, type NumberLimit } from "./numberFields";
 import { K, SPACE, TYPE } from "./tokens";
 import { TYPED_FIELD_MESSAGES } from "./typedFields.messages";
@@ -55,50 +55,78 @@ function useNumberError(value: string, min: NumberLimit, max: NumberLimit, decim
   }
 }
 
+/** The value and its limits for role="spinbutton"; a number outside the limits is still a number. */
+function spinAria(value: string, min: NumberLimit, max: NumberLimit) {
+  const read = parseNumberText(value, { decimals: Infinity });
+  return {
+    role: "spinbutton",
+    "aria-valuenow": read && "value" in read ? Number(read.value) : undefined,
+    "aria-valuetext": value.trim() || undefined,
+    "aria-valuemin": numberOrNone(min),
+    "aria-valuemax": numberOrNone(max),
+  };
+}
+
+/** +1 for ArrowUp, -1 for ArrowDown, 0 for every other key and for a key with a modifier. */
+function arrowOf(e: KeyboardEvent): 1 | -1 | 0 {
+  if (e.altKey || e.ctrlKey || e.metaKey) return 0;
+  return e.key === "ArrowUp" ? 1 : e.key === "ArrowDown" ? -1 : 0;
+}
+
+/** One of the two buttons. The press keeps the focus where it is (a button that is disabled at the limit would lose it).
+ *  Not a Tab stop: the arrow keys do the same from the box. */
+function StepButton({ part, id, nameId, ariaLabel, small, disabled, onStep }: {
+  part: "increase" | "decrease";
+  id: string;
+  nameId?: string;
+  ariaLabel?: string;
+  small: boolean;
+  disabled: boolean;
+  onStep: () => void;
+}) {
+  const t = useT(TYPED_FIELD_MESSAGES);
+  const Icon = part === "increase" ? Plus : Minus;
+  return (
+    <IconButton
+      id={id}
+      label={ariaLabel ? `${t(part)}: ${ariaLabel}` : t(part)}
+      aria-labelledby={nameId ? `${id} ${nameId}` : undefined}
+      size={small ? "md" : "lg"}
+      tabIndex={-1}
+      disabled={disabled}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onStep}
+    >
+      <Icon size={14} aria-hidden="true" />
+    </IconButton>
+  );
+}
+
 function numberOrNone(limit: NumberLimit): number | undefined {
   return limit == null || !Number.isFinite(Number(limit)) ? undefined : Number(limit);
 }
 
 export function NumberStepper({
   value, onChange, min, max, step = 1, decimals = 0, unit, size = "md", invalid, style, wrapperStyle, wrapperClassName,
-  onKeyDown, "aria-describedby": describedBy, "aria-labelledby": labelledBy, ...rest
+  onKeyDown, "aria-describedby": describedBy, "aria-label": ariaLabel, "aria-labelledby": labelledBy, title, ...rest
 }: NumberStepperProps) {
-  const t = useT(TYPED_FIELD_MESSAGES);
   const id = useId();
-  const fieldLabelId = useFieldLabelId();
   const error = useNumberError(value, min, max, decimals);
-  const ariaLabel = rest["aria-label"];
-  const nameId = labelledBy ?? (ariaLabel ? undefined : fieldLabelId);
+  const nameId = useNameId(labelledBy, ariaLabel);
   const locked = !!rest.disabled || !!rest.readOnly;
   const up = stepValue(value, step, min, max);
   const down = stepValue(value, `-${step}`, min, max);
-  const read = parseNumberText(value, { decimals: Infinity }); // any number, also one out of range
+  const describe = [describedBy, unit && `${id}-unit`, error && `${id}-error`].filter(Boolean).join(" ");
+  const button = { nameId, ariaLabel, small: size === "sm" };
 
   function onArrow(e: KeyboardEvent<HTMLInputElement>) {
     onKeyDown?.(e);
-    if (e.defaultPrevented || locked || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    const arrow = arrowOf(e);
+    if (e.defaultPrevented || locked || !arrow) return;
     e.preventDefault(); // the caret stays where it is
-    const next = e.key === "ArrowUp" ? up : down;
+    const next = arrow > 0 ? up : down;
     if (next !== value) onChange(next);
   }
-
-  // The press keeps the focus where it is (a button that is disabled at the limit would lose it). Not a Tab stop: the
-  // arrow keys do the same from the box.
-  const button = (part: "increase" | "decrease", next: string) => (
-    <IconButton
-      id={`${id}-${part}`}
-      label={ariaLabel ? `${t(part)}: ${ariaLabel}` : t(part)}
-      aria-labelledby={nameId ? `${id}-${part} ${nameId}` : undefined}
-      size={size === "sm" ? "md" : "lg"}
-      tabIndex={-1}
-      disabled={locked || next === value}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={() => onChange(next)}
-    >
-      {part === "increase" ? <Plus size={14} aria-hidden="true" /> : <Minus size={14} aria-hidden="true" />}
-    </IconButton>
-  );
 
   return (
     <span
@@ -111,17 +139,14 @@ export function NumberStepper({
         inputMode={decimals > 0 ? "decimal" : "numeric"}
         {...rest}
         type="text"
-        role="spinbutton"
+        {...spinAria(value, min, max)}
         size={size}
         value={value}
         invalid={invalid || !!error || undefined}
-        title={rest.title ?? error ?? undefined}
+        title={title ?? error ?? undefined}
+        aria-label={ariaLabel}
         aria-labelledby={nameId}
-        aria-describedby={[describedBy, unit ? `${id}-unit` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined}
-        aria-valuenow={read && "value" in read ? Number(read.value) : undefined}
-        aria-valuetext={value.trim() || undefined}
-        aria-valuemin={numberOrNone(min)}
-        aria-valuemax={numberOrNone(max)}
+        aria-describedby={describe || undefined}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onArrow}
         style={{ flex: "1 1 auto", width: "100%", fontVariantNumeric: "tabular-nums", ...style }}
@@ -129,8 +154,8 @@ export function NumberStepper({
       {unit && (
         <span id={`${id}-unit`} style={{ flexShrink: 0, fontSize: TYPE.small, color: K.muted, whiteSpace: "nowrap" }}>{unit}</span>
       )}
-      {button("decrease", down)}
-      {button("increase", up)}
+      <StepButton {...button} part="decrease" id={`${id}-less`} disabled={locked || down === value} onStep={() => onChange(down)} />
+      <StepButton {...button} part="increase" id={`${id}-more`} disabled={locked || up === value} onStep={() => onChange(up)} />
       {error && <HiddenFieldNote id={`${id}-error`}>{error}</HiddenFieldNote>}
     </span>
   );

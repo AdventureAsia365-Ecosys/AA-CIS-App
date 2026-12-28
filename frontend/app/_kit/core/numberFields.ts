@@ -59,6 +59,13 @@ function decimalText({ units, scale }: Decimal): string {
   return `${negative ? "-" : ""}${whole}${fraction ? `.${fraction}` : ""}`;
 }
 
+function rangeError(n: Decimal, min: NumberLimit, max: NumberLimit): "belowMin" | "aboveMax" | null {
+  const low = limitOf(min);
+  if (low && compare(n, low) < 0) return "belowMin";
+  const high = limitOf(max);
+  return high && compare(n, high) > 0 ? "aboveMax" : null;
+}
+
 /** Reads a typed number: null for an empty box, the trimmed text, or why it is not accepted. The digits stay as typed
  *  ("12.50" is not shortened) and an out-of-range number is reported, never changed. The decimal mark is a point: "12,5"
  *  is not a number, because "1,000" could be read two ways. `decimals` counts the digits written after the point. */
@@ -71,11 +78,8 @@ export function parseNumberText(
   const n = decimalOf(value);
   if (!n) return { error: "notNumber" };
   if (n.scale > decimals) return { error: "tooManyDecimals" };
-  const low = limitOf(min);
-  if (low && compare(n, low) < 0) return { error: "belowMin" };
-  const high = limitOf(max);
-  if (high && compare(n, high) > 0) return { error: "aboveMax" };
-  return { value };
+  const error = rangeError(n, min, max);
+  return error ? { error } : { value };
 }
 
 /** The value one step on (a negative step goes down), exact in decimals and kept inside min / max.
