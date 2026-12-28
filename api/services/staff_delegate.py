@@ -18,6 +18,10 @@ an unreadable value or a database error = an empty list: nothing is handed out (
 needs a second administrator (:func:`widens_right`, used by ``api/services/settings_registry.py``), so she cannot widen
 her own right.
 
+The Dev-only E2E business owner (root ADR 0006a A10j, :mod:`api.services.staff_e2e_business_owner`) passes by its
+address instead of the marker, under every limit of this module, and is held further to synthetic rows by its own
+module.
+
 A platform owner is never limited here: :func:`is_delegate` is False for an owner who also holds the marker.
 """
 from __future__ import annotations
@@ -26,6 +30,8 @@ import json
 from typing import Any, Awaitable, Callable, Iterable, Optional
 
 import structlog
+
+from api.services import staff_e2e_business_owner as e2e_business_owner   # A10j
 
 logger = structlog.get_logger()
 
@@ -83,9 +89,11 @@ def role_codes(role: Optional[str], booking_role: Optional[str], crm_roles: Iter
 
 
 def may_act(actor: Any) -> bool:
-    """The re-read actor row holds the right: active, the marker, the built-in CIS admin role."""
-    return bool(actor is not None and actor["is_active"] and actor.get("is_business_owner")
-                and actor["role"] == "admin" and actor.get("custom_role") is None)
+    """The re-read actor row holds the right: active, the built-in CIS admin role, and the marker or (Dev only, checked
+    by the directory writer right after this) the address of the E2E business owner."""
+    return bool(actor is not None and actor["is_active"] and actor["role"] == "admin"
+                and actor.get("custom_role") is None
+                and (actor.get("is_business_owner") or e2e_business_owner.is_actor(actor)))
 
 
 def is_delegate(actor: Any) -> bool:

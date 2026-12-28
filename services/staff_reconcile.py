@@ -36,11 +36,12 @@ What it reports (the `result` of a `staff_directory_reconcile` job, services/job
                                booking-admin. Each deviation is an issue.
   known_e2e_exceptions         Dev only (ENVIRONMENT exactly "dev", api/core/e2e_staff.dev_only_e2e_environment):
                                the E2E staff identities root ADR 0006a A10 / A10a / A10b / A10c / A10d / A10e /
-                               A10e-2 / A10f / A10g allows, each with its ADR clause, listed apart and NOT
-                               counted in drift_total. Only the exact address with one of its exact staff group
-                               sets (A10d: alone, or with booking-contracting under A10e-2) (and, for A10 / A10b /
-                               A10d / A10f / A10g, its directory row with the expected role, and no group drift;
-                               A10a / A10c / A10e / A10e-2 have no row) is listed;
+                               A10e-2 / A10f / A10g / A10h / A10i / A10j allows, each with its ADR clause,
+                               listed apart and NOT counted in drift_total. Only the exact address with one of
+                               its exact staff group sets (A10d: alone, or with booking-contracting under
+                               A10e-2) (and, for A10 / A10b / A10d / A10f / A10g, its directory row with the
+                               expected role, and no group drift; A10a / A10c / A10e / A10e-2 have no row) is
+                               listed;
                                an E2E address with any other group set, a missing or wrong row, or on any other
                                environment goes through the categories above like every user (AA-816 S253).
 
@@ -118,7 +119,7 @@ NOTES = (
     "Report only: nothing in Cognito or shared.admin_users was changed.",
 )
 KNOWN_E2E_NOTE = ("Dev: the E2E staff accounts root ADR 0006a allows (A10, A10a, A10b, A10c, A10d, A10e, A10e-2, A10f, "
-                  "A10g, A10h) "
+                  "A10g, A10h, A10i, A10j) "
                   "are listed under known_e2e_exceptions and not counted as drift, only with their exact address and "
                   "staff groups.")
 CRM_NOT_COMPARED_NOTE = ("CRM roles were not compared: the directory table for them (CIS migration 330) is not applied "
@@ -226,6 +227,14 @@ KNOWN_E2E_STAFF: "MappingProxyType[str, KnownE2E]" = MappingProxyType({
         reason=("Dev-only CIS Content Team E2E account (sends a synthetic tour for approval, never publishes): "
                 "read-only session apart from saving and sending a synthetic tour's draft, no Booking access."),
         groups=frozenset({"cis-content"}), directory_role=e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_ROLE),
+    # AA-1110 A10j (S326): the Dev-only E2E business owner, exactly cis-admin, its directory row an admin WITHOUT the
+    # owner flag and WITHOUT the business-owner marker (the real person keeps it).
+    e2e_staff.E2E_BUSINESS_OWNER_TEST_STAFF_EMAIL: KnownE2E(
+        clause="ADR 0006a A10j",
+        reason=("Dev-only E2E business owner (agent live checks of the add / lock right): read-only session apart from "
+                "adding, locking and unlocking synthetic staff and E2E accounts; never holds the business-owner "
+                "marker, no Booking access."),
+        groups=e2e_staff.E2E_BUSINESS_OWNER_GROUPS, directory_role=e2e_staff.E2E_BUSINESS_OWNER_TEST_STAFF_ROLE),
 })
 
 

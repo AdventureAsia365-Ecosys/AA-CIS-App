@@ -66,7 +66,8 @@ def test_constants_and_the_dev_only_map():
         ADMIN_E2E: "admin", CS_E2E: "customer_success",
         "e2e-cis-content-lead@e2e-mail.lumiguides.it.com": "content_lead",
         "e2e-custom-maker@e2e-mail.lumiguides.it.com": "content_lead",
-        "e2e-cis-content@e2e-mail.lumiguides.it.com": "content"}   # AA-1429 A10i
+        "e2e-cis-content@e2e-mail.lumiguides.it.com": "content",   # AA-1429 A10i
+        "e2e-business-owner@e2e-mail.lumiguides.it.com": "admin"}   # AA-1110 A10j
     with pytest.raises(TypeError):
         e2e_staff.DEV_ONLY_E2E_STAFF_ROLES["x@e2e-mail.lumiguides.it.com"] = "admin"  # type: ignore[index]
     # The live precheck finds the deployed address among the module's upper-case str constants.

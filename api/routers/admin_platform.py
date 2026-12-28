@@ -60,7 +60,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from typing_extensions import Annotated
 
-from api.core import staff_roles, staff_view_as
+from api.core import e2e_staff, staff_roles, staff_view_as
 from api.core.staff_authz import STAFF_ROLES, request_staff_identity, staff_policy
 from api.core.staff_read_only import request_session_read_only
 from api.routers.admin import verify_admin_secret
@@ -137,19 +137,21 @@ def _staff_row(row: Any) -> dict:
 
 def _viewer(request: Request) -> dict:
     """Who is looking, for the UI only (the backend re-checks every write): may this session write? ``can_add_lock``
-    (AA-1110): the business owner without the owner flag, who gets the add / lock controls only."""
+    (AA-1110): the business owner without the owner flag, who gets the add / lock controls only; also the Dev-only E2E
+    business owner (A10j), whose five writes are on its allow-list although its session is otherwise read-only."""
     identity = request_staff_identity(request)
     cognito = identity is not None and getattr(identity, "auth", None) == "cognito"
     is_owner = bool(cognito and getattr(identity, "is_owner", False))
     may_write = not request_session_read_only(request)
-    add_lock = bool(cognito and not is_owner and getattr(identity, "is_business_owner", False)
-                    and getattr(identity, "role", None) == "admin")
+    marker = getattr(identity, "is_business_owner", False) and may_write
+    add_lock = bool(cognito and not is_owner and getattr(identity, "role", None) == "admin"
+                    and (marker or e2e_staff.has_add_lock(identity)))
     return {
         "auth": "cognito" if cognito else "legacy",
         "is_owner": is_owner,
         # AA-1215: an owner's view-as session (or any read-only session) is never offered a staff write.
         "can_write": is_owner and may_write,
-        "can_add_lock": add_lock and may_write,
+        "can_add_lock": add_lock,
         "admin_id": getattr(identity, "admin_id", None) if cognito else None,
     }
 

@@ -64,6 +64,12 @@ Rules
    role) follows 5c, and when BOTH the row and the token name that address, with role ``content`` and no custom role,
    the identity also carries ``e2e_content_team_writes``: the one flag that opens its own two-route allow-list (save a
    synthetic tour's wording draft, send it for approval; api/core/e2e_staff.E2E_CONTENT_TEAM_WRITES).
+5e-2. **Dev-only E2E business owner (AA-1110, S326, root ADR 0006a A10j).** ``e2e-business-owner@`` follows 5c (refused
+   outside dev, else ``e2e_read_only``). When the row OR the token names it, both must, in exactly its shape: token
+   groups exactly cis-admin, an ``admin`` row without a custom role, the owner flag or the business-owner marker; else
+   403 ``e2e_business_owner_scope``. The identity then carries ``e2e_add_lock``: the one flag that passes
+   ``staff.add_lock`` and opens its five routes (api/core/e2e_staff.E2E_ADD_LOCK_WRITES). ``is_business_owner`` stays
+   False.
 5f. **Dev-only E2E owner (AA-1176, S288, root ADR 0006a A10h; api/core/e2e_staff.py).** When the row or the token's
    ``email`` is ``e2e-owner@e2e-mail.lumiguides.it.com`` (or a value that lower-cases to it): if ``ENVIRONMENT`` is not
    exactly ``dev`` the token is refused, 403 ``e2e_not_allowed_here``; else it is refused 403 ``e2e_owner_scope``
@@ -209,6 +215,9 @@ class StaffIdentity:
     # AA-1429 A10i: the Content Team E2E identity only (e2e_staff.E2E_CONTENT_TEAM_WRITES). Never True without
     # e2e_read_only, never together with e2e_allowlisted_writes.
     e2e_content_team_writes: bool = False
+    # AA-1110 A10j: the E2E business owner only (staff.add_lock, e2e_staff.E2E_ADD_LOCK_WRITES). Never True without
+    # e2e_read_only, never together with the two flags above or is_business_owner.
+    e2e_add_lock: bool = False
     # AA-1155 (T8): the capabilities this session holds: ROLE_PERMS of a built-in role, the custom role's own set for a
     # cis-custom holder (role = the custom code). /auth/verify-admin returns them; staff_authz reads them for a custom
     # role (never the built-in base role of the row).
@@ -512,6 +521,7 @@ async def resolve_staff(db: Any, principal: Principal, *, touch_login: bool = Fa
             logger.info("staff_identity_e2e_read_only", admin_id=row.admin_id, sub=principal.sub,
                         client_id=principal.client_id, allowlisted_writes=e2e_allowlisted_writes,
                         content_team_writes=e2e_content_team_writes)
+    e2e_add_lock = _check_e2e_business_owner(row, principal, role, custom)
     e2e_owner = _check_e2e_owner(row, principal, role, custom, loaded_now)
     preview = identity_config.is_preview_client(principal.client_id)
     final_role = PREVIEW_ROLE if preview else role
@@ -529,10 +539,31 @@ async def resolve_staff(db: Any, principal: Principal, *, touch_login: bool = Fa
         is_business_owner=row.is_business_owner and not (preview or e2e_read_only or e2e_owner),
         e2e_read_only=e2e_read_only, e2e_allowlisted_writes=e2e_read_only and e2e_allowlisted_writes,
         e2e_content_team_writes=e2e_read_only and e2e_content_team_writes,
+        e2e_add_lock=e2e_read_only and e2e_add_lock and not preview,
         e2e_owner=e2e_owner and not e2e_read_only,
         capabilities=frozenset(capabilities),
         custom_label=custom_role.label if custom_role is not None and not preview else None,
     )
+
+
+def _check_e2e_business_owner(row: StaffRow, principal: Principal, role: Optional[str], custom: bool) -> bool:
+    """A10j (rule 5e-2): False when neither the row nor the token names the E2E business owner; else refuse any other
+    shape (403 e2e_business_owner_scope) and answer True. Outside Dev the read-only rule above refused it already."""
+    if not (e2e_staff.is_e2e_business_owner_like(row.email) or e2e_staff.is_e2e_business_owner_like(principal.email)):
+        return False
+    shape_ok = (
+        e2e_staff.dev_only_e2e_environment()
+        and e2e_staff.is_e2e_business_owner(row.email) and e2e_staff.is_e2e_business_owner(principal.email)
+        and frozenset(principal.groups or ()) == e2e_staff.E2E_BUSINESS_OWNER_GROUPS
+        and role == e2e_staff.E2E_BUSINESS_OWNER_TEST_STAFF_ROLE and not custom
+        and row.db_role == e2e_staff.E2E_BUSINESS_OWNER_TEST_STAFF_ROLE and row.custom_role is None
+        and not row.is_owner and not row.is_business_owner
+    )
+    if not shape_ok:
+        logger.warning("staff_identity_refused", reason=e2e_staff.E2E_BUSINESS_OWNER_SCOPE, admin_id=row.admin_id,
+                       sub=principal.sub, client_id=principal.client_id)
+        raise StaffAuthError(403, e2e_staff.E2E_BUSINESS_OWNER_SCOPE, e2e_staff.E2E_BUSINESS_OWNER_SCOPE)
+    return True
 
 
 def _check_e2e_owner(row: StaffRow, principal: Principal, role: Optional[str], custom: bool, loaded_now: bool) -> bool:
