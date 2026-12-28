@@ -532,7 +532,7 @@ function NoRolesNote({ delegate }: { delegate?: DelegateRoles }) {
 
 // ── Manage one account (drawer) ──────────────────────────────────────────────────────────────────
 
-type Confirm = null | "disable" | "sign-out" | { preset: StaffPreset };
+type Confirm = null | "disable" | "enable" | "sign-out" | { preset: StaffPreset };
 
 export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true }: {
   staff: StaffAccount;
@@ -640,7 +640,7 @@ export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true
           </Button>
         ) : (
           <Button size="sm" variant="secondary" disabled={!!busy}
-            onClick={() => void run("enable", "POST", `${base}/enable`, m("enabled"))}>
+            onClick={() => setConfirm("enable")}>
             {busy === "enable" ? m("enabling") : m("enable")}
           </Button>
         )}
@@ -678,6 +678,17 @@ export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true
           <strong>{staff.display_name || staff.username}</strong> {m("disableBody")}
         </>}
         onConfirm={() => void run("disable", "POST", `${base}/disable`, m("disabledDone"))}
+      />
+      <ConfirmModal
+        open={confirm === "enable"}
+        onClose={() => setConfirm(null)}
+        busy={busy === "enable"}
+        title={m("enableQ")}
+        confirmLabel={m("enable")}
+        body={<>
+          <strong>{staff.display_name || staff.username}</strong> {m("enableBody")}
+        </>}
+        onConfirm={() => void run("enable", "POST", `${base}/enable`, m("enabled"))}
       />
       <PresetConfirm staff={staff} role={savedRole} preset={isPreset(confirm) ? confirm.preset : null}
         busy={busy === "preset"} onClose={() => setConfirm(null)}
