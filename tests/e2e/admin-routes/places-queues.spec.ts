@@ -97,6 +97,8 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await page.getByRole("button", { name: "Route shown as a pin (3)" }).click();
     await expect.poll(() => sent.validity.at(-1)).toContain("reason=linear_feature");
     expect(sent.validity.at(-1)).not.toContain("gate=");
+    await page.getByLabel("Search tours and places").fill("pier");
+    await expect.poll(() => sent.validity.at(-1)).toContain("q=pier");   // the server searches every page
   });
 
   test(`Place cards open on the cards of this week (${width}px)`, async ({ page, baseURL }) => {

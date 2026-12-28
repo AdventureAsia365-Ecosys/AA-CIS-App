@@ -11,7 +11,7 @@ export type Summary = { catalog: Bucket; by_country: Record<string, Bucket> };
 /** What the queue lists: everything that blocks the map, every finding, or the findings of one blocking reason. */
 export type Scope = "gate" | "all" | `reason:${string}`;
 
-export interface QueueFilters { scope: Scope; country: string; check: string; reason: string; page: number; pageSize: number }
+export interface QueueFilters { scope: Scope; country: string; check: string; reason: string; q: string; page: number; pageSize: number }
 
 export const reasonScope = (reason: string): Scope => `reason:${reason}`;
 
@@ -28,6 +28,7 @@ export function validityUrl(f: QueueFilters): string {
   if (f.scope === "gate") p.set("gate", "true");
   const reason = reasonOf(f);
   if (reason) p.set("reason", reason);
+  if (f.q.trim()) p.set("q", f.q.trim());
   return `/api/admin/places/validity?${p}`;
 }
 

@@ -15,7 +15,7 @@ const bucket = (dup, line, extra) => ({
   gate: { reasons: ["near_duplicate", "linear_feature"], items: dup + line, tours: 2, pass: false },
 });
 const summary = { catalog: bucket(4, 3, 5), by_country: { Velmora: bucket(1, 0, 2), Kelda: bucket(3, 3, 3) } };
-const F = { scope: "gate", country: "", check: "", reason: "", page: 1, pageSize: 50 };
+const F = { scope: "gate", country: "", check: "", reason: "", q: "", page: 1, pageSize: 50 };
 const query = (over) => Object.fromEntries(new URL(validityUrl({ ...F, ...over }), "http://x").searchParams);
 
 test("the chips count the findings of the report, for the picked country", () => {
@@ -32,6 +32,7 @@ test("the queue asks for what blocks the map; a reason chip and all findings ask
   assert.deepEqual(query({ scope: "all", check: "duration", reason: "extra_days", page: 2 }),
     { page: "2", page_size: "50", check: "duration", reason: "extra_days" });
   assert.deepEqual(query({ scope: "gate", check: "duration", reason: "extra_days" }), { ...page, gate: "true" }, "hidden filters do not count");
+  assert.deepEqual(query({ q: " hue " }), { ...page, gate: "true", q: "hue" }, "the server searches every page");
 });
 
 test("the countries come from the report when the coverage could not be read", () => {

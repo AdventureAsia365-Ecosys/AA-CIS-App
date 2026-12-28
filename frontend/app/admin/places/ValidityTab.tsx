@@ -13,7 +13,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import {
   apiGet, apiSend, Badge, Button, ChipButton, DataTable, Eyebrow, K, KpiTile, LinkButton, LoadError, LoadingScreen, mono,
-  Section, Select, SPACE, TYPE, useConfirm, useFormat, useT, WriteOnly,
+  SearchField, Section, Select, SPACE, TYPE, useConfirm, useFormat, useT, WriteOnly,
 } from "../../_kit";
 import {
   bucketOf, countryOptions, queueChips, reasonOf, validityUrl, type Bucket, type QueueFilters, type Scope, type Summary,
@@ -51,7 +51,7 @@ const CHECK_LABEL: Record<string, "checkDuration" | "checkSamePlace" | "checkNot
 const FIX_OF: Record<string, string> = {
   area_feature: "not_a_pin", linear_feature: "linear_feature", near_duplicate: "duplicate_place",
 };
-const START: QueueFilters = { scope: "gate", country: "", check: "", reason: "", page: 1, pageSize: 50 };
+const START: QueueFilters = { scope: "gate", country: "", check: "", reason: "", q: "", page: 1, pageSize: 50 };
 const caption: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted };
 const selectStyle: React.CSSProperties = { padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8, border: `1px solid ${K.line}`, fontSize: TYPE.small };
 
@@ -132,6 +132,7 @@ function QueueBar({ v, bucket, filters, pick, countries, busy, onFix }: {
           <option value="">{t("allCountries")}</option>
           {countries.map((c) => <option key={c} value={c}>{c}</option>)}
         </Select>
+        <FindingSearch onSearch={(term) => pick({ q: term })} />
         {filters.scope === "all" && <CheckSelects v={v} filters={filters} pick={pick} />}
         <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("findings", v.total)}</span>
         {FIX_OF[reason] && (
@@ -143,6 +144,14 @@ function QueueBar({ v, bucket, filters, pick, countries, busy, onFix }: {
       </div>
     </Section>
   );
+}
+
+/** The search of the queue: the server looks through every finding (the kit table's own search sees one page only). */
+function FindingSearch({ onSearch }: { onSearch: (term: string) => void }) {
+  const q = useT(PQ);
+  const [term, setTerm] = useState("");
+  return <SearchField value={term} onChange={setTerm} onSearch={onSearch} maxLength={200} aria-label={q("searchFindings")}
+    placeholder={q("searchFindings")} size="sm" wrapperStyle={{ flex: "0 1 280px", minWidth: 200 }} />;
 }
 
 /** Under "all findings": the Check and Reason filters. */
@@ -211,15 +220,16 @@ function Findings({ v, filters, loading, busy, onFix, onPage }: {
     { id: "detail", header: t("detail"), accessorFn: (it) => it.detail ?? "",
       cell: ({ row }) => <DetailCell it={row.original} busy={busy} onFix={onFix} /> },
   ], [busy, checkLabel, onFix, t]);
-  const mapClear = filters.scope !== "all";
+  const empty = filters.q.trim() ? { title: q("noMatch"), text: q("noMatchDesc") }
+    : filters.scope !== "all" ? { title: q("nothingBlocks"), text: q("nothingBlocksDesc") }
+      : { title: t("noFindings"), text: t("noFindingsDesc") };
   return (
     <DataTable<Item> tableId="admin-places-validity" data={v.items} columns={columns} loading={loading}
       getRowId={(it) => `${it.source_id}-${it.check}-${it.reason}-${it.day ?? ""}-${it.names.join("|")}`}
       serverPagination={{ pageIndex: v.page - 1, pageSize: v.page_size, total: v.total,
         onChange: (pi, ps) => onPage(ps !== filters.pageSize ? 1 : pi + 1, ps) }}
       enableCsv csvFilename="places-validity.csv"
-      emptyTitle={mapClear ? q("nothingBlocks") : t("noFindings")}
-      emptyDescription={mapClear ? q("nothingBlocksDesc") : t("noFindingsDesc")} />
+      searchable={false} emptyTitle={empty.title} emptyDescription={empty.text} />
   );
 }
 
