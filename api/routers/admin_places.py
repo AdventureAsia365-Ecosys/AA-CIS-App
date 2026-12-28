@@ -80,7 +80,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from typing import Optional
+from typing import Annotated, Optional
 
 import structlog
 
@@ -222,7 +222,7 @@ COVERAGE_SQL = """
 @router.get("/validity", summary="Content-validity report of the live catalog's places (no model call)")
 async def validity_report(request: Request, country: Optional[str] = None, check: Optional[str] = None,
                           reason: Optional[str] = None, gate: bool = False,
-                          q: Optional[str] = Query(None, max_length=200), page: int = 1,
+                          q: Annotated[Optional[str], Query(max_length=200)] = None, page: int = 1,
                           page_size: int = 50, x_admin_secret: str = Header(None)):
     verify_admin_secret(x_admin_secret)
     from services.places import validity

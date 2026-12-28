@@ -190,6 +190,13 @@ async def test_report_finds_each_defect_with_its_reason(env):
     one = await admin_places.validity_report(_request(env.pool), country=env.country, check="not_a_pin",
                                              page=1, page_size=1, x_admin_secret=SECRET)
     assert len(one["items"]) == 1 and one["total"] == out["total"]
+    name = next(n for i in out["items"] if i["source_id"] == env.group for n in i["names"])
+    hit = await admin_places.validity_report(_request(env.pool), country=env.country, check="not_a_pin", q=name.upper(),
+                                             page=1, page_size=1, x_admin_secret=SECRET)
+    assert 1 <= hit["total"] <= out["total"] and len(hit["items"]) == 1
+    none = await admin_places.validity_report(_request(env.pool), country=env.country, q="no such place zzz",
+                                              x_admin_secret=SECRET)
+    assert none["total"] == 0 and none["items"] == []
     assert out["attribution"]["geoapify"] == "Powered by Geoapify"
     assert "OpenStreetMap" in out["attribution"]["osm"]
     assert out["summary"]["catalog"]["checks"]["not_a_pin"]["items"] == out["total"]
