@@ -42,6 +42,12 @@ TP_SEED = {
     "tripplanner.planner.days_min": 2,                 # AA-1223 (CIS 516): the planner's trip-length range
     "tripplanner.planner.days_max": 30,
     "tripplanner.ai.plan_chat_enabled": True,          # AA-1186: the planning chat, on (a pilot agency: off, by its marker)
+    "tripplanner.retention.guest_trip_days": 90,       # AA-1475: the retention windows approved on 28/12/2026
+    "tripplanner.retention.sent_trip_days": 180,
+    "tripplanner.retention.inactive_account_days": 730,
+    "tripplanner.retention.outbox_redact_days": 90,
+    "tripplanner.retention.trips_dry_run": True,       # AA-1475: each new kind only counts until this is turned off
+    "tripplanner.retention.accounts_dry_run": True,
     "tripplanner.shared_trip.wording": {               # AA-1347: the words of the shared trip page
         "agency_action": "Contact {agency}",
         "agency_note": "Opens this trip in the planner, where you send it to {agency} with your contact details.",
