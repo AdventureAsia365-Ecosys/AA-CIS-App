@@ -20,7 +20,9 @@ import { fileURLToPath } from "node:url";
 import { readdirSync } from "node:fs";
 
 import { MY_WORK_TILES } from "./myWork.ts";
-import { placeCardsSearch, placeCardsViewFromSearch } from "./placeCardsView.ts";
+import {
+  needsErrorKind, placeCardsSearch, placeCardsViewFromSearch, shownView, splitSample, verdictBody, verdictTargets,
+} from "./placeCardsView.ts";
 
 const FRONTEND = fileURLToPath(new URL("..", import.meta.url));
 const read = (rel) => readFileSync(join(FRONTEND, rel), "utf8");
@@ -28,16 +30,54 @@ const read = (rel) => readFileSync(join(FRONTEND, rel), "utf8");
 const code = (rel) => read(rel).replace(/^\s*\/\/.*$/gm, "");
 
 test("1. the Place cards view and its query string", () => {
-  assert.deepEqual(placeCardsViewFromSearch("?status=auto_checked"), { status: "auto_checked", q: "", page: 0 });
+  assert.deepEqual(placeCardsViewFromSearch("?status=auto_checked"), { view: "all", status: "auto_checked", q: "", page: 0 });
   assert.deepEqual(placeCardsViewFromSearch("status=verified&q=Lakeview%20Hill&page=3"),
-    { status: "verified", q: "Lakeview Hill", page: 2 });
-  assert.deepEqual(placeCardsViewFromSearch(""), { status: "", q: "", page: 0 });
+    { view: "all", status: "verified", q: "Lakeview Hill", page: 2 });
+  assert.deepEqual(placeCardsViewFromSearch(""), { view: "", status: "", q: "", page: 0 });
   assert.equal(placeCardsViewFromSearch("?page=0").page, 0);
   assert.equal(placeCardsViewFromSearch("?page=-4").page, 0);
   assert.equal(placeCardsViewFromSearch("?page=abc").page, 0);
-  assert.equal(placeCardsSearch({ status: "", q: "", page: 0 }), "");
-  const v = { status: "rejected", q: "Old Mill", page: 4 };
+  assert.equal(placeCardsSearch({ view: "", status: "", q: "", page: 0 }), "");
+  const v = { view: "all", status: "rejected", q: "Old Mill", page: 4 };
   assert.deepEqual(placeCardsViewFromSearch(placeCardsSearch(v)), v);
+});
+
+test("1b. AA-1314: the view a link opens, and who opens on This week", () => {
+  assert.equal(placeCardsViewFromSearch("?view=week").view, "week");
+  assert.equal(placeCardsViewFromSearch("?view=week&status=verified").view, "week");
+  assert.equal(placeCardsViewFromSearch("?view=other").view, "");
+  assert.equal(placeCardsViewFromSearch("?view=other&q=Vessa").view, "all");
+  assert.equal(placeCardsViewFromSearch("?page=2").view, "all");
+  assert.equal(placeCardsViewFromSearch("?tab=cards").view, "", "the old Content quality link opens the default view");
+  assert.equal(placeCardsSearch({ view: "week", status: "", q: "", page: 0 }), "view=week");
+  assert.equal(shownView("", true), "week");
+  assert.equal(shownView("all", true), "all");
+  assert.equal(shownView("week", false), "all", "a reader without verdicts never asks for the sample");
+});
+
+const card = (card_id, status, sampled = null) => ({ card_id, status, sampled_verdict: sampled && { status: sampled } });
+const ids = (cards) => cards.map((c) => c.card_id);
+// b: a plain verdict of the content role; c: a verdict recorded on the sample; d: merged away since the draw
+const SAMPLE = [card("a", "auto_checked"), card("b", "verified"), card("c", "rejected", "rejected"), card("d", null)];
+
+test("1c. AA-1314: what is left, per role", () => {
+  const lead = splitSample(SAMPLE, "s-1");
+  assert.deepEqual([ids(lead.left), ids(lead.checked), lead.gone], [["a", "b"], ["c"], 1]);
+  const content = splitSample(SAMPLE, null);
+  assert.deepEqual([ids(content.left), ids(content.checked), content.gone], [["a"], ["b", "c"], 1]);
+});
+
+test("1d. AA-1314: what a verdict sends, per role", () => {
+  assert.deepEqual(ids(verdictTargets(SAMPLE, "verified", null)), ["a", "c"], "not a card that is already verified");
+  assert.deepEqual(ids(verdictTargets(SAMPLE, "verified", "s-1")), ["a", "b", "c"], "the sample has no verdict of b yet");
+  assert.deepEqual(ids(verdictTargets(SAMPLE, "rejected", "s-1")), ["a", "b"]);
+  assert.deepEqual(verdictBody("verified", null, null), { status: "verified" });
+  assert.deepEqual(verdictBody("rejected", null, "fact"), { status: "rejected" }, "a plain verdict has no sample field");
+  assert.deepEqual(verdictBody("verified", "s-1", "fact"), { status: "verified", sample_id: "s-1" });
+  assert.deepEqual(verdictBody("rejected", "s-1", "identity"), { status: "rejected", sample_id: "s-1", error_kind: "identity" });
+  assert.equal(needsErrorKind("rejected", "s-1"), true);
+  assert.equal(needsErrorKind("rejected", null), false);
+  assert.equal(needsErrorKind("verified", "s-1"), false);
 });
 
 test("2. the link-filter hook follows the router URL", () => {

@@ -1,0 +1,91 @@
+// app/admin/places/queue.messages.ts — AA-1314: the work queue of Content › Places in English and Vietnamese: the
+// chips, and for each reason code of services/places/validity.py a readable label and what to do about it. An unknown
+// code shows as it is (lib/placesQueue.test.mjs checks that every code of the API has both texts).
+
+import { defineMessages } from "../../_kit/core/i18n";
+
+export const PQ = defineMessages(
+  {
+    queue: "Places to fix",
+    blocksMap: "Blocks the map",
+    allFindings: "All findings",
+    chip: (label: string, n: number) => `${label} (${n})`,
+    nothingBlocks: "Nothing blocks the map",
+    nothingBlocksDesc: "Every place of these tours can be shown on the map. Other findings are under All findings.",
+    theFindings: "the places to fix",
+    theCoverage: "the coverage of the places",
+  },
+  {
+    queue: "Địa điểm cần sửa",
+    blocksMap: "Chặn bản đồ",
+    allFindings: "Mọi phát hiện",
+    chip: (label: string, n: number) => `${label} (${n})`,
+    nothingBlocks: "Không có gì chặn bản đồ",
+    nothingBlocksDesc: "Mọi địa điểm của các tour này hiện được trên bản đồ. Các phát hiện khác nằm ở Mọi phát hiện.",
+    theFindings: "danh sách địa điểm cần sửa",
+    theCoverage: "độ phủ của địa điểm",
+  },
+);
+
+export const REASON_LABEL = defineMessages(
+  {
+    ranged_heading: "One heading for several days",
+    missing_day_numbers: "Day numbers skip or repeat",
+    duration_text_vs_days: "Fewer days than the duration",
+    extra_days: "More days than the duration",
+    same_destination_names: "One place, several spellings",
+    near_duplicate: "Two pins for one place",
+    possible_duplicate: "Maybe the same place",
+    linear_feature: "Route shown as a pin",
+    area_feature: "Area shown as a pin",
+    linear_without_shape: "Route with no line yet",
+    no_day_text: "Day has no text",
+    day_text_not_naming: "Day text does not name the place",
+  },
+  {
+    ranged_heading: "Một tiêu đề cho nhiều ngày",
+    missing_day_numbers: "Số ngày bị nhảy hoặc lặp",
+    duration_text_vs_days: "Ít ngày hơn thời lượng",
+    extra_days: "Nhiều ngày hơn thời lượng",
+    same_destination_names: "Một địa điểm, nhiều cách viết",
+    near_duplicate: "Hai điểm ghim cho một địa điểm",
+    possible_duplicate: "Có thể là cùng địa điểm",
+    linear_feature: "Tuyến đang hiện như điểm ghim",
+    area_feature: "Khu vực đang hiện như điểm ghim",
+    linear_without_shape: "Tuyến chưa có đường vẽ",
+    no_day_text: "Ngày không có nội dung",
+    day_text_not_naming: "Nội dung ngày không nhắc địa điểm",
+  },
+);
+
+/** One line per reason: what to do about it. */
+export const REASON_TODO = defineMessages(
+  {
+    ranged_heading: "Nothing to fix: each day of the range uses this text.",
+    missing_day_numbers: "Correct the day headings of the tour so they run from day 1 without a gap.",
+    duration_text_vs_days: "Correct the duration of the tour, or write the missing days.",
+    extra_days: "Correct the duration of the tour, or remove the extra days.",
+    same_destination_names: "Nothing blocks the map: it is one pin. Use one spelling when you next edit the tour.",
+    near_duplicate: "The duplicate merge joins the pins. An administrator can also preview the fix and apply it now.",
+    possible_duplicate: "For information only: the duplicate check decides, nobody merges by hand.",
+    linear_feature: "An administrator previews the fix and applies it: the place is then drawn as a line.",
+    area_feature: "An administrator previews the fix and applies it: the place is then drawn as an area.",
+    linear_without_shape: "Wait for the shape job. If it finds nothing, an administrator sets the line on the Lines tab.",
+    no_day_text: "Write the text of this day in the tour.",
+    day_text_not_naming: "Name the place in the text of this day, or correct the places of the day.",
+  },
+  {
+    ranged_heading: "Không cần sửa: mỗi ngày trong khoảng đều dùng nội dung này.",
+    missing_day_numbers: "Sửa tiêu đề các ngày của tour để chạy liên tục từ ngày 1.",
+    duration_text_vs_days: "Sửa thời lượng của tour, hoặc viết các ngày còn thiếu.",
+    extra_days: "Sửa thời lượng của tour, hoặc bỏ các ngày thừa.",
+    same_destination_names: "Không chặn bản đồ: chỉ có một điểm ghim. Lần sửa tour tới hãy dùng một cách viết.",
+    near_duplicate: "Lượt gộp trùng sẽ nhập các điểm ghim. Quản trị viên cũng có thể xem trước bản sửa và áp dụng ngay.",
+    possible_duplicate: "Chỉ để biết: lượt kiểm tra trùng quyết định, không ai gộp tay.",
+    linear_feature: "Quản trị viên xem trước bản sửa rồi áp dụng: địa điểm sẽ được vẽ thành đường.",
+    area_feature: "Quản trị viên xem trước bản sửa rồi áp dụng: địa điểm sẽ được vẽ thành khu vực.",
+    linear_without_shape: "Chờ job vẽ hình. Nếu job không tìm được, quản trị viên đặt đường ở tab Tuyến.",
+    no_day_text: "Viết nội dung cho ngày này trong tour.",
+    day_text_not_naming: "Nhắc tên địa điểm trong nội dung ngày này, hoặc sửa địa điểm của ngày.",
+  },
+);

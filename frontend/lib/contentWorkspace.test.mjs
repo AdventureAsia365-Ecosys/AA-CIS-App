@@ -18,7 +18,7 @@ import { test } from "node:test";
 import {
   addItems, bodyOf, duplicateDay, emptyDay, emptyForm, formKey, formOf, missingItems, moveDay, splitItems,
   noticeKeys, savedTypeLabel, stateTone, tourHref, tourTypeChoices, unlinkedUrl,
-  exactPlace, isTypedPlace, placeKey, placesUrl, supplierPrefill, supplierRecord, typedFromChecklist,
+  exactPlace, groupPlaces, isTypedPlace, placeKey, placesUrl, supplierPrefill, supplierRecord, typedFromChecklist,
   DRAFT_TEXT_FIELDS, draftActions, draftValue, editorKey, factDraftApi, factDraftPublishUrl,
 } from "./contentWorkspace.ts";
 import { can, canSeePage } from "./rbac.ts";
@@ -138,6 +138,15 @@ test("8. picking a supplier fills an empty country from its Booking record", () 
   assert.equal(supplierRecord("s-old", [], linked)?.status, "inactive");
   assert.equal(supplierRecord("s-old", null, null), null);
   assert.equal(supplierRecord("", SUPS, linked), null);
+});
+
+test("9b. AA-1314: the picker's results by country, the tour's first, unknown last", () => {
+  const at = (id, country, country_iso2) => ({ id, name: `Quillmoor ${id}`, country, country_iso2 });
+  const results = [at("1", "Zorvania", "ZV"), at("2", null, null), at("3", "Kelda", "KD"), at("4", "Zorvania", "ZV"), at("5", "Velmora", "VM")];
+  const shape = (country) => groupPlaces(results, country).map((g) => [g.country, g.items.map((r) => r.id)]);
+  assert.deepEqual(shape("VM"), [["Velmora", ["5"]], ["Kelda", ["3"]], ["Zorvania", ["1", "4"]], [null, ["2"]]]);
+  assert.deepEqual(shape(""), [["Kelda", ["3"]], ["Velmora", ["5"]], ["Zorvania", ["1", "4"]], [null, ["2"]]]);
+  assert.deepEqual(groupPlaces([], "VM"), []);
 });
 
 test("9. the place picker: catalog key, search URL, exact match, typed marks", () => {

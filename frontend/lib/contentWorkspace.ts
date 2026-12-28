@@ -80,7 +80,12 @@ export interface PhotoInfo {
 }
 export interface PlacePickerOptions { search_limit: number; typed_allowed: boolean }
 /** A catalog place (shared.destinations) offered by the place picker. */
-export interface CatalogPlace { id: string; name: string; country: string | null; country_iso2: string | null }
+export interface CatalogPlace {
+  id: string; name: string; country: string | null; country_iso2: string | null;
+  /** AA-1314: a label only, nothing is refused on it (services/content_workspace/places.py kind_of). */
+  kind?: PlaceKind;
+}
+export type PlaceKind = "place" | "area" | "route";
 export interface CheckItem {
   key: string; ok: boolean; required: boolean; message: string; params: Record<string, unknown>;
 }
@@ -356,6 +361,24 @@ export function placesUrl(q: string, country: string): string {
 /** The catalog result that is the typed text itself, if any (then "add as typed" is not offered). */
 export const exactPlace = (q: string, results: readonly CatalogPlace[]): CatalogPlace | undefined =>
   results.find((r) => placeKey(r.name) === placeKey(q));
+
+export interface PlaceGroup { key: string; country: string | null; items: CatalogPlace[] }
+
+/** AA-1314: the search results by country: the tour's country first, then the others by name, unknown last. The order
+ *  inside a group is the API's. Without a tour country every group is in name order. */
+export function groupPlaces(results: readonly CatalogPlace[], tourCountry: string): PlaceGroup[] {
+  const groups = new Map<string, PlaceGroup>();
+  for (const r of results) {
+    const key = r.country_iso2 ?? r.country ?? "";
+    const group = groups.get(key) ?? { key, country: null, items: [] };
+    group.country ??= r.country ?? r.country_iso2;
+    group.items.push(r);
+    groups.set(key, group);
+  }
+  const home = tourCountry.trim().toUpperCase();
+  const rank = (g: PlaceGroup) => (g.key === "" ? 2 : home && g.key.toUpperCase() === home ? 0 : 1);
+  return [...groups.values()].sort((a, b) => rank(a) - rank(b) || (a.country ?? "").localeCompare(b.country ?? ""));
+}
 
 /** What the editor knows about a place name: picked from the catalog or typed in this session (by catalog key). */
 export type PlaceMarks = Record<string, "catalog" | "typed">;
