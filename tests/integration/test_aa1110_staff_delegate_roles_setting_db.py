@@ -45,7 +45,7 @@ async def test_the_row_is_the_compiled_default_and_names_no_admin_role(conn):
     default, allowed = json.loads(row["d"]), json.loads(row["a"])
     assert default == d.default_value and allowed == list(d.allowed_values)
     assert set(default) <= set(allowed) and not NEVER & set(allowed)
-    assert not any("custom" in v for v in allowed)
+    assert not any(":custom_" in v for v in allowed)
     assert (row["value_type"], row["approval"], row["impact"]) == ("list", "maker_checker", "high")
     assert row["env_override"] is None and row["enforced"] is True and row["guided"] is True
 

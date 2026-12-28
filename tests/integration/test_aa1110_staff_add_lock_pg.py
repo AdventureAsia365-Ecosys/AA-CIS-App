@@ -39,19 +39,19 @@ async def env():
             f"zz1110-{name}-{tag}", role, active, f"zz1110-{name}-{tag}@adventure.asia", owner, marker))
         return ids[name]
 
-    async def value(roles, version, *, later=False):
-        when = "now() + interval '1 day'" if later else "now() - interval '1 minute'"
-        await pool.execute(
-            "INSERT INTO shared.setting_value (key, value, version, status, proposed_by, reason, decided_by, "
-            f"decided_at, effective_from) VALUES ($1, $2::jsonb, $3, 'approved', 'admin:zz-a', "
-            f"'zz test: a reason of at least twenty characters', 'admin:zz-b', now(), {when})",
-            delegate.DELEGATE_ROLES_KEY, json.dumps(roles), version)
+    async def value(conn, roles, version, *, later=False):
+        vid = await conn.fetchval(
+            "INSERT INTO shared.setting_value (key, value, version, proposed_by, reason, effective_from) "
+            "VALUES ($1, $2::jsonb, $3, 'admin:zz-a', 'zz test: a reason of at least twenty characters', "
+            "now() + make_interval(days => $4)) RETURNING id",
+            delegate.DELEGATE_ROLES_KEY, json.dumps(roles), version, 1 if later else 0)
+        await conn.execute("UPDATE shared.setting_value SET status = 'approved', decided_by = 'admin:zz-b', "
+                           "decided_at = now() WHERE id = $1", vid)
 
     await pool.execute("UPDATE shared.admin_users SET is_business_owner = false WHERE is_business_owner")
     await add("owner", "admin", owner=True)
     await add("bo", "admin", marker=True)
     yield pool, ids, add, value, tag
-    await pool.execute("DELETE FROM shared.setting_value WHERE key = $1", delegate.DELEGATE_ROLES_KEY)
     rows = await pool.fetch("SELECT id::text AS id FROM shared.admin_users WHERE username LIKE $1 OR email LIKE $1",
                             f"zz1110%{tag}%")
     await delete_audit_rows(pool, "resource_type = 'admin_user' AND resource_id = ANY($1::text[])",
@@ -109,12 +109,17 @@ async def test_the_list_in_force(env):
     pool, _, _, value, _ = env
     d = settings.definition(delegate.DELEGATE_ROLES_KEY)
     async with pool.acquire() as conn:
-        def widens(value):
-            return delegate.widens_right(conn, d, value, reg._value_in_force, reg._UNKNOWN)
+        tr = conn.transaction()   # setting values are append-only: rolled back, never deleted
+        await tr.start()
+        try:
+            def widens(value):
+                return delegate.widens_right(conn, d, value, reg._value_in_force, reg._UNKNOWN)
 
-        assert await delegate.delegate_roles(conn) == set(d.default_value)
-        await value(["cis:content", "cis:support"], 1)
-        await value(["cis:content"], 2, later=True)
-        assert await delegate.delegate_roles(conn) == {"cis:content", "cis:support"}   # not the scheduled one
-        assert await widens(["cis:content", "cis:support"]) is True   # it would undo it
-        assert await widens(["cis:content"]) is False
+            assert await delegate.delegate_roles(conn) == set(d.default_value)
+            await value(conn, ["cis:content", "cis:support"], 1)
+            await value(conn, ["cis:content"], 2, later=True)
+            assert await delegate.delegate_roles(conn) == {"cis:content", "cis:support"}   # not the scheduled one
+            assert await widens(["cis:content", "cis:support"]) is True   # it would undo it
+            assert await widens(["cis:content"]) is False
+        finally:
+            await tr.rollback()

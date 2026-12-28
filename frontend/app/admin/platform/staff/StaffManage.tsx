@@ -303,7 +303,7 @@ function CisRoleSelect({ id, value, onChange, disabled, only }: {
       {!listed && value && (
         <option value={value} disabled>{roleLabel(value)}</option>
       )}
-      {ASSIGNABLE_STAFF_ROLES.filter((r) => !only || only.includes(r)).map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
+      {ASSIGNABLE_STAFF_ROLES.map((r) => (!only || only.includes(r)) && <option key={r} value={r}>{roleLabel(r)}</option>)}
     </Select>
   );
 }
