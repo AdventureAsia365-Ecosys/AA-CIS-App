@@ -121,9 +121,11 @@ function useStaffWrite(viewer: StaffViewer | null | undefined): boolean {
   return canWriteStaff(viewer) && mayWrite;
 }
 
-/** AA-1110: the business owner's roles to hand out when this session may only add staff and lock or unlock; else null. */
+/** AA-1110: the business owner's roles to hand out when this session may only add staff and lock or unlock; else null.
+ *  The API's can_add_lock decides for a Dev-only E2E session: it is true only for the one whose allow-list holds these
+ *  routes (api/core/e2e_staff.py E2E_ADD_LOCK_WRITES); a read-only role and a view-as session still get nothing. */
 function useAddLock(viewer: StaffViewer | null | undefined): DelegateRoles | null {
-  const mayWrite = useCanWrite();
+  const mayWrite = useCanWrite(undefined, { e2eAllowlisted: true });
   return canAddLockStaff(viewer) && mayWrite ? viewer?.delegate_roles ?? NO_DELEGATE_ROLES : null;
 }
 

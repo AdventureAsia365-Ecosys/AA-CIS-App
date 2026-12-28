@@ -94,6 +94,7 @@ from api.core import e2e_staff, identity_config, staff_identity, staff_roles, vi
 from api.services import staff_custom_roles as scr, staff_invite   # AA-1155: custom roles, business-owner marker
 from api.services.staff_address_rules import require_personal_address  # AA-1384: no break-glass / role mailbox
 from api.services import staff_delegate   # AA-1110: the business owner's add / lock right and its limits
+from api.services import staff_e2e_business_owner as e2e_business_owner   # AA-1110 A10j: Dev only, synthetic rows only
 from api.services import staff_e2e_owner as e2e_owner   # AA-1176 (A10h D5): the E2E owner's Staff page limits
 # Presets are data since AA-1155 T14 (CIS 465); the retired Booking roles (AA-1150) stay a code rule, re-exported.
 from api.services import staff_presets
@@ -143,6 +144,7 @@ _E2E_TEST_STAFF_ROLES = MappingProxyType({
     e2e_staff.E2E_CUSTOM_MAKER_TEST_STAFF_EMAIL: scr.E2E_ANY_CUSTOM_ROLE,
     e2e_staff.E2E_OWNER_TEST_STAFF_EMAIL: e2e_staff.E2E_OWNER_TEST_STAFF_ROLE,   # AA-1176 A10h (+ Booking admin)
     e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL: e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_ROLE,   # AA-1429 A10i
+    e2e_staff.E2E_BUSINESS_OWNER_TEST_STAFF_EMAIL: e2e_staff.E2E_BUSINESS_OWNER_TEST_STAFF_ROLE,   # AA-1110 A10j
 })
 _DEV_ONLY_E2E_EMAILS = frozenset(e2e_staff.DEV_ONLY_E2E_ADDRESSES)   # the E2E addresses that may exist only on Dev
 # The name each E2E address goes by in the directory's refusals.
@@ -154,6 +156,7 @@ _E2E_ACCOUNT_NAMES = MappingProxyType({
     e2e_staff.E2E_CUSTOM_MAKER_TEST_STAFF_EMAIL: "E2E custom-role maker account",
     e2e_staff.E2E_OWNER_TEST_STAFF_EMAIL: "E2E owner account",
     e2e_staff.E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL: "E2E content team account",
+    e2e_staff.E2E_BUSINESS_OWNER_TEST_STAFF_EMAIL: "E2E business owner account",
 })
 
 # The break-glass account (ADR 0006 decision 11; S242 plan D1). Never written from the UI.
@@ -577,6 +580,7 @@ async def _require_add_lock(conn: Any, actor_id: str) -> Any:
     if not owner and (row is None or row["is_owner"] or not staff_delegate.may_act(row)):
         raise StaffDirectoryError(403, staff_delegate.NOT_ALLOWED, "not_owner")
     e2e_owner.check_actor(row)
+    e2e_business_owner.check_actor(row)   # A10j: Dev only
     return row
 
 
@@ -584,6 +588,7 @@ async def _load_add_lock_target(conn: Any, staff_id: str, actor: Any, action: st
     """:func:`_load_target` plus, for the business owner, the limits of her right on the roles the account holds, read
     and locked in this transaction (AA-1110)."""
     target = await _load_target(conn, staff_id, actor)
+    e2e_business_owner.check_target(actor, target, action)   # A10j: synthetic rows and E2E accounts only
     if staff_delegate.is_delegate(actor):
         booking = await conn.fetchval(SQL_GRANT, target["id"], APP_BOOKING)
         if not await crm_grants_available(conn):   # the CRM roles cannot be seen: never guess
@@ -678,6 +683,7 @@ async def create_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, e
     async with pool.acquire() as conn:
         async with conn.transaction():
             actor = await _require_add_lock(conn, actor_id)
+            e2e_business_owner.check_new_account(actor, email, display_name, send_invite)   # A10j: synthetic only
             await staff_delegate.check_new_account(   # AA-1110: the business owner, roles on her allow-list only
                 conn, actor, email, staff_delegate.role_codes(role, booking_role, crm_roles))
             crm_ok = await crm_grants_available(conn)

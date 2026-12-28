@@ -853,10 +853,10 @@ class StaffPrincipal:
     auth: Optional[str] = None      # "cognito" | None (legacy session, secret-only, machine)
     is_owner: bool = False
     is_business_owner: bool = False   # AA-1110: the verified row's marker (staff.add_lock); False on every other path
-    # AA-816 A10b / AA-1035 A10d: the verified identity is a Dev-only E2E CIS identity (reads only).
-    e2e_read_only: bool = False
+    e2e_read_only: bool = False   # AA-816 A10b / AA-1035 A10d: a verified Dev-only E2E CIS identity (reads only)
     e2e_allowlisted_writes: bool = False   # AA-1035 A10d: A10b only (e2e_staff.E2E_ALLOWED_WRITES, owner_read e2e_dev)
     e2e_content_team_writes: bool = False   # AA-1429 A10i: e2e_staff.E2E_CONTENT_TEAM_WRITES
+    e2e_add_lock: bool = False   # AA-1110 A10j: the E2E business owner (staff.add_lock, e2e_staff.E2E_ADD_LOCK_WRITES)
     view_as_session: Optional[str] = None   # AA-1157: the open view-as-a-role session (id): every write refused
 
     @property
@@ -890,9 +890,9 @@ def principal_from_role(role_header: Optional[str], identity: Any = None) -> Sta
         is_owner=bool(cognito and getattr(identity, "is_owner", False)),
         is_business_owner=bool(cognito and getattr(identity, "is_business_owner", False)),
         e2e_read_only=bool(identity is not None and getattr(identity, "e2e_read_only", False)),
-        e2e_allowlisted_writes=bool(identity is not None and getattr(identity, "e2e_read_only", False)
-                                    and getattr(identity, "e2e_allowlisted_writes", False)),
+        e2e_allowlisted_writes=e2e_staff.has_allowlisted_writes(identity),
         e2e_content_team_writes=e2e_staff.has_content_team_writes(identity),
+        e2e_add_lock=cognito and e2e_staff.has_add_lock(identity),
         view_as_session=session,
     )
 
@@ -979,7 +979,8 @@ def denial_reason(principal: StaffPrincipal, method: str, route: str) -> Optiona
         # Cognito session, with the owner flag of that verified row.
         if STAFF_READ not in principal.perms:
             return f"Role '{principal.role}' lacks the '{capability}' permission"
-        holds = principal.is_owner or (capability == STAFF_ADD_LOCK and principal.is_business_owner)   # AA-1110
+        delegate = principal.is_business_owner or principal.e2e_add_lock   # AA-1110 (A16; A10j Dev only)
+        holds = principal.is_owner or (capability == STAFF_ADD_LOCK and delegate)
         return None if principal.auth == "cognito" and holds else OWNER_REFUSALS[capability][
             0 if principal.auth != "cognito" else 1]
     if capability not in principal.perms:
@@ -989,13 +990,12 @@ def denial_reason(principal: StaffPrincipal, method: str, route: str) -> Optiona
 
 def _write_refusal(principal: StaffPrincipal, method: str, route: str) -> Optional[str]:
     """A write refused whatever its capability: a read-only role; AA-1157 a view-as session (defence in depth behind
-    api/middleware/staff_view_as.py); AA-816 A10b an E2E identity (behind the bearer middleware; AA-1035 A10d: the
-    allow-list is the A10b identity's alone, e2e_allowlisted_writes)."""
+    api/middleware/staff_view_as.py); AA-816 A10b an E2E identity, but for its own allow-list (e2e_staff)."""
     if principal.role in READ_ONLY_ROLES:
         return READ_ONLY_DENIED.format(role=principal.role)
     if principal.view_as_session:
         return VIEW_AS_READ_ONLY
-    if principal.e2e_read_only and not e2e_staff.allows_e2e_write_route(principal, method, route):   # A10b / A10i
+    if principal.e2e_read_only and not e2e_staff.allows_e2e_write_route(principal, method, route):   # A10b / i / j
         return e2e_staff.E2E_READ_ONLY
     return None
 

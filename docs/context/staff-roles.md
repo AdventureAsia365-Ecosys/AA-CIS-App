@@ -297,6 +297,19 @@ is synthetic (`e2e_staff.is_synthetic_tour`: `raw_tours.entry_origin = 'manual'`
 Its publish attempt therefore answers 403 `e2e_read_only`; `GET /admin/tours/{id}/draft` shows `publish_refusal`
 `approval_required` for it. Codes in `inbound-admin/`. The reconcile lists it (A10i). Removal with the A10 family.
 
+**Dev-only E2E business owner (A10j, AA-1110 S326, root ADR 0006a A10j; the CIS migration of AA-1110).** The live check
+of the business owner's add / lock right (`staff.add_lock`, A16 below). `e2e-business-owner@e2e-mail.lumiguides.it.com`,
+groups exactly `cis-admin`, directory row `admin` without a custom role, not an owner, no password, no Booking or CRM
+role. It does **not** hold the business-owner marker: one row may, and that is the real person (AA-Booking reads it).
+Read-only like A10d with its OWN allow-list, the five add / lock routes (`e2e_staff.E2E_ADD_LOCK_WRITES`, flag
+`e2e_add_lock`, set only when the row and the token both have exactly this shape; else 403 `e2e_business_owner_scope`).
+`staff_delegate.may_act` accepts its address in place of the marker, so every limit of the real right applies.
+`api/services/staff_e2e_business_owner.py` limits it further, on the locked row, before any write (403
+`e2e_business_owner_scope`): targets are the other Dev-only read-only E2E accounts and synthetic rows (display name
+starts with `SYNTHETIC` **and** address `synthetic-…@adventure.asia`), an add must be synthetic without an invitation,
+the invite route is refused. An administrator it locks (`e2e-cis-admin@`) is brought back by the E2E owner. Codes in
+`inbound-admin/`. The E2E owner adds the row on Platform › Staff. Removal with the A10 family.
+
 **Sign-in (ADR 0006 Phase 1, live on Dev).** Staff sign in with an email one-time code on Cognito WORKFORCE
 (pool `us-west-1_bCcFvbSOS`) through managed login on our own domain `https://staff-auth.lumiguides.it.com`
 (AA-branded; the prefix `amazoncognito.com` domain tripped a Safe Browsing false positive). `/login` shows

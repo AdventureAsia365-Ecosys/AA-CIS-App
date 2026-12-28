@@ -92,7 +92,17 @@ refuse it (403 ``e2e_read_only``, before any write or audit row) unless the tour
 api/routers/admin_pipeline/drafts.py). Publish, discard, withdraw, the checks (a paid model call) and every S1 run
 stay refused by the cap: its publish attempt never reaches the publish gate. It never gets an A10b exception.
 
-Two identity flags (api/core/staff_identity.StaffIdentity) carry this:
+A10j (AA-1110, S326, root ADR 0006a A10j): the Dev-only E2E business owner, :data:`E2E_BUSINESS_OWNER_TEST_STAFF_EMAIL`,
+so the agent can exercise the business owner's add / lock right (``staff.add_lock``, root ADR 0006a A16) live. Its row
+is a plain CIS ``admin``: never an owner and never the holder of the business-owner marker, which stays with the one
+real person (the CIS migration of AA-1110, ``shared.v_staff_booking_grant`` unchanged). Read-only like A10b, with its
+OWN write allow-list (:data:`E2E_ADD_LOCK_WRITES`, the five ``staff.add_lock`` routes); no A10b exception, no
+``docs.owner_read``, no view-as. ``staff_delegate`` holds it to the business owner's own limits, and
+:mod:`api.services.staff_e2e_business_owner` further to the other Dev-only read-only E2E accounts and to SYNTHETIC rows,
+inside the write's transaction. Any other shape of row or token that names the address is refused 403
+:data:`E2E_BUSINESS_OWNER_SCOPE` (api/core/staff_identity.resolve_staff).
+
+The identity flags (api/core/staff_identity.StaffIdentity) that carry this:
 
 - ``e2e_read_only``: any Dev-only E2E identity (:data:`DEV_ONLY_E2E_STAFF_ROLES`, :func:`is_dev_only_e2e_staff`).
   Caps the session at reads.
@@ -101,8 +111,10 @@ Two identity flags (api/core/staff_identity.StaffIdentity) carry this:
   ``docs.owner_read``) keys on this flag, never on ``e2e_read_only``.
 - ``e2e_content_team_writes``: the A10i identity only (:func:`is_e2e_content_team` on both the row and the token,
   role ``content``, no custom role). It opens :data:`E2E_CONTENT_TEAM_WRITES` alone, never the A10b list.
+- ``e2e_add_lock``: the A10j identity only (:func:`is_e2e_business_owner` on both the row and the token, in exactly its
+  shape). It opens :data:`E2E_ADD_LOCK_WRITES` alone and passes ``staff.add_lock`` in the route policy.
 
-A third flag, ``e2e_owner``, marks the A10h session (:func:`is_e2e_owner`); it is never True together with
+One more flag, ``e2e_owner``, marks the A10h session (:func:`is_e2e_owner`); it is never True together with
 ``e2e_read_only``.
 """
 from __future__ import annotations
@@ -138,14 +150,22 @@ E2E_CUSTOM_MAKER_TEST_STAFF_ROLE = "content_lead"   # the directory role column 
 E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL = "e2e-cis-content@e2e-mail.lumiguides.it.com"
 E2E_CIS_CONTENT_TEAM_TEST_STAFF_ROLE = "content"
 
+# A10j (AA-1110, S326, root ADR 0006a A10j): the Dev-only E2E business owner (same address as AA-CIS-Infra workforce.py
+# E2E_BUSINESS_OWNER_TEST_STAFF_EMAIL and the CIS admin_users_email_chk of AA-1110). An admin row without the owner flag
+# and WITHOUT the business-owner marker, groups exactly cis-admin.
+E2E_BUSINESS_OWNER_TEST_STAFF_EMAIL = "e2e-business-owner@e2e-mail.lumiguides.it.com"
+E2E_BUSINESS_OWNER_TEST_STAFF_ROLE = "admin"
+E2E_BUSINESS_OWNER_GROUPS: frozenset[str] = frozenset({"cis-admin"})
+
 # Every Dev-only CIS E2E identity and its one directory role (read-only map). A10b admin, A10d customer_success,
-# A10f content_lead, A10g content_lead (+ a custom role), A10i content.
+# A10f content_lead, A10g content_lead (+ a custom role), A10i content, A10j admin.
 DEV_ONLY_E2E_STAFF_ROLES: Mapping[str, str] = MappingProxyType({
     E2E_CIS_ADMIN_TEST_STAFF_EMAIL: E2E_CIS_ADMIN_TEST_STAFF_ROLE,
     E2E_CIS_CS_TEST_STAFF_EMAIL: E2E_CIS_CS_TEST_STAFF_ROLE,
     E2E_CIS_CONTENT_LEAD_TEST_STAFF_EMAIL: E2E_CIS_CONTENT_LEAD_TEST_STAFF_ROLE,
     E2E_CUSTOM_MAKER_TEST_STAFF_EMAIL: E2E_CUSTOM_MAKER_TEST_STAFF_ROLE,
     E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL: E2E_CIS_CONTENT_TEAM_TEST_STAFF_ROLE,
+    E2E_BUSINESS_OWNER_TEST_STAFF_EMAIL: E2E_BUSINESS_OWNER_TEST_STAFF_ROLE,
 })
 
 # A10h (AA-1176, S288, root ADR 0006a A10h): the Dev-only E2E owner (same address as AA-CIS-Infra workforce.py
@@ -208,6 +228,8 @@ E2E_READ_ONLY = "e2e_read_only"
 E2E_NOT_ALLOWED_HERE = "e2e_not_allowed_here"
 # A10h: the E2E owner outside its exact scope (row / token shape) or acting on an owner, the business owner or itself.
 E2E_OWNER_SCOPE = "e2e_owner_scope"
+# A10j: the E2E business owner outside its exact shape, or writing beyond its synthetic rows and E2E accounts.
+E2E_BUSINESS_OWNER_SCOPE = "e2e_business_owner_scope"
 # AA-1467 (A10h-2): the E2E owner sending a CRM agency write (create, first-owner invite, onboarding) for a tenant that
 # is not synthetic (the same string the CRM answers; api/core/e2e_tenant_writes.refuse_e2e_owner_real_crm_tenant).
 E2E_SYNTHETIC_ONLY = "e2e_synthetic_only"
@@ -286,6 +308,26 @@ E2E_CONTENT_TEAM_WRITE_PATHS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("PUT", re.compile(rf"/admin/tours/{_UUID}/draft")),
     ("POST", re.compile(rf"/admin/tours/{_UUID}/draft/send")),
 )
+# A10j (AA-1110): the writes the E2E business owner session may make: the five staff.add_lock routes, nothing else (the
+# invite route is on the list so that its refusal comes from the writer's own check). Its own list: never joined to
+# E2E_ALLOWED_WRITES; a test keeps it equal to the staff.add_lock routes of the route policy.
+_STAFF = "/admin/platform/staff"
+E2E_ADD_LOCK_WRITES: frozenset[tuple[str, str]] = frozenset({
+    ("POST", _STAFF),
+    ("POST", f"{_STAFF}/{{staff_id}}/disable"),
+    ("POST", f"{_STAFF}/{{staff_id}}/enable"),
+    ("POST", f"{_STAFF}/{{staff_id}}/sync"),
+    ("POST", f"{_STAFF}/{{staff_id}}/invite"),
+})
+E2E_ADD_LOCK_WRITE_PATHS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("POST", re.compile(_STAFF)),
+    ("POST", re.compile(rf"{_STAFF}/{_UUID}/(?:disable|enable|sync|invite)")),
+)
+# A10j: what makes a staff row synthetic, both together: the display name starts with the mark, and no person has the
+# address (``synthetic-<something>@adventure.asia``). The name alone is free text the caller of an add types, so it
+# would not keep a real colleague's address out.
+SYNTHETIC_STAFF_MARK = "SYNTHETIC"
+SYNTHETIC_STAFF_EMAIL = re.compile(r"synthetic-[a-z0-9][a-z0-9.-]*@adventure\.asia")
 # A10i: what makes a tour synthetic. CIS has no tour flag for it, so the rule is the one the agent's owner walks use: a
 # hand-made tour (raw_tours.entry_origin 'manual', CIS 478) whose stored name (manual_facts.name, written by the
 # content workspace facts save, which stays refused to the A10i session) starts with the mark. A sheet tour, an unknown
@@ -354,6 +396,24 @@ def is_e2e_content_team(email: Any) -> bool:
     return isinstance(email, str) and email.isascii() and normalise(email) == E2E_CIS_CONTENT_TEAM_TEST_STAFF_EMAIL
 
 
+def is_e2e_business_owner(email: Any) -> bool:
+    """A10j: True for the E2E business owner address only. ASCII only, checked on the RAW value (the look-alike rule of
+    :func:`is_e2e_owner`), then trimmed and lower-cased and compared exactly."""
+    return isinstance(email, str) and email.isascii() and normalise(email) == E2E_BUSINESS_OWNER_TEST_STAFF_EMAIL
+
+
+def is_e2e_business_owner_like(email: Any) -> bool:
+    """True when ``email`` normalises to the A10j address, whatever its raw form: it is then held to the A10j shape,
+    which refuses a look-alike."""
+    return normalise(email) == E2E_BUSINESS_OWNER_TEST_STAFF_EMAIL
+
+
+def is_synthetic_staff(email: Any, display_name: Any) -> bool:
+    """A10j: the account is a synthetic one (:data:`SYNTHETIC_STAFF_MARK` name AND :data:`SYNTHETIC_STAFF_EMAIL`)."""
+    return (isinstance(display_name, str) and display_name.startswith(SYNTHETIC_STAFF_MARK)
+            and isinstance(email, str) and SYNTHETIC_STAFF_EMAIL.fullmatch(email) is not None)
+
+
 def e2e_booking_role_allowed(email: Any, booking_role: Any) -> bool:
     """A10e-2: True for no Booking grant, or for the one grant :data:`DEV_ONLY_E2E_BOOKING_ROLES` allows the address,
     only where ``ENVIRONMENT`` is exactly ``"dev"`` (the staff directory's E2E scope rule). A10g (AA-1155): any Booking
@@ -376,7 +436,8 @@ def e2e_booking_rule(email: Any) -> str:
 
 
 def is_dev_only_e2e_staff(email: Any) -> bool:
-    """True for every Dev-only CIS E2E address (:data:`DEV_ONLY_E2E_STAFF_ROLES`: A10b, A10d, A10f, A10g, A10i)."""
+    """True for every Dev-only CIS E2E address (:data:`DEV_ONLY_E2E_STAFF_ROLES`: A10b, A10d, A10f, A10g, A10i,
+    A10j)."""
     return normalise(email) in DEV_ONLY_E2E_STAFF_ROLES
 
 
@@ -392,15 +453,22 @@ def has_content_team_writes(identity: Any) -> bool:
     return bool(getattr(identity, "e2e_read_only", False) and getattr(identity, "e2e_content_team_writes", False))
 
 
+def has_add_lock(identity: Any) -> bool:
+    """A10j: True only for a verified identity that is the E2E business owner session (``e2e_read_only`` AND
+    ``e2e_add_lock``): it holds ``staff.add_lock`` and its own allow-list, nothing else."""
+    return bool(getattr(identity, "e2e_read_only", False) and getattr(identity, "e2e_add_lock", False))
+
+
 def allows_e2e_write_route(identity: Any, method: str, route: str) -> bool:
     """The route policy's check for a read-only E2E identity: the matched route template is on ITS OWN allow-list
-    (A10b: :data:`E2E_ALLOWED_WRITES`; A10i: :data:`E2E_CONTENT_TEAM_WRITES`); every other E2E identity has none."""
+    (A10b: :data:`E2E_ALLOWED_WRITES`; A10i: :data:`E2E_CONTENT_TEAM_WRITES`; A10j: :data:`E2E_ADD_LOCK_WRITES`); every
+    other E2E identity has none."""
     key = (str(method).upper(), route)
     if has_allowlisted_writes(identity):
         return key in E2E_ALLOWED_WRITES
     if has_content_team_writes(identity):
         return key in E2E_CONTENT_TEAM_WRITES
-    return False
+    return has_add_lock(identity) and key in E2E_ADD_LOCK_WRITES
 
 
 def allows_e2e_write_path(identity: Any, method: str, path: str) -> bool:
@@ -409,7 +477,8 @@ def allows_e2e_write_path(identity: Any, method: str, path: str) -> bool:
         return is_allowed_e2e_write_path(method, path)
     if has_content_team_writes(identity):
         return any(method == m and pattern.fullmatch(path or "") for m, pattern in E2E_CONTENT_TEAM_WRITE_PATHS)
-    return False
+    return has_add_lock(identity) and any(
+        method == m and pattern.fullmatch(path or "") for m, pattern in E2E_ADD_LOCK_WRITE_PATHS)
 
 
 def dev_only_e2e_environment() -> bool:
