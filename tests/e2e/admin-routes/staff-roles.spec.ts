@@ -185,8 +185,10 @@ test("roles on a phone: a permission names the roles that hold it", async ({ pag
 test("staff for the business owner: she adds with her roles, locks and unlocks, and sees no owner action", async ({ page }) => {
   const viewer = { ...STAFF.viewer, can_add_lock: true, delegate_roles: { cis: ["content", "support"], booking: ["sales"], crm: ["ops"] } };
   const locked = person(9, { is_active: false });
+  const admin = person(3, { role: "admin" });
+  const lockedAdmin = person(4, { role: "admin", is_active: false });
   await page.route("**/api/admin/platform/staff", (r) => r.fulfill({ status: 200, json: { ...STAFF, viewer } }));
-  for (const [n, account] of [[2, PEOPLE[1]], [9, locked]] as const) {
+  for (const [n, account] of [[2, PEOPLE[1]], [3, admin], [4, lockedAdmin], [9, locked]] as const) {
     await page.route(`**/api/admin/platform/staff/${id(n)}`, (r) => r.fulfill({ status: 200, json: account }));
   }
   const posted: string[] = [];
@@ -211,6 +213,16 @@ test("staff for the business owner: she adds with her roles, locks and unlocks, 
   await expect(page.getByTestId("staff-lock")).toHaveCount(0);   // a platform owner or herself
   await page.goto(`/admin/platform/staff/${id(9)}`, { waitUntil: "load" });
   await expect(page.getByTestId("staff-unlock")).toBeVisible({ timeout: 20_000 });
+
+  // An administrator who is not a platform owner: she locks, or finishes a lock, and only a platform owner unlocks.
+  for (const [n, button] of [[3, "staff-lock"], [4, "staff-lock-again"]] as const) {
+    await page.goto(`/admin/platform/staff/${id(n)}`, { waitUntil: "load" });
+    await expect(page.getByTestId(button)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("staff-unlock")).toHaveCount(0);
+    await expect(panel).toContainText("only a platform owner can enable it again");
+  }
+  await page.getByTestId("staff-lock-again").click();
+  await expect.poll(() => posted.at(-1)).toBe(`/api/admin/platform/staff/${id(4)}/disable`);
 
   await page.goto("/admin/platform/staff", { waitUntil: "load" });
   await page.getByRole("button", { name: /add staff/i }).click();

@@ -235,11 +235,14 @@ async def test_no_readable_list_hands_out_nothing_but_still_locks(db, broken):
 
 
 @pytest.mark.asyncio
-async def test_a_retry_of_an_add_never_touches_an_owner_row(db):
-    db.add(owner=True, email=NEW_EMAIL, role="content")
+@pytest.mark.parametrize("row", [{"owner": True, "role": "content"}, {"role": "admin"},
+                                 {"role": "admin", "active": False}],
+                         ids=["owner", "active-admin", "locked-admin"])
+async def test_a_retry_of_an_add_never_touches_an_owner_or_administrator_row(db, row):
+    db.add(email=NEW_EMAIL, **row)
     cognito = Pool()
     await _refused(_create(db, cognito))
-    assert not cognito.calls
+    assert not cognito.calls and not db.audit
 
 
 @pytest.mark.asyncio

@@ -1,9 +1,10 @@
 """AA-1110 (S326, root ADR 0006a A16) — the narrow add / lock right of the business owner (``staff.add_lock``).
 
 The holder of the business-owner marker (``shared.admin_users.is_business_owner``) who is not a platform owner may, on a
-verified Cognito session with the CIS admin role, add staff with ordinary roles and lock or unlock ordinary staff. The
-route policy (:mod:`api.core.staff_authz`) opens five routes to her; this module holds the limits, which
-:mod:`api.services.staff_directory` checks inside each write's transaction on the rows it has locked:
+verified Cognito session with the CIS admin role, add staff with ordinary roles, lock or unlock ordinary staff, and lock
+an administrator who is not a platform owner. The route policy (:mod:`api.core.staff_authz`) opens five routes to her;
+this module holds the limits, which :mod:`api.services.staff_directory` checks inside each write's transaction on the
+rows it has locked:
 
 - add: every role asked for is on the allow-list;
 - lock: never herself, a platform owner or the break-glass row (``staff_directory._load_target``). An administrator who

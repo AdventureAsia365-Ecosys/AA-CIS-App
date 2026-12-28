@@ -1,7 +1,7 @@
 "use client";
 // app/admin/platform/staff/AddLockPanel.tsx — AA-1110 (root ADR 0006a A16): the account panel of the business owner, who
-// may lock and unlock ordinary staff, send the invitation again and repeat the sign-in update, and nothing else (no
-// roles, presets, sign-out, sign-in reset or business-owner marker). lib/staffAddLock.ts picks the controls; the
+// may lock and unlock ordinary staff, lock an administrator who is not a platform owner, send the invitation again and
+// repeat the sign-in update, and nothing else (no roles, presets, sign-out, sign-in reset or business-owner marker). lib/staffAddLock.ts picks the controls; the
 // backend (api/services/staff_delegate.py) re-checks each one. Kit components only.
 
 import { Mail, RefreshCw } from "lucide-react";
@@ -50,6 +50,12 @@ export function AddLockPanel({ staff, selfId, delegateRoles, onOutcome }: {
           <Button size="sm" variant="danger" testId="staff-lock" title={m("disableTitle")} disabled={!!busy}
             onClick={() => setAsking(true)}>
             {m("disable")}
+          </Button>
+        )}
+        {lock && !restore && !staff.is_active && (
+          <Button size="sm" variant="secondary" testId="staff-lock-again" title={t("lockAgainTitle")} disabled={!!busy}
+            onClick={() => void run("disable", m("disabledDone"))}>
+            <RefreshCw size={12} /> {t("lockAgain")}
           </Button>
         )}
         {restore && <RestoreButtons staff={staff} busy={busy} onRun={(op, ok) => void run(op, ok)} />}

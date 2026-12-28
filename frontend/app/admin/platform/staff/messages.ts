@@ -170,6 +170,8 @@ export const ADD_LOCK = defineMessages(
     roles: "This account holds a role you may not hand out. You can disable it, but only a platform owner can enable it again.",
     lockOnlyBody:
       "can no longer sign in, and every session is ended. An access token already issued stays valid for up to 15 minutes. You cannot undo this yourself: only a platform owner can enable this account again.",
+    lockAgain: "Repeat the lock",
+    lockAgainTitle: "Blocks sign-in and ends every session again, in case the first try did not finish",
     noRoles: "You have no roles to hand out yet. Ask a platform owner to add this person.",
   },
   {
@@ -180,6 +182,8 @@ export const ADD_LOCK = defineMessages(
     roles: "Tài khoản này giữ một vai trò bạn không được cấp. Bạn có thể vô hiệu hoá, nhưng chỉ chủ sở hữu nền tảng mới bật lại được.",
     lockOnlyBody:
       "không đăng nhập được nữa và mọi phiên bị kết thúc. Mã truy cập đã cấp còn hiệu lực tối đa 15 phút. Bạn không tự hoàn tác được: chỉ chủ sở hữu nền tảng mới bật lại tài khoản này.",
+    lockAgain: "Khoá lại lần nữa",
+    lockAgainTitle: "Chặn đăng nhập và kết thúc mọi phiên thêm một lần, phòng khi lần đầu chưa xong",
     noRoles: "Bạn chưa được cấp vai trò nào cho người khác. Hãy nhờ chủ sở hữu nền tảng thêm người này.",
   },
 );
