@@ -13,10 +13,12 @@
 //   8. the seed of the setting (backend api/core/role_tabs.py, compiled defaults) only lists tabs each role's
 //      capabilities open, never admin;
 //   9. AA-1110: the business owner's session carries an admin list (the API puts it there): the hidden technical pages
-//      leave her menu and refuse a direct link, the rest stays; the seed hides eight known tabs.
+//      leave her menu and refuse a direct link, the rest stays; the seed hides eight known tabs;
+//  10. AA-1110: Ecosystem status shows an address the server sends only through PageLink (a page outside the person's
+//      menu gets no link).
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { ADMIN_IA } from "./adminIa.ts";
@@ -153,4 +155,10 @@ test("9. the business owner's admin list hides the technical pages", () => {
   assert.equal(tabShown(tabs, "/admin/platform/staff"), true);
   assert.equal(tabShown(tabs, "/admin/platform/settings"), true);
   assert.equal(tabsForRole({ content: ["review"] }, "admin"), null, "every other administrator sees every page");
+});
+
+test("10. Ecosystem status links an address of the server through PageLink", () => {
+  const dir = new URL("../app/admin/overview/_status/", import.meta.url);
+  const bare = readdirSync(dir).filter((f) => f.endsWith(".tsx") && /<Link\b[^>]*\bhref=\{/.test(readFileSync(new URL(f, dir), "utf8")));
+  assert.deepEqual(bare, []);
 });
