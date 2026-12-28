@@ -12,9 +12,9 @@
 // what is checked after it is done and its checks (AssistOutcome); every request gives up after FETCH_TIMEOUT_MS with
 // a "try again" message (the API answers 503 assistant_timeout itself before that).
 
-import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { PageLink } from "../../../_kit/PageLink";
 import {
   formatUsd, Badge, Button, Drawer, ErrorState, K, LoadingScreen, Tabs, WriteOnly, apiGet, apiSend, useFormat,
   useT, type Tone, SPACE, TYPE, Fact, FactList, Eyebrow,
@@ -47,7 +47,7 @@ function EvidenceLinks({ items }: { items: Evidence[] }) {
     <ul style={{ margin: 0, paddingLeft: SPACE.lg, display: "grid", gap: SPACE["2xs"] }}>
       {items.map((e) => (
         <li key={e.id} style={small}>
-          <Link href={e.href} style={{ color: K.accentDeep, fontWeight: 600 }}>{e.label}</Link>: {e.value}
+          <PageLink href={e.href} fallback={e.label} style={{ color: K.accentDeep, fontWeight: 600 }}>{e.label}</PageLink>: {e.value}
         </li>
       ))}
     </ul>
@@ -96,7 +96,7 @@ function CallInfo({ card }: { card: ActionCard }) {
   if (card.copy_only) {
     return (
       <Fact wide label={t("copyOnly")}>
-        {card.runbook && <Link href={card.runbook} style={{ color: K.accentDeep, fontWeight: 600 }}>{t("runbook")}</Link>}
+        {card.runbook && <PageLink href={card.runbook} style={{ color: K.accentDeep, fontWeight: 600 }}>{t("runbook")}</PageLink>}
         {card.copy_text && <div style={{ ...code, marginTop: SPACE.xs }} data-testid={`assist-copy-${card.action}`}>
           {card.copy_text}</div>}
       </Fact>

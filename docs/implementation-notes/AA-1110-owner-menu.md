@@ -15,6 +15,8 @@
 - CIS 579: the setting row; compiled defaults.
 - Links to a page outside the person's menu do not show: the bell, the notifications page, the Ecosystem status page and
   the job links of seven pages (`frontend/app/_kit/PageLink.tsx`).
+- Live check 28/12/2026: the alert cards and the change list of Ecosystem status still linked Delivery and Data model,
+  because the server sends those addresses. They go through `PageLink` too now; a change keeps its text without a link.
 - The not-allowed page no longer names Roles & permissions as the place where the pages are set.
 
 ## Tradeoffs

@@ -3,8 +3,8 @@
 // you" / a neutral partial line when a core source did not answer / unknown when the main sources did not answer) and the Needs attention list with its severity / status
 // filters, sort and the resolved items of the range. The verdict and its rows come from the API (ops_status/verdict.py).
 
-import Link from "next/link";
 import { useState } from "react";
+import { PageLink } from "../../../_kit/PageLink";
 import { Badge, K, LinkButton, Section, TONE, useFormat, type Tone, SPACE, TYPE } from "../../../_kit";
 import { stripInternalRefs } from "@/lib/issueIds";
 import {
@@ -83,7 +83,7 @@ function ItemRow({ item, range, rules, canAck }: {
         {item.count > 1 && <span>{t("times", item.count)}</span>}
         {item.source && <span>· {t("sourceName", item.source)}</span>}
         {item.links.map((l) => (
-          <Link key={l.href} href={l.href} style={{ color: K.accentDeep, fontWeight: 600 }}>{t("linkName", l.label)}</Link>
+          <PageLink key={l.href} href={l.href} style={{ color: K.accentDeep, fontWeight: 600 }}>{t("linkName", l.label)}</PageLink>
         ))}
       </div>
     </div>

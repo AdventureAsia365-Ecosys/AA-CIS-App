@@ -5,7 +5,7 @@
 // data model, the jobs or the routing page. The same changes are drawn on every chart (Signals.tsx); a type is told
 // by its letter and line pattern, never by colour alone. Kit only.
 
-import Link from "next/link";
+import { PageLink } from "../../../_kit/PageLink";
 import { Badge, DataTable, K, useFormat, type ColumnDef, SPACE } from "../../../_kit";
 import {
   CHANGE_TYPES, countBy, filterChanges, inApps, sortingParam, tableSorting, withSort, type ChangeRow, type Changes,
@@ -38,7 +38,7 @@ function ChangeText({ r }: { r: ChangeRow }) {
       {r.href ? (
         external
           ? <a href={r.href} target="_blank" rel="noreferrer" style={{ color: K.accentDeep, fontWeight: 600 }}>{text}</a>
-          : <Link href={r.href} style={{ color: K.accentDeep, fontWeight: 600 }}>{text}</Link>
+          : <PageLink href={r.href} fallback={text} style={{ color: K.accentDeep, fontWeight: 600 }}>{text}</PageLink>
       ) : text}
       {r.type === "migration" && r.title !== text && <span style={small}>{r.title}</span>}
     </span>

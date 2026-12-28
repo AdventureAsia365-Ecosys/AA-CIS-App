@@ -5,9 +5,9 @@
 // cards with risk, sourced predictions and the way back. GET only, $0: no live read, no AI call, nothing is done, and
 // a replayed card cannot be marked as done (no item behind it).
 
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { PageLink } from "../../../_kit/PageLink";
 import { Button, Drawer, ErrorState, K, LoadingScreen, apiGet, useT, SPACE, TYPE } from "../../../_kit";
 import {
   FETCH_TIMEOUT_MS, REPLAYS_PATH, replayPath, withTimeout, type AssistAnswer, type ReplayCase, type ReplaysAnswer,
@@ -37,7 +37,7 @@ function ReplayDrawer({ item, onClose }: { item: ReplayCase; onClose: () => void
           <span style={label}>{t("replayWhat")}</span>
           <p style={{ margin: 0, fontSize: TYPE.small, color: K.ink }}>{item.what_happened}</p>
           {item.source && (
-            <Link href={item.source} style={{ ...small, color: K.accentDeep, fontWeight: 600 }}>{t("replaySource")}</Link>)}
+            <PageLink href={item.source} style={{ ...small, color: K.accentDeep, fontWeight: 600 }}>{t("replaySource")}</PageLink>)}
         </div>
         {res.isLoading && <LoadingScreen message={t("loading")} />}
         {res.isError && <ErrorState message={(res.error as Error).message || t("failed")} onRetry={() => res.refetch()} />}
