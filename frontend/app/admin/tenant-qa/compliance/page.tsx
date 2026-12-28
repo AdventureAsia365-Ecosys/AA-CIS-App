@@ -8,12 +8,14 @@
 //     Facebook: the tenant is asked to edit, nothing is deleted).
 // Admin only (lib/rbac.ts PAGE_RULES /admin/tenant-qa). Tenants never see this page (memory: tenant sees content only).
 // AA-1309: state, kind and tenant live in the URL; a resolved flag's drawer says who resolved it, when and why.
+// AA-1303: the drawer moves through the loaded rows in the API's order; a release opens the next one.
 import { useQuery } from "@tanstack/react-query";
 import { Suspense, useMemo, useState } from "react";
 import {
   Badge, Button, DataTable, FilterBar, K, PageFrame, PageHeader, SPACE, TYPE, Tabs, apiGet, useFormat, useT,
-  useUrlFilters, type ColumnDef,
+  useToast, useUrlFilters, type ColumnDef,
 } from "../../../_kit";
+import { neighbours } from "@/lib/reviewKeys";
 import SocialContentSubNav, { SocialContentSplit } from "../../_components/SocialContentSubNav";
 import { useChannelLabel, useQaFilters } from "../_filters";
 import { FlagDrawer } from "./FlagDrawer";
@@ -56,17 +58,35 @@ function Flags({ state, list }: { state: string; list: FlagList }) {
   const t = useT(COMPLIANCE);
   const { get, setMany } = useUrlFilters();
   const columns = useColumns();
-  const [open, setOpen] = useState<FlagRow | null>(null);
+  const toast = useToast();
+  const [open, setOpen] = useState<{ flag: FlagRow; notice?: string } | null>(null);
+  const around = neighbours(list.data.map((r) => r.flag_id), open?.flag.flag_id ?? "");
+  const rowOf = (id: string | null) => list.data.find((r) => r.flag_id === id);
+  const move = (id: string | null) => {
+    const flag = rowOf(id);
+    return flag ? () => setOpen({ flag }) : null;
+  };
+  // the list as it was when Release was pressed: the refetch may already have dropped the released row
+  const released = (done: FlagRow) => {
+    const flag = rowOf(around.next);
+    const notice = t("released", done.piece_title || t("noTitle"));
+    setOpen(flag ? { flag, notice } : null);
+    if (!flag) toast.success(notice);
+  };
   const nothingOpen = state === DEFAULT_STATE;
   return (
     <div data-testid="admin-content-ready">
       <DataTable<FlagRow> tableId="tenant-qa-compliance" data={list.data} columns={columns} getRowId={(r) => r.flag_id}
-        onRowClick={setOpen} searchable={false} paginate={false} compact
+        onRowClick={(flag) => setOpen({ flag })} searchable={false} paginate={false} compact
         emptyTitle={nothingOpen ? t("empty") : t("emptyResolved")} emptyDescription={nothingOpen ? t("emptyBody") : undefined}
         emptyAction={nothingOpen ? <Button variant="secondary" onClick={() => setMany({ state: "resolved" })}>{t("seeResolved")}</Button> : undefined}
         filtered={Boolean(get("kind") || get("tenant"))} noMatchTitle={t("noMatch")}
         onClearFilters={() => setMany({ kind: null, tenant: null })} />
-      {open && <FlagDrawer key={open.flag_id} flag={open} onClose={() => setOpen(null)} />}
+      {open && (
+        <FlagDrawer key={open.flag.flag_id} flag={open.flag} notice={open.notice}
+          position={{ index: around.index, total: list.data.length }} onPrev={move(around.prev)} onNext={move(around.next)}
+          onReleased={() => released(open.flag)} onClose={() => setOpen(null)} />
+      )}
     </div>
   );
 }
@@ -106,9 +126,9 @@ function Compliance() {
       <StateTabs state={state} counts={q.data?.open_counts} />
       <div style={{ margin: `${SPACE.md} 0` }}><FilterBar testId="compliance-filters" selects={[tenant, kind]} /></div>
       {q.isPending ? <DataTable<FlagRow> tableId="tenant-qa-compliance" data={[]} columns={[]} getRowId={(r) => r.flag_id} loading searchable={false} />
-        : q.isError ? (
+        : !q.data ? (  // a failed refetch keeps the rows, and the drawer with a typed reason
           <div role="alert" data-testid="admin-content-ready" style={{ padding: SPACE.xl, textAlign: "center", color: K.danger }}>
-            {String(q.error).includes("503") ? t("unavailable") : q.error.message}
+            {String(q.error).includes("503") ? t("unavailable") : q.error?.message}
           </div>
         ) : <Flags state={state} list={q.data} />}
     </div>

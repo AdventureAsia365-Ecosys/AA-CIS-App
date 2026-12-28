@@ -47,7 +47,7 @@ export const COMPLIANCE = defineMessages(
     resolution_unpublished: "post no longer live",
     resolution_drafted: "page moved to draft",
     resolution_superseded: "newer piece",
-    drawerFindings: "Findings",
+    drawerPiece: "The piece",
     drawerLinks: "Sales links refused",
     drawerTour: "Tour",
     drawerPost: "Live post",
@@ -63,6 +63,7 @@ export const COMPLIANCE = defineMessages(
     releaseReason: "Reason",
     releaseButton: "Release",
     releasing: "Releasing…",
+    released: (title: string) => `Released: ${title}`,
     draftError: (msg: string) => `Last attempt to move the page: ${msg}`,
   },
   {
@@ -108,7 +109,7 @@ export const COMPLIANCE = defineMessages(
     resolution_unpublished: "bài không còn đăng",
     resolution_drafted: "trang đã về draft",
     resolution_superseded: "có bài mới hơn",
-    drawerFindings: "Phát hiện",
+    drawerPiece: "Bài viết",
     drawerLinks: "Link bán bị từ chối",
     drawerTour: "Tour",
     drawerPost: "Bài đang đăng",
@@ -124,6 +125,7 @@ export const COMPLIANCE = defineMessages(
     releaseReason: "Lý do",
     releaseButton: "Cho qua",
     releasing: "Đang cho qua…",
+    released: (title: string) => `Đã cho qua: ${title}`,
     draftError: (msg: string) => `Lần chuyển trang gần nhất: ${msg}`,
   },
 );
