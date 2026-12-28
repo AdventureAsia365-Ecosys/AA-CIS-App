@@ -387,8 +387,7 @@ def shape_problem(key: str, value: Any) -> Optional[str]:
     ``cis.content.review.policy_reword_hint`` (AA-1404, CIS 537): one line per two-letter language, English required.
     ``cis.content.s1.custom_role_auto_publish`` (AA-1410, CIS 538): 'on' is refused while it is locked.
     ``cis.photos.match_weights`` (AA-1414, CIS 549): the four parts, each 0 to 1, sum 1.
-    ``cis.platform.role_tabs`` (AA-1431): built-in non-admin roles to lists of known tab ids;
-    ``cis.platform.business_owner_hidden_tabs`` (AA-1110): a list of them.
+    ``cis.platform.role_tabs`` (AA-1431), ``.business_owner_hidden_tabs`` (AA-1110): lists of known tab ids.
     ``cis.content.sku.format`` / ``cis.content.sku.place_codes`` (AA-1482): the four parts of a SKU in their order;
     one three-letter code per place and country.
     ``tripplanner.shared_trip.wording`` (AA-1347): the eight lines of TripPlanner's shared trip page."""
