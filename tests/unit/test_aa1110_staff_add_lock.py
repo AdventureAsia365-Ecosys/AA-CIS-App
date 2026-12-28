@@ -73,7 +73,7 @@ class DelegateDB(StaffDB):
 
 
 class Pool:
-    """Records the Cognito calls; ``fail`` names a group whose removal fails, ``exists`` = the user is in the pool."""
+    """Records the Cognito calls; ``fail`` names a group whose add or removal fails, ``exists`` = in the pool."""
 
     def __init__(self, *, fail: str = "", exists: bool = False) -> None:
         self.calls: list[tuple[str, ...]] = []
@@ -84,6 +84,8 @@ class Pool:
         return not self.exists
 
     def add_to_group(self, email: str, group: str) -> None:
+        if group == self.fail:
+            raise OSError("throttled")
         self.calls.append(("add", group))
 
     def remove_from_group(self, email: str, group: str) -> None:
@@ -247,6 +249,18 @@ async def test_a_leftover_pool_user_is_enabled_only_after_its_admin_group_is_gon
     failing = Pool(exists=True, fail="cis-admin")
     res = await _create(db, failing)
     assert res.pending and ("enable", NEW_EMAIL) not in failing.calls
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("op", ["add", "sync"])
+async def test_a_failed_group_add_leaves_an_existing_user_disabled(db, op):
+    cognito = Pool(exists=True, fail="cis-content")
+    if op == "add":
+        res = await _create(db, cognito)
+    else:
+        res = await _op(db, op, db.add(email=NEW_EMAIL, role="content"), cognito=cognito)
+    assert res.pending and res.failed_step == "add_group:cis-content"
+    assert cognito.calls[-1] == ("disable", NEW_EMAIL)
 
 
 # ── Lock, unlock, sync, invite ───────────────────────────────────────────────────────────────────
