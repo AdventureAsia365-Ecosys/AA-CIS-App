@@ -6,9 +6,10 @@ route policy (:mod:`api.core.staff_authz`) opens five routes to her; this module
 :mod:`api.services.staff_directory` checks inside each write's transaction on the rows it has locked:
 
 - add: every role asked for is on the allow-list;
-- lock: never herself, a platform owner, the break-glass row (``staff_directory._load_target``) or an administrator of
-  any app;
-- unlock, sync, send the invitation again: as lock, and every role the account holds is on the allow-list.
+- lock: never herself, a platform owner or the break-glass row (``staff_directory._load_target``). An administrator who
+  is not a platform owner can be locked (tech lead, 28/12/2026: she stops a leaked account while he is away);
+- unlock, sync, send the invitation again: as lock, never an administrator of any app, and every role the account holds
+  is on the allow-list. So only a platform owner brings an administrator back.
 
 The allow-list is the setting ``cis.staff.delegate_roles`` (``app:role`` entries), read in the same transaction. Only
 :data:`DELEGABLE` entries of it count, so an administrator role or a custom role in the setting changes nothing. No row,
@@ -29,7 +30,7 @@ logger = structlog.get_logger()
 
 DELEGATE_ROLES_KEY = "cis.staff.delegate_roles"
 
-# The administrator role of each app: never handed out, never locked or unlocked through this right.
+# The administrator role of each app: never handed out, never unlocked through this right.
 ADMIN_CODES: frozenset[str] = frozenset({"cis:admin", "booking:admin", "crm:platform_admin"})
 # Every role the setting may name. A built-in role added to an app later is refused until it is added here on purpose; a
 # custom role is data, so it is never here.
@@ -45,7 +46,7 @@ SCOPE_CODE = "add_lock_scope"
 NOT_ALLOWED = "Only a platform owner or the business owner can add or lock staff accounts"
 SELF = "You cannot change your own account"
 TARGET_OWNER = "Only a platform owner can change the account of a platform owner"
-TARGET_ADMIN = "Only a platform owner can change the account of an administrator"
+TARGET_ADMIN = "You can lock an administrator, but only a platform owner can enable, sync or invite one"
 TARGET_ROLES = ("This account holds a role outside the ones you may hand out; ask a platform owner to enable, sync or "
                 "invite it")
 PLUS_ADDRESS = "Use the person's own address, without a plus sign"
@@ -131,7 +132,7 @@ async def check_target(conn: Any, actor: Any, target: Any, codes: list[str], act
         raise _refused(SELF, "self", actor["id"], target["id"])
     if target["is_owner"]:
         raise _refused(TARGET_OWNER, "target_owner", actor["id"], target["id"])
-    if target["role"] == "admin" or ADMIN_CODES.intersection(codes):
+    if action != LOCK and (target["role"] == "admin" or ADMIN_CODES.intersection(codes)):
         raise _refused(TARGET_ADMIN, "target_admin", actor["id"], target["id"])
     if action != LOCK and not set(codes) <= await delegate_roles(conn):
         raise _refused(TARGET_ROLES, "target_roles", actor["id"], target["id"])

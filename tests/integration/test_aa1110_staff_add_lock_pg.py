@@ -96,9 +96,14 @@ async def test_add_lock_unlock_and_the_refusals(env):
                                               **roles)) == delegate.SCOPE_CODE
     assert await pool.fetchval("SELECT count(*) AS n FROM shared.admin_users WHERE email = $1", bad) == 0
 
-    locked_admin = await add("admin", "admin", active=False)
-    for fn in (sd.enable_staff, sd.sync_staff, sd.disable_staff):
-        for target in (locked_admin, ids["owner"], bo):
+    other_admin = await add("admin", "admin")
+    await sd.disable_staff(pool, cognito, actor_id=bo, staff_id=other_admin)   # locked, and not hers to bring back
+    assert await pool.fetchval("SELECT is_active AS a FROM shared.admin_users WHERE id = $1::uuid",
+                               other_admin) is False
+    never = (ids["owner"], bo)
+    for fn, targets in ((sd.enable_staff, (other_admin, *never)), (sd.sync_staff, (other_admin, *never)),
+                        (sd.disable_staff, never)):
+        for target in targets:
             assert await _refused(fn(pool, cognito, actor_id=bo, staff_id=target)) == delegate.SCOPE_CODE
     assert await _refused(sd.change_roles(pool, cognito, actor_id=bo, staff_id=res.staff_id, role="support")) == \
         "not_owner"

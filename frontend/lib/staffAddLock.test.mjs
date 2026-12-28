@@ -14,13 +14,19 @@ test("an ordinary account can be locked and brought back", () => {
     { lock: true, restore: true, why: null });
 });
 
-test("owners, administrators of any app, break-glass and herself show no control", () => {
+test("owners, break-glass and herself show no control", () => {
   for (const [over, why] of [
-    [{ is_owner: true }, "owner"], [{ role: "admin" }, "admin"], [{ booking_role: "admin" }, "admin"],
-    [{ crm_roles: ["platform_admin"] }, "admin"], [{ breakglass: true }, "breakGlass"], [{ id: "me" }, "self"],
+    [{ is_owner: true, role: "admin" }, "owner"], [{ breakglass: true }, "breakGlass"], [{ id: "me", role: "admin" }, "self"],
   ]) {
     const wide = { cis: ["content", "admin"], booking: ["admin"], crm: ["platform_admin"] };
     assert.deepEqual(addLockActions(acc(over), "me", wide), { lock: false, restore: false, why });
+  }
+});
+
+test("an administrator of any app can be locked but not brought back, whatever the list says", () => {
+  const wide = { cis: ["content", "admin"], booking: ["admin"], crm: ["platform_admin"] };
+  for (const over of [{ role: "admin" }, { booking_role: "admin" }, { crm_roles: ["platform_admin"] }]) {
+    assert.deepEqual(addLockActions(acc(over), "me", wide), { lock: true, restore: false, why: "admin" });
   }
 });
 

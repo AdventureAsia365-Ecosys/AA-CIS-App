@@ -49,7 +49,7 @@ export function addLockActions(s: Account, selfId: string | null, allowed: Deleg
   if (s.breakglass) return none("breakGlass");
   if (selfId === s.id) return none("self");
   if (s.is_owner) return none("owner");
-  if (isAdminAnywhere(s)) return none("admin");
+  if (isAdminAnywhere(s)) return { lock: true, restore: false, why: "admin" };   // locked by her, brought back by an owner
   const restore = rolesAllowed(allowed, s.custom_role ?? s.role, s.booking_role, s.crm_roles ?? []);
   return { lock: true, restore, why: restore ? null : "roles" };
 }

@@ -1,8 +1,9 @@
 """AA-1110 (S326, root ADR 0006a A16) — the business owner's narrow add / lock right (``staff.add_lock``).
 
-She may add staff with roles of the allow-list setting and lock or unlock ordinary staff; every other staff write, an
-administrator or custom role, an owner, the break-glass row and her own row are refused, whatever the setting says, and
-the refusals are re-checked in the write's transaction. The role x route test calls EVERY write route of
+She may add staff with roles of the allow-list setting, lock or unlock ordinary staff and lock (never unlock) an
+administrator who is not a platform owner. Every other staff write, handing out an administrator or custom role, an
+owner, the break-glass row and her own row are refused, whatever the setting says, and the refusals are re-checked in
+the write's transaction. The role x route test calls EVERY write route of
 /admin/platform/staff, /roles, /presets and the view-as start. No network, no AWS, no DB; invented names only.
 """
 from __future__ import annotations
@@ -308,16 +309,33 @@ ALL_OPS = ["disable", "enable", "sync", "invite"]
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("op", ALL_OPS)
-@pytest.mark.parametrize("target", [
-    {"owner": True, "role": "admin"}, {"owner": True, "role": "content"}, {"role": "admin"},
-    {"role": "content", "booking": "admin"}, {"role": "content", "crm": ("platform_admin",)},
-], ids=["owner", "owner-not-admin", "cis-admin", "booking-admin", "crm-admin"])
-async def test_owners_and_admins_of_any_app_are_out_of_reach(db, op, target):
+@pytest.mark.parametrize("target", [{"owner": True, "role": "admin"}, {"owner": True, "role": "content"}],
+                         ids=["owner", "owner-not-admin"])
+async def test_platform_owners_are_out_of_reach(db, op, target):
     db.setting = ALLOWED + sorted(delegate.ADMIN_CODES)
     uid = db.add(email="two@adventure.asia", active=op == "disable", **target)
     cognito = Pool()
     await _refused(_op(db, op, uid, cognito=cognito))
     assert not cognito.calls and not db.audit and db.row(uid)["is_active"] is (op == "disable")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("target", [
+    {"role": "admin"}, {"role": "content", "booking": "admin"}, {"role": "content", "crm": ("platform_admin",)},
+], ids=["cis-admin", "booking-admin", "crm-admin"])
+async def test_an_administrator_can_be_locked_but_never_brought_back(db, target):
+    db.setting = ALLOWED + sorted(delegate.ADMIN_CODES)   # listing the administrator roles changes nothing
+    uid = db.add(email="two@adventure.asia", **target)
+    grants = dict(db.grants)
+    cognito = Pool()
+    for op in ("enable", "sync", "invite"):
+        await _refused(_op(db, op, uid, cognito=cognito))
+    assert not cognito.calls and not db.audit and db.grants == grants
+    await _op(db, "disable", uid, cognito=cognito)
+    assert db.row(uid)["is_active"] is False and ("disable", "two@adventure.asia") in cognito.calls
+    assert db.audit[-1]["action"] == "staff.disabled" and db.audit[-1]["actor"] == f"admin:{db.bo}"
+    await _refused(_op(db, "enable", uid, cognito=cognito))
+    assert db.row(uid)["is_active"] is False
 
 
 @pytest.mark.asyncio

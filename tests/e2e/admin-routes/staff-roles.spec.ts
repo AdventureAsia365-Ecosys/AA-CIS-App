@@ -208,7 +208,7 @@ test("staff for the business owner: she adds with her roles, locks and unlocks, 
 
   await page.goto(`/admin/platform/staff/${id(1)}`, { waitUntil: "load" });
   await expect(panel).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByTestId("staff-lock")).toHaveCount(0);   // an administrator, and herself
+  await expect(page.getByTestId("staff-lock")).toHaveCount(0);   // a platform owner or herself
   await page.goto(`/admin/platform/staff/${id(9)}`, { waitUntil: "load" });
   await expect(page.getByTestId("staff-unlock")).toBeVisible({ timeout: 20_000 });
 

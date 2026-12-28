@@ -487,8 +487,8 @@ sign-out; staff have no password) and `/sync` (retry). DB first, then Cognito; a
   `api/services/staff_delegate.py` limits each write inside its transaction, on the rows it locked:
   - add: only roles of the setting `cis.staff.delegate_roles` (`app:role` entries, read in the transaction; no
     readable list = none). Administrator roles of any app and custom roles are refused in code even when listed.
-  - disable: never herself, an owner, the break-glass row or an administrator of any app.
-  - enable, sync, invite: as disable, and every role the account holds is on the list. Leftover Cognito groups are
+  - disable: never herself, an owner or the break-glass row. An administrator who is not an owner can be disabled.
+  - enable, sync, invite: as disable, never an administrator of any app, and every role the account holds is on the list. Leftover Cognito groups are
     removed before the user is enabled, so an old administrator group never comes back.
   - Adding a role to the setting needs a second administrator whatever `cis.settings.two_person_approval` says
     (`settings_registry._widens_staff_right`); removing one does not.
