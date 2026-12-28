@@ -313,11 +313,14 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
 
       <DirectoryHealth />
 
-      {/* AA-1155 T14 / T13: the people-role presets and the CIS custom roles, as data an owner edits (others read). */}
-      <div style={{ display: "flex", flexDirection: "column", gap: space(5), marginTop: SPACE.xl }}>
-        <PresetEditor />
-        <RoleEditor />
-      </div>
+      {/* AA-1155 T14 / T13: the people-role presets and the CIS custom roles, as data an owner edits (others read).
+          AA-1110: not for the business owner, whose Add staff form already lists the roles she may give. */}
+      {!addLock && (
+        <div style={{ display: "flex", flexDirection: "column", gap: space(5), marginTop: SPACE.xl }}>
+          <PresetEditor />
+          <RoleEditor />
+        </div>
+      )}
 
       <StaffDrawer id={openId} fallback={staff.find((s) => s.id === openId) ?? null} onClose={close}
         canWrite={canWrite} addLock={addLock} selfId={viewer?.admin_id ?? null} crmAvailable={crmAvailable} />

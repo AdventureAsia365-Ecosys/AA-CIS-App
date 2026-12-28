@@ -376,8 +376,15 @@ function sameRoles(a: readonly string[], b: readonly string[]): boolean {
 
 /** The Add staff form as it opens. */
 const NEW_STAFF = {
-  email: "", name: "", access: "custom", role: "content", booking: "", crmRoles: [] as CrmRole[], sendInvite: true,
+  email: "", name: "", access: "", role: "content", booking: "", crmRoles: [] as CrmRole[], sendInvite: true,
 };
+
+const staffDomainOk = (address: string): boolean =>
+  address.endsWith(STAFF_DOMAIN) && address.length > STAFF_DOMAIN.length;
+
+/** A company address, a name and a chosen role (no role is chosen for the person who adds the account). */
+const readyToCreate = (domainOk: boolean, name: string, access: string): boolean =>
+  domainOk && name.trim().length > 0 && access !== "";
 
 export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true, delegate }: {
   open: boolean;
@@ -393,8 +400,8 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true, d
   const refresh = useRefreshStaff();
   const [email, setEmail] = useState(NEW_STAFF.email);
   const [name, setName] = useState(NEW_STAFF.name);
-  // AA-1150: least privilege by default (CIS content, no Booking / CRM role, as before); a preset is a deliberate choice.
-  const [access, setAccess] = useState<string>(NEW_STAFF.access);   // a preset code (AA-1155 T14: data) or "custom"
+  // AA-1110: no role is chosen for the person who adds the account: "" until a preset code (AA-1155 T14: data) or "custom".
+  const [access, setAccess] = useState<string>(NEW_STAFF.access);
   const active = useActivePresets().presets;
   const presets = useMemo(() => (delegate ? delegatePresets(active, delegate) : active), [active, delegate]);
   const [role, setRole] = useState<string>(NEW_STAFF.role);
@@ -405,8 +412,8 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true, d
   const [error, setError] = useState<string | null>(null);
 
   const normalized = email.trim().toLowerCase();
-  const domainOk = normalized.endsWith(STAFF_DOMAIN) && normalized.length > STAFF_DOMAIN.length;
-  const canSubmit = domainOk && name.trim().length > 0 && !busy;
+  const domainOk = staffDomainOk(normalized);
+  const canSubmit = readyToCreate(domainOk, name, access) && !busy;
 
   const reset = () => {
     setEmail(NEW_STAFF.email); setName(NEW_STAFF.name); setAccess(NEW_STAFF.access); setRole(NEW_STAFF.role);
@@ -496,12 +503,13 @@ function CreateRoleFields({ presets, access, onAccess, role, onRole, booking, on
 }) {
   const m = useT(MANAGE);
   const chosen = presets.find((p) => p.code === access);
-  const custom = access === "custom" || !chosen;
+  const custom = access === "custom";
   return (
     <>
       <Field label={m("rolesTitle")} hint={chosen?.description || undefined}>
-        <Select id="staff-create-access" data-testid="staff-create-access" value={custom ? "custom" : access}
+        <Select id="staff-create-access" data-testid="staff-create-access" value={access}
           style={fieldStyle} onChange={(e) => onAccess(e.target.value)}>
+          <option value="" disabled>{m("chooseRole")}</option>
           {presets.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}
           <option value="custom">{m("customRoles")}</option>
         </Select>

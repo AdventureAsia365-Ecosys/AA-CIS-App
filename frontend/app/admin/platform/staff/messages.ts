@@ -51,7 +51,7 @@ export const STAFF = defineMessages(
     canWrite:
       "As a platform owner you can add accounts and change roles and access here; each change is saved in CIS, then in the company sign-in, and recorded in the audit log.",
     canAddLock:
-      "As the business owner you can add staff and lock or unlock ordinary accounts here. You can also lock an administrator; only a platform owner unlocks one or changes roles. Each change is recorded in the audit log.",
+      "As the business owner you can add staff and lock or unlock ordinary accounts here: click a person's row to open the account. You can also lock an administrator; only a platform owner unlocks one or changes roles. Each change is recorded in the audit log.",
     readOnlyLegacy: "Read-only on a password session: platform owners sign in with their company email to change accounts.",
     readOnly: "Read-only: only a platform owner can change accounts.",
     addStaff: "Add staff",
@@ -116,7 +116,7 @@ export const STAFF = defineMessages(
     canWrite:
       "Với vai trò chủ sở hữu nền tảng, bạn có thể thêm tài khoản và đổi vai trò, quyền truy cập ở đây; mỗi thay đổi được lưu trong CIS, sau đó trong hệ thống đăng nhập công ty, và được ghi vào nhật ký kiểm tra.",
     canAddLock:
-      "Với vai trò chủ doanh nghiệp, bạn có thể thêm nhân sự và khoá hoặc mở khoá tài khoản thông thường ở đây. Bạn cũng khoá được tài khoản quản trị; chỉ chủ sở hữu nền tảng mới mở khoá tài khoản đó hoặc đổi vai trò. Mỗi thay đổi được ghi vào nhật ký kiểm tra.",
+      "Với vai trò chủ doanh nghiệp, bạn có thể thêm nhân sự và khoá hoặc mở khoá tài khoản thông thường ở đây: bấm vào dòng của một người để mở tài khoản. Bạn cũng khoá được tài khoản quản trị; chỉ chủ sở hữu nền tảng mới mở khoá tài khoản đó hoặc đổi vai trò. Mỗi thay đổi được ghi vào nhật ký kiểm tra.",
     readOnlyLegacy:
       "Chỉ xem với phiên đăng nhập bằng mật khẩu: chủ sở hữu nền tảng đăng nhập bằng e-mail công ty để thay đổi tài khoản.",
     readOnly: "Chỉ xem: chỉ chủ sở hữu nền tảng mới thay đổi được tài khoản.",
@@ -243,7 +243,7 @@ export const MANAGE = defineMessages(
     enabling: "Unlocking…",
     enable: "Unlock account",
     enableQ: "Unlock this account?",
-    enableBody: "will be able to sign in again, with the same roles as before.",
+    enableBody: "will be able to sign in again, with the same roles as before. This can take up to 15 seconds.",
     signOutTitle: "End every session of this account; unlocks it if it is locked",
     signOutAll: "Sign out everywhere",
     inviteTitle: "Email the sign-in invitation to this address (at most once every 10 minutes, 5 a day)",
@@ -273,6 +273,7 @@ export const MANAGE = defineMessages(
     showAllRoles: "Show all roles",
     hideAllRoles: "Hide all roles",
     customRoles: "Choose a role for each app",
+    chooseRole: "Choose a role…",
     // AA-1155 T14: the presets are data (label and description from the API, as an owner wrote them)
     presetBlocked: (roles: string) =>
       `This account holds ${roles}. This preset only adds roles and each app gives one role per person, so it would replace that role. Change the roles by hand if that is what you want.`,
@@ -361,7 +362,7 @@ export const MANAGE = defineMessages(
     enabling: "Đang mở khoá…",
     enable: "Mở khoá tài khoản",
     enableQ: "Mở khoá tài khoản này?",
-    enableBody: "sẽ đăng nhập lại được, với đúng các vai trò như trước.",
+    enableBody: "sẽ đăng nhập lại được, với đúng các vai trò như trước. Việc này có thể mất tới 15 giây.",
     signOutTitle: "Kết thúc mọi phiên của tài khoản này; mở khoá nếu tài khoản đang bị khoá",
     signOutAll: "Đăng xuất mọi nơi",
     inviteTitle: "Gửi lời mời đăng nhập đến địa chỉ này (tối đa mỗi 10 phút một lần, 5 lần một ngày)",
@@ -391,6 +392,7 @@ export const MANAGE = defineMessages(
     showAllRoles: "Hiện mọi vai trò",
     hideAllRoles: "Ẩn bớt vai trò",
     customRoles: "Chọn vai trò cho từng ứng dụng",
+    chooseRole: "Chọn một vai trò…",
     presetBlocked: (roles: string) =>
       `Tài khoản này đang giữ ${roles}. Mẫu này chỉ thêm vai trò và mỗi ứng dụng chỉ cho một vai trò mỗi người, nên mẫu sẽ thay vai trò đó. Nếu đúng ý bạn, hãy đổi vai trò bằng tay.`,
     presetCisRole: (r: string) => `CIS ${r}`,
