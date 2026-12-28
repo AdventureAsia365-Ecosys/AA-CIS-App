@@ -26,7 +26,8 @@ import {
   Pressable,
   ApiError,
   apiGet,
-  useAdminIdentity,
+  useCanWrite,
+  useConfirm,
   useFormat,
   useT,
   useToast, useUnsavedClose,
@@ -37,7 +38,6 @@ import {
   CurrencySelect, CurrencyNotEnabled, EnabledCurrenciesProvider, useEnabledCurrencies, SPACE, TYPE,
 } from "../../_kit";
 import { useReportUnsaved, useUnsavedParts, type ReportUnsaved } from "../_components/useUnsavedParts";
-import { can } from "@/lib/rbac";
 import {
   BASES,
   EMPTY_FILTERS,
@@ -100,8 +100,7 @@ export default function ReferencePricesConsole() {
   const t = useT(RM);
   const toast = useToast();
   const qc = useQueryClient();
-  const role = useAdminIdentity().role;
-  const canWrite = can(role, "reference_price.write");
+  const canWrite = useCanWrite("reference_price.write");   // and not a read-only session
   const [filters, setFilters] = useState<RefFilters>(EMPTY_FILTERS);
   const [page, setPage] = useState({ index: 0, size: 50 });
   const [importing, setImporting] = useState(false);
@@ -121,6 +120,8 @@ export default function ReferencePricesConsole() {
   const { ifClean, unsavedDialog } = useUnsavedClose(typed.size > 0);
   const [round, setRound] = useState(0);
   const leaveRows = (go: () => void) => ifClean(() => { if (typed.size > 0) setRound((n) => n + 1); go(); });
+  // An import or a parse was applied (it asked first, useAskApply): every row starts again from the saved prices.
+  const applied = () => { if (typed.size > 0) setRound((n) => n + 1); refresh(); };
   const setFilter = (next: Partial<RefFilters>) => leaveRows(() => {
     setFilters((f) => ({ ...f, ...next }));
     setPage((p) => ({ ...p, index: 0 }));
@@ -303,8 +304,12 @@ export default function ReferencePricesConsole() {
       />
 
       {unsavedDialog}
-      {canWrite && importing && <ImportModal onClose={() => setImporting(false)} onApplied={refresh} />}
-      {canWrite && parsing && <ParseModal onClose={() => setParsing(false)} onApplied={refresh} />}
+      {canWrite && importing && (
+        <ImportModal typedRows={typed.size > 0} onClose={() => setImporting(false)} onApplied={applied} />
+      )}
+      {canWrite && parsing && (
+        <ParseModal typedRows={typed.size > 0} onClose={() => setParsing(false)} onApplied={applied} />
+      )}
     </PageFrame>
     </CurrencyScope>
   );
@@ -446,9 +451,25 @@ function PriceEditor({ item, canWrite, onUnsaved, onSaved, onAccept }: {
   );
 }
 
+/** Applying an import or a parse reads the list again under the prices typed in its rows: ask first. While the question
+ *  is open the dialog under it does not close (`asking`): a kit Modal hears Escape too. */
+function useAskApply(typedRows: boolean) {
+  const t = useT(RM);
+  const { confirm, confirmDialog } = useConfirm();
+  const askApply = async (apply: () => Promise<void>) => {
+    if (typedRows && !(await confirm({ title: t("applyTypedQ"), body: t("applyTypedBody"),
+      confirmLabel: t("applyTypedGo"), cancelLabel: t("applyTypedStay"), destructive: true,
+      testId: "refprice-apply-confirm" }))) return;
+    await apply();
+  };
+  return { askApply, asking: confirmDialog !== null, applyDialog: confirmDialog };
+}
+
 // ── Excel import (DRY RUN, then apply) ───────────────────────────────────────────────────────────────────────────
 
-function ImportModal({ onClose, onApplied }: { onClose: () => void; onApplied: () => void }) {
+type ApplyModalProps = { typedRows: boolean; onClose: () => void; onApplied: () => void };
+
+function ImportModal({ typedRows, onClose, onApplied }: ApplyModalProps) {
   const t = useT(RM);
   const toast = useToast();
   const [file, setFile] = useState<{ name: string; b64: string } | null>(null);
@@ -457,7 +478,8 @@ function ImportModal({ onClose, onApplied }: { onClose: () => void; onApplied: (
   const [error, setError] = useState<string | null>(null);
 
   const { ifClean, unsavedDialog } = useUnsavedClose(!!file, { saving: !!busy });
-  const close = () => { if (!busy) ifClean(onClose); };
+  const { askApply, asking, applyDialog } = useAskApply(typedRows);
+  const close = () => { if (!busy && !asking) ifClean(onClose); };
 
   const pick = async (f: File | undefined) => {
     setResult(null);
@@ -510,7 +532,7 @@ function ImportModal({ onClose, onApplied }: { onClose: () => void; onApplied: (
           testId="refprice-import-check">
           {busy === "check" ? t("checking") : t("dryRun")}
         </Button>
-        <Button variant="primary" size="sm" onClick={() => void send(false)} disabled={!canApply}
+        <Button variant="primary" size="sm" onClick={() => void askApply(() => send(false))} disabled={!canApply}
           testId="refprice-import-apply">
           {busy === "apply" ? t("applying") : t("applyImport")}
         </Button>
@@ -545,6 +567,7 @@ function ImportModal({ onClose, onApplied }: { onClose: () => void; onApplied: (
         )}
         {error && <span role="alert" style={{ color: K.danger }}>{error}</span>}
         {unsavedDialog}
+        {applyDialog}
       </div>
     </Modal>
   );
@@ -568,7 +591,7 @@ function ParseClosedNote({ count }: { count?: number }) {
   return count ? <span>{t("parseClosed", count)}</span> : null;
 }
 
-function ParseModal({ onClose, onApplied }: { onClose: () => void; onApplied: () => void }) {
+function ParseModal({ typedRows, onClose, onApplied }: ApplyModalProps) {
   const t = useT(RM);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -593,12 +616,13 @@ function ParseModal({ onClose, onApplied }: { onClose: () => void; onApplied: ()
     onApplied();
     onClose();
   };
+  const { askApply, asking, applyDialog } = useAskApply(typedRows);
   return (
-    <Modal open onClose={() => { if (!busy) onClose(); }} title={t("parseTitle")} width={640} pinFooter
+    <Modal open onClose={() => { if (!busy && !asking) onClose(); }} title={t("parseTitle")} width={640} pinFooter
       testId="refprice-parse-modal"
       footer={<>
         <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>{t("close")}</Button>
-        <Button variant="primary" size="sm" onClick={() => void apply()} disabled={busy || !changes}
+        <Button variant="primary" size="sm" onClick={() => void askApply(apply)} disabled={busy || !changes}
           testId="refprice-parse-apply">
           {busy ? t("saving") : t("parseApply")}
         </Button>
@@ -626,6 +650,7 @@ function ParseModal({ onClose, onApplied }: { onClose: () => void; onApplied: ()
             )}
           </>
         )}
+        {applyDialog}
       </div>
     </Modal>
   );

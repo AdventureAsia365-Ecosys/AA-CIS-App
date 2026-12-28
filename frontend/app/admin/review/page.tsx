@@ -33,6 +33,7 @@ import {
   StatusBadge,
   ToastProvider,
   useAdminIdentity,
+  useCanWrite,
   useToast, PageFrame,
   useLang,
   useT,
@@ -40,7 +41,6 @@ import {
   SPACE, TYPE, space,
 } from "../../_kit";
 import { M } from "./messages";
-import { can } from "@/lib/rbac";
 import { workspaceHref } from "@/lib/tourWorkspace";
 import { RegenerateModal } from "./RegenerateModal";
 import { ReasonActionModal, type ReasonAction } from "./ReasonActionModal";
@@ -162,17 +162,17 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const ta = useT(A);
   const lang = useLang();
   const qc = useQueryClient();
-  // AA-878 — the read-only viewer sees the queue and the editor, without the actions (the BFF and the
+  // AA-878 — a read-only role or session sees the queue and the editor, without the actions (the BFF and the
   // backend refuse its writes anyway).
-  const { role, userName } = useAdminIdentity();
-  const canAct = can(role, "review.act");
+  const { userName } = useAdminIdentity();
+  const canAct = useCanWrite("review.act");
   // AA-1407: the session's publish mode (GET /admin/session): a role whose approval goes to someone else sees who the
   // row waits for instead of Approve, and never Dismiss on a row held for approval (both refused by the API)
   const publishMode = useContentPublishMode();
   const approveRefused = modeRefusal(publishMode) !== null;
   const holdsForApproval = publishMode === "approval_required";
   // AA-1409: Reopen of a row the daily pass closed is an administrator's (the API checks settings.write)
-  const canReopen = can(role, "settings.write");
+  const canReopen = useCanWrite("settings.write");
 
   const [filterStatus, setFilterStatusRaw] = useState(link.status);
   // AA-1409: ?closed=auto|yesterday from Today's "Closed automatically yesterday" line; cleared with its banner

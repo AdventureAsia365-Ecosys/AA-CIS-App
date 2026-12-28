@@ -180,7 +180,7 @@ export default function AiGateway() {
         <GatewayTabs tab={tab} onTab={pickTab} />
         {tab === "providers" && <ProvidersTab view={view} onView={setView} onOpenBudgets={() => setTab("budgets")} />}
         {tab === "routing" && <RoutingTab />}
-        {tab === "controls" && <RouteControlTab onUnsaved={report} />}
+        {tab === "controls" && <RouteControlTab onUnsaved={report} ifClean={ifClean} />}
         {tab === "models" && <ModelsTab />}
         {tab === "budgets" && <BudgetsTab onOpenConnections={() => { setTab("providers"); setView("connections"); }} />}
         {tab === "calls" && <CallsTab onTrace={openTrace} onRoute={openRouteTab} />}

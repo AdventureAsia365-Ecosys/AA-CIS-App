@@ -35,6 +35,7 @@ import {
 import { actorLabel } from "@/lib/aiGateway";
 import { can } from "@/lib/rbac";
 import { useAdminIdentity } from "../../../_kit/useAdminIdentity";
+import { useCanWrite } from "../../../_kit/useCanWrite";
 import { T360_SUB } from "./subscription.messages";
 import { Tenant360AddOnRequests } from "./Tenant360AddOnRequests";
 import { Tenant360Commercial } from "./Tenant360Commercial";
@@ -316,6 +317,8 @@ function SubscriptionTab({ tenantId }: { tenantId: string }) {
   const { role } = useAdminIdentity();
   // S280: every write of this tab (add-on saga, cancel, override PUT / DELETE) needs tenant.write (admin only).
   const canWrite = can(role, "tenant.write");
+  // The TripPlanner lead route and own domains: also not for a read-only session.
+  const canEditSite = useCanWrite("tenant.write");
   const writeAction = (node: React.ReactNode) => (canWrite ? node : undefined);
 
   const cancel = useMutation({
@@ -451,10 +454,10 @@ function SubscriptionTab({ tenantId }: { tenantId: string }) {
           emptyTitle={t("noOverrides")} onRowClick={(r) => featuresQ.data && setOverride({ row: r })} />
       </Section>
 
-      <Tenant360LeadRoute tenantId={tenantId} canEdit={can(role, "tenant.write")}
+      <Tenant360LeadRoute tenantId={tenantId} canEdit={canEditSite}
         crmCore={data.entitlements.some((e) => e.feature_key === "crm.core")} />
 
-      <Tenant360CustomDomain tenantId={tenantId} canEdit={can(role, "tenant.write")} />
+      <Tenant360CustomDomain tenantId={tenantId} canEdit={canEditSite} />
 
       <Tenant360Commercial tenantId={tenantId} canWrite={canWrite} />
 

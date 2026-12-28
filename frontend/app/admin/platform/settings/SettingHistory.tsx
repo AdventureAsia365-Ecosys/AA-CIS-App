@@ -12,7 +12,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, DateText, ErrorState, Field, K, Modal, Textarea, mono, useT, useToast, type ColumnDef,
+  Badge, Button, DataTable, DateText, ErrorState, Field, K, Modal, Textarea, mono, useT, useToast, useUnsavedClose, type ColumnDef,
   type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import {
@@ -135,16 +135,22 @@ export function HistoryModal({ item, canApprove, onClose, onDone }: {
     onDone();
   };
   const deciding = !!open && canApprove;
+  const { ifClean, unsavedDialog } = useUnsavedClose(deciding && !!note.trim(), { saving: busy });
+  const close = () => { if (!busy) ifClean(onClose); };
+  // another scope has its own proposal: a note typed for this one does not go with it
+  const showScope = (next: string | null) => {
+    if (next !== tenant) ifClean(() => { setNote(""); setTenant(next); });
+  };
   return (
-    <Modal open onClose={onClose} title={t("historyTitle", item.label)} width={960} pinFooter testId="settings-history"
+    <Modal open onClose={close} title={t("historyTitle", item.label)} width={960} pinFooter testId="settings-history"
       footer={<>
         {deciding && <DecisionButtons busy={busy} note={note} onDecide={(approve) => void decide(approve)} />}
-        <Button variant="secondary" onClick={onClose}>{t("close")}</Button>
+        <Button variant="secondary" onClick={close} disabled={busy}>{t("close")}</Button>
       </>}>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
         <div style={small}>{t("keyLabel")}: <span style={{ fontFamily: mono }}>{item.key}</span>
           {item.env_override && <> · {t("envLabel", item.env_override)}</>}</div>
-        <HistoryScope item={item} tenant={tenant} onTenant={setTenant} />
+        <HistoryScope item={item} tenant={tenant} onTenant={showScope} />
         <HistoryRows item={item} rows={q.data?.history} error={q.isError ? (q.error as Error) : null}
           onRetry={() => void q.refetch()} />
         {deciding && (
@@ -153,6 +159,7 @@ export function HistoryModal({ item, canApprove, onClose, onDone }: {
           </Field>
         )}
         {error && <div role="alert" style={{ ...small, color: K.danger }}>{error}</div>}
+        {unsavedDialog}
       </div>
     </Modal>
   );

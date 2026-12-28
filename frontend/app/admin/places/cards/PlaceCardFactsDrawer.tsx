@@ -9,11 +9,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  K, ApiError, Badge, Button, Drawer, apiGet, apiSend, useAdminIdentity, useT, useToast, Input, Select, Textarea, SPACE, TYPE,
+  K, ApiError, Badge, Button, Drawer, apiGet, apiSend, useAdminIdentity, useT, useToast, useUnsavedClose, Input, Select, Textarea, SPACE,
+  TYPE,
 } from "../../../_kit";
 import type { FactEdit, PlaceCardDetail, PlaceCardFactRow } from "./shared";
 import { FD } from "./messages";
 import { useReasonRule } from "../../_components/usePageLimits";
+import { useReportUnsaved, useUnsavedParts, type ReportUnsaved } from "../../_components/useUnsavedParts";
 
 const fieldStyle: React.CSSProperties = {
   fontSize: TYPE.small, padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, background: K.card,
@@ -36,7 +38,9 @@ function editsFrom(rows: PlaceCardFactRow[], drafts: Record<number, Draft>): Fac
   return out;
 }
 
-function FactsForm({ card, onSaved }: { card: PlaceCardDetail; onSaved: (c: PlaceCardDetail) => void }) {
+function FactsForm({ card, onUnsaved, onSaved }: {
+  card: PlaceCardDetail; onUnsaved: ReportUnsaved; onSaved: (c: PlaceCardDetail) => void;
+}) {
   const t = useT(FD);
   const rule = useReasonRule();
   const toast = useToast();
@@ -63,6 +67,7 @@ function FactsForm({ card, onSaved }: { card: PlaceCardDetail; onSaved: (c: Plac
       if (e instanceof ApiError && e.status === 409) qc.invalidateQueries({ queryKey: ["cq-card", card.card_id] });
     },
   });
+  useReportUnsaved(onUnsaved, "facts", (edits.length > 0 || !!reason.trim()) && !save.isPending);
   const canSave = isAdmin && edits.length > 0 && !emptyText && rule.ok(reason) && !save.isPending;
 
   if (!card.fact_rows.length) return <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("noFacts")}</div>;
@@ -117,21 +122,24 @@ export default function PlaceCardFactsDrawer({ cardId, onClose }: { cardId: stri
   const t = useT(FD);
   const qc = useQueryClient();
   const key = ["cq-card", cardId];
+  const { parts, report } = useUnsavedParts();
+  const { ifClean, unsavedDialog } = useUnsavedClose(parts.size > 0);
   const { data, isLoading, error } = useQuery({
     queryKey: key,
     queryFn: () => apiGet<PlaceCardDetail>(`/api/admin/content-quality/place-cards/${cardId}`, { admin: true }),
   });
   const title = data ? `${data.display_name} — ${[data.locality, data.region, data.country].filter(Boolean).join(", ")}` : t("placeCard");
   return (
-    <Drawer open onClose={onClose} title={title} width={640}>
+    <Drawer open onClose={() => ifClean(onClose)} title={title} width={640}>
       {isLoading && <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("loading")}</div>}
       {error && <div role="alert" style={{ fontSize: TYPE.small, color: K.danger }}>{t("couldNotLoadCard", String(error))}</div>}
       {data && (
-        <FactsForm key={data.updated_at} card={data} onSaved={(c) => {
+        <FactsForm key={data.updated_at} card={data} onUnsaved={report} onSaved={(c) => {
           qc.setQueryData(key, c);
           qc.invalidateQueries({ queryKey: ["cq-cards"] });
         }} />
       )}
+      {unsavedDialog}
     </Drawer>
   );
 }

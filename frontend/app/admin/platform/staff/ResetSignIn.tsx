@@ -8,7 +8,7 @@
 
 import { KeyRound } from "lucide-react";
 import { useState } from "react";
-import { Button, Field, K, Modal, RADIUS, Textarea, useT, SPACE, TYPE } from "../../../_kit";
+import { Button, Field, K, Modal, RADIUS, Textarea, useT, useUnsavedClose, SPACE, TYPE } from "../../../_kit";
 import {
   REASON_MAX, cleanReason, postReset, reasonOk, resetBlockedWhy, type ResetResult, type ResetTarget,
 } from "@/lib/staffResetSignIn";
@@ -70,6 +70,9 @@ function ResetDialog({ staff, onClose, onDone }: {
   const email = staff.email ?? "";
   const length = cleanReason(reason).length;
 
+  const { ifClean, unsavedDialog } = useUnsavedClose(length > 0, { saving: working });
+  const close = () => { if (!working) ifClean(onClose); };
+
   const submit = async () => {
     if (!reasonOk(reason, rule)) { setError(t("reasonShort", rule.range)); return; }
     setWorking(true);
@@ -82,10 +85,10 @@ function ResetDialog({ staff, onClose, onDone }: {
   };
 
   return (
-    <Modal open onClose={() => !working && onClose()} title={t("title", name)} width={560} testId="staff-reset-modal"
+    <Modal open onClose={close} title={t("title", name)} width={560} testId="staff-reset-modal"
       pinFooter initialFocus
       footer={<>
-        <Button variant="ghost" onClick={onClose} disabled={working}>{t("cancel")}</Button>
+        <Button variant="ghost" onClick={close} disabled={working}>{t("cancel")}</Button>
         <Button variant="danger" testId="staff-reset-confirm" onClick={() => void submit()}
           disabled={working || !reasonOk(reason, rule)}>
           {working ? t("working") : t("confirm")}
@@ -111,6 +114,7 @@ function ResetDialog({ staff, onClose, onDone }: {
             onChange={(e) => setReason(e.target.value)} />
         </Field>
         {error && <p role="alert" style={{ margin: 0, color: K.danger }}>{error}</p>}
+        {unsavedDialog}
       </div>
     </Modal>
   );

@@ -39,8 +39,9 @@ import { useMemo, useState } from "react";
 import {
   formatUsd, PageFrame, Badge, Button, ConfirmModal, DataTable, Drawer, ErrorState, GuidePanel, K, PageHeader,
   StatusBadge, TableSkeleton, Tabs, apiGet, mono, useFormat, useLocalized, useT, useToast, type ColumnDef, Input,
-  Select, Textarea, LinkButton, ReadOnlyNote, WriteOnly, useAdminIdentity, SPACE, TYPE, space, KpiTile,
+  Select, Textarea, LinkButton, ReadOnlyNote, WriteOnly, useAdminIdentity, useUnsavedClose, SPACE, TYPE, space, KpiTile,
 } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import { can } from "@/lib/rbac";
 import {
   L0_WRITERS, LINT_CHECKS, WM_API, factTone, lintCheck, r0Of, ruleTone, type Cluster, type ClustersResponse, type Example, type FactStatus, type R0Result, type Rule, type RuleDetail,
@@ -260,7 +261,10 @@ function R0Panel({ r0, fresh }: { r0: R0Result; fresh: boolean }) {
   );
 }
 
-function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () => void }) {
+type RuleDraft = { text: string; replacement: string; phrases: string };
+
+/** Mounted for one rule: a typed reason or edit never shows for the next one. */
+function RuleDrawer({ ruleId, onClose }: { ruleId: string; onClose: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();
   const t = useT(M);
@@ -269,12 +273,21 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
   const factLabel = useT(FACT_STATUS);
   const wm = useWmText();
   const { formatDateTime } = useFormat();
-  const q = useQuery({ queryKey: ["wm", "rule", ruleId], enabled: !!ruleId,
+  const q = useQuery({ queryKey: ["wm", "rule", ruleId],
     queryFn: () => apiGet<RuleDetail>(`${WM_API}/candidates/${ruleId}`) });
-  const [draft, setDraft] = useState<{ text: string; replacement: string; phrases: string } | null>(null);
+  const [draft, setDraft] = useState<RuleDraft | null>(null);
+  const [opened, setOpened] = useState<RuleDraft | null>(null);   // the text Edit started from
   const [reason, setReason] = useState("");
   const rule = q.data;
   const editing = draft && rule;
+  const edited = draftChanged(draft, draft && opened);
+  const { ifClean, unsavedDialog } = useUnsavedClose(edited || !!reason.trim());
+  const startEdit = (r: Rule) => {
+    const start = { text: r.rule_text, replacement: r.replacement ?? "", phrases: r.match_phrases.join("\n") };
+    setOpened(start);
+    setDraft(start);
+  };
+  const stopEdit = () => setDraft(null);
 
   async function save() {
     if (!rule || !draft) return;
@@ -296,7 +309,7 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
     if (r.ok) {
       toast.success(path === "r0" ? t("r0Queued", (r.data.job_id || "").slice(0, 8))
         : path === "activate" ? t("activated") : t("rolledBack"));
-      setReason("");
+      if (path !== "r0") setReason("");   // the replay leaves the rule as it is: a reason being typed stays
       qc.invalidateQueries({ queryKey: ["wm"] });
     } else toast.error(r.message);
   }
@@ -312,7 +325,7 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
   }
 
   return (
-    <Drawer open={!!ruleId} onClose={() => { setDraft(null); onClose(); }} width={620}
+    <Drawer open onClose={() => ifClean(onClose)} width={620}
       title={rule ? `${rule.kind} · ${wm.owner(rule.scope, rule.tenant_id)} · ${rule.writer}` : t("rule")}>
       {q.isLoading || !rule ? <TableSkeleton rows={5} cols={2} /> : (
         <div style={{ display: "grid", gap: SPACE.md, fontSize: TYPE.small }}>
@@ -335,7 +348,7 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
                   rows={3} style={{ width: "100%", fontSize: TYPE.small, fontFamily: mono }} /></label>
               <div style={{ display: "flex", gap: SPACE.sm }}>
                 <Button variant="primary" onClick={save}>{t("saveAndLint")}</Button>
-                <Button variant="ghost" onClick={() => setDraft(null)}>{t("cancel")}</Button>
+                <Button variant="ghost" onClick={() => (edited ? ifClean(stopEdit) : stopEdit())}>{t("cancel")}</Button>
               </div>
             </div>
           ) : (
@@ -357,8 +370,7 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
           <WriteOnly>
             {rule.status === "candidate" && !editing && (
               <div style={{ display: "grid", gap: SPACE.sm, borderTop: `1px solid ${K.line}`, paddingTop: SPACE.md }}>
-                <Button onClick={() => setDraft({ text: rule.rule_text, replacement: rule.replacement ?? "",
-                  phrases: rule.match_phrases.join("\n") })}>{t("edit")}</Button>
+                <Button onClick={() => startEdit(rule)}>{t("edit")}</Button>
                 <div style={{ display: "flex", gap: SPACE.sm }}>
                   <Input placeholder={`${t("whyReject")} (${why.range})`} value={reason} onChange={(e) => setReason(e.target.value)}
                     style={{ flex: 1, fontSize: TYPE.small }} aria-label={t("rejectAria")} />
@@ -411,6 +423,7 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
           </div>
         </div>
       )}
+      {unsavedDialog}
     </Drawer>
   );
 }
@@ -454,7 +467,7 @@ function CandidatesTab() {
             </Select>
           } />
       )}
-      <RuleDrawer ruleId={open} onClose={() => setOpen(null)} />
+      {open && <RuleDrawer key={open} ruleId={open} onClose={() => setOpen(null)} />}
     </>
   );
 }
