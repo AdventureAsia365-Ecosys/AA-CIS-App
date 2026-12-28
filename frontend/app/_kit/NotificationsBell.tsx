@@ -15,6 +15,7 @@ import { useFormat, useT } from "./core/useI18n";
 import { canSeePage, isReadOnlyRole } from "@/lib/rbac";
 import { BELL_ROWS, NOTIFICATIONS_PAGE, notifLink, notifTitle, notificationsApi, type Notif } from "@/lib/notifications";
 import { useAdminIdentity } from "./useAdminIdentity";
+import { useRoleTabs } from "./useRoleTabs";
 import { SHELL_MESSAGES } from "./shell.messages";
 
 export const NOTIF_COUNT_KEY = ["admin-notifications-count"] as const;
@@ -44,6 +45,7 @@ export function NotificationsBell() {
   const t = useT(SHELL_MESSAGES);
   const qc = useQueryClient();
   const { role } = useAdminIdentity();
+  const tabs = useRoleTabs();   // a page outside the menu gets no link (AA-1110)
   const canMarkRead = !isReadOnlyRole(role);
   const [open, setOpen] = useState(false);
   const [notifs, setNotifs] = useState<Notif[]>([]);
@@ -103,13 +105,13 @@ export function NotificationsBell() {
           {notifs.length === 0
             ? <div style={emptyRow}>{t("noNotifications")}</div>
             : notifs.map((n) => (
-              <BellRow key={n.id} n={n} href={notifLink(n, (p) => canSeePage(role, p))} onOpen={() => setOpen(false)} />
+              <BellRow key={n.id} n={n} href={notifLink(n, (p) => canSeePage(role, p, tabs))} onOpen={() => setOpen(false)} />
             ))}
           <div style={panelFoot}>
             <Link href={NOTIFICATIONS_PAGE} onClick={() => setOpen(false)} data-testid="bell-view-all" style={linkText}>
               {t("viewAllNotifications")}
             </Link>
-            {canSeePage(role, TODAY_PAGE) && (
+            {canSeePage(role, TODAY_PAGE, tabs) && (
               <Link href={TODAY_PAGE} onClick={() => setOpen(false)} data-testid="bell-open-today" style={linkText}>
                 {t("openToday")}
               </Link>

@@ -15,8 +15,9 @@
 // The tab list of a role comes from the setting cis.platform.role_tabs (backend api/core/role_tabs.py, the same TABS;
 // tests/unit/test_aa1431_role_tabs.py keeps the two lists equal): GET /admin/session `tabs`, /auth/verify-admin
 // `role_tabs`, and the cis_tabs display cookie. `null` = no narrowing (an administrator, a role the setting does not
-// list): the capabilities alone decide. AA-1110: the business owner's session has an `admin` list in `role_tabs` (every tab
-// but the setting cis.platform.business_owner_hidden_tabs), other administrators have none. The tabs only narrow: a listed tab the capabilities do not open stays hidden.
+// list): the capabilities alone decide. AA-1110: the business owner's session has an `admin` list in `role_tabs`
+// (every tab but the setting cis.platform.business_owner_hidden_tabs); other administrators have none. The tabs only
+// narrow: a listed tab the capabilities do not open stays hidden.
 
 import { ADMIN_IA, type IaItem } from "./adminIa.ts";
 

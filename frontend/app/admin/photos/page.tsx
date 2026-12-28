@@ -25,7 +25,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, HardDrive, Map as MapIcon, Images, AlertTriangle, CheckCircle2 } from "lucide-react";
 import {
-  Button, DataTable, Tabs, PageFrame, PageHeader, useFormat, useT, type ColumnDef, Checkbox, Select,
+  PageLink, Button, DataTable, Tabs, PageFrame, PageHeader, useFormat, useT, type ColumnDef, Checkbox, Select,
   K, sans, mono, Section, Eyebrow, Badge, LoadingScreen, KpiTile,
   LinkButton, undoableToast, useConfirm, useToast, Callout,
   type Tone, SPACE, TYPE, useCanWrite,
@@ -467,7 +467,7 @@ function PhotosPage() {
                 <div style={{ fontSize: TYPE.small, color: K.body }}>
                   <Badge tone={lastJob.status === "succeeded" ? "success" : lastJob.status === "failed" ? "danger" : "warning"}>{lastJob.status}</Badge>{" "}
                   {t("jobTimes", fmtTime(lastJob.created_at), fmtTime(lastJob.finished_at))}{" "}
-                  <a href={`/admin/jobs?job=${lastJob.id}`} style={inTextLink}>{t("jobId", lastJob.id.slice(0, 8))}</a>
+                  <PageLink href={`/admin/jobs?job=${lastJob.id}`} style={inTextLink}>{t("jobId", lastJob.id.slice(0, 8))}</PageLink>
                   {lastJob.error && <div style={{ color: K.danger, marginTop: SPACE.xs, fontFamily: mono, fontSize: TYPE.caption }}>{lastJob.error}</div>}
                 </div>
               ) : <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("noSync")}</div>}

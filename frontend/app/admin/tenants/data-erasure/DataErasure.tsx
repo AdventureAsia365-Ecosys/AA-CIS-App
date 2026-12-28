@@ -28,7 +28,7 @@ import { ExternalLink, RefreshCw, RotateCcw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, ErrorState, K, PageHeader, StatusBadge, TableSkeleton, Tabs, apiGet, mono,
+  PageLink, Badge, Button, DataTable, ErrorState, K, PageHeader, StatusBadge, TableSkeleton, Tabs, apiGet, mono,
   useCanWrite, useFormat, useT, type ColumnDef, SPACE, TYPE, Callout, Fact, FactList, Section,
 } from "../../../_kit";
 import {
@@ -291,12 +291,12 @@ export default function DataErasure() {
       cell: (c) => (
         <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }} onClick={(e) => e.stopPropagation()}>
           <Button size="sm" variant="secondary" onClick={() => openFromHistory(c.row.original)}>{t("open")}</Button>
-          <a
+          <PageLink
             href={`/admin/jobs?job=${encodeURIComponent(c.row.original.id)}`}
             style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption, color: K.accentDeep }}
           >
             {t("job")} <ExternalLink size={11} />
-          </a>
+          </PageLink>
         </div>
       ),
     },

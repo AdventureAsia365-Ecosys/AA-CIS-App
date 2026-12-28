@@ -15,6 +15,7 @@ import {
   SPACE, TYPE, alpha,
 } from "../../_kit";
 import { NOTIF_COUNT_KEY } from "../../_kit/NotificationsBell";
+import { useRoleTabs } from "../../_kit/useRoleTabs";
 import { notifLink, notifTitle, notificationsApi, type Notif } from "@/lib/notifications";
 import { canSeePage, isReadOnlyRole } from "@/lib/rbac";
 import { NOTIFICATIONS } from "./messages";
@@ -47,6 +48,7 @@ function NotificationsList() {
   const t = useT(NOTIFICATIONS);
   const qc = useQueryClient();
   const { role } = useAdminIdentity();
+  const tabs = useRoleTabs();   // a page outside the menu gets no link (AA-1110)
   const canMark = !isReadOnlyRole(role);
   const [page, setPage] = useState(0);
   const { unreadOnly, toggle } = useUnreadFilter(() => setPage(0));
@@ -74,7 +76,7 @@ function NotificationsList() {
         {q.isError && <ErrorState message={(q.error as Error)?.message || t("loadError")} onRetry={reload} />}
         {q.data && items.length === 0 && <EmptyState title={unreadOnly ? t("noUnread") : t("none")} />}
         {items.map((n) => (
-          <Row key={n.id} n={n} href={notifLink(n, (p) => canSeePage(role, p))}
+          <Row key={n.id} n={n} href={notifLink(n, (p) => canSeePage(role, p, tabs))}
             onRead={canMark && !n.is_read ? () => mark(`/api/admin/notifications/${n.id}/read`) : undefined} />
         ))}
         <Pager page={page} hasOlder={items.length >= PAGE_SIZE} setPage={setPage} />

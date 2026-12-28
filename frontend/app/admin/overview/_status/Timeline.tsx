@@ -5,7 +5,6 @@
 // section's source, refresh time, as of; stale after cis.ops.status_stale_factor x its refresh) and the drill-down
 // links. The cost tables, content counts, pipeline funnel and tenant quotas live on Spend, Data coverage and Tenants.
 
-import Link from "next/link";
 import { useState } from "react";
 import { Badge, DataTable, Input, K, useFormat, type ColumnDef, type Tone, SPACE, TYPE } from "../../../_kit";
 import {
@@ -13,6 +12,7 @@ import {
   type Delivery, type EventRow, type PipelineRow, type RangeInfo, type Section, type SourceRow, type View,
   type SetView,
 } from "@/lib/opsStatus";
+import { PageLink } from "../../../_kit/PageLink";
 import { Card, ChipFilter, ClampText, NotMeasured, WhenUp, rowWrap, small, useST, type ST } from "./ui";
 import { useWords, type StatusWords } from "./words";
 
@@ -92,8 +92,8 @@ export function EventsCard({ section, range, view, setView }: {
   const [search, setSearch] = useState("");
   return (
     <Card title={t("eventsTitle")} testId="status-events" asOf={section.as_of} refreshS={section.refresh_s}
-      actions={<Link href="/admin/platform/alerts" style={{ ...small, color: K.accentDeep, fontWeight: 600 }}>
-        {t("lAlerts")}</Link>}>
+      actions={<PageLink href="/admin/platform/alerts" style={{ ...small, color: K.accentDeep, fontWeight: 600 }}>
+        {t("lAlerts")}</PageLink>}>
       <WhenUp section={section}>
         {(all) => {
           const scoped = all.filter((e) => inApps(e.app, view.apps));
@@ -125,8 +125,8 @@ export function DeliveryCard({ section }: { section: Section<Delivery> }) {
   const t = useST();
   return (
     <Card title={t("deliveryTitle")} testId="status-delivery" asOf={section.as_of} refreshS={section.refresh_s}
-      actions={<Link href="/admin/platform/delivery" style={{ ...small, color: K.accentDeep, fontWeight: 600 }}>
-        {t("lDelivery")}</Link>}>
+      actions={<PageLink href="/admin/platform/delivery" style={{ ...small, color: K.accentDeep, fontWeight: 600 }}>
+        {t("lDelivery")}</PageLink>}>
       <WhenUp section={section}>
         {(d) => (
           <>
@@ -233,8 +233,8 @@ export function DrillLinks() {
     <Card title={t("drillTitle")} testId="status-drill">
       <div style={rowWrap}>
         {DRILL.map((d) => (
-          <Link key={d.href} href={d.href} style={{ ...small, color: K.accentDeep, fontWeight: 600 }}>
-            {t(d.key) as string}</Link>
+          <PageLink key={d.href} href={d.href} style={{ ...small, color: K.accentDeep, fontWeight: 600 }}>
+            {t(d.key) as string}</PageLink>
         ))}
       </div>
       <span style={small}>{t("movedNote")}</span>

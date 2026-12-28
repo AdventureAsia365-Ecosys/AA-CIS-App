@@ -57,7 +57,7 @@ import {
 import SocialContentSubNav, { SocialContentSplit, type SectionKey } from "../_components/SocialContentSubNav";
 import { fetchJson, AuditTable, Col } from "../_components/auditPanels";
 import {
-  Button, PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, Checkbox, Input, Select, K,
+  PageLink, Button, PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, Checkbox, Input, Select, K,
   mono, sans, Section, Badge, LoadingScreen, type Tone, DataTable, IconButton, KX, LinkButton, ListButton,
   Pressable, useConfirm, useIsPhone, type ColumnDef, SPACE, TYPE, negSpace, NEG_HAIRLINE, EmptyState, LoadError,
 } from "../../_kit";
@@ -352,10 +352,10 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
                 </Button>
                 {atomizeRunning && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{atomizeRunning}</span>}
                 {atomizeJobIds.length > 0 && (
-                  <a href={atomizeJobIds.length === 1 ? `/admin/jobs?job=${atomizeJobIds[0]}` : "/admin/jobs?kind=a3_atomize"}
+                  <PageLink href={atomizeJobIds.length === 1 ? `/admin/jobs?job=${atomizeJobIds[0]}` : "/admin/jobs?kind=a3_atomize"}
                      style={{ fontSize: TYPE.caption, color: K.accentDeep }}>
                     {atomizeJobIds.length === 1 ? t("viewJob") : t("viewJobs", atomizeJobIds.length)}
-                  </a>
+                  </PageLink>
                 )}
               </div>
             </Section>

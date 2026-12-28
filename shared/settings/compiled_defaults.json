@@ -10469,14 +10469,14 @@
     "en": {
      "what": "Which technical pages the business owner does not see in the CIS admin menu.",
      "raise": "More pages: her menu gets shorter; a hidden page also refuses a direct link.",
-     "lower": "Fewer pages: she sees those pages again at her next page load after a minute.",
+     "lower": "Fewer pages: she sees those pages again within about five minutes, after a page reload.",
      "when": "Take a page off the list when she needs it for her work; add one when a new technical page appears.",
      "example": "With the default she does not see Jobs, Infra limits, Delivery, Web Vitals, API Docs, Data model, Product map and UI kit."
     },
     "vi": {
      "what": "Những trang kỹ thuật mà chủ doanh nghiệp không thấy trong menu của trang quản trị CIS.",
      "raise": "Nhiều trang hơn: menu ngắn lại; trang đã ẩn cũng không mở được bằng đường dẫn trực tiếp.",
-     "lower": "Ít trang hơn: khoảng một phút sau, khi tải lại trang, chủ doanh nghiệp thấy lại các trang đó.",
+     "lower": "Ít trang hơn: trong khoảng năm phút, sau khi tải lại trang, chủ doanh nghiệp thấy lại các trang đó.",
      "when": "Bỏ một trang khỏi danh sách khi chủ doanh nghiệp cần trang đó cho công việc; thêm vào khi có trang kỹ thuật mới.",
      "example": "Với mặc định, chủ doanh nghiệp không thấy Jobs, Infra limits, Delivery, Web Vitals, API Docs, Data model, Product map và UI kit."
     }

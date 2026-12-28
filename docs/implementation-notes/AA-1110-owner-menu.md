@@ -13,6 +13,9 @@
 - `api/core/role_tabs.py`: `has_owner_menu`, `hidden_for_business_owner`, `session_matrix`; read by verify-admin and
   `GET /admin/session`. Shape check registered in the settings registry.
 - CIS 579: the setting row; compiled defaults.
+- Links to a page outside the person's menu do not show: the bell, the notifications page, the Ecosystem status page and
+  the job links of seven pages (`frontend/app/_kit/PageLink.tsx`).
+- The not-allowed page no longer names Roles & permissions as the place where the pages are set.
 
 ## Tradeoffs
 - It hides pages; it is not an access rule. Her API rights are the ones of her role.
@@ -21,4 +24,6 @@
 ## Should know
 - A platform owner is never narrowed, also when the row carries both markers.
 - The Dev-only E2E business owner gets the same menu, so the page can be tested without her account.
+- A change reaches her menu within a minute and the page gate within five (the verify answer is cached per sign-in).
+- A person who is both platform owner and business owner is not narrowed: check her two markers after the deploy.
 - A bad or unreadable value serves the compiled default.

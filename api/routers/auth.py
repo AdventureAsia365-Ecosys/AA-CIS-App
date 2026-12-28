@@ -229,7 +229,8 @@ class VerifyAdminResponse(BaseModel):
     capabilities: list[str] = []
     custom_role_label: Optional[str] = None
     # AA-1431: the tabs of the CIS admin each standard role sees (setting cis.platform.role_tabs: role code -> tab ids;
-    # custom roles are never listed = no narrowing, admin only for the business owner's own session, AA-1110) and this session's own (null = no narrowing). The BFF
+    # custom roles are never listed = no narrowing; admin only for the business owner's own session, AA-1110) and this
+    # session's own (null = no narrowing). The BFF
     # page gate picks the effective role's list (an owner's view-as session included); the shell's cis_tabs cookie.
     role_tabs: Optional[dict[str, list[str]]] = None
     tabs: Optional[list[str]] = None

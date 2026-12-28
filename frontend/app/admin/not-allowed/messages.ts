@@ -7,13 +7,13 @@ export const NOT_ALLOWED = defineMessages(
   {
     header: "Page not available",
     title: "This page is not part of your role",
-    description: "Your role does not include this page. An administrator sets which pages each role sees on Roles & permissions.",
+    description: "Your menu does not include this page. An administrator can change which pages you see.",
     back: "Go to your start page",
   },
   {
     header: "Không mở được trang",
     title: "Trang này không thuộc vai trò của bạn",
-    description: "Vai trò của bạn không có trang này. Quản trị viên đặt mỗi vai trò thấy những trang nào ở mục Vai trò & quyền.",
+    description: "Menu của bạn không có trang này. Quản trị viên có thể đổi những trang bạn được thấy.",
     back: "Về trang bắt đầu của bạn",
   },
 );
