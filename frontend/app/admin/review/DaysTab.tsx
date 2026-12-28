@@ -47,11 +47,15 @@ function Notes({ notes }: { notes: string[] }) {
   );
 }
 
-function DaysToolbar({ count, showAll, onToggle }: { count: number; showAll: boolean; onToggle: () => void }) {
+function DaysToolbar({ count, showAll, readOnly, onToggle }: {
+  count: number; showAll: boolean; readOnly: boolean; onToggle: () => void;
+}) {
   const td = useT(D);
   return (
     <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
-      <p style={{ margin: 0, flex: "1 1 320px", fontSize: TYPE.caption, color: K.muted }}>{td("daysHelp")}</p>
+      <p style={{ margin: 0, flex: "1 1 320px", fontSize: TYPE.caption, color: K.muted }}>
+        {readOnly ? td("daysHelpRead") : `${td("daysHelpRead")} ${td("daysHelpEdit")}`}
+      </p>
       {count > 0 && (
         <Button variant="ghost" size="sm" aria-pressed={showAll} onClick={onToggle}>
           {showAll ? td("showFlagged") : td("showAll", count)}
@@ -72,7 +76,7 @@ export function DaysTab({ ws, ed, readOnly, links, showAll, onToggleAll }: {
       <TourFindings ws={ws} links={links} />
       <Notes notes={ws.notes} />
       <AiNotice />
-      <DaysToolbar count={ws.days.length} showAll={showAll} onToggle={onToggleAll} />
+      <DaysToolbar count={ws.days.length} showAll={showAll} readOnly={readOnly} onToggle={onToggleAll} />
       {showPreamble(ws, ed.edits) && (
         <PreambleEditor ws={ws} value={ed.edits[PREAMBLE] ?? ws.preamble} edited={PREAMBLE in ed.bodies} readOnly={readOnly}
           links={links} onEdit={(v) => ed.setBody(PREAMBLE, v)} onUndo={() => ed.undo(PREAMBLE)} />

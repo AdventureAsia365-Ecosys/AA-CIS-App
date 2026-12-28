@@ -6,7 +6,8 @@ import { defineMessages } from "../../_kit/core/i18n";
 export const D = defineMessages(
   {
     daysTitle: "Itinerary days",
-    daysHelp: "Only the days to fix are shown. Edit the text under each heading, or a heading's title; the day number stays as it is.",
+    daysHelpRead: "Only the days to fix are shown.",
+    daysHelpEdit: "Edit the text under each heading, or a heading's title; the day number stays as it is.",
     showAll: (n: number) => `Show all ${n} days`,
     showFlagged: "Show only the days to fix",
     noDayToFix: "No day needs fixing.",
@@ -46,7 +47,8 @@ export const D = defineMessages(
   },
   {
     daysTitle: "Các ngày trong lịch trình",
-    daysHelp: "Chỉ hiện các ngày cần sửa. Sửa phần chữ dưới mỗi tiêu đề, hoặc tên của tiêu đề; số ngày giữ nguyên.",
+    daysHelpRead: "Chỉ hiện các ngày cần sửa.",
+    daysHelpEdit: "Sửa phần chữ dưới mỗi tiêu đề, hoặc tên của tiêu đề; số ngày giữ nguyên.",
     showAll: (n: number) => `Hiện cả ${n} ngày`,
     showFlagged: "Chỉ hiện các ngày cần sửa",
     noDayToFix: "Không có ngày nào cần sửa.",

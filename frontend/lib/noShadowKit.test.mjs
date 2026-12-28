@@ -51,7 +51,7 @@ const BASELINE = {
   "app/admin/platform/settings/SettingsRegistry.tsx LoadError": [1, "chooses the words of the kit ErrorState by the registry's problem"],
   "app/admin/platform/staff/StaffDirectory.tsx CountChip": [2, "number and label on one line, in the same box as the by-role chip beside it (two rows on a phone)"],
   "app/admin/spend/CostByApp.tsx SumTerm": [4, "a kit KpiTile with the plus or minus sign of the sum before it"],
-  "app/admin/supply-content/SupplyContentDetail.tsx Section": [5, "a heading over parts that draw their own cards; the kit Section would frame them twice"],
+  "app/admin/supply-content/SupplyContentDetail.tsx Section": [4, "a heading over parts that draw their own cards; the kit Section would frame them twice"],
   "app/admin/supply-content/SupplyContentList.tsx FilterBar": [1, "kit Selects with counts over page state; the kit FilterBar keeps its state in the URL"],
   "app/admin/tenant-qa/quality/TourVersionDrawer.tsx Section": [8, "a plain heading (kit Eyebrow) in a drawer; the kit Section would add a card around each"],
 };

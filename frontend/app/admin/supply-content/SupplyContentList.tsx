@@ -159,7 +159,7 @@ export default function SupplyContentList() {
         }}
         emptyTitle={filtered ? t("emptyFiltered") : t("emptyNone")}
         emptyDescription={filtered ? t("emptyFilteredDesc") : t("emptyNoneDesc")}
-        onRowClick={(r) => router.push(detailHref(r.id))}
+        onRowClick={(r) => router.push(detailHref(r.id, filters))}
         rowTestId={() => "supply-content-row"}
         tableMinWidth={640}
       />

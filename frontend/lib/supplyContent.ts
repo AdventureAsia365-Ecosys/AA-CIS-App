@@ -166,9 +166,26 @@ export function listUrl(f: ListFilters, pageIndex: number, pageSize: number): st
   return `${SUPPLY_API}?${q.toString()}`;
 }
 
-/** The detail page of an entity (the path catalog.v_supply_content.edit_url names). */
-export function detailHref(entityId: string): string {
-  return `/admin/supply-content/${encodeURIComponent(entityId)}`;
+/** The filters as a page query ("?status=draft&type=hotel", "" without one): what filtersFromSearch reads. */
+export function filterQuery(f: ListFilters): string {
+  const q = new URLSearchParams();
+  if (f.status) q.set("status", f.status);
+  if (f.type) q.set("type", f.type);
+  if (f.hasDraft) q.set("has_draft", f.hasDraft);
+  return q.size ? `?${q.toString()}` : "";
+}
+
+/** The detail page of an entity (the path catalog.v_supply_content.edit_url names). `filters`: the list it was opened
+ *  from (AA-1303), so its previous / next stay in that list and the way back restores it. */
+export function detailHref(entityId: string, filters: ListFilters = NO_FILTERS): string {
+  return `/admin/supply-content/${encodeURIComponent(entityId)}${filterQuery(filters)}`;
+}
+
+const QUEUE_LIMIT = 200; // technical-constant: the most rows the API returns in one answer (Query le=200)
+
+/** AA-1303: the open drafts a review moves through: the list's status and type, always with an open draft. */
+export function queueUrl(f: ListFilters): string {
+  return listUrl({ ...f, hasDraft: "1" }, 0, QUEUE_LIMIT);
 }
 
 export type PhotoState = "ready" | "not_copied" | "no_rights" | "removed" | "unknown";

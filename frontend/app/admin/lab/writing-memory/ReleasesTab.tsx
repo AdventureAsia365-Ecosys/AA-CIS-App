@@ -513,9 +513,11 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
               )}
               {(allowed.rollback || allowed.reject || r.status === "active") && (
                 <div style={{ display: "grid", gap: SPACE.xs }}>
-                  <Input placeholder={`${allowed.rollback ? t("whyRollback") : t("whyReject")} (${rule.range})`} value={reason}
-                    onChange={(e) => setReason(e.target.value)} style={inputStyle} maxLength={rule.max}
-                    aria-label={allowed.rollback ? t("rollbackAria") : t("rejectAria")} />
+                  {(allowed.rollback || allowed.reject) && (
+                    <Input placeholder={`${allowed.rollback ? t("whyRollback") : t("whyReject")} (${rule.range})`} value={reason}
+                      onChange={(e) => setReason(e.target.value)} style={inputStyle} maxLength={rule.max}
+                      aria-label={allowed.rollback ? t("rollbackAria") : t("rejectAria")} />
+                  )}
                   <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
                     {allowed.rollback && <Button variant="danger" disabled={!rule.ok(reason) || busy}
                       onClick={() => setConfirm("rollback")}>{t("rollBack")}</Button>}

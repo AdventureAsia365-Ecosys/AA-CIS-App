@@ -6,7 +6,9 @@
 //   Status         — the content status and what Booking shows now, the facts version, the Booking link
 //   Draft to review — the open draft (text, photos with their rights state, the diff against the published or last
 //                    reviewed version), why publish would be refused, Publish / Reject (review.act), Edit
-//                    (content.write)
+//                    (content.write). AA-1303: in the review panel Compliance uses too, together with the published
+//                    text, the photos and the facts; Previous / Next (J / K) move through the open drafts of the
+//                    list the page was opened from, and a decision opens the next one
 //   Published       — the version Booking shows (Republish after an unpublish / stale when allowed, Unpublish)
 //   Photos          — every photo Booking sent, with its rights / copy state (publish needs "Cleared and copied")
 //   Facts           — the Booking facts the draft was written from (read-only; change them in Booking)
@@ -14,6 +16,7 @@
 //
 // API (CIS BFF → api/routers/admin_supply_content.py; rules in services/supply_content/review.py):
 //   GET  /{id}                                     detail
+//   GET  ?has_draft=1&limit=200&status=&entity_type=   the open drafts, read once the detail is there
 //   POST /{id}/versions                            an edit: a new human draft             content.write
 //   POST /{id}/versions/{vid}/publish {note?}      approve and publish                    review.act
 //   POST /{id}/versions/{vid}/reject  {note?}      reject a draft                         review.act
@@ -25,7 +28,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState, useTransition } from "react";
 import {
   Badge,
   Button,
@@ -34,6 +38,7 @@ import {
   PageHeader,
   usePageIa,
   adminHeaders,
+  apiGet,
   mono,
   useAdminIdentity,
   useCanWrite,
@@ -45,24 +50,31 @@ import {
 } from "../../_kit";
 import { draftChanged } from "@/lib/draftChanged";
 import { can } from "@/lib/rbac";
+import { neighbours } from "@/lib/reviewKeys";
 import { BOOKING_ADMIN_URL } from "@/lib/apps";
 import {
   MAX_DESCRIPTION_CHARS,
   STATUS_TONE,
   VERSION_TONE,
   bookingHref,
+  detailHref,
   factRows,
   factText,
+  filterQuery,
+  filtersFromSearch,
   formFrom,
   formProblems,
   isRepublish,
   photoState,
   publishBlockers,
+  queueUrl,
   supplyCall,
   versionBody,
   type Detail,
   type EditForm,
   type Entity,
+  type ListFilters,
+  type ListPage,
   type Media,
   type SupplyWords,
   type Version,
@@ -71,8 +83,13 @@ import { supplyActions } from "@/lib/publishRefusal";
 import { ApprovalNote } from "../_components/ApprovalNote";
 import { mayHandOver } from "../_components/DraftSendControl";
 import { HandOver, SentWarning } from "../_components/HandOver";
+import { EvidenceTarget, ReviewPanel } from "../_components/ReviewPanel";
 import { SC } from "./messages";
 import { useSupplyText } from "./useSupplyText";
+
+const CHANGES_ID = "supply-changes";
+const PHOTOS_ID = "supply-photo-list";
+const FACTS_ID = "supply-facts";
 
 type Pending =
   | { kind: "publish" | "reject"; version: Version }
@@ -89,10 +106,30 @@ function whenBlocked(blockers: string[], text: string): string | undefined {
   return blockers.length ? text : undefined;
 }
 
-/** S300 UI audit X-5: no in-page crumb trail; the way back is the list's nav name (the shell's IA entry of this route). */
-function useSupplyListBack(fallback: string) {
+/** S300 UI audit X-5: no in-page crumb trail; the way back is the list's nav name (the shell's IA entry of this route),
+ *  with the filters it was opened with (AA-1303). */
+function useSupplyListBack(fallback: string, filters: ListFilters) {
   const ia = usePageIa();
-  return { href: "/admin/supply-content", label: ia?.title ?? fallback };
+  return { href: `/admin/supply-content${filterQuery(filters)}`, label: ia?.title ?? fallback };
+}
+
+/** AA-1303: the open drafts of the list the page was opened from, and the moves between them. Read only once the detail
+ *  is there (`ready`); without an answer there is no Previous / Next and the page works as before. */
+function useDraftQueue(entityId: string, filters: ListFilters, ready: boolean) {
+  const router = useRouter();
+  const query = useSearchParams().toString();
+  const [moving, startMove] = useTransition();
+  const list = useQuery({
+    queryKey: ["supply-content-list", "queue", filters.status, filters.type],
+    queryFn: () => apiGet<ListPage>(queueUrl(filters)),
+    enabled: ready,
+    retry: false,
+  }).data?.items;
+  const { index, prev, next } = neighbours((list ?? []).map((r) => r.id), entityId);
+  const go = (id: string | null) => (id === null ? null : () => startMove(() => {
+    router.replace(`${detailHref(id)}${query ? `?${query}` : ""}`);
+  }));
+  return { position: list?.length ? { index, total: list.length } : null, onPrev: go(prev), onNext: go(next), moving };
 }
 
 type SupplyActs = ReturnType<typeof supplyActions>;
@@ -129,13 +166,15 @@ function DraftPublishButton({ acts, title, disabled, label, message, onPublish }
 export default function SupplyContentDetail({ entityId }: { entityId: string }) {
   const t = useT(SC);
   const st = useSupplyText();
-  const back = useSupplyListBack(t("title"));
+  const filters = filtersFromSearch(useSearchParams().toString());
+  const back = useSupplyListBack(t("title"), filters);
   const { formatDateTime } = useFormat();
   const toast = useToast();
   const qc = useQueryClient();
   const role = useAdminIdentity().role;
   const canWrite = can(role, "content.write");
   const canReview = can(role, "review.act");
+  const mayReview = useCanWrite("review.act");     // AA-1303: Publish / Reject also need a session that may write
   const mayWrite = useCanWrite("content.write");   // AA-1407 PR 3: Send for approval needs a session that may write
   const [pending, setPending] = useState<Pending>(null);
   const [editing, setEditing] = useState<Version | null | "new">(null);
@@ -150,6 +189,7 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
     },
     retry: false,
   });
+  const queue = useDraftQueue(entityId, filters, !!q.data);
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: key });
     void qc.invalidateQueries({ queryKey: ["supply-content-list"] });
@@ -167,7 +207,7 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
           {status === 404 || status === 422
             ? t("notFound")
             : t("loadError", (q.error as Error).message)}
-          <div style={{ marginTop: SPACE.sm }}><Link href="/admin/supply-content" style={{ color: K.accentDeep }}>{t("backToList")}</Link></div>
+          <div style={{ marginTop: SPACE.sm }}><Link href={back.href} style={{ color: K.accentDeep }}>{t("backToList")}</Link></div>
         </div>
       </Shell>
     );
@@ -185,6 +225,42 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
   const draftBlockers = draftBlockersOf(entity, draft, media, st.words);
   // AA-1407: Reject stays with review.act; Publish, Publish again and Unpublish follow the server's refusal flags
   const acts = supplyActions(canReview, d);
+  const done = (what: string) => {
+    // the queue as it was before the action; "Publish again" decides no draft, so it stays here
+    const decidedDraft = pending !== null && "version" in pending && pending.version.id === draft?.id;
+    setPending(null);
+    toast.success(t("doneFor", title, what));
+    refresh();
+    if (decidedDraft) queue.onNext?.();
+  };
+  const reasons = draft && (
+    <>
+      <Blockers items={draftBlockers} />
+      <div style={{ marginTop: SPACE.sm }}>
+        <SentWarning mark={draft.sent_for_approval} canPublish={canReview && acts.publish}
+          testId="supply-sent-warning" />
+      </div>
+    </>
+  );
+  const evidence = [
+    ...(draft && d.diff.length > 0 ? [{ label: t("changes"), targetId: CHANGES_ID }] : []),
+    { label: t("photos"), targetId: PHOTOS_ID },
+    { label: t("factsReadOnly"), targetId: FACTS_ID },
+  ];
+  // Who approves is said to any role the API would refuse; the buttons need a session that may write.
+  const decisions = draft && canReview && (mayReview || !acts.publish) && (
+    <>
+      {/* AA-1127 (C1): the same blockers the reasons list disable Publish (review.publish refuses them) */}
+      <DraftPublishButton acts={acts} title={whenBlocked(draftBlockers, t("publishBlockedTitle"))}
+        disabled={draftBlockers.length > 0} label={t("publish")} message={d.publish_refusal_message}
+        onPublish={() => setPending({ kind: "publish", version: draft })} />
+      {mayReview && (
+        <span data-testid="supply-reject">
+          <Button size="sm" variant="danger" onClick={() => setPending({ kind: "reject", version: draft })}>{t("reject")}</Button>
+        </span>
+      )}
+    </>
+  );
 
   return (
     <Shell>
@@ -242,7 +318,9 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
         )}
       </section>
 
-      <Section title={draft ? t("draftToReviewV", draft.content_version) : t("draftToReview")}>
+      <ReviewPanel frame="page" title={draft ? t("draftToReviewV", draft.content_version) : t("draftToReview")}
+        reasons={reasons} evidence={evidence} decisions={decisions} position={queue.position} onPrev={queue.onPrev}
+        onNext={queue.onNext} busy={queue.moving} testId="supply-review">
         {!draft ? (
           <div style={{ ...card, color: K.muted, fontSize: TYPE.small }}>
             {t("noOpenDraft")}{entity.content_status === "stale" || entity.content_status === "draft" ? t("draftQueuedHint") : ""}
@@ -251,29 +329,15 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
           <div data-testid="supply-draft" style={card}>
             <VersionMeta v={draft} />
             <VersionBody v={draft} media={media} />
-            <Blockers items={draftBlockers} />
             {d.diff.length > 0 && (
-              <details style={{ marginTop: SPACE.sm }} open>
-                <summary style={{ fontSize: TYPE.caption, fontWeight: 600, cursor: "pointer", color: K.ink }}>
-                  {t("changesAgainst", d.diff_base_version != null ? `v${d.diff_base_version}` : t("firstVersion"))}
-                </summary>
-                <DiffView lines={d.diff} />
-              </details>
-            )}
-            <div style={{ marginTop: SPACE.sm }}>
-              <SentWarning mark={draft.sent_for_approval} canPublish={canReview && acts.publish}
-                testId="supply-sent-warning" />
-            </div>
-            {canReview && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, marginTop: SPACE.md }}>
-                {/* AA-1127 (C1): the same blockers the box above lists disable Publish (review.publish refuses them) */}
-                <DraftPublishButton acts={acts} title={whenBlocked(draftBlockers, t("publishBlockedTitle"))}
-                  disabled={draftBlockers.length > 0} label={t("publish")} message={d.publish_refusal_message}
-                  onPublish={() => setPending({ kind: "publish", version: draft })} />
-                <span data-testid="supply-reject">
-                  <Button size="sm" variant="danger" onClick={() => setPending({ kind: "reject", version: draft })}>{t("reject")}</Button>
-                </span>
-              </div>
+              <EvidenceTarget id={CHANGES_ID} name={t("changes")}>
+                <details style={{ marginTop: SPACE.sm }} open>
+                  <summary style={{ fontSize: TYPE.caption, fontWeight: 600, cursor: "pointer", color: K.ink }}>
+                    {t("changesAgainst", d.diff_base_version != null ? `v${d.diff_base_version}` : t("firstVersion"))}
+                  </summary>
+                  <DiffView lines={d.diff} />
+                </details>
+              </EvidenceTarget>
             )}
             {/* AA-1407 PR 3: whoever may edit but not publish sends the draft for approval (its checks must pass) */}
             <div style={{ marginTop: SPACE.sm }}>
@@ -283,24 +347,28 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
             </div>
           </div>
         )}
-      </Section>
 
-      {published && (
-        <Section title={t("whatBookingShows", published.content_version, entity.content_status === "published" ? "" : t("notServed"))}>
-          <div data-testid="supply-published" style={card}>
-            <VersionMeta v={published} />
-            <VersionBody v={published} media={media} />
-          </div>
-        </Section>
-      )}
+        {published && (
+          <Section title={t("whatBookingShows", published.content_version, entity.content_status === "published" ? "" : t("notServed"))}>
+            <div data-testid="supply-published" style={card}>
+              <VersionMeta v={published} />
+              <VersionBody v={published} media={media} />
+            </div>
+          </Section>
+        )}
 
-      <Section title={t("photosCount", media.length)}>
-        <PhotoGrid media={media} />
-      </Section>
+        <EvidenceTarget id={PHOTOS_ID} name={t("photos")}>
+          <Section title={t("photosCount", media.length)}>
+            <PhotoGrid media={media} />
+          </Section>
+        </EvidenceTarget>
 
-      <Section title={t("factsReadOnly")}>
-        <FactsTable facts={entity.facts} />
-      </Section>
+        <EvidenceTarget id={FACTS_ID} name={t("factsReadOnly")}>
+          <Section title={t("factsReadOnly")}>
+            <FactsTable facts={entity.facts} />
+          </Section>
+        </EvidenceTarget>
+      </ReviewPanel>
 
       <Section title={t("history", d.versions.length)}>
         <History versions={d.versions} publishedId={entity.published_version_id} media={media} />
@@ -309,7 +377,7 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
       {pending && (
         <ActionModal key={pending.kind + ("version" in pending ? pending.version.id : "")} pending={pending}
           entityId={entity.id} onClose={() => setPending(null)}
-          onDone={(msg) => { setPending(null); toast.success(msg); refresh(); }}
+          onDone={done}
           onError={(msg) => toast.error(msg, 8000)} />
       )}
       {editing && (

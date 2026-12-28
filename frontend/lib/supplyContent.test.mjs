@@ -12,6 +12,8 @@ import {
   anyFilter,
   bookingHref,
   detailHref,
+  filtersFromSearch,
+  queueUrl,
   factRows,
   factText,
   formFrom,
@@ -141,4 +143,13 @@ test("facts and links render plainly", () => {
     ["name", "city", "alpha", "zeta"]);
   assert.equal(bookingHref("https://booking.example.test/", "/hotels?hotel=s1"), "https://booking.example.test/hotels?hotel=s1");
   assert.equal(bookingHref("https://booking.example.test", "services/s1"), "https://booking.example.test/services/s1");
+});
+
+test("a draft opened from a filtered list keeps its filters, and its queue is that list's open drafts (AA-1303)", () => {
+  const filters = { status: "in_review", type: "hotel", hasDraft: "" };
+  const href = detailHref("abc-1", filters);
+  assert.equal(href, "/admin/supply-content/abc-1?status=in_review&type=hotel");
+  assert.deepEqual(filtersFromSearch(href.split("?")[1]), filters);
+  assert.equal(queueUrl(filters), "/api/admin/supply-content?status=in_review&entity_type=hotel&has_draft=1&limit=200&offset=0");
+  assert.equal(queueUrl({ status: "", type: "", hasDraft: "0" }), "/api/admin/supply-content?has_draft=1&limit=200&offset=0");
 });

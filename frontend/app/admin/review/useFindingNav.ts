@@ -7,6 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PREAMBLE, headingTitle, type ReviewDay, type ReviewFinding, type ReviewWorkspace, type Span } from "@/lib/reviewDays";
+import { navKey } from "@/lib/reviewKeys";
 import {
   cpToUnit, fieldText, navFindings, relocateSpans, stepIndex, type FindingTarget, type NavFinding,
 } from "@/lib/reviewWorkspace";
@@ -65,23 +66,6 @@ export function spanNow(ws: ReviewWorkspace, n: NavFinding,
   const d = "dayIndex" in tg ? ws.days.find((x) => x.index === tg.dayIndex) : undefined;
   if (!d) return null;
   return tg.kind === "body" ? one(d.body, edits[d.index] ?? d.body, start, end) : titleSpan(d, titles[d.index], start, end);
-}
-
-type KeyTarget = { tagName?: string; isContentEditable?: boolean } | null;
-
-/** A key typed into a text field (or an editable element) belongs to that field. */
-function inTextField(target: KeyTarget): boolean {
-  if (!target) return false;
-  return !!target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName ?? "");
-}
-
-const NAV_KEYS: Record<string, 1 | -1> = { j: 1, k: -1 };
-
-/** J (next) or K (previous) pressed on the page itself, else null. */
-export function navKey(e: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "defaultPrevented">,
-  target: KeyTarget): 1 | -1 | null {
-  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || inTextField(target)) return null;
-  return NAV_KEYS[e.key.toLowerCase()] ?? null;
 }
 
 /** Run `fn` after the next paint (a tab switch or a newly shown day is in the DOM by then). */

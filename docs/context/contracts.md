@@ -115,7 +115,8 @@ Booking bk-023 grants the four `booking.v_supply_*` views to `cis_app`). `servic
   278 guard trigger). Admin UI (CIS Content › Assets › Supply content): `/admin/supply-content` (list with the
   feed board, server-side filters and paging) and `/admin/supply-content/<id>` (the page `edit_url` names: status,
   open draft with its diff and publish blockers, published version, photo rights state, Booking facts, version
-  history; Publish / Reject / Unpublish for review.act, Edit / Regenerate for content.write). Every staff role reads.
+  history; Publish / Reject / Unpublish for review.act, Edit / Regenerate for content.write; Previous / Next (J / K)
+  through the open drafts of the list, AA-1303). Every staff role reads.
 
 Platform services other apps may reuse (already used by TripPlanner where noted): the Model Gateway
 and `llm_call_log` (TripPlanner, through the shared core and the 323 views; the CRM vendors the core with its own
