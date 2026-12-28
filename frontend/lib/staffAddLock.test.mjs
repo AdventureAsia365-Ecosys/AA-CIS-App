@@ -1,6 +1,7 @@
 // AA-1110: the controls the Staff page shows the business owner (lib/staffAddLock.ts), by the backend's rules
 // (api/services/staff_delegate.py). Invented accounts only.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { addLockActions, delegatePresets, NO_DELEGATE_ROLES } from "./staffAddLock.ts";
 import { canAddLockStaff, canWriteStaff } from "./rbac.ts";
@@ -58,4 +59,9 @@ test("the narrow right never opens the owner's controls", () => {
   assert.equal(canAddLockStaff({ ...viewer, auth: "legacy" }), false);
   assert.equal(canAddLockStaff({ ...viewer, can_add_lock: undefined }), false);
   assert.equal(canAddLockStaff(null), false);
+});
+
+test("the Staff page shows the add / lock panel to an allowlisted read-only E2E session, by the server's flag", () => {
+  const page = readFileSync(new URL("../app/admin/platform/staff/StaffDirectory.tsx", import.meta.url), "utf8");
+  assert.match(page, /const mayWrite = useCanWrite\(undefined, \{ e2eAllowlisted: true \}\);\s+return canAddLockStaff\(viewer\) && mayWrite \?/);
 });
