@@ -596,6 +596,12 @@ narrowed, a custom role follows its capabilities. Administrators edit it on Plat
 outside the list; the proxy sends a hidden tab to `/admin/not-allowed`. The Staff page offers standard roles only (no
 "New custom role", no custom role in the CIS picker); existing custom roles are archived from the role editor once
 nobody holds them (never deleted).
+**The business owner's shorter menu (AA-1110, tech lead 28/12/2026).** Her role is admin, which the list above never
+narrows. The setting `cis.platform.business_owner_hidden_tabs` (list, single approval, CIS 579) names the pages she does
+not see: by default Jobs, Infra limits, Delivery, Web Vitals, API Docs, Data model, Product map and UI kit. The API puts
+an `admin` list in her own session's `role_tabs` / `tabs` (`role_tabs.session_matrix`), so the same menu, palette and
+page gate apply. Platform owners and other administrators see every page. No capability changes: the API routes keep
+their own checks.
 The other apps are links from the typed registry `frontend/lib/apps.ts` (Booking admin, TripPlanner
 public site; no tenant-portal link until there is a real support view, since the portal needs a tenant
 session); deep links are built only there, never from a return URL, never with a

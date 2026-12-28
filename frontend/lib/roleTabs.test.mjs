@@ -3,7 +3,7 @@
 //   1. every navigation entry is a tab except Today, the person's Security page and the hidden slot; ids are unique;
 //   2. tabOf maps sub-pages to their tab (the longest route wins) and pages outside the menu to none;
 //   3. the tabs narrow canSeePage / canSeeNavItem, never widen; null tabs narrow nothing; admin is never narrowed by
-//      the matrix (tabsForRole);
+//      the matrix the setting stores (tabsForRole);
 //   4. hiddenByTabs: the page the capabilities open and the tabs hide (the proxy's not-allowed page), and the
 //      not-allowed page itself is open to every staff role and is never a tab;
 //   5. the cis_tabs cookie round trip ("*" = no narrowing, a missing cookie narrows nothing, unknown ids dropped);
@@ -11,7 +11,9 @@
 //   7. the editor: rows in menu order, locked boxes for pages the permissions do not open, the PUT body drops locked
 //      boxes and carries the version;
 //   8. the seed of the setting (backend api/core/role_tabs.py, compiled defaults) only lists tabs each role's
-//      capabilities open, never admin.
+//      capabilities open, never admin;
+//   9. AA-1110: the business owner's session carries an admin list (the API puts it there): the hidden technical pages
+//      leave her menu and refuse a direct link, the rest stays; the seed hides eight known tabs.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -135,4 +137,20 @@ test("8. the seed only lists tabs the role's capabilities open, never admin", ()
       assert.ok(capsOpenTab(role, tab), `${role}: ${tab} is opened by the role's capabilities`);
     }
   }
+});
+
+test("9. the business owner's admin list hides the technical pages", () => {
+  const compiled = JSON.parse(readFileSync(new URL("../../shared/settings/compiled_defaults.json", import.meta.url)));
+  const hidden = compiled.definitions.find((d) => d.key === "cis.platform.business_owner_hidden_tabs").default_value;
+  assert.equal(hidden.length, 8);
+  assert.deepEqual(hidden.filter((t) => !TAB_IDS.includes(t)), []);
+  const tabs = tabsForRole({ content: ["review"], admin: TAB_IDS.filter((t) => !hidden.includes(t)) }, "admin");
+  for (const item of ITEMS) {
+    const id = tabIdOf(item);
+    if (id !== null) assert.equal(itemTabShown(tabs, item), !hidden.includes(id), id);
+  }
+  assert.equal(tabShown(tabs, "/admin/jobs"), false);
+  assert.equal(tabShown(tabs, "/admin/platform/staff"), true);
+  assert.equal(tabShown(tabs, "/admin/platform/settings"), true);
+  assert.equal(tabsForRole({ content: ["review"] }, "admin"), null, "every other administrator sees every page");
 });

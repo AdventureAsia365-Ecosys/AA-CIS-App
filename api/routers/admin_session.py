@@ -26,7 +26,8 @@ contract, never returned for a staff session). null for any other session (its p
 the routes decide.
 
 AA-1431: ``tabs`` is the tab list of this session's role (api/core/role_tabs.py, setting ``cis.platform.role_tabs``;
-an owner's view-as session gets the view role's list), null when the role is not narrowed (admin, a custom role). The
+an owner's view-as session gets the view role's list), null when the role is not narrowed (admin, a custom role).
+AA-1110: the business owner gets every tab but those of ``cis.platform.business_owner_hidden_tabs``. The
 admin shell hides every menu entry, bottom-bar item and palette result outside it; the BFF page gate refuses the page.
 
 Every staff role may call it (capability notifications.read, the shell-level read every role holds). The router is
@@ -88,5 +89,6 @@ def session_hint(principal: StaffPrincipal) -> SessionHint:
 @router.get("", response_model=SessionHint,
             summary="This staff session: may it change data at all? (admin shell hint, $0)")
 async def get_session(request: Request, principal: StaffPrincipal = Depends(staff_policy)) -> SessionHint:
-    tabs = role_tabs.tabs_for(principal.role, await role_tabs.matrix()) if principal.kind != "machine" else None
+    tabs = (role_tabs.tabs_for(principal.role, await role_tabs.session_matrix(principal))
+            if principal.kind != "machine" else None)
     return session_hint(principal).model_copy(update={"content_publish": content_publish_mode(principal), "tabs": tabs})

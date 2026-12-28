@@ -14,6 +14,11 @@ Platform › Roles & permissions (``PUT /admin/platform/role-tabs``, api/routers
 - **Admin sees every tab** and is never in the value (:func:`tabs_for` answers ``None`` = no narrowing), so an
   administrator can never hide a page from himself. A custom role (being archived, AA-1431) or a role the value does
   not list follows its capabilities only (``None``).
+- **The business owner's shorter menu** (AA-1110, tech lead 28/12/2026): her CIS role is ``admin``, so the list above
+  never narrows her. The setting ``cis.platform.business_owner_hidden_tabs`` names the technical tabs her menu leaves
+  out (:func:`hidden_for_business_owner`); it is applied to the holder of the business-owner marker only
+  (:func:`has_owner_menu`), never to a platform owner or another administrator, who see every tab. It hides pages; it
+  takes no capability away.
 - **The value only narrows**: the capabilities (api/core/staff_authz.ROLE_PERMS) still decide what a role may do and
   which pages open; a listed tab the capabilities do not open stays hidden. The API routes keep their capability
   checks; the tabs decide the menu, the ⌘K palette and the page gate of the admin app.
@@ -33,6 +38,7 @@ from shared import settings
 logger = structlog.get_logger()
 
 KEY = "cis.platform.role_tabs"
+OWNER_HIDDEN_KEY = "cis.platform.business_owner_hidden_tabs"
 
 # The tabs of the CIS admin, in navigation order (frontend/lib/roleTabs.ts TAB_IDS).
 TABS: tuple[str, ...] = (
@@ -117,7 +123,51 @@ async def matrix() -> dict[str, list[str]]:
 
 
 def tabs_for(role: Optional[str], tabs_by_role: dict[str, list[str]]) -> Optional[list[str]]:
-    """The tabs ``role`` sees, or None when the role is not narrowed (admin, a custom role, an unlisted role)."""
-    if not role or role == ADMIN_ROLE or role not in tabs_by_role:
+    """The tabs ``role`` sees, or None when the role is not narrowed (a custom role, an unlisted role, and admin unless
+    :func:`session_matrix` gave this session an ``admin`` entry: the business owner)."""
+    if not role or role not in tabs_by_role:
         return None
     return list(tabs_by_role[role])
+
+
+def hidden_problem(value: Any) -> Optional[str]:
+    """Why ``value`` is not a valid list of tabs hidden from the business owner (None when it is)."""
+    if not isinstance(value, list) or not all(isinstance(t, str) for t in value):
+        return "must be a list of tab ids"
+    unknown = sorted(set(value) - _TAB_SET)
+    if unknown:
+        return f"unknown tab(s) {', '.join(unknown)}"
+    if len(set(value)) != len(value):
+        return "lists a tab twice"
+    return None
+
+
+def has_owner_menu(who: Any) -> bool:
+    """Is ``who`` (a verified StaffIdentity or a StaffPrincipal) the business owner with the admin role? A platform
+    owner never is, whatever markers the row holds. The E2E business owner (Dev only) gets the same menu."""
+    return (getattr(who, "role", None) == ADMIN_ROLE and not getattr(who, "is_owner", False)
+            and bool(getattr(who, "is_business_owner", False) or getattr(who, "e2e_add_lock", False)))
+
+
+async def hidden_for_business_owner() -> list[str]:
+    """The hidden tabs in force; never raises (an unreadable or bad value serves the compiled default)."""
+    try:
+        value = await settings.aget(OWNER_HIDDEN_KEY)
+    except Exception as exc:  # noqa: BLE001 — a settings read never fails a sign-in or the admin shell
+        logger.warning("owner_hidden_tabs_unreadable", error=f"{type(exc).__name__}: {exc}"[:200])
+        value = settings.definition(OWNER_HIDDEN_KEY).default_value
+    problem = hidden_problem(value)
+    if problem is not None:
+        logger.warning("owner_hidden_tabs_bad_value", problem=problem)
+        value = settings.definition(OWNER_HIDDEN_KEY).default_value
+    return list(value)
+
+
+async def session_matrix(who: Any) -> dict[str, list[str]]:
+    """The tabs per role as this session sees them: :func:`matrix`, plus an ``admin`` entry for the business owner
+    (every tab but the hidden ones). No ``admin`` entry = an administrator who sees every tab."""
+    tabs_by_role = await matrix()
+    if not has_owner_menu(who):
+        return tabs_by_role
+    hidden = set(await hidden_for_business_owner())
+    return {**tabs_by_role, ADMIN_ROLE: [t for t in TABS if t not in hidden]}
