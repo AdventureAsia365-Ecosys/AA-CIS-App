@@ -72,6 +72,11 @@ function noteAria(error: string | null, own: { invalid?: boolean; title?: string
   return { invalid: own.invalid || !!error || undefined, title: own.title ?? error ?? undefined };
 }
 
+/** The phone keypad: with or without a decimal mark. */
+function keypad(decimals: number): "decimal" | "numeric" {
+  return decimals > 0 ? "decimal" : "numeric";
+}
+
 function joinIds(...ids: (string | null | undefined)[]): string | undefined {
   return ids.filter(Boolean).join(" ") || undefined;
 }
@@ -122,7 +127,7 @@ export function NumberStepper({
   const id = useId();
   const error = useNumberError(value, min, max, decimals);
   const nameId = useNameId(labelledBy, ariaLabel);
-  const locked = !!rest.disabled || !!rest.readOnly;
+  const locked = [rest.disabled, rest.readOnly].some(Boolean);
   const up = stepValue(value, step, min, max);
   const down = stepValue(value, `-${step}`, min, max);
   const button = { nameId, ariaLabel, small: size === "sm" };
@@ -144,7 +149,7 @@ export function NumberStepper({
     >
       <Input
         autoComplete="off"
-        inputMode={decimals > 0 ? "decimal" : "numeric"}
+        inputMode={keypad(decimals)}
         {...rest}
         type="text"
         {...spinAria(value, min, max)}
