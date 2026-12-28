@@ -92,7 +92,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     expect(sent.validity[0]).toContain("gate=true");
     await expect(row(page, "Quillmoor Pier")).toContainText("Two pins for one place");
     await expect(row(page, "Quillmoor Pier")).toContainText("The duplicate merge joins the pins.");
-    await expect(row(page, "Kelda")).toContainText("zz_new_code");
+    await expect(row(page, "Kelda")).toContainText("Zz new code");   // an unknown code, as the kit badge writes it
     await checkLook(page, `places-${width}`);
     await page.getByRole("button", { name: "Route shown as a pin (3)" }).click();
     await expect.poll(() => sent.validity.at(-1)).toContain("reason=linear_feature");
@@ -198,3 +198,28 @@ test("Place cards: a reader without verdict rights sees every card, no checkbox 
   await expect(page.getByRole("button", { name: /^(Verify|Reject)/ })).toHaveCount(0);
   expect(sent.sample).toBe(0);
 });
+
+for (const width of [1440, 390]) {
+  test(`the place picker groups its results by country, each with its type (${width}px)`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page, baseURL, "admin");
+    await page.route("**/api/admin/content-workspace/options*", (r) => r.fulfill({ json: {
+      countries: [{ iso2: "VN", name: "Vietnam" }, { iso2: "LA", name: "Laos" }], limits: { max_days: 21, min_inclusions: 1, min_exclusions: 0, bulk_max: 50 },
+      tour_types: [], quick_inclusions: [], quick_exclusions: [], suppliers_available: false, two_person_publish: false,
+      place_picker: { search_limit: 20, typed_allowed: true } } }));
+    const place = (id: string, name: string, country: string | null, country_iso2: string | null, kind: string) => ({ id, name, country, country_iso2, kind });
+    await page.route("**/api/admin/content-workspace/places?*", (r) => r.fulfill({ json: { available: true, limit: 20, items: [
+      place("d-1", "Quillmoor", "Laos", "LA", "place"), place("d-2", "Quillmoor River", null, null, "route"), place("d-3", "Quillmoor Park", "Vietnam", "VN", "area")] } }));
+    await page.goto("/admin/content-workspace/new");
+    await page.getByLabel(/^Country/).first().selectOption("VN");
+    const search = page.getByLabel("Search the catalog of places").first();
+    await search.fill("quillmoor");
+    const offers = page.getByTestId("place-offers");
+    await expect(offers.getByRole("button")).toHaveText([/Quillmoor Park\s*Area/, /Quillmoor\s*Place/, /Quillmoor River\s*Route/]);
+    expect(await offers.getByRole("group").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))).toEqual(["Vietnam", "Laos", "Country not known"]);
+    await offers.scrollIntoViewIfNeeded();
+    await checkLook(page, `picker-${width}`);
+    await search.press("Enter");
+    await expect(page.getByRole("button", { name: "Remove Quillmoor", exact: true })).toBeVisible();
+  });
+}

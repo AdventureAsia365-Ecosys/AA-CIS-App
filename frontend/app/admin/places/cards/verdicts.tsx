@@ -58,8 +58,9 @@ export function useVerdicts(sample: SampleRef) {
     setBusy(true);
     try {
       const out = await sendAll(ask, sample, kind);
-      await Promise.all([CARDS_KEY, SAMPLE_KEY].map((key) => qc.invalidateQueries({ queryKey: [key] })));
+      // Before the refresh: the table reads the row ids again only when its rows change.
       setTurns((all) => ({ ...all, ...Object.fromEntries(out.handled.map((id) => [id, (all[id] ?? 0) + 1])) }));
+      await Promise.all([CARDS_KEY, SAMPLE_KEY].map((key) => qc.invalidateQueries({ queryKey: [key] })));
       if (out.failed) toast.error(ask.bulk ? v("savedAndFailed", out.saved, out.failed, out.error) : v("couldNotSave", out.error));
       else if (ask.bulk) toast.success(v("saved", out.saved));
     } finally {
