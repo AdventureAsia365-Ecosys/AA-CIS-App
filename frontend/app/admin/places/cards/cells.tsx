@@ -19,7 +19,8 @@ export function FactsCell({ card }: { card: Pick<PlaceCard, "naming_note" | "fac
   return (
     <div style={{ fontSize: TYPE.caption, maxWidth: 460 }}>
       {card.naming_note && <div style={{ color: K.muted, marginBottom: SPACE["2xs"] }}>{card.naming_note}</div>}
-      {card.facts.map((f, i) => <div key={i}>• {f.text} <span style={caption}>({f.kind || "what_it_is"})</span></div>)}
+      {/* An API from before the sample sent facts (the minutes between two deploys) sends none. */}
+      {(card.facts ?? []).map((f, i) => <div key={i}>• {f.text} <span style={caption}>({f.kind || "what_it_is"})</span></div>)}
     </div>
   );
 }
