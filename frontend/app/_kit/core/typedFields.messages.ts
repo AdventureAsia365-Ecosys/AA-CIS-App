@@ -28,7 +28,7 @@ export const TYPED_FIELD_MESSAGES = defineMessages(
     tooManyDecimals: (n: number) => (n === 0 ? "Chỉ nhận số nguyên." : `Tối đa ${n} chữ số thập phân.`),
     month: "Tháng",
     day: "Ngày",
-    notADay: (value: string) => `${value} (không phải một ngày)`,
+    notADay: (value: string) => `${value} (sai ngày)`,
     choosePart: "Chọn cả tháng và ngày.",
     clearSearch: "Xoá tìm kiếm",
   },

@@ -220,7 +220,7 @@ test("SearchField: a search input, the clear button only when there is text to c
 });
 
 test("the fields speak Vietnamese", () => {
-  const store = { get: () => "vi", set: noop, subscribe: () => noop };
+  const store = { getSnapshot: () => "vi", subscribe: () => noop };
   const vi = (el) => render(h(kit.I18nProvider, { store, initialLang: "vi" }, el));
   const number = vi(h(kit.NumberStepper, { value: "x", onChange: noop }));
   assert.match(number, /aria-label="Giảm"/);
@@ -228,6 +228,6 @@ test("the fields speak Vietnamese", () => {
   assert.match(number, /Không phải số/);
   const day = vi(h(kit.MonthDayField, { value: "02-30", onChange: noop }));
   assert.match(day, /aria-label="Tháng"/);
-  assert.match(day, /02-30 \(không phải một ngày\)/);
+  assert.match(day, /02-30 \(sai ngày\)/);
   assert.match(vi(h(kit.SearchField, { value: "x", onChange: noop })), /aria-label="Xoá tìm kiếm"/);
 });
