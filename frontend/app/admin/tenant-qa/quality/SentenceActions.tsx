@@ -16,8 +16,10 @@ import { useState } from "react";
 import { ReasonTag, WritingReasonChips } from "../../_components/WritingReasonChips";
 import { exemplarPath, preselect, toggledPref, type ExemplarPref, type ReasonCode } from "@/lib/writingReasons";
 import {
-  formatUsd, K, mono, AiNotice, ApiError, Badge, Button, ConfirmModal, Spinner, apiSend, useAdminIdentity, useT, useToast, Input, Textarea, SPACE, TYPE,
+  formatUsd, K, mono, AiNotice, ApiError, Badge, Button, ConfirmModal, Spinner, apiSend, useAdminIdentity, useT, useToast, useUnsavedClose, Input, Textarea, SPACE, TYPE,
 } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
+import { useReportUnsaved, type ReportUnsaved } from "../../_components/useUnsavedParts";
 import {
   fmtTime, type AdminEdit, type ApplyBody, type CheckFailure, type FlaggedSentence, type PieceDetail, type SuggestResponse,
   type TenantCopy,
@@ -34,12 +36,28 @@ export interface Editor {
   key: string;
   draft: string;
   note: string;
+  opened: { draft: string; note: string }; // what the editor started with: the sentence, or the model's suggestion
   suggestion: SuggestResponse | null; // null = manual edit, no model call
+}
+
+export const startEditor = (key: string, draft: string, note = "", suggestion: SuggestResponse | null = null): Editor =>
+  ({ key, draft, note, opened: { draft, note }, suggestion });
+
+/** Something was typed in the editor since it opened. */
+export const editorTyped = (ed: Editor | null): boolean => !!ed && draftChanged({ draft: ed.draft, note: ed.note }, ed.opened);
+
+/** One sentence is edited at a time: another one, or a cut (the text changes), drops what was typed for it. `leaveEditor`
+ *  asks first; the drawer around it asks through `report`. */
+export function useLeaveEditor(typed: boolean, saving: boolean, report: ReportUnsaved, clear: () => void) {
+  useReportUnsaved(report, "sentence", typed && !saving);
+  const { ifClean, unsavedDialog } = useUnsavedClose(typed, { saving });
+  const leaveEditor = (go: () => void) => ifClean(() => { if (typed) clear(); go(); });
+  return { leaveEditor, unsavedDialog };
 }
 
 const problemText = (s: FlaggedSentence) => s.problems.map((p) => `${p.gate}: ${p.problem}`).join(" | ");
 
-export function FlaggedSentences({ piece }: { piece: PieceDetail }) {
+export function FlaggedSentences({ piece, onUnsaved }: { piece: PieceDetail; onUnsaved: ReportUnsaved }) {
   const t = useT(D);
   const status = useLookup(STATUS);
   const { gateLabel } = useCqText();
@@ -67,7 +85,7 @@ export function FlaggedSentences({ piece }: { piece: PieceDetail }) {
       apiSend<SuggestResponse>(`${base}/suggest`, {
         body: { start: s.start, end: s.end, text: s.text, problem: problemText(s), note: note || undefined }, admin: true,
       }),
-    onSuccess: (r, { s, note }) => setEditor({ key: s.key, draft: r.replacement, note, suggestion: r }),
+    onSuccess: (r, { s, note }) => setEditor(startEditor(s.key, r.replacement, note, r)),
     onError: onFail,
   });
 
@@ -88,6 +106,10 @@ export function FlaggedSentences({ piece }: { piece: PieceDetail }) {
   });
 
   const busy = suggest.isPending || apply.isPending;
+
+  const { leaveEditor, unsavedDialog } = useLeaveEditor(
+    piece.flagged_sentences.some((s) => s.key === editor?.key && editorTyped(editor)), apply.isPending, onUnsaved,
+    () => setEditor(null));
 
   const applyEditor = (s: FlaggedSentence, ed: Editor) => {
     const text = ed.draft.trim();
@@ -139,13 +161,13 @@ export function FlaggedSentences({ piece }: { piece: PieceDetail }) {
             )}
             {canEdit && !open && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, marginTop: SPACE.sm, alignItems: "center" }}>
-                <span data-testid="cq-cut"><Button size="sm" variant="danger" disabled={busy} onClick={() => setCutting(s)}>{t("cut")}</Button></span>
+                <span data-testid="cq-cut"><Button size="sm" variant="danger" disabled={busy} onClick={() => leaveEditor(() => setCutting(s))}>{t("cut")}</Button></span>
                 <span data-testid="cq-rewrite">
                   <Button size="sm" variant="secondary" disabled={busy || !hasSource}
                           title={hasSource ? t("rewriteTitle") : t("noWriterInput")}
-                          onClick={() => suggest.mutate({ s, note: "" })}>{t("rewrite")}</Button>
+                          onClick={() => leaveEditor(() => suggest.mutate({ s, note: "" }))}>{t("rewrite")}</Button>
                 </span>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditor({ key: s.key, draft: s.sentence, note: "", suggestion: null })}>{t("edit")}</Button>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => leaveEditor(() => setEditor(startEditor(s.key, s.sentence)))}>{t("edit")}</Button>
                 {loadingThis && <Spinner size={14} />}
               </div>
             )}
@@ -161,6 +183,7 @@ export function FlaggedSentences({ piece }: { piece: PieceDetail }) {
           </div>
         );
       })}
+      {unsavedDialog}
       <ConfirmModal
         open={!!cutting}
         onClose={() => !apply.isPending && setCutting(null)}

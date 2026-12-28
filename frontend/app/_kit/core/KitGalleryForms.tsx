@@ -2,7 +2,8 @@
 "use client";
 // app/_kit/core/KitGalleryForms.tsx
 // The kit gallery's form entries (core/KitGallery.tsx renders them): the form controls in their states (AA-994 S6a),
-// the RoleGate (AA-1240), the typed fields (AA-1242: the DateField read-back, the CountrySelect) and the settings frame
+// the RoleGate (AA-1240), the typed fields (AA-1242: the DateField read-back, the CountrySelect), the number, percentage,
+// day-of-year and search fields (AA-1243: normal, invalid, disabled) and the settings frame
 // with the form hook (AA-1238: two sections, one Save in the sticky footer). Split out of
 // KitGallery.tsx to keep it under the file-size limit (AA-1097 code health). Local state only, nothing is sent.
 
@@ -11,12 +12,16 @@ import { Button } from "./Buttons";
 import { CountrySelect } from "./CountrySelect";
 import { DateField } from "./DateField";
 import { Checkbox, Field, Input, Radio, Select, Textarea } from "./FormControls";
+import { MonthDayField } from "./MonthDayField";
+import { NumberStepper, PercentField } from "./NumberFields";
 import { WriteOnly } from "./ReadOnly";
 import { RoleGate } from "./RoleGate";
+import { SearchField } from "./SearchField";
 import { SettingsPage, SettingsSection } from "./SettingsPage";
 import { useKitForm } from "./useKitForm";
 import { K, RADIUS, SPACE, TYPE } from "./tokens";
 import { GALLERY_MESSAGES } from "./kitGallery.messages";
+import { GALLERY_FIELDS_MESSAGES } from "./kitGalleryFields.messages";
 import { GALLERY_SETTINGS_MESSAGES } from "./kitGallerySettings.messages";
 import { useT } from "./useI18n";
 
@@ -143,6 +148,49 @@ export function TypedFieldsDemo() {
           <CountrySelect value="JP" onChange={() => {}} allowed={["KH", "LA", "TH", "VN"]} />
         </Field>
       </div>
+    </div>
+  );
+}
+
+type FieldsState = "normal" | "invalid" | "disabled";
+
+const FIELDS_START: Record<FieldsState, { days: string; percent: string; monthDay: string }> = {
+  normal: { days: "14", percent: "12.5", monthDay: "02-29" },
+  invalid: { days: "120", percent: "12.345", monthDay: "02-30" },
+  disabled: { days: "7", percent: "30", monthDay: "11-01" },
+};
+
+function NumberFieldsColumn({ state }: { state: FieldsState }) {
+  const t = useT(GALLERY_FIELDS_MESSAGES);
+  const [days, setDays] = useState(FIELDS_START[state].days);
+  const [percent, setPercent] = useState(FIELDS_START[state].percent);
+  const [monthDay, setMonthDay] = useState(FIELDS_START[state].monthDay);
+  const [term, setTerm] = useState(() => t(state === "invalid" ? "searchShort" : "searchValue"));
+  const disabled = state === "disabled";
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
+      <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t(state)}</span>
+      <Field label={t("days")} hint={t("daysHint")}>
+        <NumberStepper value={days} onChange={setDays} min={0} max={90} unit={t("daysUnit")} disabled={disabled} />
+      </Field>
+      <Field label={t("percent")} hint={t("percentHint")}>
+        <PercentField value={percent} onChange={setPercent} min={0} max={100} step={0.5} disabled={disabled} />
+      </Field>
+      <Field label={t("monthDay")} required hint={t("monthDayHint")}>
+        <MonthDayField value={monthDay} onChange={setMonthDay} disabled={disabled} />
+      </Field>
+      <Field label={t("search")} error={state === "invalid" && term.length < 3 ? t("searchError") : undefined}>
+        <SearchField value={term} onChange={setTerm} placeholder={t("searchPlaceholder")} disabled={disabled} />
+      </Field>
+    </div>
+  );
+}
+
+/** AA-1243: each number, percentage, day-of-year and search field in its normal, invalid and disabled state. */
+export function NumberFieldsDemo() {
+  return (
+    <div style={GRID}>
+      {(["normal", "invalid", "disabled"] as const).map((state) => <NumberFieldsColumn key={state} state={state} />)}
     </div>
   );
 }

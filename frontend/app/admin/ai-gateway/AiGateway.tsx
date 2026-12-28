@@ -34,8 +34,9 @@ import { RefreshCw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
-  Button, GuidePanel, LinkButton, PageFrame, PageHeader, SegmentedControl, Tabs, ToastProvider, useLocalized, useT, SPACE,
+  Button, GuidePanel, LinkButton, PageFrame, PageHeader, SegmentedControl, Tabs, ToastProvider, useLocalized, useT, useUnsavedClose, SPACE,
 } from "../../_kit";
+import { useUnsavedParts } from "../_components/useUnsavedParts";
 import {
   parseTab, parseTraceTarget, parseView, traceParam, type ProviderView, type TabKey, type TraceTarget,
 } from "@/lib/aiGateway";
@@ -135,6 +136,10 @@ export default function AiGateway() {
     if (next !== "providers") setParam("view", null);
     else setParam("view", view === "overview" ? null : view);
   };
+  // The changed routes of Route control are lost with its tab.
+  const { parts, report } = useUnsavedParts();
+  const { ifClean, unsavedDialog } = useUnsavedClose(parts.size > 0);
+  const pickTab = (k: string) => ifClean(() => setTab(k));
   const setView = (v: ProviderView) => {
     setViewState(v);
     setParam("view", v === "overview" ? null : v);
@@ -164,17 +169,18 @@ export default function AiGateway() {
           breadcrumbs={[{ label: t("crumbGroup") }, { label: t("title") }]}
           description={<>{t("description")}{" "}
             <span data-testid="ai-gateway-guide-link" style={{ display: "inline-flex" }}>
-              <LinkButton onClick={() => setTab("guide")}>{t("readGuide")}</LinkButton></span></>}
+              <LinkButton onClick={() => pickTab("guide")}>{t("readGuide")}</LinkButton></span></>}
           actions={
             <Button variant="ghost"
               onClick={() => PAGE_QUERIES.forEach((queryKey) => qc.invalidateQueries({ queryKey: [...queryKey] }))}>
               <RefreshCw size={14} /> {t("refresh")}</Button>
           } />
         <BudgetHealthStrip />
-        <GatewayTabs tab={tab} onTab={setTab} />
+        {unsavedDialog}
+        <GatewayTabs tab={tab} onTab={pickTab} />
         {tab === "providers" && <ProvidersTab view={view} onView={setView} onOpenBudgets={() => setTab("budgets")} />}
         {tab === "routing" && <RoutingTab />}
-        {tab === "controls" && <RouteControlTab />}
+        {tab === "controls" && <RouteControlTab onUnsaved={report} />}
         {tab === "models" && <ModelsTab />}
         {tab === "budgets" && <BudgetsTab onOpenConnections={() => { setTab("providers"); setView("connections"); }} />}
         {tab === "calls" && <CallsTab onTrace={openTrace} onRoute={openRouteTab} />}

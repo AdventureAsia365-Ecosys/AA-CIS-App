@@ -18,9 +18,10 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Plus, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, K, Modal, PageHeader, apiGet, useAdminIdentity, useFormat, useT, useToast,
+  Badge, Button, DataTable, K, Modal, PageHeader, apiGet, useAdminIdentity, useFormat, useT, useToast, useUnsavedClose,
   type ColumnDef, PageFrame, Input, Select, SPACE, TYPE, Callout, Field,
 } from "../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import { can } from "@/lib/rbac";
 import {
   KINDS,
@@ -224,7 +225,10 @@ function CreateModal({ open, onClose, onCreated }: {
   const canSubmit = title.trim().length > 0 && keyOk && !busy;
 
   const reset = () => { setKind("prep_pack"); setLocale("en"); setTitle(""); setManualKey(null); setError(null); };
-  const close = () => { if (!busy) { reset(); onClose(); } };
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    draftChanged({ kind, locale, title, groupKey }, { kind: "prep_pack", locale: "en", title: "", groupKey: "" }),
+    { saving: busy, open });
+  const close = () => { if (!busy) ifClean(() => { reset(); onClose(); }); };
 
   const submit = async () => {
     if (!canSubmit) return;
@@ -276,6 +280,7 @@ function CreateModal({ open, onClose, onCreated }: {
         <div style={noteStyle}>{t("startsDraft")}</div>
         {error && <Callout tone="danger" role="alert">{error.field ? `${error.field}: ${error.message}` : error.message}</Callout>}
       </form>
+      {unsavedDialog}
     </Modal>
   );
 }

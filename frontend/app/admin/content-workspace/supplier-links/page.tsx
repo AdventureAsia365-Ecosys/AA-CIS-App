@@ -13,8 +13,9 @@ import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import {
   Badge, Button, Checkbox, DataTable, Field, Input, K, KpiTile, Modal, PageFrame, PageHeader, Select, ToastProvider,
-  apiGet, apiSend, useCanWrite, useT, useToast, type ColumnDef, SPACE, TYPE,
+  apiGet, apiSend, useCanWrite, useT, useToast, useUnsavedClose, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import {
   CW_API, CW_PAGE, tourHref, unlinkedUrl, type Options, type Supplier, type UnlinkedRow,
 } from "@/lib/contentWorkspace";
@@ -193,8 +194,12 @@ function LinkModal({ rows, bulkMax, onClose, onDone }: {
   const [query, setQuery] = useState("");
   const [supplierId, setSupplierId] = useState("");
   const rule = useReasonRule();
-  const [reason, setReason] = useState(t("linkReasonDefault"));
+  const [usual] = useState(() => t("linkReasonDefault"));
+  const [reason, setReason] = useState(usual);
   const [busy, setBusy] = useState(false);
+  const { ifClean, unsavedDialog } = useUnsavedClose(
+    draftChanged({ supplierId, reason }, { supplierId: "", reason: usual }), { saving: busy });
+  const close = () => ifClean(onClose);
   const sup = useQuery({
     queryKey: ["content-workspace-suppliers", query, ""],
     queryFn: () => apiGet<{ available: boolean; items: Supplier[] }>(
@@ -215,9 +220,9 @@ function LinkModal({ rows, bulkMax, onClose, onDone }: {
     }
   };
   return (
-    <Modal open onClose={onClose} title={t("linkTitle")} width={520} initialFocus footer={
+    <Modal open onClose={close} title={t("linkTitle")} width={520} initialFocus footer={
       <>
-        <Button variant="ghost" onClick={onClose}>{t("cancel")}</Button>
+        <Button variant="ghost" onClick={close}>{t("cancel")}</Button>
         <Button variant="primary" disabled={busy || tooMany || !supplierId || !rule.ok(reason)}
           onClick={() => void submit()}>{busy ? t("linking") : t("linkSelected", rows.length)}</Button>
       </>
@@ -237,6 +242,7 @@ function LinkModal({ rows, bulkMax, onClose, onDone }: {
         <Field label={t("linkReason")} hint={rule.range}>
           <Input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} style={{ width: "100%" }} />
         </Field>
+        {unsavedDialog}
       </div>
     </Modal>
   );
@@ -246,10 +252,14 @@ function ApplyModal({ bulkMax, onClose, onDone }: { bulkMax: number; onClose: ()
   const t = useT(CW);
   const toast = useToast();
   const rule = useReasonRule();
-  const [reason, setReason] = useState(t("linkReasonDefault"));
+  // the usual reason, then the one last applied: this dialog stays open after it
+  const [kept, setKept] = useState(() => t("linkReasonDefault"));
+  const [reason, setReason] = useState(kept);
   const [result, setResult] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged(reason, kept), { saving: busy });
+  const close = () => ifClean(onClose);
   const run = async (dryRun: boolean) => {
     setBusy(true);
     try {
@@ -261,6 +271,7 @@ function ApplyModal({ bulkMax, onClose, onDone }: { bulkMax: number; onClose: ()
       } else {
         setResult(t("applyResult", res.linked ?? 0, res.remaining ?? 0));
         setChecked(false);
+        setKept(reason);
         onDone();
       }
     } catch (e) {
@@ -270,9 +281,9 @@ function ApplyModal({ bulkMax, onClose, onDone }: { bulkMax: number; onClose: ()
     }
   };
   return (
-    <Modal open onClose={onClose} title={t("applyTitle")} width={520} footer={
+    <Modal open onClose={close} title={t("applyTitle")} width={520} footer={
       <>
-        <Button variant="ghost" onClick={onClose}>{t("close")}</Button>
+        <Button variant="ghost" onClick={close}>{t("close")}</Button>
         <Button variant="secondary" disabled={busy || !rule.ok(reason)} onClick={() => void run(true)}>
           {t("dryRun")}</Button>
         <Button variant="primary" disabled={busy || !checked || !rule.ok(reason)}
@@ -286,6 +297,7 @@ function ApplyModal({ bulkMax, onClose, onDone }: { bulkMax: number; onClose: ()
             style={{ width: "100%" }} />
         </Field>
         {result && <p role="status" style={{ margin: 0, fontWeight: 600 }}>{result}</p>}
+        {unsavedDialog}
       </div>
     </Modal>
   );

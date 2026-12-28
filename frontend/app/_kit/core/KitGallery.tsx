@@ -25,7 +25,8 @@
 // AA-1346: LegalDocument, the layout of the legal pages, has its entry in KitGalleryLegal.tsx.
 // AA-1240 adds the RoleGate (a readable locked form, a hidden panel); AA-1242 the typed fields (a DateField whose
 // calendar button stays at the box's edge in a narrow wrapper, the CountrySelect with an allowed list and a kept value).
-// AA-1238 adds the settings page with the form hook (KitGalleryForms.tsx), last in the gallery.
+// AA-1238 adds the settings page with the form hook (KitGalleryForms.tsx).
+// AA-1243 adds the number, percentage, day-of-year and search fields (KitGalleryForms.tsx), last in the gallery.
 // AA-1241 adds the propose / approve pattern (KitGalleryPropose.tsx): the PendingBand and the ProposeDrawer.
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
@@ -58,11 +59,12 @@ import { RowMenu } from "./RowMenu";
 import { Money } from "./Money";
 import { DateText, relativeTime } from "./DateText";
 import { ChangeDiff } from "./ChangeDiff";
-import { FormDemo, RoleGateDemo, SettingsPageDemo, TypedFieldsDemo } from "./KitGalleryForms";
+import { FormDemo, NumberFieldsDemo, RoleGateDemo, SettingsPageDemo, TypedFieldsDemo } from "./KitGalleryForms";
 import { ProposeApproveDemo } from "./KitGalleryPropose";
 import { ShellFrame } from "./ShellFrame";
 import { K, TYPE, TEXT, RADIUS, SPACE_STEPS, sans, SPACE, space, type SpaceStep, type TypeStep } from "./tokens";
 import { GALLERY_MESSAGES } from "./kitGallery.messages";
+import { GALLERY_FIELDS_MESSAGES } from "./kitGalleryFields.messages";
 import { GALLERY_SETTINGS_MESSAGES } from "./kitGallerySettings.messages";
 import { useLang, useT } from "./useI18n";
 
@@ -511,6 +513,7 @@ function NeedsDemo() {
 export function KitGallery() {
   const t = useT(GALLERY_MESSAGES);
   const ts = useT(GALLERY_SETTINGS_MESSAGES);
+  const tf = useT(GALLERY_FIELDS_MESSAGES);
   const [confirm, setConfirm] = useState<ConfirmDemo>(null);
   const close = () => setConfirm(null);
   const lang = useLang();
@@ -739,9 +742,14 @@ export function KitGallery() {
       {/* AA-1346: after the record entries, so the entries above keep their place. */}
       <LegalDocumentEntry Entry={Entry} />
 
-      {/* AA-1238: last, so the entries above keep their place. */}
+      {/* AA-1238: after the legal page, so the entries above keep their place. */}
       <Entry id="settings-page" title={ts("entry")}>
         <SettingsPageDemo />
+      </Entry>
+
+      {/* AA-1243: last, so the entries above keep their place. */}
+      <Entry id="number-fields" title={tf("entry")}>
+        <NumberFieldsDemo />
       </Entry>
     </div>
   );

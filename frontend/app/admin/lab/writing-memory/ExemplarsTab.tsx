@@ -19,7 +19,7 @@ import { RefreshCw, Search } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import {
   Badge, Button, DataTable, Drawer, ErrorState, Field, Input, K, Select, TableSkeleton, apiGet, mono,
-  useFormat, useT, useToast, type ColumnDef, SPACE, TYPE,
+  useFormat, useT, useToast, useUnsavedClose, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import { TenantSelect, useTenants } from "../../_components/TenantSelect";
 import {
@@ -91,6 +91,8 @@ function ExemplarDrawer({ ex, onClose, canAdmin, ownerOf }: {
   const [busy, setBusy] = useState<ExemplarAction | null>(null);
   const close = useCallback(() => { setReason(""); onClose(); }, [onClose]);
 
+  const { ifClean, unsavedDialog } = useUnsavedClose(!!reason.trim(), { saving: !!busy, open: !!ex });
+
   async function act(action: ExemplarAction) {
     if (!ex) return;
     setBusy(action);
@@ -105,7 +107,7 @@ function ExemplarDrawer({ ex, onClose, canAdmin, ownerOf }: {
 
   const label = { pin: t("pin"), unpin: t("unpin"), never: t("never") };
   return (
-    <Drawer open={!!ex} onClose={close} width={560} title={ex ? t("drawerTitle", ex.writer, ex.channel) : ""}>
+    <Drawer open={!!ex} onClose={() => ifClean(close)} width={560} title={ex ? t("drawerTitle", ex.writer, ex.channel) : ""}>
       {ex && (
         <div style={{ display: "grid", gap: SPACE.md, fontSize: TYPE.small }}>
           <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
@@ -141,6 +143,7 @@ function ExemplarDrawer({ ex, onClose, canAdmin, ownerOf }: {
           ) : <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("readOnly")}</div>}
         </div>
       )}
+      {unsavedDialog}
     </Drawer>
   );
 }

@@ -6,7 +6,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  Button, Drawer, Field, K, SPACE, TYPE, Textarea, apiSend, mono, useFormat, useT, Callout,
+  Button, Drawer, Field, K, SPACE, TYPE, Textarea, apiSend, mono, useFormat, useT, useUnsavedClose, Callout,
 } from "../../../_kit";
 import { useReasonRule } from "../../_components/usePageLimits";
 import { DrawerSection, ERROR_GAP } from "../quality/pieceParts";
@@ -92,13 +92,14 @@ export function FlagDrawer({ flag, onClose }: { flag: FlagRow; onClose: () => vo
       }),
     onSuccess: () => { onClose(); void qc.invalidateQueries({ queryKey: ["tenant-qa-compliance"] }); },
   });
+  const { ifClean, unsavedDialog } = useUnsavedClose(!!reason.trim(), { saving: release.isPending });
   const footer = held ? (
     <Button variant="primary" disabled={!rule.ok(reason) || release.isPending} onClick={() => release.mutate()}>
       {release.isPending ? t("releasing") : t("releaseButton")}
     </Button>
   ) : undefined;
   return (
-    <Drawer open onClose={onClose} title={flag.piece_title || t("noTitle")} footer={footer}>
+    <Drawer open onClose={() => ifClean(onClose)} title={flag.piece_title || t("noTitle")} footer={footer}>
       <div style={{ fontSize: TYPE.small }}>
         {flag.state === "resolved" && <Resolution flag={flag} />}
         <Findings flag={flag} />
@@ -108,6 +109,7 @@ export function FlagDrawer({ flag, onClose }: { flag: FlagRow; onClose: () => vo
           </Field>
         )}
         {release.isError && <Callout tone="danger" role="alert" style={ERROR_GAP}>{release.error.message}</Callout>}
+        {unsavedDialog}
       </div>
     </Drawer>
   );

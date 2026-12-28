@@ -1,10 +1,11 @@
 // tests/e2e/admin-routes/unsaved-close.spec.ts
-// AA-1238 — an admin editor asks before it closes with typed changes that are not saved (kit core/useUnsavedClose.tsx):
+// AA-1238, AA-1484 — an admin editor asks before it closes with typed changes that are not saved (kit core/useUnsavedClose.tsx):
 // each editor below closes at once while nothing changed, asks once it did, keeps the text on "Stay" and closes on
 // "Leave". The question itself (focus, Enter, a link, both widths) and the saves are tested once, on the shapes they come
 // in. A real browser as the administrator on the stub API; every answer below is invented.
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { moreReads, PIECE_ID, routePreview, VERSION_ID } from "./fixtures/unsaved-editors";
 
 const TENANT = "00000000-0000-4000-8000-000000000402";
 const AT = "2026-12-02T08:00:00Z";
@@ -92,6 +93,7 @@ const claim = { claim_hash: "h1", anchor_label_id: "l1", writer: "a1", field: "b
 /** GET answers by path; a test may change one, and a write answers from `writes`. Anything else stays the stub's 503. */
 type Api = { reads: Record<string, unknown>; writes: Record<string, unknown>; sent: { path: string; body: unknown }[] };
 const READS: Record<string, unknown> = {
+  ...moreReads(TENANT),
   "platform/staff": { staff: [], total: 0, active: 0, active_by_role: {}, crm_roles_available: true,
     viewer: { auth: "cognito", admin_id: "a", is_owner: true, can_write: true } },
   "platform/presets": { presets: [preset], available: true, can_edit: true }, "platform/roles": roles, "platform/roles/cis": roleEditor,
@@ -148,6 +150,8 @@ type Editor = {
   /** The field the test types in, inside the editor. */
   field: (page: Page) => Locator;
   typed?: string;
+  /** For a field that is not typed in: how the test fills it, and the value it then shows. */
+  put?: { go: (field: Locator) => Promise<unknown>; value: string | RegExp };
   /** Saves what was typed; the answer of the write is `writes`. */
   /** `staysOpen`: the message shown once it is saved, for an editor that stays open. */
   save?: { writes: Record<string, unknown>; go: (page: Page) => Promise<void>; staysOpen?: RegExp };
@@ -158,6 +162,7 @@ const button = (name: string, exact = true) => (page: Page) => page.getByRole("b
 const label = (name: string | RegExp) => (page: Page) => page.getByRole("dialog").last().getByLabel(name).first();
 const row = (text: string) => (page: Page) => page.getByRole("cell", { name: text }).first().click();
 const inDialog = (name: string) => (page: Page) => page.getByRole("dialog").last().getByRole("button", { name, exact: true }).click();
+const FILE = { name: "example.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from("example") };
 const T360 = `/admin/tenants/${TENANT}?tab=`;
 
 const EDITORS: Editor[] = [
@@ -204,6 +209,40 @@ const EDITORS: Editor[] = [
     open: async (p) => { await p.getByText("Label sets", { exact: true }).click(); await row("example@v1")(p); await row("An invented sentence.")(p); },
     field: (p) => p.getByRole("dialog").locator("textarea"),
     save: { writes: { "writing-memory/claim-labels/example/v1/claims/h1/relabel": { ok: true } }, go: inDialog("Save the change") } },
+  // AA-1484: the editors the first part did not check
+  { name: "a connection budget", url: "/admin/ai-gateway?tab=budgets", open: click("conn-budget-edit-example_direct"), field: byId("conn-budget-reason") },
+  { name: "a route control preset", url: "/admin/ai-gateway?tab=controls", open: click("route-control-preset-apply-prefer_aws"), field: byId("route-control-note"),
+    save: { writes: { "ai-gateway/route-control/preview": routePreview, "ai-gateway/route-control/presets/prefer_aws": { version: 5 } },
+      go: click("route-control-confirm-go") } },
+  { name: "a supplier link", url: "/admin/content-workspace/supplier-links", open: async (p) => {
+    await p.getByRole("row", { name: /Quillmoor Coast/ }).getByRole("checkbox").check();
+    await button("Link 1 selected")(p);
+  }, field: label(/^Why \(kept/) },
+  { name: "the suggested supplier links", url: "/admin/content-workspace/supplier-links", open: button("Link suggestions…"), field: label(/^Why \(kept/) },
+  { name: "a writing example", url: "/admin/lab/writing-memory?tab=exemplars", open: row("An invented example text."), field: label(/^Reason/),
+    save: { writes: { "writing-memory/exemplars/ex-1/pin": {} }, go: inDialog("Pin") } },
+  { name: "a writing release", url: "/admin/lab/writing-memory?tab=releases", open: row("#3"), field: label("Reject reason") },
+  { name: "an alert recipient", url: "/admin/platform/alerts?tab=recipients", open: button("Add recipient", false), field: label(/^E-mail address/), typed: "person@example.com" },
+  { name: "a price file", url: "/admin/reference-prices", open: click("refprice-import"), field: (p) => p.getByTestId("refprice-import-modal").locator('input[type="file"]'),
+    put: { go: async (f) => { await f.setInputFiles(FILE); await expect(f.page().getByTestId("refprice-import-check")).toBeEnabled(); }, value: /example\.xlsx$/ } },
+  { name: "a rejected review", url: "/admin/review", open: async (p) => { await click("review-row-menu")(p); await p.getByRole("menuitem", { name: /^Reject/ }).click(); },
+    field: label(/^What to fix/) },
+  { name: "a review assignment", url: "/admin/review", open: async (p) => {
+    await p.getByRole("row", { name: /Quillmoor Coast/ }).getByRole("checkbox").check();
+    await button("Assign 1 selected")(p);
+  }, field: label("Reviewer"), put: { go: (f) => f.selectOption("u-2"), value: "u-2" } },
+  { name: "a studio member", url: `${T360}members`, open: (p) => p.getByTestId("tenant360-members-invite").getByRole("button").click(),
+    field: byId("tenant360-member-email"), typed: "member@example.com" },
+  { name: "a lead route", url: `${T360}subscription`, open: (p) => p.getByTestId("lead-route-edit").getByRole("button").click(),
+    field: byId("lead-route-email"), typed: "leads@example.com" },
+  { name: "an own domain", url: `${T360}subscription`, open: (p) => p.getByTestId("tp-domain-add").getByRole("button").click(),
+    field: byId("tp-domain-input"), typed: "trip.example.com" },
+  { name: "an offboarding", url: "/admin/tenants", open: async (p) => { await click("tenant-row-menu")(p); await p.getByRole("menuitem", { name: /^Offboard/ }).click(); },
+    field: label(/^Reason/) },
+  { name: "a person to assign", url: "/admin/tenants/assignments", open: row("Corran Ridge Travel"), field: label("Staff member"),
+    put: { go: (f) => f.selectOption("u-1"), value: "u-1" } },
+  { name: "new AA content", url: "/admin/aa-content", open: button("New content", false), field: (p) => p.locator("#aa-create-title") },
+  { name: "a compliance flag", url: "/admin/tenant-qa/compliance", open: row("Example piece"), field: label(/^Reason/) },
 ];
 
 const question = (page: Page) => page.getByTestId("unsaved-close-confirm");
@@ -228,13 +267,22 @@ for (const e of EDITORS) {
     if (e.url.includes("group=")) await page.reload({ waitUntil: "load" }); else if (e.name === "a bill's invoice") {
       await button("Record invoice", false)(page);
     } else if (e.name === "a claim label") await row("An invented sentence.")(page); else await e.open(page);
-    const typed = e.typed ?? TEXT;
-    await field.fill(typed);
+    const typed = e.put?.value ?? e.typed ?? TEXT;
+    await (e.put ? e.put.go(field) : field.fill(typed as string));
     await page.keyboard.press("Escape");
     await expect(question(page)).toBeVisible();
     await stay(page);
     await expect(question(page)).toHaveCount(0);
     await expect(field, "Stay keeps what was typed").toHaveValue(typed);
+    // the x, Cancel and a press outside ask as Escape does
+    const buttons = await page.getByRole("dialog").last().getByRole("button", { name: /^(Cancel|Close)$/ }).all();
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const go of [...buttons.map((b) => () => b.click()), () => page.mouse.click(4, 4)]) {
+      await go();
+      await stay(page);
+      await expect(question(page)).toHaveCount(0);
+    }
+    await expect(field).toHaveValue(typed);
 
     if (e.save) {
       await e.save.go(page);
@@ -379,4 +427,114 @@ test("what was typed for one bill does not show for the next", async ({ page, ba
   await row("October 2026")(page);
   await button("Record invoice", false)(page);
   await expect(field).toHaveValue("");
+});
+
+// ── AA-1484: text typed in the parts of a drawer, in the rows of a list and in a tab ─────────────────────────────
+
+for (const [name, url, flagRow] of [
+  ["a piece", `/admin/tenant-qa/quality?piece=${PIECE_ID}`, "cq-flag-row"],
+  ["a tour version", `/admin/tenant-qa/quality?tab=versions&version=${VERSION_ID}`, "cq-tv-flag-row"],
+] as const) {
+  test(`${name}: a rewritten sentence and the label form are kept until the person leaves`, async ({ page, baseURL }) => {
+    await serve(page, baseURL ?? "http://localhost:3001");
+    await page.goto(url, { waitUntil: "load" });
+    const drawer = page.getByRole("dialog").first();
+    const first = page.getByTestId(flagRow).filter({ hasText: "The first invented" });
+    const second = page.getByTestId(flagRow).filter({ hasText: "The second invented" });
+    const text = page.getByLabel("Replacement sentence");
+    await first.getByRole("button", { name: "Edit" }).click();
+    await second.getByRole("button", { name: "Edit" }).click();   // nothing typed: the next sentence opens at once
+    await expect(text).toHaveValue("The second invented sentence.");
+    await text.fill(TEXT);
+
+    for (const other of ["Edit", "Cut"]) {
+      await first.getByRole("button", { name: other }).click();
+      await stay(page);
+      await expect(text).toHaveValue(TEXT);
+    }
+    await page.keyboard.press("Escape");
+    await expect(question(page)).toHaveCount(1);
+    await stay(page);
+    await expect(text).toHaveValue(TEXT);
+    await first.getByRole("button", { name: "Edit" }).click();
+    await leave(page);
+    await expect(text).toHaveValue("The first invented sentence.");
+
+    const why = page.getByTestId("cq-label-form").getByLabel("Reason", { exact: true });
+    await why.fill(TEXT);
+    await second.getByRole("button", { name: "Edit" }).click();   // the label form stays: nothing to ask
+    await expect(text).toHaveValue("The second invented sentence.");
+    await page.keyboard.press("Escape");
+    await stay(page);
+    if (name === "a piece") {                                     // another tab of the drawer drops both
+      await page.getByTestId("cq-piece-tabs").getByRole("tab").nth(1).click();
+      await stay(page);
+    }
+    await expect(why).toHaveValue(TEXT);
+    await why.fill("");
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(question(page)).toHaveCount(0);
+  });
+}
+
+test("typed prices are kept until the person leaves the list", async ({ page, baseURL }) => {
+  const api = await serve(page, baseURL ?? "http://localhost:3001", { "reference-prices/ref-1": {} });
+  await page.goto("/admin/reference-prices", { waitUntil: "load" });
+  const amount = (key: string) => page.locator(`#refprice-${key}-amount`);
+  const status = page.getByLabel("Status", { exact: true });
+  await expect(amount("ref-1")).toHaveValue("100");
+  await status.selectOption("all");
+  await expect(question(page)).toHaveCount(0);
+
+  await amount("ref-1").fill("120");
+  await amount("ref-2").fill("130");
+  await status.selectOption("parsed");
+  await stay(page);
+  await expect(status).toHaveValue("all");
+  await expect(amount("ref-1")).toHaveValue("120");
+  await status.selectOption("parsed");
+  await leave(page);
+  await expect(status).toHaveValue("parsed");
+  await expect(amount("ref-1"), "starts again from the saved price").toHaveValue("100");
+  await status.selectOption("all");
+  await expect(question(page)).toHaveCount(0);
+
+  await amount("ref-1").fill("140");
+  await click("refprice-save-ref-1")(page);
+  await expect.poll(() => api.sent.length).toBe(1);
+  await expect(page.getByText(/^Reference price saved/).first()).toBeVisible();
+  await status.selectOption("parsed");
+  await expect(status, "saved: asks nothing").toHaveValue("parsed");
+});
+
+test("changed routes are kept until the person leaves the tab", async ({ page, baseURL }) => {
+  await serve(page, baseURL ?? "http://localhost:3001", { "ai-gateway/route-control/preview": routePreview });
+  await page.goto("/admin/ai-gateway?tab=controls", { waitUntil: "load" });
+  const order = page.getByTestId("route-control-order-mode");
+  await order.selectOption("aws_first");
+  await click("route-control-review")(page);
+  await expect(page.getByTestId("route-control-note")).toBeVisible();
+  await page.keyboard.press("Escape");                            // no note typed: closes, the routes stay
+  await expect(page.getByTestId("route-control-note")).toBeHidden();
+  await expect(question(page)).toHaveCount(0);
+  const budgets = page.getByTestId("ai-gateway-tabs").getByRole("tab").last();
+  await budgets.click();
+  await stay(page);
+  await expect(order).toHaveValue("aws_first");
+  await order.selectOption("model_first");
+  await budgets.click();
+  await expect(order).toBeHidden();
+  await expect(question(page)).toHaveCount(0);
+});
+
+test("a failed save keeps the text and asks again", async ({ page, baseURL }) => {
+  await serve(page, baseURL ?? "http://localhost:3001");           // no write answers: every save fails
+  const field = await openEditor(page, "an own domain");
+  await field.fill("trip.example.com");
+  await page.getByTestId("tp-domain-save").getByRole("button").click();
+  await expect(page.getByTestId("tp-domain-drawer").getByRole("alert")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await stay(page);
+  await expect(field).toHaveValue("trip.example.com");
 });
