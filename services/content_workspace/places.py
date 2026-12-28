@@ -19,6 +19,7 @@ from typing import Iterable, Optional
 
 import structlog
 
+from services.places import geomatch, name_filter
 from services.places.names import name_norm
 
 logger = structlog.get_logger()
@@ -27,7 +28,8 @@ logger = structlog.get_logger()
 # not normalised yet. Merged rows (duplicate_of set) are not offered and not recognised: their keeper is.
 _KEY = "COALESCE(d.name_norm, lower(d.name))"
 _SEARCH_SQL = f"""
-    SELECT d.id::text AS id, d.name, d.country, d.country_iso2::text AS country_iso2
+    SELECT d.id::text AS id, d.name, d.country, d.country_iso2::text AS country_iso2,
+           d.geo_precision, d.geocoder_meta ->> 'result_type' AS result_type
       FROM shared.destinations d
      WHERE d.duplicate_of IS NULL AND {_KEY} LIKE $1
      ORDER BY ({_KEY} = $2) DESC, ({_KEY} LIKE $3) DESC, COALESCE(d.country_iso2::text = $4, false) DESC,
@@ -60,10 +62,21 @@ async def _fetch(pool, sql: str, *args) -> Optional[list]:
         return None
 
 
+def kind_of(name: str, precision: Optional[str], result_type: Optional[str]) -> str:
+    """'route' | 'area' | 'place': what a catalog row is, as a label for the picker (AA-1314). Nothing is hidden or
+    refused on it. A row stored as a line, a travel leg ("A to B") or a linear feature (river, road, trail) is a route;
+    a row stored as an area or an area feature (national park, delta) is an area."""
+    feature = geomatch.feature_kind(name, result_type)
+    if (precision == "line" or feature == geomatch.LINEAR
+            or name_filter.classify(name).cause == name_filter.ROUTE_SEGMENT):
+        return "route"
+    return "area" if precision == "area" or feature == geomatch.AREA else "place"
+
+
 async def search(pool, query: str, *, country: Optional[str], limit: int) -> Optional[list[dict]]:
     """Catalog places whose name contains the query (accent-, case- and punctuation-blind): the exact name first, then
     names that start with it, then the tour's country (a place of another country stays offered: a tour may cross a
-    border), then by name. [] for a blank query; None when the catalog cannot be read."""
+    border), then by name. Each with its :func:`kind_of`. [] for a blank query; None when the catalog cannot be read."""
     q = key(query)
     if not q:
         return []
@@ -72,7 +85,8 @@ async def search(pool, query: str, *, country: Optional[str], limit: int) -> Opt
     if rows is None:
         return None
     return [{"id": r["id"], "name": r["name"], "country": r["country"],
-             "country_iso2": (r["country_iso2"] or "").strip() or None} for r in rows]
+             "country_iso2": (r["country_iso2"] or "").strip() or None,
+             "kind": kind_of(r["name"], r["geo_precision"], r["result_type"])} for r in rows]
 
 
 async def known(pool, names: Iterable[Optional[str]]) -> Optional[dict[str, str]]:
@@ -106,4 +120,4 @@ def typed(facts: dict, catalog: Optional[dict[str, str]]) -> tuple[list[int], li
     return days, names
 
 
-__all__ = ["day_places", "key", "known", "search", "typed"]
+__all__ = ["day_places", "key", "kind_of", "known", "search", "typed"]

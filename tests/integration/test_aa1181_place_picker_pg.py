@@ -71,6 +71,7 @@ async def test_the_search_ranks_exact_then_prefix_then_country_and_hides_merged(
     names = [r["name"] for r in out]
     assert names[0] == "Zzquill Bay" and out[0]["country_iso2"] == "VN"
     assert names.index("Zzquill Bay Pier") < names.index("Old Zzquill Bay Market")    # a prefix before a contains
+    assert {r["kind"] for r in out} == {"place"}
     assert "Zzquill Bay Old Name" not in names                                       # merged: its keeper is offered
     assert len(await P.search(pool, "zzquill bay", country=None, limit=2)) == 2
 

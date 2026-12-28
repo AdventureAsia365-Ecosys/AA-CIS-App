@@ -104,6 +104,13 @@ def test_every_drill_link_is_an_admin_nav_route():
             assert r.drill.split("?")[0] in hrefs, f"{r.id}: {r.drill} is not an admin nav route"
 
 
+def test_pipeline_coverage_rows_open_the_coverage_tab_of_places():
+    """AA-1314: /admin/places opens on its work queue, so a row about coverage names the tab."""
+    drills = {r.id: r.drill for r in reg.ROWS}
+    for rid in ("geo.built", "geo.served", "geo.graph", "tp.components", "tp.route_stops"):
+        assert drills[rid] == "/admin/places?tab=coverage", rid
+
+
 def test_the_page_entry_is_in_the_nav_and_rbac_admin_only():
     nav = (ROOT / "frontend" / "lib" / "adminIa.ts").read_text(encoding="utf-8")  # AA-1039: the nav model
     rbac = (ROOT / "frontend" / "lib" / "rbac.ts").read_text(encoding="utf-8")

@@ -10,7 +10,7 @@
        has queued jobs; 409 when the expected geocoder cost exceeds the per-backfill cap ($50).
 
 AA-847 (content-validity gate, ADR 0007 decision 10, design §5):
-  GET  /admin/places/validity?country=&check=&reason=&page=&page_size=
+  GET  /admin/places/validity?country=&check=&reason=&gate=&page=&page_size=   (gate=true: what blocks the map)
        the deterministic report (services/places/validity.py): counts per check and reason, catalog-wide and per
        country, and one page of findings; the last builds' counts (geo.graph_build.stats.validity) as a trend.
   GET  /admin/places/coverage
@@ -221,7 +221,7 @@ COVERAGE_SQL = """
 
 @router.get("/validity", summary="Content-validity report of the live catalog's places (no model call)")
 async def validity_report(request: Request, country: Optional[str] = None, check: Optional[str] = None,
-                          reason: Optional[str] = None, page: int = 1, page_size: int = 50,
+                          reason: Optional[str] = None, gate: bool = False, page: int = 1, page_size: int = 50,
                           x_admin_secret: str = Header(None)):
     verify_admin_secret(x_admin_secret)
     from services.places import validity
@@ -238,7 +238,7 @@ async def validity_report(request: Request, country: Optional[str] = None, check
                  for r in await conn.fetch(TREND_SQL)]
     return {"country": country, "checks": list(validity.CHECKS), "reasons": validity.REASONS,
             "summary": summary, "trend": trend, "attribution": ATTRIBUTION,
-            **validity.page(items, check=check, reason=reason, page_no=page, page_size=page_size)}
+            **validity.page(items, check=check, reason=reason, gate=gate, page_no=page, page_size=page_size)}
 
 
 @router.get("/coverage", summary="Place pipeline coverage per country (live / built / graph / stop per day)")

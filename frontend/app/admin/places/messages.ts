@@ -1,4 +1,4 @@
-// app/admin/places/messages.ts — AA-994: Content › Places (Coverage, Content validity, Lines, Merges) in English and
+// app/admin/places/messages.ts — AA-994: Content › Places (To fix, Coverage, Lines, Merges) in English and
 // Vietnamese. Country names, reason / status / mode codes, place names, details, API errors and the map attribution
 // (Geoapify / OpenStreetMap, required wording) stay as sent.
 
@@ -8,7 +8,7 @@ export const PL = defineMessages(
   {
     // page
     tabCoverage: "Coverage",
-    tabValidity: "Content validity",
+    tabValidity: "To fix",
     tabLines: "Lines",
     tabMerges: "Merges",
     tabCovers: "Covers",
@@ -16,8 +16,6 @@ export const PL = defineMessages(
     checkSamePlace: "Same place twice",
     checkNotAPin: "Not a pin",
     checkDayText: "Day text",
-    coverageFailed: (status: number) => `Coverage failed (${status})`,
-    validityFailed: (status: number) => `Validity report failed (${status})`,
     fixFailed: (detail: string) => `Fix failed: ${detail}`,
     country: "Country",
     live: "Live",
@@ -35,7 +33,7 @@ export const PL = defineMessages(
     loadingPlaces: "Loading places...",
     title: "Places",
     description:
-      "Where the live tours go on the map — the place pipeline's coverage per country and the content-validity report the TripPlanner map switch waits on (no model call).",
+      "The places of the live tours that need work before the map can show them, then the coverage per country, the lines, the merges and the covers.",
     refresh: "Refresh",
     dismiss: "dismiss",
     liveTours: "Live tours",
@@ -49,10 +47,9 @@ export const PL = defineMessages(
     runningValidity: "Running the validity report...",
     toursFlagged: "Tours flagged",
     wholeCatalog: "whole catalog",
-    flipGate: "Flip gate",
+    flipGate: "Map gate",
     pass: "Pass",
     blocking: (n: number) => `${n} blocking`,
-    gateTours: (n: number, reasons: string) => `${n} tours · ${reasons}`,
     toursN: (n: number) => `${n} tours`,
     allCountries: "All countries",
     allChecks: "All checks",
@@ -135,7 +132,7 @@ export const PL = defineMessages(
     rowsMoved: "Rows moved",
     when: "When",
     undone: (when: string, reason: string) => `undone ${when} · ${reason}`,
-    undoInValidity: "undo in Content validity",
+    undoInValidity: "undo in To fix",
     undoLink: "undo…",
     loadingMerge: "Loading the duplicate merge...",
     ruleVersion: "Rule version",
@@ -185,7 +182,7 @@ export const PL = defineMessages(
   },
   {
     tabCoverage: "Độ phủ",
-    tabValidity: "Tính hợp lệ của nội dung",
+    tabValidity: "Cần sửa",
     tabLines: "Tuyến",
     tabMerges: "Gộp",
     tabCovers: "Ảnh bìa",
@@ -193,8 +190,6 @@ export const PL = defineMessages(
     checkSamePlace: "Một địa điểm hai lần",
     checkNotAPin: "Không phải điểm ghim",
     checkDayText: "Văn bản ngày",
-    coverageFailed: (status: number) => `Không tải được độ phủ (${status})`,
-    validityFailed: (status: number) => `Không chạy được báo cáo hợp lệ (${status})`,
     fixFailed: (detail: string) => `Sửa thất bại: ${detail}`,
     country: "Quốc gia",
     live: "Đang chạy",
@@ -212,7 +207,7 @@ export const PL = defineMessages(
     loadingPlaces: "Đang tải địa điểm...",
     title: "Địa điểm",
     description:
-      "Các tour đang chạy đi qua đâu trên bản đồ — độ phủ của pipeline địa điểm theo từng quốc gia và báo cáo hợp lệ nội dung mà việc chuyển bản đồ TripPlanner đang chờ (không gọi model).",
+      "Các địa điểm của tour đang chạy cần sửa trước khi bản đồ hiện được, rồi tới độ phủ theo quốc gia, tuyến, gộp trùng và ảnh bìa.",
     refresh: "Làm mới",
     dismiss: "bỏ qua",
     liveTours: "Tour đang chạy",
@@ -226,10 +221,9 @@ export const PL = defineMessages(
     runningValidity: "Đang chạy báo cáo hợp lệ...",
     toursFlagged: "Tour bị gắn cờ",
     wholeCatalog: "toàn bộ danh mục",
-    flipGate: "Cổng chuyển",
+    flipGate: "Cổng bản đồ",
     pass: "Đạt",
     blocking: (n: number) => `${n} mục chặn`,
-    gateTours: (n: number, reasons: string) => `${n} tour · ${reasons}`,
     toursN: (n: number) => `${n} tour`,
     allCountries: "Mọi quốc gia",
     allChecks: "Mọi kiểm tra",
@@ -310,7 +304,7 @@ export const PL = defineMessages(
     rowsMoved: "Dòng đã chuyển",
     when: "Thời điểm",
     undone: (when: string, reason: string) => `đã hoàn tác ${when} · ${reason}`,
-    undoInValidity: "hoàn tác trong Tính hợp lệ của nội dung",
+    undoInValidity: "hoàn tác trong Cần sửa",
     undoLink: "hoàn tác…",
     loadingMerge: "Đang tải gộp trùng...",
     ruleVersion: "Phiên bản quy tắc",

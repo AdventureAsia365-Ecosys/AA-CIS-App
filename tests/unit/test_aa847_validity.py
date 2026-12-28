@@ -211,6 +211,13 @@ def test_report_flags_each_defect_once_with_reason_codes():
     assert summary["by_country"]["Vietnam"]["gate"]["pass"] is True and counts["gate.items"] == 2
     pg = v.page(items, check="same_place", page_no=1, page_size=1)
     assert pg["total"] == 2 and len(pg["items"]) == 1
+    # AA-1314: gate=True keeps what blocks the map; its total is the gate count, whatever the page size
+    gate = v.page(items, gate=True, page_no=1, page_size=1)
+    assert gate["total"] == summary["catalog"]["gate"]["items"] == 2 and len(gate["items"]) == 1
+    second = v.page(items, gate=True, page_no=2, page_size=1)["items"]
+    assert {i["reason"] for i in gate["items"] + second} == {"near_duplicate", "linear_feature"}
+    assert v.page(items, gate=True, reason="same_destination_names")["total"] == 0
+    assert v.page(items)["total"] == len(items) == 4
 
 
 def test_after_the_fixes_the_kuang_si_tour_passes_the_gate():

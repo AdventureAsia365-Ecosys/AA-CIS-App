@@ -428,9 +428,11 @@ async def report(conn, country: Optional[str] = None) -> tuple[dict, list[Item]]
     return await findings(*await load(conn, country))
 
 
-def page(items: list[Item], *, check: Optional[str] = None, reason: Optional[str] = None, page_no: int = 1,
-         page_size: int = 50) -> dict:
-    sel = [i for i in items if (check is None or i.check == check) and (reason is None or i.reason == reason)]
+def page(items: list[Item], *, check: Optional[str] = None, reason: Optional[str] = None, gate: bool = False,
+         page_no: int = 1, page_size: int = 50) -> dict:
+    """One page of the findings that pass every filter; ``gate`` keeps those that block the map (GATE_REASONS)."""
+    sel = [i for i in items if (check is None or i.check == check) and (reason is None or i.reason == reason)
+           and (not gate or i.reason in GATE_REASONS)]
     page_no = max(1, page_no)
     start = (page_no - 1) * page_size
     return {"total": len(sel), "page": page_no, "page_size": page_size,

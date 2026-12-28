@@ -61,14 +61,30 @@ def test_the_catalog_key_is_accent_case_and_punctuation_blind():
 
 
 def test_a_search_passes_the_normalised_query_country_and_limit():
-    pool = _Pool(rows=[{"id": "d-1", "name": "Quillmoor Falls", "country": "Vietnam", "country_iso2": "VN"},
-                       {"id": "d-2", "name": "Quillmoor Pier", "country": "Laos", "country_iso2": None}])
+    pool = _Pool(rows=[{"id": "d-1", "name": "Quillmoor Falls", "country": "Vietnam", "country_iso2": "VN",
+                        "geo_precision": "point", "result_type": None},
+                       {"id": "d-2", "name": "Quillmoor Pier", "country": "Laos", "country_iso2": None,
+                        "geo_precision": None, "result_type": None}])
     out = asyncio.run(P.search(pool, " Quíllmoor ", country="vn", limit=7))
-    assert out == [{"id": "d-1", "name": "Quillmoor Falls", "country": "Vietnam", "country_iso2": "VN"},
-                   {"id": "d-2", "name": "Quillmoor Pier", "country": "Laos", "country_iso2": None}]
+    assert out == [{"id": "d-1", "name": "Quillmoor Falls", "country": "Vietnam", "country_iso2": "VN",
+                    "kind": "place"},
+                   {"id": "d-2", "name": "Quillmoor Pier", "country": "Laos", "country_iso2": None, "kind": "place"}]
     sql, args = pool.calls[0]
     assert args == ("%quillmoor%", "quillmoor", "quillmoor%", "VN", 7)
     assert "duplicate_of IS NULL" in sql and "shared.destinations" in sql
+
+
+@pytest.mark.parametrize("name, precision, result_type, kind", [
+    ("Quillmoor Line", "line", None, "route"),
+    ("Zorvan to Kelda", "point", None, "route"),
+    ("Vessa River", None, None, "route"),
+    ("Kelda National Park", "point", None, "area"),
+    ("Kelda Uplands", "area", None, "area"),
+    ("Zorvan", "point", "city", "place"),
+    ("Zorvan", None, None, "place"),
+])
+def test_a_result_says_whether_it_is_a_place_an_area_or_a_route(name, precision, result_type, kind):
+    assert P.kind_of(name, precision, result_type) == kind
 
 
 def test_a_blank_search_reads_nothing_and_an_unreadable_catalog_is_none():

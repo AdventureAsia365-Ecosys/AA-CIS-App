@@ -4,6 +4,9 @@
 // own route with its own page rule (lib/rbac.ts, TENANT_QA = admin, content_lead, tenant_qa, placed before the
 // admin-only /admin/places rule), so nobody gains or loses access. The API is unchanged:
 // /admin/content-quality/place-cards* (BFF write rule content-quality/place-cards, TENANT_QA).
+// AA-1314: two views, `view` in the URL. This week (WeekView.tsx): the weekly sample as a counted queue, the default for
+// a reader who gives verdicts. All cards (this file): the whole list; the default for the others and for a link that
+// filters. Both verify / reject one card or the selected ones (verdicts.tsx).
 //   AA-772 cards: verify / reject, build the missing cards for one tour (job); S234: review duplicate candidates and
 //   merge them into one card; AA-774 (S235): "Facts" opens a drawer to re-kind / edit / drop a card's facts.
 // View state (status, search, page) in the URL (lib/placeCardsView.ts), read with useLinkFilters (useSearchParams):
@@ -12,21 +15,25 @@
 // only); duplicates, merge, build and facts stay quality.write (the backend refuses the rest).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Suspense, useCallback, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import {
   K, mono,
   Button, useCanWrite,
   Badge, ConfirmModal, DataTable, PageHeader, ToastProvider, apiGet, apiSend, useT, useToast,
   type ColumnDef,
   PageFrame,
-  Checkbox, Input, Radio, Select, SPACE, TYPE,
+  Checkbox, Input, Radio, Select, SPACE, TYPE, Tabs, useAdminIdentity,
 } from "../../../_kit";
-import type { Catalog, Messages } from "../../../_kit/core/i18n";
 import PlaceCardFactsDrawer from "./PlaceCardFactsDrawer";
 import type { DuplicateCluster, Paged, PlaceCard } from "./shared";
-import { CARD_STATUS, DUPLICATE_REASON, PC } from "./messages";
+import { FactsCell, PlaceCell, StatusBadge } from "./cells";
+import { CARD_STATUS, DUPLICATE_REASON, PC, PV } from "./messages";
+import { BulkVerdicts, CardActions, CARDS_KEY, SAMPLE_KEY, useVerdicts } from "./verdicts";
+import WeekView, { useWeek } from "./WeekView";
+import { useCodeText } from "../../_components/useCodeText";
 import { useLinkFilters } from "../../_components/useLinkFilters";
-import { placeCardsSearch, placeCardsViewFromSearch, type PlaceCardsView } from "@/lib/placeCardsView";
+import { placeCardsSearch, placeCardsViewFromSearch, shownView, type PlaceCardsView } from "@/lib/placeCardsView";
+import { can } from "@/lib/rbac";
 
 const PAGE_SIZE = 50;
 
@@ -42,14 +49,6 @@ const inputStyle: React.CSSProperties = {
   fontSize: TYPE.caption, padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, background: K.card, color: K.ink3,
 };
 
-const has = <T extends object>(o: T, k: string): k is Extract<keyof T, string> => Object.prototype.hasOwnProperty.call(o, k);
-
-/** The UI-language text of a code the API sends (a status, a duplicate reason); an unknown code as it is. */
-function useLookup<E extends Catalog>(messages: Messages<E>): (code: string | null | undefined) => string {
-  const t = useT(messages) as unknown as (key: string) => string;
-  return useCallback((code) => (code && has(messages.en, code) ? t(code) : code ?? ""), [t, messages]);
-}
-
 // S234 (AA-772) — one duplicate cluster: pick the card to keep (default: most atoms), then tick
 // only the cards that are the SAME place. Nothing starts ticked: candidates include different places
 // ("Punakha" vs "Punakha Dzong", "Paro" vs "Paro Taktsang"), so a merge is always a deliberate choice.
@@ -58,8 +57,8 @@ function DuplicateClusterRow({ cluster, onMerge, busy }: {
   onMerge: (keepId: string, fromIds: string[], names: string) => void;
 }) {
   const t = useT(PC);
-  const reason = useLookup(DUPLICATE_REASON);
-  const status = useLookup(CARD_STATUS);
+  const reason = useCodeText(DUPLICATE_REASON);
+  const status = useCodeText(CARD_STATUS);
   const byAtoms = [...cluster.cards].sort((a, b) => b.atoms - a.atoms || b.facts - a.facts);
   const [keep, setKeep] = useState(byAtoms[0].card_id);
   const [merge, setMerge] = useState<Set<string>>(() => new Set());
@@ -117,7 +116,8 @@ function DuplicatesPanel() {
       toast.success(t("merged", r.atoms_moved));
       setPending(null);
       qc.invalidateQueries({ queryKey: ["cq-card-duplicates"] });
-      qc.invalidateQueries({ queryKey: ["cq-cards"] });
+      qc.invalidateQueries({ queryKey: [CARDS_KEY] });
+      qc.invalidateQueries({ queryKey: [SAMPLE_KEY] });
     },
     onError: (e) => { toast.error(t("couldNotMerge", String(e))); setPending(null); },
   });
@@ -150,22 +150,6 @@ function DuplicatesPanel() {
   );
 }
 
-/** AA-1393: the card's status buttons (quality.write or place_cards.review) and its facts editor (quality.write). */
-function CardActions({ card, busy, onVerdict, onFacts }: {
-  card: PlaceCard; busy: boolean; onVerdict: (status: string) => void; onFacts: () => void;
-}) {
-  const t = useT(PC);
-  const review = useCanWrite(["quality.write", "place_cards.review"]);
-  const full = useCanWrite("quality.write");
-  return (
-    <div style={{ display: "flex", gap: SPACE.xs }} onClick={(e) => e.stopPropagation()}>
-      {review && <Button size="sm" disabled={busy || card.status === "verified"} onClick={() => onVerdict("verified")}>{t("verify")}</Button>}
-      {review && <Button size="sm" variant="danger" disabled={busy || card.status === "rejected"} onClick={() => onVerdict("rejected")}>{t("reject")}</Button>}
-      {full && <Button size="sm" variant="secondary" onClick={onFacts}>{t("facts")}</Button>}
-    </div>
-  );
-}
-
 /** AA-1393: build the missing cards of one tour (a job; quality.write only). */
 function BuildCards() {
   const t = useT(PC);
@@ -194,44 +178,30 @@ function BuildCards() {
 function PlaceCardsTable({ view, update }: { view: View; update: (p: Partial<View>) => void }) {
   const t = useT(PC);
   const status = useT(CARD_STATUS);
-  const statusOf = useLookup(CARD_STATUS);
-  const toast = useToast();
-  const qc = useQueryClient();
+  const { verdicts, dialog } = useVerdicts(null);
   const mayMerge = useCanWrite("quality.write");   // AA-1393: the duplicates panel merges
   const [editing, setEditing] = useState<string | null>(null);
   const qs = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(view.page * PAGE_SIZE) });
   if (view.status) qs.set("status", view.status);
   if (view.q) qs.set("q", view.q);
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["cq-cards", qs.toString()],
+    queryKey: [CARDS_KEY, qs.toString()],
     queryFn: () => apiGet<Paged<PlaceCard>>(`/api/admin/content-quality/place-cards?${qs}`, { admin: true }),
   });
-  const verdict = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: string }) =>
-      apiSend(`/api/admin/content-quality/place-cards/${id}`, { method: "PATCH", body: { status }, admin: true }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["cq-cards"] }); },
-    onError: (e) => toast.error(t("couldNotSave", String(e))),
-  });
   const columns = useMemo<ColumnDef<PlaceCard, unknown>[]>(() => [
-    { accessorKey: "display_name", header: t("colPlace"),
-      cell: (c) => { const p = c.row.original; return <div><b>{p.display_name}</b><div style={{ fontSize: TYPE.caption, color: K.muted }}>{[p.locality, p.region, p.country].filter(Boolean).join(", ")}</div></div>; } },
-    { id: "facts", header: t("colCheckedFacts"), enableSorting: false,
-      cell: (c) => <div style={{ fontSize: TYPE.caption, maxWidth: 460 }}>{c.row.original.naming_note && <div style={{ color: K.muted, marginBottom: SPACE["2xs"] }}>{c.row.original.naming_note}</div>}{c.row.original.facts.map((f, i) => <div key={i}>• {f.text} <span style={{ color: K.muted, fontSize: TYPE.caption }}>({f.kind || "what_it_is"})</span></div>)}</div> },
+    { accessorKey: "display_name", header: t("colPlace"), cell: (c) => <PlaceCell card={c.row.original} /> },
+    { id: "facts", header: t("colCheckedFacts"), enableSorting: false, cell: (c) => <FactsCell card={c.row.original} /> },
     { accessorKey: "atoms", header: t("colAtoms") },
-    { accessorKey: "status", header: t("colStatus"),
-      cell: (c) => <Badge tone={c.row.original.status === "verified" ? "success" : c.row.original.status === "rejected" ? "danger" : "neutral"} dot={false}>{statusOf(c.row.original.status)}</Badge> },
+    { accessorKey: "status", header: t("colStatus"), cell: (c) => <StatusBadge status={c.row.original.status} /> },
     { id: "actions", header: "", enableSorting: false,
-      cell: (c) => (
-        <CardActions card={c.row.original} busy={verdict.isPending}
-          onVerdict={(status) => verdict.mutate({ id: c.row.original.card_id, status })}
-          onFacts={() => setEditing(c.row.original.card_id)} />
-      ) },
-  ], [verdict, t, statusOf]);
+      cell: (c) => <CardActions card={c.row.original} verdicts={verdicts} onFacts={() => setEditing(c.row.original.card_id)} /> },
+  ], [verdicts, t]);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, minWidth: 0 }}>
     {mayMerge && <DuplicatesPanel />}
     <DataTable<PlaceCard>
-      data={data?.data ?? []} columns={columns} tableId="admin-content-quality-cards" getRowId={(r) => r.card_id}
+      data={data?.data ?? []} columns={columns} tableId="admin-content-quality-cards" getRowId={verdicts.rowId}
+      enableSelection={verdicts.allowed} bulkActions={({ selectedRows }) => <BulkVerdicts cards={selectedRows} verdicts={verdicts} />}
       loading={isLoading} error={error ? String(error) : null} onRetry={() => refetch()}
       serverPagination={{ pageIndex: view.page, pageSize: PAGE_SIZE, total: data?.total ?? 0, onChange: (i) => update({ page: i }) }}
       pageSize={PAGE_SIZE} tableMinWidth={900}
@@ -249,21 +219,37 @@ function PlaceCardsTable({ view, update }: { view: View; update: (p: Partial<Vie
         </div>
       }
     />
+    {dialog}
     {editing && <PlaceCardFactsDrawer cardId={editing} onClose={() => setEditing(null)} />}
     </div>
   );
 }
 
+const LIST_START = { status: "", q: "", page: 0 };
+
 function Page() {
   const t = useT(PC);
-  // AA-1156: the My work tile opens this list on ?status=auto_checked
+  const v = useT(PV);
+  const { role } = useAdminIdentity();
   const [view, setView] = useLinkFilters(placeCardsViewFromSearch);
   const update = (patch: Partial<View>) => { const n = { ...view, ...patch }; writeView(n); setView(n); };
+  // This week is for a reader who gives verdicts (the API refuses the sample to the others), a view-as session included.
+  const judges = can(role, "quality.write") || can(role, "place_cards.review");
+  const shown = shownView(view.view, judges);
+  const week = useWeek(judges);
+  const open = (key: string) => update({ view: key === "week" ? "week" : "all", ...LIST_START });
   return (
     <PageFrame>
       <PageHeader description={t("description")} />
-      <div data-testid="place-cards-ready" style={{ minWidth: 0, width: "100%", maxWidth: "100%" }}>
-        <PlaceCardsTable view={view} update={update} />
+      <div data-testid="place-cards-ready" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg, minWidth: 0, width: "100%", maxWidth: "100%" }}>
+        {judges && (
+          <Tabs ariaLabel={v("views")} active={shown} onChange={open}
+            tabs={[{ key: "week", label: v("thisWeek", week.split?.left.length ?? null) }, { key: "all", label: v("allCards") }]} />
+        )}
+        {/* No role yet (the server render, before the identity cookie is read): neither view is known. */}
+        {role !== "" && (shown === "week"
+          ? <WeekView week={week} onAll={() => open("all")} />
+          : <PlaceCardsTable view={view} update={(p) => update({ view: "all", ...p })} />)}
       </div>
     </PageFrame>
   );

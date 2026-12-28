@@ -290,8 +290,8 @@
   decision, rules band only (`dedupe.in_tour_remap`). `services/places/validity.py` is the deterministic report (reason codes V1 duration / V2 same place / V3
   not a pin / V4 day text; V2 is `dedupe.decide`: `near_duplicate` = an auto_merge pair not merged yet,
   `possible_duplicate` = a model-band pair, informational), run after every
-  `tour_graph_build` (counts in `geo.graph_build.stats.validity`) and on `/admin/places` (Coverage + Content
-  validity tabs; `GET /admin/places/validity|coverage`, `POST /admin/places/validity/fix` dry run by default, apply
+  `tour_graph_build` (counts in `geo.graph_build.stats.validity`) and on `/admin/places` (To fix,
+  the default tab, opened on what blocks the map with `gate=true`, AA-1314, and Coverage; `GET /admin/places/validity|coverage`, `POST /admin/places/validity/fix` dry run by default, apply
   refused with 409 when the plan changed since the dry run's `fingerprint`, audit row with the prior values,
   `undo=<audit id>`). The **flip gate** (`validity.GATE_REASONS`, `summary.gate`) counts only map defects the fixes
   clear: `near_duplicate`, `linear_feature` (a linear name not stored as a line), `area_feature`,

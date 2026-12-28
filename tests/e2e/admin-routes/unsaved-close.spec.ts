@@ -261,7 +261,7 @@ const LAST_EDITORS: Editor[] = [
   { name: "a status acknowledgement", url: "/admin/overview", open: click("status-att-forecast-actions_cache:AA-CIS-App-ack-btn"), field: byId("status-ack-reason"),
     save: { writes: { "overview/status/acks": {} }, go: click("status-ack-save") } },
   { name: "a photo source", url: "/admin/photos?tab=sources", open: button("Add source"), field: label(/^Drive folder link/) },
-  { name: "the facts of a place card", url: "/admin/places/cards", open: button("Facts"), field: (p) => p.getByRole("dialog").locator("textarea").first() },
+  { name: "the facts of a place card", url: "/admin/places/cards?view=all", open: button("Facts"), field: (p) => p.getByRole("dialog").locator("textarea").first() },
   { name: "the note on a setting proposal", url: "/admin/platform/settings?app=cis&key=cis.example.two", open: button("Review"), field: label(/^Note/),
     save: { writes: { "settings/registry/proposals/prop-1/approve": {} }, go: click("settings-approve") } },
   { name: "a sign-in reset", url: `/admin/platform/staff/${staffRow.id}`, open: click("staff-reset-sign-in"), field: byId("staff-reset-reason") },

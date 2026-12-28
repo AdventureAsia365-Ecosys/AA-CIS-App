@@ -1,17 +1,17 @@
 "use client";
 // app/admin/content-workspace/_parts/PlacePicker.tsx — AA-1181 (c): the places of a day card are picked from the
 // catalog (GET /api/admin/content-workspace/places, shared.destinations), not typed. A search lists catalog places
-// (at most the "places listed per search" setting; the tour's country first, other countries stay offered for a tour
-// that crosses a border); a click adds the catalog name. A place outside the catalog can still be typed while the
+// (at most the "places listed per search" setting) under their country, the tour's country first (other countries stay
+// offered for a tour that crosses a border), each with a badge: place, area or route (AA-1314); a click adds the catalog name. A place outside the catalog can still be typed while the
 // setting "allow places outside the catalog" is on (or while the catalog cannot be read): it is marked on the card and
 // listed as a hint in "Before you publish". Kit controls only (ADR 0016).
 
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button, ChipButton, Field, Input, K, apiGet, useT, type Translator, TYPE, SPACE } from "../../../_kit";
+import { Badge, Button, ChipButton, Field, Input, K, apiGet, useT, type Translator, TYPE, SPACE } from "../../../_kit";
 import {
-  addItems, exactPlace, isTypedPlace, placeKey, placesUrl, type CatalogPlace, type PlaceMarks,
+  addItems, exactPlace, groupPlaces, isTypedPlace, placeKey, placesUrl, type CatalogPlace, type PlaceMarks,
   type PlacePickerOptions,
 } from "@/lib/contentWorkspace";
 import { CW } from "../messages";
@@ -79,7 +79,7 @@ export function PlacePicker({ places, onChange, readOnly, ctx }: {
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onEnter(); } }} />
           {q.trim() && (
-            <Results q={q.trim()} results={results} places={places} down={down} typedOk={typedOk}
+            <Results q={q.trim()} results={results} country={ctx.country} places={places} down={down} typedOk={typedOk}
               loading={search.isFetching} t={t} onAdd={add} />
           )}
         </div>
@@ -109,8 +109,37 @@ function PlaceChips({ places, readOnly, ctx, t, onRemove }: {
   );
 }
 
-function Results({ q, results, places, down, typedOk, loading, t, onAdd }: {
-  q: string; results: CatalogPlace[]; places: string[]; down: boolean; typedOk: boolean; loading: boolean; t: T;
+const KIND_LABEL = { place: "kind_place", area: "kind_area", route: "kind_route" } as const;
+
+/** The results by country, each with what it is: place, area or route. */
+function Offers({ offers, country, t, onAdd }: {
+  offers: CatalogPlace[]; country: string; t: T; onAdd: (name: string, kind: "catalog" | "typed") => void;
+}) {
+  return (
+    <div data-testid="place-offers" style={stack(6)}>
+      <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("placeResults")}:</span>
+      {groupPlaces(offers, country).map((g) => {
+        const name = g.country ?? t("placeCountryUnknown");
+        return (
+          <div key={g.key} role="group" aria-label={name} style={stack(4)}>
+            <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink3 }}>{name}</span>
+            <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
+              {g.items.map((r) => (
+                <ChipButton key={r.id} size="sm" selected={false} onClick={() => onAdd(r.name, "catalog")}>
+                  <Plus size={11} /> {r.name}
+                  <Badge dot={false} tone={r.kind === "route" ? "warning" : "neutral"}>{t(KIND_LABEL[r.kind ?? "place"])}</Badge>
+                </ChipButton>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Results({ q, results, country, places, down, typedOk, loading, t, onAdd }: {
+  q: string; results: CatalogPlace[]; country: string; places: string[]; down: boolean; typedOk: boolean; loading: boolean; t: T;
   onAdd: (name: string, kind: "catalog" | "typed") => void;
 }) {
   const have = new Set(places.map(placeKey));
@@ -120,16 +149,7 @@ function Results({ q, results, places, down, typedOk, loading, t, onAdd }: {
   return (
     <div style={stack(6)} aria-live="polite">
       {down && <p style={note}>{t("placesDown")}</p>}
-      {!down && offers.length > 0 && (
-        <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
-          <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("placeResults")}:</span>
-          {offers.map((r) => (
-            <ChipButton key={r.id} size="sm" selected={false} onClick={() => onAdd(r.name, "catalog")}>
-              <Plus size={11} /> {r.name}{r.country_iso2 ? ` · ${r.country_iso2}` : ""}
-            </ChipButton>
-          ))}
-        </div>
-      )}
+      {!down && offers.length > 0 && <Offers offers={offers} country={country} t={t} onAdd={onAdd} />}
       {!down && !loading && results.length === 0 && <p style={note}>{t("placeNone")}</p>}
       {!exact && (typedOk ? (
         <div><Button size="sm" variant="ghost" onClick={() => onAdd(q, "typed")}>{t("addTyped", q)}</Button></div>
