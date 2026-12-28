@@ -263,12 +263,14 @@ async def test_the_settings_are_the_compiled_defaults(pool):
 @pytest.mark.asyncio
 async def test_the_measuring_script_reads_a_wave(pool):
     wave = await _wave(pool, TOURS[:2])
+    # One clock reading for the three rows: a now() per statement adds the time between the inserts to wall_seconds.
+    base = await pool.fetchval("SELECT now()")
     for tour, start, end in ((TOURS[0], 100, 40), (TOURS[1], 90, 10), (TOURS[1], 50, 5)):
         await pool.execute(
             "INSERT INTO shared.job (kind, payload, status, attempt, started_at, finished_at, progress) VALUES "
-            "('a3_atomize', jsonb_build_object('tour_id', $1::text), 'succeeded', 1, now(), "
-            " now() - make_interval(secs => $3), jsonb_build_object('attempt_started_at', "
-            " now() - make_interval(secs => $2)))", tour, float(start), float(end))
+            "('a3_atomize', jsonb_build_object('tour_id', $1::text), 'succeeded', 1, $4::timestamptz, "
+            " $4::timestamptz - make_interval(secs => $3), jsonb_build_object('attempt_started_at', "
+            " $4::timestamptz - make_interval(secs => $2)))", tour, float(start), float(end), base)
     async with pool.acquire() as conn:
         out = await wave_db_time.report(conn, {"WAVE": wave, "ESTIMATE": "10"})
     assert out["atomize"]["jobs"] == 3 and out["atomize"]["tours"] == 2
