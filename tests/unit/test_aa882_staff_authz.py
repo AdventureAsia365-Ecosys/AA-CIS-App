@@ -89,7 +89,8 @@ def test_role_perms_match_the_s241_matrix():
 
 def test_staff_write_is_owner_only():
     # AA-1157: starting a "view as a lower role" session is owner-only too
-    assert OWNER_PERMS == {"staff.write", "staff.view_as_role"}
+    # AA-1110: staff.add_lock is also the business owner's (tests/unit/test_aa1110_staff_add_lock.py)
+    assert OWNER_PERMS == {"staff.write", "staff.view_as_role", "staff.add_lock"}
     assert not any(perms & OWNER_PERMS for perms in ROLE_PERMS.values())
 
 

@@ -71,6 +71,7 @@ AI_ADMIN = "ai.admin"                        # stage models + routes, model cata
 SPEND_READ, SPEND_WRITE = "spend.read", "spend.write"   # write: budgets, Jev credit ledger, Cost Explorer fetch
 STAFF_READ = "staff.read"
 STAFF_WRITE = "staff.write"                  # change a staff role / active flag: owners only
+STAFF_ADD_LOCK = "staff.add_lock"            # AA-1110: add staff, lock / unlock: owners and the business owner
 STAFF_VIEW_AS_ROLE = "staff.view_as_role"    # AA-1157: start a read-only view as a lower role (staff_view_as.py)
 AUDIT_READ = "audit.read"
 # AA-913 — change the platform alert recipients (SNS alerts topic + ops e-mail). Admin role; the router also requires
@@ -202,7 +203,12 @@ READ_METHODS: frozenset[str] = frozenset({"GET", "HEAD", "OPTIONS"})
 # The caller must also hold the admin role (staff.read). A legacy password session or the machine gets 403 even
 # when the row is an owner. The staff directory writer
 # (api/services/staff_directory.py) re-reads is_owner from the DB inside its transaction before each write.
-OWNER_PERMS: frozenset[str] = frozenset({STAFF_WRITE, STAFF_VIEW_AS_ROLE})   # AA-1157: same rule, OWNER_REFUSALS
+#
+# AA-1110 (root ADR 0006a A16): staff.add_lock is the narrow half (add staff, lock / unlock, sync, resend the invitation).
+# An owner passes it, and so does the holder of the business-owner marker under the same conditions (verified Cognito
+# session, admin role). What she may do to which account is api/services/staff_delegate.py, checked in the write's
+# transaction. Never a role capability, never in a custom role (staff_roles.RESERVED_CAPABILITIES).
+OWNER_PERMS: frozenset[str] = frozenset({STAFF_WRITE, STAFF_VIEW_AS_ROLE, STAFF_ADD_LOCK})   # AA-1157: OWNER_REFUSALS
 
 CAPABILITIES: frozenset[str] = frozenset().union(*ROLE_PERMS.values(), OWNER_PERMS)
 
@@ -637,14 +643,15 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/platform/staff"): STAFF_READ,
     ("GET", "/admin/platform/staff/{staff_id}"): STAFF_READ,
     # admin_platform (AA-816 C6) — staff directory writes: owners on a Cognito session only (staff.write)
-    ("POST", "/admin/platform/staff"): STAFF_WRITE,
+    # AA-1110: the five staff.add_lock routes are also the business owner's, inside the limits of staff_delegate.py
+    ("POST", "/admin/platform/staff"): STAFF_ADD_LOCK,
     ("PATCH", "/admin/platform/staff/{staff_id}/roles"): STAFF_WRITE,
-    ("POST", "/admin/platform/staff/{staff_id}/disable"): STAFF_WRITE,
-    ("POST", "/admin/platform/staff/{staff_id}/enable"): STAFF_WRITE,
+    ("POST", "/admin/platform/staff/{staff_id}/disable"): STAFF_ADD_LOCK,
+    ("POST", "/admin/platform/staff/{staff_id}/enable"): STAFF_ADD_LOCK,
     ("POST", "/admin/platform/staff/{staff_id}/sign-out"): STAFF_WRITE,
-    ("POST", "/admin/platform/staff/{staff_id}/sync"): STAFF_WRITE,
+    ("POST", "/admin/platform/staff/{staff_id}/sync"): STAFF_ADD_LOCK,
     ("POST", "/admin/platform/staff/{staff_id}/reset-sign-in"): STAFF_WRITE,   # AA-1373 (never oneself, audited)
-    ("POST", "/admin/platform/staff/{staff_id}/invite"): STAFF_WRITE,   # S242 resend the invitation (a job)
+    ("POST", "/admin/platform/staff/{staff_id}/invite"): STAFF_ADD_LOCK,   # S242 resend the invitation (a job)
     ("PUT", "/admin/platform/staff/{staff_id}/business-owner"): STAFF_WRITE,   # AA-1155 R3.3 (audited)
     ("GET", "/admin/platform/roles"): STAFF_READ, **staff_roles.EDITOR_POLICY,   # AA-1155 R5.3 / R5.4; R5.6 / R5.7
 
@@ -849,6 +856,7 @@ class StaffPrincipal:
     perms: frozenset[str] = field(default_factory=frozenset)
     auth: Optional[str] = None      # "cognito" | None (legacy session, secret-only, machine)
     is_owner: bool = False
+    is_business_owner: bool = False   # AA-1110: the verified row's marker (staff.add_lock); False on every other path
     # AA-816 A10b / AA-1035 A10d: the verified identity is a Dev-only E2E CIS identity (reads only).
     e2e_read_only: bool = False
     e2e_allowlisted_writes: bool = False   # AA-1035 A10d: A10b only (e2e_staff.E2E_ALLOWED_WRITES, owner_read e2e_dev)
@@ -884,6 +892,7 @@ def principal_from_role(role_header: Optional[str], identity: Any = None) -> Sta
         kind="staff", role=role, perms=perms,
         auth="cognito" if cognito else None,
         is_owner=bool(cognito and getattr(identity, "is_owner", False)),
+        is_business_owner=bool(cognito and getattr(identity, "is_business_owner", False)),
         e2e_read_only=bool(identity is not None and getattr(identity, "e2e_read_only", False)),
         e2e_allowlisted_writes=bool(identity is not None and getattr(identity, "e2e_read_only", False)
                                     and getattr(identity, "e2e_allowlisted_writes", False)),
@@ -974,7 +983,8 @@ def denial_reason(principal: StaffPrincipal, method: str, route: str) -> Optiona
         # Cognito session, with the owner flag of that verified row.
         if STAFF_READ not in principal.perms:
             return f"Role '{principal.role}' lacks the '{capability}' permission"
-        return None if principal.auth == "cognito" and principal.is_owner else OWNER_REFUSALS[capability][
+        holds = principal.is_owner or (capability == STAFF_ADD_LOCK and principal.is_business_owner)   # AA-1110
+        return None if principal.auth == "cognito" and holds else OWNER_REFUSALS[capability][
             0 if principal.auth != "cognito" else 1]
     if capability not in principal.perms:
         return f"Role '{principal.role}' lacks the '{capability}' permission"
@@ -998,7 +1008,9 @@ STAFF_WRITE_NEEDS_COGNITO = "Changing staff accounts needs a company sign-in (Co
 STAFF_WRITE_NEEDS_OWNER = "Only a platform owner can change staff accounts"
 VIEW_AS_ROLE_NEEDS_COGNITO = "Viewing as another role needs a company sign-in (Cognito); password sessions cannot"
 VIEW_AS_ROLE_NEEDS_OWNER = "Only a platform owner can view as another role"
-OWNER_REFUSALS = {STAFF_WRITE: (STAFF_WRITE_NEEDS_COGNITO, STAFF_WRITE_NEEDS_OWNER),   # (not Cognito, not an owner)
+STAFF_ADD_LOCK_NEEDS_MARKER = "Only a platform owner or the business owner can add or lock staff accounts"   # AA-1110
+OWNER_REFUSALS = {STAFF_ADD_LOCK: (STAFF_WRITE_NEEDS_COGNITO, STAFF_ADD_LOCK_NEEDS_MARKER),
+                  STAFF_WRITE: (STAFF_WRITE_NEEDS_COGNITO, STAFF_WRITE_NEEDS_OWNER),   # (not Cognito, not an owner)
                   STAFF_VIEW_AS_ROLE: (VIEW_AS_ROLE_NEEDS_COGNITO, VIEW_AS_ROLE_NEEDS_OWNER)}
 VIEW_AS_READ_ONLY = "view_as_read_only"   # AA-1157: every write of a view (as the tenant view and the middleware)
 # Starts with "Role '" like the capability refusal, so the UI's staffErrorMessage() reads it the same way.

@@ -93,6 +93,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from api.core import e2e_staff, identity_config, staff_identity, staff_roles, view_as
 from api.services import staff_custom_roles as scr, staff_invite   # AA-1155: custom roles, business-owner marker
 from api.services.staff_address_rules import require_personal_address  # AA-1384: no break-glass / role mailbox
+from api.services import staff_delegate   # AA-1110: the business owner's add / lock right and its limits
 from api.services import staff_e2e_owner as e2e_owner   # AA-1176 (A10h D5): the E2E owner's Staff page limits
 # Presets are data since AA-1155 T14 (CIS 465); the retired Booking roles (AA-1150) stay a code rule, re-exported.
 from api.services import staff_presets
@@ -531,7 +532,8 @@ async def _run_steps(result: WriteResult, steps: list[Step], deadline_s: Optiona
 # ── SQL (shared.admin_users / shared.staff_app_grant, migration 247) ─────────────────────────────
 
 SQL_ACTOR = (
-    "SELECT id::text AS id, is_active, is_owner, role::text AS role, email FROM shared.admin_users WHERE id = $1::uuid"
+    "SELECT id::text AS id, is_active, is_owner, role::text AS role, email, is_business_owner, custom_role "
+    "FROM shared.admin_users WHERE id = $1::uuid"
 )
 SQL_TARGET = (
     "SELECT id::text AS id, username, role::text AS role, email, display_name, is_active, is_owner, custom_role, "
@@ -604,6 +606,31 @@ async def _require_owner(conn: Any, actor_id: str) -> Any:
         raise StaffDirectoryError(403, "Only a platform owner can change staff accounts", "not_owner")
     e2e_owner.check_actor(row)
     return row
+
+
+async def _require_add_lock(conn: Any, actor_id: str) -> Any:
+    """AA-1110: as :func:`_require_owner` (the owner rows locked first, then the actor re-read), but the business owner
+    passes too (:func:`staff_delegate.may_act`). Every caller then checks what she may do to which account."""
+    await conn.fetch(SQL_LOCK_OWNERS)
+    row = await conn.fetchrow(SQL_ACTOR, actor_id)
+    owner = row is not None and row["is_active"] and row["is_owner"] and row["role"] == "admin"
+    if not owner and (row is None or row["is_owner"] or not staff_delegate.may_act(row)):
+        raise StaffDirectoryError(403, staff_delegate.NOT_ALLOWED, "not_owner")
+    e2e_owner.check_actor(row)
+    return row
+
+
+async def _load_add_lock_target(conn: Any, staff_id: str, actor: Any, action: str) -> Any:
+    """:func:`_load_target` plus, for the business owner, the limits of her right on the roles the account holds, read
+    and locked in this transaction (AA-1110)."""
+    target = await _load_target(conn, staff_id, actor)
+    if staff_delegate.is_delegate(actor):
+        booking = await conn.fetchval(SQL_GRANT, target["id"], APP_BOOKING)
+        if not await crm_grants_available(conn):   # the CRM roles cannot be seen: never guess
+            raise _crm_unavailable()
+        codes = staff_delegate.role_codes(scr.cis_code(target), booking, await _crm_roles(conn, target["id"]))
+        await staff_delegate.check_target(conn, actor, target, codes, action)
+    return target
 
 
 async def _load_target(conn: Any, staff_id: str, actor: Any = None) -> Any:
@@ -690,7 +717,9 @@ async def create_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, e
     invite_job_id: Optional[str] = None
     async with pool.acquire() as conn:
         async with conn.transaction():
-            await _require_owner(conn, actor_id)
+            actor = await _require_add_lock(conn, actor_id)
+            await staff_delegate.check_new_account(   # AA-1110: the business owner, roles on her allow-list only
+                conn, actor, staff_delegate.role_codes(role, booking_role, crm_roles))
             crm_ok = await crm_grants_available(conn)
             if crm_roles and not crm_ok:
                 raise _crm_unavailable()
@@ -701,6 +730,8 @@ async def create_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, e
                 if is_breakglass(existing["username"], existing["email"]):
                     raise StaffDirectoryError(403, "The break-glass account is managed only by its runbook",
                                               "breakglass")
+                if staff_delegate.is_delegate(actor):   # AA-1110: a retry is a sync of the row that is there
+                    await _load_add_lock_target(conn, existing["id"], actor, staff_delegate.SYNC)
                 grant = await conn.fetchval(SQL_GRANT, existing["id"], APP_BOOKING)
                 existing_crm = await _crm_roles(conn, existing["id"]) if crm_ok else ()
                 if (not existing["is_active"] or scr.cis_code(existing) != role or grant != booking_role
@@ -748,7 +779,8 @@ async def create_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, e
             # The user already existed in the pool, in an unknown state: make it match the row like an active-row sync
             # (enable, then drop every staff group the row does not grant; the wanted groups are added by the steps
             # already listed, so add-before-remove holds). CRM groups only once the directory can hold them (mig 330).
-            steps.extend(_existing_user_steps(cognito, email, wanted, include_crm=crm_ok))
+            steps.extend(_existing_user_steps(cognito, email, wanted, include_crm=crm_ok,
+                                              enable_last=staff_delegate.is_delegate(actor)))
 
     steps.append(("create_user", _create_user))
     steps += _add_group_steps(cognito, email, wanted)
@@ -774,9 +806,13 @@ def _remove_other_groups_steps(cognito: CognitoDirectory, email: str, wanted: li
 
 
 def _existing_user_steps(cognito: CognitoDirectory, email: str, wanted: list[str],
-                         include_crm: bool = True) -> list[Step]:
-    return [("enable_user", lambda: cognito.enable(email))] + _remove_other_groups_steps(
-        cognito, email, wanted, include_crm=include_crm)
+                         include_crm: bool = True, enable_last: bool = False) -> list[Step]:
+    """Enable the user and drop every staff group the row does not grant. ``enable_last`` (AA-1110, a write of the
+    business owner): the groups go first, so a leftover administrator group in the pool is gone before the person can
+    sign in again; a failed removal stops there and leaves the user as it was."""
+    enable: list[Step] = [("enable_user", lambda: cognito.enable(email))]
+    remove = _remove_other_groups_steps(cognito, email, wanted, include_crm=include_crm)
+    return remove + enable if enable_last else enable + remove
 
 
 async def _free_username(conn: Any, base: str) -> str:
@@ -911,8 +947,8 @@ async def disable_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, 
     member's open view-as sessions end in the same transaction (AA-1035, ``view_as.close_open_sessions``)."""
     async with pool.acquire() as conn:
         async with conn.transaction():
-            actor = await _require_owner(conn, actor_id)
-            target = await _load_target(conn, staff_id, actor)
+            actor = await _require_add_lock(conn, actor_id)
+            target = await _load_add_lock_target(conn, staff_id, actor, staff_delegate.LOCK)
             staff_id = target["id"]
             if staff_id == actor_id:
                 raise StaffDirectoryError(400, "You cannot disable yourself", "self_disable")
@@ -940,19 +976,26 @@ def _disable_steps(cognito: CognitoDirectory, email: str) -> list[Step]:
 
 
 async def enable_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, staff_id: str) -> WriteResult:
-    """``is_active = true``, then AdminEnableUser."""
+    """``is_active = true``, then AdminEnableUser. For the business owner (AA-1110) the staff groups the row does not
+    grant are removed first: the pool may still hold an administrator group from a change that did not finish."""
     async with pool.acquire() as conn:
         async with conn.transaction():
-            actor = await _require_owner(conn, actor_id)
-            target = await _load_target(conn, staff_id, actor)
+            actor = await _require_add_lock(conn, actor_id)
+            target = await _load_add_lock_target(conn, staff_id, actor, staff_delegate.UNLOCK)
             staff_id = target["id"]
+            delegate = staff_delegate.is_delegate(actor)
             require_dev_only_e2e_environment(target["email"])
             if not target["is_active"]:
                 await conn.execute(SQL_SET_ACTIVE, staff_id, True)
                 await _audit(conn, actor_id, StaffAudit.ENABLED, staff_id, {"is_active": {"before": False,
                                                                                            "after": True}})
+            booking = await conn.fetchval(SQL_GRANT, staff_id, APP_BOOKING) if delegate else None
+            crm = await _crm_roles(conn, staff_id) if delegate else ()
     email = target["email"]
     steps: list[Step] = [("enable_user", lambda: cognito.enable(email))]
+    if delegate:
+        steps = _existing_user_steps(cognito, email, _wanted_groups(scr.cis_code(target), booking, crm),
+                                     enable_last=True)
     return await _finish(pool, actor_id, WriteResult(staff_id=staff_id, operation="enable"), steps,
                          has_email=bool(email))
 
@@ -994,8 +1037,8 @@ async def resend_invite(pool: Any, *, actor_id: str, staff_id: str) -> WriteResu
     check and the enqueue run in one transaction on the locked row, so two clicks at once queue one job."""
     async with pool.acquire() as conn:
         async with conn.transaction():
-            actor = await _require_owner(conn, actor_id)
-            target = await _load_target(conn, staff_id, actor)
+            actor = await _require_add_lock(conn, actor_id)
+            target = await _load_add_lock_target(conn, staff_id, actor, staff_delegate.INVITE)
             staff_id = target["id"]
             if not target["is_active"]:
                 raise StaffDirectoryError(409, "This account is disabled; enable it before sending an invitation",
@@ -1030,8 +1073,8 @@ async def sync_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, sta
     active row's Sync then removes its group with the other unwanted ones."""
     async with pool.acquire() as conn:
         async with conn.transaction():
-            actor = await _require_owner(conn, actor_id)
-            target = await _load_target(conn, staff_id, actor)
+            actor = await _require_add_lock(conn, actor_id)
+            target = await _load_add_lock_target(conn, staff_id, actor, staff_delegate.SYNC)
             staff_id = target["id"]
             booking = await conn.fetchval(SQL_GRANT, staff_id, APP_BOOKING)
             if booking in RETIRED_BOOKING_ROLES:
@@ -1052,8 +1095,12 @@ async def sync_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, sta
         require_e2e_test_scope(email, scr.cis_code(target), booking, crm)
         require_dev_only_e2e_environment(email)
         wanted = _wanted_groups(scr.cis_code(target), booking, crm)   # AA-1155: cis-custom / booking-custom
-        steps = [("create_user", lambda: cognito.create_user(email)),
-                 ("enable_user", lambda: cognito.enable(email))]
-        steps += _add_group_steps(cognito, email, wanted)
-        steps += _remove_other_groups_steps(cognito, email, wanted, include_crm=crm_ok)
+        steps = [("create_user", lambda: cognito.create_user(email))]
+        if staff_delegate.is_delegate(actor):   # AA-1110: enabled only once the groups are right
+            steps += _add_group_steps(cognito, email, wanted)
+            steps += _existing_user_steps(cognito, email, wanted, include_crm=crm_ok, enable_last=True)
+        else:
+            steps.append(("enable_user", lambda: cognito.enable(email)))
+            steps += _add_group_steps(cognito, email, wanted)
+            steps += _remove_other_groups_steps(cognito, email, wanted, include_crm=crm_ok)
     return await _finish(pool, actor_id, WriteResult(staff_id=staff_id, operation="sync"), steps)

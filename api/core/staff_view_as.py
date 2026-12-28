@@ -364,6 +364,7 @@ async def resolve(pool: Any, identity: Any, header_value: str) -> tuple[Any, Sta
         expires_at=expires.isoformat() if isinstance(expires, datetime) else None)
     swapped = dataclasses.replace(
         identity, role=target.code, capabilities=frozenset(target.capabilities & viewer_caps), is_owner=False,
+        is_business_owner=False,
         custom_label=target.label if target.custom else None, view_as=session)
     return swapped, session
 

@@ -57,7 +57,7 @@ EDITOR_POLICY: dict[tuple[str, str], str] = {
 
 # The approve class (CIS 462 staff_role_capability_not_approve_chk): reserved for built-in roles.
 _APPROVE_RE = re.compile(r"\.approve(_[a-z0-9_]+)?$")
-RESERVED_CAPABILITIES: frozenset[str] = frozenset({"staff.write", "staff.admin"})
+RESERVED_CAPABILITIES: frozenset[str] = frozenset({"staff.write", "staff.admin", "staff.add_lock"})
 
 # The seeded CIS custom role (CIS 462, Q7).
 CONTENT_ROLE_CODE = "custom_content"

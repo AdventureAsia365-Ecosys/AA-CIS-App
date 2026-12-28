@@ -163,7 +163,8 @@ def test_admin_lists_staff_with_counts(client):
     }
     assert body["crm_roles_available"] is True
     # A legacy (secret + x-admin-role) session may read but not write (AA-816 C6).
-    assert body["viewer"] == {"auth": "legacy", "is_owner": False, "can_write": False, "admin_id": None}
+    assert body["viewer"] == {"auth": "legacy", "is_owner": False, "can_write": False, "can_add_lock": False,
+                              "admin_id": None}
 
 
 def test_list_never_returns_or_selects_the_password_hash(monkeypatch):

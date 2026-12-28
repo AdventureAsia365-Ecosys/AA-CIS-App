@@ -176,6 +176,7 @@ class StaffRow:
     # for a row that names a custom role, cached with the row.
     custom_role: Optional[str] = None
     custom_grant: Optional[staff_roles.CustomGrant] = None
+    is_business_owner: bool = False   # AA-1110 (the CIS 462 marker)
 
 
 @dataclass(frozen=True)
@@ -195,6 +196,9 @@ class StaffIdentity:
     # shared.admin_users.is_owner (C6: staff.write is owner-only). Cached with the row for STAFF_STATE_TTL_S; the
     # staff directory writer re-reads it from the DB inside its own transaction before every write.
     is_owner: bool = False
+    # AA-1110: shared.admin_users.is_business_owner (staff.add_lock), under the same rules as is_owner: False for a
+    # Preview or E2E session and inside a view-as session, re-read by the writer in its transaction.
+    is_business_owner: bool = False
     # AA-911 D-1: the token came from the Preview-only client; role is then always PREVIEW_ROLE, is_owner False.
     preview: bool = False
     # AA-816 A10b / AA-1035 A10d: a Dev-only E2E CIS identity (e2e_staff.DEV_ONLY_E2E_STAFF_ROLES); reads only.
@@ -290,7 +294,8 @@ async def verify_staff_token(token: str) -> Principal:
 
 # ── Directory lookup (shared.admin_users, migration 247) ──────────────────────────────────────────
 
-_ROW_COLUMNS = ("id::text AS id, username, role::text AS role, email, display_name, is_active, is_owner, custom_role")
+_ROW_COLUMNS = ("id::text AS id, username, role::text AS role, email, display_name, is_active, is_owner, custom_role, "
+                "is_business_owner")
 
 SQL_BY_IDENTITY = (
     f"SELECT {_ROW_COLUMNS} FROM shared.admin_users WHERE cognito_iss = $1 AND cognito_sub = $2"
@@ -329,6 +334,7 @@ def _row(record: Any, grant: Optional[staff_roles.CustomGrant] = None) -> StaffR
         email=record["email"], display_name=record["display_name"],
         is_owner=bool(record.get("is_owner") or False),
         custom_role=record.get("custom_role"), custom_grant=grant,
+        is_business_owner=bool(record.get("is_business_owner") or False),
     )
 
 
@@ -520,6 +526,7 @@ async def resolve_staff(db: Any, principal: Principal, *, touch_login: bool = Fa
         db_role=row.db_role, email=row.email or principal.email, display_name=row.display_name,
         iss=principal.iss, sub=principal.sub, client_id=principal.client_id,
         is_owner=False if preview or e2e_read_only else row.is_owner, preview=preview,
+        is_business_owner=row.is_business_owner and not (preview or e2e_read_only or e2e_owner),
         e2e_read_only=e2e_read_only, e2e_allowlisted_writes=e2e_read_only and e2e_allowlisted_writes,
         e2e_content_team_writes=e2e_read_only and e2e_content_team_writes,
         e2e_owner=e2e_owner and not e2e_read_only,
