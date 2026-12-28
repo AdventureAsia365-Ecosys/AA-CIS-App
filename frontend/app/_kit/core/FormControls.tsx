@@ -45,6 +45,7 @@ interface FieldState {
   describedBy?: string;
   invalid: boolean;
   required: boolean;
+  labelId: string;
 }
 
 const FieldContext = createContext<FieldState | null>(null);
@@ -109,6 +110,27 @@ export function useFieldAria(props: {
   };
 }
 
+/** The id of the Field's label text; kit controls only. A field of several controls (box and buttons, two selects) is
+ *  named by it: the whole <label> would read its buttons and unit as part of the name. */
+export function useFieldLabelId(): string | undefined {
+  return useContext(FieldContext)?.labelId;
+}
+
+/** A note only screen readers get, tied to a control by its id (the parent is positioned); kit controls only. */
+export function HiddenFieldNote({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <span
+      id={id}
+      style={{
+        position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0, 0, 0, 0)",
+        whiteSpace: "nowrap", border: 0,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
 // ── Field ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export function Field({
@@ -142,7 +164,7 @@ export function Field({
   const noteId = `${id}-note`;
   const hasError = error != null && error !== false && error !== "";
   const note = hasError ? error : hint;
-  const state: FieldState = { describedBy: note ? noteId : undefined, invalid: hasError, required };
+  const state: FieldState = { describedBy: note ? noteId : undefined, invalid: hasError, required, labelId };
   const isGroup = as === "div";
   const Tag = as;
   return (
