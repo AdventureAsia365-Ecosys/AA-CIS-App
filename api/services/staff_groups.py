@@ -86,3 +86,11 @@ def existing_user_steps(cognito: Any, email: str, wanted: list[str],
     if enable_last:
         return [("disable_user", lambda: cognito.disable(email)), *remove, *enable]
     return enable + remove
+
+
+def found_user_steps(cognito: Any, email: str, wanted: list[str], include_crm: bool, enable_last: bool) -> list[Step]:
+    """:func:`existing_user_steps` for an address the pool already knew when its row was added. On a write of the
+    business owner (``enable_last``) the user is disabled now, before any later step can fail."""
+    if enable_last:
+        cognito.disable(email)
+    return existing_user_steps(cognito, email, wanted, include_crm=include_crm, enable_last=enable_last)

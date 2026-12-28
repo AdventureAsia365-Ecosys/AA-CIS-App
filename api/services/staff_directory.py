@@ -739,10 +739,8 @@ async def create_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, e
             # The user already existed in the pool, in an unknown state: make it match the row like an active-row sync
             # (enable, then drop every staff group the row does not grant; the wanted groups are added by the steps
             # already listed, so add-before-remove holds). CRM groups only once the directory can hold them (mig 330).
-            if staff_delegate.is_delegate(actor):   # AA-1110: off before any later step can fail
-                cognito.disable(email)
-            steps.extend(staff_groups.existing_user_steps(cognito, email, wanted, include_crm=crm_ok,
-                                              enable_last=staff_delegate.is_delegate(actor)))
+            steps.extend(staff_groups.found_user_steps(cognito, email, wanted, include_crm=crm_ok,
+                                                       enable_last=staff_delegate.is_delegate(actor)))   # AA-1110
 
     steps.append(("create_user", _create_user))
     steps += staff_groups.add_group_steps(cognito, email, wanted)

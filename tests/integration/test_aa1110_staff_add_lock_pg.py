@@ -76,7 +76,8 @@ async def test_add_lock_unlock_and_the_refusals(env):
                                 booking_role="sales", crm_roles=["support"])
     assert res.created
     await sd.disable_staff(pool, cognito, actor_id=bo, staff_id=res.staff_id)
-    assert await pool.fetchval("SELECT is_active AS a FROM shared.admin_users WHERE id = $1::uuid", res.staff_id) is False
+    assert await pool.fetchval("SELECT is_active AS a FROM shared.admin_users WHERE id = $1::uuid",
+                               res.staff_id) is False
     cognito.calls.clear()
     await sd.enable_staff(pool, cognito, actor_id=bo, staff_id=res.staff_id)
     assert cognito.calls[-1] == ("enable", email) and ("remove", email, "cis-admin") in cognito.calls
