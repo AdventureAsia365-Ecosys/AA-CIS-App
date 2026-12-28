@@ -301,11 +301,17 @@ function useAddSource(onSaved: () => void) {
   const [busy, setBusy] = useState<"preview" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<typeof EMPTY_FORM>) => setForm((cur) => ({ ...cur, ...patch }));
-  const reset = () => { setLink(""); setPreview(null); setForm(EMPTY_FORM); setFilled(EMPTY_FORM); setError(null); };
+  const previewRun = useRef(0);   // a preview answer that arrives after the drawer was emptied is ignored
+  const reset = () => {
+    previewRun.current += 1;
+    setLink(""); setPreview(null); setForm(EMPTY_FORM); setFilled(EMPTY_FORM); setError(null); setBusy(null);
+  };
 
   async function runPreview(value: string, from = form, untyped = filled) {
+    const run = ++previewRun.current;
     setBusy("preview"); setError(null); setPreview(null);
     const r = await call<Preview>("POST", "/sources/preview", { link: value.trim() });
+    if (run !== previewRun.current) return;
     setBusy(null);
     if (!r.ok) { setError(t("previewFailed", r.message)); return; }
     setPreview(r.body);

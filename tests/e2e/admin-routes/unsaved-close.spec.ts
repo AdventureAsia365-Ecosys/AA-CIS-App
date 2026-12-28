@@ -682,6 +682,30 @@ test("a photo source: another folder asks before it replaces the typed fields", 
   await expect(name).toHaveValue("Inner folder");
 });
 
+test("a photo source: a preview answer that arrives after closing does not bring the text back", async ({ page, baseURL }) => {
+  await serve(page, baseURL ?? "http://localhost:3001");
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route("**/api/admin/photos/sources/preview", async (r) => { await held; await r.fulfill({ status: 200, json: sourcePreview }); });
+  const link = await openEditor(page, "a photo source");
+  const drawer = page.getByTestId("sources-add-drawer");
+  await link.fill("https://drive.google.com/drive/folders/example");
+  const asked = page.waitForRequest("**/api/admin/photos/sources/preview");
+  const answered = page.waitForResponse("**/api/admin/photos/sources/preview");
+  await drawer.getByRole("button", { name: "Preview" }).click();
+  await asked;
+  await page.keyboard.press("Escape");
+  await leave(page);
+  answer();
+  await answered;
+  await page.getByRole("button", { name: "Add source" }).first().click();
+  await expect(link).toHaveValue("");
+  await expect(drawer.getByText(/^Child folders/)).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "Preview" })).toBeVisible();
+  await page.keyboard.press("Escape");                            // nothing was typed: it closes without a question
+  await expect(question(page)).toHaveCount(0);
+});
+
 test("a read-only session reads the five pages without an edit control", async ({ page, baseURL }) => {
   const api = await serve(page, baseURL ?? "http://localhost:3001");
   // the same pages, read-only and not: the second round shows that the control would be there
