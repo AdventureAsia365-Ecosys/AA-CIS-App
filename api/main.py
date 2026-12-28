@@ -49,6 +49,7 @@ from api.routers.admin_tenant_provision import router as admin_tenant_provision_
 from api.routers.admin_tenant_subscription import router as admin_tenant_subscription_router  # AA-1028 R1 slice 3
 from api.routers.admin_tenant_addon_requests import router as admin_tenant_addon_requests_router  # AA-1036 R3
 from api.routers.admin_plans import router as admin_plans_router  # AA-1028 R1 slice 3
+from api.core.openapi_doc import openapi_response
 from api.routers.admin_api_docs import router as admin_api_docs_router  # AA-577 — /admin/openapi.json
 from api.routers.admin_data_model import router as admin_data_model_router  # AA-894 — /admin/data-model
 from api.routers.admin_sheet_reconcile import router as admin_sheet_reconcile_router  # AA-1415 — /admin/sheet-reconcile
@@ -342,7 +343,7 @@ def require_admin_secret_for_docs(x_admin_secret: str = Header(None)):
 
 @app.get("/openapi.json", include_in_schema=False)
 async def get_openapi_json(_: None = Depends(require_admin_secret_for_docs)):
-    return app.openapi()
+    return await openapi_response(app)
 
 
 @app.get("/docs", include_in_schema=False)

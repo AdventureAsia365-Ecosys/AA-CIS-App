@@ -12,6 +12,7 @@ what keeps them out; the BFF also refuses them (lib/rbac.ts API_READ_RULES) befo
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from api.core.openapi_doc import openapi_response
 from api.core.staff_authz import staff_policy
 
 from api.routers.admin import verify_admin_secret
@@ -34,6 +35,5 @@ async def get_admin_openapi(
 ):
     verify_admin_secret(x_admin_secret)
     require_admin_role(x_admin_role)
-    # request.app, not `from api.main import app`: api.main imports this module (no cycle), and the
-    # schema is built once and cached on app.openapi_schema by FastAPI.
-    return request.app.openapi()
+    # request.app, not `from api.main import app`: api.main imports this module (no cycle).
+    return await openapi_response(request.app)
