@@ -14,7 +14,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Badge, Button, DataTable, DateText, Drawer, ErrorState, Field, Input, K, Section, Select, Textarea, useT, useToast,
+  Badge, Button, DataTable, DateText, Drawer, ErrorState, Field, Input, K, Section, Select, Textarea, useT, useToast, useUnsavedClose,
   type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
@@ -22,6 +22,7 @@ import {
   requestTone, runSaga, sagaFailed, sendJson, sortAddOnRequests, subscriptionKey,
   type AddOnRequestRow, type AddOnRequestsResp, type SubscriptionResp,
 } from "@/lib/tenantPlans";
+import { draftChanged } from "@/lib/draftChanged";
 import { T360_SUB } from "./subscription.messages";
 
 type Decision = { row: AddOnRequestRow; verb: "approve" | "decline" };
@@ -38,6 +39,7 @@ function DecisionDrawer({ tenantId, data, decision, onClose }: {
   const [seats, setSeats] = useState("");
   const [text, setText] = useState("");
   const [error, setError] = useState("");
+  const [start] = useState({ planKey, seats, text });
   const approval = approveBody(planKey, seats, text);
   const reason = text.trim();
   const refresh = () => {
@@ -64,14 +66,16 @@ function DecisionDrawer({ tenantId, data, decision, onClose }: {
     },
     onError: (e) => setError(t("failed", e instanceof Error ? e.message : String(e))),
   });
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged({ planKey, seats, text }, start), { saving: run.isPending });
+  const close = () => ifClean(onClose);   // while the setup runs it may close: the job goes on
   const product = t(`product_${row.product}`);
   const canSubmit = verb === "approve" ? approval.body !== null : reason.length > 0 && reason.length <= 500;
   return (
-    <Drawer open onClose={onClose} width={480}
+    <Drawer open onClose={close} width={480}
       title={verb === "approve" ? t("approveTitle", product) : t("declineTitle", product)}
       footer={
         <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
-          <Button variant="ghost" onClick={onClose} disabled={run.isPending}>{t("close")}</Button>
+          <Button variant="ghost" onClick={close} disabled={run.isPending}>{t("close")}</Button>
           <Button variant={verb === "approve" ? "primary" : "danger"} disabled={!canSubmit || run.isPending}
             testId={`addon-request-${verb}-submit`} onClick={() => { setError(""); run.mutate(); }}>
             {run.isPending ? t("working") : verb === "approve" ? t("submitApprove") : t("submitDecline")}
@@ -107,6 +111,7 @@ function DecisionDrawer({ tenantId, data, decision, onClose }: {
             onChange={(e) => setText(e.target.value)} />
         </Field>
         {error && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
+        {unsavedDialog}
       </div>
     </Drawer>
   );

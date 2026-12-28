@@ -14,10 +14,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import {
-  Button, Callout, EmptyState, K, PageFrame, PageFrameBody, RADIUS, SPACE, Spinner, TYPE, useAdminIdentity, useConfirm, useLang,
+  Button, Callout, EmptyState, K, PageFrame, PageFrameBody, RADIUS, SPACE, Spinner, TYPE, useCanWrite, useConfirm, useLang,
   useT,
 } from "../../_kit";
-import { can } from "@/lib/rbac";
 import { ActionBar } from "./ActionBar";
 import { ClaimChecks } from "./ClaimChecks";
 import { DaysTab } from "./DaysTab";
@@ -41,7 +40,7 @@ import { useWorkspaceEdits, type WorkspaceEdits } from "./useWorkspaceEdits";
 import { W } from "./workspace.messages";
 import { WorkspaceHeader, type WorkspaceTab } from "./WorkspaceHeader";
 import { confirmCodes, type ReviewWorkspace } from "@/lib/reviewDays";
-import { publishBlock, stepStates, workspaceAccess } from "@/lib/reviewWorkspace";
+import { publishBlock, stepStates, workspaceAccess, type AccessInput } from "@/lib/reviewWorkspace";
 import { allAnswered } from "@/lib/sourceCheck";
 
 /** The queue row of a review (name, country and the AI text of its version), looked up by its tour. */
@@ -51,11 +50,11 @@ async function fetchRow(reviewId: string, tourId: string, lang: "en" | "vi"): Pr
   return raw ? mapRow(raw, { untitledTour: "", unknownCountry: "", lang }) : null;
 }
 
-/** What the signed-in role may do on this review (the BFF and the API check every call again); a review that is no
+/** What the signed-in session (`may`: its role, and not read-only) may do on this review (the BFF and the API check every call again); a review that is no
  * longer pending (published, superseded, approved, rejected) opens read only, without the action bar. */
-function accessOf(role: string, ws: ReviewWorkspace) {
+function accessOf(may: Pick<AccessInput, "canWrite" | "canAct" | "canPublish">, ws: ReviewWorkspace) {
   const access = workspaceAccess({
-    canWrite: can(role, "content.write"), canAct: can(role, "review.act"), canPublish: can(role, "content.publish"),
+    ...may,
     draftConflict: !!ws.draft_conflict, reviewStatus: ws.review_status, publishRefusal: ws.publish_refusal,
   });
   // AA-1428: an answer about a doubtful sentence belongs to an open review
@@ -115,7 +114,8 @@ function LoadState({ failed, onRetry }: { failed: boolean; onRetry: () => void }
 export function ReviewWorkspace({ reviewId }: { reviewId: string }) {
   const lang = useLang();
   const qc = useQueryClient();
-  const { role } = useAdminIdentity();
+  const may = { canWrite: useCanWrite("content.write"), canAct: useCanWrite("review.act"),
+    canPublish: useCanWrite("content.publish") };
   const [done, setDone] = useState<Published | null>(null);
   const key = useMemo(() => ["review-findings", reviewId], [reviewId]);
   // Once published the page shows its published state and does not fetch the closed review again. A new text remounts
@@ -133,7 +133,7 @@ export function ReviewWorkspace({ reviewId }: { reviewId: string }) {
   if (!ws) return <LoadState failed={isError} onRetry={() => refetch()} />;
   // A new text (saved draft) remounts the form with fresh state; no reset-in-effect (React Compiler rule).
   return (
-    <WorkspaceForm key={`${ws.text_from}:${ws.text_sha}`} ws={ws} row={row ?? null} {...accessOf(role, ws)} queryKey={key}
+    <WorkspaceForm key={`${ws.text_from}:${ws.text_sha}`} ws={ws} row={row ?? null} {...accessOf(may, ws)} queryKey={key}
       onChanged={async () => {
         await qc.invalidateQueries({ queryKey: ["review-queue"] });
         await refetch();

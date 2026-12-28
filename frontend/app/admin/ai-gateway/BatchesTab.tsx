@@ -13,12 +13,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send, XCircle } from "lucide-react";
 import {
   formatUsd, Badge, Button, Checkbox, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, KpiTile, Section,
-  Select, Textarea, apiGet, apiSend, mono, useT, useToast, type ColumnDef, SPACE, TYPE,
+  Select, Textarea, apiGet, apiSend, mono, useT, useToast, useUnsavedClose, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
   BATCHES_API, BATCHES_KEY, BATCH_DRAFT, batchCancelPath, batchPhaseTone, batchSendBody, isReadOnlyRefusal,
   parseTourIds, type BatchConsumer, type BatchDraft, type BatchRow, type BatchesResp,
 } from "@/lib/aiGateway";
+import { draftChanged } from "@/lib/draftChanged";
 import { BATCHES } from "./batches.messages";
 import { usePageAccess } from "./usePageAccess";
 import { useAccountIds } from "../_components/useAwsAccounts";
@@ -55,12 +56,14 @@ function SendDrawer({ onClose }: { onClose: () => void }) {
     },
   });
   const blocked = typeof body === "string" || mut.isPending;
+  const { ifClean, unsavedDialog } = useUnsavedClose(draftChanged(draft, BATCH_DRAFT), { saving: mut.isPending });
+  const close = () => { if (!mut.isPending) ifClean(onClose); };
 
   return (
-    <Drawer open onClose={onClose} title={t("sendTitle")} width={560}
+    <Drawer open onClose={close} title={t("sendTitle")} width={560}
       footer={
         <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
-          <Button variant="ghost" onClick={onClose} disabled={mut.isPending}>{t("cancel")}</Button>
+          <Button variant="ghost" onClick={close} disabled={mut.isPending}>{t("cancel")}</Button>
           <Button variant="primary" disabled={blocked} testId="batch-send-submit"
             onClick={() => (draft.dryRun ? mut.mutate() : setConfirming(true))}>
             {mut.isPending ? t("sending") : t("send")}
@@ -100,6 +103,7 @@ function SendDrawer({ onClose }: { onClose: () => void }) {
       <ConfirmModal open={confirming} onClose={() => setConfirming(false)} onConfirm={() => mut.mutate()}
         title={t("confirmTitle")} body={t("confirmBody", tourCount, formatUsd(Number(draft.cap)))}
         confirmLabel={t("confirmSend")} busy={mut.isPending} testId="batch-send-confirm" />
+      {unsavedDialog}
     </Drawer>
   );
 }

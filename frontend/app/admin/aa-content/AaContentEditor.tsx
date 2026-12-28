@@ -15,17 +15,16 @@
 //
 // The preview is plain text (escaped by React, whitespace kept): no markdown renderer is added for one page. The
 // visa guidance mirrors services/aa_content/validate.py so the writer sees the problem before an admin publishes.
-// Controls follow the display role (can()); the backend re-checks every call.
+// Controls follow the role and the session (useCanWrite); the backend re-checks every call.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import {
-  Badge, Button, ConfirmModal, Drawer, ErrorState, K, RADIUS, SkeletonBar, apiGet, mono, sans, useAdminIdentity,
+  Badge, Button, ConfirmModal, Drawer, ErrorState, K, RADIUS, SkeletonBar, apiGet, mono, sans,
   useCanWrite, useFormat, useT, useToast, Input, Textarea, ChipButton, Pressable, useUnsavedClose, SPACE, TYPE,
   Callout, Field,
 } from "../../_kit";
-import { can } from "@/lib/rbac";
 import {
   AA_CONTENT_API,
   BODY_MAX,
@@ -76,9 +75,8 @@ export default function AaContentEditor({ groupKey, onClose, onChanged }: {
   const t = useT(AC);
   const tx = useAaText();
   const qc = useQueryClient();
-  const role = useAdminIdentity().role;
-  const canWrite = can(role, "content.write");
-  const canAdmin = can(role, "master.admin");
+  const canWrite = useCanWrite("content.write");
+  const canAdmin = useCanWrite("master.admin");
   // The panels (by their React key) with unsaved edits. It changes only when a panel turns dirty or clean, not on each
   // key. A panel that was replaced (saved, or a newer version arrived) has another key, so it no longer counts.
   const [dirty, setDirty] = useState<ReadonlySet<string>>(new Set());

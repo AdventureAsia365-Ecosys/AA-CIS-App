@@ -47,9 +47,10 @@ def test_limits_match():
 
 def test_page_rule_nav_and_role_gated_controls():
     rbac = (REPO / "frontend" / "lib" / "rbac.ts").read_text()
-    assert '{ prefix: "/admin/aa-content", caps: ["content.read"], roles: ALL_STAFF }' in rbac   # AA-1155       # the viewer reads
+    assert '{ prefix: "/admin/aa-content", caps: ["content.read"], roles: ALL_STAFF }' in rbac   # AA-1155: viewers read
     nav = (REPO / "frontend" / "lib" / "adminIa.ts").read_text()  # AA-1039: the nav model lives there
     assert 'href: "/admin/aa-content"' in nav
     editor = (REPO / "frontend" / "app" / "admin" / "aa-content" / "AaContentEditor.tsx").read_text()
     # drafts are content.write, publish / retire / restore master.admin (api/core/staff_authz.py POLICY)
-    assert 'can(role, "content.write")' in editor and 'can(role, "master.admin")' in editor
+    # AA-1484: useCanWrite = the role's capability AND a session that may write (a read-only session sees no control)
+    assert 'useCanWrite("content.write")' in editor and 'useCanWrite("master.admin")' in editor

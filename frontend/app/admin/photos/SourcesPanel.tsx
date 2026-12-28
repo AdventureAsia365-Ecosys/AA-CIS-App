@@ -12,8 +12,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Badge, Button, Callout, CountrySelect, DataTable, DateText, Drawer, Field, Input, K, LinkButton, Section, Select,
-  SPACE, TYPE, mono, useT, useToast, type ColumnDef, type Tone,
+  SPACE, TYPE, mono, useT, useToast, useUnsavedClose, type ColumnDef, type Tone,
 } from "../../_kit";
+import { draftChanged } from "@/lib/draftChanged";
 import { SP } from "./SourcesPanel.messages";
 
 type Counts = {
@@ -296,24 +297,33 @@ function useAddSource(onSaved: () => void) {
   const [link, setLink] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [filled, setFilled] = useState(EMPTY_FORM);   // the form as the previews filled it, without what was typed
   const [busy, setBusy] = useState<"preview" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<typeof EMPTY_FORM>) => setForm((cur) => ({ ...cur, ...patch }));
-  const reset = () => { setLink(""); setPreview(null); setForm(EMPTY_FORM); setError(null); };
+  const previewRun = useRef(0);   // a preview answer that arrives after the drawer was emptied is ignored
+  const reset = () => {
+    previewRun.current += 1;
+    setLink(""); setPreview(null); setForm(EMPTY_FORM); setFilled(EMPTY_FORM); setError(null); setBusy(null);
+  };
 
-  async function runPreview(value: string) {
+  async function runPreview(value: string, from = form, untyped = filled) {
+    const run = ++previewRun.current;
     setBusy("preview"); setError(null); setPreview(null);
     const r = await call<Preview>("POST", "/sources/preview", { link: value.trim() });
+    if (run !== previewRun.current) return;
     setBusy(null);
     if (!r.ok) { setError(t("previewFailed", r.message)); return; }
     setPreview(r.body);
-    setForm((cur) => formFromPreview(r.body, cur));
+    setForm(formFromPreview(r.body, from));
+    setFilled(formFromPreview(r.body, untyped));
   }
 
   function pickChild(c: Child) {
     const childLink = `https://drive.google.com/drive/folders/${c.id}`;
-    setLink(childLink); setForm({ ...EMPTY_FORM, label: c.name });
-    void runPreview(childLink);
+    const start = { ...EMPTY_FORM, label: c.name };
+    setLink(childLink); setForm(start); setFilled(start);
+    void runPreview(childLink, start, start);
   }
 
   async function save() {
@@ -331,7 +341,8 @@ function useAddSource(onSaved: () => void) {
     onSaved();
   }
 
-  return { link, setLink, preview, setPreview, form, set, busy, error, setError, reset, runPreview, pickChild, save };
+  const typed = draftChanged(form, filled);
+  return { typed, link, setLink, preview, setPreview, form, set, busy, error, setError, reset, runPreview, pickChild, save };
 }
 
 /** The link field and its Preview button. */
@@ -356,16 +367,18 @@ function LinkField({ link, busy, inputRef, onChange, onPreview }: {
 function AddSourceDrawer({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
   const t = useT(SP);
   const linkRef = useRef<HTMLInputElement>(null);
-  const { link, setLink, preview, setPreview, form, set, busy, error, setError, reset, runPreview, pickChild, save } =
+  const { typed, link, setLink, preview, setPreview, form, set, busy, error, setError, reset, runPreview, pickChild, save } =
     useAddSource(onSaved);
-  const close = () => { reset(); onClose(); };
+  const { ifClean, unsavedDialog } = useUnsavedClose(!!link.trim() || typed, { saving: busy === "save", open });
+  const close = () => { if (busy !== "save") ifClean(() => { reset(); onClose(); }); };
+  const useChild = (c: Child) => { if (typed) ifClean(() => pickChild(c)); else pickChild(c); };   // replaces the fields
   const showFields = !!preview?.readable && !preview?.existing;
   return (
     <Drawer open={open} onClose={close} width={600} title={t("drawerTitle")} initialFocusRef={linkRef}
             testId="sources-add-drawer"
             footer={
               <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
-                <Button onClick={close}>{t("cancel")}</Button>
+                <Button onClick={close} disabled={busy === "save"}>{t("cancel")}</Button>
                 <Button variant="primary" disabled={busy !== null || !showFields} onClick={save}>
                   {busy === "save" ? t("saving") : t("save")}
                 </Button>
@@ -375,8 +388,9 @@ function AddSourceDrawer({ open, onClose, onSaved }: { open: boolean; onClose: (
         <LinkField link={link} busy={busy} inputRef={linkRef} onPreview={() => runPreview(link)}
                    onChange={(v) => { setLink(v); setPreview(null); }} />
         {error && <Callout tone="danger" role="alert" onDismiss={() => setError(null)}>{error}</Callout>}
-        {preview && <PreviewResult preview={preview} onUseChild={pickChild} />}
+        {preview && <PreviewResult preview={preview} onUseChild={useChild} />}
         {showFields && <SourceFields form={form} set={set} />}
+        {unsavedDialog}
       </div>
     </Drawer>
   );
