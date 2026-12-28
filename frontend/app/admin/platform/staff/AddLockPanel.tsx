@@ -6,8 +6,9 @@
 
 import { Mail, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { Button, ConfirmModal, K, RADIUS, SPACE, TYPE, sans, useT } from "../../../_kit";
+import { Button, K, RADIUS, SPACE, TYPE, sans, useT } from "../../../_kit";
 import { addLockActions, type DelegateRoles } from "@/lib/staffAddLock";
+import { LockConfirm, type LockOp } from "./LockConfirm";
 import { ADD_LOCK, MANAGE } from "./messages";
 import {
   Note, STAFF_API, staffWrite, useRefreshStaff, useWriteWords, type Outcome, type StaffAccount,
@@ -24,7 +25,7 @@ export function AddLockPanel({ staff, selfId, delegateRoles, onOutcome }: {
   const w = useWriteWords();
   const refresh = useRefreshStaff();
   const [busy, setBusy] = useState<string | null>(null);
-  const [asking, setAsking] = useState<null | "disable" | "enable">(null);
+  const [asking, setAsking] = useState<LockOp | null>(null);
   const { lock, restore, why } = addLockActions(staff, selfId, delegateRoles);
   const base = `${STAFF_API}/${encodeURIComponent(staff.id)}`;
 
@@ -60,14 +61,8 @@ export function AddLockPanel({ staff, selfId, delegateRoles, onOutcome }: {
         )}
         {restore && <RestoreButtons staff={staff} busy={busy} onUnlock={() => setAsking("enable")} onRun={(op, ok) => void run(op, ok)} />}
       </div>
-      <ConfirmModal open={asking === "disable"} onClose={() => setAsking(null)} destructive busy={busy === "disable"}
-        title={m("disableQ")} confirmLabel={m("disable")}
-        body={<><strong>{staff.display_name || staff.username}</strong> {restore ? m("disableBody") : t("lockOnlyBody")}</>}
-        onConfirm={() => void run("disable", m("disabledDone"))} />
-      <ConfirmModal open={asking === "enable"} onClose={() => setAsking(null)} busy={busy === "enable"}
-        title={m("enableQ")} confirmLabel={m("enable")}
-        body={<><strong>{staff.display_name || staff.username}</strong> {m("enableBody")}</>}
-        onConfirm={() => void run("enable", m("enabled"))} />
+      <LockConfirm ask={asking} staff={staff} busy={busy} lockBody={restore ? undefined : t("lockOnlyBody")}
+        onClose={() => setAsking(null)} onRun={(op, ok) => void run(op, ok)} />
     </section>
   );
 }
