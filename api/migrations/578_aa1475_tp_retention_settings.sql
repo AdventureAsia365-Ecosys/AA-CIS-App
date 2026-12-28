@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1475 (S326) — the TripPlanner retention windows and dry-run switches on Platform › Settings
+-- Migration 578: AA-1475 (S326) — the TripPlanner retention windows and dry-run switches on Platform › Settings
 -- (CIS 407 / 414; tech lead S279: a retention window is a setting, never a code literal).
 --
 -- Why. TripPlanner keeps guest trips, sessions, contacts and unused accounts without a window, and its outbox window is
@@ -59,12 +59,12 @@ BEGIN
     IF (SELECT count(*) FROM shared.setting_definition
          WHERE key LIKE 'tripplanner.retention.%' AND app = 'tripplanner' AND area = 'retention' AND enforced
            AND approval = 'maker_checker' AND shared.setting_guide_complete(guide)) <> 6 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the TripPlanner retention settings are not the rows of this file';
+        RAISE EXCEPTION 'migration 578: the TripPlanner retention settings are not the rows of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1475: TripPlanner retention windows and dry-run switches (tripplanner.retention.*)')
+VALUES ('578', now(), 'AA-1475: TripPlanner retention windows and dry-run switches (tripplanner.retention.*)')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;
