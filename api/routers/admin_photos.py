@@ -309,7 +309,7 @@ PICK_PLACES_SQL = """
        AND ($2::text IS NULL OR d.name_norm LIKE '%' || $2 || '%' OR lower(d.name) LIKE '%' || $2 || '%')
      ORDER BY (d.name_norm = $2) DESC NULLS LAST, starts_with(d.name_norm, $2) DESC NULLS LAST, d.name LIMIT $3"""
 PICK_TOURS_SQL = """
-    SELECT rt.tour_id::text AS id, rt.src_name AS name, rt.country, rt.duration, rt.provider AS supplier
+    SELECT rt.tour_id::text AS id, rt.source_key, rt.src_name AS name, rt.country, rt.duration, rt.provider AS supplier
       FROM silver_aa_internal.raw_tours rt
      WHERE rt.source_status = 'active' AND rt.deleted_at IS NULL AND ($1::text IS NULL OR rt.country = $1)
        AND ($2::text[] IS NULL OR NOT EXISTS (
