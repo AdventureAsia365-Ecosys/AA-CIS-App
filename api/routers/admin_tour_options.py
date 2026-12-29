@@ -20,9 +20,8 @@ from api.core.staff_authz import staff_policy
 
 router = APIRouter(prefix="/admin/tour-options", tags=["admin-tours"], dependencies=[Depends(staff_policy)])
 
-# technical-constant: the most ids of one call. A call through the web ACL holds fewer (a query string of 2,048 bytes is 49
-# ids), so lib/tourIds.ts asks in chunks of 40.
-IDS_MAX = 100
+# A call through the web ACL holds fewer (a query string of 2,048 bytes is 49 ids), so lib/tourIds.ts asks in chunks of 40.
+IDS_MAX = 100   # technical-constant: the most ids of one call
 # The catalogue key as the expression of raw_tours.source_key (CIS 258; indexed), like v1_tours.py: the integration
 # replay skips the file that stores it.
 NAMES_SQL = """
