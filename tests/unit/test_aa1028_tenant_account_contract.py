@@ -33,15 +33,16 @@ from tests.unit.aa976_m2m import OTHER_CLIENT, install_m2m
 
 CONTRACT = Path(__file__).resolve().parents[2] / "docs" / "contracts" / "tenant.entitlements.v1.openapi.yaml"
 DOC = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
-# sha256 of AA-Ecosys docs/contracts/tenant.entitlements.v1.openapi.yaml (info.version 1.15, AA-1443: is_synthetic
-# appended to the TripPlanner catalog view; 1.14 AA-1186: is_pilot appended to it; 1.13 AA-1370: bill_free_reason;
+# sha256 of AA-Ecosys docs/contracts/tenant.entitlements.v1.openapi.yaml (info.version 1.16, AA-1486: intro_text,
+# logo_path, logo_width and logo_height appended to the TripPlanner catalog view; 1.15 AA-1443: is_synthetic appended to
+# it; 1.14 AA-1186: is_pilot appended to it; 1.13 AA-1370: bill_free_reason;
 # 1.12 AA-1191: the Booking currencies view; 1.11 AA-1160: crm_agency and the
 # fallback route appended to the TripPlanner catalog view; 1.10 AA-1116: the quote
 # discount appended to the Booking billing view; 1.9 the option B billing terms; 1.8 AA-1090: custom_domains appended
 # to the TripPlanner catalog view; 1.7 AA-1093: the event account.erasure_requested; 1.6 added is_synthetic to the
 # catalog view only).
 # Update the root file first, copy it here byte for byte, then set this to `sha256sum` of the root file.
-ROOT_CONTRACT_SHA256 = "9f7499cc35deb2f2f1154d791c2c38cdee8d55856f0db351b351799cee5563c2"
+ROOT_CONTRACT_SHA256 = "56164f2b6b6da67d0b3b7b7c2eac77132302e215d01d249c0880e7c0c05471d1"
 
 # Fixed UUIDs (AA-993: parametrize IDs must not change between pytest-xdist workers).
 TENANT = "1028a000-0000-4000-8000-000000000001"

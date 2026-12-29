@@ -213,6 +213,11 @@ CIS `shared` is the master of the tenant account, lifecycle, plans, subscription
   appends `is_synthetic` (`is_canary` true and not the pilot, the rule of `catalog.v_tenant_account_v1`). Outside prod
   TripPlanner erases only rows of a synthetic tenant; before this column it could read the marker only from the
   erasure request view (rows only per request), so every traveller erase apply on Dev was refused.
+  **Agency logo and introduction (AA-1486, contract tenant.entitlements.v1 1.16):** the site row gains `intro_text`,
+  `logo_key`, `logo_sha256`, `logo_width`, `logo_height` (all nullable; the CHECKs are outer bounds, the limits an agency
+  meets are settings that ship with the writer). The same view appends `intro_text`, `logo_path` (relative to the photos
+  CDN root, `?v=` = the first 12 characters of the hash), `logo_width` and `logo_height`; no `logo_sha256` = no logo.
+  Schema only so far: no CIS code writes or reads the columns yet.
   **R8 own domains (AA-1090, CIS 428 + 429, contract tenant.entitlements.v1 1.8; `docs/implementation-notes/AA-1090.md`):**
   `shared.tenant_tripplanner_domain` (one row per custom host of a tenant site; status pending / validating / attaching
   / active / removing / failed; no RLS, rule a allowlist) is edited on Tenant 360 › Subscription › TripPlanner own
