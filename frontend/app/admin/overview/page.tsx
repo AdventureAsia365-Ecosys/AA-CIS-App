@@ -6,8 +6,13 @@
 // activity and quotas to Tenants (tenants/TenantActivity.tsx), cost per app and the paid sources to Spend (its By app
 // and AI & data spend tabs already show them, from the same cost module).
 //
-// Data: ONE call, GET /api/admin/overview/status?range=&from=&to=&compare= (backend api/services/ops_status/, ops.read
-// = admin): every section carries its own as_of and degrades on its own; a signal with no source is "not measured
+// AA-1300 (S327): three tabs. Now (is anything broken: one screen), Trends (charts, changes, cost, AI, forecast) and
+// Reference (services, events, sources, looked up on demand). Only the open tab is mounted, and it asks only for what
+// it shows: GET /api/admin/overview/status?range=&from=&to=&compare=&part= (backend api/services/ops_status/, ops.read
+// = admin). `tab` is in the URL; without it an old link opens the tab of its keys (lib/opsStatusTabs.ts). Every URL
+// write goes through ONE writer (useView), so the kit Tabs run controlled, without their urlParam.
+//
+// Every section carries its own as_of and degrades on its own; a signal with no source is "not measured
 // yet", never green; every limit drawn comes from `thresholds` (cis.ops.status_* settings, Platform › Settings).
 // The view (time range, compare, app / severity / status filters, legends, sorts) lives in the URL
 // (lib/opsStatus.ts), so "Copy link to this view" shares it. A preset range refreshes every minute; a custom one does
@@ -24,48 +29,44 @@
 import { useQuery } from "@tanstack/react-query";
 import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import {
-  Button, ErrorState, LoadingScreen, PageFrame, PageHeader, ToastProvider, apiGet, useFormat, useUrlFilters, SPACE,
+  ApiError, Button, ErrorState, LoadingScreen, PageFrame, PageHeader, Tabs, ToastProvider, apiGet, useFormat,
+  useUrlFilters, SPACE,
 } from "../../_kit";
 import { usePathname } from "next/navigation";
 import {
-  RESET_VIEW, nextViewQuery, parseView, refreshPause, resetViewQuery, statusQuery, type SetView, type StatusResp,
+  RESET_VIEW, STATUS_QUERY_KEY, nextViewQuery, parseView, refreshPause, resetViewQuery, type SetView, type StatusResp,
   type View,
 } from "@/lib/opsStatus";
-import { STATUS_QUERY_KEY } from "./_status/Ack";
-import { AnomalyBanner, ForecastCard } from "./_status/Capacity";
-import { ChangesCard } from "./_status/Changes";
-import { RefreshChip } from "./_status/Views";
-import { AppsCard } from "./_status/Apps";
-import { AiCard, CostCard, JobsCard, ResourcesCard } from "./_status/Panels";
-import { ServicesCard } from "./_status/Services";
-import { SignalsCard } from "./_status/Signals";
-import { DeliveryCard, DrillLinks, EventsCard, SourcesCard } from "./_status/Timeline";
+import {
+  STATUS_TABS, samePart, stayOnTab, tabOf, tabQuery, tabStatusQuery, wholeQueryAfter, type StatusTab,
+} from "@/lib/opsStatusTabs";
+import { NowTab } from "./_status/NowTab";
+import { ReferenceTab } from "./_status/ReferenceTab";
 import { Toolbar } from "./_status/Toolbar";
-import { VerdictCard } from "./_status/Verdict";
-// AA-1142 (P2): availability and error budget, external checks, incidents, by agency
-import { AgenciesCard } from "./_status/Agencies";
-import { ExternalCard } from "./_status/External";
-import { IncidentsCard } from "./_status/Incidents";
-import { SloCard } from "./_status/Slo";
-import { p2Sections } from "@/lib/opsStatusP2";
+import { TrendsTab } from "./_status/TrendsTab";
 import { Freshness, small, useST } from "./_status/ui";
+import { RefreshChip } from "./_status/Views";
 
 const REFRESH_MS = 60_000; // technical-constant: page refresh of a preset range (the server caches its AWS reads)
 
 /** The view in the URL. Reads come from the search params of this render; every write starts from the URL as it is at
  *  that moment (window.location) and goes through the native history.replaceState, which Next.js syncs into
  *  useSearchParams at once (no server round trip). A router.replace only updates the URL after its navigation, so two
- *  quick clicks both started from the old URL and the first was lost. */
-function useView(): { view: View; setView: SetView; reset: () => void; dirty: boolean; apply: (qs: string) => void } {
+ *  quick clicks both started from the old URL and the first was lost. A view change or a reset never moves the person
+ *  to another tab (stayOnTab); an opened saved view does (it goes to the tab of its keys). */
+function useView(): { view: View; setView: SetView; reset: () => void; dirty: boolean; apply: (qs: string) => void;
+  tab: StatusTab; setTab: (tab: string) => void } {
   const { get, params } = useUrlFilters();
   const pathname = usePathname();
   const view = parseView(get);
   const dirty = Object.keys(RESET_VIEW).some((k) => params.has(k));
   const write = (qs: string) => window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname);
+  const stay = (next: string) => write(stayOnTab(window.location.search, next));
   return {
-    view, dirty,
-    setView: (change) => write(nextViewQuery(window.location.search, change)),
-    reset: () => write(resetViewQuery(window.location.search)),
+    view, dirty, tab: tabOf(get),
+    setTab: (key) => write(tabQuery(window.location.search, STATUS_TABS.find((k) => k === key) ?? "now")),
+    setView: (change) => stay(nextViewQuery(window.location.search, change)),
+    reset: () => stay(resetViewQuery(window.location.search)),
     apply: write,
   };
 }
@@ -101,51 +102,25 @@ function Countdown({ updatedAt, live }: { updatedAt: number; live: boolean }) {
   );
 }
 
-function Body({ data, view, setView }: { data: StatusResp; view: View; setView: SetView }) {
-  const s = data.sections;
-  const grid2 = { display: "grid", gap: SPACE.lg, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 460px), 1fr))" };
-  const fresh = { factor: data.thresholds.stale_factor?.value ?? null, nowMs: Date.parse(data.generated_at) };
-  const p2 = p2Sections(data);
-  return (
-    <Freshness.Provider value={fresh}>
-    <div style={{ display: "grid", gap: SPACE.lg, gridTemplateColumns: "minmax(0, 1fr)" }} data-testid="status-body">
-      <AnomalyBanner section={s.anomaly} view={view} />
-      <VerdictCard verdict={data.verdict} view={view} setView={setView} rules={data.acks?.rules}
-        canAck={!!data.viewer?.can_ack} trail={data.acks?.recent ?? []} />
+const TAB_LABEL = { now: "tabNow", trends: "tabTrends", reference: "tabReference" } as const;
+const TAB_BODY = { now: NowTab, trends: TrendsTab, reference: ReferenceTab } as const;
 
-      <IncidentsCard data={data} />
-      <AppsCard section={s.apps} sig={s.signals} view={view} />
-
-      <SloCard section={p2.slo} view={view} />
-      <SignalsCard data={data} view={view} setView={setView} />
-      <ChangesCard section={s.changes} view={view} setView={setView} />
-      <ServicesCard section={s.runtimes} view={view} setView={setView} />
-
-      <ExternalCard section={p2.external} view={view} />
-      <div style={grid2}>
-        <JobsCard section={s.jobs} view={view} setView={setView} />
-        <ResourcesCard section={s.resources} />
-      </div>
-      <div style={grid2}>
-        <CostCard section={s.cost} />
-        <DeliveryCard section={s.delivery} />
-      </div>
-      <AiCard section={s.ai} view={view} setView={setView} />
-
-      <AgenciesCard view={view} />
-      <ForecastCard section={s.forecast} />
-      <EventsCard section={s.events} range={data.range} view={view} setView={setView} />
-      <SourcesCard rows={data.sources} staleFactor={data.thresholds.stale_factor?.value ?? null}
-        pipelines={data.pipelines ?? []} />
-      <DrillLinks />
-    </div>
-    </Freshness.Provider>
-  );
+/** The answer of one tab. An API older than this page may refuse the part (422): then the whole answer, which holds
+ *  every section of the tab. */
+async function readStatus(query: string): Promise<StatusResp> {
+  const read = (q: string) => apiGet<StatusResp>(`/api/admin/overview/status?${q}`, { admin: true });
+  try {
+    return await read(query);
+  } catch (e) {
+    const whole = e instanceof ApiError ? wholeQueryAfter(e, query) : null;
+    if (whole === null) throw e;
+    return read(whole);
+  }
 }
 
-function Content({ res, view, setView }: {
+function Content({ res, tab, view, setView }: {
   res: { data?: StatusResp; isLoading: boolean; isError: boolean; error: unknown; refetch: () => unknown };
-  view: View; setView: SetView;
+  tab: StatusTab; view: View; setView: SetView;
 }) {
   const t = useST();
   if (res.isLoading) return <LoadingScreen message={t("loading")} />;
@@ -154,24 +129,34 @@ function Content({ res, view, setView }: {
       ? <ErrorState message={(res.error as Error)?.message || t("loadFailed")} onRetry={() => res.refetch()} />
       : null;
   }
-  return <Body data={res.data} view={view} setView={setView} />;
+  const { data } = res;
+  const TabBody = TAB_BODY[tab];
+  return (
+    <Freshness.Provider value={{ factor: data.thresholds.stale_factor?.value ?? null, nowMs: Date.parse(data.generated_at) }}>
+      <div style={{ display: "grid", gap: tab === "now" ? SPACE.md : SPACE.lg, gridTemplateColumns: "minmax(0, 1fr)" }}
+        data-testid="status-body">
+        <TabBody data={data} view={view} setView={setView} />
+      </div>
+    </Freshness.Provider>
+  );
 }
 
 function StatusPage() {
   const t = useST();
-  const { view, setView, reset, dirty, apply } = useView();
+  const { view, setView, reset, dirty, apply, tab, setTab } = useView();
   // AA-1141: auto refresh pauses on a custom (or zoomed) range, while the tab is hidden, or by hand
   const hidden = useTabHidden();
   const [manual, setManual] = useState(false);
   const pause = refreshPause(view, hidden, manual);
   const live = pause === null;
-  const q = statusQuery(view);
+  const q = tabStatusQuery(tab, view);
   const res = useQuery({
     queryKey: [STATUS_QUERY_KEY, q],
-    queryFn: () => apiGet<StatusResp>(`/api/admin/overview/status?${q}`, { admin: true }),
+    queryFn: () => readStatus(q),
     refetchInterval: live ? REFRESH_MS : false,
     refetchOnWindowFocus: false,
-    placeholderData: (prev) => prev,
+    // only the same tab's answer: another part lacks this tab's sections
+    placeholderData: (prev, prevQuery) => (samePart(prevQuery?.queryKey[1], q) ? prev : undefined),
   });
   const data = res.data;
   return (
@@ -179,13 +164,16 @@ function StatusPage() {
       <PageHeader title={t("title")} description={t("description")}
         actions={<span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
           <Countdown updatedAt={res.dataUpdatedAt} live={live} />
-          <Button variant="ghost" onClick={() => res.refetch()}>{res.isFetching ? t("refreshing") : t("refresh")}</Button>
+          <Button variant="secondary" size="sm" onClick={() => res.refetch()}>{res.isFetching ? t("refreshing") : t("refresh")}</Button>
         </span>} />
-      <Toolbar view={view} setView={setView} range={data?.range} dirty={dirty} onReset={reset} applyQuery={apply}
+      <Tabs variant="underline" ariaLabel={t("tabsLabel")} testId="status-tabs" active={tab} onChange={setTab}
+        tabs={STATUS_TABS.map((key) => ({ key, label: t(TAB_LABEL[key]) }))} />
+      <Toolbar tab={tab} view={view} setView={setView} range={data?.range} dirty={dirty} onReset={reset} applyQuery={apply}
         historyDays={historyDaysOf(data)}
         refresh={<RefreshChip pause={pause} seconds={REFRESH_MS / 1000} onToggle={() => setManual((m) => !m)} />} />
-      <div style={{ height: 14 }} />
-      <Content res={res} view={view} setView={setView} />
+      <div role="tabpanel" aria-label={t(TAB_LABEL[tab])} data-testid={`status-tab-${tab}`} style={{ marginTop: SPACE.md }}>
+        <Content res={res} tab={tab} view={view} setView={setView} />
+      </div>
     </PageFrame>
   );
 }

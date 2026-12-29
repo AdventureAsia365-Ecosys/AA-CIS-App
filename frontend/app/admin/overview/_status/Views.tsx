@@ -8,7 +8,8 @@ import { useState } from "react";
 import {
   Button, ChipButton, Input, Select, apiErrorMessage, apiGet, apiSend, useToast,
 } from "../../../_kit";
-import { savedViewQuery, viewQueryOf, type PauseReason } from "@/lib/opsStatus";
+import { viewQueryOf, type PauseReason } from "@/lib/opsStatus";
+import { openedViewQuery } from "@/lib/opsStatusTabs";
 import { rowWrap, small, useST } from "./ui";
 
 interface SavedView { id: string; name: string; query: Record<string, string> }
@@ -35,7 +36,7 @@ export function SavedViews({ apply }: { apply: (qs: string) => void }) {
   const open = (id: string) => {
     setPicked(id);
     const v = views.find((x) => x.id === id);
-    if (v) apply(savedViewQuery(window.location.search, v.query));
+    if (v) apply(openedViewQuery(window.location.search, v.query));
   };
   const save = async () => {
     try {

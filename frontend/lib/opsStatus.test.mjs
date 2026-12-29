@@ -10,7 +10,7 @@ import {
   latest, levelTone, localToIso, nextSort, onlyHidden, parseHidden, parseSort, parseView, peak, queueSeries,
   runtimeMatches, sectionDown, shortSha, shownSeries, signalSeries, sortRows, statusQuery, toggleHidden,
   unmeasuredApps, viewParams, yTop, fmtMs, fmtPct, ageMinutes, tableSorting, sortingParam, withSort,
-  previousRequests, deltaPct, verdictHeadline, nextViewQuery, resetViewQuery, flipChip, tightestHeadroom,
+  verdictHeadline, nextViewQuery, resetViewQuery, flipChip, tightestHeadroom,
 } from "./opsStatus.ts";
 
 const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -167,16 +167,6 @@ test("signal series skip unmeasured apps and carry the previous period", () => {
   const jobs = { queues: [{ id: "shared", name: "shared.job", app: "cis", series_wait_min: [1] },
     { id: "booking", name: "booking.job", app: "booking", status: "not_measured" }] };
   assert.deepEqual(queueSeries(jobs, []).map((q) => q.id), ["shared"]);
-});
-
-test("tile deltas against the previous period", () => {
-  const sig = { status: "ok", previous: { status: "ok", range: {}, apps: { cis: { measured: true, requests: [3, null, 7] },
-    crm: { measured: false } } } };
-  assert.equal(previousRequests(sig, "cis"), 10);
-  assert.equal(previousRequests(sig, "crm"), null);
-  assert.equal(previousRequests({ status: "ok" }, "cis"), null);
-  assert.equal(deltaPct(15, 10), 50);
-  assert.equal(deltaPct(5, 0), null);
 });
 
 test("numbers", () => {

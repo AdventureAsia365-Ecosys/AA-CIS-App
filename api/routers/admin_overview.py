@@ -326,9 +326,11 @@ async def get_ecosystem_status(
     from_: str | None = Query(None, alias="from", max_length=40, description="ISO date-time with a zone (custom)"),
     to: str | None = Query(None, max_length=40, description="ISO date-time with a zone (custom)"),
     compare: bool = Query(False, description="add the previous period of the same length to the signals"),
-    part: str | None = Query(None, pattern="^(now|trends)$",
-                             description="only what one tab shows: now (verdict, apps; never compares) or trends "
-                                         "(charts, changes, cost, AI, forecast, jobs); omitted: everything"),
+    part: str | None = Query(None, pattern="^(now|trends|reference)$",
+                             description="only what one tab shows: now (verdict, apps; never compares), trends "
+                                         "(charts, changes, cost, AI, forecast, jobs) or reference (services, "
+                                         "resources, external checks, delivery, events; never compares); omitted: "
+                                         "everything"),
     x_admin_secret: str = Header(None),
 ):
     """The Ecosystem status page (admin-only, ops.read). Every section carries its own ``as_of`` and degrades on its

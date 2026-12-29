@@ -28,30 +28,59 @@ export function stripBox(cells: number, width = 220): React.CSSProperties {
  *  can grey its own "as of" chip once it is older than factor x its refresh time. */
 export const Freshness = createContext<{ factor: number | null; nowMs: number }>({ factor: null, nowMs: 0 });
 
-/** One card of the page: kit Section with the section's own "as of" chip at the right of the header (AA-1141: grey
- *  "stale" once older than cis.ops.status_stale_factor x the section's refresh time, said in words, not by colour). */
+/** Is a card's data older than cis.ops.status_stale_factor x its refresh time? */
+function useStale(asOf: string | null | undefined, refreshS: number | null | undefined): boolean {
+  const fresh = useContext(Freshness);
+  return isStale(asOf, refreshS, fresh.factor, fresh.nowMs);
+}
+
+/** A card's "as of" chip (AA-1141: grey "stale" when old, said in words, not by colour). */
+function AsOf({ at, old, testId }: { at: string; old: boolean; testId: string }) {
+  const t = useST();
+  const { formatDateTime } = useFormat();
+  const { factor } = useContext(Freshness);
+  return (
+    <span data-testid={`${testId}-asof`} title={old && factor ? t("staleNote", factor) : undefined}
+      style={{ ...small, padding: `${SPACE["2xs"]} ${SPACE.sm}`, borderRadius: 999, border: `1px solid ${K.line}`,
+        background: old ? K.line : "transparent" }}>
+      {t("asOf", formatDateTime(at))}{old ? ` · ${t("stale")}` : ""}
+    </span>
+  );
+}
+
+/** One card of the page: kit Section with the section's own "as of" chip at the right of the header. */
 export function Card({ title, testId, asOf, actions, children, stale, refreshS }: {
   title: ReactNode; testId: string; asOf?: string | null; actions?: ReactNode; children: ReactNode; stale?: boolean;
   refreshS?: number | null;
 }) {
-  const t = useST();
-  const { formatDateTime } = useFormat();
-  const fresh = useContext(Freshness);
-  const old = stale || isStale(asOf, refreshS, fresh.factor, fresh.nowMs);
-  const head = (
-    <span style={rowWrap}>
-      {asOf && (
-        <span data-testid={`${testId}-asof`} title={old && fresh.factor ? t("staleNote", fresh.factor) : undefined}
-          style={{ ...small, padding: `${SPACE["2xs"]} ${SPACE.sm}`, borderRadius: 999, border: `1px solid ${K.line}`,
-            background: old ? K.line : "transparent" }}>
-          {t("asOf", formatDateTime(asOf))}{old ? ` · ${t("stale")}` : ""}
-        </span>)}
-      {actions}
-    </span>
-  );
+  const tooOld = useStale(asOf, refreshS);
+  const old = stale || tooOld;
+  const head = <span style={rowWrap}>{asOf && <AsOf at={asOf} old={old} testId={testId} />}{actions}</span>;
   return (
     <Section title={title} actions={head} testId={testId}
       style={{ minWidth: 0, opacity: old ? 0.7 : 1 }} bodyStyle={{ display: "grid", gap: SPACE.md, minWidth: 0 }}>
+      {children}
+    </Section>
+  );
+}
+
+/** AA-1300: a card of the Now tab, which has to fit one screen: no header band, the title and its note on one line with
+ *  the "as of" chip and the actions. */
+export function CompactCard({ title, note, testId, asOf, refreshS, actions, children }: {
+  title: string; note?: ReactNode; testId: string; asOf?: string | null; refreshS?: number | null;
+  actions?: ReactNode; children?: ReactNode;
+}) {
+  const old = useStale(asOf, refreshS);
+  return (
+    <Section testId={testId} style={{ minWidth: 0, opacity: old ? 0.7 : 1 }}
+      bodyStyle={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.sm, padding: `${SPACE.sm} ${SPACE.lg}` }}>
+      <div style={rowWrap}>
+        <h2 style={{ margin: 0, fontSize: TYPE.h3, fontWeight: 600, color: K.ink }}>{title}</h2>
+        {note}
+        <span style={{ ...rowWrap, marginLeft: "auto" }}>
+          {asOf && <AsOf at={asOf} old={old} testId={testId} />}{actions}
+        </span>
+      </div>
       {children}
     </Section>
   );

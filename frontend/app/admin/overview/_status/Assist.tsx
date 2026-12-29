@@ -17,7 +17,7 @@ import { useState } from "react";
 import { PageLink } from "../../../_kit/PageLink";
 import {
   formatUsd, Badge, Button, Drawer, ErrorState, K, LoadingScreen, Tabs, WriteOnly, apiGet, apiSend, useFormat,
-  useT, type Tone, SPACE, TYPE, Fact, FactList, Eyebrow,
+  useT, type Tone, SPACE, TYPE, Fact, FactList,
 } from "../../../_kit";
 import {
   FETCH_TIMEOUT_MS, SIGNALS_PATH, analysePath, autoPath, callText, cardsPath, citedEvidence, confidenceTone, expired,
@@ -27,8 +27,7 @@ import {
 } from "@/lib/opsAssist";
 import { levelTone } from "@/lib/opsStatus";
 import { ASSIST } from "../assist.messages";
-import { AssistLookup } from "./AssistLookup";
-import { CardOutcome, TrackRecord, useRuns } from "./AssistOutcome";
+import { CardOutcome, useRuns } from "./AssistOutcome";
 import { useMayAsk } from "./useMayAsk";
 import { rowWrap, small } from "./ui";
 
@@ -383,7 +382,9 @@ function useAutoAnalysis(range: string) {
   });
 }
 
-/** What the assistant sees that the Needs-attention list does not show yet (an AI connection refusing, a spend jump). */
+/** What the assistant sees that the Needs-attention list does not show yet (an AI connection refusing, a spend jump):
+ *  a closed line with their number (AA-1300: the Now tab fits one screen), nothing when there is none. The automatic
+ *  analysis runs from here, so while Now is open. */
 export function AssistSignals({ attentionIds, range }: { attentionIds: string[]; range: string }) {
   const t = useAT();
   useAutoAnalysis(range);
@@ -396,21 +397,22 @@ export function AssistSignals({ attentionIds, range }: { attentionIds: string[];
     retry: false,
   });
   const extra = extraSignals(res.data?.signals ?? [], attentionIds);
-  if (extra.length === 0) return <><TrackRecord /><AssistLookup /></>;
+  if (extra.length === 0) return null;
   return (
-    <div data-testid="assist-signals" style={{ display: "grid", gap: SPACE.xs }}>
-      <Eyebrow as="span" style={{ marginBottom: 0 }}>{t("signalsTitle")}</Eyebrow>
-      {extra.map((s) => (
-        <div key={s.id} style={{ ...rowWrap, padding: `${SPACE.sm} ${SPACE.md}`, border: `1px dashed ${K.line}`, borderRadius: 8 }}
-          data-testid={`assist-signal-${s.id}`}>
-          <Badge tone={levelTone(s.severity) as Tone}>{s.severity.toUpperCase()}</Badge>
-          <span style={{ fontWeight: 600, color: K.ink, overflowWrap: "anywhere", minWidth: 0 }}>{s.title}</span>
-          <span style={small}>{s.detail}</span>
-          <span style={{ marginLeft: "auto" }}><AssistButton itemId={s.id} title={s.title} range={range} /></span>
-        </div>
-      ))}
-      <TrackRecord />
-      <AssistLookup />
-    </div>
+    <details data-testid="assist-signals">
+      <summary style={{ ...small, cursor: "pointer", fontWeight: 600, color: K.ink }}>
+        {t("signalsCount", extra.length)}</summary>
+      <div style={{ display: "grid", gap: SPACE.xs, marginTop: SPACE.xs }}>
+        {extra.map((s) => (
+          <div key={s.id} style={{ ...rowWrap, padding: `${SPACE.xs} ${SPACE.md}`, border: `1px dashed ${K.line}`, borderRadius: 8 }}
+            data-testid={`assist-signal-${s.id}`}>
+            <Badge tone={levelTone(s.severity) as Tone}>{s.severity.toUpperCase()}</Badge>
+            <span style={{ fontWeight: 600, color: K.ink, overflowWrap: "anywhere", minWidth: 0 }}>{s.title}</span>
+            <span style={small}>{s.detail}</span>
+            <span style={{ marginLeft: "auto" }}><AssistButton itemId={s.id} title={s.title} range={range} /></span>
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }

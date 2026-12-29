@@ -211,9 +211,9 @@ function Chart({ spec, rows, hidden, onHidden, sig, view, setView, c, spanS }: {
 }
 
 function specs(data: StatusResp, view: View, t: ST): ChartSpec[] {
-  const sig = data.sections.signals;
+  const sig: Signals = data.sections.signals ?? { status: "unavailable" };
   const th = data.thresholds;
-  const jobs = data.sections.jobs.data as Jobs | undefined;
+  const jobs: Jobs | undefined = data.sections.jobs?.data;
   const missing = unmeasuredApps(sig, view.apps);
   const lamLimit = th.lambda_p95_limit_ms ?? null;
   const lam = lamLimit?.warn;
@@ -269,7 +269,7 @@ export function SignalsCard({ data, view, setView }: {
 }) {
   const t = useST();
   const c = useChartColors(COLOR_VARS) as Colors;
-  const sig = data.sections.signals;
+  const sig: Signals = data.sections.signals ?? { status: "unavailable" };
   const all = specs(data, view, t);
   const setHidden = (id: ChartId, f: (cur: string[]) => string[]) =>
     setView((v) => ({ hide: { ...v.hide, [id]: f(v.hide[id] ?? []) } }));

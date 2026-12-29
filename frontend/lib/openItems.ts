@@ -198,9 +198,8 @@ export function deployChip(summary: MyWorkSummary | null | undefined): "hold" | 
 
 // ── platform rows from the Ecosystem status page's answer ──────────────────────────────────────────────────────────
 
-/** The status page (where the platform number lives) and the API read it makes by default. */
+/** The status page, where the platform number lives (its default read: lib/opsStatusTabs.ts STATUS_DEFAULT_QUERY). */
 export const STATUS_PAGE = "/admin/overview";
-export const STATUS_DEFAULT_QUERY = "range=24h";
 
 /** SEV1 (a runtime down) is Late, SEV2 (a critical limit, a page alarm, a failed rollout) is Due today, SEV3 is Do. */
 const SEV_BAND: Record<string, NeedsBand> = { sev1: "late", sev2: "due_today", sev3: "do" };

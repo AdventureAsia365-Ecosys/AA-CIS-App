@@ -1,6 +1,6 @@
 "use client";
 // app/admin/today/usePlatformStatus.ts — AA-1254 (journey T1 "one number on every surface"): the platform rows of
-// Today come from the Ecosystem status page's own answer, read with the page's default query and its react-query key,
+// Today come from the Ecosystem status page's own answer, read with the default query of its Now tab and its react-query key,
 // so Today and the status page share one cached answer and one count ("N things need you"). Only for a person who may
 // open the status page, never for the business owner (Engineering hidden). Its own source chip: a slow or failed status
 // read never blanks the CIS rows (root ADR 0025 decision 4.1).
@@ -8,8 +8,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiGet, type NeedsSource } from "../../_kit";
 import type { MyWorkSummary } from "@/lib/myWork";
-import { hidesEngineering, STATUS_DEFAULT_QUERY, STATUS_PAGE } from "@/lib/openItems";
+import { hidesEngineering, STATUS_PAGE } from "@/lib/openItems";
 import { STATUS_QUERY_KEY, type StatusResp } from "@/lib/opsStatus";
+import { STATUS_DEFAULT_QUERY } from "@/lib/opsStatusTabs";
 import { canSeePage, type StaffSubject } from "@/lib/rbac";
 import type { Tabs } from "@/lib/roleTabs";
 
