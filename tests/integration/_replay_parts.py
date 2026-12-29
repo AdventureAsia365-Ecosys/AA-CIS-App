@@ -49,10 +49,10 @@ PARTS = {
     # and the catalog recipe. Part A: shared.photo_public_url, the url_* columns of the two shared photo views and the
     # setting cis.photos.public_host (test_aa1480_photo_public_url_pg applies the whole file).
     "566_": ("-- ── Part A", "-- ── Part B"),
-    # AA-1486 (S327): the unique index of NEXT_cis needs the logo columns of 580 (skipped by the replay). Its
+    # AA-1486 (S327): the unique index of 581 needs the logo columns of 580 (skipped by the replay). Its
     # settings-seed block only: the four planner logo / introduction limits, compiled defaults the settings tests
     # compare with (test_aa1486_planner_brand_pg applies the whole file).
-    "NEXT_cis_": ("-- settings-seed:begin", "-- settings-seed:end"),
+    "581_": ("-- settings-seed:begin", "-- settings-seed:end"),
 }
 
 

@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1486 (S327): the four limits of an agency's planner logo and introduction as settings (CIS 407;
+-- Migration 581: AA-1486 (S327): the four limits of an agency's planner logo and introduction as settings (CIS 407;
 -- tech lead S279: a limit is a setting on Platform › Settings, never a code literal), and one object key per agency.
 --
 -- What:
@@ -11,7 +11,7 @@
 --      The upper bounds of the last two are the CHECKs of CIS 580. Each row carries its label and EN + VI guide (CIS 416).
 --   2. A partial unique index on shared.tenant_tripplanner_site (logo_key): two agencies can never share an object, so an
 --      upload or a removal of one never touches the other's logo. The writer makes a random uuid per agency.
---   3. A post-check, and register NEXT_cis.
+--   3. A post-check, and register 581.
 --
 -- Behaviour on apply. None: the code of this PR serves the same values from the compiled defaults, and no row has a logo
 -- key before that code runs. No data changes. DM-6.1: no personal data. DM-7.1: no new table.
@@ -36,7 +36,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'tenant_tripplanner_site'
                       AND column_name = 'logo_key') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.tenant_tripplanner_site.logo_key missing (apply 580 first)';
+        RAISE EXCEPTION 'migration 581: shared.tenant_tripplanner_site.logo_key missing (apply 580 first)';
     END IF;
 END $$;
 
@@ -71,17 +71,17 @@ BEGIN
                        'cis.tenant.planner_logo_render_px', 'cis.tenant.planner_intro_max_chars')
            AND app = 'cis' AND area = 'tenant' AND approval = 'single' AND enforced
            AND shared.setting_guide_complete(guide)) <> 4 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the four planner brand settings are not the rows of this file';
+        RAISE EXCEPTION 'migration 581: the four planner brand settings are not the rows of this file';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_index i
                     WHERE i.indexrelid = to_regclass('shared.tenant_tripplanner_site_logo_key_uq')
                       AND i.indrelid = 'shared.tenant_tripplanner_site'::regclass AND i.indisunique AND i.indisvalid) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the unique index on logo_key is missing';
+        RAISE EXCEPTION 'migration 581: the unique index on logo_key is missing';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1486: the four planner logo / introduction settings (cis.tenant.planner_*) and one logo '
+VALUES ('581', now(), 'AA-1486: the four planner logo / introduction settings (cis.tenant.planner_*) and one logo '
                       'object key per agency')
 ON CONFLICT (version) DO NOTHING;
 

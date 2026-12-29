@@ -40,7 +40,7 @@ from shared import settings  # noqa: E402
 
 MFILE = glob.glob(os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
                                "*_aa1486_planner_brand_settings.sql"))[0]
-VERSION = "NEXT_cis"
+VERSION = "581"
 INDEX = "shared.tenant_tripplanner_site_logo_key_uq"
 BOUNDS = {"cis.tenant.planner_logo_max_kb": (512, 64, 700), "cis.tenant.planner_logo_max_side_px": (2000, 500, 4000),
           "cis.tenant.planner_logo_render_px": (480, 96, 960), "cis.tenant.planner_intro_max_chars": (300, 50, 600)}
