@@ -13,6 +13,7 @@ import { UP } from "./messages";
 import { PreviewCards } from "./PreviewOutcome";
 import { SelectFiles } from "./SelectFiles";
 import { useImport, type ImportState } from "./useImport";
+import { WaitingReview } from "./WaitingReview";
 
 function Result({ flow }: { flow: ImportState }) {
   const t = useT(UP);
@@ -63,13 +64,14 @@ function StartedFlow({ flow }: { flow: ImportState }) {
   );
 }
 
-export function ImportFlow({ onSaved }: { onSaved: () => void }) {
+export function ImportFlow({ onSaved, refreshKey }: { onSaved: () => void; refreshKey: number }) {
   const flow = useImport(onSaved);
   const { step } = flow;
   return (
     <div>
       <StepIndicator step={step} />
       {step === 1 ? <SelectFiles flow={flow} /> : <StartedFlow flow={flow} />}
+      <WaitingReview openIds={flow.dupBatchIds} refreshKey={refreshKey} onTour={onSaved} />
     </div>
   );
 }

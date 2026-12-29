@@ -16,7 +16,7 @@ export default function UploadPage() {
   return (
     <PageFrame>
       <PageHeader title={t("title")} description={t("subtitle")} />
-      <ImportFlow onSaved={onSaved} />
+      <ImportFlow onSaved={onSaved} refreshKey={refreshKey} />
       {/* AA-1235: the filters read the URL, so the section sits in a Suspense boundary. */}
       <Suspense fallback={null}>
         <RecentImports refreshKey={refreshKey} />

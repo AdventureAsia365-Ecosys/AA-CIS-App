@@ -46,17 +46,17 @@ interface PanelFile<R> {
 }
 type PanelUpdate<R> = { parseResult?: R; tabs?: string[]; status?: "parsed" | "blocked-file" | "error"; parseError?: string };
 
-/** Every tab of a parsed file (nothing for a file that is not parsed or a response without tabs). Ticking tour tabs and
+/** Every tab of a parsed file (nothing for a file that is not read or a response without tabs). Ticking tour tabs and
  * "Preview with these tabs" reads the uploaded file again with exactly those tabs; Commit sends the same list. */
-export function WorkbookTabsPanel<R extends { status: string; tabs?: WorkbookTab[] }>({ file, maxTours, tenantId, onUpdate, onFailed }: {
+export function WorkbookTabsPanel<R extends { status: string; tabs?: WorkbookTab[] }>({ file, tenantId, onUpdate, onFailed }: {
   file: PanelFile<R>;
-  maxTours: number;
   tenantId: string;
   onUpdate: (id: string, update: PanelUpdate<R>) => void;
   /** After a refused preview: the limits may have changed, so the page reads them again. */
   onFailed: () => void;
 }) {
-  const tabs = file.status === "parsed" ? file.parseResult?.tabs ?? [] : [];
+  // AA-1488: also when these tabs were imported before, so the other tabs of the workbook can be chosen.
+  const tabs = file.status === "parsed" || file.status === "blocked-file" ? file.parseResult?.tabs ?? [] : [];
   return tabs.length === 0 ? null : (
     <TabsBody key={(file.tabs ?? []).join("\n")} tabs={tabs} onApply={async (chosen, setBusy) => {
       setBusy(true);
@@ -64,7 +64,7 @@ export function WorkbookTabsPanel<R extends { status: string; tabs?: WorkbookTab
         const res = await fetch("/api/admin/ingest-s3", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ s3_key: file.s3Key, tenant_id: tenantId, max_tours: maxTours, dry_run: true, tabs: chosen }),
+          body: JSON.stringify({ s3_key: file.s3Key, tenant_id: tenantId, dry_run: true, tabs: chosen }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${res.status}`);

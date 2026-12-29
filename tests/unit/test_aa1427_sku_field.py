@@ -172,6 +172,10 @@ async def test_preview_writes_the_tour_without_the_shared_sku_and_warns_with_the
             from services.ingestion.near_duplicate import NearDup
             return NearDup()
 
+        def in_file(self, row):
+            from services.ingestion.near_duplicate import NearDup
+            return NearDup()
+
         def accept(self, row):
             pass
 

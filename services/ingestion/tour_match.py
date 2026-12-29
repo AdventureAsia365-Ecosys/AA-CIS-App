@@ -18,7 +18,7 @@ for a deleted tour. A row matched on Name + country with another Provider is als
 operators really do sell tours of the same name, near_duplicate.py; the staging list's ``matched_other_provider``), and
 its Merge never changes the Provider unless the person takes the sheet's value (the Provider is a conflict of the
 merge plan, uploads.py ``_merge_inputs``). The in-file check (two rows of one file) keeps its Name + Provider key:
-neither row is in the database yet.
+neither row is in the database yet; the second row waits in Duplicate Review against the first one (AA-1488).
 
 The Provider stays an internal field (DB-01): it shows on the staff preview and Duplicate Review only.
 """
@@ -55,6 +55,12 @@ def same_provider(a: Any, b: Any) -> bool:
     Provider is its own value). Duplicate Review uses it for a row matched on Name + country: it then offers Create a
     new tour, and a Merge asks before it changes the Provider (excel_merge ``ask``)."""
     return _provider_key(a) == _provider_key(b)
+
+
+def same_name(a: Any, b: Any) -> bool:
+    """Two tour names as the match compares them (case and outer spaces ignored). AA-1488: a row held for its itinerary
+    alone has another name than its tour."""
+    return str(a or "").lower().strip() == str(b or "").lower().strip()
 
 
 def match_key(row: Mapping[str, Any]) -> tuple[str, str, Optional[str]]:

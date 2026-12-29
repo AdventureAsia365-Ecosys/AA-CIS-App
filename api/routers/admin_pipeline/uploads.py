@@ -93,7 +93,7 @@ async def ingest_s3(
 
     _bucket = req.bucket or bronze_bucket()
     # AA-1307: the limits hold for the preview and the save, before the file is read.
-    max_tours = _refuse_over_limit(upload_limits.tours_to_check, req.max_tours)
+    _refuse_over_limit(upload_limits.tours_to_check, req.max_tours)
     s3_client = _boto3.client("s3", region_name=os.environ.get("AWS_REGION", "us-west-1"))
     _refuse_over_limit(upload_limits.check_stored_size, s3_client, _bucket, req.s3_key)
 
@@ -120,23 +120,17 @@ async def ingest_s3(
 
         pool = request.app.state.pool
         async with pool.acquire() as conn:
-            existing_hash = await conn.fetchrow(
-                "SELECT id, filename FROM silver_aa_internal.raw_sources WHERE file_hash = $1",
-                file_hash,
-            )
-            if existing_hash and existing_hash["filename"]:
-                incoming_name = _clean_filename(req.s3_key)
-                stored_name   = _clean_filename(existing_hash["filename"])
-                if incoming_name == stored_name:
-                    return {
-                        "status":  "blocked",
-                        "reason":  "duplicate_file_hash",
-                        "dry_run": True,
-                        "message": "This file was already uploaded before — content and filename are an exact match.",
-                    }
-
             parser = _ExcelParser(tmp_path, source_file=req.s3_key, tabs=req.tabs)
             records = _unprocessable_on_value_error(parser.parse)
+
+            from services.ingestion.excel_parser import preview_tabs as _preview_tabs
+            from services.ingestion import import_key as _ik
+            # AA-1488: the check of Commit (the same file and tabs, whatever its name); the tabs are answered too, so
+            # the person can choose the others.
+            before = await _ik.imported_before(conn, _ik.import_key(file_hash, parser.tabs))
+            if before:
+                return {"status": "blocked", "reason": "duplicate_file_hash", "dry_run": True,
+                        "message": _ik.imported_message(before, parser.tabs), **_preview_tabs(parser.tabs)}
 
             # AA-1415: one function decides the outcome of every row, in the order of Commit (AA-490, AA-604, AA-1187).
             from services.ingestion.upload_preview import preview_rows as _preview_rows
@@ -145,7 +139,8 @@ async def ingest_s3(
             # AA-690 — Jev ingest gates (same function the Commit path uses). Asked only for rows
             # with itinerary text; in shadow mode they only add notes, nothing is dropped.
             from services.ingestion.jev_gates import assess_rows as _jev_assess
-            candidates = records[:max_tours]
+            # AA-1488: every row Commit writes is checked (a file above the limit is refused by Commit).
+            candidates = records[:upload_limits.limits()["max_tours"]]
             jev_idx = [i for i, r in enumerate(candidates) if (r.get("src_itineraries") or "").strip()]
             jev_list = await _jev_assess([candidates[i] for i in jev_idx], pool, _clean_filename(req.s3_key))
             # AA-690 A0-2 — the same near-duplicate rule the Commit path applies.
@@ -160,12 +155,11 @@ async def ingest_s3(
                 ORDER BY parsed_at DESC LIMIT 20
             """, UUID("00000000-0000-0000-0000-000000000001"))
 
-            from services.ingestion.excel_parser import preview_tabs as _preview_tabs
             return {
                 "status":         "parsed",
                 "dry_run":        True,
                 "batch_id":       None,
-                # AA-1307: the tours in the chosen tabs and how many of them this preview checked (Save takes them all)
+                # AA-1307: the tours in the chosen tabs and how many of them this preview checked (all, up to the limit)
                 "tours_found":    len(records),
                 "tours_checked":  len(candidates),
                 # ready (written), review (held in Duplicate Review), blocked (skipped), warnings (written, empty field)
@@ -202,7 +196,31 @@ async def ingest_s3(
         "rows_parsed":   result.get("rows_parsed"),     # AA-1307: the counts of the file's result card
         "rows_dropped":  result.get("rows_dropped"),    # skipped and failed together; failed = the insert was refused
         "rows_failed":   result.get("rows_failed"),
+        "skipped_rows":  result.get("skipped") or [],        # AA-1488: every row not saved, with its reason
+        "sku_refused":   result.get("sku_refused") or [],    # AA-1427: rows saved without their SKU
     }
+
+
+# ── GET /admin/upload-staging — the imports with rows still waiting (AA-1488) ─
+
+@router.get("/upload-staging")
+async def list_waiting_staging(request: Request, x_admin_secret: str = Header(None)):
+    """The imports whose Duplicate Review is not finished, newest first: a row nobody decided stays here until a person
+    decides it, so the page can open it again after it was closed."""
+    verify_admin_secret(x_admin_secret)
+    async with request.app.state.pool.acquire() as conn:
+        rows = await conn.fetch("""
+            SELECT us.batch_id::text AS batch_id, count(*)::int AS waiting, min(us.created_at) AS created_at,
+                   max(rs.filename) AS filename
+            FROM silver_aa_internal.upload_staging us
+            LEFT JOIN silver_aa_internal.raw_sources rs ON rs.batch_id = us.batch_id
+            WHERE us.decision = 'pending'
+            GROUP BY us.batch_id
+            ORDER BY min(us.created_at) DESC
+        """)
+    return {"imports": [{"batch_id": r["batch_id"], "waiting": r["waiting"], "filename": r["filename"],
+                         "created_at": r["created_at"].isoformat() if r["created_at"] else None} for r in rows],
+            "total": sum(r["waiting"] for r in rows)}
 
 
 # ── GET /admin/upload-staging/{batch_id} — list staged duplicates ────────────
@@ -265,8 +283,11 @@ async def _merge_inputs(conn, staging_id: str) -> tuple:
     owned = em.hand_edited_fields([dict(r) for r in revisions])
     # AA-1187: a row matched on Name + country may name another Provider (a typo, another spelling, or another
     # operator); the merge never changes the tour's Provider unless the person takes the sheet's value.
-    from services.ingestion.tour_match import same_provider
-    ask = () if same_provider(incoming.get("provider"), current["provider"]) else ("provider",)
+    # AA-1488: nor its name, when the row matched on its itinerary.
+    from services.ingestion.tour_match import same_name, same_provider
+    ask = tuple(f for f, same in (
+        ("provider", same_provider(incoming.get("provider"), current["provider"])),
+        ("src_name", same_name(incoming.get("src_name"), current.get("src_name")))) if not same)
     return staging, dict(current), owned, em.plan(dict(current), incoming, owned, ask=ask)
 
 
@@ -406,8 +427,11 @@ async def list_upload_staging(
     says some version of the matched tour was published; `replace_needs_approver` says the caller's Replace / Update
     would be refused (a role that sends tour content for approval, on a published key or one holding a review that
     waits for an approver): the UI then leaves Replace out and explains Merge / Keep both. A display hint only: the
-    decide route refuses on its own (_publish.refuse_replacing)."""
-    from services.ingestion.tour_match import same_provider
+    decide route refuses on its own (_publish.refuse_replacing). AA-1488: `matched_other_name` says the row matched on
+    its itinerary and has another name than the tour; `twice_in_file` says another row of the same file is the same
+    tour, the preview's mark, stored with the row by Commit (the UI offers Create a new tour for both, and says the last
+    Replace wins)."""
+    from services.ingestion.tour_match import same_name, same_provider
     verify_admin_secret(x_admin_secret)
     needs_approver = hold_for_approval_of(request)
     pool = request.app.state.pool
@@ -436,7 +460,8 @@ async def list_upload_staging(
             {_STAGING_KEY_APPROVER_SQL}
             WHERE us.batch_id = $1::uuid
               AND us.decision = 'pending'
-            ORDER BY us.created_at
+            ORDER BY us.created_at, us.parsed_payload->>'source_tab',
+                     (us.parsed_payload->>'source_row_from')::numeric NULLS LAST, us.id
         """, batch_id, list(_held_gate.HELD_SUMMARIES))
 
     def _incoming(r) -> dict:
@@ -461,6 +486,9 @@ async def list_upload_staging(
                                             and bool(r["matched_published"] or r["matched_held"])),
                 "matched_other_provider":  (bool(r["matched_tour_id"])
                                             and not same_provider(incoming.get("provider"), r["provider"])),
+                "matched_other_name":      (bool(r["matched_tour_id"])
+                                            and not same_name(incoming.get("src_name"), r["src_name"])),
+                "twice_in_file":           bool(incoming.get("twice_in_file")),
                 "incoming": incoming,
                 "existing": {
                     "src_name":  r["src_name"],

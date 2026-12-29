@@ -10,8 +10,9 @@ import structlog
 from urllib.parse import unquote_plus
 
 from .excel_parser import ExcelParser
-from .tour_match import match_existing
+from .import_key import import_key, imported_before, release_failed
 from .upload_limits import check_stored_size, check_tours_to_save
+from shared.pg_connection import StableSavepointConnection
 from shared.repository.raw_tour_repository import RawTourRepository
 from shared.repository.raw_source_repository import RawSourceRepository
 from shared.secrets import get_database_url
@@ -60,16 +61,20 @@ def _summarize_drops(insert_failures: list[dict]) -> list[dict]:
     return list(groups.values())
 
 
-async def _write_ingest_details(conn, batch_id: str, rows_parsed: int, rows_landed: int, drops: list[dict]):
+async def _write_ingest_details(conn, batch_id: str, rows_parsed: int, rows_landed: int, drops: list[dict],
+                                skipped: list[dict] | None = None):
     """Ingest-level landed/dropped diagnostics — deliberately NOT written into
     tours_passed/tours_failed (those carry different, already-live semantics downstream:
     tours_passed is recomputed to published-count on export, tours_failed is incremented for
-    S1 quality failures — see migration 091)."""
+    S1 quality failures — see migration 091). AA-1488: ``skipped`` names every row that was not saved,
+    with its reason."""
     details = {
         "rows_parsed":  rows_parsed,
         "rows_landed":  rows_landed,
         "rows_dropped": sum(d["count"] for d in drops),
         "drops":        drops,
+        "skipped":      [{k: x.get(k) for k in ("src_name", "source_tab", "source_row_from", "reason")}
+                         for x in skipped or []],
     }
     await conn.execute("""
         UPDATE shared.pipeline_runs
@@ -84,11 +89,90 @@ def _warn_sku_refused(batch_id: str, refused: list[dict]) -> None:
         logger.warning("aa1427_upload_sku_refused", batch_id=batch_id, rows=[x["row"] for x in refused])
 
 
+async def _assess(records: list[dict], filename: str) -> dict:
+    """AA-690 — Jev ingest gates by row index, the same function the Upload preview uses. Asked only for rows with
+    itinerary text. Only enforced, confident verdicts drop a row. AA-990: Jev's country guess is never written — a
+    tour's country is what its source says (the column, else the file name), so a row with neither stays NULL
+    (country_raw_unresolved / data coverage); the guess is a preview note."""
+    from services.ingestion.jev_gates import assess_rows_standalone
+
+    idx = [i for i, r in enumerate(records) if (r.get("src_itineraries") or "").strip()]
+    return dict(zip(idx, await assess_rows_standalone([records[i] for i in idx], filename)))
+
+
+_STAGE_SQL = """
+    INSERT INTO silver_aa_internal.upload_staging
+        (batch_id, tenant_id, parsed_payload, matched_tour_id, matched_source_group_id, decision)
+    VALUES ($1::uuid, $2::uuid, $3::jsonb, $4::uuid, $5::uuid, 'pending')
+    RETURNING id::text
+"""
+
+
+async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id: str, records: list[dict],
+                     jev_by_row: dict) -> dict:
+    """Write every row of the file where the Upload preview said it goes (``RowPlacer``, one rule for both): a new
+    tour, Duplicate Review (``upload_staging``), or skipped with its reason. Runs in the caller's transaction."""
+    from services.ingestion.near_duplicate import Checker
+    # AA-1427: a new tour never takes a SKU another active tour (or an earlier row) has; same rule as the preview
+    from services.ingestion.upload_preview import FileSkus, RowPlacer, insert_failed_entry
+    from services.tour_lifecycle import insert_new_sources
+
+    placer = RowPlacer(conn, tenant_uuid, Checker(conn, tenant_uuid))
+    file_skus = FileSkus(conn)
+    new_records: list[dict] = []
+    held: list[tuple] = []        # (row, its Placement)
+    skipped: list[dict] = []
+    for r, placed in zip(records, await placer.place_all(records, jev_by_row)):
+        r["source_id"], r["batch_id"] = source_id, batch_id
+        if placed.kind == "blocked":
+            skipped.append(placed.entry)
+        elif placed.kind == "review":
+            held.append((r, placed))
+        else:
+            await file_skus.admit(r)
+            r.update(source_group_id=str(uuid.uuid4()), source_version=1, source_status="active")
+            new_records.append(r)
+
+    # AA-986 L2: new keys only (version 1, live): a plain insert with no lifecycle event (ADR 0015 decision 2).
+    ids, failures = await insert_new_sources(tour_repo, new_records)
+    staged_ids = []
+    for r, placed in held:        # after the insert: a row may match a new tour of this very file (``earlier``)
+        tour_id, group_id = placed.tour_id, placed.group_id
+        if placed.earlier is not None:
+            tour_id = placed.earlier.get("tour_id")      # None when the database refused that row
+            group_id = placed.earlier["source_group_id"] if tour_id else None
+        payload = {**r, "twice_in_file": True} if placed.twice_in_file else r      # read by the staging list
+        staged_ids.append(await conn.fetchval(_STAGE_SQL, batch_id, tenant_uuid, json.dumps(payload, default=str),
+                                              tour_id, group_id))
+    drops = _summarize_drops(failures + [{"identifier": x["src_name"], "reason": x["reason"]} for x in skipped])
+    skipped += [insert_failed_entry(f.get("record") or {"src_name": f["identifier"]}, f["reason"]) for f in failures]
+    return {"ids": ids, "staged_ids": staged_ids, "skipped": skipped, "failed": len(failures), "drops": drops,
+            "sku_refused": file_skus.refused}
+
+
+async def _mark_failed(conn, batch_id: str, error: str) -> None:
+    try:
+        await conn.execute("""
+            UPDATE shared.pipeline_runs
+            SET status = 'ingest_failed',
+                completed_at = NOW(),
+                error_message = $2
+            WHERE batch_id = $1::uuid
+        """, batch_id, error[:2000])
+    except Exception as mark_err:
+        logger.error("pipeline_runs_fail_mark_failed", batch_id=batch_id, error=str(mark_err))
+
+
 async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", tabs: list[str] | None = None) -> dict:
     """Download Excel từ S3, parse, insert bronze.raw_sources → bronze.raw_tours.
 
     AA-1415: ``tabs`` names the tabs to import (the Upload preview's choice); None = the tour tabs (template and
-    block) the parser finds. Price, supplier, duplicate and reference tabs never become tours."""
+    block) the parser finds. Price, supplier, duplicate and reference tabs never become tours.
+
+    AA-1488: nothing is lost silently. The same file is "imported before" only with the same tabs (import_key.py); a row
+    that looks like an existing tour waits in Duplicate Review; every skipped row is in ``skipped`` with its reason; the
+    source, the tours and the held rows are written in one transaction, so a failed import leaves nothing behind and
+    can be tried again."""
 
     # AA-1307: every caller meets the size limit, before the download; the size is stored with the source below.
     file_size_kb = round(check_stored_size(_s3(), s3_bucket, s3_key) / 1024, 1)
@@ -105,202 +189,75 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
     file_hash = compute_file_hash(file_bytes)
     logger.info("file_downloaded", s3_key=s3_key, file_hash=file_hash[:12], seo_mode=seo_mode)
 
-    # TD-2: Dedup check — skip if same file already processed
-    conn_check = await asyncpg.connect(get_database_url())
-    try:
-        existing = await conn_check.fetchrow(
-            "SELECT id, filename FROM silver_aa_internal.raw_sources WHERE file_hash = $1",
-            file_hash,
-        )
-        if existing:
-            logger.info(
-                "dedup_skip",
-                file_hash=file_hash[:12],
-                existing_id=str(existing["id"]),
-                existing_filename=existing["filename"],
-            )
-            return {
-                "status": "skipped_duplicate",
-                "file_hash": file_hash[:12],
-                "existing_source_id": str(existing["id"]),
-            }
-    finally:
-        await conn_check.close()
-
     # Parse Excel
     parser = ExcelParser(tmp_path, source_file=s3_key, tabs=tabs)
     records = parser.parse()
     logger.info("excel_parsed", total_rows=len(records))
-    check_tours_to_save(len(records))   # AA-1307: before the first write, so a refused file leaves nothing behind
 
-    conn = await asyncpg.connect(get_database_url())
+    # TD-2: Dedup check — skip if the same file was already imported with the same tabs (AA-1488)
+    key = import_key(file_hash, parser.tabs)
+
+    def _duplicate(existing) -> dict:
+        logger.info("dedup_skip", file_hash=file_hash[:12], existing_id=str(existing["id"]),
+                    existing_filename=existing["filename"])
+        return {"status": "skipped_duplicate", "file_hash": file_hash[:12], "existing_source_id": str(existing["id"])}
+
+    conn_check = await asyncpg.connect(get_database_url())
+    try:
+        existing = await imported_before(conn_check, key)
+    finally:
+        await conn_check.close()
+    if existing:
+        return _duplicate(existing)
+    check_tours_to_save(len(records))   # AA-1307: before the first write, so a refused file leaves nothing behind
+    jev_by_row = await _assess(records, filename)    # before the transaction: it waits on a model
+
+    conn = await asyncpg.connect(get_database_url(), connection_class=StableSavepointConnection)
     tenant_slug = "aa_internal"  # Phase 1: single tenant
     tenant_uuid = "00000000-0000-0000-0000-000000000001"
 
     source_repo = RawSourceRepository(conn, tenant_slug)
     tour_repo   = RawTourRepository(conn, tenant_uuid)
+    batch_id = str(uuid.uuid4())
 
     try:
-        # 1. Insert raw_source → lấy source_id
-        batch_id_new = str(uuid.uuid4())
-
-        # Insert pipeline_runs first (raw_sources.batch_id FK → pipeline_runs)
+        # pipeline_runs first (raw_sources.batch_id FK → pipeline_runs), outside the transaction: a failed import keeps
+        # its run row with the reason (AA-343).
         await conn.execute("""
             INSERT INTO shared.pipeline_runs
                 (batch_id, tenant_id, s3_source_path, status, tours_total)
             VALUES ($1::uuid, $2::uuid, $3, $4, $5)
             ON CONFLICT (batch_id) DO NOTHING
-        """,
-            batch_id_new,
-            "00000000-0000-0000-0000-000000000001",
-            s3_key,
-            "ingesting",
-            len(records),
-        )
+        """, batch_id, tenant_uuid, s3_key, "ingesting", len(records))
 
-        source_id = await source_repo.insert({
-            "tenant_id":    "00000000-0000-0000-0000-000000000001",
-            "batch_id":     batch_id_new,
-            "filename":     filename,
-            "s3_path":      s3_key,
-            "row_count":    len(records),
-            "file_hash":    file_hash,
-            "file_size_kb": file_size_kb,
-        })
-        logger.info("source_created", source_id=source_id)
+        async with conn.transaction():
+            await release_failed(conn, key)
+            source_id = await source_repo.insert({
+                "tenant_id":    tenant_uuid,
+                "batch_id":     batch_id,
+                "filename":     filename,
+                "s3_path":      s3_key,
+                "row_count":    len(records),
+                "file_hash":    key if records else None,     # nothing was imported: the file may be tried again
+                "file_size_kb": file_size_kb,
+            })
+            logger.info("source_created", source_id=source_id)
 
-        if not records:
-            await source_repo.update_status(source_id, "skipped", row_count=0)
-            await _write_ingest_details(conn, batch_id_new, rows_parsed=0, rows_landed=0, drops=[])
-            return {"status": "skipped", "rows": 0, "source_id": str(source_id)}
+            if not records:
+                await source_repo.update_status(source_id, "skipped", row_count=0)
+                await _write_ingest_details(conn, batch_id, rows_parsed=0, rows_landed=0, drops=[])
+                return {"status": "skipped", "rows": 0, "source_id": str(source_id)}
 
-        # 2. Split records: new vs duplicate (normalized dedup against raw_tours)
-        new_records: list[dict] = []
-        staged_ids: list[str]  = []
-        in_file_drops: list[dict] = []
-        # AA-488 Gap 1: seen_keys tracks (src_name, provider) already assigned to new_records
-        # THIS run — without it, two rows in the same file with an identical key both miss the
-        # DB-existence query below (neither is inserted yet when the second row is checked) and
-        # both land in new_records, creating duplicate raw_tours rows from one upload.
-        seen_keys: set[tuple[str, str]] = set()
-
-        # AA-690 — Jev ingest gates, the same function the Upload preview uses. Asked only for rows
-        # with itinerary text. Only enforced, confident verdicts drop a row. AA-990: Jev's country guess is
-        # never written — a tour's country is what its source says (the column, else the file name), so a
-        # row with neither stays NULL (country_raw_unresolved / data coverage); the guess is a preview note.
-        from services.ingestion.jev_gates import assess_rows_standalone
-        jev_idx = [i for i, r in enumerate(records) if (r.get("src_itineraries") or "").strip()]
-        jev_list = await assess_rows_standalone([records[i] for i in jev_idx], filename)
-        jev_by_row = dict(zip(jev_idx, jev_list))
-        # AA-690 A0-2 — same provider + country + name + itinerary as an existing (or earlier
-        # in-file) tour → skipped, not staged (Nghiệp S206: no manual review for this case).
-        from services.ingestion.near_duplicate import Checker as _NearDupChecker
-        near_dups = _NearDupChecker(conn, tenant_uuid)
-        # AA-1427: a new tour never takes a SKU another active tour (or an earlier row) has; same rule as the preview
-        from services.ingestion.upload_preview import FileSkus
-        file_skus = FileSkus(conn)
-
-        for idx, r in enumerate(records):
-            jev = jev_by_row.get(idx)
-            r["source_id"] = source_id
-            r["batch_id"] = batch_id_new
-            nname, nprov = normalize_group_key(r.get("src_name", ""), r.get("provider"))
-
-            if (nname, nprov) in seen_keys:
-                in_file_drops.append({
-                    "identifier": r.get("src_name") or "unknown",
-                    "reason": "duplicate_in_file",
-                })
-                continue
-
-            # AA-604: skip rows with no itinerary body — they cannot be rewritten by S1
-            # (S1 get_all_tours + acp_contract.v_trip_registry require a non-empty
-            # itinerary), so committing them as 'ingested' only made S0 over-count vs S1
-            # (793 vs 763). Mirrors the dry_run preview's empty_itinerary block so preview
-            # and commit report the identical outcome. Covers POI/attraction rows and
-            # source files lacking itinerary content. Recorded in ingest_details, not a
-            # hard failure.
-            if not (r.get("src_itineraries") or "").strip():
-                in_file_drops.append({
-                    "identifier": r.get("src_name") or "unknown",
-                    "reason": "empty_itinerary",
-                })
-                continue
-
-            # AA-1187: the same rule as the Upload preview (services/ingestion/tour_match.py): same Name and same
-            # Provider, else same Name and same country. A Provider change goes to Duplicate Review, never a new tour.
-            existing = await match_existing(conn, tenant_uuid, r)
-
-            if existing:
-                staging_id = await conn.fetchval("""
-                    INSERT INTO silver_aa_internal.upload_staging
-                        (batch_id, tenant_id, parsed_payload,
-                         matched_tour_id, matched_source_group_id, decision)
-                    VALUES ($1::uuid, $2::uuid, $3::jsonb, $4::uuid, $5, 'pending')
-                    RETURNING id::text
-                """,
-                    batch_id_new,
-                    tenant_uuid,
-                    json.dumps(r, default=str),
-                    str(existing["tour_id"]),
-                    str(existing["source_group_id"]) if existing["source_group_id"] else None,
-                )
-                staged_ids.append(staging_id)
-            elif (near := await near_dups.check(r)).duplicate is not None and near.duplicate.deleted_at is not None:
-                # AA-986 L2 (Q6): a near-duplicate of a tour deleted at S0/A0 is neither skipped nor a new tour on
-                # its own: it goes to Duplicate Review, which shows "deleted on <date>" and offers Restore or Create
-                # a new tour.
-                staging_id = await conn.fetchval("""
-                    INSERT INTO silver_aa_internal.upload_staging
-                        (batch_id, tenant_id, parsed_payload,
-                         matched_tour_id, matched_source_group_id, decision)
-                    VALUES ($1::uuid, $2::uuid, $3::jsonb, $4::uuid, $5, 'pending')
-                    RETURNING id::text
-                """,
-                    batch_id_new,
-                    tenant_uuid,
-                    json.dumps(r, default=str),
-                    near.duplicate.tour_id,
-                    near.duplicate.source_group_id,
-                )
-                staged_ids.append(staging_id)
-            elif near.duplicate is not None:
-                in_file_drops.append({
-                    "identifier": r.get("src_name") or "unknown",
-                    "reason": "duplicate_of_existing",
-                })
-            elif jev is not None and jev.drop_reason:
-                # AA-690: not_a_tour | thin_itinerary — new rows only; a row matching an existing
-                # tour still goes to upload_staging for the human decision above.
-                in_file_drops.append({
-                    "identifier": r.get("src_name") or "unknown",
-                    "reason": jev.drop_reason,
-                })
-            else:
-                await file_skus.admit(r)
-                near_dups.accept(r)
-                seen_keys.add((nname, nprov))
-                r["source_group_id"] = str(uuid.uuid4())
-                r["source_version"]  = 1
-                r["source_status"]   = "active"
-                new_records.append(r)
-
-        # AA-986 L2: new keys only (version 1, live): a plain insert with no lifecycle event (ADR 0015 decision 2).
-        from services.tour_lifecycle import insert_new_sources
-        ids, insert_failures = await insert_new_sources(tour_repo, new_records)
-        await source_repo.update_status(source_id, "done", row_count=len(ids) + len(staged_ids))
-
-        drops = _summarize_drops(insert_failures + in_file_drops)
-        if drops:
-            logger.warning("ingest_rows_dropped", batch_id=batch_id_new, source_file=s3_key,
-                            rows_dropped=len(insert_failures) + len(in_file_drops), drops=drops)
-        await _write_ingest_details(conn, batch_id_new,
-                                     rows_parsed=len(records), rows_landed=len(ids), drops=drops)
-
+            saved = await _save_rows(conn, tour_repo, tenant_uuid, batch_id, source_id, records, jev_by_row)
+            ids, staged_ids, skipped = saved["ids"], saved["staged_ids"], saved["skipped"]
+            await source_repo.update_status(source_id, "done", row_count=len(ids) + len(staged_ids))
+            await _write_ingest_details(conn, batch_id, rows_parsed=len(records), rows_landed=len(ids),
+                                        drops=saved["drops"], skipped=skipped)
+        if skipped:
+            logger.warning("ingest_rows_dropped", batch_id=batch_id, source_file=s3_key, rows_dropped=len(skipped),
+                           drops=saved["drops"])
         logger.info("inserted", count=len(ids), staged=len(staged_ids), source_id=source_id)
-        _warn_sku_refused(batch_id_new, file_skus.refused)
-
-        batch_id = batch_id_new
+        _warn_sku_refused(batch_id, saved["sku_refused"])
 
         return {
             "status":        "done",
@@ -310,26 +267,17 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
             "tours_staged":  len(staged_ids),
             "staged_ids":    staged_ids,
             "source_id":     batch_id,
-            "rows_dropped":  len(insert_failures) + len(in_file_drops),
-            "rows_failed":   len(insert_failures),
-            "sku_refused":   file_skus.refused,
+            "rows_dropped":  len(skipped),
+            "rows_failed":   saved["failed"],
+            "skipped":       skipped,
+            "sku_refused":   saved["sku_refused"],
         }
 
     except Exception as e:
-        if "source_id" in dir():
-            await source_repo.update_status(source_id, "failed", error=str(e))
         logger.error("processing_failed", error=str(e))
-        if "batch_id_new" in dir():
-            try:
-                await conn.execute("""
-                    UPDATE shared.pipeline_runs
-                    SET status = 'ingest_failed',
-                        completed_at = NOW(),
-                        error_message = $2
-                    WHERE batch_id = $1::uuid
-                """, batch_id_new, str(e)[:2000])
-            except Exception as mark_err:
-                logger.error("pipeline_runs_fail_mark_failed", batch_id=batch_id_new, error=str(mark_err))
+        await _mark_failed(conn, batch_id, str(e))
+        if isinstance(e, asyncpg.UniqueViolationError) and (first := await imported_before(conn, key)):
+            return _duplicate(first)     # two saves of the same file at once: the other one was first
         raise
 
     finally:

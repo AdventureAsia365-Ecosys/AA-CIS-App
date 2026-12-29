@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from services.ingestion import handler, tour_match
+from services.ingestion import handler, tour_match, upload_preview
 
 
 @pytest.fixture(autouse=True)
@@ -54,6 +54,7 @@ def _conn():
     conn = AsyncMock()
     conn.fetchrow = AsyncMock(return_value=None)
     conn.fetchval = AsyncMock(return_value="staging-id-1")
+    conn.transaction = MagicMock()          # AA-1488: one transaction per import
     conn.execute = AsyncMock(return_value=None)
     conn.close = AsyncMock(return_value=None)
     return conn
@@ -75,7 +76,7 @@ async def test_commit_stages_a_provider_change_for_duplicate_review_and_inserts_
             patch.object(handler, "get_database_url", return_value="postgresql://fake"), \
             patch.object(handler.asyncpg, "connect", AsyncMock(side_effect=[conn_check, conn_main])), \
             patch.object(handler, "ExcelParser", return_value=parser), \
-            patch.object(handler, "match_existing", AsyncMock(return_value=existing)) as matcher, \
+            patch.object(upload_preview, "match_existing", AsyncMock(return_value=existing)) as matcher, \
             patch.object(handler, "RawSourceRepository") as source_cls, \
             patch.object(handler, "RawTourRepository") as tour_cls, \
             patch("services.tour_lifecycle.insert_new_sources", AsyncMock(return_value=([], []))) as insert:
@@ -113,6 +114,15 @@ def test_merge_plan_asks_for_a_listed_field_even_when_nobody_edited_it():
     # an empty sheet Provider is never asked (an empty cell never erases a value)
     assert em.plan(current, {"provider": "  "}, set(), ask=("provider",)) == {"unchanged": [], "auto": [],
                                                                              "conflicts": []}
+
+
+def test_a_merge_asks_before_it_renames_a_tour_matched_on_its_itinerary():
+    """AA-1488: a row held for its itinerary has another name; the sheet's name never replaces it by itself."""
+    base = {"provider": "Quillon Treks", "src_itineraries": "Day 1 ridge"}
+    plan = _merge_plan({**base, "src_name": "Velmora Ascent"}, {**base, "src_name": "Zorvane Ridge Walk"})
+    assert [c["field"] for c in plan["conflicts"]] == ["src_name"]
+    plan = _merge_plan({**base, "src_name": "ZORVANE ridge walk "}, {**base, "src_name": "Zorvane Ridge Walk"})
+    assert plan["conflicts"] == []
 
 
 class _MergeConn:

@@ -69254,9 +69254,73 @@
         ]
       }
     },
+    "/admin/upload-staging": {
+      "get": {
+        "description": "The imports whose Duplicate Review is not finished, newest first: a row nobody decided stays here until a person\ndecides it, so the page can open it again after it was closed.",
+        "operationId": "list_waiting_staging_admin_upload_staging_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Waiting Staging",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
     "/admin/upload-staging/{batch_id}": {
       "get": {
-        "description": "Return staging rows + existing tour fields for side-by-side comparison. AA-986 L2 (Q6): `existing` carries the\nmatched row's source_status / deleted_at, and `matched_deleted` / `matched_deleted_at` say the matched tour was\ndeleted at S0/A0 (the UI then offers Restore or Create a new tour). AA-1181: `matched_hand_made` says the matched\ntour was made by hand in the content workspace (the UI then offers Bypass or Create a new tour). AA-1187:\n`matched_other_provider` says the row names another Provider than the matched tour (it matched on Name + country):\nthe UI then also offers Create a new tour (another operator's tour of the same name). AA-1401: `matched_published`\nsays some version of the matched tour was published; `replace_needs_approver` says the caller's Replace / Update\nwould be refused (a role that sends tour content for approval, on a published key or one holding a review that\nwaits for an approver): the UI then leaves Replace out and explains Merge / Keep both. A display hint only: the\ndecide route refuses on its own (_publish.refuse_replacing).",
+        "description": "Return staging rows + existing tour fields for side-by-side comparison. AA-986 L2 (Q6): `existing` carries the\nmatched row's source_status / deleted_at, and `matched_deleted` / `matched_deleted_at` say the matched tour was\ndeleted at S0/A0 (the UI then offers Restore or Create a new tour). AA-1181: `matched_hand_made` says the matched\ntour was made by hand in the content workspace (the UI then offers Bypass or Create a new tour). AA-1187:\n`matched_other_provider` says the row names another Provider than the matched tour (it matched on Name + country):\nthe UI then also offers Create a new tour (another operator's tour of the same name). AA-1401: `matched_published`\nsays some version of the matched tour was published; `replace_needs_approver` says the caller's Replace / Update\nwould be refused (a role that sends tour content for approval, on a published key or one holding a review that\nwaits for an approver): the UI then leaves Replace out and explains Merge / Keep both. A display hint only: the\ndecide route refuses on its own (_publish.refuse_replacing). AA-1488: `matched_other_name` says the row matched on\nits itinerary and has another name than the tour; `twice_in_file` says another row of the same file is the same\ntour, the preview's mark, stored with the row by Commit (the UI offers Create a new tour for both, and says the last\nReplace wins).",
         "operationId": "list_upload_staging_admin_upload_staging__batch_id__get",
         "parameters": [
           {

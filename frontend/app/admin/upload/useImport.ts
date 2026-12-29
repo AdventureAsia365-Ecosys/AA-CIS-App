@@ -7,7 +7,7 @@ import { useT, useToast } from "../../_kit";
 import { UP } from "./messages";
 import { previewFile, readLimits, saveFile, storeFile } from "./importApi";
 import {
-  clampTours, filesToSave, flowStep, isBusy, sortChosen, toursAsked, type CommitResponse, type ImportFile, type ReviewOutcome,
+  filesToSave, flowStep, isBusy, sortChosen, type CommitResponse, type ImportFile, type ReviewOutcome,
   type UploadLimits,
 } from "./importFiles";
 
@@ -34,10 +34,8 @@ export function useImport(onSaved: () => void) {
   const [files, setFiles] = useState<ImportFile[]>([]);
   const [started, setStarted] = useState(false);
   const [refused, setRefused] = useState("");
-  const [asked, setAsked] = useState<number | null>(null);
   const [dupBatchIds, setDupBatchIds] = useState<string[]>([]);
   const [review, setReview] = useState<ReviewOutcome>(NO_REVIEW);
-  const maxTours = toursAsked(asked, limits);
 
   const update = useCallback((id: string, change: Partial<ImportFile>) =>
     setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, ...change } : f))), []);
@@ -60,7 +58,7 @@ export function useImport(onSaved: () => void) {
       update(f.id, { status: "uploading", parseError: undefined });
       const s3Key = await storeFile(f.file, { url: (s) => t("uploadUrlFailed", s), put: (s) => t("storeFailed", s) });
       update(f.id, { status: "parsing", s3Key });
-      const parseResult = await previewFile({ s3Key, maxTours, tabs: f.tabs }, (s) => t("parseFailed", s));
+      const parseResult = await previewFile({ s3Key, tabs: f.tabs }, (s) => t("parseFailed", s));
       update(f.id, { status: parseResult.status === "blocked" ? "blocked-file" : "parsed", parseResult });
     } catch (err) {
       update(f.id, { status: "error", parseError: reason(err, t("uploadFailed")) });
@@ -99,11 +97,10 @@ export function useImport(onSaved: () => void) {
 
   const duplicatesOpen = dupBatchIds.length > 0;
   return {
-    files, limits, limitsError, retryLimits, refused, maxTours, dupBatchIds, duplicatesOpen, review, update, add,
+    files, limits, limitsError, retryLimits, refused, dupBatchIds, duplicatesOpen, review, update, add,
     busy: isBusy(files),
     step: flowStep(files, started, duplicatesOpen),
     saveable: filesToSave(files, limits?.max_tours ?? 0),
-    setMaxTours: (n: number) => setAsked(clampTours(n, limits?.max_tours ?? 1)),
     remove: (id: string) => setFiles((prev) => prev.filter((f) => f.id !== id)),
     start: () => { setStarted(true); void Promise.all(files.map(read)); },
     save,
@@ -116,7 +113,7 @@ export function useImport(onSaved: () => void) {
       setReview((prev) => ({ ...prev, waiting: prev.waiting + waiting }));
     },
     reset: () => {
-      setFiles([]); setStarted(false); setRefused(""); setAsked(null); setDupBatchIds([]); setReview(NO_REVIEW);
+      setFiles([]); setStarted(false); setRefused(""); setDupBatchIds([]); setReview(NO_REVIEW);
       void retryLimits();
     },
   };

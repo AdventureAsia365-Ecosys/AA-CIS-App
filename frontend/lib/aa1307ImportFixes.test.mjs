@@ -7,7 +7,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { previewFile, saveFile } from "../app/admin/upload/importApi.ts";
-import * as importFiles from "../app/admin/upload/importFiles.ts";
 import * as tourLink from "../app/admin/s1-rewrite/tourLink.ts";
 
 const path = (rel) => fileURLToPath(new URL(rel, import.meta.url));
@@ -97,22 +96,14 @@ test("without the anchor nothing scrolls, and leaving before the rows are loaded
   assert.deepEqual([left.listeners.size, left.win.location.hash], [0, "#tours-ready"]);
 });
 
-test("a save sends no preview number, so a limit lowered meanwhile cannot refuse it", async (t) => {
+test("neither the preview nor the save sends a number of tours: both take every tour of the tabs", async (t) => {
   const sent = [];
   t.mock.method(globalThis, "fetch", async (_url, init) => { sent.push(JSON.parse(init.body)); return Response.json({ status: "done" }); });
   const failed = (s) => `failed ${s}`;
-  await previewFile({ s3Key: "k", maxTours: 80 }, failed);
-  await saveFile({ s3Key: "k", maxTours: 80, tabs: ["A"] }, failed);
-  assert.deepEqual([sent[0].dry_run, sent[0].max_tours], [true, 80]);
+  await previewFile({ s3Key: "k" }, failed);
+  await saveFile({ s3Key: "k", tabs: ["A"] }, failed);
+  assert.deepEqual([sent[0].dry_run, "max_tours" in sent[0]], [true, false]);
   assert.deepEqual([sent[1].dry_run, "max_tours" in sent[1], sent[1].tabs], [false, false, ["A"]]);
-});
-
-test("the preview number follows the limits in force, also one typed before they changed", () => {
-  const limits = { max_file_mb: 50, default_tours: 50, max_tours: 500 };
-  assert.equal(importFiles.toursAsked(null, limits), 50);
-  assert.equal(importFiles.toursAsked(400, limits), 400);
-  assert.equal(importFiles.toursAsked(400, { ...limits, max_tours: 300 }), 300);
-  assert.equal(importFiles.toursAsked(null, null), 1);
 });
 
 test("the limits are read again on a new import and after a failed preview or save", () => {

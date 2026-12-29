@@ -1,7 +1,7 @@
 "use client";
 // app/admin/upload/DuplicateReview.tsx — the last step of the import: one decision per row that looks like a tour already
-// in CIS (moved out of page.tsx, AA-1307; the decisions and their rules are unchanged: stagingDecisions.ts, MatchNote.tsx,
-// MergePanel.tsx).
+// in CIS (moved out of page.tsx, AA-1307; the decisions and their rules: stagingDecisions.ts, MatchNote.tsx,
+// MergePanel.tsx). AA-1488: no decision is preselected; a row nobody decided stays and can be opened again (WaitingReview).
 
 import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -13,7 +13,7 @@ import { MatchNote } from "./MatchNote";
 import { MergeSlot, type MergeChoice } from "./MergePanel";
 import { UP } from "./messages";
 import { readStaged, sendDecision } from "./sendDecision";
-import { bringsTour, canConfirm, decisionLabels, type Decision, type StagingItem } from "./stagingDecisions";
+import { bringsTour, canConfirm, decidedRows, decisionLabels, type Decision, type StagingItem } from "./stagingDecisions";
 
 const SUMMARY_CHARS = 200;
 const shorten = (s: string | null | undefined) => (s && s.length > SUMMARY_CHARS ? `${s.slice(0, SUMMARY_CHARS)}…` : s);
@@ -38,8 +38,8 @@ function Side({ title, tone, fields, divider }: {
 }
 
 function StagedRow({ item, decision, done, onDecision, onMerge }: {
-  item: StagingItem; decision: Decision; done: boolean;
-  onDecision: (d: Decision) => void; onMerge: (c: MergeChoice) => void;
+  item: StagingItem; decision: Decision | undefined; done: boolean;
+  onDecision: (d: Decision | undefined) => void; onMerge: (c: MergeChoice) => void;
 }) {
   const t = useT(UP);
   const { incoming, existing } = item;
@@ -70,11 +70,12 @@ function StagedRow({ item, decision, done, onDecision, onMerge }: {
           <span aria-hidden style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, flexShrink: 0 }}>{t("decision")}</span>
           <Select
             aria-label={t("decisionFor", name)}
-            value={decision}
-            onChange={(e) => onDecision(e.target.value as Decision)}
+            value={decision ?? ""}
+            onChange={(e) => onDecision((e.target.value || undefined) as Decision | undefined)}
             style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.caption,
               fontFamily: sans, background: K.card, flex: "1 1 200px", minWidth: 0 }}
           >
+            <option value="">{t("decLater")}</option>
             {Object.entries(decisionLabels(item)).map(([val, label]) => <option key={val} value={val}>{t(label)}</option>)}
           </Select>
         </div>
@@ -137,20 +138,21 @@ function Decisions({ items, locked, onDone, onTour }: {
 }) {
   const t = useT(UP);
   const toast = useToast();
-  const [decisions, setDecisions] = useState<Record<string, Decision>>({});   // a row nobody touched is "bypass"
+  const [decisions, setDecisions] = useState<Record<string, Decision | undefined>>({});   // none: it stays here
   const [merges, setMerges] = useState<Record<string, MergeChoice>>({});
   const [submitted, setSubmitted] = useState<Record<string, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const decisionOf = (id: string): Decision => decisions[id] ?? "bypass";
+  const decided = decidedRows(items, decisions, submitted);
+  const left = items.filter((i) => !submitted[i.staging_id]).length;
 
   async function confirmAll() {
     setSubmitting(true);
     setError("");
     const results: Record<string, boolean> = {};
     const failures: string[] = [];
-    for (const item of items.filter((i) => !submitted[i.staging_id])) {
-      const decision = decisionOf(item.staging_id);
+    for (const item of decided) {
+      const decision = decisions[item.staging_id] as Decision;
       const sent = await sendDecision(item, decision, merges[item.staging_id], t("handMadeMatch"));
       if (sent.ok && bringsTour(decision)) onTour();
       results[item.staging_id] = sent.ok;
@@ -160,8 +162,9 @@ function Decisions({ items, locked, onDone, onTour }: {
     setSubmitted((prev) => ({ ...prev, ...results }));
     setSubmitting(false);
     if (Object.values(results).every(Boolean)) {
-      toast.success(t("allApplied"));
-      onDone(0);
+      const waiting = left - decided.length;
+      toast.success(waiting ? t("someWait", waiting) : t("allApplied"));
+      if (!waiting) onDone(0);
     } else {
       setError(failures.length ? t("someFailedList", failures.join("; ")) : t("someFailed"));
     }
@@ -169,7 +172,7 @@ function Decisions({ items, locked, onDone, onTour }: {
 
   function skip() {
     setError("");
-    onDone(items.filter((i) => !submitted[i.staging_id]).length);
+    onDone(left);
   }
 
   return (
@@ -180,7 +183,7 @@ function Decisions({ items, locked, onDone, onTour }: {
         {error && <Callout tone="danger" role="alert" style={{ marginBottom: SPACE.md }}>{error}</Callout>}
         <div style={{ display: "flex", flexDirection: "column", gap: space(5) }}>
           {items.map((item) => (
-            <StagedRow key={item.staging_id} item={item} decision={decisionOf(item.staging_id)} done={!!submitted[item.staging_id]}
+            <StagedRow key={item.staging_id} item={item} decision={decisions[item.staging_id]} done={!!submitted[item.staging_id]}
               onDecision={(d) => setDecisions((prev) => ({ ...prev, [item.staging_id]: d }))}
               onMerge={(c) => setMerges((prev) => ({ ...prev, [item.staging_id]: c }))} />
           ))}
@@ -188,8 +191,8 @@ function Decisions({ items, locked, onDone, onTour }: {
       </Section>
       <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.md }}>
         <Button variant="secondary" disabled={submitting} onClick={skip}>{t("skipLater")}</Button>
-        <Button variant="primary" disabled={!canConfirm(submitting || locked, items, decisions, merges)} onClick={confirmAll}>
-          {submitting ? <><Spinner size={13} /> {t("saving")}</> : <>{t("confirmDecisions", items.length)} <ArrowRight size={14} /></>}
+        <Button variant="primary" disabled={!canConfirm(submitting || locked, items, decisions, merges, submitted)} onClick={confirmAll}>
+          {submitting ? <><Spinner size={13} /> {t("saving")}</> : <>{t("confirmDecisions", decided.length)} <ArrowRight size={14} /></>}
         </Button>
       </div>
     </div>
