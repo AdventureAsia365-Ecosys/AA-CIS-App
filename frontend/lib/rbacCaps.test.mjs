@@ -6,10 +6,12 @@
 //      content_lead minus content.settings.write, plus tenant.read), and a custom role without capabilities nothing;
 //   3. a custom role string alone holds nothing until the admin shell registers its capabilities;
 //   4. the landing page of a custom role follows its capabilities;
-//   5. the bare /admin root sends a staff session to its landing page and a request without one to sign-in.
+//   5. the bare /admin root sends a staff session to its landing page and a request without one to sign-in;
+//      the site root "/" answers the same way (AA-1300: proxy.ts, no page of its own).
 // Run: npm run test:unit.
 
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
@@ -106,4 +108,16 @@ test("5. the bare /admin root: a staff session lands on its landing page, no ses
   assert.equal(adminRootTarget("admin"), "/admin/today");
   assert.equal(adminRootTarget(session), "/admin/today");
   assert.equal(adminRootTarget({ role: "custom_docs", capabilities: ["docs.read"] }), "/admin/docs");
+});
+
+test("5b. the site root / is answered by the proxy like /admin and has no page (AA-1300)", () => {
+  assert.equal(pageRule("/"), undefined);
+  assert.equal(existsSync(new URL("../app/page.tsx", import.meta.url)), false, "app/page.tsx is gone");
+  const proxy = readFileSync(new URL("../proxy.ts", import.meta.url), "utf8");
+  assert.match(proxy, /const SITE_ROOT = "\/";/);
+  assert.match(proxy, /return pathname === SITE_ROOT \|\| pathname === "\/login"/, "the gate runs on /");
+  const rootBranch = proxy.indexOf("if (pathname === ADMIN_ROOT || pathname === SITE_ROOT) return adminRoot(request);");
+  assert.ok(rootBranch > 0, "/ takes the /admin branch");
+  assert.ok(rootBranch < proxy.indexOf("const route = pageRule(pathname);"), "before the deny-by-default lookup");
+  assert.doesNotMatch(proxy, /startsWith\(SITE_ROOT\)/, "every path starts with /");
 });
