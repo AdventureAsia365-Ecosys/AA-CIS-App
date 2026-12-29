@@ -1,4 +1,4 @@
-"""AA-1486 — migration NEXT_cis: the agency's logo and introduction on shared.tenant_tripplanner_site, and
+"""AA-1486 — migration 580: the agency's logo and introduction on shared.tenant_tripplanner_site, and
 catalog.v_tenant_tripplanner_v1 appends intro_text, logo_path, logo_width, logo_height (contract
 tenant.entitlements.v1 1.16).
 
@@ -33,8 +33,8 @@ from test_aa1160_migration_474 import _as, applied_474, cur  # noqa: E402,F401  
 from test_aa1443_migration_tp_synthetic_marker import applied as applied_565  # noqa: E402,F401  (560, 401, 565)
 
 MFILE = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
-                     "NEXT_cis_aa1486_site_brand_columns.sql")
-VERSION = "NEXT_cis"
+                     "580_aa1486_site_brand_columns.sql")
+VERSION = "580"
 TP = t565.TP
 SITE = t379.SITE
 COLUMNS = t565.COLUMNS + ", intro_text text, logo_path text, logo_width integer, logo_height integer"

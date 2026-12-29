@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1486 — an agency's logo and introduction: columns on
+-- Migration 580: AA-1486 — an agency's logo and introduction: columns on
 -- shared.tenant_tripplanner_site, read by TripPlanner through catalog.v_tenant_tripplanner_v1. Schema only: nothing
 -- writes or reads the columns yet.
 --
@@ -40,10 +40,10 @@ SET LOCAL statement_timeout = '1min';
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM shared.schema_versions WHERE version = '565') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: apply 565 first';
+        RAISE EXCEPTION 'migration 580: apply 565 first';
     END IF;
     IF (SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'catalog') IS DISTINCT FROM 'cis_owner' THEN
-        RAISE EXCEPTION 'migration NEXT_cis: schema catalog is not owned by cis_owner (apply 245 first)';
+        RAISE EXCEPTION 'migration 580: schema catalog is not owned by cis_owner (apply 245 first)';
     END IF;
 END $$;
 
@@ -76,17 +76,17 @@ ALTER TABLE shared.tenant_tripplanner_site ADD CONSTRAINT tenant_tripplanner_sit
     OR (logo_key IS NOT NULL AND logo_width IS NOT NULL AND logo_height IS NOT NULL));
 
 COMMENT ON COLUMN shared.tenant_tripplanner_site.intro_text IS
-    'AA-1486 (NEXT_cis): the agency''s own introduction for its planner''s start page: plain text, one paragraph (no '
+    'AA-1486 (580): the agency''s own introduction for its planner''s start page: plain text, one paragraph (no '
     'control characters). NULL = none.';
 COMMENT ON COLUMN shared.tenant_tripplanner_site.logo_key IS
-    'AA-1486 (NEXT_cis): S3 key of the agency''s logo (WebP re-encoded by CIS) in the photos bucket; the uuid is '
+    'AA-1486 (580): S3 key of the agency''s logo (WebP re-encoded by CIS) in the photos bucket; the uuid is '
     'random, not the tenant id. Kept when the logo is removed. Not served: the catalog view derives logo_path from it.';
 COMMENT ON COLUMN shared.tenant_tripplanner_site.logo_sha256 IS
-    'AA-1486 (NEXT_cis): sha256 (hex) of the stored WebP; NULL = no logo is shown.';
+    'AA-1486 (580): sha256 (hex) of the stored WebP; NULL = no logo is shown.';
 COMMENT ON COLUMN shared.tenant_tripplanner_site.logo_width IS
-    'AA-1486 (NEXT_cis): pixel width of the stored WebP.';
+    'AA-1486 (580): pixel width of the stored WebP.';
 COMMENT ON COLUMN shared.tenant_tripplanner_site.logo_height IS
-    'AA-1486 (NEXT_cis): pixel height of the stored WebP.';
+    'AA-1486 (580): pixel height of the stored WebP.';
 
 -- ── 2. What catalog_owner may read (column grants, re-runnable) ──────────────────────────────────────────────────
 GRANT SELECT (intro_text, logo_key, logo_sha256, logo_width, logo_height)
@@ -155,7 +155,7 @@ SELECT t.tenant_id,
 
 COMMENT ON VIEW catalog.v_tenant_tripplanner_v1 IS
     'AA-1038 R5 slices 2-3, AA-1090 R8, AA-1116, AA-1160, AA-1186, AA-1443, AA-1486 (379, 390, 429, 438, 474, '
-    '560, 565, NEXT_cis; contract tenant.entitlements.v1 1.16, root ADR 0019 d10, d11, b4): one row per tenant '
+    '560, 565, 580; contract tenant.entitlements.v1 1.16, root ADR 0019 d10, d11, b4): one row per tenant '
     'with a TripPlanner subscription (kind internal excluded) for the /{slug} site: the slug, the '
     'trading name (brand label), kind, the lifecycle status, in_service (trial, active, past_due), '
     'served (in service and tp.hosted live: answer /{slug} only '
@@ -175,7 +175,7 @@ GRANT SELECT ON catalog.v_tenant_tripplanner_v1 TO tripplanner;
 
 DO $$
 BEGIN
-    RAISE NOTICE 'migration NEXT_cis: as catalog_owner, % TripPlanner tenant(s), % with a logo or an introduction',
+    RAISE NOTICE 'migration 580: as catalog_owner, % TripPlanner tenant(s), % with a logo or an introduction',
         (SELECT count(*) FROM catalog.v_tenant_tripplanner_v1),
         (SELECT count(*) FROM catalog.v_tenant_tripplanner_v1 WHERE intro_text IS NOT NULL OR logo_path IS NOT NULL);
 END $$;
@@ -193,18 +193,18 @@ DECLARE
     site constant text := 'shared.tenant_tripplanner_site';
 BEGIN
     IF (SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = v::regclass) <> 'catalog_owner' THEN
-        RAISE EXCEPTION 'migration NEXT_cis: % is not catalog_owner''s', v;
+        RAISE EXCEPTION 'migration 580: % is not catalog_owner''s', v;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = v::regclass AND 'security_barrier=true' = ANY(reloptions)) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: % is not security_barrier', v;
+        RAISE EXCEPTION 'migration 580: % is not security_barrier', v;
     END IF;
     IF NOT pg_catalog.has_table_privilege('tripplanner', v, 'SELECT') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: tripplanner cannot read %', v;
+        RAISE EXCEPTION 'migration 580: tripplanner cannot read %', v;
     END IF;
     FOREACH r IN ARRAY ARRAY['booking', 'aa_app_user', 'cis_app', 'crm_app'] LOOP
         IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = r)
            AND pg_catalog.has_table_privilege(r, v, 'SELECT') THEN
-            RAISE EXCEPTION 'migration NEXT_cis: % can read % (tripplanner only)', r, v;
+            RAISE EXCEPTION 'migration 580: % can read % (tripplanner only)', r, v;
         END IF;
     END LOOP;
     SELECT string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod), ', ' ORDER BY a.attnum) INTO cols
@@ -216,7 +216,7 @@ BEGIN
                              'ai_sessions_monthly integer, fallback_channel text, fallback_webhook_url text, '
                              'fallback_email text, is_pilot boolean, is_synthetic boolean, intro_text text, '
                              'logo_path text, logo_width integer, logo_height integer' THEN
-        RAISE EXCEPTION 'migration NEXT_cis: % columns are %', v, cols;
+        RAISE EXCEPTION 'migration 580: % columns are %', v, cols;
     END IF;
     SELECT string_agg(a.attname, ',' ORDER BY a.attname) INTO granted
       FROM pg_attribute a
@@ -224,20 +224,20 @@ BEGIN
        AND pg_catalog.has_column_privilege('catalog_owner', a.attrelid, a.attnum, 'SELECT');
     IF granted IS DISTINCT FROM 'intro_text,lead_channel,lead_email,lead_webhook_url,locale,logo_height,logo_key,'
                                 'logo_sha256,logo_width,tenant_id,theme' THEN
-        RAISE EXCEPTION 'migration NEXT_cis: catalog_owner reads % columns %', site, granted;
+        RAISE EXCEPTION 'migration 580: catalog_owner reads % columns %', site, granted;
     END IF;
     IF pg_catalog.has_table_privilege('catalog_owner', site, 'SELECT')
        OR pg_catalog.has_any_column_privilege('catalog_owner', site, 'INSERT, UPDATE')
        OR pg_catalog.has_any_column_privilege('tripplanner', site, 'SELECT, INSERT, UPDATE') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the grants on % are wider than designed', site;
+        RAISE EXCEPTION 'migration 580: the grants on % are wider than designed', site;
     END IF;
     IF pg_catalog.has_schema_privilege('catalog_owner', 'catalog', 'CREATE') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: catalog_owner still has CREATE on schema catalog';
+        RAISE EXCEPTION 'migration 580: catalog_owner still has CREATE on schema catalog';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1486: the agency logo and intro on shared.tenant_tripplanner_site and '
+VALUES ('580', now(), 'AA-1486: the agency logo and intro on shared.tenant_tripplanner_site and '
         'catalog.v_tenant_tripplanner_v1')
 ON CONFLICT (version) DO NOTHING;
 
