@@ -1,4 +1,4 @@
-"""AA-1300 — GET /admin/overview/status?part=now|trends reads and answers only what one tab of the Ecosystem status page
+"""AA-1300 — GET /admin/overview/status?part=now|trends|reference reads and answers only what one tab of the Ecosystem status page
 shows; without ``part`` the answer is the whole build; the verdict of ``now`` is the verdict of the whole build. No DB,
 no AWS: every reader is a stub that records its call. Invented values only."""
 from datetime import datetime, timezone
@@ -122,6 +122,16 @@ async def test_trends_reads_no_previous_period_without_compare(calls):
 
 
 @pytest.mark.asyncio
+async def test_reference_reads_what_is_looked_up_and_has_no_verdict(calls):
+    out = await _build(part="reference", compare=True)
+    shown = {"runtimes", "resources", "events", "delivery", "external"}
+    assert sorted(calls) == sorted(shown | {"signals", "pipelines"})
+    assert set(out) == PART_KEYS | {"pipelines"} and set(out["sections"]) == shown and out["previous"] is None
+    assert {s["section"] for s in out["sources"]} == shown | {"signals"}
+    assert out["pipelines"] == [{"key": "zz"}]
+
+
+@pytest.mark.asyncio
 async def test_the_verdict_of_now_is_the_verdict_of_the_whole_build(calls):
     whole, now = await _build(), await _build(part="now")
     assert now["verdict"] == whole["verdict"] and now["acks"] == whole["acks"]
@@ -164,14 +174,15 @@ def client(monkeypatch):
     return http, build
 
 
-@pytest.mark.parametrize("query,part", [("", None), ("&part=now", "now"), ("&part=trends", "trends")])
+@pytest.mark.parametrize("query,part", [("", None), ("&part=now", "now"), ("&part=trends", "trends"),
+                                        ("&part=reference", "reference")])
 def test_the_route_passes_the_part(client, query, part):
     http, build = client
     assert http.get(f"/admin/overview/status?range=6h{query}").status_code == 200
     assert build.await_args.kwargs["part"] == part
 
 
-@pytest.mark.parametrize("bad", ["reference", "", "NOW", "now,trends"])
+@pytest.mark.parametrize("bad", ["references", "", "NOW", "now,trends"])
 def test_the_route_refuses_an_unknown_part(client, bad):
     http, build = client
     assert http.get("/admin/overview/status", params={"part": bad}).status_code == 422

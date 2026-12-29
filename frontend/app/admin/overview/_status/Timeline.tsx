@@ -210,6 +210,7 @@ export function SourcesCard({ rows, staleFactor, pipelines = [] }: {
   return (
     <Card title={t("sourcesTitle")} testId="status-sources">
       {staleFactor != null && <span style={small}>{t("sourcesNote", staleFactor)}</span>}
+      <span style={small}>{t("sourcesOfTab")}</span>
       <DataTable<SourceRow> tableId="status-sources" data={rows} columns={columns} getRowId={(r) => r.section}
         searchable={false} paginate={false} compact tableMinWidth={620} />
       {pipelines.length > 0 && <Pipelines rows={pipelines} />}

@@ -126,9 +126,13 @@ test("the panel runs no action, uses the kit and is wired on the attention rows"
   assert.ok(outcome.includes('from "../../../_kit"') && outcome.includes("<WriteOnly>"));
   assert.ok(!/method:\s*"(PUT|PATCH|DELETE)"/.test(outcome) && !/card\.(call|dry_run|way_back)/.test(outcome));
   assert.deepEqual([...outcome.matchAll(/apiSend\(([^,]+),/g)].map((m) => m[1].trim()), ["RUNS_PATH"]);
-  assert.ok(src.includes("<CardOutcome") && src.includes("<TrackRecord"));
-  const verdict = read("app/admin/overview/_status/Verdict.tsx");
-  assert.ok(verdict.includes("<AssistButton") && verdict.includes("<AssistSignals"));
+  assert.ok(src.includes("<CardOutcome"));
+  // AA-1300: Now keeps the automatic analysis and its extra signals; the record and the look-up are on Reference only
+  assert.ok(read("app/admin/overview/_status/Attention.tsx").includes("<AssistButton"));
+  assert.ok(read("app/admin/overview/_status/Verdict.tsx").includes("<AssistSignals"));
+  assert.ok(src.includes("useAutoAnalysis(range);") && !/<(TrackRecord|AssistLookup)/.test(src));
+  const reference = read("app/admin/overview/_status/ReferenceTab.tsx");
+  assert.ok(reference.includes("<TrackRecord />") && reference.includes("<AssistLookup />"));
   const msgs = read("app/admin/overview/assist.messages.ts").split("\n").filter((l) => !l.trim().startsWith("//"))
     .join("\n");
   assert.ok(!/AA-\d+/.test(msgs), "no tracker ids in UI copy");
@@ -191,6 +195,5 @@ test("A0 replays: the recorded incidents open in the status page drawer, GET onl
   assert.ok(src.includes('from "../../../_kit"') && src.includes("REPLAYS_PATH") && src.includes("replayPath("));
   assert.ok(!/apiSend|apiPost|method:\s*"/.test(src), "a replay only reads");
   assert.ok(src.includes("at={null}"), "a replayed card has no item: no \"I ran this\"");
-  const verdict = read("app/admin/overview/_status/Verdict.tsx");
-  assert.ok(verdict.includes("<AssistReplays />"));
+  assert.ok(read("app/admin/overview/_status/ReferenceTab.tsx").includes("<AssistReplays />"));
 });

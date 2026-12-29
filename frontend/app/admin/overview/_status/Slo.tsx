@@ -31,6 +31,19 @@ function burnCell(w: BurnWindow | undefined, t: PT) {
   );
 }
 
+/** The error budget left of one app in words with its level; a dash when it is not measured. */
+export function BudgetLeft({ row, warnPct }: { row: SloRow | undefined; warnPct: number }) {
+  const t = useP2();
+  const left = row?.budget_left_pct;
+  if (left == null) return <span style={small}>—</span>;
+  const level = budgetLevel(left, warnPct);
+  return (
+    <span style={{ ...small, color: levelColor(level) }}>
+      <LevelGlyph level={level} />{left <= 0 ? t("budgetSpent") : t("budgetLeft", fmtNum(left))}
+    </span>
+  );
+}
+
 function budgetCell(r: SloRow, warnPct: number, t: PT) {
   const left = r.budget_left_pct;
   const level = budgetLevel(left, warnPct);
@@ -41,9 +54,7 @@ function budgetCell(r: SloRow, warnPct: number, t: PT) {
         <span style={{ display: "block", height: "100%", width: `${budgetBar(left)}%`,
           background: level === "crit" ? K.danger : level === "warn" ? K.amber : K.accent }} />
       </span>
-      <span style={{ ...small, color: levelColor(level) }}>
-        <LevelGlyph level={level} />{left == null ? "—" : left <= 0 ? t("budgetSpent") : t("budgetLeft", fmtNum(left))}
-      </span>
+      <BudgetLeft row={r} warnPct={warnPct} />
     </span>
   );
 }

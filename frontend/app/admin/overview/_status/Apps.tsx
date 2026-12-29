@@ -1,133 +1,95 @@
 "use client";
-// app/admin/overview/_status/Apps.tsx — AA-1140: one tile per app (CIS, TripPlanner, Booking, Partner CRM): overall
-// health (the App health definition), the health check of the sampler, requests / 5xx / 4xx / p95 over the range
-// coloured by the page's limits (cis.ops.status_*; the CIS 4xx without the refused staff session checks, shown under
-// it as their own count, S290), the change against the previous period when compare is on, the
-// deployed commit, readiness and the business activity of the range. A signal with no source says "not measured yet".
+// app/admin/overview/_status/Apps.tsx — AA-1140: the four apps (CIS, TripPlanner, Booking, Partner CRM). AA-1300: one
+// row per app instead of a tile: overall health (the App health definition), readiness, deployed commit, requests, 5xx
+// and p95 of the chosen range coloured by the page's limits (cis.ops.status_*), and the error budget left (the full
+// table is on Trends). A signal with no source says "not measured yet", never green.
 
-import { Badge, K, RADIUS, SPACE, useFormat, type Tone, TYPE } from "../../../_kit";
+import { Badge, DataTable, K, useFormat, useIsPhone, type ColumnDef, type Tone } from "../../../_kit";
 import {
-  deltaPct, fmtMs, fmtPct, inApps, levelTone, previousRequests, shortSha, type AppTile, type Section, type Signals,
-  type View,
+  fmtMs, fmtPct, inApps, levelTone, shortSha, type AppTile, type Section, type Traffic, type View,
 } from "@/lib/opsStatus";
+import { rowHealth } from "@/lib/opsStatusTabs";
+import type { Slo, SloRow } from "@/lib/opsStatusP2";
 import { fmtCount } from "@/lib/numberFormat";
-import { Card, LevelGlyph, NotMeasured, WhenUp, levelColor, num, rowWrap, small, useST } from "./ui";
+import { BudgetLeft, useP2 } from "./Slo";
+import { CompactCard, LevelGlyph, NotMeasured, WhenUp, levelColor, num, small, useST, type ST } from "./ui";
 import { useWords } from "./words";
 
-// One metric: a label on one line (cut with an ellipsis, full text as its title) over a value that never wraps.
-const metricLabel = { fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase",
-  color: K.muted2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
+type Row = AppTile & { slo?: SloRow };
+/** A number of an app whose traffic is measured, else null (sorts last, shows a dash). */
+const measured = (r: Row, pick: (tr: Traffic) => number | null | undefined): number | null =>
+  (r.traffic.status === "ok" ? pick(r.traffic) ?? null : null);
 
-const metricGap = `${SPACE.sm} ${SPACE.md}`;
-const metricPair = { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: metricGap } as const;
-
-function Metric({ label, value, level, sub }: { label: string; value: string; level?: string; sub?: string }) {
+function Value({ text, level, sub }: { text: string; level?: string; sub?: string }) {
   return (
-    <div style={{ minWidth: 0, display: "grid", gap: SPACE["2xs"] }}>
-      <div style={metricLabel} title={label}>{label}</div>
-      <div style={{ ...num, fontSize: TYPE.h3, fontWeight: 600, whiteSpace: "nowrap", color: levelColor(level) }}>
-        <LevelGlyph level={level} />{value}
-      </div>
-      {sub && <div style={{ ...small, fontSize: TYPE.caption }}>{sub}</div>}
-    </div>
-  );
-}
-
-function Delta({ value }: { value: number | null }) {
-  const t = useST();
-  if (value == null) return null;
-  const sign = value > 0 ? "+" : "";
-  return <span style={{ ...small, fontSize: TYPE.caption }} title={t("vsPrevious")}>{`${sign}${value} %`}</span>;
-}
-
-function Traffic({ tile, sig, compare }: { tile: AppTile; sig: Signals; compare: boolean }) {
-  const t = useST();
-  const tr = tile.traffic;
-  if (tr.status === "not_measured") return <NotMeasured reason={tr.reason} />;
-  if (tr.status !== "ok") return <NotMeasured reason={tr.reason} />;
-  const delta = compare ? deltaPct(tr.requests, previousRequests(sig, tile.app)) : null;
-  const few = tr.errors_level === "few" ? t("fewRequests") : undefined;
-  // Two pairs: four across in a wide tile, two by two in a narrow one (the 4-up grid at 1440), never 3 + 1.
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: metricGap }}>
-      <div style={metricPair}>
-        <div style={{ minWidth: 0 }}>
-          <Metric label={t("requests")} value={fmtCount(tr.requests)} /><Delta value={delta} />
-        </div>
-        <Metric label={t("errors5xx")} value={fmtPct(tr.error_rate_pct, 2)} level={tr.errors_level} sub={few} />
-      </div>
-      <div style={metricPair}>
-        {tr.client_error_rate_pct == null
-          ? <Metric label={t("errors4xx")} value="—" />
-          : <Metric label={t("errors4xx")} value={fmtPct(tr.client_error_rate_pct, 2)}
-            level={tr.client_errors_level}
-            sub={tr.session_checks == null ? undefined : t("sessionChecks", fmtCount(tr.session_checks))} />}
-        <Metric label={t("p95")} value={fmtMs(tr.p95_ms)} level={tr.p95_level} />
-      </div>
-    </div>
-  );
-}
-
-function Activity({ tile }: { tile: AppTile }) {
-  const t = useST();
-  const a = tile.activity;
-  if (a.status !== "ok") return <NotMeasured reason={a.reason} />;
-  return (
-    <span style={{ ...small, ...num }}>
-      {t("activity")}: {(a.items ?? []).map((i) => `${i.metric.replace(/_/g, " ")} ${fmtCount(i.n)}`).join(" · ") || "0"}
+    <span style={{ ...num, whiteSpace: "nowrap", color: levelColor(level) }}>
+      <LevelGlyph level={level} />{text}{sub && <span style={small}>{` · ${sub}`}</span>}
     </span>
   );
 }
 
-function Health({ tile }: { tile: AppTile }) {
+const words = (state: string) => state.replace("_", " ");
+
+/** App health, or the health check when that is worse; the check's own state and time are in the tooltip. */
+function HealthCell({ row }: { row: Row }) {
   const t = useST();
   const { formatDateTime } = useFormat();
-  const h = tile.health;
-  if (!h) return <NotMeasured reason={tile.app === "tripplanner" ? t("healthNoCheck") : t("healthNoSample")} />;
+  const { status, unsampled } = rowHealth(row);
+  const check = row.health
+    ? [`${t("healthCheck")}: ${words(row.health.state)}, ${formatDateTime(row.health.sampled_at)}`, row.health.reason]
+    : [t(row.app === "tripplanner" ? "healthNoCheck" : "healthNoSample")];
   return (
-    <span style={rowWrap} title={h.reason ?? undefined}>
-      <Badge tone={levelTone(h.state) as Tone}>{t("health")}: {h.state.replace("_", " ")}</Badge>
-      <span style={small}>{formatDateTime(h.sampled_at)}</span>
+    <span title={[row.overall.reason, ...check].filter(Boolean).join(" · ")} style={{ whiteSpace: "nowrap" }}>
+      <Badge tone={levelTone(status) as Tone}>{words(status)}</Badge>
+      {unsampled && <span style={small}>{` · ${t("healthCheck")}: ${words(unsampled)}`}</span>}
     </span>
   );
 }
 
-function Tile({ tile, sig, compare }: { tile: AppTile; sig: Signals; compare: boolean }) {
-  const t = useST();
-  const w = useWords();
-  return (
-    <div data-testid={`status-app-${tile.app}`} style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md,
-      padding: SPACE.md, background: K.card, display: "grid", gap: SPACE.sm, minWidth: 0 }}>
-      <div style={{ ...rowWrap, justifyContent: "space-between" }}>
-        <span style={{ fontWeight: 700, color: K.ink }}>{w.app(tile.app)}</span>
-        <span title={tile.overall.reason}>
-          <Badge tone={levelTone(tile.overall.status) as Tone}>{tile.overall.status.replace("_", " ")}</Badge></span>
-      </div>
-      <Health tile={tile} />
-      <Traffic tile={tile} sig={sig} compare={compare} />
-      <Activity tile={tile} />
-      <div style={{ ...rowWrap, ...small }}>
-        <span>{t("deployed")}: <code>{shortSha(tile.deployed_sha)}</code></span>
-        <span>{t("ready")}: {tile.ready ?? "—"}</span>
-        {tile.workers != null && <span>{t("workers")}: {tile.workers}</span>}
-      </div>
-    </div>
-  );
+function requestsCell(r: Row) {
+  if (r.traffic.status !== "ok") return <span title={r.traffic.reason}><NotMeasured /></span>;
+  return <Value text={fmtCount(r.traffic.requests)} />;
 }
 
-export function AppsCard({ section, sig, view }: { section: Section<AppTile[]>; sig: Signals; view: View }) {
+function columns(t: ST, budgetHeader: string, range: string, warnPct: number, app: (id: string) => string):
+  ColumnDef<Row>[] {
+  return [
+    { id: "app", header: t("colApp"), accessorFn: (r) => app(r.app),
+      cell: ({ row }) => <b style={{ color: K.ink }}>{app(row.original.app)}</b> },
+    { id: "health", header: t("health"), accessorFn: (r) => rowHealth(r).status, cell: ({ row }) => <HealthCell row={row.original} /> },
+    { id: "ready", header: t("ready"), accessorFn: (r) => r.ready ?? "", cell: ({ row }) => row.original.ready ?? "—" },
+    { id: "commit", header: t("deployed"), accessorFn: (r) => r.deployed_sha ?? "",
+      cell: ({ row }) => <code>{shortSha(row.original.deployed_sha)}</code> },
+    { id: "requests", header: t("inRange", t("requests"), range), accessorFn: (r) => measured(r, (x) => x.requests),
+      cell: ({ row }) => requestsCell(row.original) },
+    { id: "errors", header: t("inRange", t("errors5xx"), range), accessorFn: (r) => measured(r, (x) => x.error_rate_pct),
+      cell: ({ row, getValue }) => <Value text={fmtPct(getValue() as number | null, 2)} level={row.original.traffic.errors_level}
+        sub={row.original.traffic.errors_level === "few" ? t("fewRequests") : undefined} /> },
+    { id: "p95", header: t("inRange", t("p95"), range), accessorFn: (r) => measured(r, (x) => x.p95_ms),
+      cell: ({ row, getValue }) => <Value text={fmtMs(getValue() as number | null)} level={row.original.traffic.p95_level} /> },
+    { id: "budget", header: budgetHeader, accessorFn: (r) => r.slo?.budget_left_pct ?? null,
+      cell: ({ row }) => <BudgetLeft row={row.original.slo} warnPct={warnPct} /> },
+  ];
+}
+
+export function AppsCard({ section, slo, view }: { section: Section<AppTile[]>; slo: Slo | undefined; view: View }) {
   const t = useST();
+  const p2 = useP2();
+  const w = useWords();
+  const phone = useIsPhone();
+  const range = t(`r${view.range}`);
+  // without the objective there is no budget to colour: every cell of that column is then a dash
+  const cols = columns(t, p2("colBudget"), range, slo?.rules.budget_warn_pct ?? 0, w.app);
   return (
-    <Card title={t("appsTitle")} testId="status-apps-card" asOf={section.as_of} refreshS={section.refresh_s}>
+    <CompactCard title={t("appsTitle")} testId="status-apps-card" asOf={section.as_of} refreshS={section.refresh_s}>
       <WhenUp section={section}>
         {(tiles) => (
-          <div style={{ display: "grid", gap: SPACE.md,
-            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))" }}>
-            {tiles.filter((x) => inApps(x.app, view.apps)).map((x) => (
-              <Tile key={x.app} tile={x} sig={sig} compare={view.compare} />))}
-          </div>
+          <DataTable<Row> tableId="status-apps-table" columns={cols} getRowId={(r) => r.app}
+            data={tiles.filter((x) => inApps(x.app, view.apps)).map((x) => ({ ...x, slo: slo?.rows.find((s) => s.app === x.app) }))}
+            rowTestId={(r) => `status-app-${r.app}`} caption={t("appsTitle")} searchable={false} paginate={false} compact
+            tableMinWidth={phone ? undefined : 860} />
         )}
       </WhenUp>
-    </Card>
+    </CompactCard>
   );
 }

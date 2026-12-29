@@ -117,6 +117,9 @@ PARTS: dict[Optional[str], Part] = {
                 shows=("signals", "apps", "anomaly", "slo"), verdict=True),
     "trends": Part(reads=("signals", "jobs", "ai", "cost", "events", "changes", "forecast", "slo"),
                    shows=("signals", "jobs", "ai", "cost", "changes", "forecast", "slo"), previous=True),
+    # signals: read, not shown (the resource tiles are built from its RDS series)
+    "reference": Part(reads=("signals", "runtimes", "resources", "events", "delivery", "external"),
+                      shows=("runtimes", "resources", "events", "delivery", "external"), pipelines=True),
 }
 
 

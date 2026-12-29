@@ -43532,21 +43532,21 @@
             }
           },
           {
-            "description": "only what one tab shows: now (verdict, apps; never compares) or trends (charts, changes, cost, AI, forecast, jobs); omitted: everything",
+            "description": "only what one tab shows: now (verdict, apps; never compares), trends (charts, changes, cost, AI, forecast, jobs) or reference (services, resources, external checks, delivery, events; never compares); omitted: everything",
             "in": "query",
             "name": "part",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "pattern": "^(now|trends)$",
+                  "pattern": "^(now|trends|reference)$",
                   "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "only what one tab shows: now (verdict, apps; never compares) or trends (charts, changes, cost, AI, forecast, jobs); omitted: everything",
+              "description": "only what one tab shows: now (verdict, apps; never compares), trends (charts, changes, cost, AI, forecast, jobs) or reference (services, resources, external checks, delivery, events; never compares); omitted: everything",
               "title": "Part"
             }
           },

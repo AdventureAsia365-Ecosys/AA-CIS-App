@@ -10,6 +10,7 @@ import {
   APP_LABEL, RANGE_KEYS, STATUS_APPS, customProblem, isoToLocal, localToIso, type RangeInfo, type RangeKey,
   type View, type SetView,
 } from "@/lib/opsStatus";
+import type { StatusTab } from "@/lib/opsStatusTabs";
 import { ChipFilter, rowWrap, small, useST, type ST } from "./ui";
 import { SavedViews } from "./Views";
 
@@ -74,8 +75,45 @@ function CopyLink() {
   return <Button size="sm" variant="secondary" onClick={copy}>{copied ? t("copied") : t("copyLink")}</Button>;
 }
 
-export function Toolbar({ view, setView, range, historyDays, dirty, onReset, applyQuery, refresh }: {
-  view: View; setView: SetView; range: RangeInfo | undefined; historyDays: number | null; dirty: boolean;
+/** The app chips: every section but the shared platform rows. */
+function AppChips({ view, setView }: { view: View; setView: SetView }) {
+  const t = useST();
+  return (
+    <>
+      <ChipFilter label={t("apps")} options={STATUS_APPS.map((a) => ({ value: a, label: APP_LABEL[a] }))} value={view.apps}
+        onChange={(f) => setView((v) => ({ apps: f(v.apps) }))} testId="status-apps" />
+      {view.apps.length > 0 && <span style={small}>{t("filteredNote")}</span>}
+    </>
+  );
+}
+
+function Compare({ view, setView }: { view: View; setView: SetView }) {
+  const t = useST();
+  return (
+    <span style={{ ...rowWrap, gap: SPACE.xs }} data-testid="status-compare">
+      <Switch checked={view.compare} onChange={(c) => setView({ compare: c })} label={t("compare")} />
+      <span style={small}>{t("compare")}</span>
+    </span>
+  );
+}
+
+function Links({ views, dirty, onReset, applyQuery }: {
+  views: boolean; dirty: boolean; onReset: () => void; applyQuery: (qs: string) => void;
+}) {
+  const t = useST();
+  return (
+    <span style={{ ...rowWrap, marginLeft: "auto" }}>
+      {views && <SavedViews apply={applyQuery} />}
+      {dirty && <Button size="sm" variant="ghost" onClick={onReset}>{t("resetView")}</Button>}
+      <CopyLink />
+    </span>
+  );
+}
+
+/** AA-1300: Now has one row (range, apps, refresh); Trends adds compare and the saved views. Reset and "Copy link"
+ *  are on every tab. */
+export function Toolbar({ tab, view, setView, range, historyDays, dirty, onReset, applyQuery, refresh }: {
+  tab: StatusTab; view: View; setView: SetView; range: RangeInfo | undefined; historyDays: number | null; dirty: boolean;
   onReset: () => void; applyQuery: (qs: string) => void; refresh?: ReactNode;
 }) {
   const t = useST();
@@ -85,7 +123,8 @@ export function Toolbar({ view, setView, range, historyDays, dirty, onReset, app
     setCustom(false);
     setView({ range: r, from: "", to: "" });
   };
-  const apps = STATUS_APPS.map((a) => ({ value: a, label: APP_LABEL[a] }));
+  const now = tab === "now";
+  const links = <Links views={tab === "trends"} dirty={dirty} onReset={onReset} applyQuery={applyQuery} />;
   return (
     <div data-testid="status-toolbar" role="region" aria-label={t("timeRange")}
       style={{ position: "sticky", top: 0, zIndex: 5, background: K.bg, padding: `${SPACE.sm} 0`, display: "grid", gap: SPACE.sm,
@@ -94,27 +133,17 @@ export function Toolbar({ view, setView, range, historyDays, dirty, onReset, app
         <SegmentedControl<RangeKey> label={t("timeRange")} size="sm" testId="status-range"
           value={custom ? "custom" : view.range} onChange={pick}
           options={RANGE_KEYS.map((r) => ({ value: r, label: t(`r${r}` as Parameters<ST>[0]) as string }))} />
-        <span style={{ ...rowWrap, gap: SPACE.xs }} data-testid="status-compare">
-          <Switch checked={view.compare} onChange={(c) => setView({ compare: c })} label={t("compare")} />
-          <span style={small}>{t("compare")}</span>
-        </span>
-        <RangeRead range={range} />
+        {tab === "trends" && <Compare view={view} setView={setView} />}
+        {now && <AppChips view={view} setView={setView} />}
+        {(!now || view.range === "custom") && <RangeRead range={range} />}
         {refresh}
+        {now && links}
       </div>
       {custom && (
         <CustomRange view={view} historyDays={historyDays} onCancel={() => setCustom(false)}
           onApply={(from, to) => { setCustom(false); setView({ range: "custom", from, to }); }} />
       )}
-      <div style={rowWrap}>
-        <ChipFilter label={t("apps")} options={apps} value={view.apps} onChange={(f) => setView((v) => ({ apps: f(v.apps) }))}
-          testId="status-apps" />
-        {view.apps.length > 0 && <span style={small}>{t("filteredNote")}</span>}
-        <span style={{ ...rowWrap, marginLeft: "auto" }}>
-          <SavedViews apply={applyQuery} />
-          {dirty && <Button size="sm" variant="ghost" onClick={onReset}>{t("resetView")}</Button>}
-          <CopyLink />
-        </span>
-      </div>
+      {!now && <div style={rowWrap}><AppChips view={view} setView={setView} />{links}</div>}
     </div>
   );
 }

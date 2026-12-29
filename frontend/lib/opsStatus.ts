@@ -141,12 +141,13 @@ export interface AckRules { reason_min_chars: number; ack_hours: number; mute_ma
   snooze_hours: number[]; snooze_tomorrow_hour: number }
 export interface SourceRow { section: string; source: string; refresh_s: number; as_of: string | null; state: string;
   reason?: string | null }
+/** AA-1300: an answer holds the sections its `part` shows (no part = all of them), so each one may be missing. */
 export interface StatusResp {
   generated_at: string; environment: string; range: RangeInfo; previous: RangeInfo | null; buckets: string[];
-  verdict: Verdict; thresholds: Record<string, Limit>;
-  sections: { signals: Signals; apps: Section<AppTile[]>; runtimes: Section<{ slo_pct: number; rows: RuntimeRow[] }>;
-    resources: Section<{ tiles: ResourceTile[] }>; jobs: Section<Jobs>; ai: Section<Ai>; cost: Section<Cost>;
-    events: Section<EventRow[]>; delivery: Section<Delivery>;
+  verdict?: Verdict; thresholds: Record<string, Limit>;
+  sections: { signals?: Signals; apps?: Section<AppTile[]>; runtimes?: Section<{ slo_pct: number; rows: RuntimeRow[] }>;
+    resources?: Section<{ tiles: ResourceTile[] }>; jobs?: Section<Jobs>; ai?: Section<Ai>; cost?: Section<Cost>;
+    events?: Section<EventRow[]>; delivery?: Section<Delivery>;
     // AA-1141 (P1)
     changes?: Section<Changes>; forecast?: Section<Forecast>; anomaly?: Section<Anomaly> };
   sources: SourceRow[];
@@ -437,6 +438,11 @@ export function verdictHeadline(v: Pick<Verdict, "status" | "unknown">):
   return { key: "allNormal", tone: "success" };
 }
 
+/** A card's section, or one that says it is not there (the answer of another part or of an older API). */
+export function sectionOr<T>(s: Section<T> | undefined): Section<T> {
+  return s ?? { status: "unavailable" };
+}
+
 export function sectionDown(s: Section<unknown> | null | undefined): boolean {
   return !s || s.status !== "ok";
 }
@@ -554,19 +560,6 @@ export function tickLabel(ms: number, spanS: number, lang: "en" | "vi" = "en"): 
   const locale = lang === "vi" ? "vi-VN" : "en-GB";
   const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false });
   return spanS <= 2 * 86_400 ? time : `${d.toLocaleDateString(locale, { day: "numeric", month: "short" })} ${time}`;
-}
-
-/** Requests of one app in the previous period (the sum of its step counts), null when not measured. */
-export function previousRequests(sig: Signals, app: string): number | null {
-  const p = sig.previous?.apps?.[app];
-  if (!p?.measured || !p.requests) return null;
-  return p.requests.reduce<number>((a, v) => a + (v ?? 0), 0);
-}
-
-/** Change in percent against the previous period; null without a usable previous value. */
-export function deltaPct(cur: number | null | undefined, prev: number | null | undefined): number | null {
-  if (cur == null || prev == null || prev === 0) return null;
-  return Math.round(((cur - prev) / prev) * 1000) / 10;
 }
 
 // ── numbers ─────────────────────────────────────────────────────────────────────────────────────────────────────
