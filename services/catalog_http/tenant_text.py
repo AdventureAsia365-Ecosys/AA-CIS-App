@@ -13,7 +13,8 @@ A 404 carries one reason, checked in this order:
 
 * ``tenant_not_in_service``: no such tenant, the internal one, or an account that is not trial / active / past_due;
 * ``tour_not_served``: the catalogue key is retired, paused, a synthetic test tour, or was never served;
-* ``no_agency_text``: the tour is served and the agency has no publishable text of it (or neither it nor AA names it). AA's text is never the answer.
+* ``no_agency_text``: the tour is served and the agency has no publishable text of it (or neither it nor AA names it).
+  AA's text is never the answer.
 """
 from __future__ import annotations
 

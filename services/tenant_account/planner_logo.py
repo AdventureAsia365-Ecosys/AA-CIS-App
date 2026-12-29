@@ -6,9 +6,9 @@
   decoded, and the pixel sides from the header before any pixel is. The picture is turned upright (EXIF), fitted into
   the render box and re-encoded with its transparency; EXIF, XMP and the colour profile are left out and the original
   file is never stored.
-* One object per agency, ``photos/agency-logos/<random uuid>-logo.webp``: an upload overwrites it, because the task role
-  may not delete outside ``photos/supply/`` and a key per upload would leave public files an erasure cannot find. The
-  uuid is not the tenant id (the URL is public). ``?v=<sha12>`` in the URL gives every picture its own address.
+* One object per agency, ``photos/agency-logos/<random uuid>-logo.webp``: an upload overwrites it, because the task
+  role may not delete outside ``photos/supply/`` and a key per upload would leave public files an erasure cannot find.
+  The uuid is not the tenant id (the URL is public). ``?v=<sha12>`` in the URL gives every picture its own address.
 * A removed logo is closed for the photos CDN with the reject tag (``services/photos/reject_tag.py``); the next upload is
   a new object version without the tag.
 
@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import binascii
 import hashlib
 import io
 import uuid
@@ -75,7 +74,7 @@ class LogoError(ValueError):
     """An upload the logo rules refuse; ``code`` is the contract's reason."""
 
     def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
+        super().__init__(code, message)
         self.code = code
         self.message = message
 
@@ -116,7 +115,7 @@ def decode_upload(image_base64: str, max_kb: int) -> bytes:
         raise too_large
     try:
         data = base64.b64decode(image_base64, validate=True)
-    except (binascii.Error, ValueError):
+    except ValueError:   # binascii.Error is one
         raise _unreadable() from None
     if len(data) > max_bytes:
         raise too_large

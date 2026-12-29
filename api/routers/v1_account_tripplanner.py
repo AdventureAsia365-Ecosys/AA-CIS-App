@@ -16,15 +16,17 @@ only while ``crm.core`` is live) and the planner's look here, with the studio's 
   PUT  /v1/account/tripplanner/logo           {"image_base64": PNG, JPEG or WebP} -> the module (AA-1486)
   DELETE /v1/account/tripplanner/logo         the module, also when there was no logo (AA-1486)
 
-Tenant-JWT-gated (``get_tenant``; the tenant id comes ONLY from the verified token). The PUTs and the DELETE are ``/v1/account``
-writes, so the tenant role middleware lets only the Content studio owner make them (editor and viewer: 403
-``studio_role_forbidden``); every role reads. A "view as tenant" token reaches none of them (not in
+Tenant-JWT-gated (``get_tenant``; the tenant id comes ONLY from the verified token). The PUTs and the DELETE are
+``/v1/account`` writes, so the tenant role middleware lets only the Content studio owner make them (editor and viewer:
+403 ``studio_role_forbidden``); every role reads. A "view as tenant" token reaches none of them (not in
 ``api/core/view_as.READ_ROUTES``). The same checks and the same audit rows as the CRM relay
-(``services/tenant_account/tripplanner_site.py``: ``set_agency_lead_route`` / ``set_appearance`` / ``set_intro`` / ``set_logo`` / ``remove_logo``), the actor being the
-person's studio membership (``membership:<id>``). A refusal is the editor's code: 422 (it names the field), 409
-``tripplanner_not_active`` / ``tenant_offboarded``, 404 ``tenant_not_found``; ``X-Error-Code`` carries it. 503 while the
-site table is missing, and ``logo_store_unavailable`` when the picture store fails (nothing changed). The TripPlanner half of the page (usage, leads, the webhook signing key) is served by the CRM
-API to the same person after it checked this membership with CIS ``tenant.membership.v1`` (AA-Partner).
+(``services/tenant_account/tripplanner_site.py``: ``set_agency_lead_route`` / ``set_appearance`` / ``set_intro`` /
+``set_logo`` / ``remove_logo``), the actor being the person's studio membership (``membership:<id>``). A refusal is
+the editor's code: 422 (it names the field), 409 ``tripplanner_not_active`` / ``tenant_offboarded``, 404
+``tenant_not_found``; ``X-Error-Code`` carries it. 503 while the site table is missing, and ``logo_store_unavailable``
+when the picture store fails (nothing changed). The TripPlanner half of the page (usage, leads, the webhook signing
+key) is served by the CRM API to the same person after it checked this membership with CIS ``tenant.membership.v1``
+(AA-Partner).
 """
 from __future__ import annotations
 
