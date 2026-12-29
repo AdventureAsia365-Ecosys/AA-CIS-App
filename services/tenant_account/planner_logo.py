@@ -6,11 +6,12 @@
   decoded, and the pixel sides from the header before any pixel is. The picture is turned upright (EXIF), fitted into
   the render box and re-encoded with its transparency; EXIF, XMP and the colour profile are left out and the original
   file is never stored.
-* One object per agency, ``photos/agency-logos/<random uuid>-logo.webp``: an upload overwrites it, because the
-  task role may not delete outside ``photos/supply/`` and a key per upload would leave public files an erasure cannot find.
-  The uuid is not the tenant id (the URL is public). ``?v=<sha12>`` in the URL gives every picture its own address.
-* A removed logo is closed for the photos CDN with the reject tag (``services/photos/reject_tag.py``); the next upload is
-  a new object version without the tag.
+* One object per agency, ``photos/agency-logos/<random uuid>-logo.webp``: an upload overwrites it, because the task
+  role may not delete outside ``photos/supply/`` and a key per upload would leave public files an erasure cannot
+  find. The uuid is not the tenant id (the URL is public). ``?v=<sha12>`` in the URL gives every picture its own
+  address.
+* A removed logo is closed for the photos CDN with the reject tag (``services/photos/reject_tag.py``); the next
+  upload is a new object version without the tag.
 
 The limits are settings (:mod:`services.tenant_account.planner_brand_settings`). The rows are written by
 ``services/tenant_account/tripplanner_site.py``. Nothing here logs the picture.
