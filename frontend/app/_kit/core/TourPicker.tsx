@@ -29,14 +29,18 @@ export type TourOption = {
 };
 
 export type TourPickerProps<T extends TourOption = TourOption> =
-  Omit<ComboboxProps<T>, "getKey" | "getLabel" | "renderOption">;
+  Omit<ComboboxProps<T>, "getKey" | "getLabel" | "renderOption"> & {
+    /** Facts that arrive after the search answered (a price label read apart): applied each time a row is drawn. */
+    describe?: (tour: T) => TourOption;
+  };
 
 const tourKey = (tour: TourOption) => tour.id;
 const tourTitle = (tour: TourOption) => tour.title;
 const tourRow = (tour: TourOption) => <TourRow tour={tour} />;
 
-export function TourPicker<T extends TourOption = TourOption>(props: TourPickerProps<T>) {
-  return <Combobox<T> {...props} getKey={tourKey} getLabel={tourTitle} renderOption={tourRow} />;
+export function TourPicker<T extends TourOption = TourOption>({ describe, ...box }: TourPickerProps<T>) {
+  const row = describe ? (tour: T) => tourRow(describe(tour)) : tourRow;
+  return <Combobox<T> {...box} getKey={tourKey} getLabel={tourTitle} renderOption={row} />;
 }
 
 function TourRow({ tour }: { tour: TourOption }) {

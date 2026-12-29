@@ -140,6 +140,16 @@ test("a tour's row shows the fields the app gives and nothing for the others", (
   assert.equal(row({ id: "t-3", title: "Island Lanes", length: "3 days" }).replace(/<[^>]+>/g, ""), "Island Lanes3 days");
 });
 
+test("describe adds the facts that arrive after the search, and never reaches the box", () => {
+  let label = null;
+  const describe = (tour) => ({ ...tour, badge: label ? { tone: "warning", label } : null });
+  const draw = () => kit.TourPicker({ value: null, onChange: noop, search: never, describe }).props;
+  assert.doesNotMatch(render(draw().renderOption(TOUR)), /Simulated price/);
+  label = "Simulated price";
+  assert.match(render(draw().renderOption(TOUR)), /Simulated price/);
+  assert.equal("describe" in draw(), false);
+});
+
 test("the words come in Vietnamese too", () => {
   const { en, vi } = kit.messages;
   assert.deepEqual(Object.keys(vi).sort(), Object.keys(en).sort());
