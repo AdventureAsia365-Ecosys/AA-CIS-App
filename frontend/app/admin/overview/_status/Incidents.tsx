@@ -8,7 +8,7 @@
 // status answer's viewer.can_ack says whether to show the controls). Every write is audited by the API. Kit only.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import {
   Badge, Button, DataTable, Drawer, Field, Input, K, LinkButton, Modal, Select, Textarea, apiErrorMessage, apiGet,
   apiSend, useFormat, useToast, useUnsavedClose, type ColumnDef, type Tone, SPACE, TYPE,
@@ -295,10 +295,10 @@ function OpenIncident({ inc, onOpen }: { inc: Incident; onOpen: (id: number) => 
   const w = useWords();
   const { formatDateTime } = useFormat();
   return (
-    <div style={{ ...rowWrap, minWidth: 0 }} role="listitem" data-testid={`status-incident-${inc.incident_id}`}>
+    <div style={{ ...rowWrap, flex: "1 1 auto", minWidth: 0 }} role="listitem" data-testid={`status-incident-${inc.incident_id}`}>
       <Badge tone={levelTone(inc.severity) as Tone}>{inc.severity.toUpperCase()}</Badge>
       <Badge tone={incidentTone(inc.status)}>{statusWord(inc.status, t)}</Badge>
-      <b style={{ color: K.ink, overflowWrap: "anywhere", minWidth: 0 }}>#{inc.incident_id} {inc.title}</b>
+      <b style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere", minWidth: 0 }}>#{inc.incident_id} {inc.title}</b>
       <span style={small}>
         {[inc.app && w.app(inc.app), inc.owner_name ?? t("someone"), formatDateTime(inc.declared_at)].filter(Boolean).join(" · ")}
       </span>
@@ -330,15 +330,41 @@ function ListState({ data, isError }: { data: IncidentList | undefined; isError:
   return <span style={small} data-testid="status-incidents-none">{t("incNone")}</span>;
 }
 
-function IncidentRows({ all, resolved, onOpen }: { all: Incident[]; resolved: boolean; onOpen: (id: number) => void }) {
-  if (resolved) return <AllIncidents rows={all} onOpen={onOpen} />;
-  const open = all.filter((i) => i.status !== "resolved");
+function OpenIncidents({ open, onOpen }: { open: Incident[]; onOpen: (id: number) => void }) {
   if (open.length === 0) return null;
   return (
-    <div role="list" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.xs }}>
+    <div role="list" style={{ display: "grid", flex: "1 1 auto", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.xs, minWidth: 0 }}>
       {open.map((i) => <OpenIncident key={i.incident_id} inc={i} onOpen={onOpen} />)}
     </div>
   );
+}
+
+/** The open items of the verdict: what "Declare incident" can start from. */
+function openAlerts(data: Pick<StatusResp, "verdict">): AttentionItem[] {
+  return (data.verdict?.attention ?? []).filter((i) => i.status === "open");
+}
+
+function CardActions({ all, resolved, onResolved, canWrite, onDeclare }: {
+  all: Incident[]; resolved: boolean; onResolved: () => void; canWrite: boolean; onDeclare: () => void;
+}) {
+  const t = useP2();
+  return (
+    <>
+      {all.some((i) => i.status === "resolved") && (
+        <LinkButton size="sm" tone="muted" onClick={onResolved} aria-pressed={resolved}>{t("showResolved")}</LinkButton>)}
+      {canWrite && <Button size="sm" variant="secondary" onClick={onDeclare} testId="status-incident-declare">
+        {t("declare")}</Button>}
+    </>
+  );
+}
+
+/** What stands on the title's line: the one open incident, or the state of the list and who may write. */
+function CardNote({ single, data, isError, canWrite }: {
+  single: ReactNode; data: IncidentList | undefined; isError: boolean; canWrite: boolean;
+}) {
+  const t = useP2();
+  if (single) return <>{single}</>;
+  return <><ListState data={data} isError={isError} />{!canWrite && <span style={small}>{t("incReadOnly")}</span>}</>;
 }
 
 /** The incidents card; the controls show only when the status answer says this viewer may act (viewer.can_ack). */
@@ -350,21 +376,18 @@ export function IncidentsCard({ data }: { data: Pick<StatusResp, "verdict" | "vi
   const [resolved, setResolved] = useState(false);
   const res = useQuery({ queryKey: [INCIDENTS_QUERY_KEY],
     queryFn: () => apiGet<IncidentList>("/api/admin/overview/incidents", { admin: true }), refetchInterval: 60_000 });
-  const alerts = (data.verdict?.attention ?? []).filter((i) => i.status === "open");
   const all = res.data?.incidents ?? [];
+  const open = resolved ? [] : all.filter((i) => i.status !== "resolved");
+  const single = open.length === 1;   // one open incident goes on the title's line
+  const list = <OpenIncidents open={open} onOpen={setOpenId} />;
   return (
     <CompactCard title={t("incTitle")} testId="status-incidents"
-      note={<><ListState data={res.data} isError={res.isError} />
-        {!canWrite && <span style={small}>{t("incReadOnly")}</span>}</>}
-      actions={<>
-        {all.some((i) => i.status === "resolved") && (
-          <LinkButton size="sm" tone="muted" onClick={() => setResolved((v) => !v)} aria-pressed={resolved}>
-            {t("showResolved")}</LinkButton>)}
-        {canWrite && <Button size="sm" variant="secondary" onClick={() => setDeclaring(true)}
-          testId="status-incident-declare">{t("declare")}</Button>}
-      </>}>
-      <IncidentRows all={all} resolved={resolved} onOpen={setOpenId} />
-      {declaring && <DeclareDialog items={alerts} range={data.range.key} onClose={() => setDeclaring(false)} />}
+      note={<CardNote single={single && list} data={res.data} isError={res.isError} canWrite={canWrite} />}
+      actions={<CardActions all={all} resolved={resolved} onResolved={() => setResolved((v) => !v)} canWrite={canWrite}
+        onDeclare={() => setDeclaring(true)} />}>
+      {!single && list}
+      {resolved && <AllIncidents rows={all} onOpen={setOpenId} />}
+      {declaring && <DeclareDialog items={openAlerts(data)} range={data.range.key} onClose={() => setDeclaring(false)} />}
       {openId != null && <IncidentDrawer id={openId} canWrite={canWrite} onClose={() => setOpenId(null)} />}
     </CompactCard>
   );

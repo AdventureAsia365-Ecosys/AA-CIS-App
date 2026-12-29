@@ -877,15 +877,18 @@ tours of a filter, most gaps first. `api/services/tours_missing.py` runs the dat
 source that fails is "not known", never 0. The menu entry carries `withTab: "master-content"`: it is not a tab an
 administrator sets, it shows to whoever has Master Content, and a tour's workspace stays outside the tabs.
 **Ecosystem status (AA-1140, S289).** `/admin/overview` is the Ecosystem status page (S285 advisory, mockup v2):
-one verdict and its Needs attention list, app tiles, golden-signal charts with deploy ticks, alarm bands, warn /
-critical lines and headroom, the services grid with an uptime strip against the objective, shared resources, job
-queues and the deploy gate, cost of the month, AI gateway spend against caps, the event timeline, delivery, sources
-and freshness. ONE read, `GET /admin/overview/status` (`ops.read`; backend `api/services/ops_status/`, the 5-minute
+three tabs since AA-1300 (`?tab=`, `frontend/lib/opsStatusTabs.ts`). **Now** fits one 1440x900 screen: one verdict with
+the first `cis.ops.status_now_items` Needs attention rows, open incidents, one row per app. **Trends**: golden-signal
+charts with deploy ticks, alarm bands, warn / critical lines and headroom, what changed, availability and error budget,
+job queues and the deploy gate, cost of the month, AI gateway spend against caps, agencies, the capacity forecast, saved
+views. **Reference**: the services grid with an uptime strip against the objective, external checks, shared resources,
+delivery, the event timeline, the assistant's look-up and record, sources and freshness. Only the open tab is read:
+`GET /admin/overview/status?part=now|trends|reference` (no `part` = everything; `ops.read`; backend `api/services/ops_status/`, the 5-minute
 sampler job `ops_status_sample` writing `acp_shared.ops_sample` / `ops_event`, CIS 475); every section has its own
 `as_of`, a signal with no source is "not measured yet" (never green), every limit is a `cis.ops.status_*` setting
 (`shared/ops_status_thresholds.py`). The CIS client error rate leaves out the refused staff session checks (the 401s
-of `/auth/verify-admin`, counted per 5 minutes in Redis by `api/services/ops_status/session_checks.py`) and shows them
-as their own count under the 4xx rate (S290); every other 4xx stays in the rate. Page `frontend/app/admin/overview/page.tsx` + `_status/`, pure helpers and the
+of `/auth/verify-admin`, counted per 5 minutes in Redis by `api/services/ops_status/session_checks.py`; S290); every
+other 4xx stays in the rate. The answer carries both; the page shows the rate only as an attention item. Page `frontend/app/admin/overview/page.tsx` + `_status/`, pure helpers and the
 URL view state (range, compare, app / severity / status filters, legends, sorts) in `frontend/lib/opsStatus.ts`; smoke
 `tests/e2e/smoke/aa1140-ecosystem-status.spec.ts`. The old Overview content moved: the pipeline funnel and content
 counts to Data coverage (`data-coverage/ContentPipeline.tsx`), tenant activity and quota outliers to Tenants

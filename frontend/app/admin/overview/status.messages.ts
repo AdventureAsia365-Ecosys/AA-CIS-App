@@ -8,8 +8,7 @@ import { defineMessages } from "../../_kit/core/i18n";
 export const STATUS = defineMessages(
   {
     title: "Ecosystem status",
-    description: "Is anything broken or about to break in CIS, TripPlanner, Booking or the partner CRM, and what "
-      + "happened over the chosen time range.",
+    description: "What is broken or about to break in CIS, TripPlanner, Booking and the partner CRM.",
     refresh: "Refresh",
     refreshing: "Refreshing…",
     updated: (time: string) => `Updated ${time}`,
@@ -38,7 +37,7 @@ export const STATUS = defineMessages(
     apps: "Apps",
     allApps: "All apps",
     filteredNote: "Shared platform items always show.",
-    copyLink: "Copy link to this view",
+    copyLink: "Copy link",
     copied: "Link copied",
     resetView: "Reset view",
     showing: (from: string, to: string, step: string) => `${from} – ${to} · step ${step}`,
@@ -349,8 +348,7 @@ export const STATUS = defineMessages(
   },
   {
     title: "Trạng thái hệ sinh thái",
-    description: "CIS, TripPlanner, Booking hoặc CRM đối tác có gì hỏng hay sắp hỏng không, và điều gì đã xảy ra "
-      + "trong khoảng thời gian đã chọn.",
+    description: "Điều gì đang hỏng hoặc sắp hỏng ở CIS, TripPlanner, Booking và CRM đối tác.",
     refresh: "Làm mới",
     refreshing: "Đang làm mới…",
     updated: (time: string) => `Cập nhật ${time}`,
@@ -377,7 +375,7 @@ export const STATUS = defineMessages(
     apps: "Ứng dụng",
     allApps: "Mọi ứng dụng",
     filteredNote: "Mục nền tảng dùng chung luôn hiện.",
-    copyLink: "Sao chép liên kết của chế độ xem này",
+    copyLink: "Sao chép liên kết",
     copied: "Đã sao chép liên kết",
     resetView: "Đặt lại chế độ xem",
     showing: (from: string, to: string, step: string) => `${from} – ${to} · bước ${step}`,

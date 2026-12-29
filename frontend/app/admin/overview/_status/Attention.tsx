@@ -4,9 +4,9 @@
 // as the setting cis.ops.status_now_items says, lib/opsStatusTabs.ts firstRows) and "Show all (n)" lists every one.
 // The headline above counts ALL items, so a row that is not listed is never a hidden problem.
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { PageLink } from "../../../_kit/PageLink";
-import { Badge, K, LinkButton, useFormat, useIsPhone, type Tone, SPACE } from "../../../_kit";
+import { Badge, K, LinkButton, useFormat, useIsPhone, type Tone, SPACE, TYPE } from "../../../_kit";
 import { stripInternalRefs } from "@/lib/issueIds";
 import {
   APP_LABEL, ITEM_STATES, SEVERITIES, countBy, filterAttention, isDrillItem as isDrill, levelTone, parseSort,
@@ -74,13 +74,13 @@ function ItemRow({ item, range, rules, canAck }: {
     : { whiteSpace: "nowrap" as const, overflow: "hidden", textOverflow: "ellipsis" };
   return (
     <div role="listitem" data-testid={`status-att-${item.id}`}
-      style={{ display: "grid", gap: SPACE.xs, padding: `${SPACE["2xs"]} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 8,
+      style={{ display: "grid", gap: SPACE.xs, padding: `${phone ? SPACE.sm : SPACE["2xs"]} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 8,
         background: K.card, minWidth: 0 }}>
       <div style={rowWrap}>
         <Badge tone={levelTone(item.severity) as Tone}>{item.severity.toUpperCase()}</Badge>
         <Badge tone="neutral" dot={false}>{w.app(item.app)}</Badge>
         {item.status !== "open" && <Badge tone="info" dot={false}>{stateLabel(item.status, t)}</Badge>}
-        <span style={{ flex: "1 1 240px", minWidth: 0, fontWeight: 600, color: K.ink, ...cut }} title={title}
+        <span style={{ flex: "1 1 240px", minWidth: 0, fontSize: TYPE.small, fontWeight: 600, color: K.ink, ...cut }} title={title}
           data-testid={`status-att-${item.id}-title`}>{title}</span>
         {item.since && <span style={small}>{t("since", formatDateTime(item.since))}</span>}
         <LinkButton size="sm" tone="muted" aria-expanded={open} aria-controls={`status-att-${item.id}-more`}
@@ -129,33 +129,50 @@ function DrillToggle({ count, shown, onToggle }: { count: number; shown: boolean
   );
 }
 
-export function Attention({ items, limit, view, setView, rules, canAck, drills, onDrills }: {
+/** The items of the apps in view (a drill item only when drills are shown), the rows the filters leave in the chosen
+ *  order, and the first of them. */
+function listOf(items: AttentionItem[], view: View, drills: boolean, limit: number | null | undefined) {
+  const scoped = filterAttention(items.filter((i) => drills || !isDrill(i)), { apps: view.apps, sev: [], st: [] });
+  const sort = parseSort(view.sort.att, SORT_DEFAULT);
+  const rows = sortRows(filterAttention(scoped, view), sortValue(sort.col), sort.dir);
+  return { scoped, rows, first: firstRows(rows, limit),
+    inUse: [view.sev.length, view.st.length, view.sort.att].some(Boolean) };
+}
+
+function Rows({ rows, range, rules, canAck }: {
+  rows: AttentionItem[]; range: string; rules: AckRules | undefined; canAck: boolean;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <div role="list" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.xs }} data-testid="status-attention">
+      {rows.map((i) => <ItemRow key={i.id} item={i} range={range} rules={rules} canAck={canAck} />)}
+    </div>
+  );
+}
+
+/** The rows and, on one line under them, "Show all", the filters, the drills and the card's closed lists (`children`). */
+export function Attention({ items, limit, view, setView, rules, canAck, drills, onDrills, children }: {
   items: AttentionItem[]; limit: number | null | undefined; view: View; setView: SetView; rules: AckRules | undefined;
-  canAck: boolean; drills: boolean; onDrills: () => void;
+  canAck: boolean; drills: boolean; onDrills: () => void; children: ReactNode;
 }) {
   const t = useST();
   const [all, setAll] = useState(false);
   const [tools, setTools] = useState(false);
-  const scoped = filterAttention(items.filter((i) => drills || !isDrill(i)), { apps: view.apps, sev: [], st: [] });
-  const sort = parseSort(view.sort.att, SORT_DEFAULT);
-  const rows = sortRows(filterAttention(scoped, view), sortValue(sort.col), sort.dir);
-  const first = firstRows(rows, limit);
-  const inUse = [view.sev.length, view.st.length, view.sort.att].some(Boolean);
+  const { scoped, rows, first, inUse } = listOf(items, view, drills, limit);
   return (
     <>
       {(tools || inUse) && <Tools items={scoped} view={view} setView={setView} />}
-      <div role="list" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.xs }} data-testid="status-attention">
-        {(all ? rows : first).map((i) => <ItemRow key={i.id} item={i} range={view.range} rules={rules} canAck={canAck} />)}
-      </div>
+      <Rows rows={all ? rows : first} range={view.range} rules={rules} canAck={canAck} />
       {scoped.length > 0 && rows.length === 0 && <span style={small}>{t("noAttention")}</span>}
-      <div style={rowWrap}>
+      <div style={{ ...rowWrap, alignItems: "flex-start", columnGap: SPACE.lg }}>
         {first.length < rows.length && (
           <LinkButton size="sm" aria-expanded={all} onClick={() => setAll((a) => !a)} testId="status-att-all">
             {all ? t("showFewer") : t("showAllItems", rows.length)}</LinkButton>)}
-        {!inUse && (
+        {!inUse && scoped.length > 0 && (
           <LinkButton size="sm" tone="muted" aria-expanded={tools} onClick={() => setTools((o) => !o)}
             testId="status-att-filter">{t("filterSort")}</LinkButton>)}
         <DrillToggle count={items.filter(isDrill).length} shown={drills} onToggle={onDrills} />
+        {children}
       </div>
     </>
   );

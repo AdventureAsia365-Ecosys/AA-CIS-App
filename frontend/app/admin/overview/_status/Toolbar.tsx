@@ -97,6 +97,19 @@ function Compare({ view, setView }: { view: View; setView: SetView }) {
   );
 }
 
+function Links({ views, dirty, onReset, applyQuery }: {
+  views: boolean; dirty: boolean; onReset: () => void; applyQuery: (qs: string) => void;
+}) {
+  const t = useST();
+  return (
+    <span style={{ ...rowWrap, marginLeft: "auto" }}>
+      {views && <SavedViews apply={applyQuery} />}
+      {dirty && <Button size="sm" variant="ghost" onClick={onReset}>{t("resetView")}</Button>}
+      <CopyLink />
+    </span>
+  );
+}
+
 /** AA-1300: Now has one row (range, apps, refresh); Trends adds compare and the saved views. Reset and "Copy link"
  *  are on every tab. */
 export function Toolbar({ tab, view, setView, range, historyDays, dirty, onReset, applyQuery, refresh }: {
@@ -111,13 +124,7 @@ export function Toolbar({ tab, view, setView, range, historyDays, dirty, onReset
     setView({ range: r, from: "", to: "" });
   };
   const now = tab === "now";
-  const links = (
-    <span style={{ ...rowWrap, marginLeft: "auto" }}>
-      {tab === "trends" && <SavedViews apply={applyQuery} />}
-      {dirty && <Button size="sm" variant="ghost" onClick={onReset}>{t("resetView")}</Button>}
-      <CopyLink />
-    </span>
-  );
+  const links = <Links views={tab === "trends"} dirty={dirty} onReset={onReset} applyQuery={applyQuery} />;
   return (
     <div data-testid="status-toolbar" role="region" aria-label={t("timeRange")}
       style={{ position: "sticky", top: 0, zIndex: 5, background: K.bg, padding: `${SPACE.sm} 0`, display: "grid", gap: SPACE.sm,

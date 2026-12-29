@@ -75,14 +75,12 @@ export function VerdictCard({ verdict, view, setView, rules, canAck = false, tra
           style={{ fontSize: TYPE.h2, fontWeight: 700, color: TONE[h.tone].fg }}>{h.text}</span>
         <Chips v={verdict} t={t} />
       </div>
-      {verdict.attention.length > 0 && (
-        <Attention items={verdict.attention} limit={limit} view={view} setView={setView} rules={rules} canAck={canAck}
-          drills={drills} onDrills={() => setDrills((d) => !d)} />)}
-      <div style={{ ...rowWrap, alignItems: "flex-start", columnGap: SPACE.lg }}>
+      <Attention items={verdict.attention} limit={limit} view={view} setView={setView} rules={rules} canAck={canAck}
+        drills={drills} onDrills={() => setDrills((d) => !d)}>
         <AssistSignals attentionIds={verdict.attention.map((i) => i.id)} range={view.range} />
         <Resolved items={verdict.resolved} />
         <AckTrail rows={trail} />
-      </div>
+      </Attention>
     </Section>
   );
 }

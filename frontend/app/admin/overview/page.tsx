@@ -15,7 +15,7 @@
 // Every section carries its own as_of and degrades on its own; a signal with no source is "not measured
 // yet", never green; every limit drawn comes from `thresholds` (cis.ops.status_* settings, Platform › Settings).
 // The view (time range, compare, app / severity / status filters, legends, sorts) lives in the URL
-// (lib/opsStatus.ts), so "Copy link to this view" shares it. A preset range refreshes every minute; a custom one does
+// (lib/opsStatus.ts), so "Copy link" shares it. A preset range refreshes every minute; a custom one does
 // not move. Kit only (ADR 0016); English by default, Vietnamese in status.messages.ts.
 //
 // AA-1141 (P1, S291): change annotations on every chart and a What changed panel, ack / snooze / mute with a reason
