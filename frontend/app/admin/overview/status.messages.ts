@@ -71,6 +71,7 @@ export const STATUS = defineMessages(
     sortSeverity: "Severity", sortSince: "Since", sortApp: "App",
     // apps
     appsTitle: "Apps",
+    appsOpen: "Open a row for its commit, health answers, workers or jobs.",
     requests: "Requests",
     errors5xx: "5xx",
     p95: "p95",
@@ -407,6 +408,7 @@ export const STATUS = defineMessages(
     sortBy: "Sắp xếp theo",
     sortSeverity: "Mức độ", sortSince: "Thời điểm", sortApp: "Ứng dụng",
     appsTitle: "Ứng dụng",
+    appsOpen: "Mở một dòng để xem commit, câu trả lời sức khoẻ, worker hoặc job.",
     requests: "Lượt gọi",
     errors5xx: "5xx",
     p95: "p95",

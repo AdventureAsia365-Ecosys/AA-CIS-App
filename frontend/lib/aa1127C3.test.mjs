@@ -119,5 +119,5 @@ test("Overview health has a Partner CRM tile with no traffic numbers (health che
   const strip = read("app/admin/overview/_components/AppHealthStrip.tsx");
   assert.match(strip, /app\.kind === "probe"/);
   assert.match(read("app/admin/overview/_components/opsTypes.ts"), /"cis" \| "tripplanner" \| "booking" \| "crm"/);
-  assert.match(read("app/admin/platform/apps/AppsBoard.tsx"), /traffic\.kind === "probe"/);
+  assert.match(read("app/admin/platform/apps/_app/AppBody.tsx"), /traffic\.kind === "probe"/);
 });

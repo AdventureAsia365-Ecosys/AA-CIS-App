@@ -878,11 +878,13 @@ source that fails is "not known", never 0. The menu entry carries `withTab: "mas
 administrator sets, it shows to whoever has Master Content, and a tour's workspace stays outside the tabs.
 **Ecosystem status (AA-1140, S289).** `/admin/overview` is the Ecosystem status page (S285 advisory, mockup v2):
 three tabs since AA-1300 (`?tab=`, `frontend/lib/opsStatusTabs.ts`). **Now** fits one 1440x900 screen: one verdict with
-the first `cis.ops.status_now_items` Needs attention rows, open incidents, one row per app. **Trends**: golden-signal
+the first `cis.ops.status_now_items` Needs attention rows, open incidents, one row per app (a row opens App health of that app
+in a drawer, `?appHealth=<app id>`, `GET /admin/platform/apps/{app_id}`, the body shared with the App health page:
+`platform/apps/_app/`). **Trends**: golden-signal
 charts with deploy ticks, alarm bands, warn / critical lines and headroom, what changed, availability and error budget,
 job queues and the deploy gate, cost of the month, AI gateway spend against caps, agencies, the capacity forecast, saved
 views. **Reference**: the services grid with an uptime strip against the objective, external checks, shared resources,
-delivery, the event timeline, the assistant's look-up and record, sources and freshness. Only the open tab is read:
+delivery, the event timeline, the assistant's look-up and record, sources and freshness, the web frontends. Only the open tab is read:
 `GET /admin/overview/status?part=now|trends|reference` (no `part` = everything; `ops.read`; backend `api/services/ops_status/`, the 5-minute
 sampler job `ops_status_sample` writing `acp_shared.ops_sample` / `ops_event`, CIS 475); every section has its own
 `as_of`, a signal with no source is "not measured yet" (never green), every limit is a `cis.ops.status_*` setting
