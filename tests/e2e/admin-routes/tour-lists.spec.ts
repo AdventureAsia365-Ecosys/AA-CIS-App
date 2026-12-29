@@ -88,7 +88,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await expect(chips).toHaveText([TOURS[0].name, TOURS[1].name]);
     await expect(form.getByText("2 tours chosen")).toBeVisible();
     expect(sent.named, "a picked tour needs no second read").toEqual([]);
-    await expectNoSidewaysScroll(page, form);
+    await expectNoSidewaysScroll(page, form.locator(".."));   // the drawer's body is what scrolls
 
     await page.getByTestId("batch-paste-ids").click();
     await expect(pasted).toHaveValue(`${TOURS[0].id}\n${TOURS[1].id}`);
