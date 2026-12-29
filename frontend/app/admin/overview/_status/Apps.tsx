@@ -2,7 +2,8 @@
 // app/admin/overview/_status/Apps.tsx — AA-1140: the four apps (CIS, TripPlanner, Booking, Partner CRM). AA-1300: one
 // row per app instead of a tile: overall health (the App health definition), readiness, deployed commit, requests, 5xx
 // and p95 of the chosen range coloured by the page's limits (cis.ops.status_*), and the error budget left (the full
-// table is on Trends). A signal with no source says "not measured yet", never green.
+// table is on Trends). A signal with no source says "not measured yet", never green. A row (click, Enter)
+// opens App health of that app in a drawer (openApp: `appHealth` in the URL).
 
 import { Badge, DataTable, K, useFormat, useIsPhone, type ColumnDef, type Tone } from "../../../_kit";
 import {
@@ -72,7 +73,9 @@ function columns(t: ST, budgetHeader: string, range: string, warnPct: number, ap
   ];
 }
 
-export function AppsCard({ section, slo, view }: { section: Section<AppTile[]>; slo: Slo | undefined; view: View }) {
+export function AppsCard({ section, slo, view, openApp }: {
+  section: Section<AppTile[]>; slo: Slo | undefined; view: View; openApp: (id: string) => void;
+}) {
   const t = useST();
   const p2 = useP2();
   const w = useWords();
@@ -81,12 +84,12 @@ export function AppsCard({ section, slo, view }: { section: Section<AppTile[]>; 
   // without the objective there is no budget to colour: every cell of that column is then a dash
   const cols = columns(t, p2("colBudget"), range, slo?.rules.budget_warn_pct ?? 0, w.app);
   return (
-    <CompactCard title={t("appsTitle")} testId="status-apps-card" asOf={section.as_of} refreshS={section.refresh_s}>
+    <CompactCard title={t("appsTitle")} note={<span style={small}>{t("appsOpen")}</span>} testId="status-apps-card" asOf={section.as_of} refreshS={section.refresh_s}>
       <WhenUp section={section}>
         {(tiles) => (
           <DataTable<Row> tableId="status-apps-table" columns={cols} getRowId={(r) => r.app}
             data={tiles.filter((x) => inApps(x.app, view.apps)).map((x) => ({ ...x, slo: slo?.rows.find((s) => s.app === x.app) }))}
-            rowTestId={(r) => `status-app-${r.app}`} caption={t("appsTitle")} searchable={false} paginate={false} compact
+            onRowClick={(r) => openApp(r.app)} rowTestId={(r) => `status-app-${r.app}`} caption={t("appsTitle")} searchable={false} paginate={false} compact
             tableMinWidth={phone ? undefined : 860} />
         )}
       </WhenUp>

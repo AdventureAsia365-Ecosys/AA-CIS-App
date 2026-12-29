@@ -3,7 +3,8 @@
 // S300 audit), and each tab reads and shows only its own part. Same project and setup as admin-routes.spec.ts (the
 // runner's own `next start` against stub-api.mjs, the unsigned stand-in administrator session). The stub gives every tab
 // the same whole answer, so the status read is answered here instead: four apps, an objective, more attention items than
-// the setting lists, and per `part` ONLY the sections that part shows. Invented values only.
+// the setting lists, and per `part` ONLY the sections that part shows. App health of one app opens in a drawer from its
+// row, asks only for that app, and gives the focus back. Invented values only.
 
 import { expect, test, type Page, type Route } from "@playwright/test";
 
@@ -62,6 +63,31 @@ const INCIDENT = { incident_id: 7, title: "Invented incident", severity: "sev2",
   owner: "zz", owner_name: "Zz", summary: null, declared_by: "zz", declared_by_name: "Zz", declared_at: AT, updated_at: AT,
   resolved_at: null };
 
+const SHA = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
+const HOST = "ip-10-9-8-7.example.internal:41:zz9";
+const card = (id: string, own: object) => ({ id, label: id, repo_url: "https://example.com/repo", status: "ok",
+  overall: { status: "ok", reason: `Invented reason of ${id}`, basis: ["Health check"] }, probe: { status: "ok", reason: "" },
+  traffic: { state: "ok", reason: null, has_data: true, requests: 1234567, errors: 0, error_rate_pct: 0, throttles: 0, p95_ms: 420,
+    alarms_total: 3, alarms_firing: 0, kind: "apigw", resources: ["zz"], window_hours: 24, as_of: AT }, ...own,
+  generated_at: AT, _cached: false });
+const probed = { health_url: "https://example.com/health", git_sha: SHA, commit_url: "https://example.com/commit",
+  health: { http_status: 200, status: "ok" }, ready: { http_status: 200, status: "ok", db: "ok", schema_version: "zz-001" } };
+const CARDS: Record<string, object> = {
+  cis: card("cis", { api: { git_sha: SHA, commit_url: "https://example.com/commit", task_revision: 12 }, parity: true, problems: [],
+    workers: [{ worker_id: HOST, git_sha: SHA, commit_url: "https://example.com/commit", task_revision: 12, running_jobs: 2,
+      last_seen_at: AT }], schema: { version: "900", required: "900", status: "ok", db: "ok" },
+    deploy_gate: { active: 0, by_status: {}, safe_to_deploy: true, exempt_kinds: [] } }),
+  tripplanner: card("tripplanner", { spend_today: { cost_usd: 1.5, calls: 12, by_stage: [], cap_usd: 10, pct_of_cap: 15,
+    cap_label: "invented cap", level: "ok", since: "00:00 UTC", stages: ["zz_stage"] }, ai: { paused: false, reason: null } }),
+  booking: card("booking", probed),
+  crm: card("crm", probed),
+};
+const CRM_JOBS = { status: "ok", kinds: [{ kind: "zz_invented_reminder_kind", queued: 4, running: 1, failed_24h: 0,
+  oldest_queued_age_s: 3780 }] };
+/** What only that app's body shows. */
+const OWN: Record<string, string> = { cis: "platform-cis-workers", tripplanner: "platform-tp-spend",
+  booking: "platform-app-booking-health", crm: "platform-app-crm-jobs" };
+
 type Seen = { status: string[]; paths: string[]; crashes: string[] };
 /** Answer the page's own reads; `status` may answer one status read itself (true = answered). */
 async function serve(page: Page, status?: (route: Route, part: string | null) => Promise<boolean>): Promise<Seen> {
@@ -73,6 +99,10 @@ async function serve(page: Page, status?: (route: Route, part: string | null) =>
   });
   await page.route("**/api/admin/overview/incidents", (r) => r.fulfill({ json: { incidents: [INCIDENT], open: 1,
     lessons_url: "https://example.com/lessons" } }));
+  await page.route("**/api/admin/platform/apps/**", (r) => {
+    const rest = new URL(r.request().url()).pathname.split("/platform/apps/")[1];
+    return r.fulfill({ json: rest === "crm/jobs" ? CRM_JOBS : CARDS[rest] });
+  });
   await page.route("**/api/admin/overview/status?*", async (route) => {
     const u = new URL(route.request().url());
     seen.status.push(u.search.slice(1));
@@ -207,3 +237,84 @@ for (const [i, key] of ["now", "trends", "reference"].entries()) {
     expect(m.scroll).toBeLessThanOrEqual(m.client);
   });
 }
+
+const drawer = (page: Page) => page.getByTestId("app-drawer");
+const appReads = (seen: Seen) => seen.paths.filter((p) => p.startsWith("platform/apps"));
+
+test("a row opens App health of that app only, and Escape gives the focus back to the row", async ({ page }) => {
+  const seen = await serve(page);
+  await page.goto("/admin/overview", { waitUntil: "networkidle" });
+  await expect(page.getByTestId("status-app-crm")).toBeVisible({ timeout: 20_000 });
+  expect(appReads(seen), "a closed drawer asks nothing").toEqual([]);
+
+  const asked: string[] = [];
+  for (const [i, a] of APPS.entries()) {
+    const row = page.getByTestId(`status-app-${a}`);
+    if (i % 2) await row.click();
+    else { await row.focus(); await page.keyboard.press("Enter"); }
+    await expect(drawer(page).getByTestId(OWN[a])).toBeVisible();
+    await expect(drawer(page).getByRole("heading", { level: 2 })).toHaveCount(1);
+    await expect(drawer(page)).toContainText(`Invented reason of ${a}`);
+    await expect(drawer(page)).toContainText("1,234,567 requests");
+    await expect(page).toHaveURL(new RegExp(`[?]appHealth=${a}$`));
+    if (a === "crm") await expect(drawer(page)).toContainText("1 h 03 m");
+    asked.push(`platform/apps/${a}`, ...(a === "crm" ? ["platform/apps/crm/jobs"] : []));
+    expect(appReads(seen)).toEqual(asked);
+    await page.keyboard.press("Escape");
+    await expect(drawer(page)).toHaveCount(0);
+    await expect(row).toBeFocused();
+    await expect(page).toHaveURL(/[/]admin[/]overview$/);
+  }
+  expect(seen.crashes).toEqual([]);
+});
+
+test("a worker is named by number; its id is only what the copy button copies", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await serve(page);
+  await page.goto("/admin/overview?appHealth=cis", { waitUntil: "networkidle" });
+  const workers = drawer(page).getByTestId("platform-cis-workers");
+  await expect(workers).toContainText("Worker 1");
+  await expect(workers).toContainText("rev 12 · 2 running");
+  expect(await drawer(page).innerHTML()).not.toContain(HOST);
+  await workers.getByRole("button", { name: "Copy Worker 1" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(HOST);
+});
+
+test("a link opens the drawer over its tab; closing keeps the rest of the address", async ({ page }) => {
+  const seen = await serve(page);
+  await page.goto("/admin/overview?range=6h&tab=reference&appHealth=booking");
+  await expect(drawer(page)).toContainText("Invented reason of booking", { timeout: 20_000 });
+  await expect(page.getByTestId("platform-frontends")).toBeVisible({ timeout: 20_000 });
+  expect(appReads(seen)).toEqual(["platform/apps/booking"]);
+  await page.keyboard.press("Escape");
+  await expect(drawer(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/[?]range=6h&tab=reference$/);
+});
+
+test("an app the console does not know, and a role that may not read App health, get a plain sentence", async ({ page }) => {
+  const seen = await serve(page);
+  await page.goto("/admin/overview?appHealth=zz-unknown");
+  await expect(page.getByTestId("app-drawer-unknown")).toBeVisible({ timeout: 20_000 });
+  expect(appReads(seen)).toEqual([]);
+
+  let asked = 0;
+  await page.route("**/api/admin/platform/apps/crm", (r) => { asked += 1; return r.fulfill({ status: 403, json: { detail: "forbidden" } }); });
+  await page.goto("/admin/overview?appHealth=crm", { waitUntil: "networkidle" });
+  await expect(page.getByTestId("app-drawer-refused")).toContainText("Your role cannot open this", { timeout: 20_000 });
+  expect(asked, "a refusal is not asked again").toBe(1);
+  expect(seen.paths).not.toContain("platform/apps/crm/jobs");
+  expect(seen.crashes).toEqual([]);
+});
+
+test("390 px: the drawer covers the screen and nothing in it scrolls sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serve(page);
+  for (const a of APPS) {
+    await page.goto(`/admin/overview?appHealth=${a}`);
+    await expect(drawer(page).getByTestId(OWN[a])).toBeVisible({ timeout: 20_000 });
+    const m = await drawer(page).evaluate((el) => ({ width: el.getBoundingClientRect().width,
+      over: Array.from(el.querySelectorAll("*")).filter((x) => x.scrollWidth > x.clientWidth + 1
+        && ["auto", "scroll"].includes(getComputedStyle(x).overflowX)).length }));
+    expect(m, a).toEqual({ width: 390, over: 0 });
+  }
+});
