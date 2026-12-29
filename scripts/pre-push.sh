@@ -97,10 +97,13 @@ TEST_DIRS=(tests/unit tests/acp)
 # glob>": a matching change (added, changed or deleted) always runs every test of the glob, outside the cap. #1964: a
 # new router file did not run the route-policy tests (test_aa882_*: every router's sample row) and CI went red.
 # AA-1255 (S322): the settings lints read every Python file of api/, services/ and shared/ and name none of them.
-REGISTRY_TESTS=("api/routers/*.py|tests/unit/test_aa882_*.py")
+# CIS #2037 (S327): a new {tenant_id} route and a new reader of a tour table must be declared in these two lists.
+REGISTRY_TESTS=("api/routers/*.py|tests/unit/test_aa882_*.py"
+  "api/routers/*.py|tests/unit/test_aa1035_tenant_scope_routes.py")
 for _dir in api services shared; do
   REGISTRY_TESTS+=("$_dir/*.py|tests/unit/test_s279_settings_lint.py"
-    "$_dir/*.py|tests/unit/test_aa1449_inline_policy_literals.py")
+    "$_dir/*.py|tests/unit/test_aa1449_inline_policy_literals.py"
+    "$_dir/*.py|tests/unit/test_aa1428_tour_sync_readers.py")
 done
 unset _dir
 # --integration: above this many matched integration test files only the changed ones run (each pytest session replays
@@ -444,7 +447,8 @@ self_test() {
   # AA-1467 (S320): a router file, new, changed or deleted, runs every route-policy test (test_aa882_*), never capped.
   got=$(MAX_TEST_FILES=0 unit_targets api/routers/aa1467_new_router.py api/routers/admin_pipeline/gone.py | tr '\n' ' ')
   local want; want=$(compgen -G 'tests/unit/test_aa882_*.py' | sort | tr '\n' ' ')
-  r=0; [[ -n $want && $got == *"$want"* && $got == *test_aa882_gd3_router_samples.py* ]] || r=1
+  r=0; [[ -n $want && $got == *"$want"* && $got == *test_aa882_gd3_router_samples.py*
+    && $got == *test_aa1035_tenant_scope_routes.py* ]] || r=1
   verdict "registry tests: a router file runs every test_aa882_* route-policy test" "$got" "$r"
   got=$(unit_targets services/aa1467_not_a_router.py | tr '\n' ' ')
   r=0; [[ $got != *test_aa882_* ]] || r=1; verdict "registry tests: a non-router file does not" "$got" "$r"
@@ -452,7 +456,8 @@ self_test() {
   local lints="tests/unit/test_aa1449_inline_policy_literals.py tests/unit/test_s279_settings_lint.py"
   for want in api/services/zz_new.py services/zz/zz_new.py shared/zz_new.py; do
     got=$(MAX_TEST_FILES=0 unit_targets "$want" | sort | tr '\n' ' ')
-    r=0; [[ $got == *"$lints"* ]] || r=1; verdict "registry tests: $want runs the settings lints" "$got" "$r"
+    r=0; [[ $got == *"$lints"* && $got == *test_aa1428_tour_sync_readers.py* ]] || r=1
+    verdict "registry tests: $want runs the settings lints and the tour reader list" "$got" "$r"
   done
   got=$(unit_targets worker/zz_new.py scripts/zz_new.py | tr '\n' ' ')
   r=0; [[ $got != *settings_lint* && $got != *inline_policy* ]] || r=1
