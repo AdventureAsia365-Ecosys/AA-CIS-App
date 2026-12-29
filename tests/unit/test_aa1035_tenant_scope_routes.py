@@ -38,6 +38,9 @@ TENANT_TOKEN_ROUTES: frozenset[tuple[str, str]] = frozenset({
     ("GET", "/tenant/v1/tenants/{tenant_id}/tripplanner"),
     ("PUT", "/tenant/v1/tenants/{tenant_id}/tripplanner/lead-route"),
     ("PUT", "/tenant/v1/tenants/{tenant_id}/tripplanner/appearance"),
+    # AA-1486 (catalog.http.v1 1.8): the CRM's M2M client (scope cis.catalog/read, require_catalog_reader) reads one
+    # agency's own publishable tour text; the CRM resolves the agency from the booking form's key on its server.
+    ("GET", "/catalog/v1/tenants/{tenant_id}/tours/{source_id}/text"),
 })
 
 
