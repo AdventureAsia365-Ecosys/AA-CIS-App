@@ -6,8 +6,8 @@ real Commit path (services/ingestion/handler.py::process_file()) already did sin
 clicking Commit.
 
 Covers:
-  1. test_dry_run_flags_second_in_file_duplicate_as_blocked — 2 rows, identical
-     src_name+provider, neither in DB -> row 1 ready, row 2 blocked reason=duplicate_in_file
+  1. test_dry_run_flags_second_in_file_duplicate_for_review — 2 rows, identical
+     src_name+provider, neither in DB -> row 1 ready, row 2 held (AA-1488) reason=duplicate_in_file
   2. test_dry_run_in_file_dedup_is_case_and_whitespace_insensitive — matches
      normalize_group_key's own normalization (lower + strip)
   3. test_dry_run_different_provider_not_flagged_as_duplicate — same src_name, different
@@ -105,7 +105,7 @@ class TestAA490DryRunInFileDedup:
                 result = await admin_pipeline.ingest_s3(_req(), request, x_admin_secret="x")
         return result
 
-    async def test_dry_run_flags_second_in_file_duplicate_as_blocked(self, monkeypatch):
+    async def test_dry_run_flags_second_in_file_duplicate_for_review(self, monkeypatch):
         records = [
             {"src_name": "Halong Bay Cruise", "provider": "Horizon Voyages",
              "country": "Vietnam", "duration": "3 days", "price_raw": "500", "src_itineraries": "Day 1 — Arrival"},
@@ -115,9 +115,10 @@ class TestAA490DryRunInFileDedup:
         result = await self._run(monkeypatch, records)
 
         assert result["ready_count"] == 1
-        assert result["blocked_count"] == 1
-        assert result["blocked_tours"][0]["reason"] == "duplicate_in_file"
-        assert "same name" in result["blocked_tours"][0]["message"].lower()
+        assert (result["review_count"], result["blocked_count"]) == (1, 0)
+        held = result["review_tours"][0]
+        assert held["reason"] == "duplicate_in_file" and held["twice_in_file"] is True
+        assert "same name" in held["message"].lower()
 
     async def test_dry_run_in_file_dedup_is_case_and_whitespace_insensitive(self, monkeypatch):
         records = [
@@ -129,7 +130,7 @@ class TestAA490DryRunInFileDedup:
         result = await self._run(monkeypatch, records)
 
         assert result["ready_count"] == 1
-        assert result["blocked_tours"][0]["reason"] == "duplicate_in_file"
+        assert result["review_tours"][0]["reason"] == "duplicate_in_file"
 
     async def test_dry_run_different_provider_not_flagged_as_duplicate(self, monkeypatch):
         records = [

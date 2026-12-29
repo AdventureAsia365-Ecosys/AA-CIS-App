@@ -173,16 +173,22 @@ class RawTourRepository:
         một record không chặn các record sau nó, và lý do lỗi được giữ lại để insert_details ghi
         vào pipeline_runs.ingest_details thay vì mất im lặng.
 
-        Return (ids, failures) — failures: [{"identifier": tour_id_external hoặc src_name, "reason": str}].
+        AA-1488: each insert is its own transaction (a savepoint inside the caller's), so a refused record does not
+        abort the caller's transaction; a written record carries its new ``tour_id``.
+
+        Return (ids, failures) — failures: [{"identifier": tour_id_external hoặc src_name, "reason": str,
+        "record": the refused record}].
         """
         ids: list = []
         failures: list[dict] = []
         for record in records:
             try:
-                tour_id = await self.insert(record)
+                async with self.conn.transaction():
+                    tour_id = await self.insert(record)
+                record["tour_id"] = tour_id
                 ids.append(tour_id)
             except Exception as e:
                 identifier = record.get("tour_id_external") or record.get("src_name") or "unknown"
                 logger.warning("raw_tour_insert_failed", identifier=identifier, error=str(e))
-                failures.append({"identifier": identifier, "reason": str(e)})
+                failures.append({"identifier": identifier, "reason": str(e), "record": record})
         return ids, failures

@@ -15,7 +15,7 @@ a setting, never a code literal or an env var alone).
                                                  sheet tour and a CIS tour as the same tour; below it the sheet tour
                                                  is missing (CIS 547). A pair is sure from min_match_score up
     cis.content.upload.max_file_mb               the largest file, in MB, Import tours takes (AA-1307, CIS 570)
-    cis.content.upload.default_tours             tours per file the preview checks when nobody changes the number
+    cis.content.upload.default_tours             no effect since AA-1488 (the preview checks every tour of the file)
     cis.content.upload.max_tours                 the most tours a person may ask for, and the most one file may save;
                                                  services/ingestion/upload_limits.py holds the refusals of the three
 
@@ -96,5 +96,5 @@ def upload_max_tours() -> int:
 
 
 def upload_default_tours() -> int:
-    """Tours per file the preview checks when nobody changes the number (at least 1, never above the most allowed)."""
+    """No effect since AA-1488: the preview checks every tour (GET /admin/upload-limits still answers the key)."""
     return min(upload_max_tours(), max(1, int(_value(DEFAULT_TOURS_KEY))))

@@ -4,10 +4,8 @@ Unit tests for AA-488 Gap 1: in-file dedup in process_file().
 Two rows in the SAME uploaded file with an identical (src_name, provider) key, neither already
 present in raw_tours, used to both land in new_records and both get inserted — process_file()'s
 per-row DB-existence query runs before either row is written, so the second row's query never
-sees the first row as already-existing (it isn't, yet). Fix: seen_keys tracks (src_name,
-provider) already assigned to new_records THIS run; a repeat key is dropped (first occurrence is
-kept and inserted normally) with reason='duplicate_in_file' recorded in ingest_details.drops via
-the existing _summarize_drops() mechanism — no schema/enum change, no upload_staging row.
+sees the first row as already-existing (it isn't, yet). The first row is written; AA-1488: the second
+one waits in Duplicate Review against the first row's new tour (it used to be dropped with a count).
 """
 import os
 os.environ.setdefault("AWS_DEFAULT_REGION", "us-west-1")
@@ -36,6 +34,7 @@ def _make_conn(fetchrow_return=None, fetchval_return="staging-id-1"):
     conn = AsyncMock()
     conn.fetchrow = AsyncMock(return_value=fetchrow_return)
     conn.fetchval = AsyncMock(return_value=fetchval_return)
+    conn.transaction = MagicMock()          # AA-1488: one transaction per import
     conn.execute = AsyncMock(return_value=None)
     conn.close = AsyncMock(return_value=None)
     return conn
@@ -86,7 +85,7 @@ async def _run_process_file(records, tour_repo_insert_batch_result):
 # ── Gap 1 fix: identical (src_name, provider) rows within one file ───────────────────────────
 
 @pytest.mark.asyncio
-async def test_two_identical_rows_in_file_only_first_inserted_second_dropped():
+async def test_two_identical_rows_in_file_only_first_inserted_second_held():
     records = [
         {"src_name": "Ha Long Bay Cruise", "provider": "Horizon Voyages", "country": "Vietnam", "src_itineraries": "Day 1 — Arrival"},
         {"src_name": "Ha Long Bay Cruise", "provider": "Horizon Voyages", "country": "Vietnam", "src_itineraries": "Day 1 — Arrival"},
@@ -100,26 +99,15 @@ async def test_two_identical_rows_in_file_only_first_inserted_second_dropped():
     assert inserted_records[0]["src_name"] == "Ha Long Bay Cruise"
 
     assert result["status"] == "done"
-    assert result["rows_dropped"] == 1
+    assert (result["rows_dropped"], result["tours_staged"], result["skipped"]) == (0, 1, [])
 
     details_calls = _pipeline_runs_calls(conn_main, "ingest_details")
     written = json.loads(details_calls[0].args[2])
     assert written["rows_parsed"] == 2
     assert written["rows_landed"] == 1
-    assert written["rows_dropped"] == 1
-    assert written["drops"] == [{
-        "reason": "duplicate_in_file",
-        "count": 1,
-        "sample_ids": ["Ha Long Bay Cruise"],
-    }]
-
-    # The dropped row must NOT be routed to upload_staging (that path is reserved for matches
-    # against an EXISTING raw_tours row, which this is not).
-    staging_inserts = [
-        call for call in conn_main.execute.call_args_list
-        if "upload_staging" in str(call.args[0])
-    ]
-    assert staging_inserts == []
+    assert (written["rows_dropped"], written["drops"], written["skipped"]) == (0, [], [])
+    staged = [c for c in conn_main.fetchval.await_args_list if "upload_staging" in c.args[0]]
+    assert len(staged) == 1
 
 
 @pytest.mark.asyncio
@@ -135,7 +123,7 @@ async def test_case_and_whitespace_variant_still_deduped_in_file():
 
     inserted_records = mock_tour_repo.insert_batch.call_args.args[0]
     assert len(inserted_records) == 1
-    assert result["rows_dropped"] == 1
+    assert (result["rows_dropped"], result["tours_staged"]) == (0, 1)
 
 
 @pytest.mark.asyncio
@@ -144,7 +132,7 @@ async def test_distinct_rows_in_file_both_still_insert_unaffected():
     the new in-file dedup — both still reach new_records/insert_batch as before."""
     records = [
         {"src_name": "Ha Long Bay Cruise", "provider": "Horizon Voyages", "country": "Vietnam", "src_itineraries": "Day 1 — Arrival"},
-        {"src_name": "Sapa Trekking", "provider": "Horizon Voyages", "country": "Vietnam", "src_itineraries": "Day 1 — Arrival"},
+        {"src_name": "Sapa Trekking", "provider": "Horizon Voyages", "country": "Vietnam", "src_itineraries": "Day 1 — Terraces"},
     ]
     conn_main, mock_tour_repo, result = await _run_process_file(
         records, tour_repo_insert_batch_result=(["tour-id-1", "tour-id-2"], []))

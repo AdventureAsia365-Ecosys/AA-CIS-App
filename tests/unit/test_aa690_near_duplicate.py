@@ -1,4 +1,4 @@
-"""AA-690 A0-2 — near-duplicate rule, on pairs measured in S206 (Dev raw_tours)."""
+"""AA-690 A0-2, AA-1488 — the same-itinerary rule: such a row goes to Duplicate Review, it is never skipped."""
 import asyncio
 
 from services.ingestion import near_duplicate as nd
@@ -21,7 +21,7 @@ def _row(name, itin, duration="5 DAYS", provider="TIGER TRAILS TRAVEL", country=
 def test_same_product_reuploaded_is_a_duplicate():
     got = nd.classify(_row("SOUTHERN LAOS", ITIN_B, "5 days"), [_row("Southern Laos", ITIN_A, tour_id="t1")])
     assert got.duplicate is not None and got.duplicate.tour_id == "t1" and got.variant is None
-    assert "skipped on Commit" in got.message()
+    assert "Duplicate Review" in got.message() and got.duplicate.same_tour
 
 
 def test_same_name_different_itinerary_is_a_variant_not_a_duplicate():   # Classic Laos 6 vs 10 days
@@ -29,16 +29,25 @@ def test_same_name_different_itinerary_is_a_variant_not_a_duplicate():   # Class
     assert got.duplicate is None and got.variant is not None and "variant" in got.note()
 
 
-def test_same_itinerary_different_duration_is_not_a_duplicate():      # Golden Triangle 4 vs 5 days
+def test_same_itinerary_with_another_duration_is_held_too():      # AA-1488: a person decides, not a note
     got = nd.classify(_row("SOUTHERN LAOS", ITIN_B, "6 days"), [_row("SOUTHERN LAOS", ITIN_A, "5 days")])
-    assert got.duplicate is None and got.variant is not None
+    assert got.duplicate is not None and got.variant is None and not got.duplicate.same_tour
 
 
-def test_other_country_or_no_provider_is_never_compared():
+def test_same_itinerary_under_another_name_or_provider_is_held():
+    renamed = _row("Mekong Falls Discovery", ITIN_B)
+    got = nd.classify(renamed, [_row("Southern Laos", ITIN_A, tour_id="t1")])
+    assert got.duplicate.tour_id == "t1" and "Same itinerary" in got.message()
+    for provider in ("Tiger Trails Ltd", "", None):
+        got = nd.classify({**renamed, "provider": provider}, [_row("Southern Laos", ITIN_A, tour_id="t1")])
+        assert got.duplicate.tour_id == "t1"
+
+
+def test_other_country_is_never_compared_and_an_unknown_one_is():
     assert nd.classify(_row("Southern Laos", ITIN_A, country="Thailand"), [_row("Southern Laos", ITIN_A)]) \
         .duplicate is None
-    assert nd.classify(_row("Southern Laos", ITIN_A, provider=""), [_row("Southern Laos", ITIN_A, provider="")]) \
-        .duplicate is None
+    assert nd.classify(_row("Southern Laos", ITIN_A, country=None), [_row("Southern Laos", ITIN_A)]) \
+        .duplicate is not None
 
 
 def test_provider_normalised():
@@ -46,12 +55,12 @@ def test_provider_normalised():
     assert nd.duration_days("8 days`") == 8 and nd.duration_days("DAY TRIP") is None
 
 
-def test_checker_loads_provider_once_and_catches_in_file_duplicates():
+def test_checker_loads_a_country_once_and_catches_in_file_duplicates():
     calls = []
 
     class Conn:
-        async def fetch(self, sql, tenant, prov):
-            calls.append(prov)
+        async def fetch(self, sql, tenant, country):
+            calls.append(country)
             return []
 
     async def run():
@@ -62,4 +71,5 @@ def test_checker_loads_provider_once_and_catches_in_file_duplicates():
         return first, second
 
     first, second = asyncio.run(run())
-    assert first.duplicate is None and second.duplicate is not None and calls == ["tigertrailstravel"]
+    assert first.duplicate is None and second.duplicate is not None and calls == ["laos"]
+    assert second.duplicate.row["src_name"] == "Southern Laos" and "earlier row of this file" in second.message()

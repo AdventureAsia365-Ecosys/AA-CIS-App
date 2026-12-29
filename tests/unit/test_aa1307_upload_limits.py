@@ -156,6 +156,7 @@ async def test_process_file_asks_s3_for_the_size_once(values, monkeypatch):
     from services.ingestion import handler
     s3, conn, repo = _s3(2048), AsyncMock(), AsyncMock()
     conn.fetchrow.return_value = None
+    conn.transaction = MagicMock()
     monkeypatch.setattr(handler, "_s3", lambda: s3)
     monkeypatch.setattr(handler, "get_database_url", lambda: "postgresql://unused")
     monkeypatch.setattr(handler.asyncpg, "connect", AsyncMock(return_value=conn))

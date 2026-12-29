@@ -32,6 +32,7 @@ def _make_conn(fetchrow_return=None):
     conn = AsyncMock()
     conn.fetchrow = AsyncMock(return_value=fetchrow_return)
     conn.fetchval = AsyncMock(return_value="staging-id-1")
+    conn.transaction = MagicMock()          # AA-1488: one transaction per import
     conn.execute = AsyncMock(return_value=None)
     conn.close = AsyncMock(return_value=None)
     return conn

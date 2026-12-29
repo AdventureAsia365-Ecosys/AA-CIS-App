@@ -1,13 +1,15 @@
-"""AA-690 A0-2 — near-duplicate tours at ingest (design §4.0 A0-2, Nghiệp S206: skip, no manual review).
+"""AA-690 A0-2, AA-1488 — a row of an upload whose itinerary is already in CIS (or earlier in the same file).
 
-The exact check (`lower(trim(src_name))` + provider) misses re-uploads that differ in case, spacing
-or a stray character. Measured S206 on 761 live raw_tours, same provider + same country:
-  - name word-set ≥ 0.8 AND itinerary word-set ≥ 0.9 → 29 pairs, all the same product uploaded twice;
-  - itinerary alike but name different (Golden Triangle 4 vs 5 days) or name alike but itinerary
-    different (Classic Laos 6 vs 10 days) → variants, which are real, separate products.
-So a deterministic rule is enough (no Jev): a **duplicate** is skipped on Commit with reason
-`duplicate_of_existing`; a **variant** only adds a note to the Upload preview. Different providers
-are never compared (two operators' treks are two products).
+The exact check (`lower(trim(src_name))`, tour_match.py) misses re-uploads that differ in case, spacing or a stray
+character, and the same trip sold under another name. Measured S206 on 761 live raw_tours (same provider + country):
+  - name word-set >= 0.8 AND itinerary word-set >= 0.9: 29 pairs, all the same product uploaded twice;
+  - name alike but itinerary different (Classic Laos 6 vs 10 days): variants, which are separate products.
+
+The outcome (AA-1488, 29/12/2026: replaces the S206 rule that skipped the row): a row whose itinerary word-set reaches
+ITINERARY_MIN against a tour of the same country goes to **Duplicate Review**, whatever its name, provider or number of
+days. A person decides; the row is never dropped and never becomes a second tour without that choice. An empty country
+on either side matches any country, as in tour_match.py. A **variant** (same provider, similar name, other itinerary)
+is written as a new tour with a note on the Upload preview.
 """
 from __future__ import annotations
 
@@ -20,9 +22,12 @@ ITINERARY_MIN = 0.9
 VARIANT_NAME_MIN = 0.6
 _NAME_STOP = {"tour", "tours", "trip", "days", "day", "the", "and", "of", "to", "in", "a", "with", "for"}
 
-DUPLICATE_MESSAGE = ("Same provider, name and itinerary as the existing tour '{name}' ({duration}) — "
-                     "this row will be skipped on Commit.")
-DELETED_DUPLICATE_MESSAGE = ("Same provider, name and itinerary as the tour '{name}' ({duration}), deleted on {date} — "
+REVIEW_HINT = "Duplicate Review will ask you to decide."
+DUPLICATE_MESSAGE = "Same provider, name and itinerary as the existing tour '{name}' ({duration}). " + REVIEW_HINT
+SAME_ITINERARY_MESSAGE = ("Same itinerary as the existing tour '{name}' ({duration}, provider: {provider}). "
+                          + REVIEW_HINT)
+IN_FILE_MESSAGE = "Same itinerary as '{name}' ({duration}), an earlier row of this file. " + REVIEW_HINT
+DELETED_DUPLICATE_MESSAGE = ("Same itinerary as the tour '{name}' ({duration}), deleted on {date} — "
                              "Duplicate Review will offer Restore or Create a new tour.")
 VARIANT_NOTE = "Similar to the existing tour '{name}' ({duration}) from the same provider — a variant?"
 
@@ -48,6 +53,10 @@ def duration_days(d: Optional[str]) -> Optional[int]:
     return int(m.group()) if m else None
 
 
+def _country_key(c: Optional[str]) -> str:
+    return (c or "").strip().lower()
+
+
 @dataclass
 class Match:
     tour_id: Optional[str]
@@ -58,6 +67,9 @@ class Match:
     # AA-986 L2 (Q6): set when the matched tour's key was deleted at S0/A0 (no live version, this one trashed).
     deleted_at: Optional[object] = None
     source_group_id: Optional[str] = None
+    provider: Optional[str] = None
+    same_tour: bool = True            # same provider and similar name too; False = the itinerary only
+    row: Optional[dict] = None        # AA-1488: the earlier row of the same file (it has no tour id yet)
 
 
 @dataclass
@@ -66,92 +78,109 @@ class NearDup:
     variant: Optional[Match] = None
 
     def message(self) -> Optional[str]:
-        if not self.duplicate:
+        d = self.duplicate
+        if not d:
             return None
-        if self.duplicate.deleted_at is not None:
-            when = getattr(self.duplicate.deleted_at, "date", lambda: self.duplicate.deleted_at)()
-            return DELETED_DUPLICATE_MESSAGE.format(name=self.duplicate.src_name,
-                                                    duration=self.duplicate.duration or "?", date=when)
-        return DUPLICATE_MESSAGE.format(name=self.duplicate.src_name, duration=self.duplicate.duration or "?")
+        if d.deleted_at is not None:
+            when = getattr(d.deleted_at, "date", lambda: d.deleted_at)()
+            return DELETED_DUPLICATE_MESSAGE.format(name=d.src_name, duration=d.duration or "?", date=when)
+        text = IN_FILE_MESSAGE if d.row is not None else DUPLICATE_MESSAGE if d.same_tour else SAME_ITINERARY_MESSAGE
+        return text.format(name=d.src_name, duration=d.duration or "?", provider=d.provider or "none")
 
     def note(self) -> Optional[str]:
         return VARIANT_NOTE.format(name=self.variant.src_name, duration=self.variant.duration or "?") \
             if self.variant else None
 
 
+def _tokens(tour: dict) -> tuple[set, set]:
+    """(name words, itinerary words), computed once per candidate: a long file meets each of them many times."""
+    if "_tokens" not in tour:
+        tour["_tokens"] = (_name_tokens(tour.get("src_name")), _text_tokens(tour.get("src_itineraries")))
+    return tour["_tokens"]
+
+
+def _compare(row: dict, candidate: dict, same_provider: bool) -> Match:
+    (name, itin), (c_name, c_itin) = _tokens(row), _tokens(candidate)
+    ns, its = _jaccard(name, c_name), _jaccard(itin, c_itin)
+    days, c_days = duration_days(row.get("duration")), duration_days(candidate.get("duration"))
+    return Match(str(candidate["tour_id"]) if candidate.get("tour_id") else None, candidate.get("src_name") or "",
+                 candidate.get("duration"), round(ns, 2), round(its, 2), deleted_at=candidate.get("key_deleted_at"),
+                 source_group_id=candidate.get("source_group_id"), provider=candidate.get("provider"),
+                 same_tour=same_provider and ns >= NAME_MIN and (days is None or c_days is None or days == c_days),
+                 row=candidate.get("row"))
+
+
+def _rank(m: Match) -> tuple:
+    """A live tour wins over a deleted one (AA-986 L2), then the same tour over the same itinerary only."""
+    return m.deleted_at is None, m.same_tour, m.name_sim, m.itinerary_sim
+
+
 def classify(row: dict, candidates: list[dict]) -> NearDup:
-    """Pure. `candidates` = existing rows of the same provider (src_name, country, duration,
-    src_itineraries, tour_id). Only same-country candidates count."""
+    """Pure. `candidates` = existing tours (src_name, provider, country, duration, src_itineraries, tour_id). A tour of
+    another country never counts; one with no country (on either side) does."""
     out = NearDup()
-    country = (row.get("country") or "").strip().lower()
-    if not norm_provider(row.get("provider")) or not country:
-        return out
-    name, itin, days = _name_tokens(row.get("src_name")), _text_tokens(row.get("src_itineraries")), \
-        duration_days(row.get("duration"))
-    best_variant = None
+    row = {k: row.get(k) for k in _FIELDS}
+    country, provider = _country_key(row["country"]), norm_provider(row["provider"])
     for c in candidates:
-        if (c.get("country") or "").strip().lower() != country:
+        c_country = _country_key(c.get("country"))
+        if country and c_country and c_country != country:
             continue
-        ns = _jaccard(name, _name_tokens(c.get("src_name")))
-        its = _jaccard(itin, _text_tokens(c.get("src_itineraries")))
-        cdays = duration_days(c.get("duration"))
-        m = Match(str(c["tour_id"]) if c.get("tour_id") else None, c.get("src_name") or "",
-                  c.get("duration"), round(ns, 2), round(its, 2),
-                  deleted_at=c.get("key_deleted_at"), source_group_id=c.get("source_group_id"))
-        if ns >= NAME_MIN and its >= ITINERARY_MIN and (days is None or cdays is None or days == cdays):
-            # a live tour wins over a deleted one (AA-986 L2): the row is then a plain duplicate, skipped
-            rank = (m.deleted_at is None, m.name_sim, m.itinerary_sim)
-            cur = out.duplicate
-            if cur is None or rank > (cur.deleted_at is None, cur.name_sim, cur.itinerary_sim):
+        same_provider = bool(provider) and norm_provider(c.get("provider")) == provider
+        m = _compare(row, c, same_provider)
+        if m.itinerary_sim >= ITINERARY_MIN:
+            if out.duplicate is None or _rank(m) > _rank(out.duplicate):
                 out.duplicate = m
-        elif m.deleted_at is None and (ns >= VARIANT_NAME_MIN or its >= ITINERARY_MIN):
-            if best_variant is None or (ns + its) > (best_variant.name_sim + best_variant.itinerary_sim):
-                best_variant = m
-    if out.duplicate is None:
-        out.variant = best_variant
+        elif same_provider and country == c_country and m.deleted_at is None and m.name_sim >= VARIANT_NAME_MIN:
+            if out.variant is None or (m.name_sim + m.itinerary_sim) > \
+                    (out.variant.name_sim + out.variant.itinerary_sim):
+                out.variant = m
+    if out.duplicate is not None:
+        out.variant = None
     return out
 
+
+_FIELDS = ("tour_id", "src_name", "provider", "country", "duration", "src_itineraries")
 
 # AA-986 L2 (Q6): trashed rows are candidates too. A trashed row whose key has no live version carries
 # key_deleted_at (the re-upload of a deleted tour is staged for Restore / Create a new tour, never silently a new
 # tour); a trashed row of a key that is still live is skipped (the live version is the candidate).
+# AA-1488: every provider of the row's country ($2, lower case; NULL = every country); an older version of a live key
+# answers the id of the live version, the one Duplicate Review shows and replaces.
 _CANDIDATES_SQL = """
-    SELECT rt.tour_id::text AS tour_id, rt.src_name, rt.country, rt.duration, rt.src_itineraries,
-           rt.source_group_id::text AS source_group_id,
+    SELECT COALESCE(live.tour_id, rt.tour_id)::text AS tour_id, rt.src_name, rt.provider, rt.country, rt.duration,
+           rt.src_itineraries, rt.source_group_id::text AS source_group_id,
            CASE WHEN rt.source_status = 'trashed' OR rt.deleted_at IS NOT NULL
                 THEN COALESCE(rt.deleted_at, now()) END AS key_deleted_at
     FROM silver_aa_internal.raw_tours rt
+    LEFT JOIN LATERAL (
+        SELECT k.tour_id FROM silver_aa_internal.raw_tours k
+         WHERE COALESCE(k.source_group_id, k.tour_id) = COALESCE(rt.source_group_id, rt.tour_id)
+           AND k.source_status = 'active' AND k.deleted_at IS NULL
+         LIMIT 1) live ON true
     WHERE rt.tenant_id = $1::uuid
-      AND regexp_replace(lower(coalesce(rt.provider, '')), '[^a-z0-9]', '', 'g') = $2
-      AND (NOT (rt.source_status = 'trashed' OR rt.deleted_at IS NOT NULL)
-           OR NOT EXISTS (SELECT 1 FROM silver_aa_internal.raw_tours k
-                           WHERE COALESCE(k.source_group_id, k.tour_id) = COALESCE(rt.source_group_id, rt.tour_id)
-                             AND k.source_status = 'active' AND k.deleted_at IS NULL))
+      AND ($2::text IS NULL OR rt.country IS NULL OR lower(trim(rt.country)) IN ($2, ''))
+      AND (NOT (rt.source_status = 'trashed' OR rt.deleted_at IS NOT NULL) OR live.tour_id IS NULL)
 """
 
 
 class Checker:
-    """Per-file helper: loads each provider's existing rows once, and remembers rows accepted
-    earlier in the same file so an in-file near-duplicate is caught too."""
+    """Per-file helper: loads each country's existing tours once, and remembers the rows accepted earlier in the same
+    file so an in-file copy is caught too."""
 
     def __init__(self, conn, tenant_id: str):
         self.conn, self.tenant_id = conn, str(tenant_id)
-        self._by_provider: dict[str, list[dict]] = {}
+        self._by_country: dict[str, list[dict]] = {}
+        self._in_file: list[dict] = []
 
     async def check(self, row: dict) -> NearDup:
-        p = norm_provider(row.get("provider"))
-        if not p:
-            return NearDup()
-        if p not in self._by_provider:
-            rows = await self.conn.fetch(_CANDIDATES_SQL, self.tenant_id, p)
-            self._by_provider[p] = [dict(r) for r in rows]
-        return classify(row, self._by_provider[p])
+        c = _country_key(row.get("country"))
+        if c not in self._by_country:
+            rows = await self.conn.fetch(_CANDIDATES_SQL, self.tenant_id, c or None)
+            self._by_country[c] = [dict(r) for r in rows]
+        return classify(row, self._by_country[c] + self._in_file)
 
     def accept(self, row: dict) -> None:
-        p = norm_provider(row.get("provider"))
-        if p:
-            self._by_provider.setdefault(p, []).append(
-                {k: row.get(k) for k in ("tour_id", "src_name", "country", "duration", "src_itineraries")})
+        self._in_file.append({**{k: row.get(k) for k in _FIELDS}, "row": row})
 
 
 __all__ = ["Checker", "NearDup", "classify", "duration_days", "norm_provider"]

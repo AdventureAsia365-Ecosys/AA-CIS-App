@@ -1,7 +1,7 @@
 "use client";
 // app/admin/upload/MatchNote.tsx — the note above a staged row of Duplicate Review (moved out of page.tsx, AA-1401).
 
-import { K, SPACE, TYPE, useT, type Translator } from "../../_kit";
+import { Badge, K, SPACE, TYPE, useT, type Translator } from "../../_kit";
 import { UP } from "./messages";
 import type { StagingItem } from "./stagingDecisions";
 
@@ -18,8 +18,10 @@ function warningText(item: StagingItem, t: UpT): string | null {
   }
   if (item.matched_hand_made) return t("handMadeMatch");
   if (item.matched_other_provider) {
+    if (item.matched_other_name) return t("otherNameMatch");
     return t("otherProviderMatch", item.existing.provider || "—", item.incoming.provider || "—");
   }
+  if (item.matched_other_name) return t("otherNameMatch");
   return null;
 }
 
@@ -32,7 +34,7 @@ export function MatchNote({ item }: { item: StagingItem }) {
   const t = useT(UP);
   const text = warningText(item, t);
   const approver = needsApprover(item) ? t("replaceNeedsApprover") : null;
-  if (!text && !approver) return null;
+  if (!text && !approver && !item.twice_in_file) return null;
   return (
     <>
       {text && (
@@ -41,6 +43,13 @@ export function MatchNote({ item }: { item: StagingItem }) {
           fontSize: TYPE.caption, color: K.danger, fontWeight: 600,
         }}>
           {text}
+        </div>
+      )}
+      {item.twice_in_file && (
+        <div data-testid="twice-in-file" style={{
+          padding: `${SPACE.sm} ${SPACE.lg}`, borderBottom: `1px solid ${K.line}`, fontSize: TYPE.caption, color: K.ink,
+        }}>
+          <Badge tone="warning">{t("twiceInFile")}</Badge> {t("twiceInFileNote")}
         </div>
       )}
       {approver && (

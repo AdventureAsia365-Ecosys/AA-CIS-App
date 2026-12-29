@@ -1,11 +1,11 @@
 // app/admin/upload/importFiles.ts — AA-1307: the rules of the import flow without React: which files are taken, which
 // step the flow is on, the counts of a file's card, which files Save sends. Tested by lib/aa1307ImportFlow.test.mjs.
 
-import { previewTotals, type PreviewResult } from "./uploadOutcome.ts";
+import { previewTotals, type PreviewResult, type PreviewRow } from "./uploadOutcome.ts";
 import type { WorkbookTab } from "./WorkbookTabsPanel";
 
 /** GET /admin/upload-limits: the settings cis.content.upload.*, the only source of these numbers on the page. */
-export interface UploadLimits { max_file_mb: number; default_tours: number; max_tours: number }
+export interface UploadLimits { max_file_mb: number; max_tours: number }
 
 export interface TourPreview {
   tour_id: string;
@@ -38,7 +38,6 @@ export interface DryRunResponse extends PreviewResult {
   message?: string;
   tabs?: WorkbookTab[];
   tours_found?: number;     // every tour of the chosen tabs
-  tours_checked?: number;   // how many of them this preview checked
 }
 
 export interface CommitResponse {
@@ -50,6 +49,7 @@ export interface CommitResponse {
   rows_parsed?: number | null;
   rows_dropped?: number | null;
   rows_failed?: number | null;
+  skipped_rows?: PreviewRow[];   // every row that was not saved, with its reason (AA-1488)
 }
 
 export type FileStatus = "pending" | "uploading" | "parsing" | "parsed" | "blocked-file" | "committing" | "done" | "error";
@@ -78,16 +78,6 @@ export function sortChosen<F extends { name: string; size: number }>(files: F[],
     tooLarge: xlsx.filter((f) => f.size > maxFileMb * MB).map((f) => f.name),
     wrongType: wrongType.map((f) => f.name),
   };
-}
-
-/** A typed number of tours, kept between 1 and the highest one allowed. */
-export function clampTours(value: number, maxTours: number): number {
-  return Math.min(maxTours, Math.max(1, Math.trunc(value) || 1));
-}
-
-/** The number of tours the preview asks for: the typed one or the default, never above the limit in force now. */
-export function toursAsked(typed: number | null, limits: UploadLimits | null): number {
-  return limits ? clampTours(typed ?? limits.default_tours, limits.max_tours) : 1;
 }
 
 const has = (files: ImportFile[], ...s: FileStatus[]) => files.some((f) => s.includes(f.status));

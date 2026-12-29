@@ -61,20 +61,17 @@ function Counts({ file, t }: { file: ImportFile; t: UpT }) {
   );
 }
 
-function Note({ tone, children, actions }: { tone: "danger" | "info"; children: ReactNode; actions?: ReactNode }) {
+function Note({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   return (
     <div style={{ padding: `0 ${space(5)} ${SPACE.md}` }}>
-      <Callout tone={tone} role={tone === "danger" ? "alert" : "note"} actions={actions}>{children}</Callout>
+      <Callout tone="danger" role="alert" actions={actions}>{children}</Callout>
     </div>
   );
 }
 
-/** A file that was read: over the limit of one save, or only partly checked by the preview. */
-function ReadNote({ file, maxTours, t }: { file: ImportFile; maxTours: number; t: UpT }) {
-  const found = file.parseResult?.tours_found ?? 0;
-  const checked = file.parseResult?.tours_checked ?? found;
-  if (overTourLimit(file, maxTours)) return <Note tone="danger">{t("overLimit", found, maxTours)}</Note>;
-  return found > checked ? <Note tone="info">{t("partlyChecked", found, checked)}</Note> : null;
+function LimitNote({ file, maxTours, t }: { file: ImportFile; maxTours: number; t: UpT }) {
+  if (!overTourLimit(file, maxTours)) return null;
+  return <Note>{t("overLimit", file.parseResult?.tours_found ?? 0, maxTours)}</Note>;
 }
 
 /** What a person must know about the file, always in view (not inside the details). */
@@ -82,14 +79,14 @@ function Notes({ file, maxTours, onRetry, t }: { file: ImportFile; maxTours: num
   switch (file.status) {
     case "error":
       return (
-        <Note tone="danger" actions={<Button size="sm" onClick={onRetry}><RotateCcw size={12} /> {t("retryFile")}</Button>}>
+        <Note actions={<Button size="sm" onClick={onRetry}><RotateCcw size={12} /> {t("retryFile")}</Button>}>
           {file.commitError ?? file.parseError ?? t("uploadFailed")}
         </Note>
       );
     case "blocked-file":
-      return <Note tone="danger">{file.parseResult?.message ?? t("fileBlocked")}</Note>;
+      return <Note>{file.parseResult?.message ?? t("fileBlocked")}</Note>;
     case "parsed":
-      return <ReadNote file={file} maxTours={maxTours} t={t} />;
+      return <LimitNote file={file} maxTours={maxTours} t={t} />;
     default:
       return null;
   }
@@ -118,7 +115,7 @@ function Details({ file, flow, t }: { file: ImportFile; flow: ImportState; t: Up
   const tours = file.parseResult?.tours ?? [];
   return (
     <div id={`import-details-${file.id}`} style={{ borderTop: `1px solid ${K.line}` }}>
-      <WorkbookTabsPanel file={file} maxTours={flow.maxTours} tenantId={TENANT_ID} onUpdate={flow.update} onFailed={() => void flow.retryLimits()} />
+      <WorkbookTabsPanel file={file} tenantId={TENANT_ID} onUpdate={flow.update} onFailed={() => void flow.retryLimits()} />
       {tours.length > 0 && (
         <div>
           <div style={{ padding: `${SPACE.sm} ${space(5)} ${SPACE.xs}`, fontSize: TYPE.caption, fontWeight: 700,
@@ -128,22 +125,28 @@ function Details({ file, flow, t }: { file: ImportFile; flow: ImportState; t: Up
           </TableInset>
         </div>
       )}
-      <PreviewOutcome result={file.parseResult} />
+      {/* Once saved, the skipped rows are the save's own list below the counts. */}
+      <PreviewOutcome result={file.commitResult ? { ...file.parseResult, blocked_tours: [] } : file.parseResult} />
     </div>
   );
 }
 
 const failed = (f: ImportFile) => f.status === "error" || f.status === "blocked-file";
 
+/** A parsed file, or a workbook whose tabs can still be chosen, has details to open. */
+const canPreview = (f: ImportFile) => f.parseResult?.status === "parsed" || (f.parseResult?.tabs ?? []).length > 1;
+
 export function FileCard({ file, flow }: { file: ImportFile; flow: ImportState }) {
   const t = useT(UP);
-  const hasPreview = file.parseResult?.status === "parsed";
+  const hasPreview = canPreview(file);
   return (
     <Section padded={false} style={failed(file) ? { border: `1px solid ${K.danger}` } : undefined}>
       <div data-testid="import-file-card">
         <CardHead file={file} flow={flow} hasPreview={hasPreview} t={t} />
         <Counts file={file} t={t} />
         <Notes file={file} maxTours={flow.limits?.max_tours ?? 0} onRetry={() => flow.retry(file)} t={t} />
+        {/* AA-1488: every row that was not saved, always in view. */}
+        <PreviewOutcome result={{ blocked_tours: file.commitResult?.skipped_rows }} />
         {hasPreview && file.expanded && <Details file={file} flow={flow} t={t} />}
       </div>
     </Section>

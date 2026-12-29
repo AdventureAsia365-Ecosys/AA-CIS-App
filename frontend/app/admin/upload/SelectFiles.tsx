@@ -1,11 +1,11 @@
 "use client";
-// app/admin/upload/SelectFiles.tsx — AA-1307: the first step of the import: the files and the options. Every limit on
+// app/admin/upload/SelectFiles.tsx — AA-1307: the first step of the import: the files. Every limit on
 // screen is the API's answer (GET /admin/upload-limits, Platform › Settings).
 
 import { ArrowRight, FileText, Upload, XCircle } from "lucide-react";
 import { useRef, useState } from "react";
 import {
-  Button, Callout, Eyebrow, IconButton, Input, K, SPACE, Section, TYPE, sans, space, useT,
+  Button, Callout, Eyebrow, IconButton, K, SPACE, Section, TYPE, useT,
 } from "../../_kit";
 import { LoadError } from "../../_kit/core/LoadError";
 import type { ImportFile, UploadLimits } from "./importFiles";
@@ -59,25 +59,6 @@ function ChosenFiles({ files, onRemove }: { files: ImportFile[]; onRemove: (id: 
   );
 }
 
-function MaxTours({ limits, value, onChange }: { limits: UploadLimits; value: number; onChange: (n: number) => void }) {
-  const t = useT(UP);
-  return (
-    <div style={{ marginBottom: space(5) }}>
-      {/* AA-1230 (axe "label"): the visible label names the input and the hint describes it. */}
-      <label htmlFor="upload-max-tours" style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, display: "block", marginBottom: SPACE.xs }}>
-        {t("maxTours")}
-      </label>
-      <Input id="upload-max-tours" aria-describedby="upload-max-tours-hint" type="number" min={1} max={limits.max_tours} value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        style={{ width: 90, padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: 7, border: `1px solid ${K.line}`,
-          background: K.card, fontSize: TYPE.small, color: K.ink, fontFamily: sans }} />
-      <span id="upload-max-tours-hint" style={{ fontSize: TYPE.caption, color: K.muted, display: "block", marginTop: SPACE.xs }}>
-        {t("minMax", limits.max_tours)}
-      </span>
-    </div>
-  );
-}
-
 export function SelectFiles({ flow }: { flow: ImportState }) {
   const t = useT(UP);
   const { files, limits } = flow;
@@ -89,7 +70,6 @@ export function SelectFiles({ flow }: { flow: ImportState }) {
         <DropZone limits={limits} onFiles={flow.add} />
         {flow.refused && <Callout tone="danger" role="alert" style={{ marginBottom: SPACE.md }}>{flow.refused}</Callout>}
         {files.length > 0 && <ChosenFiles files={files} onRemove={flow.remove} />}
-        {limits && <MaxTours limits={limits} value={flow.maxTours} onChange={flow.setMaxTours} />}
         <Button variant="primary" disabled={!limits || files.length === 0} onClick={flow.start}>
           {t("uploadFiles")} <ArrowRight size={14} />
         </Button>

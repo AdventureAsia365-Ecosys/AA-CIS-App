@@ -2,7 +2,7 @@
 // sorts them (services/ingestion/upload_preview.py). Pure (no React), tested by lib/aa1415UploadPreview.test.mjs.
 //
 //   ready     written as a new tour; a row without a price, duration or country is written too and is also in warnings
-//   review    held in Duplicate Review
+//   review    held in Duplicate Review: looks like a tour in CIS or like another row of the file; never dropped
 //   blocked   skipped: not written and not held
 //   warnings  the ready rows with an empty field
 
@@ -11,6 +11,7 @@ export interface PreviewRow {
   src_name: string;
   country: string | null;
   source_tab?: string | null;
+  source_row_from?: number | null;
   reason: string;
   missing_fields?: string[];
   message?: string | null;
@@ -36,6 +37,11 @@ export function previewTotals(results: (PreviewResult | undefined)[]): PreviewTo
 }
 
 export type OutcomeKind = "warnings" | "review" | "blocked";
+
+/** Where the row is in the workbook: "Tab, row 12"; empty when the API does not say. */
+export function rowPlace(row: PreviewRow, rowN: (n: number) => string): string {
+  return [row.source_tab, row.source_row_from ? rowN(row.source_row_from) : null].filter(Boolean).join(", ");
+}
 
 /** The lists of one file that have rows, in the order the preview shows them. */
 export function outcomeLists(r: PreviewResult | undefined): { kind: OutcomeKind; rows: PreviewRow[] }[] {

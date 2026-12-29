@@ -6,7 +6,7 @@
 import React from "react";
 import { Badge, DataTable, Eyebrow, K, SPACE, Section, TYPE, sans, space, useT, type Translator } from "../../_kit";
 import { PO } from "./PreviewOutcome.messages";
-import { outcomeLists, previewTotals, type OutcomeKind, type PreviewResult, type PreviewRow } from "./uploadOutcome";
+import { outcomeLists, previewTotals, rowPlace, type OutcomeKind, type PreviewResult, type PreviewRow } from "./uploadOutcome";
 
 type Tone = "success" | "warning" | "info" | "danger";
 const TONE: Record<OutcomeKind, Tone> = { warnings: "warning", review: "info", blocked: "danger" };
@@ -86,6 +86,8 @@ export function PreviewOutcome({ result }: { result: PreviewResult | undefined }
                   cell: ({ row: { original: r } }) => <span style={{ fontWeight: 600 }}>{r.src_name}</span> },
                 { id: "country", header: t("colCountry"), enableSorting: false,
                   cell: ({ row: { original: r } }) => r.country || "—" },
+                { id: "place", header: t("colPlace"), enableSorting: false,
+                  cell: ({ row: { original: r } }) => rowPlace(r, (n) => t("rowN", n)) || "—" },
                 { id: "reason", header: t("colReason"), enableSorting: false,
                   cell: ({ row: { original: r } }) => <Badge tone={TONE[kind]}>{word(t, `r_${r.reason}`, r.reason)}</Badge> },
                 { id: "details", header: t("colDetails"), enableSorting: false,

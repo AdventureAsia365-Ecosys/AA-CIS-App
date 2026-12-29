@@ -18,17 +18,27 @@
   Review also offers Create a new tour (another operator's tour of the same name) and a Merge asks before it changes
   the Provider (a conflict, default keep). A row with an empty Itineraries is skipped even when it matches; the
   preview says so for that row.
+- **A0 nothing lost** (AA-1488): no row of an import disappears without a person seeing it. A row with the itinerary of a
+  tour of the same country (or of an unknown country), whatever its name, provider or number of days, waits in Duplicate
+  Review (`services/ingestion/near_duplicate.py`; before, it was dropped or only noted). Two rows of one file that are the
+  same tour both reach Duplicate Review or a tour, marked "Twice in this file". The same file counts as imported before
+  only with the same chosen tabs (`services/ingestion/import_key.py`), so a workbook with one tab per country is saved tab
+  by tab. The source, tours and held rows are one transaction: a failed import leaves nothing and can be tried again. The
+  answer of a save lists every skipped row (`skipped_rows`, also in `pipeline_runs.ingest_details.skipped`).
+- **A0 Duplicate Review**: no decision is preselected; a row nobody decided is not sent and stays `pending`. `GET
+  /admin/upload-staging` lists the imports with waiting rows, and Import tours opens them again.
 - **A0 preview** (AA-1415, `services/ingestion/upload_preview.py`): the dry run of `POST /admin/ingest-s3` decides each
-  row in the order of Commit and answers four lists with their counts: `tours` / `ready_count` (saved), `warning_tours` /
-  `warning_count` (saved with an empty price, duration or country), `review_tours` / `review_count` (held in Duplicate
-  Review) and `blocked_tours` / `blocked_count` (skipped: not saved and not held).
+  row with the function of Commit (`RowPlacer`) and answers four lists with their counts: `tours` / `ready_count` (saved),
+  `warning_tours` / `warning_count` (saved with an empty price, duration or country), `review_tours` / `review_count` (held
+  in Duplicate Review) and `blocked_tours` / `blocked_count` (skipped: not saved and not held). It checks every row a save
+  writes (AA-1488).
 - **A0 limits** (AA-1307, CIS 570, `services/ingestion/upload_limits.py`): the settings
-  `cis.content.upload.max_file_mb` (50), `.max_tours` (500) and `.default_tours` (50, the number the page fills in;
-  never above `max_tours`). `GET /admin/upload-limits` gives the page all three; the API refuses on its own: 413 for a
+  `cis.content.upload.max_file_mb` (50), `.max_tours` (500) and `.default_tours` (50; no
+  effect since AA-1488: the preview checks every tour). `GET /admin/upload-limits` gives the page all three; the API refuses on its own: 413 for a
   file over the size (from the declared size at `POST /admin/upload-url`, from the stored object before the download at
   `POST /admin/ingest-s3`), 422 for a `max_tours` out of range and for a save of a file with more tours than
-  `max_tours`, before any row is written. `max_tours` in a request limits what the **preview** reads; a save always
-  takes every tour of the file, and the preview answers `tours_found` / `tours_checked` so the page can say so.
+  `max_tours`, before any row is written. The preview answers `tours_found` / `tours_checked`; they differ only for a file
+  above `max_tours`, which a save refuses.
 - **A0 page** (AA-1307, **Import tours**, `/admin/upload`): files, options, preview, save, Duplicate Review, result and
   Recent imports, nothing else. The tours ready for rewrite, with trash and restore, are on Rewrite
   (`/admin/s1-rewrite`, `ToursReady.tsx`; filters `?ready_country=` / `?ready_file=`, old links redirect);

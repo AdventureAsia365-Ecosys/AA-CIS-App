@@ -83,24 +83,26 @@ async def test_a_tour_already_in_cis_is_held_not_skipped(existing):
 
 
 @pytest.mark.asyncio
-async def test_a_near_duplicate_is_skipped_but_one_of_a_deleted_tour_is_held(existing):
+async def test_a_near_duplicate_is_held_for_a_person_never_skipped(existing):
     def dup(deleted_at):
         return NearDup(duplicate=Match("t1", "Zephyr Ridge Trek", "3 days", 0.9, 0.9, deleted_at=deleted_at))
 
     near = _NearDups({"A": dup(None), "B": dup(datetime(2026, 10, 20, tzinfo=timezone.utc))})
     out = await _preview([_row("A"), _row("B")], near=near)
-    assert [b["src_name"] for b in out["blocked_tours"]] == ["A"]
-    assert [r["src_name"] for r in out["review_tours"]] == ["B"]
+    assert out["blocked_tours"] == []
+    assert [(r["src_name"], r["reason"]) for r in out["review_tours"]] == [
+        ("A", "duplicate_of_existing"), ("B", "duplicate_of_existing")]
     assert near.accepted == []
 
 
 @pytest.mark.asyncio
-async def test_a_second_copy_of_a_row_with_an_empty_field_is_skipped(existing):
-    """The first copy is saved, so Commit drops the second; the preview says the same."""
+async def test_a_second_copy_of_a_row_with_an_empty_field_is_held(existing):
+    """The first copy is saved, so the second waits for a person (AA-1488); the preview says the same."""
     near = _NearDups()
     out = await _preview([_row("Zephyr Ridge Trek", price_raw=None), _row(" zephyr ridge trek ", price_raw=None)], near=near)
     assert (out["ready_count"], out["warning_count"]) == (1, 1)
-    assert [b["reason"] for b in out["blocked_tours"]] == ["duplicate_in_file"]
+    assert out["blocked_tours"] == []
+    assert [(b["reason"], b["twice_in_file"]) for b in out["review_tours"]] == [("duplicate_in_file", True)]
     assert near.accepted == ["Zephyr Ridge Trek"]
 
 

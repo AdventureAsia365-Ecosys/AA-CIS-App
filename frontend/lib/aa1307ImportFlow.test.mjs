@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  cardCounts, clampTours, filesToSave, flowStep, nothingNew, overTourLimit, readyListLink, resultKind, showResult,
+  cardCounts, filesToSave, flowStep, nothingNew, overTourLimit, readyListLink, resultKind, showResult,
   sortChosen,
 } from "../app/admin/upload/importFiles.ts";
 import { inWindow } from "../app/admin/upload/importWindow.ts";
@@ -25,11 +25,6 @@ test("the size limit in force decides which files are taken, and every refused f
   const at20 = sortChosen(files, 20);
   assert.deepEqual([at20.taken.map((x) => x.name), at20.tooLarge, at20.wrongType], [["a.xlsx"], ["B.XLSX"], ["c.csv"]]);
   assert.deepEqual(sortChosen(files, 21).tooLarge, []);
-});
-
-test("the number of tours stays between 1 and the highest one allowed", () => {
-  assert.deepEqual([0, -3, NaN, 7.9, 500, 501].map((n) => clampTours(n, 500)), [1, 1, 1, 7, 500, 500]);
-  assert.equal(clampTours(80, 60), 60);
 });
 
 test("no limit is written in the import page: the numbers come from the API", () => {

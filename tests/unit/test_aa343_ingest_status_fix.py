@@ -41,6 +41,7 @@ def _make_conn(fetchrow_return=None, fetchval_return="staging-id-1"):
     conn = AsyncMock()
     conn.fetchrow = AsyncMock(return_value=fetchrow_return)
     conn.fetchval = AsyncMock(return_value=fetchval_return)
+    conn.transaction = MagicMock()          # AA-1488: one transaction per import
     conn.execute = AsyncMock(return_value=None)
     conn.close = AsyncMock(return_value=None)
     return conn
@@ -119,7 +120,7 @@ async def test_t1_success_leaves_status_ingesting_and_writes_ingest_details():
     details_calls = _pipeline_runs_calls(conn_main, "ingest_details")
     assert len(details_calls) == 1
     written = json.loads(details_calls[0].args[2])
-    assert written == {"rows_parsed": 1, "rows_landed": 1, "rows_dropped": 0, "drops": []}
+    assert written == {"rows_parsed": 1, "rows_landed": 1, "rows_dropped": 0, "drops": [], "skipped": []}
 
 
 # ── T2: ingest fails mid-flow — status='ingest_failed', error_message non-empty, completed_at set ──
@@ -135,7 +136,7 @@ async def test_t2_mid_flow_failure_marks_ingest_failed_not_stuck_ingesting():
     assert result is None
     assert isinstance(exc, RuntimeError)
 
-    fail_updates = _pipeline_runs_calls(conn_main, "ingest_failed")
+    fail_updates = _pipeline_runs_calls(conn_main, "SET status = 'ingest_failed'")
     assert len(fail_updates) == 1
     sql, batch_id_arg, error_message_arg = fail_updates[0].args
     assert "ingest_failed" in sql
@@ -187,6 +188,7 @@ async def test_t3_dropped_rows_recorded_in_ingest_details_not_tours_failed():
 async def test_insert_batch_isolates_failures_does_not_abort_remaining_records():
     conn = AsyncMock()
     conn.execute = AsyncMock(return_value=None)
+    conn.transaction = MagicMock()
     repo = RawTourRepository(conn, tenant_id="00000000-0000-0000-0000-000000000001")
 
     async def fake_insert(data):

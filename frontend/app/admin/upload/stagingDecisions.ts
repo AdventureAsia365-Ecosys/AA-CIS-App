@@ -17,6 +17,10 @@ export interface StagingItem {
   matched_hand_made?: boolean;
   // AA-1187: the row names another Provider than the matched tour (matched on Name + country): Create a new tour too.
   matched_other_provider?: boolean;
+  // AA-1488: the row matched on its itinerary and has another name than the tour: Create a new tour too.
+  matched_other_name?: boolean;
+  // AA-1488: another row of the same import is the same tour: Create a new tour too, and the last Replace wins.
+  twice_in_file?: boolean;
   // AA-1401: some version of the matched tour was published.
   matched_published?: boolean;
   // AA-1401: the server says this caller's Replace would be refused (a staff role that sends tour content for
@@ -81,19 +85,20 @@ function withoutReplace<K extends string>(labels: Record<K, DecisionLabel>): Rec
 const APPROVER_REPLACE_DECISION_LABELS = withoutReplace(DECISION_LABELS);
 const APPROVER_REPLACE_OTHER_PROVIDER_DECISION_LABELS = withoutReplace(OTHER_PROVIDER_DECISION_LABELS);
 
-export function decisionLabels(
-  item: {
-    matched_deleted?: boolean; matched_hand_made?: boolean; matched_other_provider?: boolean;
-    replace_needs_approver?: boolean;
-  },
-): Record<string, DecisionLabel> {
+/** The matched tour may be another product than the row, so Create a new tour is offered beside the other choices. */
+function mayBeAnotherTour(item: Partial<StagingItem>): boolean {
+  return !!(item.matched_other_provider || item.matched_other_name || item.twice_in_file);
+}
+
+export function decisionLabels(item: Partial<StagingItem>): Record<string, DecisionLabel> {
+  if (item.matched_tour_id === null) return HAND_MADE_DECISION_LABELS;   // nothing to merge into or replace
   if (item.matched_deleted) return DELETED_DECISION_LABELS;
   if (item.matched_hand_made) return HAND_MADE_DECISION_LABELS;
   if (item.replace_needs_approver) {
-    return item.matched_other_provider ? APPROVER_REPLACE_OTHER_PROVIDER_DECISION_LABELS
+    return mayBeAnotherTour(item) ? APPROVER_REPLACE_OTHER_PROVIDER_DECISION_LABELS
       : APPROVER_REPLACE_DECISION_LABELS;
   }
-  return item.matched_other_provider ? OTHER_PROVIDER_DECISION_LABELS : DECISION_LABELS;
+  return mayBeAnotherTour(item) ? OTHER_PROVIDER_DECISION_LABELS : DECISION_LABELS;
 }
 
 /** The POST body of one decision: a merge carries the person's choices and reason. */
@@ -108,11 +113,20 @@ export function bringsTour(decision: Decision): boolean {
   return decision === "replace" || decision === "create_new";
 }
 
-/** Confirm is enabled when nothing is being sent or still read and every row set to merge has its reason. */
+/** AA-1488: the rows a person decided and that are not sent yet. A row without a decision is never sent: it stays in
+ * Duplicate Review, so nothing is discarded unless a person chose it. */
+export function decidedRows<T extends { staging_id: string }>(
+  items: T[], decisions: Record<string, Decision | undefined>, submitted: Record<string, boolean> = {},
+): T[] {
+  return items.filter((it) => decisions[it.staging_id] !== undefined && !submitted[it.staging_id]);
+}
+
+/** Confirm is enabled when nothing is being sent or still read, a row is decided and every merge has its reason. */
 export function canConfirm(
-  submitting: boolean, items: { staging_id: string }[], decisions: Record<string, Decision>,
-  merges: Record<string, MergeChoice>,
+  submitting: boolean, items: { staging_id: string }[], decisions: Record<string, Decision | undefined>,
+  merges: Record<string, MergeChoice>, submitted: Record<string, boolean> = {},
 ): boolean {
-  if (submitting) return false;
-  return items.every(it => decisions[it.staging_id] !== "merge" || merges[it.staging_id]?.ready === true);
+  const decided = decidedRows(items, decisions, submitted);
+  if (submitting || decided.length === 0) return false;
+  return decided.every(it => decisions[it.staging_id] !== "merge" || merges[it.staging_id]?.ready === true);
 }
