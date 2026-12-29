@@ -31,6 +31,8 @@ MODULE = {
     "lead_route": {"lead_channel": "webhook", "lead_webhook_url": "https://hooks.quillbrook.example.com/leads",
                    "lead_email": None, "effective_channel": "webhook", "updated_at": "2026-11-18T09:00:00+00:00"},
     "theme": {}, "locale": "en", "ai_sessions_monthly": None,
+    "intro_text": None, "logo": None,
+    "limits": {"logo_max_kb": 512, "logo_max_side_px": 2000, "intro_max_chars": 300},
 }
 
 

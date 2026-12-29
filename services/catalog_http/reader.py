@@ -111,7 +111,7 @@ MERGED_INTO_SQL = """
 """
 
 POOL_ERRORS = (asyncpg.PostgresConnectionError, asyncpg.TooManyConnectionsError, asyncpg.InterfaceError,
-                OSError, asyncio.TimeoutError)
+               OSError, asyncio.TimeoutError)
 
 _gate: Optional[asyncio.Semaphore] = None
 _has_text_updated_at = False   # True once TEXT_UPDATED_AT_SQL saw the column (it never goes away again)

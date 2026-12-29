@@ -198,6 +198,13 @@ CIS `shared` is the master of the tenant account, lifecycle, plans, subscription
   `PUT .../appearance`; every studio role reads, only the owner writes through the tenant role middleware, audited as
   `membership:<id>`; no view-as access). That is where the e-mail / webhook route takes effect (`effective_channel`
   is `crm` while `crm.core` is live and, since AA-1160, the CRM proved the tenant's agency lately).
+  **The agency's introduction and logo (AA-1486, contract tenant.addons.v1 1.3; `docs/implementation-notes/AA-1486.md`):**
+  the same owner, on both transports, `PUT .../tripplanner/intro`, `PUT .../tripplanner/logo` (base64 PNG, JPEG or WebP)
+  and `DELETE .../tripplanner/logo`, audited as `tenant.tripplanner_appearance_changed` (text, hash and sizes, never the
+  picture). `services/tenant_account/planner_logo.py` checks the bytes and the header before a decode and stores one
+  re-encoded WebP per agency, `photos/agency-logos/<random uuid>-logo.webp`; `logo_sha256` NULL = no logo shown, and the
+  key stays in the row for an erasure. A removed logo's file is closed for the photos CDN (the reject tag). Limits are
+  settings (`cis.tenant.planner_logo_*`, `cis.tenant.planner_intro_max_chars`) and reach the editors in the module view.
   **CRM agency marker (AA-1160, CIS 474, contract tenant.entitlements.v1 1.11 / tenant.addons.v1 1.2;
   `docs/implementation-notes/AA-1160.md`):** `shared.tenant_crm_agency` records when the CRM last proved a tenant's
   agency (its M2M read of the tenant.entitlements.v1 snapshot, which it makes only for an agency it holds, at least

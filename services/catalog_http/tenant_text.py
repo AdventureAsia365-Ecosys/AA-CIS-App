@@ -13,7 +13,7 @@ A 404 carries one reason, checked in this order:
 
 * ``tenant_not_in_service``: no such tenant, the internal one, or an account that is not trial / active / past_due;
 * ``tour_not_served``: the catalogue key is retired, paused, a synthetic test tour, or was never served;
-* ``no_agency_text``: the tour is served and the agency has no publishable text of it. AA's text is never the answer.
+* ``no_agency_text``: the tour is served and the agency has no publishable text of it (or neither it nor AA names it). AA's text is never the answer.
 """
 from __future__ import annotations
 
@@ -123,7 +123,7 @@ async def read(pool: Any, tenant_id: str, source_id: str) -> dict:
         raise NoTenantText(TENANT_NOT_IN_SERVICE)
     if row["tour_id"] is None:
         raise NoTenantText(TOUR_NOT_SERVED)
-    if not row["has_text"]:
+    if not row["has_text"] or not (row["title"] or "").strip():   # a page needs a title: the agency's, else AA's
         raise NoTenantText(NO_AGENCY_TEXT)
     return {
         "tenant_id": tenant,

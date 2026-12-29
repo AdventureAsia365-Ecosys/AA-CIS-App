@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: tenant.addons.v1 (AA-CIS-App → AA-Partner CRM; an agency's add-ons and its add-on requests)
-  version: "1.2"
+  version: "1.3"
   description: >-
     CIS shared is the master of the tenant account and of the agency's add-on requests (shared.tenant_addon_request,
     CIS 374; root ADR 0019 d7, AA-1036 R3): an agency asks for an add-on (CRM, Trip planner), AA staff approve or
@@ -33,10 +33,21 @@ info:
     with the add-on but no live CRM agency (none yet, or deleted or offboarded in the CRM) the planner's leads take
     the stored route (webhook, email or none), and effective_channel says so. crm_core keeps its meaning (the add-on
     is live).
+    1.3 (AA-1486, additive): the planner's start page can show the agency's own logo and a short introduction. The
+    module gains intro_text, logo (the public URL and pixel size of the stored picture) and limits (the CIS settings in
+    force, so an editor keeps no copy of them); the three are not in required: a consumer that meets an older CIS
+    treats them as not available, never as an error. New routes: PUT .../tripplanner/intro, PUT .../tripplanner/logo
+    and DELETE .../tripplanner/logo, with the same rights, the same 409 and the same audit actor as the appearance
+    route; each answers the whole module. PUT .../tripplanner/appearance is unchanged and never touches the logo or the
+    intro, so an older client cannot clear them. The logo is sent as base64 JSON (the gateway carries no binary body):
+    PNG, JPEG or WebP, not animated, decided from the bytes; SVG is refused. CIS stores a re-encoded WebP without the
+    file's metadata, never the original. The introduction is plain text in one paragraph (white space collapsed;
+    control and bidirectional override characters refused); a consumer renders it as text. When the picture store fails
+    the answer is 503 with reason logo_store_unavailable and nothing changed.
   x-aa-contract: tenant.addons.v1
   x-aa-producer: AA-CIS-App
   x-aa-consumers: [AA-Partner]
-  x-aa-issues: [AA-1036, AA-1139, AA-1160]
+  x-aa-issues: [AA-1036, AA-1139, AA-1160, AA-1486]
 servers:
   - url: /tenant/v1
 security:
@@ -166,6 +177,81 @@ paths:
         "409": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
         "503": {$ref: "#/components/responses/Problem"}
+  /tenants/{tenant_id}/tripplanner/intro:
+    parameters:
+      - name: tenant_id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    put:
+      operationId: putTenantTripPlannerIntro
+      summary: Set or clear the planner's short introduction (the agency owner; 1.3)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TripPlannerIntroIn"}
+      responses:
+        "200":
+          description: The module after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TripPlannerModule"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+  /tenants/{tenant_id}/tripplanner/logo:
+    parameters:
+      - name: tenant_id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    put:
+      operationId: putTenantTripPlannerLogo
+      summary: Set or replace the planner's logo (the agency owner; 1.3)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TripPlannerLogoIn"}
+      responses:
+        "200":
+          description: The module after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TripPlannerModule"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+    delete:
+      operationId: deleteTenantTripPlannerLogo
+      summary: Remove the planner's logo; also 200 when there is none (the agency owner; 1.3)
+      parameters:
+        - name: crm_member_id
+          in: query
+          required: true
+          description: The CRM owner the CRM checked; the audit actor crm-member:<id> (a DELETE has no body).
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: The module after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TripPlannerModule"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
 components:
   securitySchemes:
     m2m:
@@ -201,8 +287,9 @@ components:
             404 tenant_not_found. 1.1: 409 tripplanner_not_active or tenant_offboarded; 422 (error invalid) the
             editor's code, which names the field: lead_channel_invalid, lead_webhook_url_required / _too_long /
             _not_https / _invalid / _not_public, lead_email_required / _invalid / _not_public, theme_invalid,
-            theme_token_unknown, theme_colour_invalid, locale_invalid. A consumer shows an unknown reason as a generic
-            refusal.
+            theme_token_unknown, theme_colour_invalid, locale_invalid. 1.3: 422 logo_too_large, logo_type_not_allowed,
+            logo_unreadable, logo_dimensions_too_large, intro_too_long or intro_invalid; 503 logo_store_unavailable. A
+            consumer shows an unknown reason as a generic refusal.
         message: {type: string, maxLength: 500}
     Product:
       type: string
@@ -342,6 +429,28 @@ components:
           description: Where a lead goes now (crm while the CRM add-on is live and the CRM proved the agency lately,
             1.2; else the stored route; none = the planner refuses leads).
         updated_at: {type: [string, "null"], format: date-time}
+    PlannerLogo:
+      type: object
+      additionalProperties: false
+      required: [url, width, height]
+      description: The stored logo (1.3), a WebP that keeps transparency.
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 500
+          description: Final public URL on the photos CDN; it changes with every new logo. Use it as it is.
+        width: {type: integer, minimum: 1, maximum: 960}
+        height: {type: integer, minimum: 1, maximum: 960}
+    PlannerBrandLimits:
+      type: object
+      additionalProperties: false
+      required: [logo_max_kb, logo_max_side_px, intro_max_chars]
+      description: The CIS settings in force for the logo and the introduction (1.3).
+      properties:
+        logo_max_kb: {type: integer, minimum: 1, description: Largest logo file in KiB (before base64).}
+        logo_max_side_px: {type: integer, minimum: 1, description: Largest side of the logo file sent.}
+        intro_max_chars: {type: integer, minimum: 1, description: Longest introduction in characters.}
     TripPlannerModule:
       type: object
       additionalProperties: false
@@ -367,6 +476,19 @@ components:
           type: [integer, "null"]
           minimum: 0
           description: The plan's AI sessions a month (tp.ai_sessions); null = no limit. TripPlanner counts the use.
+        intro_text:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 600
+          description: 1.3 - the agency's introduction on the planner's start page, plain text; null = none.
+        logo:
+          oneOf:
+            - {$ref: "#/components/schemas/PlannerLogo"}
+            - {type: "null"}
+          description: 1.3 - the logo the start page shows; null = none (the page shows its initial icon).
+        limits:
+          $ref: "#/components/schemas/PlannerBrandLimits"
+          description: 1.3 - what the intro and logo routes accept now.
     TripPlannerLeadRouteIn:
       type: object
       additionalProperties: false
@@ -393,3 +515,34 @@ components:
         crm_member_id:
           type: string
           format: uuid
+    TripPlannerIntroIn:
+      type: object
+      additionalProperties: false
+      required: [intro_text, crm_member_id]
+      properties:
+        intro_text:
+          type: [string, "null"]
+          maxLength: 2000
+          description: >-
+            1.3 - null or blank clears it. The bound here is a transport bound only; the length in force is
+            limits.intro_max_chars (422 intro_too_long).
+        crm_member_id:
+          type: string
+          format: uuid
+          description: The CRM owner the CRM checked; the audit actor crm-member:<id>.
+    TripPlannerLogoIn:
+      type: object
+      additionalProperties: false
+      required: [image_base64, crm_member_id]
+      properties:
+        image_base64:
+          type: string
+          minLength: 1
+          maxLength: 1000000
+          description: >-
+            1.3 - the PNG, JPEG or WebP file in standard base64, without a data: prefix. The bound here is a transport
+            bound only; the size in force is limits.logo_max_kb (422 logo_too_large).
+        crm_member_id:
+          type: string
+          format: uuid
+          description: The CRM owner the CRM checked; the audit actor crm-member:<id>.

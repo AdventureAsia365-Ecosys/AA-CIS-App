@@ -1,7 +1,7 @@
 """AA-1139 — the TripPlanner module of the agency app (services/tenant_account/tripplanner_site.py: module_view,
-set_agency_lead_route, set_appearance) on real Postgres over the CIS 379 + 390 site table and CIS 428 domains.
+set_agency_lead_route, set_appearance) on real Postgres over the CIS 379 + 390 + 580 site table and CIS 428 domains.
 
-Builds on the 390 module's fixtures (379 then 390 applied the DB Migrate way, undone afterwards). Each test runs on one
+Builds on the 580 module's fixtures (379 ... 580 applied the DB Migrate way, undone afterwards). Each test runs on one
 asyncpg connection inside an outer transaction that is rolled back. Invented names only.
 
   * the module answers the stored route, the channel in force, the theme, the locale and the domains with their state
@@ -24,7 +24,9 @@ from jsonschema import Draft202012Validator
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
-from test_aa1038_migration_390 import applied_390  # noqa: E402,F401  (module fixture: 379 + 390 applied)
+from test_aa1160_migration_474 import applied_474  # noqa: E402,F401  (357 ... 474)
+from test_aa1443_migration_tp_synthetic_marker import applied as applied_565  # noqa: E402,F401  (560, 401, 565)
+from test_aa1486_migration_site_brand_columns import applied as applied_580  # noqa: E402,F401  (580: the module reads it)
 from test_aa860_migration_245 import rds_like_245  # noqa: E402,F401
 from test_aa860_migration_246 import db_migrator_login  # noqa: E402,F401
 from services.tenant_account import tripplanner_site as tp  # noqa: E402
@@ -49,7 +51,7 @@ def _seen_hours(monkeypatch):
 
 
 @pytest_asyncio.fixture
-async def conn(applied_390):  # noqa: F811
+async def conn(applied_580):  # noqa: F811
     c = await asyncpg.connect(DSN)
     tr = c.transaction()
     await tr.start()

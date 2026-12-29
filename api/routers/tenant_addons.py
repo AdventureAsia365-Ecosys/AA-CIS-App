@@ -39,17 +39,28 @@ checks (``services/tenant_account/tripplanner_site.py``):
 A write needs an active Trip planner (409 ``tripplanner_not_active``) and a tenant that is not closing (409
 ``tenant_offboarded``); a value the editor refuses is 422 with ``reason`` (the code, which names the field). Audited as
 ``crm-member:<id>`` (``tenant.tripplanner_lead_route_changed`` / ``tenant.tripplanner_appearance_changed``).
+
+AA-1486 (contract 1.3): the agency's own introduction and logo on the planner's start page, with the same rights, 409s
+and audit action as the look; each answers the whole module, which gains ``intro_text``, ``logo`` and ``limits``:
+
+  PUT    /tenant/v1/tenants/{tenant_id}/tripplanner/intro         {"intro_text": string | null, "crm_member_id"}
+  PUT    /tenant/v1/tenants/{tenant_id}/tripplanner/logo          {"image_base64": string, "crm_member_id"}
+  DELETE /tenant/v1/tenants/{tenant_id}/tripplanner/logo?crm_member_id=<uuid>
+
+422 names the rule (``logo_too_large``, ``logo_type_not_allowed``, ``logo_unreadable``, ``logo_dimensions_too_large``,
+``intro_too_long``, ``intro_invalid``); 503 ``logo_store_unavailable`` when the picture store fails, nothing changed.
 """
 from __future__ import annotations
 
 import uuid
-from typing import Any, Literal, Optional
+from typing import Any, Awaitable, Callable, Literal, Optional
 
 import asyncpg
 import structlog
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from starlette.background import BackgroundTask
 
 from api.core import m2m_auth
 from api.core.m2m_auth import M2MProblem
@@ -173,6 +184,18 @@ class PlannerLeadRoute(BaseModel):
     updated_at: Optional[str] = None
 
 
+class PlannerLogo(BaseModel):
+    url: str
+    width: int
+    height: int
+
+
+class PlannerBrandLimits(BaseModel):
+    logo_max_kb: int
+    logo_max_side_px: int
+    intro_max_chars: int
+
+
 class TripPlannerModule(BaseModel):
     active: bool
     in_service: bool
@@ -183,6 +206,9 @@ class TripPlannerModule(BaseModel):
     theme: dict[str, str]
     locale: Literal["en", "vi"]
     ai_sessions_monthly: Optional[int] = None
+    intro_text: Optional[str] = None
+    logo: Optional[PlannerLogo] = None
+    limits: PlannerBrandLimits
 
 
 class TenantLeadRouteIn(BaseModel):
@@ -200,11 +226,27 @@ class TenantAppearanceIn(BaseModel):
     crm_member_id: uuid.UUID
 
 
+# The contract's transport bounds of the two texts are the caller's; here the settings in force decide, so a value over
+# either bound gets the reason that names the rule (logo_too_large, intro_too_long).
+class TenantIntroIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    intro_text: Optional[str]
+    crm_member_id: uuid.UUID
+
+
+class TenantLogoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    image_base64: str = Field(min_length=1)
+    crm_member_id: uuid.UUID
+
+
 def _editor_refused(e: tp_site.LeadRouteError) -> M2MProblem:
     if e.status == 404:
         return M2MProblem(404, "not_found", "No tenant has this id.", reason="tenant_not_found")
     if e.status == 409:
         return M2MProblem(409, "conflict", e.message, reason=e.code[:40])
+    if e.status == 503:
+        return M2MProblem(503, "unavailable", e.message, reason=e.code[:40], headers={"Retry-After": "5"})
     return M2MProblem(422, "invalid", e.message, reason=e.code[:40])   # the code names the field (lead_email_...)
 
 
@@ -277,3 +319,72 @@ async def put_tenant_tripplanner_appearance(tenant_id: str, request: Request,
         raise _unavailable(exc) from exc
     logger.info("tenant_tripplanner_appearance_set", client_id=caller.client_id, tenant_id=key, locale=body.locale)
     return JSONResponse(content=out, headers={"Cache-Control": NO_STORE})
+
+
+# ── AA-1486: the agency's introduction and logo (contract 1.3) ────────────────────────────────────────────────────
+
+async def _write_brand(request: Request, caller: m2m_auth.M2MCaller, key: str, op: str,
+                       write: Callable[[Any], Awaitable[None]]) -> dict:
+    """Run one write on a pooled connection and answer the module after it, with the module's refusals."""
+    try:
+        async with _pool(request).acquire(timeout=ACQUIRE_TIMEOUT_S) as conn:
+            await write(conn)
+            out = await _module(conn, key)
+    except tp_site.LeadRouteError as e:
+        logger.info(f"tenant_tripplanner_{op}_refused", client_id=caller.client_id, tenant_id=key, code=e.code)
+        raise _editor_refused(e) from None
+    except DB_DOWN as exc:
+        raise _unavailable(exc) from exc
+    logger.info(f"tenant_tripplanner_{op}_set", client_id=caller.client_id, tenant_id=key)
+    return out
+
+
+def _logo_answer(request: Request, key: str, out: dict) -> Response:
+    """The module; the stored file and the CDN follow after the answer (best effort)."""
+    return JSONResponse(content=out, headers={"Cache-Control": NO_STORE},
+                        background=BackgroundTask(tp_site.settle_logo_file, _pool(request), key))
+
+
+@router.put("/tenants/{tenant_id}/tripplanner/intro", responses={200: {"model": TripPlannerModule}})
+async def put_tenant_tripplanner_intro(tenant_id: str, request: Request,
+                                       caller: m2m_auth.M2MCaller = Depends(require_addons)) -> Response:
+    """Set or clear the planner's short introduction (the agency owner, relayed by the CRM)."""
+    key = _tenant(tenant_id)
+    body = await _body(request, TenantIntroIn, '{"intro_text": string | null, "crm_member_id": uuid}')
+    actor = f"{ACTOR_PREFIX}{body.crm_member_id}"
+    out = await _write_brand(request, caller, key, "intro",
+                             lambda conn: tp_site.set_intro(conn, key, intro_text=body.intro_text, actor=actor))
+    return JSONResponse(content=out, headers={"Cache-Control": NO_STORE})
+
+
+@router.put("/tenants/{tenant_id}/tripplanner/logo", responses={200: {"model": TripPlannerModule}})
+async def put_tenant_tripplanner_logo(tenant_id: str, request: Request,
+                                      caller: m2m_auth.M2MCaller = Depends(require_addons)) -> Response:
+    """Set or replace the planner's logo (the agency owner, relayed by the CRM)."""
+    key = _tenant(tenant_id)
+    body = await _body(request, TenantLogoIn, '{"image_base64": string, "crm_member_id": uuid}')
+    actor = f"{ACTOR_PREFIX}{body.crm_member_id}"
+    try:
+        logo = await tp_site.render_logo(body.image_base64)
+    except tp_site.LeadRouteError as e:
+        logger.info("tenant_tripplanner_logo_refused", client_id=caller.client_id, tenant_id=key, code=e.code)
+        raise _editor_refused(e) from None
+    out = await _write_brand(request, caller, key, "logo",
+                             lambda conn: tp_site.set_logo(conn, key, logo=logo, actor=actor))
+    return _logo_answer(request, key, out)
+
+
+@router.delete("/tenants/{tenant_id}/tripplanner/logo", responses={200: {"model": TripPlannerModule}})
+async def delete_tenant_tripplanner_logo(
+        tenant_id: str, request: Request,
+        crm_member_id: Optional[str] = Query(None, description="Required: the CRM owner the CRM checked (uuid)."),
+        caller: m2m_auth.M2MCaller = Depends(require_addons)) -> Response:
+    """Remove the planner's logo; also 200 when there is none (the agency owner, relayed by the CRM)."""
+    key = _tenant(tenant_id)
+    try:
+        actor = f"{ACTOR_PREFIX}{uuid.UUID(crm_member_id or '')}"
+    except ValueError:
+        raise M2MProblem(400, "invalid", "The query must have crm_member_id (uuid).") from None
+    out = await _write_brand(request, caller, key, "logo_removed",
+                             lambda conn: tp_site.remove_logo(conn, key, actor=actor))
+    return _logo_answer(request, key, out)
