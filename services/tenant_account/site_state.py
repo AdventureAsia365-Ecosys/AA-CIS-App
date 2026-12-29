@@ -12,7 +12,7 @@ The Content studio (AA-Partner My Tours) shows, per version, one of:
 
 The rule is the one the database applies (CIS 404's view under CIS 521's policy ``catalog_owner_tenant_text_read``),
 restated in one read-only SQL on the main pool (role cis_app: the tenant pool cannot read shared.tenants, the
-subscription or the settings tables):
+subscription or the settings tables); its shared part is services/tenant_account/publishable_text.py:
 
 * publishable = status approved, OR pending with edit_source tenant_edit (the agency's own edit), OR status
   ai_generated with qa_status passed when the agency does NOT require approval; the text is a JSON object;
@@ -32,7 +32,7 @@ through can be approved, i.e. the agency's own edit, or an AI rewrite whose T3 Q
 the stored qa_status and the mark, which an approve or a reject never changes, so a held version stays held after a
 reject. A held version the site does not serve reads ``not_shown`` / ``not_ready``, the same words as one still being
 written, and the decision route refuses it with the same 409 version_not_ready: the QA verdict never reaches the
-tenant (needs_review reads as ai_generated in its lists, AA-796). Keep this SQL and CIS 521's policy text in step
+tenant (needs_review reads as ai_generated in its lists, AA-796). Keep the shared SQL and CIS 521's policy text in step
 (docs/implementation-notes/AA-1372.md).
 """
 from __future__ import annotations
@@ -40,6 +40,7 @@ from __future__ import annotations
 from typing import Any, Iterable, Optional
 
 from services.tenant_account.agency_approval_settings import T2_REQUIRES_AGENCY_APPROVAL
+from services.tenant_account.publishable_text import AGENCY_IN_SERVICE_SQL, APPROVAL_CTE, SERVED_CTES
 
 LIVE = "live"
 WAITING_APPROVAL = "waiting_approval"
@@ -49,33 +50,16 @@ REASONS = ("no_site", "tour_not_live", "rejected", "replaced", "not_ready")
 
 
 # $1 tenant id, $2 the version ids to classify (the page), $3 the setting key. Every table read is filtered on $1.
-SITE_STATE_SQL = """
+SITE_STATE_SQL = f"""
 WITH site AS (
-    SELECT COALESCE(bool_or(t.kind <> 'internal' AND t.account_status IN ('trial', 'active', 'past_due')
+    SELECT COALESCE(bool_or({AGENCY_IN_SERVICE_SQL}
                             AND EXISTS (SELECT 1 FROM shared.tenant_subscription s
                                          WHERE s.tenant_id = t.tenant_id AND s.product = 'tripplanner')),
                     false) AS has_site
       FROM shared.tenants t
      WHERE t.tenant_id = $1::uuid
 ),
-approval AS (
-    SELECT COALESCE((SELECT eff.value = 'false'::jsonb
-                       FROM (SELECT sv.value, 1 AS rank, sv.effective_from AS at, sv.version
-                               FROM shared.setting_value sv
-                              WHERE sv.key = $3 AND sv.tenant_id = $1::uuid
-                                AND sv.status = 'approved' AND sv.effective_from <= now()
-                             UNION ALL
-                             SELECT sv.value, 2, sv.effective_from, sv.version
-                               FROM shared.setting_value sv
-                              WHERE sv.key = $3 AND sv.tenant_id IS NULL
-                                AND sv.status = 'approved' AND sv.effective_from <= now()
-                             UNION ALL
-                             SELECT d.default_value, 3, NULL::timestamptz, NULL::integer
-                               FROM shared.setting_definition d
-                              WHERE d.key = $3) eff
-                      ORDER BY eff.rank, eff.at DESC NULLS LAST, eff.version DESC NULLS LAST
-                      LIMIT 1), false) AS ai_without_approval
-),
+{APPROVAL_CTE},
 page AS (
     SELECT v.id, rt.source_key
       FROM gold_aa_internal.tenant_tour_versions v
@@ -83,25 +67,7 @@ page AS (
       JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = pt.tour_id
      WHERE v.tenant_id = $1::uuid AND v.id = ANY($2::uuid[])
 ),
-cand AS (
-    SELECT v.id, rt.source_key, v.status, v.edit_source, v.qa_status, v.created_at, v.version_number,
-           jsonb_typeof(v.rewritten_content) = 'object' AS has_text,
-           COALESCE(v.judge_breakdown ? 'policy_hold', false) AS policy_hold
-      FROM gold_aa_internal.tenant_tour_versions v
-      JOIN gold_aa_internal.published_tours pt ON pt.id = v.published_tour_id
-      JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = pt.tour_id
-     WHERE v.tenant_id = $1::uuid AND rt.source_key IN (SELECT p.source_key FROM page p)
-),
-served AS (
-    SELECT DISTINCT ON (c.source_key) c.source_key, c.id
-      FROM cand c CROSS JOIN approval a
-     WHERE c.has_text
-       AND (c.status = 'approved'
-            OR (c.status = 'pending' AND c.edit_source = 'tenant_edit')
-            OR (c.status = 'ai_generated' AND c.qa_status = 'passed' AND a.ai_without_approval))
-     ORDER BY c.source_key, (c.status = 'approved' OR c.edit_source = 'tenant_edit') DESC,
-              c.created_at DESC, c.version_number DESC, c.id
-)
+{SERVED_CTES}
 SELECT c.id::text AS id, c.status, c.edit_source, c.has_text, c.qa_status, c.policy_hold,
        (s.id IS NOT NULL) AS served,
        EXISTS (SELECT 1 FROM gold_aa_internal.v_tour_liveness l

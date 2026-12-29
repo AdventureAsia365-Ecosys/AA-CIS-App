@@ -110,7 +110,7 @@ MERGED_INTO_SQL = """
      WHERE id = $1::uuid AND duplicate_of IS NOT NULL
 """
 
-_POOL_ERRORS = (asyncpg.PostgresConnectionError, asyncpg.TooManyConnectionsError, asyncpg.InterfaceError,
+POOL_ERRORS = (asyncpg.PostgresConnectionError, asyncpg.TooManyConnectionsError, asyncpg.InterfaceError,
                 OSError, asyncio.TimeoutError)
 
 _gate: Optional[asyncio.Semaphore] = None
@@ -171,13 +171,13 @@ async def catalog_connection(pool: Any) -> AsyncIterator[Any]:
     try:
         try:
             conn = await pool.acquire(timeout=ACQUIRE_TIMEOUT_S)
-        except _POOL_ERRORS as exc:
+        except POOL_ERRORS as exc:
             raise CatalogUnavailable(type(exc).__name__) from exc
         try:
             async with conn.transaction(isolation="repeatable_read", readonly=True):
                 await conn.execute("SELECT set_config('app.tenant_id', '', true)")
                 yield conn
-        except (*_POOL_ERRORS, asyncpg.QueryCanceledError) as exc:
+        except (*POOL_ERRORS, asyncpg.QueryCanceledError) as exc:
             # a dropped connection or the pool's 15 s statement_timeout: temporary, the caller retries
             raise CatalogUnavailable(type(exc).__name__) from exc
         finally:
@@ -309,7 +309,7 @@ async def merged_into(pool: Any, destination_id: str) -> Optional[str]:
         return None
     try:
         return await asyncio.wait_for(pool.fetchval(MERGED_INTO_SQL, destination_id), timeout=ACQUIRE_TIMEOUT_S)
-    except (*_POOL_ERRORS, asyncpg.PostgresError) as exc:
+    except (*POOL_ERRORS, asyncpg.PostgresError) as exc:
         raise CatalogUnavailable(f"merge state: {type(exc).__name__}") from exc
 
 

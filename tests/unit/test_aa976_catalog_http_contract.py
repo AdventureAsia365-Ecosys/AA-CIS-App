@@ -9,6 +9,7 @@ response the contract declares for that operation and status: the body schema (`
 everywhere, so an extra field fails), the declared status codes, and the ETag header where the contract lists one.
 """
 import hashlib
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -25,9 +26,12 @@ from tests.unit.aa976_m2m import OTHER_CLIENT, install_m2m
 
 CONTRACT = Path(__file__).resolve().parents[2] / "docs" / "contracts" / "catalog.http.v1.openapi.yaml"
 DOC = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
-# sha256 of AA-Ecosys docs/contracts/catalog.http.v1.openapi.yaml (info.version 1.7). Update the root file first,
+# sha256 of AA-Ecosys docs/contracts/catalog.http.v1.openapi.yaml (info.version 1.8). Update the root file first,
 # copy it here byte for byte, then set this to `sha256sum` of the root file.
-ROOT_CONTRACT_SHA256 = "66aef7e310f48f53df9fb118c98b521c4b8b1ca59328fedd534e78df9c1dcc3c"
+ROOT_CONTRACT_SHA256 = "88e2ab2a433837c3020dfe75577afea1c33edaa965213b11c30b69610a637695"
+
+
+TENANT = "7c1d5a52-0f7e-4a5e-9a39-0d6f1b2c3e41"   # an invented agency id
 
 
 def test_copy_is_the_pinned_root_contract():
@@ -44,6 +48,7 @@ SERVED = {
     "getAaContentVersion": ("/aa-content/{content_id}/versions/{version}", "get"),
     "getCurrencies": ("/currencies", "get"),      # AA-1191, contract 1.5
     "getPilotFence": ("/pilot-fence", "get"),     # AA-1054, contract 1.6
+    "getTenantTourText": ("/tenants/{tenant_id}/tours/{source_id}/text", "get"),   # AA-1486, contract 1.8
 }
 
 
@@ -221,6 +226,71 @@ def test_get_pilot_fence_every_status(client, issuer, monkeypatch):
     _check("getPilotFence", client.get("/catalog/v1/pilot-fence", headers=_h(issuer, client_id=OTHER_CLIENT)))
 
 
+class _TextPool:
+    """The main pool's fetchrow: one TENANT_TEXT_SQL row (or an error), and what it was asked."""
+
+    def __init__(self, fail=None, **over):
+        self.fail, self.args = fail, None
+        self.row = {"in_service": True, "tour_id": TENANT, "has_text": True, "title": "Invented agency title",
+                    "subtitle": None, "summary": "Invented summary", "highlights": '["Invented highlight", 7]',
+                    "itineraries": '[{"day": 1, "title": "Arrive", "body": "Invented day."}, {"title": "Free"}]',
+                    "seo_title": None, "seo_meta": None, "country": "Laos", "duration": "2 days",
+                    "edit_source": "ai_generated", "created_at": datetime(2026, 12, 1, tzinfo=timezone.utc), **over}
+
+    async def fetchrow(self, sql, *args):
+        self.args = args
+        if self.fail is not None:
+            raise self.fail
+        return self.row
+
+
+def _text_client(pool):
+    app = catalog_app(None)       # no tenant pool: the route reads the main pool only
+    app.state.pool = pool
+    return TestClient(app)
+
+
+def test_get_tenant_tour_text_every_status(issuer):
+    """AA-1486 (contract 1.8): 200 with the AI mark, ETag / 304, the three 404 reasons, the auth errors, 503."""
+    url, pool = f"/catalog/v1/tenants/{TENANT}/tours/{SID_A}/text", _TextPool()
+    c = _text_client(pool)
+    ok = _check("getTenantTourText", c.get(url, headers=_h(issuer)))
+    assert ok.status_code == 200 and pool.args[:2] == (TENANT, SID_A)
+    body = ok.json()
+    assert body["highlights"] == ["Invented highlight"]
+    assert body["itinerary_text"] == "Day 1 — Arrive\nInvented day.\n\nDay  — Free\n"
+    assert body["text_updated_at"] == "2026-12-01T00:00:00Z"
+    assert body["ai"]["ai_generated"] is True and body["ai"]["human_edited"] is False
+    assert ok.headers["cache-control"] == "private, max-age=60"
+    again = _check("getTenantTourText", c.get(url, headers={**_h(issuer), "If-None-Match": ok.headers["etag"]}))
+    assert again.status_code == 304
+
+    edited = _check("getTenantTourText", _text_client(_TextPool(edit_source="tenant_edit")).get(
+        url, headers=_h(issuer))).json()
+    assert edited["ai"]["human_edited"] is True and edited["ai"]["generated_at"] is None
+
+    for over, reason in (({"in_service": False}, "tenant_not_in_service"), ({"tour_id": None}, "tour_not_served"),
+                         ({"has_text": False}, "no_agency_text")):
+        gone = _check("getTenantTourText", _text_client(_TextPool(**over)).get(url, headers=_h(issuer)))
+        assert (gone.status_code, gone.json()["reason"]) == (404, reason)
+        assert "Invented" not in gone.text
+    for bad, reason in ((f"/catalog/v1/tenants/nope/tours/{SID_A}/text", "tenant_not_in_service"),
+                        (f"/catalog/v1/tenants/{TENANT}/tours/{'x' * 129}/text", "tour_not_served"),
+                        (f"/catalog/v1/tenants/{TENANT}/tours/a%00b/text", "tour_not_served")):
+        unasked = _TextPool()
+        got = _check("getTenantTourText", _text_client(unasked).get(bad, headers=_h(issuer)))
+        assert (got.status_code, got.json()["reason"], unasked.args) == (404, reason, None)
+
+    assert _check("getTenantTourText", c.get(url)).status_code == 401
+    for claims in ({"client_id": OTHER_CLIENT}, {"scope": "x/y"}):
+        refused = _TextPool()
+        got = _check("getTenantTourText", _text_client(refused).get(url, headers=_h(issuer, **claims)))
+        assert got.status_code == 403
+        assert refused.args is None
+    for pool in (None, _TextPool(fail=OSError("down"))):
+        assert _check("getTenantTourText", _text_client(pool).get(url, headers=_h(issuer))).status_code == 503
+
+
 def test_served_tour_never_carries_a_price_or_person_field(client, issuer):
     body = client.get(f"/catalog/v1/tours/cis/{SID_A}", headers=_h(issuer)).json()
     text = str(body).lower()
@@ -236,7 +306,8 @@ def test_openapi_doc_models_match_the_contract_and_the_served_bodies(client, iss
     pairs = {"TourPage": m.CatalogTourPage, "TourSummary": m.CatalogTourSummary, "Tour": m.CatalogTour,
              "TourDay": m.CatalogTourDay, "Place": m.CatalogPlace, "Exclusion": m.CatalogExclusion,
              "Facets": m.CatalogFacets, "Photo": m.CatalogPhoto, "Destination": m.CatalogDestination,
-             "Currencies": m.CatalogCurrencies, "PilotFence": m.CatalogPilotFence}
+             "Currencies": m.CatalogCurrencies, "PilotFence": m.CatalogPilotFence,
+             "TenantTourText": m.CatalogTenantTourText}
     for name, model in pairs.items():
         schema = DOC["components"]["schemas"][name]
         assert set(model.model_fields) == set(schema["properties"]), name

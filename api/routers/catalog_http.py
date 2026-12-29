@@ -12,6 +12,10 @@ schema (ADR 0008a decision 1), so it reads published content here.
   GET /catalog/v1/aa-content/{content_id}/versions/{v}   one published version (also after a newer publish or retire)
   GET /catalog/v1/currencies                             AA-1191 (contract 1.5): the enabled currencies in force
   GET /catalog/v1/pilot-fence                            AA-1054 (contract 1.6): the pilot fence switch in force
+  GET /catalog/v1/tenants/{tenant_id}/tours/{source_id}/text
+                                                         AA-1486 (contract 1.8): one agency's own publishable text of
+                                                         one served tour, for the hosted tour page; 404 with a reason
+                                                         (services/catalog_http/tenant_text.py)
 
 ``updated_since`` filters ``catalog.v_tour.updated_at`` only (the published Master row). Place, time-zone, photo and
 component changes move ``content_hash`` without moving it, so the contract tells an incremental CRM sync to also run
@@ -58,11 +62,11 @@ from fastapi.responses import JSONResponse, Response
 from api.core import m2m_auth, pilot_fence
 from api.schemas.public_api import (  # AA-899: doc only
     CatalogAaContent, CatalogAaContentPage, CatalogCurrencies, CatalogDestination, CatalogPilotFence, CatalogTour,
-    CatalogTourPage,
+    CatalogTourPage, CatalogTenantTourText,
 )
 from services.aa_content import reader as aa_reader
 from services.aa_content import validate as aa_validate
-from services.catalog_http import reader
+from services.catalog_http import reader, tenant_text
 from services.catalog_http.mapping import HIDDEN_GEO_STATUS, destination_body, tour_summary
 from services.photos.sync import public_base
 from services.photos.urls import host_in_force
@@ -240,6 +244,34 @@ async def get_destination(destination_id: str, request: Request,
     if keeper is not None:
         raise CatalogProblem(404, "not_found", "This destination was merged into another one.")
     body = destination_body(row)
+    return _cached(request, body, _body_hash(body))
+
+
+# ── An agency's own text of a tour (AA-1486, contract 1.8) ─────────────────────
+
+_NO_TENANT_TEXT = {
+    tenant_text.TENANT_NOT_IN_SERVICE: "No agency in service has this id.",
+    tenant_text.TOUR_NOT_SERVED: "Adventure Asia does not serve this tour.",
+    tenant_text.NO_AGENCY_TEXT: "The agency has no text of its own to show for this tour.",
+}
+
+
+@router.get("/tenants/{tenant_id}/tours/{source_id}/text", responses={200: {"model": CatalogTenantTourText}})
+async def get_tenant_tour_text(tenant_id: str, source_id: str, request: Request,
+                               caller: m2m_auth.M2MCaller = Depends(require_catalog_reader)) -> Response:
+    """The text the agency's own planner site would show, planner subscription or not. A tour that is retired or
+    paused answers 404 ``tour_not_served`` here, never 410: its state is read with ``getTour``."""
+    try:
+        if len(source_id) > MAX_SOURCE_ID or "\x00" in source_id:
+            raise tenant_text.NoTenantText(tenant_text.TOUR_NOT_SERVED)
+        body = await tenant_text.read(getattr(request.app.state, "pool", None), tenant_id, source_id)
+    except reader.CatalogUnavailable as exc:
+        raise _unavailable(exc) from exc
+    except tenant_text.NoTenantText as exc:
+        logger.info("catalog_http_served", op="getTenantTourText", client_id=caller.client_id, state=exc.reason)
+        raise CatalogProblem(404, "not_found", _NO_TENANT_TEXT[exc.reason], reason=exc.reason) from exc
+    logger.info("catalog_http_served", op="getTenantTourText", client_id=caller.client_id, state="served",
+                tenant_id=body["tenant_id"], source_id=source_id)
     return _cached(request, body, _body_hash(body))
 
 

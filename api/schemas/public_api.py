@@ -125,7 +125,7 @@ class AccountActivityPage(BaseModel):
 # ── catalog.http.v1 (AA-976) — documentation only ──────────────────────────────
 # The /catalog/v1 handlers (api/routers/catalog_http.py) return their own JSONResponse (ETag, Cache-Control, 304),
 # so these models are declared with ``responses={200: {"model": ...}}`` and never validate or filter a body. They
-# mirror the root contract docs/contracts/catalog.http.v1.openapi.yaml (v1.4), which stays the source of truth (its
+# mirror the root contract docs/contracts/catalog.http.v1.openapi.yaml (v1.8), which stays the source of truth (its
 # test: tests/unit/test_aa976_catalog_http_contract.py). Prefixed ``Catalog`` so no other CIS schema name collides.
 
 class _CatalogModel(BaseModel):
@@ -208,6 +208,25 @@ class CatalogTour(_CatalogModel):
     facets: CatalogFacets
     photos: List[CatalogPhoto] = []
     ai: Optional[CatalogAiMark] = None
+
+
+class CatalogTenantTourText(_CatalogModel):
+    """GET /catalog/v1/tenants/{tenant_id}/tours/{source_id}/text — one agency's own publishable text of one served
+    tour (AA-1486, contract 1.8)."""
+    tenant_id: str
+    source_id: str
+    tour_id: str
+    title: str
+    subtitle: Optional[str]
+    summary: Optional[str]
+    highlights: List[str]
+    itinerary_text: Optional[str]
+    seo_title: Optional[str]
+    seo_meta: Optional[str]
+    country: Optional[str]
+    duration: Optional[str]
+    text_updated_at: str
+    ai: CatalogAiMark
 
 
 class CatalogDestination(_CatalogModel):
