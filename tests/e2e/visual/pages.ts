@@ -33,8 +33,6 @@ export interface VisualPage {
 }
 
 export const PAGES: VisualPage[] = [
-  // "/" redirects (to the upload page, which sends a visitor without a session to /login).
-  { slug: "home", route: "/", path: "/", auth: "public", frame: false },
   { slug: "login", route: "/login", path: "/login", auth: "public", frame: false },
   // AA-1366: the self-service Security page; without a step-up session it shows "Confirm it's you" (no API call).
   { slug: "security", route: "/security", path: "/security", auth: "public" },

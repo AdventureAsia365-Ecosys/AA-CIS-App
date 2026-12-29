@@ -53,6 +53,9 @@
 // AA-885: the tenant portal is its own app (portal/, host portal.lumiguides.it.com) with its own
 // portal/proxy.ts. This gate no longer matches /portal or /tenant-login: next.config.ts answers those
 // with a 308 to the portal host before this file runs, and no tenant session is checked here.
+//
+// AA-1300: the site root "/" is gated too and has no page of its own (app/page.tsx is gone): it answers exactly like the
+// bare /admin, one redirect to the landing page of the verified session's role, or to /login without a session.
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { adminVerifyCache, verifiedStaffOf } from "./lib/auth-server";
@@ -82,15 +85,18 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "https://api-cis.lumiguides.i
 // AA-1111 (S284): the browser posts Sentry events to the DSN's origin (a public build-time value; none = no Sentry).
 const SENTRY_ORIGIN = sentryOrigin(process.env.NEXT_PUBLIC_SENTRY_DSN);
 
-/** The staff gate runs on these paths only (the matcher before AA-1111: "/admin/:path*" and "/login"). */
+/** The site root. Compared exactly, never as a prefix: every path starts with it. */
+const SITE_ROOT = "/";
+
+/** The staff gate runs on these paths only: "/admin/:path*", "/login" and, since AA-1300, the site root "/". */
 function isGatedPath(pathname: string): boolean {
-  return pathname === "/login" || pathname === "/admin" || pathname.startsWith("/admin/");
+  return pathname === SITE_ROOT || pathname === "/login" || pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
 /**
  * AA-1111 (S284, ZAP baseline): every response the proxy handles carries the full CSP with a fresh nonce. The policy
  * also rides on the request (Next takes the nonce from it for its own scripts; app/layout.tsx reads x-nonce for the
- * restore scripts). Then the staff gate below decides, as before, for /admin/* and /login only.
+ * restore scripts). Then the staff gate below decides, for /admin/*, /login and "/" only.
  */
 export async function proxy(request: NextRequest) {
   const nonce = newNonce();
@@ -130,7 +136,8 @@ async function staffGate(request: NextRequest, pass: () => NextResponse): Promis
 
   // S299 (OC-082): the bare /admin has no page. A signed-in staff member goes to the landing page of the verified
   // session's role (My work for most roles, AA-1190); a visitor without a session goes to sign-in.
-  if (pathname === ADMIN_ROOT) return adminRoot(request);
+  // AA-1300: the site root answers the same way. Both must stay above the pageRule() lookup: neither has a page rule.
+  if (pathname === ADMIN_ROOT || pathname === SITE_ROOT) return adminRoot(request);
 
   const route = pageRule(pathname);
   if (!route) {
@@ -170,7 +177,8 @@ function retiredDashboard(request: NextRequest): NextResponse {
   return NextResponse.redirect(new URL(landingPage({ role: dashRole, capabilities: dashCaps }), request.url));
 }
 
-/** The bare /admin (S299, OC-082): the verified session's landing page, else sign-in (lib/rbac.ts adminRootTarget). */
+/** The bare /admin (S299, OC-082) and the site root "/" (AA-1300): the verified session's landing page, else
+ *  sign-in (lib/rbac.ts adminRootTarget). */
 async function adminRoot(request: NextRequest): Promise<NextResponse> {
   const staffToken = request.cookies.get(STAFF_TOKEN_COOKIE)?.value;
   if (!staffToken) {
@@ -303,7 +311,7 @@ function toStaffLogin(request: NextRequest): NextResponse {
 }
 
 // AA-1111 (S284): every path but the build chunks, the image optimiser and the BFF (/api/*), so pages, 404s,
-// /robots.txt and /sitemap.xml get the nonce CSP; isGatedPath() keeps the staff gate on /admin/* and /login only.
+// /robots.txt and /sitemap.xml get the nonce CSP; isGatedPath() keeps the staff gate on /admin/*, /login and "/" only.
 // /api/* stays out on purpose: a proxy that runs clones the request body and cuts it at 10 MiB (uploads go through
 // the BFF); next.config.ts gives those paths the same policy without a nonce.
 export const config = {
