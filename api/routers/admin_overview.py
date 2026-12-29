@@ -326,17 +326,21 @@ async def get_ecosystem_status(
     from_: str | None = Query(None, alias="from", max_length=40, description="ISO date-time with a zone (custom)"),
     to: str | None = Query(None, max_length=40, description="ISO date-time with a zone (custom)"),
     compare: bool = Query(False, description="add the previous period of the same length to the signals"),
+    part: str | None = Query(None, pattern="^(now|trends)$",
+                             description="only what one tab shows: now (verdict, apps; never compares) or trends "
+                                         "(charts, changes, cost, AI, forecast, jobs); omitted: everything"),
     x_admin_secret: str = Header(None),
 ):
     """The Ecosystem status page (admin-only, ops.read). Every section carries its own ``as_of`` and degrades on its
     own; a signal with no source yet is ``not_measured``, never green. See api/services/ops_status/__init__.py.
+    ``part`` reads and answers only what one tab shows (``ops_status.PARTS``).
     422 for a range the page cannot show (reversed, in the future, older than cis.ops.status_history_days)."""
     verify_admin_secret(x_admin_secret)
     from api.services.platform_apps import relay_authorization
 
     try:
         return await ops_status.build_status(request.app.state.pool, getattr(request.app.state, "redis", None),
-                                             range_key=range_, start=from_, end=to, compare=compare,
+                                             range_key=range_, start=from_, end=to, compare=compare, part=part,
                                              authorization=relay_authorization(request),
                                              can_ack=await _can_ack(request))
     except ops_status.RangeError as e:

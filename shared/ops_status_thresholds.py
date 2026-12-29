@@ -74,6 +74,8 @@ PUSH_FLOOR = "cis.ops.status_push_floor"
 PUSH_CLEAR_MINUTES = "cis.ops.status_push_clear_minutes"
 ACTIONS_CACHE_LIMIT_GB = "cis.ops.status_actions_cache_limit_gb"
 ACTIONS_CACHE_EVERY_MINUTES = "cis.ops.status_actions_cache_every_minutes"
+# AA-1300: how many Needs-attention rows the Now tab lists before "Show all" (its headline counts every item).
+NOW_ITEMS = "cis.ops.status_now_items"
 
 ALL = (ERROR_RATE_WARN_PCT, ERROR_RATE_CRIT_PCT, CLIENT_ERROR_WARN_PCT, P95_WARN_MS, P95_CRIT_MS, LAMBDA_P95_LIMIT_MS,
        MIN_REQUESTS, QUEUE_WAIT_WARN_MIN, QUEUE_WAIT_CRIT_MIN, RDS_CPU_WARN_PCT, RDS_CPU_CRIT_PCT,
@@ -84,7 +86,7 @@ ALL = (ERROR_RATE_WARN_PCT, ERROR_RATE_CRIT_PCT, CLIENT_ERROR_WARN_PCT, P95_WARN
        FORECAST_WINDOW_DAYS, FORECAST_WARN_DAYS, FORECAST_CRIT_DAYS, SLO_TARGET_PCT, SLO_WINDOW_DAYS,
        SLO_BUDGET_WARN_PCT, BURN_FAST_WINDOW_MIN, BURN_FAST_FACTOR, BURN_SLOW_WINDOW_HOURS, BURN_SLOW_FACTOR,
        CERT_WARN_DAYS, CERT_CRIT_DAYS, INCIDENT_LOOKBACK_MIN, TENANT_TOP_N, PUSH_ENABLED, PUSH_FLOOR,
-       PUSH_CLEAR_MINUTES, ACTIONS_CACHE_LIMIT_GB, ACTIONS_CACHE_EVERY_MINUTES)
+       PUSH_CLEAR_MINUTES, ACTIONS_CACHE_LIMIT_GB, ACTIONS_CACHE_EVERY_MINUTES, NOW_ITEMS)
 PUSH_FLOORS = ("sev1", "sev2")
 
 
@@ -266,6 +268,10 @@ def tenant_top_n() -> int:
     return int(settings.get(TENANT_TOP_N))
 
 
+def now_items() -> int:
+    return int(settings.get(NOW_ITEMS))
+
+
 def push() -> dict:
     """AA-1198: the SEV1/2 push rules: {enabled, floor ("sev1" | "sev2"), clear_minutes}. A floor outside the allowed
     values (the setting's own list bounds it) reads as "sev1", the narrower one."""
@@ -311,6 +317,7 @@ def snapshot() -> dict:
         "cert_days": cert_days(),
         "incident_lookback_min": {"value": incident_lookback_min(), "key": INCIDENT_LOOKBACK_MIN},
         "tenant_top_n": {"value": tenant_top_n(), "key": TENANT_TOP_N},
+        "status_now_items": {"value": now_items(), "key": NOW_ITEMS},
         "push": push(),
         "actions_cache": actions_cache(),
     }

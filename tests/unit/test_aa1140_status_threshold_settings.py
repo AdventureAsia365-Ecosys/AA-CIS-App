@@ -1,5 +1,5 @@
-"""AA-1140 (S289, the Ecosystem status page; CIS 475, 477; AA-1141 CIS 483; AA-1142 CIS 486) — the forty-five status
-page limits are compiled with the S285 advisory values as defaults, a plain label and a complete EN + VI guide,
+"""AA-1140 (S289, the Ecosystem status page; CIS 475, 477; AA-1141 CIS 483; AA-1142 CIS 486; AA-1300) — the status page
+limits are compiled with the S285 advisory values as defaults, a plain label and a complete EN + VI guide,
 maker-checker, and the accessors of shared/ops_status_thresholds.py return them in the units the page uses, a
 critical value never on the wrong side of its warn value. No DB."""
 from unittest.mock import patch
@@ -29,6 +29,8 @@ DEFAULTS = {
     # AA-1198 (CIS 509): the SEV1/2 push and the GitHub Actions cache source
     t.PUSH_ENABLED: True, t.PUSH_FLOOR: "sev2", t.PUSH_CLEAR_MINUTES: 15, t.ACTIONS_CACHE_LIMIT_GB: 10,
     t.ACTIONS_CACHE_EVERY_MINUTES: 60,
+    # AA-1300: the attention rows of the Now tab before "Show all"
+    t.NOW_ITEMS: 3,
 }
 
 
@@ -125,6 +127,12 @@ def test_aa1142_slo_and_certificate_accessors():
     assert t.incident_lookback_min() == 60 and t.tenant_top_n() == 10
     snap = t.snapshot()
     assert {"slo", "cert_days", "incident_lookback_min", "tenant_top_n"} <= set(snap)
+
+
+def test_aa1300_now_items_reach_the_page_with_their_key():
+    d = settings.definition(t.NOW_ITEMS)
+    assert (d.value_type, d.min_value, d.max_value) == ("int", 1, 20)
+    assert t.now_items() == 3 and t.snapshot()["status_now_items"] == {"value": 3, "key": t.NOW_ITEMS}
 
 
 def test_aa1142_cert_critical_above_warn_is_lowered():
