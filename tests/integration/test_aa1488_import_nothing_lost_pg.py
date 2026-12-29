@@ -190,6 +190,25 @@ async def test_two_rows_of_one_tour_are_marked_twice_in_this_file(imports):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("tour,copy,copy_first", [("Teal Heron Marsh", "Heron Dusk Days", False),
+                                                  ("Rust Barn Orchard", "Orchard Cider Days", True)])
+async def test_a_renamed_copy_of_a_rewritten_tour_never_becomes_a_second_tour(imports, tour, copy, copy_first):
+    """The new content of a tour in CIS and the same content under another name, in one workbook, in both orders."""
+    await imports.commit(imports.workbook({"A": [_tour(tour, itinerary=f"Day 1 first {tour} wording.")]}))
+    text = f"Day 1 {tour} rewritten sunrise. Day 2 {tour} thatched barns kettle."
+    rows = [_tour(tour, itinerary=text), _tour(copy, itinerary=text)]
+    key = imports.workbook({"A": rows[::-1] if copy_first else rows})
+    plan = await imports.preview(key)
+    assert (plan["ready_count"], [r["twice_in_file"] for r in plan["review_tours"]]) == (0, [True, True])
+    done = await imports.commit(key)
+    assert (done["tours_written"], done["tours_staged"]) == (0, 2)
+    items = await imports.staged(done["source_id"])
+    assert {i["existing"]["src_name"] for i in items} == {tour}
+    assert all(i["twice_in_file"] for i in items)
+    assert copy not in await _names(imports.pool)
+
+
+@pytest.mark.asyncio
 async def test_the_preview_covers_every_row_and_commit_names_each_skipped_row(imports):
     words = ("amber", "birch", "cobalt", "dahlia", "ember", "fennel", "garnet", "hazel")
     rows = [_tour(f"Route {w} {v}", itinerary=f"Day 1 {w} {v} quay. Day 2 {v} {w} mill {w}{v}.")

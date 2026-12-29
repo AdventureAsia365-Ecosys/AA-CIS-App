@@ -14,6 +14,13 @@ a setting, never a code literal or an env var alone).
     cis.content.sheet_reconcile.min_score        the lowest match score at which the Sheet reconcile page reads a
                                                  sheet tour and a CIS tour as the same tour; below it the sheet tour
                                                  is missing (CIS 547). A pair is sure from min_match_score up
+    cis.content.upload.near_duplicate_itinerary_min   the share of common itinerary words (0.5 to 1) from which an
+                                                 imported row waits in Duplicate Review as the tour it resembles
+                                                 (AA-1488, CIS 583, as the next two)
+    cis.content.upload.near_duplicate_name_min   the share of common name words from which such a row reads as the same
+                                                 tour, not only the same itinerary (it changes the message)
+    cis.content.upload.variant_name_min          the share of common name words from which a new tour carries the note
+                                                 "a variant?" of a tour of the same provider
     cis.content.upload.max_file_mb               the largest file, in MB, Import tours takes (AA-1307, CIS 570)
     cis.content.upload.default_tours             no effect since AA-1488 (the preview checks every tour of the file)
     cis.content.upload.max_tours                 the most tours a person may ask for, and the most one file may save;
@@ -26,7 +33,7 @@ seeds; tests/unit/test_aa1415_upload_policy.py keeps ``SEEDED`` equal to the see
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, NamedTuple
 
 HEADER_SCAN_ROWS_KEY = "cis.content.upload.header_scan_rows"
 LLM_COLUMN_MAP_MIN_PCT_KEY = "cis.content.upload.llm_column_map_min_pct"
@@ -36,6 +43,9 @@ RECONCILE_MIN_SCORE_KEY = "cis.content.sheet_reconcile.min_score"
 MAX_FILE_MB_KEY = "cis.content.upload.max_file_mb"
 DEFAULT_TOURS_KEY = "cis.content.upload.default_tours"
 MAX_TOURS_KEY = "cis.content.upload.max_tours"
+NEAR_ITINERARY_MIN_KEY = "cis.content.upload.near_duplicate_itinerary_min"
+NEAR_NAME_MIN_KEY = "cis.content.upload.near_duplicate_name_min"
+VARIANT_NAME_MIN_KEY = "cis.content.upload.variant_name_min"
 # The default_value of each key's seed row (served only before the compiled defaults hold the key).
 SEEDED: dict[str, Any] = {
     HEADER_SCAN_ROWS_KEY: 10,
@@ -46,8 +56,18 @@ SEEDED: dict[str, Any] = {
     MAX_FILE_MB_KEY: 50,
     DEFAULT_TOURS_KEY: 50,
     MAX_TOURS_KEY: 500,
+    NEAR_ITINERARY_MIN_KEY: 0.9,
+    NEAR_NAME_MIN_KEY: 0.8,
+    VARIANT_NAME_MIN_KEY: 0.6,
 }
-KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570
+KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583
+
+
+class NearDuplicateLimits(NamedTuple):
+    """The word shares (0..1) of services/ingestion/near_duplicate.py."""
+    itinerary: float
+    name: float
+    variant_name: float
 
 
 def _value(key: str) -> Any:
@@ -83,6 +103,12 @@ def backfill_max_items() -> int:
 def reconcile_min_score() -> float:
     """The lowest match score at which a sheet tour and a CIS tour are the same tour (0.5..1)."""
     return float(_value(RECONCILE_MIN_SCORE_KEY))
+
+
+def near_duplicate_limits() -> NearDuplicateLimits:
+    """The three word shares in force; a file reads them once."""
+    return NearDuplicateLimits(*(float(_value(k)) for k in (NEAR_ITINERARY_MIN_KEY, NEAR_NAME_MIN_KEY,
+                                                            VARIANT_NAME_MIN_KEY)))
 
 
 def upload_max_file_mb() -> int:

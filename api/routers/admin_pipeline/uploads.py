@@ -411,20 +411,6 @@ _STAGING_KEY_APPROVER_SQL = f"""
     ) kp ON true
 """
 
-# AA-1488: is another row of the same import the same tour (still waiting, or already a version of the matched key)?
-_STAGING_TWICE_SQL = """
-    LEFT JOIN LATERAL (
-        SELECT EXISTS (SELECT 1 FROM silver_aa_internal.upload_staging o
-                        WHERE o.batch_id = us.batch_id AND o.id <> us.id AND o.decision = 'pending'
-                          AND COALESCE(o.matched_source_group_id, o.matched_tour_id)
-                              = COALESCE(us.matched_source_group_id, us.matched_tour_id))
-            OR EXISTS (SELECT 1 FROM silver_aa_internal.raw_tours k
-                        WHERE k.batch_id = us.batch_id
-                          AND COALESCE(k.source_group_id, k.tour_id)
-                              = COALESCE(us.matched_source_group_id, us.matched_tour_id)) AS twice
-    ) tw ON true
-"""
-
 
 @router.get("/upload-staging/{batch_id}")
 async def list_upload_staging(
@@ -442,8 +428,9 @@ async def list_upload_staging(
     would be refused (a role that sends tour content for approval, on a published key or one holding a review that
     waits for an approver): the UI then leaves Replace out and explains Merge / Keep both. A display hint only: the
     decide route refuses on its own (_publish.refuse_replacing). AA-1488: `matched_other_name` says the row matched on
-    its itinerary and has another name than the tour; `twice_in_file` says another row of the same import is the same
-    tour (the UI offers Create a new tour for both, and says the last Replace wins)."""
+    its itinerary and has another name than the tour; `twice_in_file` says another row of the same file is the same
+    tour, the preview's mark, stored with the row by Commit (the UI offers Create a new tour for both, and says the last
+    Replace wins)."""
     from services.ingestion.tour_match import same_name, same_provider
     verify_admin_secret(x_admin_secret)
     needs_approver = hold_for_approval_of(request)
@@ -464,15 +451,13 @@ async def list_upload_staging(
                 kd.deleted_at AS key_deleted_at,
                 COALESCE(hm.hand_made, false) AS matched_hand_made,
                 COALESCE(kp.published, false) AS matched_published,
-                COALESCE(kp.held, false) AS matched_held,
-                COALESCE(tw.twice, false) AS twice_in_file
+                COALESCE(kp.held, false) AS matched_held
             FROM silver_aa_internal.upload_staging us
             LEFT JOIN silver_aa_internal.raw_tours rt
                 ON rt.tour_id = us.matched_tour_id
             {_STAGING_KEY_DELETED_SQL}
             {_STAGING_KEY_HAND_MADE_SQL}
             {_STAGING_KEY_APPROVER_SQL}
-            {_STAGING_TWICE_SQL}
             WHERE us.batch_id = $1::uuid
               AND us.decision = 'pending'
             ORDER BY us.created_at, us.parsed_payload->>'source_tab',
@@ -503,7 +488,7 @@ async def list_upload_staging(
                                             and not same_provider(incoming.get("provider"), r["provider"])),
                 "matched_other_name":      (bool(r["matched_tour_id"])
                                             and not same_name(incoming.get("src_name"), r["src_name"])),
-                "twice_in_file":           bool(r["twice_in_file"]),
+                "twice_in_file":           bool(incoming.get("twice_in_file")),
                 "incoming": incoming,
                 "existing": {
                     "src_name":  r["src_name"],

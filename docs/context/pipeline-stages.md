@@ -21,7 +21,10 @@
 - **A0 nothing lost** (AA-1488): no row of an import disappears without a person seeing it. A row with the itinerary of a
   tour of the same country (or of an unknown country), whatever its name, provider or number of days, waits in Duplicate
   Review (`services/ingestion/near_duplicate.py`; before, it was dropped or only noted). Two rows of one file that are the
-  same tour both reach Duplicate Review or a tour, marked "Twice in this file". The same file counts as imported before
+  same tour both reach Duplicate Review or a tour, marked "Twice in this file"; rows are compared with CIS first, so a
+  renamed copy of a row that waits is held against the same tour in either row order. How alike is a setting:
+  `cis.content.upload.near_duplicate_itinerary_min` (0.9, the gate), `.near_duplicate_name_min` (0.8, the message) and
+  `.variant_name_min` (0.6, the variant note), CIS 583. The same file counts as imported before
   only with the same chosen tabs (`services/ingestion/import_key.py`), so a workbook with one tab per country is saved tab
   by tab. The source, tours and held rows are one transaction: a failed import leaves nothing and can be tried again. The
   answer of a save lists every skipped row (`skipped_rows`, also in `pipeline_runs.ingest_details.skipped`).

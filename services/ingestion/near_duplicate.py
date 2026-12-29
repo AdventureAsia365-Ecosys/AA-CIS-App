@@ -1,15 +1,17 @@
-"""AA-690 A0-2, AA-1488 — a row of an upload whose itinerary is already in CIS (or earlier in the same file).
+"""AA-690 A0-2, AA-1488 — a row of an upload whose itinerary is already in CIS (or in another row of the same file).
 
 The exact check (`lower(trim(src_name))`, tour_match.py) misses re-uploads that differ in case, spacing or a stray
 character, and the same trip sold under another name. Measured S206 on 761 live raw_tours (same provider + country):
   - name word-set >= 0.8 AND itinerary word-set >= 0.9: 29 pairs, all the same product uploaded twice;
   - name alike but itinerary different (Classic Laos 6 vs 10 days): variants, which are separate products.
 
+The three shares are settings, read once per file (services/ingestion/policy.py ``near_duplicate_limits``).
+
 The outcome (AA-1488, 29/12/2026: replaces the S206 rule that skipped the row): a row whose itinerary word-set reaches
-ITINERARY_MIN against a tour of the same country goes to **Duplicate Review**, whatever its name, provider or number of
-days. A person decides; the row is never dropped and never becomes a second tour without that choice. An empty country
-on either side matches any country, as in tour_match.py. A **variant** (same provider, similar name, other itinerary)
-is written as a new tour with a note on the Upload preview.
+the itinerary share against a tour of the same country goes to **Duplicate Review**, whatever its name, provider or
+number of days. A person decides; the row is never dropped and never becomes a second tour without that choice. An empty
+country on either side matches any country, as in tour_match.py. A **variant** (same provider, similar name, other
+itinerary) is written as a new tour with a note on the Upload preview.
 """
 from __future__ import annotations
 
@@ -17,16 +19,15 @@ import re
 from dataclasses import dataclass
 from typing import Optional
 
-NAME_MIN = 0.8
-ITINERARY_MIN = 0.9
-VARIANT_NAME_MIN = 0.6
+from services.ingestion.policy import NearDuplicateLimits, near_duplicate_limits
+
 _NAME_STOP = {"tour", "tours", "trip", "days", "day", "the", "and", "of", "to", "in", "a", "with", "for"}
 
 REVIEW_HINT = "Duplicate Review will ask you to decide."
 DUPLICATE_MESSAGE = "Same provider, name and itinerary as the existing tour '{name}' ({duration}). " + REVIEW_HINT
 SAME_ITINERARY_MESSAGE = ("Same itinerary as the existing tour '{name}' ({duration}, provider: {provider}). "
                           + REVIEW_HINT)
-IN_FILE_MESSAGE = "Same itinerary as '{name}' ({duration}), an earlier row of this file. " + REVIEW_HINT
+IN_FILE_MESSAGE = "Same itinerary as '{name}' ({duration}), another row of this file. " + REVIEW_HINT
 DELETED_DUPLICATE_MESSAGE = ("Same itinerary as the tour '{name}' ({duration}), deleted on {date} — "
                              "Duplicate Review will offer Restore or Create a new tour.")
 VARIANT_NOTE = "Similar to the existing tour '{name}' ({duration}) from the same provider — a variant?"
@@ -69,7 +70,7 @@ class Match:
     source_group_id: Optional[str] = None
     provider: Optional[str] = None
     same_tour: bool = True            # same provider and similar name too; False = the itinerary only
-    row: Optional[dict] = None        # AA-1488: the earlier row of the same file (it has no tour id yet)
+    row: Optional[dict] = None        # AA-1488: the other row of the same file (it has no tour id yet)
 
 
 @dataclass
@@ -99,14 +100,14 @@ def _tokens(tour: dict) -> tuple[set, set]:
     return tour["_tokens"]
 
 
-def _compare(row: dict, candidate: dict, same_provider: bool) -> Match:
+def _compare(row: dict, candidate: dict, same_provider: bool, name_min: float) -> Match:
     (name, itin), (c_name, c_itin) = _tokens(row), _tokens(candidate)
     ns, its = _jaccard(name, c_name), _jaccard(itin, c_itin)
     days, c_days = duration_days(row.get("duration")), duration_days(candidate.get("duration"))
     return Match(str(candidate["tour_id"]) if candidate.get("tour_id") else None, candidate.get("src_name") or "",
                  candidate.get("duration"), round(ns, 2), round(its, 2), deleted_at=candidate.get("key_deleted_at"),
                  source_group_id=candidate.get("source_group_id"), provider=candidate.get("provider"),
-                 same_tour=same_provider and ns >= NAME_MIN and (days is None or c_days is None or days == c_days),
+                 same_tour=same_provider and ns >= name_min and (days is None or c_days is None or days == c_days),
                  row=candidate.get("row"))
 
 
@@ -115,10 +116,11 @@ def _rank(m: Match) -> tuple:
     return m.deleted_at is None, m.same_tour, m.name_sim, m.itinerary_sim
 
 
-def classify(row: dict, candidates: list[dict]) -> NearDup:
-    """Pure. `candidates` = existing tours (src_name, provider, country, duration, src_itineraries, tour_id). A tour of
-    another country never counts; one with no country (on either side) does."""
-    out = NearDup()
+def classify(row: dict, candidates: list[dict], limits: Optional[NearDuplicateLimits] = None) -> NearDup:
+    """`candidates` = existing tours (src_name, provider, country, duration, src_itineraries, tour_id). A tour of
+    another country never counts; one with no country (on either side) does.
+    `limits`: the settings in force when None."""
+    out, limits = NearDup(), limits or near_duplicate_limits()
     row = {k: row.get(k) for k in _FIELDS}
     country, provider = _country_key(row["country"]), norm_provider(row["provider"])
     for c in candidates:
@@ -126,11 +128,11 @@ def classify(row: dict, candidates: list[dict]) -> NearDup:
         if country and c_country and c_country != country:
             continue
         same_provider = bool(provider) and norm_provider(c.get("provider")) == provider
-        m = _compare(row, c, same_provider)
-        if m.itinerary_sim >= ITINERARY_MIN:
+        m = _compare(row, c, same_provider, limits.name)
+        if m.itinerary_sim >= limits.itinerary:
             if out.duplicate is None or _rank(m) > _rank(out.duplicate):
                 out.duplicate = m
-        elif same_provider and country == c_country and m.deleted_at is None and m.name_sim >= VARIANT_NAME_MIN:
+        elif same_provider and country == c_country and m.deleted_at is None and m.name_sim >= limits.variant_name:
             if out.variant is None or (m.name_sim + m.itinerary_sim) > \
                     (out.variant.name_sim + out.variant.itinerary_sim):
                 out.variant = m
@@ -164,20 +166,26 @@ _CANDIDATES_SQL = """
 
 
 class Checker:
-    """Per-file helper: loads each country's existing tours once, and remembers the rows accepted earlier in the same
-    file so an in-file copy is caught too."""
+    """Per-file helper: reads the limits once, loads each country's existing tours once (``check``), and remembers the
+    rows of the file it was given (``accept``) so a copy inside the file is caught too (``in_file``)."""
 
     def __init__(self, conn, tenant_id: str):
         self.conn, self.tenant_id = conn, str(tenant_id)
+        self.limits = near_duplicate_limits()
         self._by_country: dict[str, list[dict]] = {}
         self._in_file: list[dict] = []
 
     async def check(self, row: dict) -> NearDup:
+        """The row against the tours in CIS."""
         c = _country_key(row.get("country"))
         if c not in self._by_country:
             rows = await self.conn.fetch(_CANDIDATES_SQL, self.tenant_id, c or None)
             self._by_country[c] = [dict(r) for r in rows]
-        return classify(row, self._by_country[c] + self._in_file)
+        return classify(row, self._by_country[c], self.limits)
+
+    def in_file(self, row: dict) -> NearDup:
+        """The row against the accepted rows of this file (``Match.row`` is the one it matches)."""
+        return classify(row, self._in_file, self.limits)
 
     def accept(self, row: dict) -> None:
         self._in_file.append({**{k: row.get(k) for k in _FIELDS}, "row": row})

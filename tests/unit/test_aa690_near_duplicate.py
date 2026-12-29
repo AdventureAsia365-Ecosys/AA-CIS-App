@@ -1,7 +1,7 @@
 """AA-690 A0-2, AA-1488 — the same-itinerary rule: such a row goes to Duplicate Review, it is never skipped."""
 import asyncio
 
-from services.ingestion import near_duplicate as nd
+from services.ingestion import near_duplicate as nd, policy
 
 ITIN_A = ("Day 1 Pakse arrival transfer hotel. Day 2 Wat Phou temple Champasak river boat. "
           "Day 3 Bolaven plateau coffee waterfalls Tad Fane. Day 4 Four Thousand Islands Don Khone. "
@@ -67,9 +67,25 @@ def test_checker_loads_a_country_once_and_catches_in_file_duplicates():
         ck = nd.Checker(Conn(), "tenant")
         first = await ck.check(_row("Southern Laos", ITIN_A))
         ck.accept(_row("Southern Laos", ITIN_A))
-        second = await ck.check(_row("SOUTHERN LAOS", ITIN_B, "5 days"))
+        again = _row("SOUTHERN LAOS", ITIN_B, "5 days")
+        assert (await ck.check(again)).duplicate is None
+        second = ck.in_file(again)
         return first, second
 
     first, second = asyncio.run(run())
     assert first.duplicate is None and second.duplicate is not None and calls == ["laos"]
-    assert second.duplicate.row["src_name"] == "Southern Laos" and "earlier row of this file" in second.message()
+    assert second.duplicate.row["src_name"] == "Southern Laos" and "another row of this file" in second.message()
+
+
+def test_the_limits_are_the_settings_read_once_per_file(monkeypatch):
+    from shared import settings
+
+    row, tours = _row("Mekong Falls Discovery", ITIN_B), [_row("Southern Laos", ITIN_A, tour_id="t1")]
+    values = {policy.NEAR_ITINERARY_MIN_KEY: 1, policy.NEAR_NAME_MIN_KEY: 0.8, policy.VARIANT_NAME_MIN_KEY: 0.6}
+    before = nd.Checker(None, "tenant")
+    monkeypatch.setattr(settings, "get", lambda k, *a, **kw: values[k])
+    assert nd.classify(row, tours).duplicate is None                       # one word differs: below a share of 1
+    assert nd.classify(row, tours, before.limits).duplicate is not None
+    assert before.limits == (0.9, 0.8, 0.6) and nd.Checker(None, "tenant").limits.itinerary == 1
+    values[policy.VARIANT_NAME_MIN_KEY] = 0
+    assert nd.classify(row, tours).variant is not None

@@ -7,7 +7,7 @@ preview and the Commit of one file report the same outcome. Four lists:
              of them only had no price and were all loaded.
   review     held in Duplicate Review for a person, never dropped (AA-1488): ``duplicate_tour`` (the tour is in CIS),
              ``duplicate_of_existing`` (almost the same tour), ``same_itinerary`` (the itinerary of a tour with
-             another name or provider), ``duplicate_in_file`` (an earlier row of the file has the same name and
+             another name or provider), ``duplicate_in_file`` (another row of the file has the same name and
              provider). ``deleted_at``: the matched tour is deleted. ``twice_in_file``: another row of this file is, or
              matches, the same tour
   blocked    skipped: not written and not held (``empty_itinerary``, ``not_a_tour``, ``thin_itinerary``,
@@ -39,9 +39,9 @@ EMPTY_ITINERARY = ("No itinerary content — this looks like a point of interest
 EMPTY_ITINERARY_OF_A_TOUR = ("Itineraries is empty — this row matches an existing tour but will be skipped on Commit; "
                              "copy the tour's Itineraries into the row to update it.")
 
-IN_FILE_MESSAGE = ("An earlier row of this file has the same name and provider. Duplicate Review will ask you to "
+IN_FILE_MESSAGE = ("Another row of this file has the same name and provider. Duplicate Review will ask you to "
                    "decide.")
-TWICE_IN_FILE = "Twice in this file: another row is the same tour, so the last one you replace with wins."
+TWICE_IN_FILE = "Twice in this file: another row is the same tour. If you replace with both, the last one wins."
 
 
 @dataclass
@@ -116,16 +116,32 @@ class Placement:
     earlier: Optional[dict] = None
     note: Optional[str] = None             # ready: a similar tour exists
 
+    @property
+    def twice_in_file(self) -> bool:
+        return bool((self.entry or {}).get("twice_in_file"))
+
 
 class RowPlacer:
-    """Decides the rows of one file in order. ``near_dups``: a services/ingestion/near_duplicate.py Checker."""
+    """Decides the rows of one file. ``near_dups``: a services/ingestion/near_duplicate.py Checker.
+
+    Every row is compared with the tours in CIS first, then the rows that match none of them with the other rows of the
+    file, the held ones included. So a renamed copy of a held row is held against the same tour wherever it stands in
+    the file, and only one of two new rows is written."""
 
     def __init__(self, conn: Any, tenant_id: str, near_dups: Any) -> None:
         self.conn, self.tenant_id, self.near_dups = conn, tenant_id, near_dups
-        self._new: dict[tuple, dict] = {}        # name + provider -> the row written as a new tour
-        self._matched: dict[str, dict] = {}      # matched key -> the first entry held for it
+        self._by_key: dict[tuple, tuple[dict, Placement]] = {}     # name + provider -> the first such row + placement
+        self._by_row: dict[int, tuple[dict, Placement]] = {}       # id(row) -> the same, for an itinerary match
+        self._matched: dict[str, dict] = {}                        # matched key -> the first entry held for it
 
-    async def place(self, row: dict, jev: Any = None) -> Placement:
+    async def place_all(self, rows: list[dict], jev_by_row: dict[int, Any]) -> list[Placement]:
+        """One Placement per row, in the order of ``rows``. ``jev_by_row``: row index -> its Jev verdict."""
+        placed = [await self._against_cis(row) for row in rows]
+        return [self._against_file(row, p, jev_by_row.get(i)) if p.kind == "ready" else p
+                for i, (row, p) in enumerate(zip(rows, placed))]
+
+    async def _against_cis(self, row: dict) -> Placement:
+        """``ready`` here means no tour in CIS matches; ``_against_file`` decides."""
         if not row.get("src_name"):
             return Placement("blocked", _entry(row, "missing_name", "The row has no tour name, so it cannot be saved."))
         # AA-1187: matched before the empty check, so a re-upload that left Itineraries empty is told it is skipped.
@@ -135,28 +151,60 @@ class RowPlacer:
                                                EMPTY_ITINERARY if match is None else EMPTY_ITINERARY_OF_A_TOUR))
         if match is not None:
             group = match.get("source_group_id")
-            return self._held(_match_entry(row, match), str(match["tour_id"]), str(group) if group else None)
-        key = normalize_group_key(row["src_name"], row.get("provider"))
-        if key in self._new:
-            return self._held(_entry(row, "duplicate_in_file", IN_FILE_MESSAGE), earlier=self._new[key])
+            return self._held(row, Placement("review", _match_entry(row, match), str(match["tour_id"]),
+                                             str(group) if group else None),
+                              self._twins(row, self.near_dups.in_file(row)))
         near = await self.near_dups.check(row)
         if near.duplicate is not None:
             d = near.duplicate
-            return self._held(_near_entry(row, near), d.tour_id, d.source_group_id, d.row)
+            return self._held(row, Placement("review", _near_entry(row, near), d.tour_id, d.source_group_id),
+                              self._twins(row, self.near_dups.in_file(row)))
+        return Placement("ready", note=near.note())
+
+    def _against_file(self, row: dict, placed: Placement, jev: Any) -> Placement:
+        near = self.near_dups.in_file(row)
+        twins = self._twins(row, near)
+        if twins:
+            other, its = twins[0]
+            entry = (_entry(row, "duplicate_in_file", IN_FILE_MESSAGE) if _key(other) == _key(row)
+                     else _near_entry(row, near))
+            if its.entry is not None:            # the other row is held: this one waits against the same tour
+                entry.update({k: its.entry.get(k) for k in ("deleted_at", "matched_tour_id", "matched_provider")})
+            return self._held(row, Placement("review", entry, its.tour_id, its.group_id,
+                                             other if its.kind == "ready" else its.earlier), twins)
         if jev is not None and jev.drop_reason:
             return Placement("blocked", _entry(row, jev.drop_reason, DROP_MESSAGES[jev.drop_reason].format(
                 kind=(jev.kind or "").replace("_", " "))))
-        self._new[key] = row
-        self.near_dups.accept(row)
-        return Placement("ready", note=near.note())
+        placed.note = placed.note or near.note()
+        self._remember(row, placed)
+        return placed
 
-    def _held(self, entry: dict, tour_id: Optional[str] = None, group_id: Optional[str] = None,
-              earlier: Optional[dict] = None) -> Placement:
-        first = self._matched.setdefault(group_id or tour_id, entry) if tour_id else entry
-        if earlier is not None or first is not entry:
-            _mark_twice(first)
-            _mark_twice(entry)
-        return Placement("review", entry, tour_id, group_id, earlier)
+    def _twins(self, row: dict, near: Any) -> list[tuple[dict, Placement]]:
+        """The other rows of the file, saved or held, that are the same tour: the one with the same name and provider,
+        then the one with the same itinerary."""
+        d = near.duplicate
+        found = (self._by_key.get(_key(row)), self._by_row[id(d.row)] if d is not None else None)
+        return [t for t in found if t is not None]
+
+    def _held(self, row: dict, placed: Placement, twins: list[tuple[dict, Placement]]) -> Placement:
+        """Mark the row and the held rows of the file that are the same tour, also when they match two CIS tours."""
+        entry, target = placed.entry or {}, placed.group_id or placed.tour_id
+        first = self._matched.setdefault(target, entry) if target else entry
+        if twins or first is not entry:
+            for e in (first, entry, *(p.entry for _row, p in twins)):
+                if e is not None:
+                    _mark_twice(e)
+        self._remember(row, placed)
+        return placed
+
+    def _remember(self, row: dict, placed: Placement) -> None:
+        self._by_key.setdefault(_key(row), (row, placed))
+        self._by_row[id(row)] = (row, placed)
+        self.near_dups.accept(row)
+
+
+def _key(row: dict) -> tuple:
+    return normalize_group_key(row["src_name"], row.get("provider"))
 
 
 def refused_label(row: dict) -> str:
@@ -196,9 +244,8 @@ async def preview_rows(conn: Any, tenant_id: str, rows: list[dict], jev_by_row: 
     out = UploadPreview()
     placer = RowPlacer(conn, tenant_id, near_dups)
     skus: dict[str, str] = {}
-    for i, row in enumerate(rows):
+    for i, (row, placed) in enumerate(zip(rows, await placer.place_all(rows, jev_by_row))):
         jev = jev_by_row.get(i)
-        placed = await placer.place(row, jev)
         if placed.kind != "ready":
             getattr(out, placed.kind).append(placed.entry)
             continue

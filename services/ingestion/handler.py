@@ -122,9 +122,8 @@ async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id
     new_records: list[dict] = []
     held: list[tuple] = []        # (row, its Placement)
     skipped: list[dict] = []
-    for idx, r in enumerate(records):
+    for r, placed in zip(records, await placer.place_all(records, jev_by_row)):
         r["source_id"], r["batch_id"] = source_id, batch_id
-        placed = await placer.place(r, jev_by_row.get(idx))
         if placed.kind == "blocked":
             skipped.append(placed.entry)
         elif placed.kind == "review":
@@ -142,8 +141,9 @@ async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id
         if placed.earlier is not None:
             tour_id = placed.earlier.get("tour_id")      # None when the database refused that row
             group_id = placed.earlier["source_group_id"] if tour_id else None
-        staged_ids.append(await conn.fetchval(_STAGE_SQL, batch_id, tenant_uuid, json.dumps(r, default=str), tour_id,
-                                              group_id))
+        payload = {**r, "twice_in_file": True} if placed.twice_in_file else r      # read by the staging list
+        staged_ids.append(await conn.fetchval(_STAGE_SQL, batch_id, tenant_uuid, json.dumps(payload, default=str),
+                                              tour_id, group_id))
     drops = _summarize_drops(failures + [{"identifier": x["src_name"], "reason": x["reason"]} for x in skipped])
     skipped += [insert_failed_entry(f.get("record") or {"src_name": f["identifier"]}, f["reason"]) for f in failures]
     return {"ids": ids, "staged_ids": staged_ids, "skipped": skipped, "failed": len(failures), "drops": drops,

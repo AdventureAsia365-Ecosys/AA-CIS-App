@@ -25,6 +25,9 @@ class _NearDups:
     async def check(self, row):
         return self.found.get(row.get("src_name"), NearDup())
 
+    def in_file(self, row):
+        return NearDup()
+
     def accept(self, row):
         self.accepted.append(row["src_name"])
 
@@ -92,7 +95,7 @@ async def test_a_near_duplicate_is_held_for_a_person_never_skipped(existing):
     assert out["blocked_tours"] == []
     assert [(r["src_name"], r["reason"]) for r in out["review_tours"]] == [
         ("A", "duplicate_of_existing"), ("B", "duplicate_of_existing")]
-    assert near.accepted == []
+    assert near.accepted == ["A", "B"]         # AA-1488: a held row is compared with the later rows too
 
 
 @pytest.mark.asyncio
@@ -103,7 +106,7 @@ async def test_a_second_copy_of_a_row_with_an_empty_field_is_held(existing):
     assert (out["ready_count"], out["warning_count"]) == (1, 1)
     assert out["blocked_tours"] == []
     assert [(b["reason"], b["twice_in_file"]) for b in out["review_tours"]] == [("duplicate_in_file", True)]
-    assert near.accepted == ["Zephyr Ridge Trek"]
+    assert near.accepted == ["Zephyr Ridge Trek", " zephyr ridge trek "]
 
 
 @pytest.mark.asyncio
@@ -130,3 +133,69 @@ async def test_jevs_country_guess_is_a_note_never_the_country(existing):
     assert warning["jev_notes"] == tour["jev_notes"] == [
         "seen", "Jev suggests India; not written: the source row and file name state no country"]
     assert jev.notes == ["seen"], "the verdict itself is not changed"
+
+
+# ── AA-1488: a held row is compared with the other rows of its file, wherever it stands ───────────────────────────────
+GROVE = "Day 1 cedar grove lanterns. Day 2 valley bridge fireflies supper."
+QUARRY = "Day 1 slate quarry echo songs. Day 2 juniper terrace bakery picnic."
+
+
+class _NoTours:
+    async def fetch(self, *_a):
+        return []
+
+
+async def _place(rows):
+    from services.ingestion.near_duplicate import Checker
+
+    conn = _NoTours()
+    return await up.RowPlacer(conn, "t", Checker(conn, "t")).place_all(rows, {})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("copy_first", [False, True])
+async def test_a_renamed_copy_of_a_held_row_is_held_against_the_same_tour(existing, copy_first):
+    existing["Pale Cedar Walk"] = _tour(source_group_id="22222222-2222-4222-8222-222222222222")
+    rows = [_row("Pale Cedar Walk", src_itineraries=GROVE), _row("Lantern Valley Days", src_itineraries=GROVE)]
+    placed = await _place(rows[::-1] if copy_first else rows)
+    assert [p.kind for p in placed] == ["review", "review"]
+    assert {(p.tour_id, p.group_id) for p in placed} == {(_tour()["tour_id"], "22222222-2222-4222-8222-222222222222")}
+    assert all(p.twice_in_file and p.earlier is None for p in placed)
+    renamed = placed[0 if copy_first else 1].entry
+    assert (renamed["src_name"], renamed["reason"]) == ("Lantern Valley Days", "same_itinerary")
+    assert renamed["matched_tour_id"] == _tour()["tour_id"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("other_first", [False, True])
+async def test_the_name_of_a_row_held_for_its_itinerary_is_remembered(existing, other_first):
+    """Two rows with one name and provider; only one of them has the itinerary of a tour in CIS."""
+    from services.ingestion.near_duplicate import Checker
+
+    class Conn:
+        async def fetch(self, *_a):
+            return [{"tour_id": "t1", "src_name": "Echo Terrace", "provider": "Other Co", "country": "Laos",
+                     "duration": "3 days", "src_itineraries": GROVE, "source_group_id": "g1", "key_deleted_at": None}]
+
+    rows = [_row("Windmill Clay Days", src_itineraries=GROVE), _row("windmill clay days", src_itineraries=QUARRY)]
+    rows = rows[::-1] if other_first else rows
+    placed = await up.RowPlacer(Conn(), "t", Checker(Conn(), "t")).place_all(rows, {})
+    assert [(p.kind, p.tour_id, p.group_id, p.twice_in_file) for p in placed] == [("review", "t1", "g1", True)] * 2
+
+
+@pytest.mark.asyncio
+async def test_two_rows_of_two_tours_with_one_itinerary_are_both_marked(existing):
+    existing["Pale Cedar Walk"], existing["Amber Dune Ride"] = _tour(), _tour(tour_id="t2")
+    placed = await _place([_row("Pale Cedar Walk", src_itineraries=GROVE), _row("Quiet Bay", src_itineraries=QUARRY),
+                           _row("Amber Dune Ride", src_itineraries=GROVE)])
+    assert [(p.kind, p.tour_id, p.twice_in_file) for p in placed] == [
+        ("review", _tour()["tour_id"], True), ("ready", None, False), ("review", "t2", True)]
+
+
+@pytest.mark.asyncio
+async def test_a_third_copy_of_a_new_tour_waits_against_the_row_that_is_saved(existing):
+    rows = [_row(n, src_itineraries=GROVE) for n in ("Pale Cedar Walk", "Lantern Valley Days", "lantern valley days")]
+    placed = await _place(rows)
+    assert [p.kind for p in placed] == ["ready", "review", "review"]
+    assert placed[1].earlier is rows[0] and placed[2].earlier is rows[0]
+    assert placed[1].twice_in_file and placed[2].twice_in_file

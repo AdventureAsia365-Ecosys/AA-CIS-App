@@ -43,7 +43,8 @@ def _no_near_duplicate_rule():
 
     async def none(self, row):
         return near_duplicate.NearDup()
-    with patch.object(near_duplicate.Checker, "check", new=none):
+    with patch.object(near_duplicate.Checker, "check", new=none), \
+            patch.object(near_duplicate.Checker, "in_file", new=lambda self, row: near_duplicate.NearDup()):
         yield
 
 
