@@ -33,6 +33,7 @@ import { DIM, GRAN, M, MET, RANGE } from "./messages";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
 import { withAccountIds } from "@/lib/awsAccounts";
 import { stageShown } from "@/lib/issueIds";
+import { keepWhileSorting } from "@/lib/keepWhileSorting";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 type ChartMetric = "requests" | "tokens" | "cost_usd";
@@ -61,7 +62,7 @@ function Explorer() {
   const qc = useQueryClient();
   const { get, set, setMany } = useUrlFilters();
   const q = readQuery(get);
-  const key = JSON.stringify(q);
+  const path = queryPath(q);
   const group = groupOf(q);
   const range = q.range || DEFAULTS.range;
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -73,8 +74,9 @@ function Explorer() {
   const chart = useChartColors({ accent: "--aa-accent", line: "--aa-line", line2: "--aa-line2", muted: "--aa-muted" });
 
   const data = useQuery({
-    queryKey: ["usage-explorer", "query", key],
-    queryFn: () => apiGet<ExplorerResp>(queryPath(q), { admin: true }),
+    queryKey: ["usage-explorer", "query", path],
+    queryFn: () => apiGet<ExplorerResp>(path, { admin: true }),
+    placeholderData: keepWhileSorting(path),
     staleTime: 60_000,
   });
   const options = useQuery({

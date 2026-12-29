@@ -3,7 +3,7 @@
 // app/_kit/core/kitGalleryTables.tsx
 // The kit gallery's table entries, moved out of KitGallery.tsx (AA-1097 size ratchet, AA-1236): the AA-1131 table
 // whose rows open a Drawer (entry "table"), and the AA-1236 table states (entry "table-states": groups, no match,
-// light chrome). Invented demo rows only.
+// light chrome), and the AA-1243 selection (entry "table-selection"). Invented demo rows only.
 
 import { useMemo, useRef, useState } from "react";
 import { Button } from "./Buttons";
@@ -82,5 +82,24 @@ export function TableStatesDemo() {
       <DataTable<DemoTrip> data={DEMO_TRIPS.slice(0, 2)} columns={columns} tableId="kit-gallery-light"
         getRowId={(r) => r.id} searchable={false} caption={t("tableLight")} />
     </div>
+  );
+}
+
+/** AA-1243 — selection owned by the page (`selectedIds`): one row ticked, so the header box is half ticked and the bulk
+ *  bar shows. The keyboard check drives this entry: Tab to a header sorts, and on a phone "Select all" ticks every card. */
+export function TableSelectionDemo() {
+  const t = useT(GALLERY_MESSAGES);
+  const [ids, setIds] = useState<string[]>(["t2"]);
+  const columns = useMemo<ColumnDef<DemoTrip, unknown>[]>(() => [
+    { id: "name", header: t("colTrip"), accessorKey: "name" },
+    { id: "days", header: t("colDays"), accessorKey: "days", meta: { align: "right" } },
+    { id: "status", header: t("colStatus"), accessorKey: "status", cell: (c) => <StatusBadge status={c.row.original.status} /> },
+  ], [t]);
+  return (
+    <DataTable<DemoTrip> data={DEMO_TRIPS} columns={columns} tableId="kit-gallery-selection" getRowId={(r) => r.id}
+      searchable={false} caption={t("tableSelection")} enableSelection selectedIds={ids} onSelectedIdsChange={setIds}
+      bulkActions={({ selectedRows, clearSelection }) => (
+        <Button size="sm" onClick={clearSelection}>{t("tableApprove", selectedRows.length)}</Button>
+      )} />
   );
 }

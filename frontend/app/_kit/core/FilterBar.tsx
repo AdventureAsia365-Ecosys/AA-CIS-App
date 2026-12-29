@@ -21,7 +21,7 @@
 //
 // next/navigation's useSearchParams: a statically rendered page wraps the bar in <Suspense>.
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { Button, LinkButton, SegmentedControl } from "./Buttons";
@@ -34,6 +34,7 @@ import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useLang, useT } from "./useI18n";
 import { useIsPhone } from "./useMediaQuery";
+import { changedQuery, pendingQueryStore, shownQuery, stillPending, withWrite, type FilterChanges } from "./urlFilters";
 
 export interface FilterSelect {
   key: string;
@@ -54,21 +55,27 @@ export interface FilterSegment {
   options: { value: string; label: string }[];
 }
 
-/** Read / write list filters in the URL query. `set` / `setMany` remove empty values and the `page` key. */
+const PENDING = pendingQueryStore(() => window);
+const nothingPending = () => null;
+
+/** Read / write list filters in the URL query. `set` / `setMany` remove empty values and the `page` key. AA-1243: a
+ *  change shows at once in every reader, before the URL has moved, and the next change builds on it (urlFilters.ts). */
 export function useUrlFilters() {
   const router = useRouter();
   const pathname = usePathname();
-  const params = useSearchParams();
+  const urlParams = useSearchParams();
+  const url = urlParams.toString();
+  const pending = useSyncExternalStore(PENDING.subscribe, PENDING.get, nothingPending);
+  useEffect(() => { PENDING.put(stillPending(pending, pathname, url)); }, [pending, pathname, url]);
+  const shown = shownQuery(pending, pathname, url);
+  const params = useMemo(
+    () => (shown === url ? urlParams : (new URLSearchParams(shown) as unknown as typeof urlParams)),
+    [shown, url, urlParams]);
   const get = (key: string) => params.get(key) ?? "";
-  function setMany(changes: Record<string, string | null>) {
-    const next = new URLSearchParams(params.toString());
-    for (const [k, v] of Object.entries(changes)) {
-      if (v) next.set(k, v);
-      else next.delete(k);
-    }
-    if (!("page" in changes)) next.delete("page");
-    const qs = next.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  function setMany(changes: FilterChanges) {
+    const next = changedQuery(shownQuery(PENDING.get(), pathname, url), changes);
+    PENDING.put(withWrite(PENDING.get(), pathname, url, next));
+    router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false });
   }
   return { get, set: (key: string, value: string | null) => setMany({ [key]: value }), setMany, params };
 }

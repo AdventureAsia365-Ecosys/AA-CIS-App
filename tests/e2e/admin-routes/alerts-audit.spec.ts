@@ -196,6 +196,7 @@ test("the audit log opens on changes in words; everything is one click; filters 
   await expect.poll(() => auditCalls.at(-1)!.get("q")).toBe("mai");
   await page.getByRole("combobox", { name: "Area" }).selectOption("tenant.");
   await expect.poll(() => auditCalls.at(-1)!.get("action")).toBe("tenant.");
+  await expect(page).toHaveURL(/action=tenant/);   // the list asks before the URL has moved (AA-1243)
   await page.reload({ waitUntil: "load" });
   await expect(page.getByText("Request from a staff page")).toBeVisible({ timeout: 20_000 });
   expect(Object.fromEntries(auditCalls.at(-1)!)).toMatchObject({ view: "all", q: "mai", action: "tenant.", scope: "staff" });

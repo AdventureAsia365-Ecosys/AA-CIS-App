@@ -54,7 +54,7 @@ import { NeedsYouNow } from "./NeedsYouNow";
 import type { NeedsRow, NeedsSource } from "./needsYouNow";
 import { FilterBar } from "./FilterBar";
 import { FilterChips } from "./FilterChips";
-import { DEMO_TRIPS, TableDemo, TableStatesDemo } from "./kitGalleryTables";
+import { DEMO_TRIPS, TableDemo, TableSelectionDemo, TableStatesDemo } from "./kitGalleryTables";
 import { RowMenu } from "./RowMenu";
 import { Money } from "./Money";
 import { DateText, relativeTime } from "./DateText";
@@ -750,6 +750,10 @@ export function KitGallery() {
       {/* AA-1243: last, so the entries above keep their place. */}
       <Entry id="number-fields" title={tf("entry")}>
         <NumberFieldsDemo />
+      </Entry>
+
+      <Entry id="table-selection" title={t("tableSelectionTitle")}>
+        <TableSelectionDemo />
       </Entry>
     </div>
   );

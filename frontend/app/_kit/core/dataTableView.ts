@@ -123,3 +123,15 @@ export function scrollRegionProps(overflows: boolean, caption: string | undefine
     "aria-label": named,
   } as const;
 }
+
+/** AA-1243 — the page sizes the pager offers: the page's options, plus the size in use when it is not one of them. */
+export function pageSizeChoices(options: readonly number[], current: number): number[] {
+  return options.includes(current) ? [...options] : [...options, current].sort((a, b) => a - b);
+}
+
+/** AA-1243 — a page size picked in the pager or restored by a saved view. It is remembered (a saved view keeps it) and
+ *  given to the table, except with server paging: there the table's setPageSize would ask the server for a page. */
+export function setClientPageSize(size: number, o: { server: boolean; remember: (n: number) => void; table: (n: number) => void }) {
+  o.remember(size);
+  if (!o.server) o.table(size);
+}

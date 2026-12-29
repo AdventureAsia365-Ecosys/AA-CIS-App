@@ -7,10 +7,13 @@
 //   - the Drawer is a dialog named by its title, the focus starts inside it (the note field, initialFocusRef);
 //   - Tab and Shift+Tab never leave it (more presses than it has controls);
 //   - Escape closes it and the focus is back on the row that opened it.
+// AA-1243, entries "table-selection" and "filterbar": Enter on a header sorts and keeps the focus, Shift+Enter adds a
+// second sort (1440); "Select all" ticks every card (390); two filter changes in one go both count, and a click back
+// to the value still in the URL is not dropped.
 // Screenshots (tests/e2e/results/visual/shots/a11y-*.png): the focused row and the open drawer, the evidence the issue
 // asks for. Runs only where the gallery exists (VISUAL_GALLERY=1, public, not the self-test).
 import path from 'path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const GALLERY = process.env.VISUAL_GALLERY === '1';
 const PUBLIC = process.env.VISUAL_AUTH !== 'staff';
@@ -68,4 +71,86 @@ test('kit table rows and drawer work from the keyboard', async ({ page }, info) 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(firstRow).toBeFocused();
+});
+
+async function openEntry(page: Page, id: string) {
+  test.skip(!GALLERY || !PUBLIC || SELFTEST, 'the kit gallery exists only in the per-PR gallery build');
+  test.skip(SLUGS !== 'all' && !SLUGS.split(',').includes('kit-gallery'), 'the kit gallery is not in this run');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/kit-gallery', { waitUntil: 'load' });
+  const entry = page.locator(`[data-kit-gallery="${id}"]`);
+  await entry.scrollIntoViewIfNeeded();
+  return entry;
+}
+
+test('kit table headers sort from the keyboard; on a phone "Select all" ticks every card', async ({ page }, info) => {
+  const entry = await openEntry(page, 'table-selection');
+  const rows = entry.locator('[data-kit-row]');
+  await expect(rows).toHaveCount(5);
+
+  if (info.project.name.endsWith('390')) {
+    const all = entry.getByRole('checkbox', { name: 'Select all (5)' });
+    expect(await all.evaluate((el: HTMLInputElement) => el.indeterminate), 'one card is ticked').toBe(true);
+    expect((await entry.getByTestId('kit-datatable-select-all').boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await all.check();
+    await expect(rows.locator('input:checked')).toHaveCount(5);
+    await expect(entry.getByText('5 selected')).toBeVisible();
+    await all.uncheck();
+    await expect(rows.locator('input:checked')).toHaveCount(0);
+    return;
+  }
+
+  const trip = entry.getByRole('columnheader', { name: 'Trip' });
+  const status = entry.getByRole('columnheader', { name: 'Status' });
+  await entry.getByRole('checkbox', { name: 'Select all' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(trip.getByRole('button')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(trip).toHaveAttribute('aria-sort', 'ascending');
+  await expect(trip.getByRole('button')).toBeFocused();
+  await expect(rows.first()).toContainText('Coral Bay Kayak');
+  await status.getByRole('button').focus();
+  await page.keyboard.press('Shift+Enter');
+  await expect(status).toHaveAttribute('aria-sort', 'ascending');
+  await expect(trip, 'Shift adds a second sort').toHaveAttribute('aria-sort', 'ascending');
+  // A click beside the words still sorts, once.
+  await trip.click({ position: { x: 3, y: 3 } });
+  await expect(trip).toHaveAttribute('aria-sort', 'descending');
+  await expect(status).not.toHaveAttribute('aria-sort');
+});
+
+test('kit filters: quick changes in one go all count', async ({ page }, info) => {
+  const entry = await openEntry(page, 'filterbar');
+  test.skip(info.project.name.endsWith('390'), 'the controls are in the phone sheet');
+  const week = entry.getByRole('radio', { name: 'This week' });
+  const any = entry.getByRole('radio', { name: 'Any time' });
+
+  // Two clicks one task apart, before the router has moved the URL: the second, back to the URL's own value, counts.
+  const quick = (names: string[]) => entry.evaluate(async (el, labels) => {
+    const checked: (string | null)[] = [];
+    for (const label of labels) {
+      const radio = [...el.querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => r.textContent === label);
+      radio?.click();
+      await new Promise((done) => setTimeout(done, 0));
+      checked.push(el.querySelector('[role="radio"][aria-checked="true"]')?.textContent ?? null);
+    }
+    return checked;
+  }, names);
+  expect(await quick(['This week', 'Any time']), 'each click shows at once').toEqual(['This week', 'Any time']);
+  await page.waitForTimeout(1000); // the router has settled: neither write may come back
+  await expect(any).toBeChecked();
+  expect(new URL(page.url()).searchParams.get('kg_when')).toBeNull();
+
+  // Two different keys: the second builds on the first.
+  await quick(['This week']);
+  await entry.getByRole('combobox', { name: 'Status' }).selectOption('open');
+  await expect(page).toHaveURL(/kg_when=week/);
+  await expect(page).toHaveURL(/kg_status=open/);
+
+  // The search box keeps a trailing space while its own write comes back.
+  const box = entry.getByPlaceholder('Search by name or code');
+  await box.pressSequentially('lantern ');
+  await expect(page).toHaveURL(/kg_q=lantern(&|$)/);
+  await expect(box).toHaveValue('lantern ');
+  await expect(week).toBeChecked();
 });

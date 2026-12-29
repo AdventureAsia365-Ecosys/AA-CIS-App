@@ -9,6 +9,7 @@ import {
   DataTable, EmptyState, FilterBar, K, KpiTile, SPACE, TYPE, mono, useFormat, useT, useUrlFilters, type ColumnDef,
   type FilterSelect,
 } from "../../../_kit";
+import { keepWhileSorting } from "@/lib/keepWhileSorting";
 import { QA_PAGE_SIZE, SLATE_STATES, pageIndexOf, slateQuery } from "@/lib/tenantQa";
 import { fetchJson } from "../../_components/auditPanels";
 import { useChannelLabel, useQaFilters } from "../_filters";
@@ -87,6 +88,7 @@ function SlateList({ tenant }: { tenant: string }) {
   const q = useQuery({
     queryKey: ["tenant-qa", "slate", query],
     queryFn: () => fetchJson<SlatePage>(`/api/admin/dashboard/slate?${query}`),
+    placeholderData: keepWhileSorting(query),
   });
   const columns = useColumns();
   const { data: rows = [], total = 0, by_state: counts } = q.data ?? {};

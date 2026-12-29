@@ -11,6 +11,7 @@ import {
 } from "../../../_kit";
 import { QA_PAGE_SIZE, SAVED_VIEWS, pageIndexOf, piecesQuery, savedViewOf } from "@/lib/tenantQa";
 import { GATE_LABEL_MESSAGES } from "@/lib/gateLabels.messages";
+import { keepWhileSorting } from "@/lib/keepWhileSorting";
 import { useChannelLabel, useQaFilters } from "../_filters";
 import { LabelBadge } from "./PieceLabel";
 import { LABEL_NAME, M, STATUS } from "./messages";
@@ -123,6 +124,7 @@ export function PiecesList() {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["cq-pieces", qs],
     queryFn: () => apiGet<PiecesPage>(`/api/admin/content-quality/pieces?${qs}`, { admin: true }),
+    placeholderData: keepWhileSorting(qs),
   });
   const { data: rows = [], total = 0, labels_enabled: labelsEnabled = false } = data ?? {};
   const columns = useColumns(labelsEnabled);
