@@ -1,11 +1,11 @@
-# UI kit: RoleGate and typed fields (dates, countries, numbers, search)
+# UI kit: RoleGate and typed fields (dates, countries, numbers, search, pickers by name)
 
 Reference for the RoleGate and the typed fields of the S300 UI audit (P2-07 RoleGate and read-only rendering, P2-09 and
 P2-10 typed fields).
 The canonical code is in `frontend/app/_kit/core` of this repo; Booking, AA-Partner and TripPlanner get byte-identical
 copies through the kit sync (root ADR 0016). See them in the kit gallery (admin Settings > UI kit, and the gated
 `/kit-gallery` route of the visual job): entries **Role gate**,
-**Typed fields** and **Number, percentage, day of the year and search fields**.
+**Typed fields**, **Number, percentage, day of the year and search fields** and **Tour picker**.
 
 ## RoleGate
 
@@ -189,3 +189,53 @@ debounces, it does not cancel requests. **Don't** use a placeholder as the only 
 Accessibility: a native search input; the clear button is named "Clear search" and gives the focus back to the box.
 Escape clears the text and stops there, so a Drawer around it stays open; on an empty box Escape goes through. A kit
 `Modal` hears Escape first and closes.
+
+## Combobox
+
+Pick one thing by typing its name; the page's own search fills the list. Pure rules: `core/combobox.ts`.
+
+```tsx
+<Field label="Supplier">
+  <Combobox value={supplier} onChange={setSupplier} search={findSuppliers} getKey={(s) => s.id} getLabel={(s) => s.name} />
+</Field>
+```
+
+| Prop | Meaning |
+|---|---|
+| `value`, `onChange(value)` | The picked option, or `null`. Changing the text after a pick sends `null` |
+| `search(term, signal)` | Returns the options. Pass `signal` to the fetch (`apiGet(path, { signal })`); an older answer is dropped either way |
+| `getKey`, `getLabel`, `renderOption` | The option's key, its text in the box, and its row (phrasing content only; the label by default) |
+| `minChars` | Letters needed before a search (default 0: an empty box lists the first options) |
+| `debounceMs` | The pause before a search (default 300 ms) |
+| `maxLength` | The most letters the box takes and a search sends: the API's own limit |
+| `disabled`, `placeholder`, `invalid`, `size`, `id`, `aria-*`, `ref` | Reach the box |
+| `testIds` | `{ box, list, status, option }` |
+| `wrapperStyle`, `wrapperClassName` | The box with its list (width) |
+
+- The list opens on typing, on a press in the box and with the arrow keys, not on focus alone. It lies over the page, at
+  most 320 px or half the screen high, and opens above the box when the room under it is too small.
+- Too few letters, searching, no result and a failed search with Retry are said inside the list.
+
+**Do** act on `value`, never on the text. **Do** use `Select` for a short list that is already loaded. **Don't** put it in a
+kit `Modal` yet: the Modal hears Escape first and closes with the list still open. A `Drawer` is fine.
+
+Accessibility: an ARIA 1.2 combobox with a listbox, named by its Field. The arrows wrap, Enter picks (or retries a failed
+search) and never sends the form while the list is open, Escape closes the list and stops there. Keys of an input method
+(Vietnamese, Japanese) are left alone. The state of the search is announced politely.
+
+## TourPicker
+
+A `Combobox` over tours, with one look in every app. The app gives the search and the words; the kit calls no API.
+
+```tsx
+import { TOUR_SEARCH } from "../../_components/tourSearch";   // CIS admin: active tours by name, length or code
+
+<Field label="Tour"><TourPicker {...TOUR_SEARCH} value={tour} onChange={setTour} /></Field>
+```
+
+`TourOption`: `id`, `title`, and when the app has them `country`, `length` ("5 days"), `fromPrice` (`{ amount, currency }`),
+`badge` (`{ tone, label }`) and `note`. A field that is left out draws nothing; a missing price is never "0". An app's own
+fields may travel with the option (`TourPicker<MyTour>`).
+
+**Don't** pass `note` (a supplier name) on an agency page, and never a quality score. **Don't** ask anybody to type or paste a
+tour id: `lib/noUuidInputs.test.mjs` refuses it.

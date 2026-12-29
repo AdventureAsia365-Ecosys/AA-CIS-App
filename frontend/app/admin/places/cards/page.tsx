@@ -17,11 +17,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, useMemo, useState } from "react";
 import {
-  K, mono,
+  K,
   Button, useCanWrite,
   Badge, ConfirmModal, DataTable, PageHeader, ToastProvider, apiGet, apiSend, useT, useToast,
   type ColumnDef,
-  PageFrame,
+  PageFrame, TourPicker, type TourOption,
   Checkbox, Input, Radio, Select, SPACE, TYPE, Tabs, useAdminIdentity,
 } from "../../../_kit";
 import PlaceCardFactsDrawer from "./PlaceCardFactsDrawer";
@@ -31,6 +31,7 @@ import { CARD_STATUS, DUPLICATE_REASON, PC, PV } from "./messages";
 import { BulkVerdicts, CardActions, CARDS_KEY, SAMPLE_KEY, useVerdicts } from "./verdicts";
 import WeekView, { useWeek } from "./WeekView";
 import { useCodeText } from "../../_components/useCodeText";
+import { TOUR_SEARCH } from "../../_components/tourSearch";
 import { useLinkFilters } from "../../_components/useLinkFilters";
 import { placeCardsSearch, placeCardsViewFromSearch, shownView, type PlaceCardsView } from "@/lib/placeCardsView";
 import { can } from "@/lib/rbac";
@@ -155,18 +156,19 @@ function BuildCards() {
   const t = useT(PC);
   const toast = useToast();
   const allowed = useCanWrite("quality.write");
-  const [tourId, setTourId] = useState("");
+  const [tour, setTour] = useState<TourOption | null>(null);
   const [force, setForce] = useState(false);
   const build = useMutation({
-    mutationFn: () => apiSend<{ job_id: string }>(`/api/admin/content-quality/place-cards/build`, { body: { tour_id: tourId.trim(), force }, admin: true }),
-    onSuccess: (r) => { toast.success(t("jobQueued", r.job_id)); setTourId(""); setForce(false); },
+    mutationFn: (tourId: string) => apiSend<{ job_id: string }>(`/api/admin/content-quality/place-cards/build`, { body: { tour_id: tourId, force }, admin: true }),
+    onSuccess: (r) => { toast.success(t("jobQueued", r.job_id)); setTour(null); setForce(false); },
     onError: (e) => toast.error(t("couldNotQueue", String(e))),
   });
   if (!allowed) return null;
   return (
     <>
-      <Input value={tourId} onChange={(e) => setTourId(e.target.value)} placeholder="tour_id (uuid)" aria-label={t("tourIdAria")} style={{ ...inputStyle, fontFamily: mono, minWidth: 260 }} />
-      <Button size="sm" disabled={!/^[0-9a-f-]{36}$/i.test(tourId.trim()) || build.isPending} onClick={() => build.mutate()}>{t("buildCards")}</Button>
+      <TourPicker {...TOUR_SEARCH} value={tour} onChange={setTour} disabled={build.isPending}
+        placeholder={t("buildTour")} aria-label={t("buildTour")} wrapperStyle={{ width: 280, maxWidth: "100%" }} />
+      <Button size="sm" disabled={!tour || build.isPending} onClick={() => tour && build.mutate(tour.id)}>{t("buildCards")}</Button>
       <label style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption, color: K.ink3 }} title={t("retryMissesTitle")}>
         <Checkbox checked={force} onChange={(e) => setForce(e.target.checked)} aria-label={t("retryMissesAria")} />
         {t("retryMisses")}
