@@ -10,9 +10,9 @@ STEP0 (this task, 04/09/2026) confirmed live:
     router writes it on the main pool as cis_app through tenant_tour_pages_cis_app_all.)
   - Confirmed (grep, re-verified against current code): still 0 real code callers write to
     this table -- AA-478's "0 writers" finding still holds, only the "0 rows" half was stale.
-  - T10's gate F6 (services/acp_produce/gates.py, services/acp_produce/pipeline.py) already
-    reads `url_alive` from this exact table for real (not mocked) -- fail-closed when no row
-    exists. So a real row here has real, immediate downstream effect for any N7-class caller.
+  - AA-1486 (S327): T10's gate F6, which read `url_alive` here, is gone with services/acp_produce/gates.py and
+    pipeline.py. Today's readers are services/acp_planning/tenant_pool.py and runway.py, and
+    services/tour_lifecycle/effects.py rechecks the rows after a served-state change.
 
 This module is the FIRST real slice: a public (no-auth) page-data endpoint the new
 frontend/app/trip/[tourId]/page.tsx route renders, plus the write path that was missing
@@ -35,12 +35,10 @@ flagged rather than blocking indefinitely):
     campaign, not 1:1 with a canonical tour, and reusing it would need new "pick the canonical
     piece" logic with no clear v1 benefit.
   - Scope: this v1 serves aa_internal's admin-canonical published tours (the shared catalog) --
-    matches v_trip_registry's own real, current JOIN shape exactly. Real per-TENANT rewritten
-    versions (gold_aa_internal.tenant_tour_versions) are NOT wired into this page yet -- a
-    separate, real follow-up (v_trip_registry's own ttp JOIN is only ON tour_id, not
-    tenant_id+tour_id, so it can't already disambiguate multiple tenants' pages for the same
-    tour_id today either -- a pre-existing gap in the view itself, not introduced or fixed
-    here, flagged in the implementation notes).
+    matches v_trip_registry's own real, current JOIN shape exactly. This route always answers
+    AA's text. An agency's own text (gold_aa_internal.tenant_tour_versions) is a separate read:
+    GET /catalog/v1/tenants/{tenant_id}/tours/{source_id}/text (AA-1486, services/catalog_http/
+    tenant_text.py), which the CRM calls for a page opened with that agency's form key.
 """
 import datetime as _dt
 import json
@@ -285,8 +283,8 @@ async def _recheck_rows(conn, rows) -> dict:
 
 async def recheck_trip_pages_for(conn, tour_ids) -> dict:
     """AA-986 L2 (ADR 0015 decision 2, last paragraph): the same D5 recheck for the pages of the given tours only.
-    The tour lifecycle service calls it after a served-state change commits, so url_alive (read by the T10 gate F6)
-    follows a retire / pause / restore at once instead of at the next batch recheck or page render."""
+    The tour lifecycle service calls it after a served-state change commits, so url_alive (read by the planning
+    pool and runway) follows a retire / pause / restore at once instead of at the next batch recheck or page render."""
     ids = sorted({str(t) for t in tour_ids if _is_uuid(str(t))})
     if not ids:
         return {"checked": 0, "flipped_dead": 0}
