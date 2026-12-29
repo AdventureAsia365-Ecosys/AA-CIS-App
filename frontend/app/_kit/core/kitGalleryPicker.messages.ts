@@ -7,6 +7,9 @@ import { defineMessages } from "./i18n";
 export const GALLERY_PICKER_MESSAGES = defineMessages(
   {
     entry: "Tour picker",
+    listEntry: "List of tours",
+    listLabel: "Tours of the batch",
+    listDisabled: "Tours of a published item",
     label: "Tour",
     hint: "Try \"lan\". \"offline\" shows a failed search.",
     placeholder: "Name of the tour",
@@ -26,6 +29,9 @@ export const GALLERY_PICKER_MESSAGES = defineMessages(
   },
   {
     entry: "Chọn tour",
+    listEntry: "Danh sách tour",
+    listLabel: "Tour của lô",
+    listDisabled: "Tour của mục đã xuất bản",
     label: "Tour",
     hint: "Thử \"lan\". \"offline\" cho thấy lần tìm bị lỗi.",
     placeholder: "Tên tour",

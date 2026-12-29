@@ -13,13 +13,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send, XCircle } from "lucide-react";
 import {
   formatUsd, Badge, Button, Checkbox, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, KpiTile, Section,
-  Select, Textarea, apiGet, apiSend, mono, useT, useToast, useUnsavedClose, type ColumnDef, SPACE, TYPE,
+  Select, apiGet, apiSend, mono, useT, useToast, useUnsavedClose, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
   BATCHES_API, BATCHES_KEY, BATCH_DRAFT, batchCancelPath, batchPhaseTone, batchSendBody, isReadOnlyRefusal,
   parseTourIds, type BatchConsumer, type BatchDraft, type BatchRow, type BatchesResp,
 } from "@/lib/aiGateway";
 import { draftChanged } from "@/lib/draftChanged";
+import { BatchTours } from "./BatchTours";
 import { BATCHES } from "./batches.messages";
 import { usePageAccess } from "./usePageAccess";
 import { useAccountIds } from "../_components/useAwsAccounts";
@@ -77,10 +78,7 @@ function SendDrawer({ onClose }: { onClose: () => void }) {
             onChange={(e) => set({ consumer: e.target.value as BatchConsumer })}
             options={[{ value: "s1_attempt1", label: t("consumerS1") }, { value: "a3_atomize", label: t("consumerA3") }]} />
         </Field>
-        <Field label={t("fieldTours")} hint={t("toursHint")} error={toursError} required>
-          <Textarea value={draft.tours} rows={5} disabled={mut.isPending} style={{ fontFamily: mono, fontSize: TYPE.caption }}
-            onChange={(e) => set({ tours: e.target.value })} data-testid="batch-send-tours" />
-        </Field>
+        <BatchTours text={draft.tours} onText={(tours) => set({ tours })} error={toursError} disabled={mut.isPending} />
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: SPACE.md }}>
           <Field label={t("fieldCap")} hint={t("capHint")} error={body === "cap" ? t("errCap", limits) : undefined} required>
             <Input inputMode="decimal" value={draft.cap} disabled={mut.isPending} style={{ fontFamily: mono }}

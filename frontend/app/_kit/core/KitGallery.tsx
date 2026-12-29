@@ -45,7 +45,7 @@ import { ToastProvider, undoableToast, useToast } from "./Toast";
 import { AiNotice } from "./AiNotice";
 import { NavPatternEntries } from "./KitGalleryNav";
 import { LegalDocumentEntry } from "./KitGalleryLegal";
-import { TourPickerEntry } from "./KitGalleryPicker";
+import { TourListEntry, TourPickerEntry } from "./KitGalleryPicker";
 import { RecordPatternEntries } from "./KitGalleryRecord";
 import { Section } from "./Section";
 import { KpiTile } from "./KpiTile";
@@ -758,6 +758,7 @@ export function KitGallery() {
       </Entry>
 
       <TourPickerEntry Entry={Entry} />
+      <TourListEntry Entry={Entry} />
     </div>
   );
 }

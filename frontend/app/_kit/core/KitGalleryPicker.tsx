@@ -4,11 +4,13 @@
 // AA-1243 — the TourPicker's gallery entry (entry "tour-picker"; its open list is the state "tour-picker-open"): empty,
 // picked, not accepted and disabled, and one inside a Drawer. Invented tours only. The demo search answers a term of two
 // letters late, so a late answer can be seen to lose against a newer one, and "offline" fails every other time.
+// Then the TourListPicker's entry ("tour-list").
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "./Buttons";
 import { Drawer } from "./Drawer";
 import { Field } from "./FormControls";
+import { TourListPicker } from "./TourListPicker";
 import { TourPicker, type TourOption } from "./TourPicker";
 import { GALLERY_PICKER_MESSAGES } from "./kitGalleryPicker.messages";
 import { K, SPACE, TYPE } from "./tokens";
@@ -84,6 +86,31 @@ export function TourPickerEntry({ Entry }: { Entry: EntryFrame }) {
       <Drawer open={drawer} onClose={() => setDrawer(false)} title={t("drawerTitle")} testId="kit-gallery-tour-drawer">
         <Field label={t("label")}><TourPicker {...shared} value={inDrawer} onChange={setInDrawer} /></Field>
       </Drawer>
+    </Entry>
+  );
+}
+
+/** Entry "tour-list": two tours, one with a long name, and an id no tour is known for; and a list nobody may change. */
+export function TourListEntry({ Entry }: { Entry: EntryFrame }) {
+  const t = useT(GALLERY_PICKER_MESSAGES);
+  const demo = useDemoTours();
+  const search = useDemoSearch(demo);
+  const [tours, setTours] = useState<Pick<TourOption, "id" | "title">[]>(() => [
+    demo[0], demo[1], { id: "unknown", title: "00000000-0000-4000-8000-0000000000d9" },
+  ]);
+  const shared = { search, minChars: 2, placeholder: t("placeholder") };
+  return (
+    <Entry id="tour-list" title={t("listEntry")}>
+      <div style={GRID}>
+        <Field label={t("listLabel")}>
+          <TourListPicker {...shared} tours={tours} onAdd={(tour) => setTours((all) => [...all, tour])}
+            onRemove={(id) => setTours((all) => all.filter((x) => x.id !== id))}
+            testIds={{ box: "kit-gallery-list-box", option: "kit-gallery-list-option", chips: "kit-gallery-list-chips" }} />
+        </Field>
+        <Field label={t("listDisabled")}>
+          <TourListPicker {...shared} disabled tours={[demo[4]]} onAdd={() => {}} onRemove={() => {}} />
+        </Field>
+      </div>
     </Entry>
   );
 }

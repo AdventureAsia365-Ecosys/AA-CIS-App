@@ -49,6 +49,7 @@ import {
   type AaVersion,
 } from "@/lib/aaContent";
 import { HandOver, SentWarning } from "../_components/HandOver";
+import { AaTours } from "./AaTours";
 import { AC } from "./messages";
 import { useAaText } from "./useAaText";
 
@@ -314,13 +315,8 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
         </div>
       </Field>
 
-      <Field label={t("tours")}
-        error={spoken(problems["applies_to.tours"] ?? fieldError("applies_to.tours"))}
-        hint={t("toursHint")}>
-        <Textarea id={fid("tours")} value={form.tours_text} readOnly={!editable} rows={2}
-          onChange={(e) => edit({ tours_text: e.target.value })}
-          style={{ ...fieldStyle, fontFamily: mono, fontSize: TYPE.small, resize: "vertical" }} />
-      </Field>
+      <AaTours id={fid("tours")} text={form.tours_text} onText={(tours_text) => edit({ tours_text })} editable={editable}
+        error={spoken(problems["applies_to.tours"] ?? fieldError("applies_to.tours"))} />
 
       {refusal && !refusal.field && (
         <Callout tone="danger" role="alert"

@@ -1167,6 +1167,10 @@
     "capability": "tenant.read|tenant.book.account.read|billing.read",
     "module": "api.routers.admin"
   },
+  "GET /admin/tour-options": {
+    "capability": null,
+    "module": "api.routers.admin_tour_options"
+  },
   "GET /admin/tour-sync": {
     "capability": "ops.read",
     "module": "api.routers.admin_tour_sync"

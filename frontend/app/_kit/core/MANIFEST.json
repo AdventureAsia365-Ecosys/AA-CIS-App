@@ -83,7 +83,7 @@
       "sha256": "999fadc13a84e0826eaa317097fdf36da90ce039db3f02c9df407adf04fce41b"
     },
     "KitGallery.tsx": {
-      "sha256": "163a5583153b0268f08a41451811bb23a0a7acfdbc32342d1261e560ee1d1c51"
+      "sha256": "f8dc302d04c9e8b6feaf5f8a8628baca49f705ef2d9602ff17e50bf2a7cb8c75"
     },
     "KitGalleryForms.tsx": {
       "sha256": "9ea833dd3a79dd72853daa0ea3b382d3ff29a4701aaa3eb891d763cb6e1eb959"
@@ -95,7 +95,7 @@
       "sha256": "60b98c26866b96b3ba16b944bc2b0e3fdb5af01d03df69e451b939e26338e0fb"
     },
     "KitGalleryPicker.tsx": {
-      "sha256": "dba52f1529399d06b75e4ed7ff2196046f7f4b8c225733ce1d4e23a372a2f5f4"
+      "sha256": "f661c35a889b6236282179308e294c0bfca6aec676f085ebcceddab36e5203a5"
     },
     "KitGalleryPropose.tsx": {
       "sha256": "6c3cc7afabcd8b01263ae7219f45b2b93e1b436c063cb243c408bc9608e7137e"
@@ -196,6 +196,9 @@
     "Toast.tsx": {
       "sha256": "bf47df0e37dbfda0b1dd6f8b466f71722d07985220bb8f49f7711a936de99a5e"
     },
+    "TourListPicker.tsx": {
+      "sha256": "1177d0100c54107dc8be3533835c2ee0fb57a72abe1b1640e7f5abdf93e3ae93"
+    },
     "TourPicker.tsx": {
       "sha256": "d6bb5761d1f678b0fa57cdb1a842b37336cb4f8d5246014f0c257af16adde27f"
     },
@@ -239,7 +242,7 @@
       "sha256": "2a46befc6a19dd3caadb09e69eab424f4cf9959579e132fad91b4dbdd4de2efc"
     },
     "combobox.messages.ts": {
-      "sha256": "a5d4b2403ba39f4bb505ea285617e1ea0b54341e1ba1eb1795e1181876e5cdf8"
+      "sha256": "fd0ff7d827013c35636406729558c8a9dfecc6cc1db8bd63b69899cf1b5d4de7"
     },
     "combobox.ts": {
       "sha256": "c2787b9c4ca00af110126bb9e5beca3df2ddabc7d679549b9e16e4fa25c6056b"
@@ -329,7 +332,7 @@
       "sha256": "6ad62dbb355f295a912b61d09751e76b4a90cd04d1510d02b346d8673273a229"
     },
     "kitGalleryPicker.messages.ts": {
-      "sha256": "ef906e9874684d850d09fe63d1955835e9cd79732f66d047814acd224ba0be81"
+      "sha256": "0d86a93dc5c3890c3d1acef7bd413a393b42a59a916acb27eb9b18657b2c38d8"
     },
     "kitGalleryRecord.messages.ts": {
       "sha256": "791d67dce002375fcb86a2a11438e24140fe7c1195b1a02d78699780cdf4b16d"
