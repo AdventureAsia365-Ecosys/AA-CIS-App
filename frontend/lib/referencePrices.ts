@@ -113,13 +113,21 @@ export interface Draft {
 }
 
 /** The inline editor's start values: the saved price, else the parser's suggestion, else empty (USD, per person).
- *  A suggestion in a currency that is not `enabled` (AA-1219; USD only when unknown) starts in USD with no amount. */
+ *  A suggestion in a currency that is not `enabled` (AA-1219; USD only when unknown) starts in USD with no amount.
+ *  A net price (AA-1492) starts with no amount: saving the row as it opened must never turn it into the selling price. */
 export function draftOf(item: RefItem, enabled?: readonly string[] | null): Draft {
+  if (isNetPrice(item)) return netDraft(item, enabled);
   if (item.saved) {
     return { amount: trimZeros(item.saved.amount), currency: item.saved.currency, basis: item.saved.basis,
       note: item.saved.note ?? "" };
   }
   return suggestionDraft(item.suggestion, enabled);
+}
+
+function netDraft(item: RefItem, enabled?: readonly string[] | null): Draft {
+  const currency = (item.saved ?? item.suggestion)?.currency;
+  return { amount: "", currency: currency && isCurrencyEnabled(currency, enabled) ? currency : "USD",
+    basis: (item.saved ?? item.suggestion)?.basis ?? "per_person", note: item.saved?.note ?? "" };
 }
 
 function suggestionDraft(s: Suggestion | null, enabled?: readonly string[] | null): Draft {
@@ -135,9 +143,9 @@ export function savedCurrency(item: RefItem): string | null {
 }
 
 /** The editor shows the suggestion as text under a saved price, and in place of a suggestion it cannot offer (its
- *  currency is not enabled). */
+ *  currency is not enabled, or it is a net price). */
 export function showsSuggestionText(item: RefItem, enabled?: readonly string[] | null): boolean {
-  return !!item.suggestion && (!!item.saved || suggestionNotEnabled(item, enabled));
+  return !!item.suggestion && (!!item.saved || suggestionNotEnabled(item, enabled) || isNetPrice(item));
 }
 
 /** The parser's suggestion is in a currency that is not enabled (the row shows it, Accept is not offered). */
@@ -217,8 +225,18 @@ export function saveBody(item: RefItem, d: Draft) {
   };
 }
 
-/** May "Accept" be offered on this row? (a suggestion, an unconfirmed parse, or a price to review) */
+/** AA-1492: the row's price is the net price of its source text (not saved, or saved by the parser), so its amount is no
+ *  reference price. A price a person entered or imported is the selling one, whatever the text says. */
+export function isNetPrice(item: RefItem): boolean {
+  if (item.saved && item.saved.origin !== "parsed") return false;
+  return item.parse_reasons.includes("net_price") || !!item.suggestion?.reasons.includes("net_price")
+    || !!item.saved?.review_reasons.includes("net_price");
+}
+
+/** May "Accept" be offered on this row? (a suggestion, an unconfirmed parse, or a price to review; never a net price:
+ *  a person types the selling reference and saves it) */
 export function canAccept(item: RefItem): boolean {
+  if (isNetPrice(item)) return false;
   return item.status === "suggested" || item.status === "parsed" || item.status === "needs_review";
 }
 

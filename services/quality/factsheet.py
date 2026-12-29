@@ -441,7 +441,8 @@ def raw_source_tour(row) -> tuple[dict, dict]:
     tour = {"name": get("src_name"), "subtitle": get("src_subtitle"), "summary": get("src_summary"),
             "description": get("src_description"), "highlights": hl if hl is not None else [],
             "itineraries": get("src_itineraries"), "country": get("country"), "duration": get("duration"),
-            "price": get("price_raw"), "inclusions": get("inclusions"), "exclusions": get("exclusions")}
+            "price": get("price_raw"), "inclusions": get("inclusions"), "exclusions": get("exclusions"),
+            "provider": get("provider")}
     agency = {"group_size": get("group_size"), "best_time_to_go": get("best_time_to_go")}
     return tour, agency
 

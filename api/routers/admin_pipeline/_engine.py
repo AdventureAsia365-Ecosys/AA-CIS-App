@@ -106,6 +106,7 @@ async def _execute_run_tour(
             "price":       row["price_raw"],
             "inclusions":  row["inclusions"],
             "exclusions":  row["exclusions"],
+            "provider":    row.get("provider"),      # AA-1492: the do-not-use list only
         }
 
         brand_rules: dict = {}
@@ -634,10 +635,11 @@ async def _auto_publish(conn, req: TourRunRequest, version_id, result: dict) -> 
         logger.warning("s1_export_skipped_human_lock", tour_id=req.tour_id, version_id=str(version_id),
                        locked_by=_locked.lock.get("by"))
     except PolicyReviewRequiredError as _held:
-        # AA-1049 guard: the version offers elephant riding (text or source) and no person approved it. An
+        # AA-1049 guard: the version offers elephant riding (text or source), or AA-1492: it holds a supplier name, a
+        # contact or a net price, and no person approved it. An
         # expected refusal: process_export moved it approved → hitl and filed its pending policy review.
         logger.warning("s1_export_refused_policy_review", tour_id=req.tour_id, version_id=str(version_id),
-                       review_id=_held.review_id)
+                       review_id=_held.review_id, code=_held.code)
     except HandMadeRefusal as _hand_made:
         # AA-1148: a hand-made tour never goes live from an S1 run while its required list is not complete (no
         # supplier, no exclusions...), nor, while two-person publishing is on, when a person wrote its facts since its

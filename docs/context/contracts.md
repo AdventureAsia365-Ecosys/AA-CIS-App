@@ -75,6 +75,9 @@ content_lead, customer_success: the customer-service team). AA-Booking reads the
 `catalog.v_tour_price_reference_v2` (CIS 403, catalog recipe, SELECT to `booking` only): one row per live tour with the
 source text, amount, currency, basis and the same status rule; `v1` (CIS 365, text only) stays until Booking stops
 reading it. A reference price is never a selling price: Booking never quotes it to an agency or a traveller.
+A **net price** (AA-1492; the text says net, agent, B2B or not for publishing: `parse.NET_PRICE_PATTERN`, the same words in
+both views) always needs review, is never accepted as it is, and reaches Booking neither as text nor as an amount: only a
+selling reference a person types or imports confirms the tour. The import parses the price of every new tour.
 
 **Tour supplier link (AA-1438, contract `catalog.tour_supplier.v1`).** `catalog.v_tour_supplier_v1` (CIS 557,
 catalog recipe, SELECT to `booking` only: commercial data, agencies never see a DMC): one row per live tour with

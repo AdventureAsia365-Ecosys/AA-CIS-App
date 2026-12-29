@@ -1,0 +1,182 @@
+"""AA-1492 — net prices, supplier names and contacts never leave CIS: the price parser and store rules, the supplier's
+names, the fact table and the grounding source, the scan of a page, and the settings. Invented names only."""
+import asyncio
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from services.content_generation import grounding
+from services.quality import internal_data as idata, internal_data_policy as policy
+from services.quality import s1_facts
+from services.quality.supplier_names import find_names, supplier_names
+from services.reference_price import parse as rp, store
+from shared import settings
+
+ROOT = Path(__file__).resolve().parents[2]
+PROVIDER = "Zorvane DMC (Zorvane Holding Co.) - agent sheet"
+
+# ── the price cell ───────────────────────────────────────────────────────────────────────────────────────────────
+
+NET_TEXTS = ["NET USD 450 per person", "USD 450 nett pp", "Agent rate: USD 300 pp", "B2B price USD 120",
+             "USD 99 per person, not for publishing", "USD 99 - not to be published", "Do not publish: USD 80 pp",
+             "FYI only USD 100 per person", "Wholesale USD 210 pp", "USD 500 pp, commissionable",
+             "Contract rate USD 70", "Agency price\u00a0USD 55 pp"]
+SELLING_TEXTS = ["USD 450 per person", "From USD 99 pp", "USD 1,450 per group", "EUR 80 pp incl. network fee"]
+
+
+@pytest.mark.parametrize("text", NET_TEXTS)
+def test_a_net_price_always_needs_review(text):
+    parsed = rp.parse(text)
+    assert rp.is_net_price(text) and rp.NET_PRICE in parsed.reasons and parsed.found and parsed.needs_review
+    plan = store.parse_plan([_row(text)])                     # what the import saves
+    assert [p.needs_review for _, p in plan["create"]] == [True]
+
+
+@pytest.mark.parametrize("text", SELLING_TEXTS)
+def test_a_selling_price_is_no_net_price(text):
+    assert not rp.is_net_price(text) and rp.NET_PRICE not in rp.parse(text).reasons
+
+
+def test_the_views_booking_reads_use_the_same_wording():
+    files = sorted((ROOT / "api" / "migrations").glob("*aa1492_net_price_views.sql"))
+    if not files:
+        pytest.skip("the view migration ships in its own PR, before this code")
+    assert rp.NET_PRICE_PATTERN.replace(r"\b", r"\y") in files[0].read_text(encoding="utf-8")
+
+
+def _row(text, **saved):
+    base = {"source_key": "k1", "tour_id": "t1", "price_raw": text, "live": True}
+    if saved:
+        base.update({"amount": 450, "currency": "USD", "basis": "per_person", "origin": "parsed", "needs_review": False,
+                     "review_reasons": [], "price_raw_seen": text, "note": None, "reviewed_by": None,
+                     "reviewed_at": None, "updated_by": "x", "updated_at": None, **saved})
+    return base
+
+
+def test_a_saved_net_parse_stays_in_review_and_a_typed_selling_price_does_not():
+    text = "NET USD 450 per person"
+    assert store.status_of(_row(text, reviewed_at="2026-12-01")) == "needs_review"     # accepted before AA-1492
+    assert store.status_of(_row(text, origin="staff", reviewed_at="2026-12-01")) == "confirmed"
+    plan = store.parse_plan([_row(text, reviewed_at="2026-12-01")])
+    assert len(plan["update"]) == 1
+    assert not store.parse_plan([_row(text, origin="staff", reviewed_at="2026-12-01")])["update"]
+    marked = _row(text, needs_review=True, review_reasons=["net_price"])
+    assert not store.parse_plan([marked])["update"]
+
+
+def _plan_one(line):
+    """The plan of one import line over a tour whose text is a net price, nothing saved."""
+    class Conn:
+        async def fetch(self, *args):
+            return [_row("NET USD 450 per person")]
+    plan, _ = asyncio.run(store.plan_import(Conn(), [line]))
+    return plan.rows[0]
+
+
+def test_an_import_line_cannot_confirm_a_net_price_but_can_give_the_selling_one():
+    line = store.ImportRow(line=2, source_key="k1", amount=None, currency=None, basis=None, confirm="yes", note=None)
+    entry = _plan_one(line)
+    assert entry["action"] == "error" and "net price" in entry["error"]
+    typed = store.ImportRow(line=2, source_key="k1", amount="600", currency="USD", basis="per_person", confirm="yes",
+                            note=None)
+    assert _plan_one(typed)["action"] == "create"
+
+
+# ── the supplier's names ─────────────────────────────────────────────────────────────────────────────────────────
+
+def _names(cell, short=5):
+    return [n.text for n in supplier_names(cell, short)]
+
+
+def test_the_names_of_a_provider_cell():
+    assert _names(PROVIDER) == [PROVIDER, "Zorvane Holding Co.", "Zorvane DMC", "Zorvane"]
+    assert _names("Mossfen Travel Laos") == ["Mossfen Travel Laos", "Mossfen"]
+    assert _names("Laos Travel") == ["Laos Travel"]                  # only places and business words: no short form
+    assert "Zorv" not in _names("Zorv Tours") and "Zorv" in _names("Zorv Tours", 4)
+    assert _names("") == _names(None) == []
+
+
+def test_a_short_name_matches_with_its_capitals_only():
+    names = supplier_names("Amber Fox DMC", 5)
+    assert [m.group(0) for m in find_names("Amber Fox and AMBER FOX, an amber fox; Amber Foxes", names)] == [
+        "Amber Fox", "AMBER FOX"]
+    assert [m.group(0) for m in find_names("run by amber fox dmc", names)] == ["amber fox dmc"]
+
+
+# ── what the writer gets ─────────────────────────────────────────────────────────────────────────────────────────
+
+TOUR = {"name": "Quillmere Walk", "summary": "A 12km walk with Zorvane guides.", "country": "Laos", "duration": "1 day",
+        "itineraries": "Day 1: Walk 12km to Quillmere. Zorvane DMC provides the van.", "highlights": [],
+        "price": "NET USD 437 per person, 2-3 pax USD 391", "inclusions": "Guide", "exclusions": "Tips",
+        "provider": PROVIDER}
+
+
+def test_the_fact_table_gives_no_figure_of_the_price_field():
+    table = s1_facts.build_fact_table(TOUR)
+    dumped = json.dumps(table)
+    assert "437" not in dumped and "391" not in dumped
+    assert all(e.get("field") != "price" for e in table["numbers"])
+    assert any("12" in e["value"] for e in table["numbers"])
+
+
+def test_the_supplier_is_on_the_do_not_use_list_and_no_place():
+    table = s1_facts.build_fact_table(TOUR)
+    banned = {e["value"] for e in table["do_not_use"] if e.get("reason") == "operator"}
+    assert {"Zorvane", "Zorvane DMC"} <= banned
+    assert not any("Zorvane" in e["value"] for e in table["places"])
+    assert not s1_facts.verify_pointers(table, TOUR)
+    without = s1_facts.build_fact_table({**TOUR, "provider": None})
+    assert "Zorvane" not in {e["value"] for e in without["do_not_use"]}
+
+
+def test_a_price_is_no_grounding_source():
+    assert "price" not in grounding.SOURCE_FIELDS
+
+
+# ── the scan ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def _kinds(text, provider=PROVIDER):
+    return {f.kind for f in idata.scan({"inclusions": text}, provider=provider, short_min=5)}
+
+
+@pytest.mark.parametrize("text,kind", [
+    ("Guide of Zorvane DMC", idata.SUPPLIER), ("Write to desk@quillmere.example", idata.EMAIL),
+    ("Hotline 0912 345 678", idata.PHONE), ("+84 91 234 5678", idata.PHONE), ("see www.quillmere.example", idata.LINK),
+    ("Contact us for the menu", idata.CONTACT), ("WhatsApp for pickup", idata.CONTACT),
+    ("Net price USD 40", idata.NET), ("agent rate applies", idata.NET), ("not for publishing", idata.NET),
+    ("Rates 240 180 150 120 90", idata.RATES)])
+def test_internal_data_is_found(text, kind):
+    assert kind in _kinds(text)
+
+
+@pytest.mark.parametrize("text", [
+    "Mosquito net in every room", "Pickup 06.00- 07.00, lunch 12:30", "Trail of 1200 m, 850 m up",
+    "Travel agent handles the visa", "Founded in 1998, 2004 and 2010", "Entrance fees and 2 bottles of water",
+    "Group 2-12 guests", "A net of canals"])
+def test_ordinary_tour_text_is_not(text):
+    assert _kinds(text) == set()
+
+
+def test_a_finding_names_the_cell_and_never_shows_the_text():
+    found = idata.scan({"aa_itineraries": json.dumps([{"title": "Zorvane DMC walk"}]),
+                        "inclusions": "Call 0912 345 678"}, provider=PROVIDER, short_min=5)
+    text = idata.describe(found)
+    assert text == "Itinerary: the supplier's name; Includes (source): a phone number"
+    assert idata.places(found) == [("version", "aa_itineraries", "supplier_name"), ("source", "inclusions", "phone")]
+    more = found + [idata.Finding("source", "inclusions", idata.EMAIL, "a@b.example")]
+    assert idata.fingerprint(found) == idata.fingerprint(list(reversed(found))) != idata.fingerprint(more)
+
+
+# ── the settings ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_the_settings_ship_in_count_mode():
+    assert {k: settings.definition(k).default_value for k in policy.KEYS} == policy.SEEDED
+    assert policy.SEEDED[policy.MODE_KEY] == "count"
+    assert tuple(settings.definition(policy.MODE_KEY).allowed_values) == policy.MODES
+    assert settings.definition(policy.SHORT_NAME_MIN_KEY).min_value == 3
+
+
+def test_the_pattern_uses_only_what_python_and_postgres_read_alike():
+    assert not re.search(r"\(\?|\\[dwBAZ]", rp.NET_PRICE_PATTERN)

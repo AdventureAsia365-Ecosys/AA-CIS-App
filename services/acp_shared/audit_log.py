@@ -94,7 +94,9 @@ class PlatformAuditAction:
     REFERENCE_PRICE_SAVED = "reference_price.saved"          # inline edit
     REFERENCE_PRICE_CONFIRMED = "reference_price.confirmed"  # accept (a saved price or the parser's suggestion)
     REFERENCE_PRICE_CLEARED = "reference_price.cleared"
-    REFERENCE_PRICE_PARSED = "reference_price.parsed"        # "Parse source texts" (not reviewed)
+    # "Parse source texts" (not reviewed); AA-1492: also one row per tour import, resource_id its batch, details the
+    # counts and catalog keys
+    REFERENCE_PRICE_PARSED = "reference_price.parsed"
     REFERENCE_PRICE_IMPORTED = "reference_price.imported"    # Excel import (applied, not the DRY RUN)
     # AA-1413 (CIS 541) — a Drive source of the photo sync (Content > Photos > Sources) added or changed (country,
     # label, kind, supplier hint, active). resource_type "drive_source", resource_id the source id; details before /

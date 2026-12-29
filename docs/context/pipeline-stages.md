@@ -325,6 +325,15 @@
     `policy_reviews`; the page shows an "Elephant riding policy" badge and an "Off sale until approved" badge. The
     one-time catch-up of the Masters published before the detector: `scripts/quality/hold_elephant_masters.py` (DRY
     RUN prints the count, 8-char ids, field codes and the pin `count:md5`; `APPLY=1 PIN=...` holds them one by one).
+  - **Internal data check** (AA-1492; `services/quality/internal_data.py` the pure scan, `internal_data_gate.py` the
+    guard): every publish scans the finished page and the source cells the catalogue serves as written (includes,
+    excludes, activities, group size, best time to go, duration) for the supplier's name (`supplier_names.py`, from
+    `raw_tours.provider`), e-mail, phone, web link, contact wording, net price wording and rate tables. Setting
+    `cis.content.internal_data.publish_check_mode`: `off`, `count` (log only, the shipped value) or `hold` (version to
+    `hitl`, a pending Review Queue row with cells and kinds only, `InternalDataHeldError`; a second approve accepts
+    exactly those findings). In `hold`, `record_raw_revision` also refuses a new finding in such a cell of a live tour
+    (422). The writer's do-not-use list holds the same names; the price cell is no source of a figure for the writer or
+    the grounding check. `python -m services.quality.internal_data_gate` counts the live tours (read-only).
   - **AA-1049 W3 S1 train (opt-in, default off)** (`services/content_generation/s1_train.py`, worker switch
     `S1_CONTROL=contract`; unset / any other value = the A1 path above, byte-equal to it; A1 writer-v2 drafts only):
     code composes the contract fields after the writer (day headings numbered and ordered by the day plan, the

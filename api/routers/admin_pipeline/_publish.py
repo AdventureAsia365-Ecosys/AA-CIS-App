@@ -272,11 +272,14 @@ async def approve_export(pool: Any, request: Request, review_id: str, version_id
     - the source was trashed between the claim and the export (race): the review is closed 'dismissed' (the
       _enqueue_review state for a dead source), so no row says "approved" without a Master;
     - AA-1148: a hand-made tour whose required list is not complete: the review goes back to 'pending', so it can be
-      approved once the tour's facts are complete; the 409 carries the missing items (``required_missing``)."""
+      approved once the tour's facts are complete; the 409 carries the missing items (``required_missing``);
+    - AA-1492: the page or a public source cell holds internal data nobody accepted yet: the export already put the row
+      back to 'pending' with the cells named; the 409 carries them, and a second approve accepts them as they are."""
     import structlog
 
     from services.content_workspace.store import RequiredMissingError
     from services.export.handler import process_export
+    from services.quality.internal_data_gate import InternalDataHeldError
     from shared.tour_liveness import SOURCE_NOT_LIVE, SourceNotLiveError, source_not_live_message
 
     log = structlog.get_logger()
@@ -284,6 +287,8 @@ async def approve_export(pool: Any, request: Request, review_id: str, version_id
         await process_export(version_id, contract_exit="approve", atomize_created_by="admin:review_approve",
                              **lock_kw(request))
         return
+    except InternalDataHeldError as e:
+        raise HTTPException(status_code=409, detail=e.detail(), headers={"X-Error-Code": e.code})
     except RequiredMissingError as e:
         log.warning("approve_export_required_missing", review_id=review_id, version_id=version_id,
                     missing=[g["key"] for g in e.gaps])

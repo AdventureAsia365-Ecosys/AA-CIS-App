@@ -197,7 +197,8 @@ def test_promote_answers_409_policy_review_required():
 
     from api.routers import admin_pipeline
     src = inspect.getsource(admin_pipeline.promote_tour_version)
-    assert "except PolicyReviewRequiredError" in src and "POLICY_REVIEW_REQUIRED" in src
+    assert "except PolicyReviewRequiredError as e" in src and '"X-Error-Code": e.code' in src
+    assert lp.PolicyReviewRequiredError.code == lp.POLICY_REVIEW_REQUIRED
 
 
 # ── Set Active refused: the review is filed ────────────────────────────────────────────────────────────────────────

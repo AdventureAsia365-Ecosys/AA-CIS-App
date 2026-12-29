@@ -50,6 +50,8 @@ NOT_EXITS = {
     "services/content_workspace/store.py::export_guard":
         "the hand-made tour required-list refusal (AA-1148): moves an approved version back to 'hitl' (no text, no "
         "publish)",
+    "services/quality/internal_data_gate.py::export_guard":
+        "the internal data refusal (AA-1492): moves an approved version back to 'hitl' (no text, no publish)",
     "api/routers/admin_pipeline/_engine.py::_route_approved":
         "the approval hold (AA-1393): an approved S1 version a custom role without content.publish started moves back "
         "to 'hitl' for the Review Queue (no text, no publish), and so does a pilot agency tour or a tour drawn for "

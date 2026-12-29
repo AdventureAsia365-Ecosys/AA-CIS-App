@@ -80,6 +80,7 @@ async def _s1_state(conn, tour_id: str, tenant_uuid: str, writing_memory) -> Opt
         "description": row["src_description"], "highlights": highlights, "itineraries": row["src_itineraries"],
         "country": row["country"], "duration": row["duration"], "price": row["price_raw"],
         "inclusions": row["inclusions"], "exclusions": row["exclusions"],
+        "provider": row.get("provider"),
     }
     forbidden: list = []
     try:

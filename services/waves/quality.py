@@ -39,7 +39,7 @@ WITH win AS (
 )
 SELECT win.tour_id::text AS tour_id, win.after_id::text AS after_id, bef.before_id::text AS before_id,
        rt.country, rt.duration, rt.src_name, rt.src_subtitle, rt.src_summary, rt.src_description, rt.src_highlights,
-       rt.src_itineraries, rt.price_raw, rt.inclusions, rt.exclusions, rt.group_size, rt.best_time_to_go,
+       rt.src_itineraries, rt.price_raw, rt.inclusions, rt.exclusions, rt.provider, rt.group_size, rt.best_time_to_go,
        pt.generated_content_id::text AS live_id, pt.master_status::text AS master_status
 FROM win
 JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = win.tour_id
@@ -98,7 +98,8 @@ def source_tour(r: dict) -> dict:
     tour = {"name": r.get("src_name"), "subtitle": r.get("src_subtitle"), "summary": r.get("src_summary"),
             "description": r.get("src_description"), "highlights": hl if isinstance(hl, list) else (hl or []),
             "itineraries": r.get("src_itineraries"), "country": r.get("country"), "duration": r.get("duration"),
-            "price": r.get("price_raw"), "inclusions": r.get("inclusions"), "exclusions": r.get("exclusions")}
+            "price": r.get("price_raw"), "inclusions": r.get("inclusions"), "exclusions": r.get("exclusions"),
+            "provider": r.get("provider")}
     return with_agency_fields(tour, r)
 
 

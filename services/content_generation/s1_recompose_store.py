@@ -77,7 +77,7 @@ def candidates_sql(kind: Kind = RECOMPOSE_KIND) -> str:
     return f"""
         SELECT pt.id::text AS published_tour_id, gc.mobile_card_text, pt.human_lock_at IS NOT NULL AS human_locked,
                COALESCE(rt.entry_origin = 'manual', false) AS hand_made,
-               rt.exclusions, rt.group_size, rt.best_time_to_go,
+               rt.exclusions, rt.provider, rt.group_size, rt.best_time_to_go,
                (rt.tour_id IS NOT NULL AND rt.source_status::text = 'active' AND rt.deleted_at IS NULL) AS source_live,
                EXISTS (SELECT 1 FROM silver_aa_internal.review_queue rq
                         WHERE rq.tour_id = gc.tour_id AND rq.review_status = 'pending') AS pending_review,
@@ -161,7 +161,8 @@ def tour_of(row: Any) -> dict:
             "summary": _get(row, "src_summary"), "description": _get(row, "src_description"),
             "highlights": rc._json(_get(row, "src_highlights"), []), "itineraries": _get(row, "src_itineraries"),
             "country": _get(row, "country"), "duration": _get(row, "duration"), "price": _get(row, "price_raw"),
-            "inclusions": _get(row, "inclusions"), "exclusions": _get(row, "exclusions")}
+            "inclusions": _get(row, "inclusions"), "exclusions": _get(row, "exclusions"),
+            "provider": _get(row, "provider")}
     return with_agency_fields(tour, {"group_size": _get(row, "group_size"),
                                      "best_time_to_go": _get(row, "best_time_to_go")})
 

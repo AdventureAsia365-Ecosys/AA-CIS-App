@@ -137,7 +137,8 @@ _exempt(_STATE,
         "api/routers/admin.py", "api/routers/admin_content_quality.py", "api/routers/admin_pipeline/review.py",
         "api/routers/admin_pipeline/uploads.py", "api/routers/admin_tenant360.py",
         "api/routers/admin_tenant_compliance.py", "services/acp_shared/subject_gate.py",
-        "services/content_generation/human_lock.py", "services/content_generation/to_publish.py",
+        "services/quality/internal_data_gate.py", "services/content_generation/human_lock.py",
+        "services/content_generation/to_publish.py",
         "services/content_workspace/facts_draft.py", "services/photos/sheet.py", "services/quality/publish_sample.py",
         "services/tour_lifecycle/fanout.py")
 _exempt("stores a person's cover choice on the photo itself (photo_kind); the served cover is read live through "

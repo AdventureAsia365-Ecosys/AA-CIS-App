@@ -5,6 +5,10 @@ Scope: the AA master tenant's active, not deleted source rows with a catalog key
 source group). ``live`` says whether the key's Master is published (catalog._live_tour's rule: published_tours of the AA
 master tenant, master_status active, not deleted). The free text stays in raw_tours.price_raw (never written here).
 
+A net price (AA-1492: the text says net, agent, B2B or not for publishing, or the saved reasons say so) is never a
+reference to accept: its parse always needs review, Accept and a Confirm = yes line skip it (``net_price``), and only a
+selling price a person enters or imports (origin staff / import) confirms the tour.
+
 Status of a key (``status_of``):
   confirmed     a saved price a person confirmed, and the source text has not changed since
   parsed        a saved price set by the parser with no doubts, nobody confirmed it yet
@@ -65,6 +69,7 @@ SELECT rt.source_key, rt.tour_id::text AS tour_id, rt.src_name, rt.country, rt.d
 """  # noqa: S608 — constants only
 ONE_SQL = SCOPE_SQL + " AND rt.source_key = $1"
 MANY_SQL = SCOPE_SQL + " AND rt.source_key = ANY($1::text[])"
+OF_TOURS_SQL = SCOPE_SQL + " AND rt.tour_id = ANY($1::uuid[])"
 
 UPSERT_SQL = f"""
 INSERT INTO {TABLE} (source_key, amount, currency, basis, origin, needs_review, review_reasons, price_raw_seen, note,
@@ -104,9 +109,16 @@ def text_changed(row: dict) -> bool:
     return row.get("amount") is not None and row.get("price_raw_seen") != row.get("price_raw")
 
 
+def is_net_parse(row: dict) -> bool:
+    """AA-1492: is the price of the row (saved by the parser, or not saved yet) the net price of its text?"""
+    if row.get("amount") is not None and row.get("origin") != "parsed":
+        return False
+    return rp.NET_PRICE in (row.get("review_reasons") or ()) or rp.is_net_price(row.get("price_raw"))
+
+
 def status_of(row: dict, parsed: Optional[rp.Parsed] = None) -> str:
     if row.get("amount") is not None:
-        if row.get("needs_review") or text_changed(row):
+        if row.get("needs_review") or text_changed(row) or is_net_parse(row):
             return "needs_review"
         return "confirmed" if row.get("reviewed_at") is not None else "parsed"
     parsed = parsed if parsed is not None else rp.parse(row.get("price_raw"))
@@ -307,7 +319,8 @@ async def confirm(conn, source_keys: list[str], *, actor: str,
     """Accept: a saved price becomes confirmed against the current text (origin kept); a suggestion is saved as a
     confirmed parse (origin parsed). Keys with nothing to accept are skipped with a reason. ``allowed`` (AA-1219, the
     enabled currencies): a suggestion in another currency is skipped (``currency_not_enabled``), never saved; a saved
-    price keeps its currency, so confirming it is not a write in that currency."""
+    price keeps its currency, so confirming it is not a write in that currency. A net price (AA-1492) is skipped too
+    (``net_price``): the person enters the selling reference instead."""
     keys = list(dict.fromkeys(_key(k) for k in source_keys))
     if not keys or len(keys) > MAX_BULK:
         raise ReferencePriceError(422, f"Give 1 to {MAX_BULK} tours")
@@ -320,6 +333,9 @@ async def confirm(conn, source_keys: list[str], *, actor: str,
             continue
         await conn.fetchval(LOCK_SQL, k)
         saved = saved_of(row)
+        if is_net_parse(row) and (saved is not None or rp.parse(row.get("price_raw")).found):
+            skipped.append({"source_key": k, "reason": rp.NET_PRICE})
+            continue
         if saved is not None:
             if status_of(row) == "confirmed":
                 skipped.append({"source_key": k, "reason": "already_confirmed"})
@@ -352,13 +368,16 @@ async def clear(conn, source_key: str) -> Change:
 
 def parse_plan(rows: list[dict]) -> dict:
     """What "Parse source texts" would do: a parse for every key with nothing saved whose text names a price, and a
-    re-parse of an unconfirmed parse whose text changed. Confirmed prices and staff / import entries are never
-    touched."""
+    re-parse of an unconfirmed parse whose text changed, or whose text is a net price saved without that reason
+    (AA-1492: an accepted one too, it is no selling reference). Other confirmed prices and staff / import entries are
+    never touched."""
     create, update, unparseable = [], [], 0
     for row in rows:
         saved = saved_of(row)
-        if saved is not None and not (saved["origin"] == "parsed" and saved["reviewed_at"] is None
-                                      and text_changed(row)):
+        unmarked_net = (saved is not None and is_net_parse(row)
+                        and (rp.NET_PRICE not in saved["review_reasons"] or not saved["needs_review"]))
+        if saved is not None and not unmarked_net and not (
+                saved["origin"] == "parsed" and saved["reviewed_at"] is None and text_changed(row)):
             continue
         parsed = rp.parse(row.get("price_raw"))
         if not parsed.found:
@@ -370,10 +389,14 @@ def parse_plan(rows: list[dict]) -> dict:
 
 
 async def parse_missing(conn, *, actor: str, dry_run: bool = True, live_only: bool = False,
-                        allowed: Optional[tuple[str, ...]] = None) -> tuple[dict, list[Change]]:
-    """``allowed`` (AA-1219, the enabled currencies): a parse in another currency is not written; it stays a
-    suggestion on the page (counted in ``currency_not_enabled``), like Accept and Import."""
-    rows = [r for r in await scope_rows(conn) if r.get("live") or not live_only]
+                        allowed: Optional[tuple[str, ...]] = None,
+                        tour_ids: Optional[Iterable[str]] = None) -> tuple[dict, list[Change]]:
+    """``tour_ids`` (AA-1492): only these source tours (the rows an import just saved). ``allowed``
+    (AA-1219, the enabled currencies): a parse in another currency is not written; it stays a suggestion on the page
+    (counted in ``currency_not_enabled``), like Accept and Import."""
+    scope = (await scope_rows(conn) if tour_ids is None
+             else [dict(r) for r in await conn.fetch(OF_TOURS_SQL, [str(t) for t in tour_ids])])
+    rows = [r for r in scope if r.get("live") or not live_only]
     plan = parse_plan(rows)
     closed = 0
     if allowed is not None:
@@ -456,12 +479,19 @@ def _closed_currency_error(code: str, saved: Optional[dict], allowed: Optional[t
     return f"{code} is not an enabled currency: convert the price to USD and keep the source price in the note"
 
 
+_NET_CONFIRM_ERROR = ("This is a net price: enter the selling reference (Amount, Currency, Basis) instead of "
+                      "confirming the supplier's price")
+
+
 def _plan_confirm_line(entry: dict[str, Any], plan: ImportPlan, k: str, row: dict, saved: Optional[dict],
                        status: str, yes: bool, allowed: Optional[tuple[str, ...]]) -> None:
     """A line with no amount, currency and basis: Confirm = yes confirms the saved price or the parser suggestion."""
     parsed = rp.parse(row.get("price_raw")) if saved is None else None
     if not yes or status == "confirmed" or (saved is None and not parsed.found):
         entry["action"] = "unchanged" if yes and status == "confirmed" else "skip"
+        return
+    if is_net_parse(row):
+        entry.update(action="error", error=_NET_CONFIRM_ERROR)
         return
     if saved is None and _closed_currency_error(parsed.currency, None, allowed):
         entry.update(action="error", error=(
@@ -496,6 +526,8 @@ def _plan_typed_line(entry: dict[str, Any], plan: ImportPlan, values: dict[str, 
         entry["action"] = "create" if saved is None else "update"
         values[k] = v
         plan.changes += 1
+    elif yes and is_net_parse(row):
+        entry.update(action="error", error=_NET_CONFIRM_ERROR)
     elif yes and status != "confirmed":
         entry["action"] = "confirm"
         plan.confirm.append(k)

@@ -90,7 +90,7 @@ async def promote_tour_version(
 
     from services.export.handler import process_export
     from services.tour_lifecycle import LifecycleError
-    from services.tour_lifecycle.policy import POLICY_REVIEW_REQUIRED, PolicyReviewRequiredError
+    from services.tour_lifecycle.policy import PolicyReviewRequiredError
     from services.content_workspace.store import RequiredMissingError
     try:
         exported = await process_export(gc["id"], atomize_dedupe=False, atomize_force=True,
@@ -101,9 +101,9 @@ async def promote_tour_version(
                             headers={"X-Error-Code": SOURCE_NOT_LIVE})
     except ValueError:                # the version left 'approved' between the check and the publish
         raise HTTPException(status_code=409, detail=f"v{version_num} is no longer approved")
-    except PolicyReviewRequiredError as e:   # AA-1049: elephant riding, no person approved this version
+    except PolicyReviewRequiredError as e:   # AA-1049 elephant riding, AA-1492 internal data: not approved
         raise HTTPException(status_code=409, detail=f"{e} (v{version_num} is now in the Review Queue)",
-                            headers={"X-Error-Code": POLICY_REVIEW_REQUIRED})
+                            headers={"X-Error-Code": e.code})
     except RequiredMissingError as e:   # AA-1148: a hand-made tour publishes only with its required list complete
         raise HTTPException(status_code=409, detail=e.detail(), headers={"X-Error-Code": e.code})
     except LifecycleError as e:       # any other refusal of the lifecycle service's publish

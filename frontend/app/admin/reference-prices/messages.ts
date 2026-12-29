@@ -84,12 +84,13 @@ export const RM = defineMessages(
     r_several_currencies: "several currencies",
     r_tiered: "price depends on group size",
     r_basis_assumed: "per person assumed",
+    r_net_price: "net price, not for clients: enter the selling price",
     r_basis_unclear: "per person or per group unclear",
     r_amount_small: "very small amount",
     // bulk
     acceptSelected: (n: number) => `Accept ${n} selected`,
     accepted: (n: number, skipped: number) =>
-      skipped ? `${n} accepted, ${skipped} skipped (nothing to accept or already confirmed).` : `${n} accepted.`,
+      skipped ? `${n} accepted, ${skipped} skipped (nothing to accept, already confirmed, or a net price: enter the selling price instead).` : `${n} accepted.`,
     // empty
     emptyFiltered: "No tour matches these filters",
     emptyFilteredDesc: "Change the status, the country or the search.",
@@ -216,11 +217,12 @@ export const RM = defineMessages(
     r_several_currencies: "nhiều loại tiền",
     r_tiered: "giá theo số khách",
     r_basis_assumed: "tạm hiểu là mỗi khách",
+    r_net_price: "giá net, không đưa cho khách: hãy nhập giá bán",
     r_basis_unclear: "không rõ mỗi khách hay mỗi nhóm",
     r_amount_small: "số tiền rất nhỏ",
     acceptSelected: (n: number) => `Chấp nhận ${n} dòng đã chọn`,
     accepted: (n: number, skipped: number) =>
-      skipped ? `Đã chấp nhận ${n}, bỏ qua ${skipped} (không có gì để chấp nhận hoặc đã xác nhận).` : `Đã chấp nhận ${n}.`,
+      skipped ? `Đã chấp nhận ${n}, bỏ qua ${skipped} (không có gì để chấp nhận, đã xác nhận, hoặc là giá net: hãy nhập giá bán).` : `Đã chấp nhận ${n}.`,
     emptyFiltered: "Không có tour nào khớp bộ lọc",
     emptyFilteredDesc: "Đổi trạng thái, quốc gia hoặc từ khoá.",
     emptyNone: "Không có tour để hiện",
