@@ -136,8 +136,8 @@ test("a tour's row shows the fields the app gives and nothing for the others", (
     assert.ok(full.includes(text), text);
   }
   const bare = row({ id: "t-2", title: "Highland Tea", country: null, length: "", fromPrice: null, badge: null });
-  assert.equal(bare.replace(/<[^>]+>/g, ""), "Highland Tea");
-  assert.equal(row({ id: "t-3", title: "Island Lanes", length: "3 days" }).replace(/<[^>]+>/g, ""), "Island Lanes3 days");
+  assert.equal(bare.split(/<[^>]*>/).join(""), "Highland Tea");
+  assert.equal(row({ id: "t-3", title: "Island Lanes", length: "3 days" }).split(/<[^>]*>/).join(""), "Island Lanes3 days");
 });
 
 test("describe adds the facts that arrive after the search, and never reaches the box", () => {
