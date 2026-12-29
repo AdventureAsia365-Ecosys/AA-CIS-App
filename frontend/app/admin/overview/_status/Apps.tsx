@@ -4,10 +4,11 @@
 // and p95 of the chosen range coloured by the page's limits (cis.ops.status_*), and the error budget left (the full
 // table is on Trends). A signal with no source says "not measured yet", never green.
 
-import { Badge, DataTable, K, useIsPhone, type ColumnDef, type Tone } from "../../../_kit";
+import { Badge, DataTable, K, useFormat, useIsPhone, type ColumnDef, type Tone } from "../../../_kit";
 import {
   fmtMs, fmtPct, inApps, levelTone, shortSha, type AppTile, type Section, type Traffic, type View,
 } from "@/lib/opsStatus";
+import { rowHealth } from "@/lib/opsStatusTabs";
 import type { Slo, SloRow } from "@/lib/opsStatusP2";
 import { fmtCount } from "@/lib/numberFormat";
 import { BudgetLeft, useP2 } from "./Slo";
@@ -27,11 +28,20 @@ function Value({ text, level, sub }: { text: string; level?: string; sub?: strin
   );
 }
 
-function healthCell(r: Row, t: ST) {
-  const noCheck = r.app === "tripplanner" ? t("healthNoCheck") : t("healthNoSample");
+const words = (state: string) => state.replace("_", " ");
+
+/** App health, or the health check when that is worse; the check's own state and time are in the tooltip. */
+function HealthCell({ row }: { row: Row }) {
+  const t = useST();
+  const { formatDateTime } = useFormat();
+  const { status, unsampled } = rowHealth(row);
+  const check = row.health
+    ? [`${t("healthCheck")}: ${words(row.health.state)}, ${formatDateTime(row.health.sampled_at)}`, row.health.reason]
+    : [t(row.app === "tripplanner" ? "healthNoCheck" : "healthNoSample")];
   return (
-    <span title={r.overall.reason ?? r.health?.reason ?? (r.health ? undefined : noCheck)}>
-      <Badge tone={levelTone(r.overall.status) as Tone}>{r.overall.status.replace("_", " ")}</Badge>
+    <span title={[row.overall.reason, ...check].filter(Boolean).join(" · ")} style={{ whiteSpace: "nowrap" }}>
+      <Badge tone={levelTone(status) as Tone}>{words(status)}</Badge>
+      {unsampled && <span style={small}>{` · ${t("healthCheck")}: ${words(unsampled)}`}</span>}
     </span>
   );
 }
@@ -46,7 +56,7 @@ function columns(t: ST, budgetHeader: string, range: string, warnPct: number, ap
   return [
     { id: "app", header: t("colApp"), accessorFn: (r) => app(r.app),
       cell: ({ row }) => <b style={{ color: K.ink }}>{app(row.original.app)}</b> },
-    { id: "health", header: t("health"), accessorFn: (r) => r.overall.status, cell: ({ row }) => healthCell(row.original, t) },
+    { id: "health", header: t("health"), accessorFn: (r) => rowHealth(r).status, cell: ({ row }) => <HealthCell row={row.original} /> },
     { id: "ready", header: t("ready"), accessorFn: (r) => r.ready ?? "", cell: ({ row }) => row.original.ready ?? "—" },
     { id: "commit", header: t("deployed"), accessorFn: (r) => r.deployed_sha ?? "",
       cell: ({ row }) => <code>{shortSha(row.original.deployed_sha)}</code> },

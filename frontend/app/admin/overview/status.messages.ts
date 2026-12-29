@@ -79,6 +79,7 @@ export const STATUS = defineMessages(
     ready: "Ready",
     workers: "Workers",
     health: "Health",
+    healthCheck: "health check",
     healthNoCheck: "TripPlanner runs on Lambda and Vercel; the 5-minute sampler checks the health of CIS, Booking "
       + "and the partner CRM only.",
     healthNoSample: "No health check sample in the history window yet.",
@@ -414,6 +415,7 @@ export const STATUS = defineMessages(
     ready: "Sẵn sàng",
     workers: "Worker",
     health: "Sức khoẻ",
+    healthCheck: "kiểm sức khoẻ",
     healthNoCheck: "TripPlanner chạy trên Lambda và Vercel; bộ lấy mẫu 5 phút chỉ kiểm sức khoẻ của CIS, Booking "
       + "và CRM đối tác.",
     healthNoSample: "Chưa có mẫu kiểm sức khoẻ nào trong khoảng lịch sử.",

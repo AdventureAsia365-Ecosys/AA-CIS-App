@@ -3,7 +3,9 @@
 // click, a view change, a reset or a saved view. `tab` is where the person is, not part of the view: "Reset view"
 // keeps it and a saved view does not hold it (the API refuses keys it does not know).
 
-import { parseView, savedViewQuery, statusQuery, type AttentionItem, type View } from "./opsStatus.ts";
+import {
+  levelTone, parseSorts, parseView, savedViewQuery, statusQuery, type AppTile, type AttentionItem, type View,
+} from "./opsStatus.ts";
 
 export const STATUS_TABS = ["now", "trends", "reference"] as const;
 export type StatusTab = (typeof STATUS_TABS)[number];
@@ -13,6 +15,8 @@ type Getter = (key: string) => string;
 const TAB_KEYS: readonly (readonly [StatusTab, readonly string[]])[] = [
   ["trends", ["compare", "hide", "ann", "chg"]], ["reference", ["svc", "ev"]],
 ];
+/** The tables only one tab draws: their entry in the shared `sort` key opens that tab too. */
+const SORT_TAB: Readonly<Record<string, StatusTab>> = { q: "trends", conn: "trends", chg: "trends", svc: "reference", ev: "reference" };
 
 const isTab = (v: string | null): v is StatusTab => (STATUS_TABS as readonly string[]).includes(v ?? "");
 const getterOf = (search: string): Getter => {
@@ -24,7 +28,8 @@ const getterOf = (search: string): Getter => {
 export function tabOf(get: Getter): StatusTab {
   const named = get("tab");
   if (isTab(named)) return named;
-  return TAB_KEYS.find(([, keys]) => keys.some((k) => get(k)))?.[0] ?? "now";
+  const byKey = TAB_KEYS.find(([, keys]) => keys.some((k) => get(k)))?.[0];
+  return byKey ?? Object.keys(parseSorts(get("sort"))).map((table) => SORT_TAB[table]).find(Boolean) ?? "now";
 }
 
 /** The query after a tab click: always names the tab. */
@@ -73,6 +78,17 @@ export function wholeQueryAfter(e: { status?: number; code?: string | null } | n
   const q = new URLSearchParams(query);
   q.delete("part");
   return q.toString();
+}
+
+const BAD: Readonly<Record<string, number>> = { danger: 2, warning: 1 };
+
+/** The state an app row shows: App health, or the health check when that is worse. `unsampled`: the check itself has no
+ *  answer (no_sample), which the row says beside the state and never as green alone. */
+export function rowHealth(r: Pick<AppTile, "overall" | "health">): { status: string; unsampled: string | null } {
+  const check = r.health?.state;
+  if (!check) return { status: r.overall.status, unsampled: null };
+  const worse = (BAD[levelTone(check)] ?? 0) > (BAD[levelTone(r.overall.status)] ?? 0);
+  return { status: worse ? check : r.overall.status, unsampled: levelTone(check) === "neutral" ? check : null };
 }
 
 /** The attention rows to list before "Show all": `limit` of them (cis.ops.status_now_items), open ones before the ones

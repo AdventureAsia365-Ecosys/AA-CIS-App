@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { nextViewQuery, parseView, resetViewQuery, RESET_VIEW } from "./opsStatus.ts";
 import {
-  STATUS_DEFAULT_QUERY, STATUS_TABS, firstRows, openedViewQuery, samePart, stayOnTab, tabOf, tabQuery, tabStatusQuery,
+  STATUS_DEFAULT_QUERY, STATUS_TABS, firstRows, openedViewQuery, rowHealth, samePart, stayOnTab, tabOf, tabQuery, tabStatusQuery,
   wholeQueryAfter,
 } from "./opsStatusTabs.ts";
 
@@ -22,10 +22,21 @@ test("the open tab: named, else the tab of an old link's keys, else Now", () => 
   assert.equal(tab("range=6h&apps=cis&sev=sev1&st=open&sort=att:since:desc"), "now");
   for (const k of ["compare=1", "hide=traffic:cis", "ann=deploy", "chg=wave"]) assert.equal(tab(k), "trends", k);
   for (const k of ["svc=attention", "ev=sev1"]) assert.equal(tab(k), "reference", k);
+  for (const k of ["q", "conn", "chg"]) assert.equal(tab(`sort=${k}:n:desc`), "trends", k);
+  for (const k of ["svc", "ev"]) assert.equal(tab(`sort=att:since:desc,${k}:n:asc`), "reference", k);
   assert.equal(tab("tab=now&compare=1"), "now");
   assert.equal(tab("tab=reference&chg=wave"), "reference");
   assert.equal(tab("tab=zz&svc=attention"), "reference");
   assert.equal(tab("tab=zz"), "now");
+});
+
+test("an app row shows the worse of App health and the health check, and says when the check has no answer", () => {
+  const row = (overall, state) => rowHealth({ overall: { status: overall }, health: state && { state, sampled_at: "" } });
+  assert.deepEqual(row("healthy", "ok"), { status: "healthy", unsampled: null });
+  assert.deepEqual(row("healthy", "down"), { status: "down", unsampled: null });
+  assert.deepEqual(row("down", "degraded"), { status: "down", unsampled: null });
+  assert.deepEqual(row("healthy", "no_sample"), { status: "healthy", unsampled: "no_sample" });
+  assert.deepEqual(row("healthy", null), { status: "healthy", unsampled: null });
 });
 
 test("a tab click always names the tab and keeps the view", () => {
