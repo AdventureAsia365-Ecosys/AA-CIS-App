@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: tenant.entitlements.v1 (AA-CIS-App → AA-Partner CRM, AA-Booking, TripPlanner; tenant account and entitlements)
-  version: "1.15"
+  version: "1.16"
   description: >-
     CIS shared is the master of the tenant account: lifecycle status, data region, product subscriptions and the
     entitlements they give (root ADR 0019 d1, d2). This contract tells the other apps, per tenant, which feature keys
@@ -163,10 +163,21 @@ info:
     tenant and refuse when no view says so; this view is the one TripPlanner is granted, so an ordinary synthetic
     tenant without an erasure request now has the marker. Readers name their columns; a reader that knows only the
     1.14 columns keeps its rows. No personal data.
+    1.16 (AA-1486, additive; no HTTP shape change; the CIS migration of AA-1486):
+    catalog.v_tenant_tripplanner_v1 appends, in this order, intro_text (text: the agency's own short introduction for
+    its planner's start page, plain text in one paragraph, at most 600 characters; null = none), logo_path (text:
+    'agency-logos/<uuid>-logo.webp?v=<12 hex characters>', the path of the agency's logo on the photos CDN, relative to
+    the CDN's root; null = no logo to show), logo_width and logo_height (integer, 1-960: the pixel size of that file;
+    null while logo_path is null). The uuid is random and is not the tenant id; v changes with every new logo, so the
+    path may be cached. A reader renders intro_text as text, never as HTML or Markdown, and drops a logo_path of any
+    other form. Without a logo or an intro the start page stays as it is. The agency owner edits both through
+    tenant.addons.v1 1.3 or the Content studio. Readers name their columns; a reader that knows only the 1.15 columns
+    keeps its rows, and a reader that names the new ones must fall back to the 1.15 list while they are absent (42703).
+    No personal data.
   x-aa-contract: tenant.entitlements.v1
   x-aa-producer: AA-CIS-App
   x-aa-consumers: [AA-Partner, AA-Booking, AA-TripPlanner-Web]
-  x-aa-issues: [AA-1028, AA-1037, AA-1038, AA-1093, AA-1116, AA-1160, AA-1186, AA-1191, AA-1370, AA-1443]
+  x-aa-issues: [AA-1028, AA-1037, AA-1038, AA-1093, AA-1116, AA-1160, AA-1186, AA-1191, AA-1370, AA-1443, AA-1486]
 servers:
   - url: /tenant/v1
 security:
