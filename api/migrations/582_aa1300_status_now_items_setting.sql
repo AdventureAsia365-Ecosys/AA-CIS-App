@@ -18,7 +18,7 @@
 --
 -- Locks. One INSERT ... ON CONFLICT of one row. lock_timeout 5s. Idempotent, one transaction, self-registering.
 --
--- Rollback (a NEW forward migration, after the reader is reverted): remove the key's value rows, then the key.
+-- Rollback: revert the reader and leave the row (an unread key changes nothing; its value rows are append-only).
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
