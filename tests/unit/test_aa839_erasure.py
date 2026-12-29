@@ -383,6 +383,7 @@ def test_review_tenant_data_keyed_without_tenant_id_is_registered():
     assert by["shared.pipeline_jobs"].where_any[0][0] == "{t}.tenant = $1::text"
     assert "tenant_tour_version_id" in by["acp_contract.atomize_day_fingerprint"].where_any[0][0]
     assert ("silver_aa_internal.raw_sources", "s3_path") in inv.TENANT_S3_REF_COLUMNS
+    assert ("shared.tenant_tripplanner_site", "logo_key") in inv.TENANT_S3_REF_COLUMNS   # AA-1486
     assert any("retention archives" in i.item for i in inv.TENANT_CHECKLIST)
     assert any("scripts/out/aa729/" in i.item for i in inv.TENANT_CHECKLIST)       # AA-919 golden-set fixture copies
 

@@ -22,6 +22,7 @@ from jsonschema import Draft202012Validator
 from api.core import m2m_auth
 from api.routers import tenant_addons
 from api.routers.tenant_addons import router
+from services.tenant_account import planner_logo
 from services.tenant_account import tripplanner_site as tp
 from tests.unit.aa976_m2m import install_m2m
 
@@ -39,6 +40,8 @@ MODULE = {
     "lead_route": {"lead_channel": "email", "lead_webhook_url": None, "lead_email": "desk@fernhollow.example.com",
                    "effective_channel": "email", "updated_at": "2026-11-18T09:00:00+00:00"},
     "theme": {"accent": "#2a6f97"}, "locale": "vi", "ai_sessions_monthly": 300,
+    "intro_text": None, "logo": None,
+    "limits": {"logo_max_kb": 512, "logo_max_side_px": 2000, "intro_max_chars": 300},
 }
 
 
@@ -110,12 +113,17 @@ def _valid(name: str, body: Any) -> None:
 
 # ── the contract ─────────────────────────────────────────────────────────────
 
-def test_contract_is_1_2_and_the_models_are_its_schemas():
-    assert DOC["info"]["version"] == "1.2"   # AA-1160: effective_channel needs a CRM agency (no shape change)
+def test_contract_is_1_3_and_the_models_are_its_schemas():
+    assert DOC["info"]["version"] == "1.3"   # AA-1486: the introduction, the logo and their limits
     schemas = DOC["components"]["schemas"]
-    assert set(tenant_addons.TripPlannerModule.model_fields) == set(schemas["TripPlannerModule"]["required"])
+    assert set(tenant_addons.TripPlannerModule.model_fields) == set(schemas["TripPlannerModule"]["properties"])
     assert set(tenant_addons.TenantLeadRouteIn.model_fields) == set(schemas["TripPlannerLeadRouteIn"]["properties"])
     assert set(tenant_addons.TenantAppearanceIn.model_fields) == set(schemas["TripPlannerAppearanceIn"]["properties"])
+    for model, schema in ((tenant_addons.TenantIntroIn, "TripPlannerIntroIn"),
+                          (tenant_addons.TenantLogoIn, "TripPlannerLogoIn"),
+                          (tenant_addons.PlannerLogo, "PlannerLogo"),
+                          (tenant_addons.PlannerBrandLimits, "PlannerBrandLimits")):
+        assert set(model.model_fields) == set(schemas[schema]["required"]) == set(schemas[schema]["properties"])
     assert schemas["BrandToken"]["enum"] == list(tp.THEME_TOKENS)
     assert set(schemas["PlannerLeadRoute"]["properties"]["lead_channel"]["enum"]) == set(tp.CHANNELS)
 
@@ -124,7 +132,9 @@ def test_every_editor_code_fits_the_problem_reason():
     pattern = DOC["components"]["schemas"]["Problem"]["properties"]["reason"]["pattern"]
     codes = [tp.URL_REQUIRED, tp.URL_TOO_LONG, tp.URL_NOT_HTTPS, tp.URL_INVALID, tp.URL_NOT_PUBLIC, tp.EMAIL_REQUIRED,
              tp.EMAIL_INVALID, tp.EMAIL_NOT_PUBLIC, "lead_channel_invalid", "theme_invalid", "theme_token_unknown",
-             "theme_colour_invalid", "locale_invalid", "tripplanner_not_active", "tenant_offboarded"]
+             "theme_colour_invalid", "locale_invalid", "tripplanner_not_active", "tenant_offboarded", tp.INTRO_TOO_LONG,
+             tp.INTRO_INVALID, tp.LOGO_STORE_UNAVAILABLE, planner_logo.TOO_LARGE, planner_logo.TYPE_NOT_ALLOWED,
+             planner_logo.UNREADABLE, planner_logo.DIMENSIONS_TOO_LARGE]
     assert all(re.fullmatch(pattern, c) for c in codes)
     described = DOC["components"]["schemas"]["Problem"]["properties"]["reason"]["description"]
     assert all(c.split("lead_webhook_url_")[-1].split("lead_email_")[-1] in described for c in codes)

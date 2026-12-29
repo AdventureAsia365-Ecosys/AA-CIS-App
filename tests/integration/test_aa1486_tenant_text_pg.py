@@ -157,6 +157,12 @@ def test_the_fields_read_as_in_the_view(cur, text):  # noqa: F811
     assert got["title"]
 
 
+def test_a_tour_nobody_names_has_no_text(cur):  # noqa: F811
+    t404._version(cur, cur.agency, cur.tour_a, n=1, status="approved", text={"name": " ", "summary": "Invented."})
+    cur.execute("UPDATE gold_aa_internal.published_tours SET aa_name = ' ' WHERE tour_id = %s::uuid", (cur.tour_a,))
+    assert _reason(cur, cur.agency, cur.tour_a) == "no_agency_text"
+
+
 def test_the_text_follows_the_key_across_a_source_reupload(cur):  # noqa: F811
     t404._version(cur, cur.agency, cur.tour_a, n=1, status="approved")
     cur.execute("UPDATE silver_aa_internal.raw_tours SET source_status = 'superseded' WHERE tour_id = %s::uuid",

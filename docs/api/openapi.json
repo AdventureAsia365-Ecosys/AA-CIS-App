@@ -10211,6 +10211,29 @@
         "title": "PlannerAddresses",
         "type": "object"
       },
+      "PlannerBrandLimits": {
+        "properties": {
+          "intro_max_chars": {
+            "title": "Intro Max Chars",
+            "type": "integer"
+          },
+          "logo_max_kb": {
+            "title": "Logo Max Kb",
+            "type": "integer"
+          },
+          "logo_max_side_px": {
+            "title": "Logo Max Side Px",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "logo_max_kb",
+          "logo_max_side_px",
+          "intro_max_chars"
+        ],
+        "title": "PlannerBrandLimits",
+        "type": "object"
+      },
       "PlannerDomain": {
         "properties": {
           "domain": {
@@ -10296,6 +10319,29 @@
           "effective_channel"
         ],
         "title": "PlannerLeadRoute",
+        "type": "object"
+      },
+      "PlannerLogo": {
+        "properties": {
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "url",
+          "width",
+          "height"
+        ],
+        "title": "PlannerLogo",
         "type": "object"
       },
       "PlannerSite": {
@@ -15106,6 +15152,28 @@
         "title": "StudioAppearanceIn",
         "type": "object"
       },
+      "StudioIntroIn": {
+        "additionalProperties": false,
+        "description": "The length in force is the setting's, not the model's: 422 ``intro_too_long``.",
+        "properties": {
+          "intro_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intro Text"
+          }
+        },
+        "required": [
+          "intro_text"
+        ],
+        "title": "StudioIntroIn",
+        "type": "object"
+      },
       "StudioLeadRouteIn": {
         "additionalProperties": false,
         "properties": {
@@ -15147,6 +15215,21 @@
           "lead_channel"
         ],
         "title": "StudioLeadRouteIn",
+        "type": "object"
+      },
+      "StudioLogoIn": {
+        "additionalProperties": false,
+        "description": "No length here: a file over the setting is 422 ``logo_too_large``, and a model error would echo the picture.",
+        "properties": {
+          "image_base64": {
+            "title": "Image Base64",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_base64"
+        ],
+        "title": "StudioLogoIn",
         "type": "object"
       },
       "SubscriptionTermsIn": {
@@ -17475,8 +17558,22 @@
             "title": "In Service",
             "type": "boolean"
           },
+          "intro_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intro Text"
+          },
           "lead_route": {
             "$ref": "#/components/schemas/PlannerLeadRoute"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PlannerBrandLimits"
           },
           "locale": {
             "enum": [
@@ -17485,6 +17582,16 @@
             ],
             "title": "Locale",
             "type": "string"
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlannerLogo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "planner": {
             "anyOf": [
@@ -17511,7 +17618,8 @@
           "crm_core",
           "lead_route",
           "theme",
-          "locale"
+          "locale",
+          "limits"
         ],
         "title": "TripPlannerModule",
         "type": "object"
@@ -78945,6 +79053,49 @@
         ]
       }
     },
+    "/tenant/v1/tenants/{tenant_id}/tripplanner/intro": {
+      "put": {
+        "description": "Set or clear the planner's short introduction (the agency owner, relayed by the CRM).",
+        "operationId": "put_tenant_tripplanner_intro_tenant_v1_tenants__tenant_id__tripplanner_intro_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripPlannerModule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Tenant Tripplanner Intro",
+        "tags": [
+          "tenant-addons"
+        ]
+      }
+    },
     "/tenant/v1/tenants/{tenant_id}/tripplanner/lead-route": {
       "put": {
         "description": "Set where the planner's leads go when the agency has no CRM (the agency owner, relayed by the CRM).",
@@ -78983,6 +79134,108 @@
           }
         },
         "summary": "Put Tenant Tripplanner Lead Route",
+        "tags": [
+          "tenant-addons"
+        ]
+      }
+    },
+    "/tenant/v1/tenants/{tenant_id}/tripplanner/logo": {
+      "delete": {
+        "description": "Remove the planner's logo; also 200 when there is none (the agency owner, relayed by the CRM).",
+        "operationId": "delete_tenant_tripplanner_logo_tenant_v1_tenants__tenant_id__tripplanner_logo_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required: the CRM owner the CRM checked (uuid).",
+            "in": "query",
+            "name": "crm_member_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required: the CRM owner the CRM checked (uuid).",
+              "title": "Crm Member Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripPlannerModule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Tenant Tripplanner Logo",
+        "tags": [
+          "tenant-addons"
+        ]
+      },
+      "put": {
+        "description": "Set or replace the planner's logo (the agency owner, relayed by the CRM).",
+        "operationId": "put_tenant_tripplanner_logo_tenant_v1_tenants__tenant_id__tripplanner_logo_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripPlannerModule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Tenant Tripplanner Logo",
         "tags": [
           "tenant-addons"
         ]
@@ -79482,6 +79735,52 @@
         ]
       }
     },
+    "/v1/account/tripplanner/intro": {
+      "put": {
+        "operationId": "put_account_tripplanner_intro_v1_account_tripplanner_intro_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudioIntroIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripPlannerModule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The planner's short introduction; null or blank clears it (Content studio owner)",
+        "tags": [
+          "tenant-account"
+        ]
+      }
+    },
     "/v1/account/tripplanner/lead-route": {
       "put": {
         "operationId": "put_account_tripplanner_lead_route_v1_account_tripplanner_lead_route_put",
@@ -79523,6 +79822,76 @@
           }
         ],
         "summary": "Where the planner's leads go while the agency has no CRM (Content studio owner)",
+        "tags": [
+          "tenant-account"
+        ]
+      }
+    },
+    "/v1/account/tripplanner/logo": {
+      "delete": {
+        "operationId": "delete_account_tripplanner_logo_v1_account_tripplanner_logo_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripPlannerModule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove the planner's logo; also 200 when there is none (Content studio owner)",
+        "tags": [
+          "tenant-account"
+        ]
+      },
+      "put": {
+        "operationId": "put_account_tripplanner_logo_v1_account_tripplanner_logo_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudioLogoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripPlannerModule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The planner's logo: a PNG, JPEG or WebP file as base64 (Content studio owner)",
         "tags": [
           "tenant-account"
         ]

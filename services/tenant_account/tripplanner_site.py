@@ -32,6 +32,17 @@ checks, plus the planner's appearance:
 * :func:`module_view` — what the module page shows: the planner addresses (``planner_site``), every custom domain with
   its state, the stored route and the channel leads take now (``crm`` while ``crm.core`` is live, as the CIS 390 view
   resolves it), the theme, the locale and the month's AI sessions quota (``tp.ai_sessions``; null = no limit).
+
+AA-1486 (contract 1.3, columns of CIS 580): the agency's own introduction and logo on the planner's start page, for the
+same person and with the same audit action as the look, never through :func:`set_appearance` (an older client must not
+be able to wipe them):
+
+* :func:`clean_intro` / :func:`set_intro`: plain text in one paragraph; blank clears it;
+* :func:`set_logo`: the picture is read and rendered first (``planner_logo.render``, no connection held), then stored
+  and recorded in one transaction under the row lock: when S3 fails nothing changed;
+* :func:`remove_logo`: the row stops showing the logo at once and keeps ``logo_key``, so an erasure can list the file;
+* :func:`settle_logo_file`: after the answer, best effort: a removed logo is closed for the CDN and the edge copies are
+  dropped.
 """
 from __future__ import annotations
 
@@ -39,11 +50,17 @@ import ipaddress
 import json
 import re
 import socket
+import unicodedata
 import urllib.parse
 from typing import Any, Optional
 
+import structlog
+
+from services.photos.cdn_state import run_to_end
 from services.acp_shared.audit_log import AdminTenantAuditAction, write_audit_log
-from services.tenant_account import crm_agency
+from services.tenant_account import crm_agency, planner_logo
+
+logger = structlog.get_logger()
 
 LEAD_ROUTE_CHANGED = AdminTenantAuditAction.TRIPPLANNER_LEAD_ROUTE_CHANGED
 CHANNELS = ("none", "webhook", "email")
@@ -406,8 +423,151 @@ async def set_agency_lead_route(conn, tenant_id: str, *, channel: Any, webhook_u
                                 require_active_planner=True)
 
 
+# ── AA-1486: the agency's introduction and logo ─────────────────────────────────────────────────────────────────
+
+INTRO_TOO_LONG = "intro_too_long"
+INTRO_INVALID = "intro_invalid"
+LOGO_STORE_UNAVAILABLE = "logo_store_unavailable"
+# White space a person types; every other control character is refused, not collapsed.
+_TYPED_SPACE = frozenset("\t\n\r")
+# Bidirectional embeddings, overrides and isolates: they can make a text read as another one.
+_BIDI_CONTROLS = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+
+BRAND_SQL = """
+    SELECT intro_text, logo_key, logo_sha256, logo_width, logo_height
+      FROM shared.tenant_tripplanner_site WHERE tenant_id = $1::uuid
+"""
+UPSERT_INTRO_SQL = """
+    INSERT INTO shared.tenant_tripplanner_site (tenant_id, intro_text, updated_by)
+    VALUES ($1::uuid, $2, $3)
+    ON CONFLICT (tenant_id) DO UPDATE
+       SET intro_text = EXCLUDED.intro_text, updated_by = EXCLUDED.updated_by, updated_at = now()
+"""
+UPSERT_LOGO_SQL = """
+    INSERT INTO shared.tenant_tripplanner_site
+           (tenant_id, logo_key, logo_sha256, logo_width, logo_height, updated_by)
+    VALUES ($1::uuid, $2, $3, $4, $5, $6)
+    ON CONFLICT (tenant_id) DO UPDATE
+       SET logo_key = EXCLUDED.logo_key, logo_sha256 = EXCLUDED.logo_sha256, logo_width = EXCLUDED.logo_width,
+           logo_height = EXCLUDED.logo_height, updated_by = EXCLUDED.updated_by, updated_at = now()
+"""
+REMOVE_LOGO_SQL = """
+    UPDATE shared.tenant_tripplanner_site SET logo_sha256 = NULL, updated_by = $2, updated_at = now()
+     WHERE tenant_id = $1::uuid
+"""
+
+
+def clean_intro(value: Any, max_chars: int) -> Optional[str]:
+    """The introduction to store: white space collapsed to one paragraph, None for a blank one (no visible character).
+    :class:`LeadRouteError` 422 for a control or bidirectional control character, or more than ``max_chars``."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or any(
+            c in _BIDI_CONTROLS or (unicodedata.category(c) in ("Cc", "Cs") and c not in _TYPED_SPACE) for c in value):
+        raise LeadRouteError(INTRO_INVALID, "intro_text",
+                             message="The introduction has a character that is not allowed. Use plain text.")
+    text = " ".join(value.split())
+    if all(unicodedata.category(c) in ("Cf", "Zs") for c in text):   # nothing, or only invisible characters
+        return None
+    if len(text) > max_chars:
+        raise LeadRouteError(INTRO_TOO_LONG, "intro_text",
+                             message=f"The introduction is longer than {max_chars} characters.")
+    return text
+
+
+def _brand(row: Any) -> dict:
+    """What an audit row says of the introduction and the logo: never the picture, never its key."""
+    if row is None:
+        return {"intro_text": None, "logo_sha256": None, "logo_width": None, "logo_height": None}
+    shown = row["logo_sha256"] is not None
+    return {"intro_text": row["intro_text"], "logo_sha256": row["logo_sha256"],
+            "logo_width": row["logo_width"] if shown else None, "logo_height": row["logo_height"] if shown else None}
+
+
+async def _lock_brand(conn, tenant_id: str, actor: str) -> Any:
+    """Inside the write's transaction: the tenant lock, the active-planner check and the site row, locked."""
+    await conn.execute("SELECT set_config('aa.actor', $1, true)", actor)
+    await _require_active_planner(conn, tenant_id)
+    return await conn.fetchrow(BRAND_SQL + " FOR UPDATE", tenant_id)
+
+
+async def _audit_brand(conn, tenant_id: str, actor: str, before: Any) -> None:
+    after = await conn.fetchrow(BRAND_SQL, tenant_id)
+    await write_audit_log(conn, tenant_id=tenant_id, actor=actor, action=APPEARANCE_CHANGED,
+                          resource_type="tenant", resource_id=tenant_id,
+                          details={"before": _brand(before), "after": _brand(after)})
+
+
+async def set_intro(conn, tenant_id: str, *, intro_text: Any, actor: str) -> None:
+    """Store or clear the agency's introduction; audited. Only for a tenant with an active Trip planner."""
+    text = clean_intro(intro_text, planner_logo.limits().intro_max_chars)
+    async with conn.transaction():
+        before = await _lock_brand(conn, tenant_id, actor)
+        await conn.execute(UPSERT_INTRO_SQL, tenant_id, text, actor[:64])
+        await _audit_brand(conn, tenant_id, actor, before)
+
+
+async def render_logo(image_base64: str) -> planner_logo.Logo:
+    """The checked and rendered upload; call it before taking a connection. :class:`LeadRouteError` 422."""
+    try:
+        return await planner_logo.render(image_base64, planner_logo.limits())
+    except planner_logo.LogoError as e:
+        raise LeadRouteError(e.code, "image_base64", message=e.message) from None
+
+
+async def set_logo(conn, tenant_id: str, *, logo: planner_logo.Logo, actor: str) -> None:
+    """Store the rendered logo and show it; audited. The agency's object key is made once, here, and never taken from a
+    request. The file is written under the row lock and before the row, so the row never names a picture that is not
+    stored: an S3 failure is 503 ``logo_store_unavailable`` with nothing changed."""
+    async with conn.transaction():
+        before = await _lock_brand(conn, tenant_id, actor)
+        key = (before["logo_key"] if before is not None else None) or planner_logo.new_key()
+        try:
+            await run_to_end(planner_logo.put, key, logo)
+        except Exception as exc:  # noqa: BLE001: any S3 or credentials fault; the transaction rolls back
+            logger.error("planner_logo_store_failed", tenant_id=tenant_id, reason=type(exc).__name__)
+            raise LeadRouteError(LOGO_STORE_UNAVAILABLE, status=503,
+                                 message="The logo could not be stored; nothing changed. Try again.") from exc
+        await conn.execute(UPSERT_LOGO_SQL, tenant_id, key, logo.sha256, logo.width, logo.height, actor[:64])
+        await _audit_brand(conn, tenant_id, actor, before)
+
+
+async def remove_logo(conn, tenant_id: str, *, actor: str) -> None:
+    """Stop showing the logo; audited. Without one it changes nothing and writes no audit row."""
+    async with conn.transaction():
+        before = await _lock_brand(conn, tenant_id, actor)
+        if before is None or before["logo_sha256"] is None:
+            return
+        await conn.execute(REMOVE_LOGO_SQL, tenant_id, actor[:64])
+        await _audit_brand(conn, tenant_id, actor, before)
+
+
+async def settle_logo_file(pool: Any, tenant_id: str) -> None:
+    """After a logo change is committed and answered: close the file of a removed logo for the photos CDN, then drop the
+    CDN's copies of the key. The row is read again under its lock, so a logo uploaded in the meantime is never closed.
+    Never raises: the page follows the row, and removing the logo again runs this again."""
+    try:
+        async with pool.acquire() as conn, conn.transaction():
+            row = await conn.fetchrow(BRAND_SQL + " FOR UPDATE", tenant_id)
+            if row is None or row["logo_key"] is None:
+                return
+            if row["logo_sha256"] is None:
+                await run_to_end(planner_logo.close, row["logo_key"])
+        await planner_logo.forget_edge_copies(row["logo_key"])
+    except Exception as exc:  # noqa: BLE001: best effort, see above
+        logger.warning("planner_logo_settle_failed", tenant_id=tenant_id, reason=type(exc).__name__)
+
+
+def _brand_view(row: Any) -> dict:
+    limits = planner_logo.limits().as_view()
+    if row is None:
+        return {"intro_text": None, "logo": None, "limits": limits}
+    return {"intro_text": row["intro_text"], "limits": limits,
+            "logo": planner_logo.view(row["logo_key"], row["logo_sha256"], row["logo_width"], row["logo_height"])}
+
+
 async def module_view(conn, tenant_id: str, *, planner_origin: Optional[str] = None) -> Optional[dict]:
-    """The TripPlanner module of the agency app (contract tenant.addons.v1 1.1 ``TripPlannerModule``); None for no
+    """The TripPlanner module of the agency app (contract tenant.addons.v1 1.3 ``TripPlannerModule``); None for no
     tenant. ``active`` false (no live Trip planner subscription) still answers the rest, so the page can say why."""
     from services.tenant_account import planner_site  # local: planner_site reads the environment at call time
 
@@ -446,4 +606,5 @@ async def module_view(conn, tenant_id: str, *, planner_origin: Optional[str] = N
                        "updated_at": route["updated_at"]},
         **_appearance(await conn.fetchrow(APPEARANCE_SQL, tenant_id)),
         "ai_sessions_monthly": int(quota) if quota is not None else None,
+        **_brand_view(await conn.fetchrow(BRAND_SQL, tenant_id)),
     }
