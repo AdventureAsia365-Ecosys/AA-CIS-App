@@ -5,7 +5,7 @@ P2-10 typed fields).
 The canonical code is in `frontend/app/_kit/core` of this repo; Booking, AA-Partner and TripPlanner get byte-identical
 copies through the kit sync (root ADR 0016). See them in the kit gallery (admin Settings > UI kit, and the gated
 `/kit-gallery` route of the visual job): entries **Role gate**,
-**Typed fields**, **Number, percentage, day of the year and search fields** and **Tour picker**.
+**Typed fields**, **Number, percentage, day of the year and search fields**, **Tour picker** and **List of tours**.
 
 ## RoleGate
 
@@ -239,3 +239,23 @@ fields may travel with the option (`TourPicker<MyTour>`).
 
 **Don't** pass `note` (a supplier name) on an agency page, and never a quality score. **Don't** ask anybody to type or paste a
 tour id: `lib/noUuidInputs.test.mjs` refuses it.
+
+## TourListPicker
+
+Several tours, each found by name: a `TourPicker` that is empty again after a pick, then the count and one chip per tour. A
+press on a chip takes its tour off the list, and the focus goes to the neighbour (to the box after the last one).
+
+```tsx
+<Field label="Tours" error={tooMany}>
+  <TourListPicker {...TOUR_SEARCH} tours={tours} onAdd={(tour) => add(tour)} onRemove={(id) => remove(id)} />
+</Field>
+```
+
+- The page owns the list and its order: `tours` is `{ id, title }[]`. A pick of a tour already on it changes nothing.
+- The kit has no limit on the count. The page says "too many" with the Field's `error`.
+- `testIds` takes `chips` beside the parts of the Combobox. A long list of chips scrolls inside itself.
+
+**In the CIS admin** a page that keeps ids as text uses `admin/_components/TourIdList.tsx`. It reads the names of stored ids
+from `GET /admin/tour-options` (any status; UUIDs only, at most 100 a call) and shows the id when there is no name. Choose the
+search by the id the page stores: `TOUR_SEARCH` gives the tour id (batches), `TOUR_KEY_SEARCH` the catalogue key
+`raw_tours.source_key` (AA content, which the CRM matches on). The two differ for a tour that has a source group.
