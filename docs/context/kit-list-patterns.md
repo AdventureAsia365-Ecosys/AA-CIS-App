@@ -4,12 +4,16 @@ Reference for the kit patterns a list page is built from: the filter bar with it
 a segmented filter kept in the URL, and the DataTable's no-match state, groups, phone card fields and light chrome.
 The canonical code is in `frontend/app/_kit/core` of this repo; Booking, AA-Partner and TripPlanner get byte-identical
 copies through the kit sync (root ADR 0016). See them in the kit gallery (admin Settings > UI kit, and the gated
-`/kit-gallery` route of the visual job): entries **Filter bar**, **Active filter chips** and **Table states**.
+`/kit-gallery` route of the visual job): entries **Filter bar**, **Active filter chips**, **Table states** and **Table with selection**.
 
 ## FilterBar
 
 One filter bar per list. Every filter is a URL query key (`useUrlFilters`), so a filtered list survives a reload and a
 link to it can be shared. Changing a filter drops the `page` key.
+
+A change shows at once, before the router has moved the URL: `get` and `params` of every `useUrlFilters` on the page
+return the last query written, and the next change builds on it, so two quick clicks both count (`urlFilters.ts`). A
+link, back or forward wins over a change that is still on its way.
 
 ```tsx
 import { FilterBar } from "@/app/_kit";
@@ -69,6 +73,19 @@ Markup: a list named "Active filters"; each chip is one button whose visible tex
 | `phoneCard` | The page draws the whole card body; the selection checkbox and the row click stay the kit's. |
 | `columnPicker` | **Light chrome**: when every row fits one page at the smallest page size, the table draws no pager and no Columns button (and no toolbar when nothing is left in it). `columnPicker` forces the button on or off. |
 | `caption` | A visually hidden `<caption>` and the name of the table's region (the scroll box; the card list on a phone). |
+
+## DataTable sorting, paging and selection
+
+- **Sort**: a sortable header is a button (Tab, Enter; Shift+Enter adds a second sort). A header that is a function keeps
+  its own controls and gets a "Sort by ..." button after it. A list the server sorts must keep its rows while the next
+  answer loads (`placeholderData`), or the header leaves the page and the focus is lost; in the CIS admin use
+  `keepWhileSorting` (`frontend/lib`).
+- **Page size**: `pageSize` holds from the first render. A size that is not in `pageSizeOptions` is added to the pager.
+
+| Prop | What it does |
+|---|---|
+| `enableSelection`, `bulkActions` | A box per row and "select all": in the header, and on a phone as "Select all (n)" above the cards (two rows or more). It covers every row that passes the search, on all client pages; with `serverPagination`, the loaded page. |
+| `selectedIds`, `onSelectedIdsChange` | The page owns the selection (`getRowId` values); give both or neither. An id with no loaded row is kept but is not in `selectedRows`. Use it to untick rows after a run or to clear the ticks when the page shows another list. |
 
 The column meta keys the kit reads (`align`, `hideLabelOnCard`, `priority`) are declared on TanStack's `ColumnMeta` in
 `DataTable.tsx`. An app adds its own keys with the same module augmentation; a key declared twice must keep the same

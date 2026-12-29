@@ -1,4 +1,5 @@
 // UI kit core (root ADR 0016). Canonical: AA-CIS-App frontend/app/_kit/core. Edit only there; copies are checked byte for byte (kit.lock.json).
+"use client";
 // app/_kit/core/dataTableHeader.tsx
 // AA-1230 (S300 UI audit P1-07, axe empty-table-header) — the words of a DataTable column header. A column whose
 // header is "" or blank (an actions column) gets a visually hidden "Actions" (kit message actionsColumn), a column
