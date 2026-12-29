@@ -253,7 +253,7 @@ const EDITORS: Editor[] = [
 
 /** AA-1484, the last group: each one at 1440 and at 390 px. */
 const LAST_EDITORS: Editor[] = [
-  { name: "a batch", url: "/admin/ai-gateway?tab=batches", open: click("batch-send-open"), field: byId("batch-send-tours"), typed: "tour-1" },
+  { name: "a batch", url: "/admin/ai-gateway?tab=batches", open: async (p) => { await click("batch-send-open")(p); await click("batch-paste-ids")(p); }, field: byId("batch-send-tours"), typed: "tour-1" },
   { name: "the reason to keep a release", url: "/admin/lab/writing-memory?tab=metrics", open: button("Keep"), field: label(/^Why keep it/),
     save: { writes: { "writing-memory/releases/rel-7/keep": {} }, go: inDialog("Keep") } },
   { name: "the reason to reject a rule", url: "/admin/lab/writing-memory?tab=candidates", open: text("The first invented rule."),

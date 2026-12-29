@@ -1,5 +1,5 @@
 // frontend/lib/kitCombobox.test.mjs
-// AA-1243 — the rules of the kit Combobox (app/_kit/core/combobox.ts) and the server HTML of Combobox and TourPicker
+// AA-1243 — the rules of the kit Combobox (app/_kit/core/combobox.ts) and the server HTML of Combobox, TourPicker and TourListPicker
 // (rendered like kitNumberFields.test.mjs: transpiled into a temporary folder inside frontend/). Typing, keys, a late
 // answer and Escape in a browser: tests/e2e/visual/kit-combobox.spec.ts. Run: npm run test:unit.
 
@@ -38,7 +38,8 @@ before(async () => {
   }
   const load = (name) => import(pathToFileURL(join(dir, `${name}.mjs`)).href);
   kit = {
-    ...(await load("Combobox")), ...(await load("TourPicker")), ...(await load("FormControls")), ...(await load("useI18n")),
+    ...(await load("Combobox")), ...(await load("TourPicker")), ...(await load("TourListPicker")),
+    ...(await load("FormControls")), ...(await load("useI18n")),
     messages: (await load("combobox.messages")).COMBOBOX_MESSAGES,
   };
   h = require("react").createElement;
@@ -148,6 +149,36 @@ test("describe adds the facts that arrive after the search, and never reaches th
   label = "Simulated price";
   assert.match(render(draw().renderOption(TOUR)), /Simulated price/);
   assert.equal("describe" in draw(), false);
+});
+
+test("a list of tours: an empty box, the count, and one chip per tour that takes it off", () => {
+  const chips = (props) => render(h(kit.Field, { label: "Tours" },
+    h(kit.TourListPicker, { onAdd: noop, onRemove: noop, search: never, testIds: { box: "b", chips: "c" }, ...props })));
+  const none = chips({ tours: [] });
+  assert.equal(attr(input(none), "value"), "");
+  assert.doesNotMatch(none, /<button|role="group"/);
+  const html = chips({ tours: [TOUR, { id: "t-9", title: "t-9" }] });
+  assert.match(html, new RegExp(`<span id="${attr(input(html), "aria-labelledby")}"[^>]*>Tours<`));
+  assert.match(html, /role="group" aria-label="2 tours chosen" data-testid="c"/);
+  const buttons = html.match(/<button.*?<\/button>/g);
+  assert.deepEqual(buttons.map((b) => b.split(/<[^>]*>/).join("")), ["Lantern Valley Walk", "t-9"]);
+  for (const b of buttons) assert.match(b, /title="Take off the list".*aria-pressed="true"/);
+  assert.equal(chips({ tours: [TOUR], disabled: true }).match(/ disabled=""/g).length, 2, "the box and the chip");
+});
+
+test("a pick of a tour already on the list changes nothing", () => {
+  const added = [];
+  let pick;
+  function Probe() {
+    const el = kit.TourListPicker({ tours: [TOUR], onAdd: (x) => added.push(x.id), onRemove: noop, search: never });
+    pick = el.props.children[0].props.onChange;
+    return null;
+  }
+  render(h(Probe));
+  pick(TOUR);
+  pick(null);
+  pick({ id: "t-2", title: "Highland Tea" });
+  assert.deepEqual(added, ["t-2"]);
 });
 
 test("the words come in Vietnamese too", () => {
