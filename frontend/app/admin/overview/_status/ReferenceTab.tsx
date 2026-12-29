@@ -1,11 +1,12 @@
 "use client";
 // app/admin/overview/_status/ReferenceTab.tsx — AA-1300: what is looked up on demand: services, external checks, shared
 // resources, delivery, events, the assistant's record (look-up, hit rate, recorded incidents), the sources of this tab
-// and the background producers, links to the detail pages. Its answer is GET /admin/overview/status?part=reference.
+// and the background producers, the web frontend of each app, links to the detail pages. Its answer is GET /admin/overview/status?part=reference.
 
 import { useT, SPACE } from "../../../_kit";
 import { sectionOr, type SetView, type StatusResp, type View } from "@/lib/opsStatus";
 import { p2Sections } from "@/lib/opsStatusP2";
+import { FrontendsSection } from "../../platform/apps/_app/Frontends";
 import { ASSIST } from "../assist.messages";
 import { AssistLookup } from "./AssistLookup";
 import { TrackRecord } from "./AssistOutcome";
@@ -41,6 +42,7 @@ export function ReferenceTab({ data, view, setView }: { data: StatusResp; view: 
       <AssistantCard />
       <SourcesCard rows={data.sources} staleFactor={data.thresholds.stale_factor?.value ?? null}
         pipelines={data.pipelines} />
+      <FrontendsSection />
       <DrillLinks />
     </>
   );

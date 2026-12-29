@@ -11,7 +11,9 @@ import { IncidentsCard } from "./Incidents";
 import { SectionDown } from "./ui";
 import { VerdictCard } from "./Verdict";
 
-export function NowTab({ data, view, setView }: { data: StatusResp; view: View; setView: SetView }) {
+export function NowTab({ data, view, setView, openApp }: {
+  data: StatusResp; view: View; setView: SetView; openApp: (id: string) => void;
+}) {
   return (
     <>
       <AnomalyBanner section={data.sections.anomaly} view={view} />
@@ -20,7 +22,7 @@ export function NowTab({ data, view, setView }: { data: StatusResp; view: View; 
           canAck={!!data.viewer?.can_ack} trail={data.acks?.recent} limit={data.thresholds.status_now_items?.value} />
         : <SectionDown section={null} testId="status-verdict-down" />}
       <IncidentsCard data={data} />
-      <AppsCard section={sectionOr(data.sections.apps)} slo={p2Sections(data).slo?.data} view={view} />
+      <AppsCard section={sectionOr(data.sections.apps)} slo={p2Sections(data).slo?.data} view={view} openApp={openApp} />
     </>
   );
 }

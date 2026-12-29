@@ -80,6 +80,18 @@ export function wholeQueryAfter(e: { status?: number; code?: string | null } | n
   return q.toString();
 }
 
+/** The URL key of the App health drawer (`appHealth=<app id>`; not `app` / `apps`, the view's app filter). Like `tab` it
+ *  is not part of the view: a saved view does not hold it. */
+export const APP_HEALTH = "appHealth";
+
+/** The query after opening an app's drawer, or closing it ("": the key goes). */
+export function appHealthQuery(search: string, id: string): string {
+  const next = new URLSearchParams(search);
+  if (id) next.set(APP_HEALTH, id);
+  else next.delete(APP_HEALTH);
+  return next.toString();
+}
+
 const BAD: Readonly<Record<string, number>> = { danger: 2, warning: 1 };
 
 /** The state an app row shows: App health, or the health check when that is worse. `unsampled`: the check itself has no

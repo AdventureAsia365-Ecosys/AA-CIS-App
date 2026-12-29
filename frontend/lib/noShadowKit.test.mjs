@@ -44,7 +44,7 @@ const BASELINE = {
   "app/admin/overview/_status/ui.tsx Card": [16, "the kit Section plus the status page's 'as of' and stale marks"],
   "app/admin/photos/ReviewCards.tsx Card": [2, "the kit Section around a photo sample with its own heading row"],
   "app/admin/photos/ReviewPanel.tsx Pager": [1, "previous / next over an offset with its own range words; kit Buttons"],
-  "app/admin/platform/apps/AppsBoard.tsx Field": [8, "its label carries a tooltip that says where the value comes from; the kit Fact has none"],
+  "app/admin/platform/apps/_app/parts.tsx Field": [8, "its label carries a tooltip that says where the value comes from; the kit Fact has none"],
   "app/admin/platform/catalogue/ProductMap.tsx LoadError": [1, "chooses the kit EmptyState (404, not published) or ErrorState"],
   "app/admin/platform/delivery/DeliveryPage.tsx LoadError": [1, "chooses the kit EmptyState, ErrorState or nothing by the answer's status"],
   "app/admin/platform/settings/SettingsRegistry.tsx LoadError": [1, "chooses the words of the kit ErrorState by the registry's problem"],

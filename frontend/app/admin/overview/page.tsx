@@ -11,6 +11,8 @@
 // it shows: GET /api/admin/overview/status?range=&from=&to=&compare=&part= (backend api/services/ops_status/, ops.read
 // = admin). `tab` is in the URL; without it an old link opens the tab of its keys (lib/opsStatusTabs.ts). Every URL
 // write goes through ONE writer (useView), so the kit Tabs run controlled, without their urlParam.
+// `appHealth=<app id>` opens App health of one app in a drawer over the tab (platform/apps/_app/AppDrawer.tsx); a row of
+// the Now tab writes it.
 //
 // Every section carries its own as_of and degrades on its own; a signal with no source is "not measured
 // yet", never green; every limit drawn comes from `thresholds` (cis.ops.status_* settings, Platform › Settings).
@@ -38,8 +40,10 @@ import {
   type View,
 } from "@/lib/opsStatus";
 import {
-  STATUS_TABS, samePart, stayOnTab, tabOf, tabQuery, tabStatusQuery, wholeQueryAfter, type StatusTab,
+  APP_HEALTH, STATUS_TABS, appHealthQuery, samePart, stayOnTab, tabOf, tabQuery, tabStatusQuery, wholeQueryAfter,
+  type StatusTab,
 } from "@/lib/opsStatusTabs";
+import { AppDrawer } from "../platform/apps/_app/AppDrawer";
 import { NowTab } from "./_status/NowTab";
 import { ReferenceTab } from "./_status/ReferenceTab";
 import { Toolbar } from "./_status/Toolbar";
@@ -55,7 +59,7 @@ const REFRESH_MS = 60_000; // technical-constant: page refresh of a preset range
  *  quick clicks both started from the old URL and the first was lost. A view change or a reset never moves the person
  *  to another tab (stayOnTab); an opened saved view does (it goes to the tab of its keys). */
 function useView(): { view: View; setView: SetView; reset: () => void; dirty: boolean; apply: (qs: string) => void;
-  tab: StatusTab; setTab: (tab: string) => void } {
+  tab: StatusTab; setTab: (tab: string) => void; openedApp: string; openApp: (id: string) => void } {
   const { get, params } = useUrlFilters();
   const pathname = usePathname();
   const view = parseView(get);
@@ -68,6 +72,8 @@ function useView(): { view: View; setView: SetView; reset: () => void; dirty: bo
     setView: (change) => stay(nextViewQuery(window.location.search, change)),
     reset: () => stay(resetViewQuery(window.location.search)),
     apply: write,
+    openedApp: get(APP_HEALTH),
+    openApp: (id) => write(appHealthQuery(window.location.search, id)),
   };
 }
 
@@ -118,9 +124,9 @@ async function readStatus(query: string): Promise<StatusResp> {
   }
 }
 
-function Content({ res, tab, view, setView }: {
+function Content({ res, tab, view, setView, openApp }: {
   res: { data?: StatusResp; isLoading: boolean; isError: boolean; error: unknown; refetch: () => unknown };
-  tab: StatusTab; view: View; setView: SetView;
+  tab: StatusTab; view: View; setView: SetView; openApp: (id: string) => void;
 }) {
   const t = useST();
   if (res.isLoading) return <LoadingScreen message={t("loading")} />;
@@ -135,7 +141,7 @@ function Content({ res, tab, view, setView }: {
     <Freshness.Provider value={{ factor: data.thresholds.stale_factor?.value ?? null, nowMs: Date.parse(data.generated_at) }}>
       <div style={{ display: "grid", gap: tab === "now" ? SPACE.md : SPACE.lg, gridTemplateColumns: "minmax(0, 1fr)" }}
         data-testid="status-body">
-        <TabBody data={data} view={view} setView={setView} />
+        <TabBody data={data} view={view} setView={setView} openApp={openApp} />
       </div>
     </Freshness.Provider>
   );
@@ -143,7 +149,7 @@ function Content({ res, tab, view, setView }: {
 
 function StatusPage() {
   const t = useST();
-  const { view, setView, reset, dirty, apply, tab, setTab } = useView();
+  const { view, setView, reset, dirty, apply, tab, setTab, openedApp, openApp } = useView();
   // AA-1141: auto refresh pauses on a custom (or zoomed) range, while the tab is hidden, or by hand
   const hidden = useTabHidden();
   const [manual, setManual] = useState(false);
@@ -172,8 +178,9 @@ function StatusPage() {
         historyDays={historyDaysOf(data)}
         refresh={<RefreshChip pause={pause} seconds={REFRESH_MS / 1000} onToggle={() => setManual((m) => !m)} />} />
       <div role="tabpanel" aria-label={t(TAB_LABEL[tab])} data-testid={`status-tab-${tab}`} style={{ marginTop: SPACE.md }}>
-        <Content res={res} tab={tab} view={view} setView={setView} />
+        <Content res={res} tab={tab} view={view} setView={setView} openApp={openApp} />
       </div>
+      <AppDrawer id={openedApp} onClose={() => openApp("")} />
     </PageFrame>
   );
 }
