@@ -44,6 +44,9 @@
 //     it on or off), and no empty toolbar;
 //   - `caption`: the table's caption (visually hidden) and the name of its scroll region.
 //
+// AA-1243: a sortable header is a keyboard button (dataTableHeader.tsx); "select all" on phones and the caller's own
+// selection (`selectedIds`, dataTableSelection.tsx); the page size is right from the first render.
+//
 // Client-side by default (filter/sort/paginate the rows it is given). AA-739: pass
 // `serverPagination` when the page holds only one server page of a larger set — the pager and the
 // page-size select then drive the server (pageIndex/pageSize/total come from the caller). Search
@@ -61,10 +64,9 @@ import {
   getSortedRowModel,
   useReactTable,
   type RowData,
-  type RowSelectionState,
   type Table as RTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowLeftRight, ArrowUp, Columns3, Download, Save, Search } from "lucide-react";
+import { ArrowLeftRight, Columns3, Download, Save, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { downloadCsv, toCsv } from "./csv";
 import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
@@ -76,10 +78,11 @@ import { useT } from "./useI18n";
 import { deleteView, listViews, saveView, viewNameQuestion, type SavedView } from "./savedViews";
 import { searchBoxText, searchFilterState, searchOptions, searchQueryOf } from "./dataTableSearch";
 import { DataTableStyles, TABLE_SEARCH_PROPS, rowOpenProps } from "./dataTableRows";
-import { HeaderContent, columnLabel } from "./dataTableHeader";
+import { HeaderCell, columnLabel } from "./dataTableHeader";
 export { columnLabel } from "./dataTableHeader";
 import { useConfirm } from "./Modal";
-import { pageGroups, scrollRegionProps, tableChrome } from "./dataTableView";
+import { pageGroups, scrollRegionProps, setClientPageSize, tableChrome } from "./dataTableView";
+import { PhoneSelectAll, SelectAllBox, useTableSelection } from "./dataTableSelection";
 import { DataTableCards, DataTableLoading, DataTableNoMatch, GroupHeader } from "./dataTableCards";
 import { DataTablePager, toolbarBtn } from "./dataTablePager";
 
@@ -134,6 +137,10 @@ export type DataTableProps<T> = {
 
   // Selection + bulk
   enableSelection?: boolean;
+  /** AA-1243: controlled selection (`getRowId` values); give both or neither. The caller owns the ids: an id with no
+   *  loaded row is kept but is not in `selectedRows`. Without them the table keeps its own selection. */
+  selectedIds?: readonly string[];
+  onSelectedIdsChange?: (ids: string[]) => void;
   bulkActions?: (ctx: {
     selectedRows: T[];
     clearSelection: () => void;
@@ -231,6 +238,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
     searchText,
     initialSearch,
     enableSelection = false,
+    selectedIds,
+    onSelectedIdsChange,
     bulkActions,
     pageSize = 25,
     pageSizeOptions = [10, 25, 50, 100],
@@ -278,7 +287,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
   // S280: with `searchText`, the filter state keys on the rows' search texts (dataTableSearch.searchFilterState, a
   // string compared by value): a page's lookup that loads after the query was typed re-runs the search.
   const tableGlobalFilter = searchFilterState(data, searchText, globalFilter);
-  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const { rowSelection, setRowSelection, clearSelection } = useTableSelection(selectedIds, onSelectedIdsChange);
   const [showCols, setShowCols] = useState(false);
   const [showViews, setShowViews] = useState(false);
   const [views, setViews] = useState<SavedView<PersistedState>[]>([]);
@@ -317,18 +326,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
       size: 36,
       enableSorting: false,
       enableHiding: false,
-      header: ({ table }: { table: RTable<T> }) => (
-        <input
-          type="checkbox"
-          aria-label={t("selectAll")}
-          checked={table.getIsAllRowsSelected()}
-          ref={(el) => {
-            if (el) el.indeterminate = table.getIsSomeRowsSelected();
-          }}
-          onChange={table.getToggleAllRowsSelectedHandler()}
-          style={{ cursor: "pointer" }}
-        />
-      ),
+      header: ({ table }: { table: RTable<T> }) => <SelectAllBox table={table} />,
       cell: ({ row }) => (
         <input
           type="checkbox"
@@ -351,6 +349,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const table = useReactTable<T>({
     data,
     columns: allColumns,
+    // AA-1243: the first render (the server's HTML too) has the page's own size, not TanStack's 10 rows.
+    initialState: { pagination: { pageIndex: 0, pageSize } },
     state: {
       sorting, columnFilters, columnVisibility, globalFilter: tableGlobalFilter, rowSelection,
       ...(sp ? { pagination: { pageIndex: sp.pageIndex, pageSize: sp.pageSize } } : {}),
@@ -386,14 +386,10 @@ export function DataTable<T>(props: DataTableProps<T>) {
     ...(paginate || sp ? { getPaginationRowModel: getPaginationRowModel() } : {}),
   });
 
-  // Keep the table's page size in sync with the local control (client mode only — in server mode
-  // the caller owns pageSize and setPageSize would round-trip through onChange).
-  useEffect(() => {
-    if (!sp) table.setPageSize(pageSizeState);
-  }, [pageSizeState, table, sp]);
+  const changePageSize = (n: number) =>
+    setClientPageSize(n, { server: !!sp, remember: setPageSizeState, table: table.setPageSize });
 
   const selectedRows = table.getSelectedRowModel().rows.map((r) => r.original);
-  const clearSelection = () => setRowSelection({});
 
   // ── Saved views ──
   const applyView = (v: SavedView<PersistedState>) => {
@@ -403,7 +399,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
     setColumnVisibility(v.state.columnVisibility ?? {});
     setColumnFilters(v.state.columnFilters ?? []);
     setGlobalFilter(v.state.globalFilter ?? "");
-    setPageSizeState(v.state.pageSize ?? pageSize);
+    changePageSize(v.state.pageSize ?? pageSize);
     setShowViews(false);
   };
   const { confirm: askViewName, confirmDialog: viewNameDialog } = useConfirm();   // AA-1217: a kit dialog, no prompt()
@@ -610,6 +606,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
           style={{
             display: "flex",
             alignItems: "center",
+            flexWrap: "wrap",
             gap: SPACE.md,
             padding: "10px 14px",
             marginBottom: 10,
@@ -621,7 +618,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
           <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.accentDeep }}>
             {t("selected", selectedRows.length)}
           </span>
-          <div style={{ display: "flex", gap: SPACE.sm, flex: 1 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, flex: 1 }}>
             {bulkActions?.({ selectedRows, clearSelection })}
           </div>
           <button
@@ -651,8 +648,11 @@ export function DataTable<T>(props: DataTableProps<T>) {
         // AA-752 — phone card mode (< 768px). First visible non-select column is the card title;
         // the remaining visible columns render as label/value rows. The selection checkbox (if on)
         // sits top-right of each card, so bulk selection + row actions still work.
-        <DataTableCards<T> groups={groups} grouped={!!groupBy} caption={caption} groupLabel={groupLabel}
-          onRowClick={onRowClick} rowTestId={rowTestId} phoneCard={phoneCard} actionsWord={t("actionsColumn")} />
+        <>
+          <PhoneSelectAll table={table} />
+          <DataTableCards<T> groups={groups} grouped={!!groupBy} caption={caption} groupLabel={groupLabel}
+            onRowClick={onRowClick} rowTestId={rowTestId} phoneCard={phoneCard} actionsWord={t("actionsColumn")} />
+        </>
       ) : (
         <div
           ref={setScrollEl}
@@ -674,43 +674,10 @@ export function DataTable<T>(props: DataTableProps<T>) {
             <thead>
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
-                  {hg.headers.map((header) => {
-                    const canSort = header.column.getCanSort();
-                    const sorted = header.column.getIsSorted();
-                    const align = columnAlign(header.column.columnDef);
-                    return (
-                      <th
-                        key={header.id}
-                        aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
-                        onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
-                        style={{
-                          padding: `10px ${padX}px`,
-                          fontSize: TYPE.caption,
-                          // S308 v2: a sunken header band in sentence case (no upper case tracking).
-                          fontWeight: 600,
-                          color: K.muted,
-                          textAlign: align,
-                          background: K.surfaceSunken,
-                          borderBottom: `1px solid ${K.line}`,
-                          cursor: canSort ? "pointer" : "default",
-                          userSelect: "none",
-                          ...stickyTh,
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        <span style={{
-                          display: "inline-flex", alignItems: "center", gap: SPACE.xs,
-                          flexDirection: align === "right" ? "row-reverse" : "row",
-                        }}>
-                          <HeaderContent header={header.column.columnDef.header} id={header.column.id}
-                            actionsWord={t("actionsColumn")}
-                            render={() => flexRender(header.column.columnDef.header, header.getContext())} />
-                          {sorted === "asc" && <ArrowUp size={12} />}
-                          {sorted === "desc" && <ArrowDown size={12} />}
-                        </span>
-                      </th>
-                    );
-                  })}
+                  {hg.headers.map((header) => (
+                    <HeaderCell key={header.id} header={header} align={columnAlign(header.column.columnDef)} padX={padX}
+                      position={stickyTh} />
+                  ))}
                 </tr>
               ))}
             </thead>
@@ -784,7 +751,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
           pageSizeOptions={pageSizeOptions}
           perPage={(n) => t("perPage", n)}
           labels={{ rowsPerPage: t("rowsPerPage"), previous: t("previousPage"), next: t("nextPage") }}
-          onPageSize={(n) => (sp ? sp.onChange(0, n) : setPageSizeState(n))}
+          onPageSize={(n) => (sp ? sp.onChange(0, n) : changePageSize(n))}
           canPrev={table.getCanPreviousPage()}
           canNext={table.getCanNextPage()}
           onPrev={() => table.previousPage()}

@@ -49,8 +49,8 @@ export function useVerdicts(sample: SampleRef) {
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState<Ask | null>(null);
-  // The kit table keeps a tick by row id. A handled card gets a new row id, so only the cards that failed stay ticked.
-  const [turns, setTurns] = useState<Record<string, number>>({});
+  // The ticked cards (card_id). A handled card loses its tick, so only the cards that failed stay ticked.
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const send = useCallback(async (ask: Ask, kind: ErrorKind | null) => {
     if (running.current) return;
@@ -58,8 +58,7 @@ export function useVerdicts(sample: SampleRef) {
     setBusy(true);
     try {
       const out = await sendAll(ask, sample, kind);
-      // Before the refresh: the table reads the row ids again only when its rows change.
-      setTurns((all) => ({ ...all, ...Object.fromEntries(out.handled.map((id) => [id, (all[id] ?? 0) + 1])) }));
+      setSelectedIds((ids) => ids.filter((id) => !out.handled.includes(id)));
       await Promise.all([CARDS_KEY, SAMPLE_KEY].map((key) => qc.invalidateQueries({ queryKey: [key] })));
       if (out.failed) toast.error(ask.bulk ? v("savedAndFailed", out.saved, out.failed, out.error) : v("couldNotSave", out.error));
       else if (ask.bulk) toast.success(v("saved", out.saved));
@@ -77,10 +76,9 @@ export function useVerdicts(sample: SampleRef) {
     else void send(ask, null);
   }, [sample, send]);
 
-  // Stable between renders: the tables build their columns from it.
-  const verdicts = useMemo(() => ({ allowed, busy, sample, judge, rowId: (c: JudgedCard) => `${c.card_id}:${turns[c.card_id] ?? 0}` }),
-    [allowed, busy, sample, judge, turns]);
-  return { verdicts, dialog: asked && <VerdictDialog ask={asked} sample={sample} busy={busy} onClose={() => setAsked(null)} onSend={send} /> };
+  // Stable between renders: the tables build their columns from it (so the ticks are not in it).
+  const verdicts = useMemo(() => ({ allowed, busy, sample, judge }), [allowed, busy, sample, judge]);
+  return { verdicts, selectedIds, setSelectedIds, dialog: asked && <VerdictDialog ask={asked} sample={sample} busy={busy} onClose={() => setAsked(null)} onSend={send} /> };
 }
 
 function VerdictDialog({ ask, sample, busy, onClose, onSend }: {

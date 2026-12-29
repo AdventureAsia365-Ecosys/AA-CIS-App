@@ -20,6 +20,9 @@ const ts = require("typescript");
 let dir;
 let D; // DataTable module
 let S; // dataTableSearch module (S280)
+let L; // dataTableSelection module (AA-1243)
+let V; // dataTableView module
+let H; // dataTableHeader module
 let React;
 let render;
 
@@ -38,6 +41,9 @@ before(async () => {
   }
   D = await import(pathToFileURL(join(dir, "DataTable.mjs")).href);
   S = await import(pathToFileURL(join(dir, "dataTableSearch.mjs")).href);
+  L = await import(pathToFileURL(join(dir, "dataTableSelection.mjs")).href);
+  V = await import(pathToFileURL(join(dir, "dataTableView.mjs")).href);
+  H = await import(pathToFileURL(join(dir, "dataTableHeader.mjs")).href);
   React = require("react");
   ({ renderToStaticMarkup: render } = require("react-dom/server"));
 });
@@ -112,4 +118,70 @@ test("a row text that changes after the query re-runs the search (a lookup loade
   const after = (r) => (r.id === "b2" ? "b2 lotus-trails" : r.id);
   assert.equal(rows(table({ searchable: true, initialSearch: "lotus", searchText: before })), 0);
   assert.equal(rows(table({ searchable: true, initialSearch: "lotus", searchText: after })), 1);
+});
+
+// AA-1243: the page size of the first HTML, the pager's sizes, the sort button, "select all", controlled selection.
+const THIRTY = Array.from({ length: 30 }, (_, i) => ({ id: `r${i}`, name: `Row ${i}` }));
+const rowCount = (html) => (html.match(/data-kit-row=""/g) ?? []).length;
+const sortButtons = (html) => html.match(/<button[^>]*data-kit-sort=""[^>]*>/g) ?? [];
+
+test("the first HTML has the page's own number of rows, not 10", () => {
+  assert.equal(rowCount(table({ data: THIRTY })), 25);
+  assert.equal(rowCount(table({ data: THIRTY, pageSize: 14 })), 14);
+  assert.equal(rowCount(table({ data: THIRTY, paginate: false })), 30);
+});
+
+test("the pager offers the size in use when it is not one of the options", () => {
+  assert.match(table({ data: THIRTY, pageSize: 14 }), /<option value="14" selected="">/);
+  assert.deepEqual(V.pageSizeChoices([10, 25, 50], 14), [10, 14, 25, 50]);
+  assert.deepEqual(V.pageSizeChoices([10, 25], 25), [10, 25]);
+});
+
+test("setClientPageSize: with server paging the size is remembered, the table is not told", () => {
+  const calls = [];
+  const o = { remember: (n) => calls.push(["remember", n]), table: (n) => calls.push(["table", n]) };
+  V.setClientPageSize(50, { ...o, server: false });
+  V.setClientPageSize(10, { ...o, server: true });
+  assert.deepEqual(calls, [["remember", 50], ["table", 50], ["remember", 10]]);
+});
+
+test("a sortable string header is a button; blank and unsortable headers have none", () => {
+  const html = table();
+  assert.match(html, /<th[^>]*><span[^>]*><button type="button" data-kit-sort=""[^>]*>Name<\/button><\/span><\/th>/);
+  assert.equal(sortButtons(table({ columns: [{ ...COLUMNS[0], enableSorting: false }] })).length, 0);
+  assert.equal(sortButtons(table({ columns: [{ ...COLUMNS[0], header: "" }] })).length, 0);
+  assert.equal(sortButtons(table({ columns: [{ id: "x", header: "Actions" }] })).length, 0);   // no accessor
+  assert.match(table({ sorting: [{ id: "name", desc: true }], onSortingChange: () => {} }), /<th aria-sort="descending"/);
+});
+
+test("a function header keeps its own button and gets a named sort button after it", () => {
+  const html = table({ columns: [{ ...COLUMNS[0], header: () => h("span", null, "Name ", h("button", { id: "tip" }, "i")) }] });
+  assert.equal(sortButtons(html).length, 1);
+  assert.match(html, /<button id="tip">i<\/button><\/span><button type="button" data-kit-sort="" aria-label="Sort by name"/);
+});
+
+test("headerClickSorts: the sort button and the plain header sort, another button or its tip does not", () => {
+  const inside = (control) => ({ closest: () => control });
+  assert.equal(H.headerClickSorts(inside(null)), true);
+  assert.equal(H.headerClickSorts(inside({ hasAttribute: (a) => a === "data-kit-sort" })), true);
+  assert.equal(H.headerClickSorts(inside({ hasAttribute: () => false })), false);
+});
+
+test("selectAllState counts only the rows it covers", () => {
+  const rows = [{ id: "a" }, { id: "b" }];
+  assert.deepEqual(L.selectAllState(rows, { z: true }), { total: 2, selected: 0, all: false, some: false });
+  assert.deepEqual(L.selectAllState(rows, { a: true, z: true }), { total: 2, selected: 1, all: false, some: true });
+  assert.deepEqual(L.selectAllState(rows, { a: true, b: true }), { total: 2, selected: 2, all: true, some: false });
+  assert.equal(L.selectAllState([], { a: true }).all, false);
+});
+
+test("controlled selection: the caller's ids tick the rows; an id with no row is not counted", () => {
+  const seen = [];
+  const bulkActions = ({ selectedRows }) => { seen.push(selectedRows.map((r) => r.id)); return null; };
+  const html = table({ enableSelection: true, selectedIds: ["b2", "gone"], onSelectedIdsChange: () => {}, bulkActions });
+  assert.equal((html.match(/type="checkbox"[^>]*checked=""/g) ?? []).length, 1);
+  assert.deepEqual(seen.at(-1), ["b2"]);
+  assert.match(html, /1 selected/);
+  assert.deepEqual(L.idsOf({ a: true, b: false, c: true }), ["a", "c"]);
+  assert.deepEqual(L.selectionOf(["a"]), { a: true });
 });

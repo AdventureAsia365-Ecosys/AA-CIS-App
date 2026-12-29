@@ -65,7 +65,7 @@ function WeekCards({ sample, split, sampleId }: {
 }) {
   const t = useT(PC);
   const v = useT(PV);
-  const { verdicts, dialog } = useVerdicts(sampleId);
+  const { verdicts, selectedIds, setSelectedIds, dialog } = useVerdicts(sampleId);
   const stratum = useCodeText(STRATUM);
   const { formatDate } = useFormat();
   const [checked, setChecked] = useState(false);
@@ -78,6 +78,10 @@ function WeekCards({ sample, split, sampleId }: {
     { id: "actions", header: "", enableSorting: false, cell: (c) => <CardActions card={c.row.original} verdicts={verdicts} /> },
   ], [stratum, t, v, verdicts]);
   const rows = checked ? split.checked : split.left;
+  const show = (next: boolean) => {
+    setChecked(next);
+    setSelectedIds([]);
+  };
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md, minWidth: 0 }}>
       <p data-testid="place-cards-week" style={{ margin: 0, fontSize: TYPE.small, color: K.body }}>
@@ -85,14 +89,15 @@ function WeekCards({ sample, split, sampleId }: {
         {split.gone > 0 && ` ${v("gone", split.gone)}`}
       </p>
       <DataTable<SampleCard> key={checked ? "checked" : "left"} data={rows} columns={columns} tableId="admin-place-cards-week"
-        getRowId={verdicts.rowId} enableSelection={verdicts.allowed}
+        getRowId={(c) => c.card_id} enableSelection={verdicts.allowed}
+        selectedIds={selectedIds} onSelectedIdsChange={setSelectedIds}
         bulkActions={({ selectedRows }) => <BulkVerdicts cards={selectedRows} verdicts={verdicts} />}
         pageSize={50} tableMinWidth={900} searchable={false}
         emptyTitle={checked ? v("noneChecked") : v("weekDone")} emptyDescription={checked ? undefined : v("weekDoneDesc")}
         toolbarExtra={
           <div role="group" aria-label={v("showCards")} style={{ display: "flex", gap: SPACE.sm }}>
-            <ChipButton size="sm" selected={!checked} onClick={() => setChecked(false)}>{v("toCheck", split.left.length)}</ChipButton>
-            <ChipButton size="sm" selected={checked} onClick={() => setChecked(true)}>{v("checked", split.checked.length)}</ChipButton>
+            <ChipButton size="sm" selected={!checked} onClick={() => show(false)}>{v("toCheck", split.left.length)}</ChipButton>
+            <ChipButton size="sm" selected={checked} onClick={() => show(true)}>{v("checked", split.checked.length)}</ChipButton>
           </div>
         } />
       {dialog}

@@ -178,7 +178,7 @@ function BuildCards() {
 function PlaceCardsTable({ view, update }: { view: View; update: (p: Partial<View>) => void }) {
   const t = useT(PC);
   const status = useT(CARD_STATUS);
-  const { verdicts, dialog } = useVerdicts(null);
+  const { verdicts, selectedIds, setSelectedIds, dialog } = useVerdicts(null);
   const mayMerge = useCanWrite("quality.write");   // AA-1393: the duplicates panel merges
   const [editing, setEditing] = useState<string | null>(null);
   const qs = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(view.page * PAGE_SIZE) });
@@ -200,7 +200,8 @@ function PlaceCardsTable({ view, update }: { view: View; update: (p: Partial<Vie
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, minWidth: 0 }}>
     {mayMerge && <DuplicatesPanel />}
     <DataTable<PlaceCard>
-      data={data?.data ?? []} columns={columns} tableId="admin-content-quality-cards" getRowId={verdicts.rowId}
+      data={data?.data ?? []} columns={columns} tableId="admin-content-quality-cards" getRowId={(c) => c.card_id}
+      selectedIds={selectedIds} onSelectedIdsChange={setSelectedIds}
       enableSelection={verdicts.allowed} bulkActions={({ selectedRows }) => <BulkVerdicts cards={selectedRows} verdicts={verdicts} />}
       loading={isLoading} error={error ? String(error) : null} onRetry={() => refetch()}
       serverPagination={{ pageIndex: view.page, pageSize: PAGE_SIZE, total: data?.total ?? 0, onChange: (i) => update({ page: i }) }}

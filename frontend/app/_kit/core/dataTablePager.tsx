@@ -7,6 +7,7 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { CSSProperties } from "react";
+import { pageSizeChoices } from "./dataTableView";
 import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
 
 export const toolbarBtn: CSSProperties = {
@@ -58,7 +59,7 @@ export function DataTablePager({ rangeText, pageText, pageSize, pageSizeOptions,
           style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: RADIUS.sm, border: `1px solid ${K.borderInput}`,
             fontSize: TYPE.caption, fontFamily: sans, color: K.ink3, cursor: "pointer" }}
         >
-          {pageSizeOptions.map((n) => (
+          {pageSizeChoices(pageSizeOptions, pageSize).map((n) => (
             <option key={n} value={n}>
               {perPage(n)}
             </option>
