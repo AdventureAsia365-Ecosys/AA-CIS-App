@@ -38,6 +38,10 @@ AA-1142 (P2, S292), all free but two small cached CloudWatch reads:
                (:mod:`.external`). The incident record (:mod:`.incidents`) and the per-agency drill-down
                (:mod:`.tenants`) have their own routes (api/routers/admin_ops_status_p2.py).
 
+AA-1300 (S327): ``part`` builds only what one tab shows (:data:`PARTS`): ``now`` (the verdict with every input it
+needs; no cost, changes, pipelines or previous period) or ``trends`` (the charts and their neighbours; no verdict).
+Without ``part`` the answer is the whole build, which the digest, the push and the assistant use.
+
 ``verdict`` (``verdict.decide``) turns them into one sentence and the Needs attention list; ``thresholds`` lists every
 limit with its settings key (``shared/ops_status_thresholds.py``, CIS 475) so the page draws it and links Settings;
 ``sources`` gives each section's source, refresh time, ``as_of`` and whether it is stale (older than
@@ -50,8 +54,9 @@ the same preset); everything else free reads; no new AWS service, no new IAM, no
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any, Awaitable, Callable, Optional
 
 import structlog
 
@@ -90,6 +95,28 @@ SOURCES = {
            "the partner CRM by its 5-minute health samples (acp_shared.ops_sample)",
     "external": "The root repo workflow External checks (GitHub Actions, every 15 minutes), copied by the 5-minute "
                 "sampler into acp_shared.ops_external_check",
+}
+
+
+@dataclass(frozen=True)
+class Part:
+    """What one form of the answer reads and carries. ``reads`` needs ``signals`` and ``events`` (the charts' ticks and
+    alarm bands come from the events)."""
+    reads: tuple[str, ...]
+    shows: tuple[str, ...]    # the sections in the answer; ``sources`` lists every section read
+    verdict: bool = False     # the verdict, the set-aside state and the ack trail
+    previous: bool = False    # the previous period, when the caller compares
+    pipelines: bool = False
+
+
+# AA-1300: what each tab of the page needs. ``now`` reads every input of the verdict (verdict._collect), so its verdict
+# is the one of the whole build; a new verdict input must be added here (tests/unit/test_aa1300_status_parts.py).
+PARTS: dict[Optional[str], Part] = {
+    None: Part(reads=tuple(SOURCES), shows=tuple(SOURCES), verdict=True, previous=True, pipelines=True),
+    "now": Part(reads=tuple(n for n in SOURCES if n not in ("cost", "changes")),
+                shows=("signals", "apps", "anomaly", "slo"), verdict=True),
+    "trends": Part(reads=("signals", "jobs", "ai", "cost", "events", "changes", "forecast", "slo"),
+                   shows=("signals", "jobs", "ai", "cost", "changes", "forecast", "slo"), previous=True),
 }
 
 
@@ -233,67 +260,108 @@ def freshness(name: str, section: dict, now: datetime, factor: float) -> dict:
             "state": state, "reason": section.get("reason")}
 
 
-async def build_status(pool: Any, redis: Any = None, *, range_key: Optional[str] = None, start: Optional[str] = None,
-                       end: Optional[str] = None, compare: bool = False, authorization: Optional[str] = None,
-                       now: Optional[datetime] = None, can_ack: bool = False) -> dict:
-    """The whole page. RangeError on a range the page cannot show (the router answers 422)."""
-    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    rng = range_of(range_key, start, end, now)
-    prev = rng.previous() if compare else None
+async def _tile_inputs(pool: Any, redis: Any, rng: TimeRange, now: datetime) -> tuple[dict, dict, dict]:
+    """What the app tiles need besides the signals: the app cards, the activity of the range, the health samples."""
+    cards, acts, health = await asyncio.gather(
+        _cards(pool, redis), sections.run("activity", sections.activity(pool, rng)), _health(pool, now))
+    return cards, acts if isinstance(acts, dict) and "status" not in acts else {}, health
 
-    async def none() -> Optional[dict]:
-        return None
 
-    sig, sig_prev, cards, acts, health = await asyncio.gather(
-        _signals(redis, rng), _signals(redis, prev, previous=True) if prev else none(), _cards(pool, redis),
-        sections.run("activity", sections.activity(pool, rng)), _health(pool, now))
-    run = sections.run
-    rt, res, jobs, ai, cost, ev_src, dl, chg, fc, an, ack_rows, ack_trail, sl, ext = await asyncio.gather(
-        run("runtimes", sections.runtimes(pool, rng, now)),
-        run("resources", sections.resources(pool, sig, rng, now)),
-        run("jobs", sections.jobs(pool, rng, authorization)),
-        run("ai", sections.ai(pool, rng, now, authorization)),
-        run("cost", _cost(redis, pool, now)),
-        sections.run("events", _events(pool, rng)),
-        run("delivery", sections.delivery(pool, now)),
-        run("changes", _changes(pool, rng, now)),
-        run("forecast", forecast.collect(pool, redis, now)),
-        run("anomaly", anomaly.collect(pool, redis, now)),
-        _guarded(acks.read_in_force(pool, now), None),
-        _guarded(acks.history(pool, rng.start), []),
-        run("slo", slo.collect(pool, redis, now)), run("external", external.collect(pool, rng, now)))
-    events_rows = ev_src.get("data", []) if ev_src.get("status") == "ok" else []
-    apps = sections.ok(sections.app_tiles(sig, cards, acts if isinstance(acts, dict) and "status" not in acts else {},
-                                          health), 300, as_of=_as_of(sig, now))
-    secs = {"signals": {**series_view(sig, rng), "refresh_s": SIGNALS_TTL_S}, "apps": apps, "runtimes": rt,
-            "resources": res, "jobs": jobs, "ai": ai, "cost": cost, "events": ev_src, "delivery": dl,
-            "changes": chg, "forecast": fc, "anomaly": an, "slo": sl, "external": ext}
+async def _none() -> None:
+    return None
+
+
+def _collectors(pool: Any, redis: Any, rng: TimeRange, now: datetime, sig: dict,
+                authorization: Optional[str]) -> dict[str, Callable[[], Awaitable[dict]]]:
+    """The reader of each section that has one of its own (``signals`` and ``apps`` come from the first reads). Each is
+    called only when the part reads the section."""
+    return {
+        "runtimes": lambda: sections.runtimes(pool, rng, now),
+        "resources": lambda: sections.resources(pool, sig, rng, now),
+        "jobs": lambda: sections.jobs(pool, rng, authorization),
+        "ai": lambda: sections.ai(pool, rng, now, authorization),
+        "cost": lambda: _cost(redis, pool, now),
+        "events": lambda: _events(pool, rng),
+        "delivery": lambda: sections.delivery(pool, now),
+        "changes": lambda: _changes(pool, rng, now),
+        "forecast": lambda: forecast.collect(pool, redis, now),
+        "anomaly": lambda: anomaly.collect(pool, redis, now),
+        "slo": lambda: slo.collect(pool, redis, now),
+        "external": lambda: external.collect(pool, rng, now),
+    }
+
+
+async def _acks(pool: Any, rng: TimeRange, now: datetime) -> tuple[Any, list]:
+    """(the set-aside state in force or None when it could not be read, the ack trail of the range)."""
+    in_force, trail = await asyncio.gather(_guarded(acks.read_in_force(pool, now), None),
+                                           _guarded(acks.history(pool, rng.start), []))
+    return in_force, trail
+
+
+def _signals_section(sig: dict, rng: TimeRange, sig_prev: Optional[dict], prev: Optional[TimeRange],
+                     events_rows: list[dict], chg: Optional[dict]) -> dict:
+    """The charts' section: the series, the previous period, deploy ticks, alarm bands and change annotations (left
+    out when the part does not read the changes, so "not read" never looks like "no change"). Pure."""
+    out = {**series_view(sig, rng), "refresh_s": SIGNALS_TTL_S}
     if prev is not None:
-        secs["signals"]["previous"] = {**series_view(sig_prev or {}, prev), "range": prev.as_dict()}
-    deploys = [e for e in events_rows if e["lane"] == "deploy"]
-    bands = [{"start": e["t"], "end": e.get("t2"), "app": e["app"], "severity": e["severity"], "text": e["text"]}
-             for e in events_rows if e["kind"] == "alarm"]
-    secs["signals"]["deploys"] = [{"t": e["t"], "app": e["app"], "text": e["text"]} for e in deploys]
-    secs["signals"]["alarm_bands"] = bands
-    secs["signals"]["annotations"] = annotations(chg)
-    thresholds = th.snapshot()
-    factor = th.stale_factor()
+        out["previous"] = {**series_view(sig_prev or {}, prev), "range": prev.as_dict()}
+    out["deploys"] = [{"t": e["t"], "app": e["app"], "text": e["text"]} for e in events_rows if e["lane"] == "deploy"]
+    out["alarm_bands"] = [{"start": e["t"], "end": e.get("t2"), "app": e["app"], "severity": e["severity"],
+                           "text": e["text"]} for e in events_rows if e["kind"] == "alarm"]
+    if chg is not None:
+        out["annotations"] = annotations(chg)
+    return out
+
+
+def _verdict_block(secs: dict, thresholds: dict, events_rows: list[dict], ack_rows: Any, trail: list) -> dict:
+    """The verdict and the ack block of an answer that has them. Pure."""
     acks_ok = ack_rows is not None   # AA-1198: the push sends nothing when the set-aside state is unknown
     in_force, names = ack_rows if acks_ok else ({}, {})
-    return {
+    return {"verdict": verdict.decide(secs, thresholds, events_rows, in_force, names),
+            "acks": {"rules": thresholds["acks"], "recent": trail, "read_ok": acks_ok}}
+
+
+async def build_status(pool: Any, redis: Any = None, *, range_key: Optional[str] = None, start: Optional[str] = None,
+                       end: Optional[str] = None, compare: bool = False, authorization: Optional[str] = None,
+                       now: Optional[datetime] = None, can_ack: bool = False, part: Optional[str] = None) -> dict:
+    """The whole page, or the ``part`` of it one tab shows (:data:`PARTS`). RangeError on a range the page cannot show
+    (the router answers 422)."""
+    plan = PARTS[part]
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    rng = range_of(range_key, start, end, now)
+    prev = rng.previous() if compare and plan.previous else None
+
+    sig, sig_prev, tiles = await asyncio.gather(
+        _signals(redis, rng), _signals(redis, prev, previous=True) if prev else _none(),
+        _tile_inputs(pool, redis, rng, now) if "apps" in plan.reads else _none())
+    collectors = _collectors(pool, redis, rng, now, sig, authorization)
+    names = [n for n in plan.reads if n in collectors]
+    *rows, ack_state = await asyncio.gather(*(sections.run(n, collectors[n]()) for n in names),
+                                            _acks(pool, rng, now) if plan.verdict else _none())
+    read = dict(zip(names, rows))
+    ev = read["events"]
+    events_rows = ev.get("data", []) if ev.get("status") == "ok" else []
+    read["signals"] = _signals_section(sig, rng, sig_prev, prev, events_rows, read.get("changes"))
+    if tiles is not None:
+        read["apps"] = sections.ok(sections.app_tiles(sig, *tiles), 300, as_of=_as_of(sig, now))
+    thresholds = th.snapshot()
+    factor = th.stale_factor()
+    out = {
         "generated_at": now.isoformat(),
         "environment": cw_series.cloudwatch.environment(),
         "range": rng.as_dict(),
         "previous": prev.as_dict() if prev else None,
         "buckets": [b.isoformat() for b in rng.buckets()],
-        "verdict": verdict.decide(secs, thresholds, events_rows, in_force, names),
         "thresholds": thresholds,
-        "sections": secs,
-        "sources": [freshness(k, v, now, factor) for k, v in secs.items()],
-        "pipelines": await pipelines.collect(pool, dl, now, factor),
-        "acks": {"rules": thresholds["acks"], "recent": ack_trail, "read_ok": acks_ok},
+        "sections": {n: read[n] for n in plan.shows},
+        "sources": [freshness(n, read[n], now, factor) for n in plan.reads],
         "viewer": {"can_ack": bool(can_ack)},
     }
+    if ack_state is not None:
+        out.update(_verdict_block(read, thresholds, events_rows, *ack_state))
+    if plan.pipelines:
+        out["pipelines"] = await pipelines.collect(pool, read.get("delivery"), now, factor)
+    return out
 
 
 def annotations(chg: dict) -> list[dict]:
