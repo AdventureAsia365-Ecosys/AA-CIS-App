@@ -4,8 +4,9 @@
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-// technical-constant: the most ids one call of the route takes (IDS_MAX in api/routers/admin_tour_options.py)
-const IDS_PER_CALL = 100;
+// technical-constant: ids of one call. The web ACL refuses a query string over 2,048 bytes with a 403 and one id takes 41
+// (`ids=<uuid>&`), so 40 ids are 1,639 bytes; the route itself would take more (IDS_MAX in admin_tour_options.py).
+const IDS_PER_CALL = 40;
 
 export interface TourName { id: string; name: string; country: string | null; duration: string | null }
 

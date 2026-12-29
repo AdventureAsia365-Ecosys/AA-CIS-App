@@ -30,12 +30,13 @@ test("the text a pick writes is what the pages send", () => {
   assert.deepEqual(appliesFromForm({ country_codes: [], tours_text: text }).tours.map((t) => t.source_id), [id(1), id(2)]);
 });
 
-test("names are asked for UUIDs only, each once, at most 100 a call", () => {
+test("names are asked for UUIDs only, each once, in calls the web ACL lets through", () => {
   assert.deepEqual(askable([id(2), "T-1", id(1), ` ${id(2).toUpperCase()} `, ""]), [id(1), id(2)]);
   assert.deepEqual(nameCalls([]), []);
-  const calls = nameCalls(Array.from({ length: 201 }, (_, n) => id(n)));
+  const calls = nameCalls(Array.from({ length: 81 }, (_, n) => id(n)));
   const asked = calls.map((url) => new URL(url, "http://x").searchParams.getAll("ids"));
-  assert.deepEqual(asked.map((ids) => ids.length), [100, 100, 1]);
-  assert.equal(asked[2][0], id(200));
+  assert.deepEqual(asked.map((ids) => ids.length), [40, 40, 1]);
+  assert.equal(asked[2][0], id(80));
+  for (const url of calls) assert.ok(new URL(url, "http://x").search.length <= 2048, `${url.length} characters`);
   assert.ok(calls[0].startsWith("/api/admin/tour-options?ids="));
 });

@@ -256,6 +256,6 @@ press on a chip takes its tour off the list, and the focus goes to the neighbour
 - `testIds` takes `chips` beside the parts of the Combobox. A long list of chips scrolls inside itself.
 
 **In the CIS admin** a page that keeps ids as text uses `admin/_components/TourIdList.tsx`. It reads the names of stored ids
-from `GET /admin/tour-options` (any status; UUIDs only, at most 100 a call) and shows the id when there is no name. Choose the
-search by the id the page stores: `TOUR_SEARCH` gives the tour id (batches), `TOUR_KEY_SEARCH` the catalogue key
+from `GET /admin/tour-options` (any status; UUIDs only, 40 a call, because the web ACL refuses a query string over 2,048
+bytes) and shows the id when there is no name. Choose the search by the id the page stores: `TOUR_SEARCH` gives the tour id (batches), `TOUR_KEY_SEARCH` the catalogue key
 `raw_tours.source_key` (AA content, which the CRM matches on). The two differ for a tour that has a source group.
