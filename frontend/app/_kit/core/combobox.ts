@@ -31,6 +31,11 @@ export function moveActive(active: number, key: string, count: number): number {
   return active <= 0 ? count - 1 : active - 1;
 }
 
+/** Whether a list of `height` opens above its box: only when it does not fit under it and there is more room above. */
+export function opensAbove(roomAbove: number, roomBelow: number, height: number): boolean {
+  return roomBelow < height && roomAbove > roomBelow;
+}
+
 /** The words a search sends: trimmed, and never longer than the box accepts (a picked label may be longer). */
 export function searchTerm(text: string, maxLength?: number): string {
   return text.trim().slice(0, maxLength).trim();

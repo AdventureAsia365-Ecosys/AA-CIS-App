@@ -166,7 +166,7 @@ function BuildCards() {
   if (!allowed) return null;
   return (
     <>
-      <TourPicker {...TOUR_SEARCH} value={tour} onChange={setTour} size="sm" disabled={build.isPending}
+      <TourPicker {...TOUR_SEARCH} value={tour} onChange={setTour} disabled={build.isPending}
         placeholder={t("buildTour")} aria-label={t("buildTour")} wrapperStyle={{ width: 280, maxWidth: "100%" }} />
       <Button size="sm" disabled={!tour || build.isPending} onClick={() => tour && build.mutate(tour.id)}>{t("buildCards")}</Button>
       <label style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption, color: K.ink3 }} title={t("retryMissesTitle")}>

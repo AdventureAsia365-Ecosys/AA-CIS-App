@@ -97,6 +97,12 @@ const STATES: State[] = [
     },
     target: (page) => page.getByTestId('kit-gallery-settings'),
   },
+  // AA-1243: the tour picker's open list (country, length, supplier, price, badge; the first option active).
+  {
+    id: 'tour-picker-open',
+    open: (m) => m.getByTestId('kit-gallery-tour-box').fill('lan'),
+    target: (page) => page.locator('[data-kit-combobox-panel]:has([role="option"])'),
+  },
 ];
 
 // Playwright turns every run of non-alphanumerics in a snapshot name into one '-', so the names use '-' only.

@@ -14,17 +14,22 @@
 //   `signal` tells the search to stop. A rejected search shows Retry.
 // - The list opens on typing, a press in the box or an arrow key, never on focus alone. The arrows wrap, Enter picks,
 //   Escape closes the list and stops there, so a Drawer around it stays open. (A kit Modal hears Escape first and closes.)
+// - The list opens above the box when the room under it is too small.
 // - The rules are in combobox.ts.
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import {
+  useEffect, useId, useImperativeHandle, useRef, useState,
+  type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject,
+} from "react";
 import { Button } from "./Buttons";
 import { HiddenFieldNote, Input, useNameId, type ControlSize } from "./FormControls";
 import { COMBOBOX_MESSAGES } from "./combobox.messages";
-import { comboStatus, keyAction, moveActive, searchTerm, type ComboPhase } from "./combobox";
+import { comboStatus, keyAction, moveActive, opensAbove, searchTerm, type ComboPhase } from "./combobox";
 import { K, RADIUS, SPACE, TYPE } from "./tokens";
 import { useT } from "./useI18n";
 
 const DEBOUNCE_MS = 300;   // technical-constant: the pause after typing before a search starts, UI only
+const LIST_MAX_PX = 320;   // technical-constant: the list is at most this high, or half the screen
 
 /** Test ids of the parts (each on its own element). */
 export type ComboboxTestIds = { box?: string; list?: string; status?: string; option?: string };
@@ -116,24 +121,37 @@ function useOptionSearch<T>(search: ComboboxProps<T>["search"], minChars: number
   };
 }
 
+/** Is there too little room for a full list under the box, and more above it? The phone's bottom bar takes room too. */
+function roomIsAbove(box: HTMLElement): boolean {
+  const { top, bottom } = box.getBoundingClientRect();
+  const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--kit-bottom-inset")) || 0;
+  return opensAbove(top, window.innerHeight - bar - bottom, Math.min(LIST_MAX_PX, window.innerHeight / 2));
+}
+
 type Logic<T> = Pick<ComboboxProps<T>, "value" | "onChange" | "search" | "maxLength"> & {
   minChars: number; debounceMs: number; disabled: boolean; optionId: (i: number) => string;
+  box: RefObject<HTMLInputElement | null>;
 };
 
 /** The state behind the box: what is typed, whether the list is open, and what a key or a press does. */
-function useCombobox<T>({ value, onChange, search, maxLength, minChars, debounceMs, disabled, optionId }: Logic<T>) {
-  const box = useRef<HTMLInputElement | null>(null);
+function useCombobox<T>({ value, onChange, search, maxLength, minChars, debounceMs, disabled, optionId, box }: Logic<T>) {
   const [draft, setDraft] = useState("");
   const [wanted, setWanted] = useState(false);
+  const [above, setAbove] = useState(false);
   const { found, ask, forget, setActive } = useOptionSearch(search, minChars);
   const count = found.options.length;
   const open = wanted && !disabled && found.phase !== "idle";
   const term = value === null ? searchTerm(draft, maxLength) : "";
 
+  function openList() {
+    if (!wanted && box.current) setAbove(roomIsAbove(box.current));   // chosen once, so the list does not jump
+    setWanted(true);
+  }
+
   function type(text: string) {
     setDraft(text);
     if (value !== null) onChange(null);
-    setWanted(true);
+    openList();
     ask(searchTerm(text, maxLength), debounceMs);
   }
 
@@ -141,7 +159,7 @@ function useCombobox<T>({ value, onChange, search, maxLength, minChars, debounce
     // A picked option keeps its box quiet when there is nothing to list without letters.
     if (value !== null && minChars > 0) return;
     if (found.phase !== "ready" && found.phase !== "busy") ask(term, 0);
-    setWanted(true);
+    openList();
   }
 
   function choose(option: T) {
@@ -183,7 +201,11 @@ function useCombobox<T>({ value, onChange, search, maxLength, minChars, debounce
     run[action]();
   }
 
-  return { box, draft, found, open, type, show, choose, retry, setActive, onKeyDown, leave: () => setWanted(false) };
+  return {
+    found, open, above, type, show, choose, retry, setActive, onKeyDown,
+    text: (label: (option: T) => string) => (value === null ? draft : label(value)),
+    leave: () => setWanted(false),
+  };
 }
 
 export function Combobox<T>({
@@ -194,30 +216,27 @@ export function Combobox<T>({
   const listId = `${id}-list`;
   const optionId = (i: number) => `${id}-option-${i}`;
   const nameId = useNameId(labelledBy, input["aria-label"]);
-  const combo = useCombobox({ value, onChange, search, maxLength, minChars, debounceMs, disabled, optionId });
-  const { found, open } = combo;
+  const box = useRef<HTMLInputElement | null>(null);
+  useImperativeHandle(ref, () => box.current as HTMLInputElement, []);
+  const { found, open, above, type, show, choose, retry, setActive, onKeyDown, text, leave } = useCombobox({
+    value, onChange, search, maxLength, minChars, debounceMs, disabled, optionId, box,
+  });
   const count = found.options.length;
-
-  function setBox(el: HTMLInputElement | null) {
-    combo.box.current = el;
-    if (typeof ref === "function") ref(el);
-    else if (ref) ref.current = el;
-  }
 
   return (
     <span
       data-kit-field="combobox"
       className={wrapperClassName}
       style={{ position: "relative", display: "block", minWidth: 0, ...wrapperStyle }}
-      onKeyDown={combo.onKeyDown}
+      onKeyDown={onKeyDown}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) combo.leave();
+        if (!e.currentTarget.contains(e.relatedTarget)) leave();
       }}
     >
       <Input
         {...input}
         {...listAria(open && count > 0, listId, found.active, optionId)}
-        ref={setBox}
+        ref={box}
         type="text"
         role="combobox"
         autoComplete="off"
@@ -227,10 +246,10 @@ export function Combobox<T>({
         aria-labelledby={nameId}
         aria-autocomplete="list"
         data-testid={testIds.box}
-        value={value === null ? combo.draft : getLabel(value)}
-        onChange={(e) => combo.type(e.target.value)}
+        value={text(getLabel)}
+        onChange={(e) => type(e.target.value)}
         // A press, not a click: a press on the Field's label focuses the box and must not open the list.
-        onMouseDown={combo.show}
+        onMouseDown={show}
         // A picked name is replaced as a whole.
         onClick={(e) => value !== null && e.currentTarget.select()}
         style={{ width: "100%" }}
@@ -238,13 +257,13 @@ export function Combobox<T>({
       <ComboStatusLine id={`${id}-status`} phase={open ? found.phase : "idle"} count={count} minChars={minChars}
         testId={testIds.status} />
       {open && (
-        <ComboPanel>
-          {count === 0 ? <PanelNote phase={found.phase} minChars={minChars} onRetry={combo.retry} /> : (
+        <ComboPanel above={above}>
+          {count === 0 ? <PanelNote phase={found.phase} minChars={minChars} onRetry={retry} /> : (
             <span id={listId} role="listbox" aria-label={input["aria-label"]} aria-labelledby={nameId}
               data-testid={testIds.list} style={{ display: "block" }}>
               {found.options.map((option, i) => (
                 <OptionRow key={getKey(option)} id={optionId(i)} active={i === found.active} testId={testIds.option}
-                  onHover={() => combo.setActive(i)} onPick={() => combo.choose(option)}>
+                  onHover={() => setActive(i)} onPick={() => choose(option)}>
                   {renderOption(option)}
                 </OptionRow>
               ))}
@@ -262,16 +281,18 @@ function listAria(shown: boolean, listId: string, active: number, optionId: (i: 
   return { "aria-expanded": true, "aria-controls": listId, "aria-activedescendant": active >= 0 ? optionId(active) : undefined };
 }
 
-/** The box under the text box: over the page, never wider than the text box, scrolling inside itself. */
-function ComboPanel({ children }: { children: ReactNode }) {
+/** The box under (or above) the text box: over the page, never wider than the text box, scrolling inside itself. */
+function ComboPanel({ above, children }: { above: boolean; children: ReactNode }) {
+  const side: CSSProperties = above
+    ? { bottom: "100%", marginBottom: SPACE["2xs"] } : { top: "100%", marginTop: SPACE["2xs"] };
   return (
     <span
       data-kit-combobox-panel=""
       // The press keeps the focus in the text box, so the list does not close under the pointer.
       onMouseDown={(e) => e.preventDefault()}
       style={{
-        position: "absolute", zIndex: 50, top: "100%", left: 0, right: 0, marginTop: SPACE["2xs"], display: "block",
-        boxSizing: "border-box", maxHeight: "min(320px, 50vh)", overflowY: "auto", padding: SPACE.xs, background: K.card,
+        position: "absolute", zIndex: 50, left: 0, right: 0, ...side, display: "block",
+        boxSizing: "border-box", maxHeight: `min(${LIST_MAX_PX}px, 50vh)`, overflowY: "auto", padding: SPACE.xs, background: K.card,
         border: `1px solid ${K.line2}`, borderRadius: RADIUS.md, boxShadow: K.shadowMd,
       }}
     >
