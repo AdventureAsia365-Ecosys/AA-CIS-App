@@ -169,6 +169,8 @@ class ModuleConn:
                     "updated_at": None, "updated_by": "test"}
         if sql == tp.APPEARANCE_SQL:
             return {"theme": "{}", "locale": "vi"}
+        if sql == tp.BRAND_SQL:   # AA-1486: no introduction, no logo
+            return None
         raise AssertionError(sql)
 
     async def fetchval(self, sql: str, *args: Any):
@@ -202,7 +204,7 @@ def test_a_sighting_counts_only_inside_the_setting_window(monkeypatch):
     assert "a.last_seen_at > now() - make_interval(hours => $2)" in tp.MODULE_SQL
     assert "a.last_seen_at > now() - make_interval(hours => $2)" in crm_agency.EXISTS_SQL
     monkeypatch.setattr(crm_agency.settings, "get",
-                        lambda key, tenant_id=None: 7 if key == "cis.tenant.crm_agency_seen_hours" else None)
+                        lambda key, tenant_id=None: 7 if key == "cis.tenant.crm_agency_seen_hours" else 1)
     conn = ModuleConn(crm_core=True, crm_agency_=False)
     asyncio.run(tp.module_view(conn, TENANT))
     asyncio.run(tp.lead_route(conn, TENANT))
