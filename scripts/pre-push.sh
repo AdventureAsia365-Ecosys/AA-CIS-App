@@ -99,7 +99,8 @@ TEST_DIRS=(tests/unit tests/acp)
 # AA-1255 (S322): the settings lints read every Python file of api/, services/ and shared/ and name none of them.
 # CIS #2037 (S327): a new {tenant_id} route and a new reader of a tour table must be declared in these two lists.
 REGISTRY_TESTS=("api/routers/*.py|tests/unit/test_aa882_*.py"
-  "api/routers/*.py|tests/unit/test_aa1035_tenant_scope_routes.py")
+  "api/routers/*.py|tests/unit/test_aa1035_tenant_scope_routes.py"
+  "api/routers/admin_pipeline/*.py|tests/unit/test_aa1097_admin_pipeline_package.py")
 for _dir in api services shared; do
   REGISTRY_TESTS+=("$_dir/*.py|tests/unit/test_s279_settings_lint.py"
     "$_dir/*.py|tests/unit/test_aa1449_inline_policy_literals.py"
