@@ -1,11 +1,11 @@
--- Migration NEXT_cis: AA-1300 (S327) — how many Needs-attention rows the Now tab of the Ecosystem status page lists before
+-- Migration 582: AA-1300 (S327) — how many Needs-attention rows the Now tab of the Ecosystem status page lists before
 -- "Show all", as a setting (CIS 407; tech lead S279: a limit is a setting on Platform › Settings, never a code literal).
 --
 -- What:
 --   1. One row in shared.setting_definition (seed block below, read by scripts/settings/gen_compiled_defaults.py into
 --      shared/settings/compiled_defaults.json in this PR): cis.ops.status_now_items, app cis, area ops, int 1-20,
 --      default 3, scope platform, maker-checker like the other limits of the page. Label and EN + VI guide (CIS 416).
---   2. A post-check of the row, and register NEXT_cis.
+--   2. A post-check of the row, and register 582.
 --
 -- Behaviour on apply. None for running code: no value row is seeded, and the code shipped with this file serves the
 -- compiled default until the row exists. DM-6.1: no personal data. DM-7.1: no new table.
@@ -47,12 +47,12 @@ BEGIN
                     WHERE key = 'cis.ops.status_now_items' AND app = 'cis' AND area = 'ops' AND value_type = 'int'
                       AND min_value = 1 AND max_value = 20 AND approval = 'maker_checker' AND enforced
                       AND shared.setting_guide_complete(guide)) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: cis.ops.status_now_items is not the row of this file';
+        RAISE EXCEPTION 'migration 582: cis.ops.status_now_items is not the row of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1300: cis.ops.status_now_items, the attention rows the status page shows first')
+VALUES ('582', now(), 'AA-1300: cis.ops.status_now_items, the attention rows the status page shows first')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;
