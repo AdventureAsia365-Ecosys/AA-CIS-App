@@ -5,7 +5,8 @@
 //   - a late answer to older words never replaces a newer one; a failed search has Retry;
 //   - Escape closes the list and not the drawer around it; a second Escape closes the drawer;
 //   - a press picks and leaves the focus in the box, a press on the label does not open the list, no sideways scroll,
-//     and the open list has no serious axe finding.
+//     and the open list has no serious axe finding;
+//   - the list of tours (entry "tour-list"): picks, duplicates, removing chips and where the focus goes.
 // The demo search answers two letters after 900 ms, anything longer at once, and fails "offline" every other time.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
@@ -147,5 +148,38 @@ test.describe('kit combobox and tour picker', () => {
     await expect(box).toHaveValue('lan');
     await box.press('Escape');
     await expect(drawer).toBeHidden();
+  });
+
+  test('a list of tours: a pick empties the box, a chip takes its tour off and hands the focus on', async ({ page }) => {
+    await open(page);
+    const box = page.getByTestId('kit-gallery-list-box');
+    const options = page.getByTestId('kit-gallery-list-option');
+    const chips = page.getByTestId('kit-gallery-list-chips').getByRole('button');
+    await expect(chips).toHaveCount(3);
+    await box.fill('tea');
+    await expect(options).toHaveCount(1);
+    await box.press('Enter');
+    await expect(box).toHaveValue('');
+    await expect(box).toBeFocused();
+    await expect(chips).toHaveCount(4);
+    await box.fill('tea');
+    await expect(options).toHaveCount(1);
+    await box.press('Enter');
+    await expect(chips, 'a tour is on the list once').toHaveCount(4);
+    await chips.nth(1).focus();
+    await page.keyboard.press('Enter');
+    await expect(chips).toHaveText([/^Lantern Valley/, /^00000000/, 'Highland Tea']);
+    await expect(chips.nth(1)).toBeFocused();
+    for (const left of [2, 1]) {
+      await chips.last().click();
+      await expect(chips).toHaveCount(left);
+      await expect(chips.last()).toBeFocused();
+    }
+    await chips.last().press('Enter');
+    await expect(chips).toHaveCount(0);
+    await expect(box).toBeFocused();
+    const { violations } = await new AxeBuilder({ page }).include('[data-kit-gallery="tour-list"]').analyze();
+    expect(violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? '')).map((v) => v.id)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 });

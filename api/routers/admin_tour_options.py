@@ -20,13 +20,14 @@ from api.core.staff_authz import staff_policy
 
 router = APIRouter(prefix="/admin/tour-options", tags=["admin-tours"], dependencies=[Depends(staff_policy)])
 
-IDS_MAX = 100   # technical-constant: ids of one call, so the URL stays short; tourNames.ts asks in chunks of this
-# The catalogue key as the expression of raw_tours.source_key (CIS 258; indexed), like v1_tours.py: the integration replay
-# skips the file that stores it.
+IDS_MAX = 100   # technical-constant: ids of one call, so the URL stays short; lib/tourIds.ts asks in chunks of this
+# The catalogue key as the expression of raw_tours.source_key (CIS 258; indexed), like v1_tours.py: the integration
+# replay skips the file that stores it.
 NAMES_SQL = """
     SELECT DISTINCT ON (w.id) w.id, rt.src_name AS name, rt.country, rt.duration
       FROM unnest($1::text[]) AS w(id)
-      JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = w.id::uuid OR COALESCE(rt.source_group_id, rt.tour_id)::text = w.id
+      JOIN silver_aa_internal.raw_tours rt
+        ON rt.tour_id = w.id::uuid OR COALESCE(rt.source_group_id, rt.tour_id)::text = w.id
      ORDER BY w.id, (rt.source_status = 'active' AND rt.deleted_at IS NULL) DESC, rt.source_version DESC, rt.tour_id"""
 
 

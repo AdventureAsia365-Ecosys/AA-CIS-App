@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from conftest import BATCH_ID, DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 
 from api.core.staff_authz import staff_policy  # noqa: E402
+from api.routers.admin import verify_admin_secret  # noqa: E402
 from api.routers import admin_photos, admin_tour_options  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
@@ -48,7 +49,9 @@ async def client(conn):
     app = FastAPI()
     app.include_router(admin_tour_options.router)
     app.include_router(admin_photos.router)
-    app.dependency_overrides[staff_policy] = lambda: None   # who may read it: tests/unit/test_aa882_*, test_aa1035_*
+    # Who may read them: tests/unit/test_aa882_*, test_aa1035_*.
+    for guard in (staff_policy, verify_admin_secret):
+        app.dependency_overrides[guard] = lambda: None
     app.state.pool = SimpleNamespace(fetch=conn.fetch)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
         yield c
@@ -103,4 +106,5 @@ async def test_a_search_row_carries_the_catalogue_key_beside_the_tour_id(conn, c
     grouped = await _tour(conn, "zz1243search Corran Ridge", group=group)
     alone = await _tour(conn, "zz1243search Quillmoor Harbour")
     res = await client.get("/admin/photos/tours", params={"q": "zz1243search"})
+    assert res.status_code == 200, res.text
     assert [(t["id"], t["source_key"]) for t in res.json()["tours"]] == [(grouped, group), (alone, alone)]
