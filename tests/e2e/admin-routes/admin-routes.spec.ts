@@ -138,6 +138,20 @@ test("bare /admin takes a visitor without a session to sign-in", async ({ browse
   }
 });
 
+// --- the site root (AA-1300): the same answer as /admin, in ONE redirect --------------------------------------------------
+
+test("the site root / goes to the landing page in one redirect, and to sign-in without a session", async ({ context, baseURL }) => {
+  const root = new URL("/", baseURL ?? "http://localhost:3001").toString();
+  const firstHop = async () => {
+    const res = await context.request.get(root, { maxRedirects: 0 });   // carries the cookies of `context`
+    const to = new URL(res.headers()["location"] ?? "", root);
+    return { status: res.status(), to: to.pathname + to.search };
+  };
+  expect(await firstHop()).toEqual({ status: 307, to: "/admin/today" });
+  await context.clearCookies();
+  expect(await firstHop()).toEqual({ status: 307, to: "/login" });
+});
+
 // --- planted faults: each must be caught (a detector that misses its fault turns the run red) -----------------------
 
 const PLANTS: { name: string; script: string; expect: RegExp }[] = [

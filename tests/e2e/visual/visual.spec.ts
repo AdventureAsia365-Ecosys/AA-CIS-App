@@ -186,7 +186,7 @@ for (const p of selectPages(PAGES, { auth: AUTH, slugs: SLUGS, gallery: GALLERY,
       });
       page.on('response', (r) => {
         const url = r.url();
-        // A redirect is not a failure ("/" sends a visitor on); the page it lands on is checked by its own answer.
+        // A redirect is not a failure (an old address sends a visitor on); the page it lands on is checked by its own answer.
         if (r.status() >= 300 && r.status() < 400) return;
         if (!url.startsWith(origin) || allowed(ALLOW.requests, url)) return;
         const expected = url === docUrl ? (p.status ?? 200) : null;
