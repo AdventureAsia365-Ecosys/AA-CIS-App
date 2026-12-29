@@ -25,7 +25,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   formatUsd, Badge, Button, DataTable, EmptyState, ErrorState, Field, Input, K, KpiTile, PageFrame, PageHeader, Section, Select,
-  TableSkeleton, Tabs, apiGet, mono, useFormat, useT, useToast, type ColumnDef, SPACE, TYPE, space,
+  TableSkeleton, Tabs, TourPicker, apiGet, mono, useFormat, useT, useToast, type ColumnDef, type TourOption, SPACE, TYPE, space,
 } from "../../../_kit";
 import type { Translator } from "../../../_kit/core/i18n";
 import {
@@ -34,6 +34,7 @@ import {
   parseEvalTab, pct, resultTone, runMarkdown, runTone, runUrl, runsUrl, type CoverageView, type EvalRun, type EvalTab, type ItemResult, type ItemView, type LineageWorkflow,
   type ObjectLineage, type RunFilters, type RunItem, type RunsPage, type RunView, type TourFanout,
 } from "@/lib/evalRuns";
+import { TOUR_SEARCH } from "../../_components/tourSearch";
 import { ER } from "./messages";
 import WeeklyTab from "./WeeklyTab";
 
@@ -564,7 +565,7 @@ function IdForm({ fieldLabel, onShow, t, children }: {
 function LookupTab({ t }: { t: T }) {
   const [workflow, setWorkflow] = useState<LineageWorkflow>("t9");
   const [shown, setShown] = useState<{ workflow: LineageWorkflow; id: string } | null>(null);
-  const [tourShown, setTourShown] = useState<string | null>(null);
+  const [tour, setTour] = useState<TourOption | null>(null);
   return (
     <div style={grid}>
       <Section title={t("lookupTitle")} description={t("lookupHelp")} testId="lineage-lookup">
@@ -577,8 +578,10 @@ function LookupTab({ t }: { t: T }) {
         {shown && <div style={{ marginTop: SPACE.md }}><LineageView workflow={shown.workflow} objectId={shown.id} t={t} /></div>}
       </Section>
       <Section title={t("fanoutTitle")} description={t("fanoutHelp")} testId="lineage-fanout">
-        <IdForm fieldLabel={t("tourId")} onShow={setTourShown} t={t} />
-        {tourShown && <div style={{ marginTop: SPACE.md }}><FanoutView tourId={tourShown} t={t} /></div>}
+        <Field label={t("tour")} hint={t("tourHint")}>
+          <TourPicker {...TOUR_SEARCH} value={tour} onChange={setTour} wrapperStyle={{ width: "min(100%, 420px)" }} />
+        </Field>
+        {tour && <div style={{ marginTop: SPACE.md }}><FanoutView tourId={tour.id} t={t} /></div>}
       </Section>
     </div>
   );

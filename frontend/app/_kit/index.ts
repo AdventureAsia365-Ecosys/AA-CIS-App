@@ -89,6 +89,9 @@ export {
 export { NumberStepper, PercentField, type NumberStepperProps, type PercentFieldProps } from "./core/NumberFields";
 export { MonthDayField, type MonthDayFieldProps } from "./core/MonthDayField";
 export { SearchField, type SearchFieldProps } from "./core/SearchField";
+// AA-1243: pick one thing by typing its name (the page gives the search), and its tour version.
+export { Combobox, type ComboboxProps, type ComboboxTestIds } from "./core/Combobox";
+export { TourPicker, type TourOption, type TourPickerProps } from "./core/TourPicker";
 export {
   daysInMonth, monthDayText, parseMonthDay, parseNumberText, stepValue, type NumberLimit, type NumberTextError,
 } from "./core/numberFields";

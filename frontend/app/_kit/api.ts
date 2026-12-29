@@ -95,10 +95,11 @@ async function parseOrThrow<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** GET JSON from a BFF path. `admin` toggles the reviewer-id header. */
-export async function apiGet<T>(path: string, opts: { admin?: boolean } = {}): Promise<T> {
+/** GET JSON from a BFF path. `admin` toggles the reviewer-id header; `signal` stops the read. */
+export async function apiGet<T>(path: string, opts: { admin?: boolean; signal?: AbortSignal } = {}): Promise<T> {
   const res = await fetch(path, {
     headers: opts.admin ? adminHeaders() : undefined,
+    signal: opts.signal,
   });
   return parseOrThrow<T>(res);
 }
