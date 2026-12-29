@@ -135,7 +135,7 @@ test("Compliance: a key typed in the reason stays there; outside the field an un
   await reason(page).pressSequentially("jk jk");
   await expect(reason(page)).toHaveValue("jk jk");
   await expect(drawer(page, 1)).toBeVisible();
-  await page.getByRole("button", { name: "What the tenant reads" }).click();       // the focus leaves the field
+  await page.getByTestId("review-reasons").getByRole("button", { name: "What the tenant reads" }).click();   // the focus leaves the field
   await expect(page.getByRole("region", { name: "What the tenant reads" })).toBeFocused();
   await page.keyboard.press("j");
   await expect(question(page)).toBeVisible();
