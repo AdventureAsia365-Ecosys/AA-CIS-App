@@ -198,7 +198,7 @@ async def ingest_s3(
         "rows_dropped":  result.get("rows_dropped"),    # skipped and failed together; failed = the insert was refused
         "rows_failed":   result.get("rows_failed"),
         "skipped_rows":  result.get("skipped") or [],        # AA-1488: every row not saved, with its reason
-        "check_rows":    result.get("checks") or [],         # AA-1490: rows with a finding, as the preview's check_tours
+        "check_rows":    result.get("checks") or [],         # AA-1490: rows with a finding (check_tours)
         "sku_refused":   result.get("sku_refused") or [],    # AA-1427: rows saved without their SKU
     }
 

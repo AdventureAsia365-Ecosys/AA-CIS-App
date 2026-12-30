@@ -93,7 +93,8 @@ def _warn_sku_refused(batch_id: str, refused: list[dict]) -> None:
 
 async def _assess(records: list[dict], filename: str) -> dict:
     """AA-690 — Jev ingest gates by row index, the same function the Upload preview uses. Asked only for rows with
-    an itinerary that is long enough (AA-1490: a shorter row is skipped anyway). Only enforced, confident verdicts drop a row. AA-990: Jev's country guess is never written — a
+    an itinerary that is long enough (AA-1490: a shorter row is skipped anyway). Only enforced, confident verdicts drop
+    a row. AA-990: Jev's country guess is never written — a
     tour's country is what its source says (the column, else the file name), so a row with neither stays NULL
     (country_raw_unresolved / data coverage); the guess is a preview note."""
     from services.ingestion.jev_gates import assess_rows_standalone

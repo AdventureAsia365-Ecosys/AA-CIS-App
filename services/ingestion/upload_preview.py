@@ -15,8 +15,8 @@ preview and the Commit of one file report the same outcome. Four lists, and the 
              ``not_a_tour`` and ``thin_itinerary`` of the model gates)
   warnings   the ready rows with a missing field, and (AA-1427) the ready rows whose SKU is refused because another
              active tour or an earlier row of the file has it (reason ``sku_shared``: written without the SKU)
-  checks     (AA-1490) every row, whatever its outcome, with a finding that did not skip it: net price wording, a contact,
-             the supplier's name, elephant riding, ... (services/ingestion/row_checks.py)
+  checks     (AA-1490) every row, whatever its outcome, with a finding that did not skip it: net price wording, a
+             contact, the supplier's name, elephant riding, ... (services/ingestion/row_checks.py)
 
 ``RowPlacer`` decides the outcome of each row for the preview and for Commit, so the two cannot differ.
 """
@@ -43,8 +43,8 @@ EMPTY_ITINERARY = ("No itinerary content — this looks like a point of interest
                    "cannot be rewritten and will be skipped on Commit.")
 EMPTY_ITINERARY_OF_A_TOUR = ("Itineraries is empty — this row matches an existing tour but will be skipped on Commit; "
                              "copy the tour's Itineraries into the row to update it.")
-NEEDS_ITINERARY = ("Needs an itinerary: this one has {words} word(s), the least is {least}. The row is not saved; write "
-                   "the day-by-day itinerary in the file and import it again.")
+NEEDS_ITINERARY = ("Needs an itinerary: this one has {words} word(s), the least is {least}. The row is not saved; "
+                   "write the day-by-day itinerary in the file and import it again.")
 
 IN_FILE_MESSAGE = ("Another row of this file has the same name and provider. Duplicate Review will ask you to "
                    "decide.")
@@ -160,8 +160,8 @@ class RowPlacer:
         return placed
 
     def _not_ready(self, row: dict, findings: list) -> Optional[Placement]:
-        """AA-1490: a row with too short an itinerary, or with a finding that blocks, is skipped before any likeness test.
-        An empty itinerary is left to ``_against_cis``, which knows whether the row matches a tour."""
+        """AA-1490: a row with too short an itinerary, or with a finding that blocks, is skipped before any likeness
+        test. An empty itinerary is left to ``_against_cis``, which knows whether the row matches a tour."""
         problem = row_checks.itinerary_problem(row, self.checks.min_words)
         if not row.get("src_name") or problem == row_checks.EMPTY_ITINERARY:
             return None
