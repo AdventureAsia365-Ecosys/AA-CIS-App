@@ -149,9 +149,12 @@ async def test_a_run_checks_the_valid_targets_and_stores_them_as_worker(monkeypa
     monkeypatch.setattr(xs, "timeout_s", lambda: 4.0)
     seen: dict = {}
 
+    def tls_far(host, timeout):     # job.run judges the certificate at the real time, so its end moves with it
+        return True, datetime.now(timezone.utc) + timedelta(days=90), None
+
     async def fake_run(targets, timeout):
         seen["targets"], seen["timeout"] = targets, timeout
-        return [external_probe.check_one(t, timeout, dns=_dns_ok, tls=_tls_ok, get=_get(503)) for t in targets]
+        return [external_probe.check_one(t, timeout, dns=_dns_ok, tls=tls_far, get=_get(503)) for t in targets]
 
     store = AsyncMock(return_value=2)
     monkeypatch.setattr(external_probe, "run", fake_run)
