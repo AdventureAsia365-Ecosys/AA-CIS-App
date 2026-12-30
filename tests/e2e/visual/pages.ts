@@ -82,7 +82,6 @@ export const PAGES: VisualPage[] = [
   { slug: "places-cards", route: "/admin/places/cards", path: "/admin/places/cards", auth: "staff" },
   { slug: "platform", route: "/admin/platform", path: "/admin/platform", auth: "staff" },
   { slug: "platform-alerts", route: "/admin/platform/alerts", path: "/admin/platform/alerts", auth: "staff" },
-  { slug: "platform-apps", route: "/admin/platform/apps", path: "/admin/platform/apps", auth: "staff" },
   { slug: "platform-audit", route: "/admin/platform/audit", path: "/admin/platform/audit", auth: "staff" },
   { slug: "platform-infra", route: "/admin/platform/infra", path: "/admin/platform/infra", auth: "staff" },
   { slug: "platform-catalogue", route: "/admin/platform/catalogue", path: "/admin/platform/catalogue", auth: "staff" },

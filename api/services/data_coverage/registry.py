@@ -166,6 +166,7 @@ DFS_MARKETS = tuple(DFS_LOCATION_MAP)    # AA-1055: the research markets (one st
 LIVE = f("atoms", "live")          # live tours (the catalog._live_tour rule); one definition, read from one source
 LIVE_LABEL = "live tours"
 PLACES_COVERAGE = "/admin/places?tab=coverage"   # AA-1314: /admin/places opens on its work queue, not on Coverage
+BOOKING_HEALTH = "/admin/overview?appHealth=booking"   # AA-1300: App health of Booking, a drawer of the status page
 DROP_ROWS = (
     ("empty_itinerary", "Rows dropped: empty itinerary"),
     ("duplicate_in_file", "Rows dropped: duplicate in the same file"),
@@ -584,24 +585,24 @@ ROWS: tuple[Row, ...] = (
     # ── 1.8 Booking ─────────────────────────────────────────────────────────────────────────────────────────────────
     Row("bk.plans", "booking", "Trip plans", f("bk_keys", "plans"), "info", unit="plans",
         denominator=LIVE, denominator_label=LIVE_LABEL,
-        expected_note="a plan exists only for tours staff sell", drill="/admin/platform/apps",
+        expected_note="a plan exists only for tours staff sell", drill=BOOKING_HEALTH,
         sources=("bk_keys", "atoms")),
     Row("bk.plans_sellable", "booking", "Trip plans sellable", f("bk_keys", "sellable"), "info", unit="plans",
-        denominator=f("bk_keys", "plans"), denominator_label="trip plans", drill="/admin/platform/apps",
+        denominator=f("bk_keys", "plans"), denominator_label="trip plans", drill=BOOKING_HEALTH,
         sources=("bk_keys",)),
     Row("bk.plans_orphaned", "booking", "Trip plans whose tour is no longer live", f("bk_keys", "orphaned"), "must",
         "defect", unit="plans", denominator=f("bk_keys", "plans"), denominator_label="trip plans",
-        drill="/admin/platform/apps", sources=("bk_keys",)),
+        drill=BOOKING_HEALTH, sources=("bk_keys",)),
     Row("bk.departures", "booking", "Departures open (scheduled / guaranteed, from today)",
-        f("bk_totals", "departures_open"), "info", unit="departures", drill="/admin/platform/apps",
+        f("bk_totals", "departures_open"), "info", unit="departures", drill=BOOKING_HEALTH,
         sources=("bk_totals",)),
     Row("bk.suppliers", "booking", "Active suppliers", f("bk_totals", "suppliers_active"), "info", unit="suppliers",
-        drill="/admin/platform/apps", sources=("bk_totals",)),
+        drill=BOOKING_HEALTH, sources=("bk_totals",)),
     Row("bk.contracts", "booking", "Supplier contracts published and valid today",
         f("bk_totals", "contracts_published"),
-        "info", unit="contracts", drill="/admin/platform/apps", sources=("bk_totals",)),
+        "info", unit="contracts", drill=BOOKING_HEALTH, sources=("bk_totals",)),
     Row("bk.rates", "booking", "Supplier rates valid today", f("bk_totals", "rates_current"), "info", unit="rates",
-        drill="/admin/platform/apps", sources=("bk_totals",)),
+        drill=BOOKING_HEALTH, sources=("bk_totals",)),
     Row("bk.supply_active", "booking", "Active hotels + services (Booking)", f("supply", "bk_active"), "info",
         unit="entities", drill="/admin/supply-content", sources=("supply",)),
     Row("bk.supply_mirrored", "booking", "Active Booking supply known to CIS", f("supply", "mirrored_active"), "must",
@@ -626,9 +627,9 @@ ROWS: tuple[Row, ...] = (
     # bk.customers (metric 'customers' of booking.v_ops_data_totals) is gone: the B2C customer table is retired and
     # the view loses the metric with it (Booking bk-045, root ADR 0019: agencies are the only customers).
     Row("bk.b2b_partners", "booking", "B2B partners active", f("bk_totals", "b2b_partners_active"), "info",
-        unit="partners", drill="/admin/platform/apps", sources=("bk_totals",)),
+        unit="partners", drill=BOOKING_HEALTH, sources=("bk_totals",)),
     Row("bk.b2b_holds", "booking", "B2B holds active", f("bk_totals", "b2b_holds_active"), "info", unit="holds",
-        drill="/admin/platform/apps", sources=("bk_totals",)),
+        drill=BOOKING_HEALTH, sources=("bk_totals",)),
     # ── 1.9 CRM (over HTTP) ─────────────────────────────────────────────────────────────────────────────────────────
     Row("crm.agencies_active", "crm", "Agencies active", f("crm", "agencies_active"), "info", unit="agencies",
         drill="/admin/tenants/agencies", sources=("crm",)),

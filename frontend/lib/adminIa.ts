@@ -25,7 +25,7 @@ import type { Capability } from "./rbac";
 
 /** Icon keys; app/_kit/adminNav.tsx maps each to a lucide icon (TypeScript checks the map is complete). */
 export type NavIcon =
-  | "overview" | "myWork" | "appHealth" | "reports" | "dataCoverage"
+  | "overview" | "myWork" | "reports" | "dataCoverage"
   | "tenants" | "agencies" | "erasure" | "plans" | "assignments"
   | "upload" | "sheetReconcile" | "rewrite" | "review" | "master" | "toursMissing" | "atoms" | "places" | "placeCards" | "photos" | "facts" | "supply"
   | "aaContent" | "referencePrices" | "contentWorkspace"
@@ -76,8 +76,6 @@ export const ADMIN_IA: IaGroup[] = [
     // landing page of every role that has queues (admin included)
     { href: "/admin/today", label: "Today", icon: "myWork" },
     { href: "/admin/overview", label: "Overview", icon: "overview" },
-    // Health and running commit of every app (until the Home health strip replaces it).
-    { href: "/admin/platform/apps", label: "App health", icon: "appHealth" },
     { href: "/admin/reports", label: "Reports", icon: "reports" },
     { href: "/admin/data-coverage", label: "Data coverage", icon: "dataCoverage" },
   ] },
@@ -218,6 +216,8 @@ export const ADMIN_ROUTE_MOVES: RouteMove[] = [
   { from: "/admin/writing-memory", to: "/admin/lab/writing-memory" },
   { from: "/admin/cost-ops", to: "/admin/spend" },
   { from: "/admin/platform/cost", to: "/admin/spend?tab=apps" },
+  // AA-1300: App health of one app is a drawer of the Ecosystem status page (?appHealth=<app id>, from its app row).
+  { from: "/admin/platform/apps", to: "/admin/overview" },
   // AA-1039 R6 rest (IA §6.2, AA Catalogue): SEO Intelligence's Spend tab folded into Spend › DataForSEO (the same
   // dfs_call_log rollup, by endpoint and tenant, plus balance, runs and markets); the tab never had a URL of its own,
   // so `?tab=spend` is the one a link would carry. Settings lost its tenant and UI kit tabs: the aa_internal tenant

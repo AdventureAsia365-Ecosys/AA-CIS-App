@@ -23,9 +23,20 @@ from api.services.issue_refs import strip_issue_refs
 RUNBOOK_INCIDENT = "/admin/docs?path=docs/ops/incident-response.md"
 RUNBOOK_ROLLBACK = "/admin/docs?path=docs/ops/runbooks/rollback-ecs.md"
 RUNBOOK_DB = "/admin/docs?path=docs/ops/database-operations.md"
-PAGES = {"apps": "/admin/platform/apps", "jobs": "/admin/jobs", "alerts": "/admin/platform/alerts",
+PAGES = {"status": "/admin/overview", "jobs": "/admin/jobs", "alerts": "/admin/platform/alerts",
          "ai": "/admin/ai-gateway", "delivery": "/admin/platform/delivery", "spend": "/admin/spend",
          "settings": "/admin/platform/settings?app=cis&area=ops", "reports": "/admin/reports"}
+APP_IDS = ("cis", "tripplanner", "booking", "crm")   # the apps with an App health drawer
+
+
+def app_link(app: Optional[str]) -> tuple[str, str]:
+    """The link to where an item's app is explained (AA-1300): its App health drawer on the status page; an item of no
+    single app (``shared``) goes to the Reference tab, whose services grid lists every runtime. Pure."""
+    if app in APP_IDS:
+        return "App health", f"{PAGES['status']}?appHealth={app}"
+    return "Services and data", f"{PAGES['status']}?tab=reference"
+
+
 _SEV_RANK = {"sev1": 0, "sev2": 1, "sev3": 2}
 # The sources the verdict needs before it may say "All systems normal" (delivery is advisory and not required);
 # without both MAIN sources (app traffic from CloudWatch, the sampled services) nothing about health was measured.
@@ -60,11 +71,11 @@ def health_items(app: str, label: str, h: dict) -> list[dict]:
         return [_item(f"health-{app}", "sev1", app, f"{label} health check fails", h.get("reason") or "",
                       since=h.get("sampled_at"), source="health check", msg={"key": "health_down", "app": app},
                       detail_source=True,
-                      links=[("App health", PAGES["apps"]), ("Incident response", RUNBOOK_INCIDENT)])]
+                      links=[app_link(app), ("Incident response", RUNBOOK_INCIDENT)])]
     if h.get("state") == "degraded":
         return [_item(f"health-{app}", "sev2", app, f"{label} is not ready", h.get("reason") or "",
                       since=h.get("sampled_at"), source="health check", msg={"key": "health_degraded", "app": app},
-                      detail_source=True, links=[("App health", PAGES["apps"])])]
+                      detail_source=True, links=[app_link(app)])]
     return []
 
 
@@ -84,7 +95,7 @@ def traffic_items(app: str, label: str, t: dict, th: dict) -> list[dict]:
                          f"{t.get('errors')} of {t.get('requests')} requests in the range", source="CloudWatch",
                          msg={"key": "errors", "app": app, "value": t["error_rate_pct"], "limit": lim, "unit": "%"},
                          detail_msg=_of_requests(t.get("errors"), t.get("requests")),
-                         links=[("App health", PAGES["apps"]), ("Rollback runbooks", RUNBOOK_ROLLBACK)]))
+                         links=[app_link(app), ("Rollback runbooks", RUNBOOK_ROLLBACK)]))
     if t.get("p95_level") in LEVEL_SEV:
         lv = t["p95_level"]
         if app == "tripplanner":
@@ -94,7 +105,7 @@ def traffic_items(app: str, label: str, t: dict, th: dict) -> list[dict]:
         out.append(_item(f"p95-{app}", sev, app, f"{label} is slow: p95 {_fmt_ms(t.get('p95_ms'))}, limit "
                          f"{_fmt_ms(lim)}", "", source="CloudWatch",
                          msg={"key": "p95", "app": app, "value": t.get("p95_ms"), "limit": lim, "unit": "ms"},
-                         links=[("App health", PAGES["apps"])]))
+                         links=[app_link(app)]))
     if t.get("client_errors_level") == "warn":
         lim = th["client_error_warn_pct"]["warn"]
         out.append(_item(f"4xx-{app}", "sev3", app,
@@ -103,7 +114,7 @@ def traffic_items(app: str, label: str, t: dict, th: dict) -> list[dict]:
                          msg={"key": "client_errors", "app": app, "value": t["client_error_rate_pct"], "limit": lim,
                               "unit": "%"},
                          detail_msg=_of_requests(t.get("client_errors"), t.get("requests")),
-                         links=[("App health", PAGES["apps"])]))
+                         links=[app_link(app)]))
     return out
 
 
@@ -129,7 +140,7 @@ def runtime_items(rows: list[dict]) -> list[dict]:
                          msg={"key": "service", "subject": r["subject"], "state": state,
                               "code": r.get("reason_code"), "running": r.get("running"),
                               "desired": r.get("desired")},
-                         links=[("App health", PAGES["apps"]), ("Rollback runbooks", RUNBOOK_ROLLBACK)]))
+                         links=[app_link(r.get("app")), ("Rollback runbooks", RUNBOOK_ROLLBACK)]))
     return out
 
 
@@ -240,7 +251,7 @@ def resource_items(tiles: list[dict]) -> list[dict]:
         lim = t.get("crit") if lv == "crit" else t.get("warn")
         if lim is None:   # a capacity tile (ECS tasks below the desired count): no limit, the note says why
             out.append(_item(f"res-{t['id']}", LEVEL_SEV[lv], "shared", f"{t['label']}: {t.get('note') or ''}",
-                             "", source="ECS", links=[("App health", PAGES["apps"])],
+                             "", source="ECS", links=[app_link("shared")],
                              msg={"key": "ecs_tasks", "running": t.get("latest"), "desired": t.get("capacity")}))
             continue
         out.append(_item(f"res-{t['id']}", LEVEL_SEV[lv], "shared", _resource_title(t, lv, lim),

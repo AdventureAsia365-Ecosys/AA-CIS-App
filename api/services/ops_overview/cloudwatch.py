@@ -35,6 +35,8 @@ from typing import Any, Optional
 
 import structlog
 
+from api.services.health_reasons import say, text
+
 logger = structlog.get_logger()
 
 WINDOW_HOURS = 24
@@ -299,24 +301,29 @@ def fetch_alarms(client: Any, env: str, tags: Optional[dict[str, dict]] = None) 
             return out, calls
 
 
-def app_state(app: dict, alarms: Optional[dict]) -> tuple[str, str]:
-    """(state, plain-English reason). state: alarm | warn | ok | unknown."""
+def app_verdict(app: dict, alarms: Optional[dict]) -> tuple[str, dict]:
+    """(state, reason as a code with its values: health_reasons). state: alarm | warn | ok | unknown."""
     firing = (alarms or {}).get("firing") or []
     if firing:
-        n = len(firing)
-        return "alarm", f"{n} alarm{'s' if n > 1 else ''} firing"
+        return "alarm", say("alarms_firing", n=len(firing))
     if app.get("kind") == "probe":
-        return "unknown", "Traffic numbers are not collected for this app; its health check and alarms decide"
+        return "unknown", say("traffic_not_collected")
     if not app.get("has_data"):
-        return "unknown", "No metrics available"
+        return "unknown", say("no_metrics")
     rate = app.get("error_rate_pct")
     if app.get("errors") and rate is not None and rate >= WARN_ERROR_RATE_PCT:
-        return "warn", f"{rate:g}% of requests failed with a server error"
+        return "warn", say("server_errors", pct=rate)
     if app.get("throttles"):
-        return "warn", f"{app['throttles']} requests were throttled"
+        return "warn", say("throttled", n=app["throttles"])
     if not app.get("requests"):
-        return "ok", "No traffic in the last 24 hours"
-    return "ok", "Working normally"
+        return "ok", say("no_traffic")
+    return "ok", say("traffic_ok")
+
+
+def app_state(app: dict, alarms: Optional[dict]) -> tuple[str, str]:
+    """(state, plain-English reason) of :func:`app_verdict`."""
+    state, reason = app_verdict(app, alarms)
+    return state, text([reason])
 
 
 def _client(service: str) -> Any:
@@ -392,7 +399,8 @@ def collect_health(now: Optional[datetime] = None, env: Optional[str] = None, cl
     for app in apps:
         a = (alarms or {}).get(app["app"])
         app["alarms"] = a
-        app["state"], app["state_reason"] = app_state(app, a)
+        app["state"], why = app_verdict(app, a)
+        app["state_reason"], app["state_reasons"] = text([why]), [why]
     return {
         "status": "ok",
         "as_of": now.isoformat(),

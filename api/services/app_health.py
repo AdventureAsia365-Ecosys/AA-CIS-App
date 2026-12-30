@@ -27,6 +27,8 @@ import asyncio
 from datetime import datetime
 from typing import Any, Optional
 
+from api.services.health_reasons import say, told
+
 HEALTH_TTL_S = 300  # technical-constant: cache refresh of a read (Redis TTL)
 
 # CloudWatch app state (cloudwatch.app_state) -> app status. Firing alarms or a high 5xx share make an app
@@ -73,29 +75,42 @@ def traffic_summary(section: Optional[dict], app_id: str) -> Optional[dict]:
     }
 
 
+def _why(part: dict, fallback: str = "") -> dict:
+    return {"reason": part.get("reason") or fallback, "reasons": part.get("reasons") or None}
+
+
+def _traffic_why(traffic: dict) -> dict:
+    return _why({"reason": traffic.get("state_reason"), "reasons": traffic.get("state_reasons")})
+
+
+def _unknown_why(probe: Optional[dict], traffic: Optional[dict]) -> dict:
+    """Why no signal is known: what the probe and the traffic entry say, or that there is neither."""
+    parts = [w for w in (_why(probe or {}), _traffic_why(traffic or {})) if w["reason"]]
+    if not parts:
+        return told(say("nothing_known"))
+    said = [probe["reason"]] if probe and probe.get("reason") else []
+    if traffic and traffic.get("state_reason"):
+        said.append(f"traffic: {traffic['state_reason'].lower()}")
+    coded = all(w["reasons"] for w in parts)
+    return {"reason": "; ".join(said), "reasons": [r for w in parts for r in w["reasons"]] if coded else None}
+
+
 def overall_status(probe: Optional[dict], traffic: Optional[dict]) -> dict:
-    """{status: ok|degraded|down|unknown, reason, basis[]} from an app's probe and its traffic entry.
+    """{status: ok|degraded|down|unknown, reason, reasons, basis[]} from an app's probe and its traffic entry.
 
     ``probe``: ``{"status": ok|degraded|down|unknown, "reason": str}`` or None (the app has no probe); ``unknown``
     means the app has a health check that did not answer, which counts as "degraded" (module docstring).
-    ``traffic``: one app of the traffic section (``state``, ``state_reason``) or None (section unavailable)."""
-    signals: list[tuple[str, str, str]] = []           # (status, reason, basis)
+    ``traffic``: one app of the traffic section (``state``, ``state_reason``) or None (section unavailable).
+    ``reasons`` is ``reason`` as codes (health_reasons), None when a part came without them."""
+    signals: list[tuple[str, dict, str]] = []           # (status, reason + reasons, basis)
     if probe and probe.get("status") in _RANK:
-        signals.append((probe["status"], probe.get("reason") or "", PROBE_BASIS))
+        signals.append((probe["status"], _why(probe), PROBE_BASIS))
     elif probe and probe.get("status") == "unknown":
-        signals.append(("degraded", probe.get("reason") or "Health check did not answer", PROBE_NO_ANSWER_BASIS))
+        signals.append(("degraded", _why(probe, "Health check did not answer"), PROBE_NO_ANSWER_BASIS))
     if traffic and traffic.get("state") in TRAFFIC_TO_STATUS:
-        signals.append((TRAFFIC_TO_STATUS[traffic["state"]], traffic.get("state_reason") or "", TRAFFIC_BASIS))
+        signals.append((TRAFFIC_TO_STATUS[traffic["state"]], _traffic_why(traffic), TRAFFIC_BASIS))
     if not signals:
-        why = []
-        if probe and probe.get("reason"):
-            why.append(probe["reason"])
-        if traffic and traffic.get("state_reason"):
-            why.append(f"traffic: {traffic['state_reason'].lower()}")
-        return {"status": "unknown", "reason": "; ".join(why) or "No health check and no traffic numbers right now",
-                "basis": []}
+        return {"status": "unknown", "basis": [], **_unknown_why(probe, traffic)}
     worst = max(signals, key=lambda s: _RANK[s[0]])
-    reason = worst[1]
-    if worst[0] == "ok" and len(signals) > 1:
-        reason = "Health check passes and traffic looks normal"
-    return {"status": worst[0], "reason": reason, "basis": [s[2] for s in signals]}
+    why = told(say("all_ok")) if worst[0] == "ok" and len(signals) > 1 else worst[1]
+    return {"status": worst[0], **why, "basis": [s[2] for s in signals]}

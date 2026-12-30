@@ -28,11 +28,13 @@ function AssistantCard() {
   );
 }
 
-export function ReferenceTab({ data, view, setView }: { data: StatusResp; view: View; setView: SetView }) {
+export function ReferenceTab({ data, view, setView, openApp }: {
+  data: StatusResp; view: View; setView: SetView; openApp: (id: string) => void;
+}) {
   const s = data.sections;
   return (
     <>
-      <ServicesCard section={sectionOr(s.runtimes)} view={view} setView={setView} />
+      <ServicesCard section={sectionOr(s.runtimes)} view={view} setView={setView} openApp={openApp} />
       <ExternalCard section={p2Sections(data).external} view={view} />
       <div style={{ display: "grid", gap: SPACE.lg, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 460px), 1fr))" }}>
         <ResourcesCard section={sectionOr(s.resources)} />

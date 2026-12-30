@@ -9,6 +9,8 @@
 // - every limit comes from the API's `thresholds` (cis.ops.* settings) or the alarm, never a literal in the page;
 // - the app filter scopes every section except shared platform rows (app "shared" always shows).
 
+import type { Reasoned } from "./healthReasons.ts";
+
 export const STATUS_APPS = ["cis", "tripplanner", "booking", "crm"] as const;
 export type AppId = (typeof STATUS_APPS)[number];
 export const APP_LABEL: Readonly<Record<string, string>> = {
@@ -74,9 +76,9 @@ export interface Traffic {
 }
 export interface Activity { status: string; reason?: string; unit?: string; items?: { metric: string; n: number }[] }
 export interface AppTile {
-  app: string; label: string; overall: { status: string; reason?: string }; traffic: Traffic;
+  app: string; label: string; overall: { status: string } & Reasoned; traffic: Traffic;
   deployed_sha: string | null; ready: string | null; workers: number | null;
-  health: { state: string; reason?: string; sampled_at: string } | null | undefined; activity: Activity;
+  health: ({ state: string; sampled_at: string } & Reasoned) | null | undefined; activity: Activity;
 }
 export interface SignalApp { measured: boolean; rate_per_min?: (number | null)[]; error_pct?: (number | null)[];
   p95_ms?: (number | null)[]; requests?: (number | null)[] }
@@ -87,7 +89,7 @@ export interface Signals { status: string; reason?: string; message?: string; as
   previous?: { status: string; apps?: Record<string, SignalApp>; range: RangeInfo } }
 export interface RuntimeRow {
   kind: string; subject: string; app: string; role: string; state: string; reason?: string | null;
-  reason_code?: string | null;
+  reason_code?: string | null; reasons?: Reasoned["reasons"];
   running?: number | null; desired?: number | null; rollout?: string | null; version?: string | null;
   sampled_at?: string; cells?: string[]; uptime_pct?: number | null; budget_left_pct?: number | null;
   below_slo?: boolean;

@@ -1,6 +1,6 @@
 "use client";
 // app/admin/platform/apps/_app/parts.tsx — AA-1300: the small pieces the four app bodies share (links, the commit link,
-// label / value rows with a tooltip that says where the value comes from, problems). Moved out of AppsBoard.tsx (AA-884).
+// label / value rows with a tooltip that says where the value comes from, problems).
 
 import { AlertTriangle, ExternalLink, GitCommitHorizontal } from "lucide-react";
 import { Badge, K, SPACE, TYPE, mono, sans, useT } from "../../../../_kit";

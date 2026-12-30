@@ -259,7 +259,7 @@ def _window_minutes(rules: dict, kind: str) -> Optional[int]:
 
 def verdict_items(data: dict) -> list[dict]:
     """The Needs-attention rows of the alerting burns (``verdict._EXTRA_ITEMS``). Pure."""
-    from api.services.ops_status.verdict import PAGES, RUNBOOK_INCIDENT, RUNBOOK_ROLLBACK, _item
+    from api.services.ops_status.verdict import PAGES, RUNBOOK_INCIDENT, RUNBOOK_ROLLBACK, _item, app_link
 
     rules = data.get("rules") or {}
     out = []
@@ -281,6 +281,6 @@ def verdict_items(data: dict) -> list[dict]:
                          detail_msg={"key": "slo_burn_detail", "bad": b["bad"], "events": b["events"],
                                      "basis": "requests" if r["basis"] == "requests" else "samples",
                                      "target": r["target_pct"], "budget_left": r.get("budget_left_pct")},
-                         links=[("App health", PAGES["apps"]), ("Rollback runbooks", RUNBOOK_ROLLBACK),
+                         links=[app_link(r["app"]), ("Rollback runbooks", RUNBOOK_ROLLBACK),
                                 ("Incident response", RUNBOOK_INCIDENT), ("Settings", PAGES["settings"])]))
     return out

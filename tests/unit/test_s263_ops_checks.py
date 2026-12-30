@@ -127,7 +127,7 @@ def test_render_subject_is_short_ascii(monkeypatch):
     subject, text = ops_checks.render(f)
     assert subject == "[AA-CIS dev] Ops check: Database role near its connection limit"
     assert len(subject) <= 100 and subject.isascii()
-    assert "crm_app 6/6" in text and "/admin/platform/apps" in text and '"pct": 100.0' in text
+    assert "crm_app 6/6" in text and "/admin/overview?tab=reference" in text and '"pct": 100.0' in text
 
 
 # ── alerting ───────────────────────────────────────────────────────────────────────────────────

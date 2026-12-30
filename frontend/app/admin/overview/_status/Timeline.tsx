@@ -12,6 +12,8 @@ import {
   type Delivery, type EventRow, type PipelineRow, type RangeInfo, type Section, type SourceRow, type View,
   type SetView,
 } from "@/lib/opsStatus";
+import { PLATFORM_APP_IDS } from "@/lib/apps";
+import { appHealthQuery } from "@/lib/opsStatusTabs";
 import { PageLink } from "../../../_kit/PageLink";
 import { Card, ChipFilter, ClampText, NotMeasured, WhenUp, rowWrap, small, useST, type ST } from "./ui";
 import { useWords, type StatusWords } from "./words";
@@ -219,7 +221,7 @@ export function SourcesCard({ rows, staleFactor, pipelines = [] }: {
 }
 
 const DRILL: { key: Parameters<ST>[0]; href: string }[] = [
-  { key: "lAppHealth", href: "/admin/platform/apps" }, { key: "lJobs", href: "/admin/jobs" },
+  { key: "lJobs", href: "/admin/jobs" },
   { key: "lAi", href: "/admin/ai-gateway" }, { key: "lSpend", href: "/admin/spend" },
   { key: "lDelivery", href: "/admin/platform/delivery" }, { key: "lCoverage", href: "/admin/data-coverage" },
   { key: "lTenants", href: "/admin/tenants" }, { key: "lReports", href: "/admin/reports" },
@@ -230,9 +232,14 @@ const DRILL: { key: Parameters<ST>[0]; href: string }[] = [
 
 export function DrillLinks() {
   const t = useST();
+  const w = useWords();
   return (
     <Card title={t("drillTitle")} testId="status-drill">
       <div style={rowWrap}>
+        {PLATFORM_APP_IDS.map((id) => (
+          <PageLink key={id} href={`/admin/overview?${appHealthQuery("", id)}`} style={{ ...small, color: K.accentDeep, fontWeight: 600 }}>
+            {`${t("lAppHealth")}: ${w.app(id)}`}</PageLink>
+        ))}
         {DRILL.map((d) => (
           <PageLink key={d.href} href={d.href} style={{ ...small, color: K.accentDeep, fontWeight: 600 }}>
             {t(d.key) as string}</PageLink>

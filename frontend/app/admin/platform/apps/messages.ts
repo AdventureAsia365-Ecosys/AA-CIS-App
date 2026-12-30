@@ -1,20 +1,11 @@
-// app/admin/platform/apps/messages.ts — AA-994: Platform › Apps in English and Vietnamese. App names come from
-// lib/apps.messages.ts, status words from lib/platform.messages.ts; API text (status reasons, problems, notes,
-// errors, job kinds, stages) stays as sent.
+// app/admin/platform/apps/messages.ts — AA-994: App health of one app (the drawer of Ecosystem status) in English and
+// Vietnamese. App names come from lib/apps.messages.ts, status words from lib/platform.messages.ts, status reasons and
+// problems from lib/healthReasons.messages.ts (AA-1300); error names, job kinds and stages stay as sent.
 
 import { defineMessages } from "../../../_kit/core/i18n";
 
 export const APPS = defineMessages(
   {
-    title: "Apps",
-    description:
-      "Health and the running commit of each app in the ecosystem, read only. An app's status is the worse of its own health check and its traffic over the last 24 hours — the same rule as the Overview page. Built when you open the page (cached 60 s); nothing polls in the background.",
-    refreshTitle: "Ask every app again now (skips the 60 s cache)",
-    checking: "Checking…",
-    refresh: "Refresh",
-    loadError: "Could not load the apps",
-    refreshFailed: (msg: string) => `Refresh failed: ${msg}. Showing the previous answer.`,
-    unknownError: "unknown error",
     built: (when: string) => `Built ${when}`,
     fromCache: " (from the 60 s cache)",
     noCommit: "no commit reported",
@@ -48,6 +39,12 @@ export const APPS = defineMessages(
     differs: "differs",
     rev: (n: number) => `rev ${n}`,
     running: (n: number) => `${n} running`,
+    nQueued: (n: number) => `${n} queued`,
+    gateWaves: (n: number) => `${n} rerun wave${n === 1 ? "" : "s"} open`,
+    gateRunning: (n: number, kind: string) => `${n} ${kind} job${n === 1 ? "" : "s"} running (a deploy would break it)`,
+    gateDue: (n: number, kind: string) => `${n} ${kind} job${n === 1 ? "" : "s"} due within 15 min`,
+    gateScript: (id: string, age: number) => `script ${id} running in a container (last seen ${age} s ago)`,
+    gateScriptsUnread: "could not read whether a script runs in the containers",
     noTraffic: "Traffic numbers (AWS CloudWatch) are not available right now.",
     noTrafficNumbers: "no traffic numbers collected for this app, alarms only",
     trafficTitle: (src: string, resources: string, hours: number) => `AWS CloudWatch, ${src} ${resources}, last ${hours} hours`,
@@ -88,6 +85,11 @@ export const APPS = defineMessages(
     callsSince: (n: number, since: string, stages: string) =>
       `${n} call${n === 1 ? "" : "s"} since ${since} on the customer-facing stages (${stages}).`,
     calls: (n: number) => `${n} calls`,
+    utcMidnight: "UTC midnight",
+    profileCap: (cap: string) => `Daily cap ${cap} from its app profile (AI gateway › App profiles).`,
+    noProfileCap: "No cap in its app profile: TripPlanner uses its built-in daily cap on its customer-facing stages. Set a "
+      + "daily budget on AI gateway › App profiles to control it.",
+    noHealthCheck: "TripPlanner has no health check yet, so its status comes from its traffic (AWS CloudWatch, last 24 hours).",
     frontends: "Frontends",
     frontendsNote: "The web frontends do not report their version yet, so only links are shown here.",
     noVersion: "version not reported yet",
@@ -99,15 +101,6 @@ export const APPS = defineMessages(
     drawerUnknown: "This link names an app the console does not know. Close this panel and choose an app from the list.",
   },
   {
-    title: "Ứng dụng",
-    description:
-      "Sức khoẻ và commit đang chạy của từng ứng dụng trong hệ sinh thái, chỉ xem. Trạng thái của một ứng dụng là mức xấu hơn giữa kiểm tra sức khoẻ của chính nó và lưu lượng 24 giờ qua — cùng quy tắc với trang Tổng quan. Dữ liệu dựng khi mở trang (lưu đệm 60 giây); không có gì tự hỏi lại ở nền.",
-    refreshTitle: "Hỏi lại mọi ứng dụng ngay (bỏ qua bộ nhớ đệm 60 giây)",
-    checking: "Đang kiểm tra…",
-    refresh: "Làm mới",
-    loadError: "Không tải được danh sách ứng dụng",
-    refreshFailed: (msg: string) => `Làm mới thất bại: ${msg}. Đang hiển thị câu trả lời trước đó.`,
-    unknownError: "lỗi không rõ",
     built: (when: string) => `Dựng lúc ${when}`,
     fromCache: " (từ bộ nhớ đệm 60 giây)",
     noCommit: "không có commit nào được báo",
@@ -141,6 +134,12 @@ export const APPS = defineMessages(
     differs: "khác",
     rev: (n: number) => `rev ${n}`,
     running: (n: number) => `${n} đang chạy`,
+    nQueued: (n: number) => `${n} đang xếp hàng`,
+    gateWaves: (n: number) => `${n} wave chạy lại đang mở`,
+    gateRunning: (n: number, kind: string) => `${n} job ${kind} đang chạy (deploy sẽ làm hỏng job)`,
+    gateDue: (n: number, kind: string) => `${n} job ${kind} đến hạn trong 15 phút tới`,
+    gateScript: (id: string, age: number) => `script ${id} đang chạy trong container (thấy lần cuối ${age} giây trước)`,
+    gateScriptsUnread: "không đọc được có script nào đang chạy trong container hay không",
     noTraffic: "Hiện chưa có số liệu lưu lượng (AWS CloudWatch).",
     noTrafficNumbers: "ứng dụng này chưa thu số liệu lưu lượng, chỉ có cảnh báo",
     trafficTitle: (src: string, resources: string, hours: number) => `AWS CloudWatch, ${src} ${resources}, ${hours} giờ qua`,
@@ -181,6 +180,11 @@ export const APPS = defineMessages(
     callsSince: (n: number, since: string, stages: string) =>
       `${n} cuộc gọi từ ${since} ở các stage phục vụ khách (${stages}).`,
     calls: (n: number) => `${n} cuộc gọi`,
+    utcMidnight: "0 giờ UTC",
+    profileCap: (cap: string) => `Hạn mức ngày ${cap} lấy từ hồ sơ ứng dụng (Cổng AI › Hồ sơ ứng dụng).`,
+    noProfileCap: "Hồ sơ ứng dụng chưa có hạn mức: TripPlanner dùng hạn mức ngày có sẵn trong code cho các stage phục vụ khách. "
+      + "Đặt ngân sách ngày ở Cổng AI › Hồ sơ ứng dụng để kiểm soát.",
+    noHealthCheck: "TripPlanner chưa có kiểm tra sức khoẻ, nên trạng thái lấy từ lưu lượng (AWS CloudWatch, 24 giờ qua).",
     frontends: "Frontend",
     frontendsNote: "Các frontend web chưa báo phiên bản, nên ở đây chỉ có đường dẫn.",
     noVersion: "chưa báo phiên bản",

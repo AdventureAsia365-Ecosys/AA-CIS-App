@@ -3,10 +3,10 @@
 // 5-minute sampler reads (acp_shared.ops_sample), its rollout, version, the uptime strip of the range and the uptime
 // against the objective (cis.ops.status_uptime_slo_pct) with the error budget left; TripPlanner's Lambda functions and
 // Vercel web are rows that say "not measured yet". Filter (all / needs attention / healthy / no sample), app filter,
-// sortable columns; the filter and the sort live in the URL.
+// sortable columns; an app name opens its App health drawer (AA-1300); the filter and the sort live in the URL.
 
-import Link from "next/link";
-import { Badge, DataTable, K, SegmentedControl, type ColumnDef, type Tone, SPACE } from "../../../_kit";
+import { Badge, Button, DataTable, K, SegmentedControl, type ColumnDef, type Tone, SPACE } from "../../../_kit";
+import { isPlatformAppId } from "@/lib/apps";
 import {
   RUNTIME_FILTERS, fmtPct, inApps, levelTone, runtimeMatches, shortSha, sortingParam, tableSorting,
   withSort, type RuntimeFilter, type RuntimeRow, type Section, type View, type SetView,
@@ -47,12 +47,15 @@ function stateCell(r: RuntimeRow, t: ST, w: StatusWords) {
   );
 }
 
-function columns(t: ST, w: StatusWords, slo: number): ColumnDef<RuntimeRow>[] {
+function columns(t: ST, w: StatusWords, slo: number, openApp: (id: string) => void): ColumnDef<RuntimeRow>[] {
   return [
     { id: "service", header: t("colService"), accessorFn: (r) => r.subject,
       cell: ({ row }) => (<span style={{ display: "grid" }}><b style={{ color: K.ink, overflowWrap: "anywhere" }}>
         {row.original.subject}</b><span style={small}>{row.original.role}</span></span>) },
-    { id: "app", header: t("colApp"), accessorFn: (r) => w.app(r.app) },
+    { id: "app", header: t("colApp"), accessorFn: (r) => w.app(r.app),
+      cell: ({ row: { original: r } }) => !isPlatformAppId(r.app) ? w.app(r.app)
+        : <Button variant="ghost" size="sm" title={`${t("lAppHealth")}: ${w.app(r.app)}`} onClick={() => openApp(r.app)}>
+            {w.app(r.app)}</Button> },
     { id: "state", header: t("colState"), accessorFn: (r) => r.state, cell: ({ row }) => stateCell(row.original, t, w) },
     { id: "tasks", header: t("colTasks"), accessorFn: (r) => r.running ?? null,
       cell: ({ row }) => row.original.desired != null ? `${row.original.running ?? 0}/${row.original.desired}` : "—" },
@@ -73,15 +76,14 @@ const FILTER_KEY: Readonly<Record<RuntimeFilter, "svcAll" | "svcAttention" | "sv
   all: "svcAll", attention: "svcAttention", healthy: "svcHealthy", no_sample: "svcNoSample",
 };
 
-export function ServicesCard({ section, view, setView }: {
+export function ServicesCard({ section, view, setView, openApp }: {
   section: Section<{ slo_pct: number; rows: RuntimeRow[] }>; view: View; setView: SetView;
+  openApp: (id: string) => void;
 }) {
   const t = useST();
   const w = useWords();
   return (
-    <Card title={t("servicesTitle")} testId="status-services" asOf={section.as_of} refreshS={section.refresh_s}
-      actions={<Link href="/admin/platform/apps" style={{ ...small, color: K.accentDeep, fontWeight: 600 }}>
-        {t("lAppHealth")}</Link>}>
+    <Card title={t("servicesTitle")} testId="status-services" asOf={section.as_of} refreshS={section.refresh_s}>
       <WhenUp section={section.data ? { ...section, status: "ok" } : section}>
         {(d) => {
           const scoped = d.rows.filter((r) => inApps(r.app, view.apps));
@@ -95,7 +97,7 @@ export function ServicesCard({ section, view, setView }: {
                   value={view.svc} onChange={(f) => setView({ svc: f })} testId="status-svc-filter"
                   options={RUNTIME_FILTERS.map((f) => ({ value: f, label: t(FILTER_KEY[f]), count: count(f) }))} />
               </div>
-              <DataTable<RuntimeRow> tableId="status-services" data={rows} columns={columns(t, w, d.slo_pct)}
+              <DataTable<RuntimeRow> tableId="status-services" data={rows} columns={columns(t, w, d.slo_pct, openApp)}
                 getRowId={(r) => `${r.kind}:${r.subject}`} searchable={false} paginate={false} compact
                 tableMinWidth={860} sorting={tableSorting(view.sort.svc)}
                 onSortingChange={(s) => setView((v) => ({ sort: withSort(v.sort, "svc", sortingParam(s)) }))} />

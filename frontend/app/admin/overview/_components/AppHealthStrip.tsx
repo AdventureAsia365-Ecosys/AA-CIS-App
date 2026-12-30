@@ -3,13 +3,14 @@
 // AA-858 — "Apps health — last 24 hours": one tile per app (CIS, TripPlanner, Booking, Partner CRM) with a plain status,
 // requests, server errors, response time and a 24-bar hourly chart (requests vs errors). Numbers come from
 // AWS CloudWatch through GET /admin/overview/ops (cached 5 min server-side). Source texts: ./sources.ts.
-// S243 — the pill and the reason are `overall`: the same verdict /admin/platform/apps shows (backend
+// S243 — the pill and the reason are `overall`: the same verdict the App health drawer shows (backend
 // api/services/app_health.py, worst of the app's own health check and this traffic), with the same words.
 // AA-1127 C3: the Partner CRM tile (kind "probe") has no traffic numbers: its health check and alarms only.
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { CHART_TOOLTIP, K, useLang, useT, SPACE, TYPE, negSpace } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import { BOOKING_ADMIN_URL, TRIPPLANNER_URL } from "../../../../lib/apps";
+import { reasonText } from "../../../../lib/healthReasons";
 import { basisText } from "../../../../lib/platform";
 import { BASIS_MESSAGES } from "../../../../lib/platform.messages";
 import { OPS } from "./ops.messages";
@@ -165,7 +166,7 @@ function AppTile({ app }: { app: AppHealth }) {
         <AppStatusPill status={app.overall?.status} state={app.state} />
       </div>
       <div style={{ fontSize: TYPE.caption, color: K.body }}>
-        {app.overall?.reason ?? app.state_reason}
+        {reasonText(app.overall ?? { reason: app.state_reason, reasons: app.state_reasons }, lang)}
         {app.partial && t("stillArriving")}
         {app.overall && app.overall.basis.length > 0 && (
           <span style={{ color: K.muted }}> · {basisText(app.overall.basis, BASIS_MESSAGES[lang])}</span>

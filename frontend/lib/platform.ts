@@ -1,5 +1,5 @@
 // frontend/lib/platform.ts
-// AA-884 (S241 GĐ7 / GĐ8 / GĐ10) — response types and small formatters for the Platform › Apps,
+// AA-884 (S241 GĐ7 / GĐ8 / GĐ10) — response types and small formatters for App health,
 // Audit log and Cost per app pages. The shapes mirror the backend exactly:
 //   GET /admin/platform/apps            api/services/platform_apps.py  collect_apps()
 //   GET /admin/platform/audit           api/services/platform_audit.py list_audit()
@@ -9,11 +9,13 @@
 // Browser calls go through the same-origin BFF /api/admin/[...path] (lib/rbac.ts: "platform" is
 // admin only; cost-explorer is open to staff at the BFF and re-checked by the backend, spend.*).
 
+import type { Reasoned } from "./healthReasons.ts";
+
 // ── Apps ──────────────────────────────────────────────────────────────────────────────────────
 
 export type AppStatus = "ok" | "degraded" | "down" | "unknown";
 
-/** S243 — the ONE wording of an app status, used by /admin/platform/apps and the /admin/overview tiles alike. */
+/** S243 — the ONE wording of an app status, used by the App health drawer and the app rows of /admin/overview. */
 export const APP_STATUS_LABEL: Record<AppStatus, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
   ok: { label: "Healthy", tone: "success" },
   degraded: { label: "Needs a look", tone: "warning" },
@@ -22,7 +24,7 @@ export const APP_STATUS_LABEL: Record<AppStatus, { label: string; tone: "success
 };
 
 /** api/services/app_health.py overall_status(): the status both pages show, and what it is based on. */
-export interface AppHealthVerdict {
+export interface AppHealthVerdict extends Reasoned {
   status: AppStatus;
   reason: string;
   basis: string[];
@@ -73,7 +75,7 @@ export interface AppTraffic {
 
 interface CardHealth {
   /** the app's own check (null: TripPlanner has none) */
-  probe?: { status: AppStatus; reason: string } | null;
+  probe?: ({ status: AppStatus; reason: string } & Reasoned) | null;
   traffic?: AppTraffic | null;
   /** the one status of the app (also on the Overview tile) */
   overall?: AppHealthVerdict;
@@ -102,6 +104,9 @@ export interface DeployGate {
   /** Queued rows of a deploy-blocking kind due within 15 min (they also block). */
   blocking_due?: Record<string, number>;
   blocked_by?: string[];
+  /** ECS exec scripts running now (null: could not be read, `exec_scripts_error` says so). */
+  exec_scripts?: { run_id: string; age_s: number }[] | null;
+  exec_scripts_error?: string | null;
 }
 
 export interface CisCard extends CardHealth {
