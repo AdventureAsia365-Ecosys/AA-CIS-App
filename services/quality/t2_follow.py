@@ -79,9 +79,10 @@ NOTICE_OVER_CAP = "tour.copy_refresh_waits"
 # The admin bell (the spend budget bell row of shared/cost_guard, entity per month and threshold).
 ALERT_EVENT = "spend_budget_alert"
 
-# The newest copy each agency has of the tour, from any version of its key (AA-1493: ``older_version`` = written from a
-# version that Replace took off sale), not rejected / failed, written before $2, with what the
-# decision needs. Table and column names: root docs/architecture/db-schema-reference.md.
+# The newest usable copy each agency has of the tour, from any version of its key (AA-1493: ``older_version`` = written
+# from a version that Replace took off sale), written before $2, with what the decision needs. Rejected / failed ones
+# are skipped before the pick: the agency's page still shows the copy before them. Table and column names: root
+# docs/architecture/db-schema-reference.md.
 COPIES_SQL = f"""
     SELECT * FROM (
         SELECT DISTINCT ON (v.tenant_id)
@@ -96,9 +97,10 @@ COPIES_SQL = f"""
           {SAME_TOUR_JOIN}
           JOIN shared.tenants tn ON tn.tenant_id = v.tenant_id
           LEFT JOIN acp_shared.fact_sheet fs ON fs.fs_id = v.fs_id
+         WHERE v.status NOT IN ('rejected', 'failed')
          ORDER BY v.tenant_id, v.created_at DESC, v.version_number DESC
     ) c
-     WHERE c.created_at <= $2::timestamptz AND c.status NOT IN ('rejected', 'failed')
+     WHERE c.created_at <= $2::timestamptz
      ORDER BY c.created_at, c.version_id"""
 
 # The served Master row of the tour (the placeholder text of a new pending version, like trigger_rewrite).

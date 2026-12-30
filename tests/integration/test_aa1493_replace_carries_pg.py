@@ -27,7 +27,7 @@ from services.tour_sync import registry  # noqa: E402
 from shared.repository.raw_tour_repository import RawTourRepository  # noqa: E402
 from test_aa1428_tour_change_follow_db import MASTER, OnePool, _version  # noqa: E402
 from test_aa1428_tour_change_follow_db import conn  # noqa: E402,F401  (the fixture)
-from test_aa1442_t2_follow_db import _agency, _copy, _follow, _shape  # noqa: E402
+from test_aa1442_t2_follow_db import _agency, _copy, _follow, _shape, _store_follow  # noqa: E402
 
 NAME, COMPANY = "Zz1493 Lumen Lake Walk", "Zz1493 Orrin Trails Co., Ltd"
 SHEET = {"src_name": NAME, "country": "Vietnam", "duration": "2 days", "src_itineraries": "Day 1: Velmora",
@@ -213,3 +213,60 @@ async def test_the_follow_rewrites_the_copy_of_the_old_version_as_the_tour_on_sa
         "SELECT id FROM gold_aa_internal.published_tours WHERE tour_id = $1::uuid", new))
     again = await _follow(conn, new)                                         # the new rewrites run: nothing twice
     assert again["counts"]["in_flight"] == 2 and again["counts"]["queued"] == 0
+
+
+async def _failed_after(conn, tour: str, agency: str, status: str) -> str:  # noqa: F811
+    """A later version of the agency's copy that never reached its page."""
+    later = await _copy(conn, tour, agency, status=status)
+    await conn.execute("UPDATE gold_aa_internal.tenant_tour_versions SET version_number = 2, created_at = created_at + "
+                       "interval '1 day' WHERE id = $1::uuid", later)
+    return later
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", ["failed", "rejected"])
+async def test_a_failed_or_rejected_version_does_not_hide_the_copy_the_page_shows(conn, status):  # noqa: F811
+    await _shape(conn)
+    old, agency = await _live(conn), await _agency(conn)
+    shown = await _copy(conn, old, agency, status="approved")
+    await _failed_after(conn, old, agency, status)
+    new = (await _replace(conn, old)).tour_id
+    await _publish(conn, new)
+    assert await _check(conn, "agency_copy_not_marked") == (1, [new])            # nobody was told yet
+    assert await _check(conn, "agency_copy_older_than_tour") == (1, [shown])
+
+    change = await _master_change(conn, new)
+    assert [m["object_id"] for m in (await sf.fan_out(conn, change))["marked"]] == [shown]
+    assert await _check(conn, "agency_copy_not_marked") == (0, [])
+    out = await _follow(conn, new)
+    assert out["decided"] == [shown] and out["counts"]["queued"] == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", ["failed", "rejected"])
+async def test_a_follow_that_failed_or_was_rejected_is_not_paid_again_by_a_recheck(conn, status):  # noqa: F811
+    await _shape(conn)
+    old, agency = await _live(conn), await _agency(conn)
+    shown = await _copy(conn, old, agency, status="approved")
+    new = (await _replace(conn, old)).tour_id
+    await _publish(conn, new)
+    change = await _master_change(conn, new)
+    await sf.fan_out(conn, change)
+    jobs = "SELECT count(*) FROM shared.job WHERE kind = 't2_rewrite'"
+    before = await conn.fetchval(jobs)
+
+    await _store_follow(conn, new, {"decided": []})  # a follow that did not see the copy
+    assert await _check(conn, "agency_copy_not_followed") == (1, [new])
+    out = await _follow(conn, new)
+    await conn.execute("DELETE FROM shared.job WHERE kind = 'source_fanout' AND payload ->> 'tour_id' = $1", new)
+    await _store_follow(conn, new, out)
+    (queued,) = out["queued"]
+    await conn.execute("UPDATE gold_aa_internal.tenant_tour_versions SET status = $2 WHERE id = $1::uuid",
+                       queued["new_version_id"], status)
+
+    assert await _check(conn, "agency_copy_older_than_tour") == (1, [shown])  # the page still shows it: listed
+    assert await _check(conn, "agency_copy_not_marked") == (0, [])
+    assert await _check(conn, "agency_copy_not_followed") == (0, [])          # so the paid repair does not list it
+    again = await sf.fan_out(conn, change)                                   # the $0 re-check
+    assert [m["object_id"] for m in again["bumped"]] == [shown] and again["marked"] == []
+    assert await conn.fetchval(jobs) == before + 1

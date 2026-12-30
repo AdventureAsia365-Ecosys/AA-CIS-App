@@ -172,7 +172,8 @@ SAME_TOUR_JOIN = """JOIN silver_aa_internal.raw_tours copied ON copied.tour_id =
                 OR (changed.source_status = 'active' AND changed.deleted_at IS NULL
                     AND copied.source_key = changed.source_key))"""
 
-# T2: each tenant's newest version of the tour (any version of its key), not rejected / failed, written before $2. The
+# T2: each tenant's newest usable version of the tour (any version of its key), written before $2. Rejected / failed
+# ones are skipped before the pick, as catalog.v_tenant_tour_v1 does: the page still shows the copy before them. The
 # mark names the tour that changed, so it is listed on the tour staff see.
 T2_SQL = f"""
     SELECT * FROM (
@@ -185,9 +186,10 @@ T2_SQL = f"""
           JOIN gold_aa_internal.published_tours pt ON pt.id = ttv.published_tour_id
           {SAME_TOUR_JOIN}
           LEFT JOIN acp_shared.fact_sheet fs ON fs.fs_id = ttv.fs_id
+         WHERE ttv.status <> ALL($3::text[])
          ORDER BY ttv.tenant_id, ttv.created_at DESC, ttv.version_number DESC
     ) v
-     WHERE v.object_created_at <= $2::timestamptz AND v.status <> ALL($3::text[])
+     WHERE v.object_created_at <= $2::timestamptz
      ORDER BY v.object_created_at, v.object_id"""
 
 # T9: the stored pieces citing an atom of the set: the tour's atoms ($1, NULL = none) or the named atom ids ($2), by

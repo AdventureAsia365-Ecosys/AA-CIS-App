@@ -24,15 +24,15 @@ AGENCY = Repair("person", "Content studio", "The agency decides: it asks for a n
                 "Đại lý quyết định: yêu cầu bản mới hoặc giữ nội dung của mình.")
 
 # The newest usable copy each agency has of each tour, whichever version of the tour it was written from (AA-1493: a
-# replaced tour keeps its key, and the agency's page keeps the copy of the old version).
+# replaced tour keeps its key, and the agency's page keeps the copy of the old version). A rejected / failed version is
+# skipped before the pick: the page still shows the copy before it.
 COPIES = """copy AS (
-        SELECT * FROM (
-            SELECT DISTINCT ON (v.tenant_id, crt.source_key) v.id, crt.source_key, v.created_at, v.status, v.qa_status
-              FROM gold_aa_internal.tenant_tour_versions v
-              JOIN gold_aa_internal.published_tours cpt ON cpt.id = v.published_tour_id
-              JOIN silver_aa_internal.raw_tours crt ON crt.tour_id = cpt.tour_id
-             ORDER BY v.tenant_id, crt.source_key, v.created_at DESC, v.version_number DESC) c
-         WHERE c.status NOT IN ('rejected', 'failed'))"""
+        SELECT DISTINCT ON (v.tenant_id, crt.source_key) v.id, crt.source_key, v.created_at, v.status, v.qa_status
+          FROM gold_aa_internal.tenant_tour_versions v
+          JOIN gold_aa_internal.published_tours cpt ON cpt.id = v.published_tour_id
+          JOIN silver_aa_internal.raw_tours crt ON crt.tour_id = cpt.tour_id
+         WHERE v.status NOT IN ('rejected', 'failed')
+         ORDER BY v.tenant_id, crt.source_key, v.created_at DESC, v.version_number DESC)"""
 # AA-1442: the newest follow of each tour (services/quality/t2_follow, stored in the source_fanout job result).
 FOLLOWS = """fol AS (
         SELECT DISTINCT ON (j.payload ->> 'tour_id') j.payload ->> 'tour_id' AS tour_id, j.created_at,
