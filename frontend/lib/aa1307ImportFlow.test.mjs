@@ -10,7 +10,7 @@ import {
   cardCounts, filesToSave, flowStep, nothingNew, overTourLimit, readyListLink, resultKind, showResult,
   sortChosen,
 } from "../app/admin/upload/importFiles.ts";
-import { inWindow } from "../app/admin/upload/importWindow.ts";
+import { sinceOf } from "../app/admin/upload/importWindow.ts";
 import { bringsTour, canConfirm } from "../app/admin/upload/stagingDecisions.ts";
 import { linkedTour } from "../app/admin/s1-rewrite/tourLink.ts";
 import { uploadFileName } from "./uploadFileName.ts";
@@ -100,13 +100,12 @@ test("a retry while duplicates are open keeps the review on screen, its picks, a
 
 test("Recent imports: the time window, and sortable columns", () => {
   const now = Date.parse("2026-12-25T12:00:00Z");
-  assert.equal(inWindow(null, "", now), true);
-  assert.equal(inWindow(null, "week", now), false);
-  assert.equal(inWindow("2026-12-25T01:00:00Z", "today", now), true);
-  assert.equal(inWindow("2026-12-20T12:00:00Z", "today", now), false);
-  assert.equal(inWindow("2026-12-20T12:00:00Z", "week", now), true);
+  assert.equal(sinceOf("", now), null);
+  assert.equal(sinceOf("an old link", now), null);
+  assert.equal(sinceOf("today", now), "2026-12-24T12:00:00.000Z");
+  assert.equal(sinceOf("week", now), "2026-12-18T12:00:00.000Z");
   const src = read("../app/admin/upload/RecentImports.tsx");
-  assert.equal(src.match(/enableSorting: false/g)?.length, 1, "only the import ID does not sort");
+  assert.equal(src.match(/enableSorting: false/g)?.length, 2, "only the import ID and the actions do not sort");
 });
 
 test("?tour_id= names one tour of the run list", () => {

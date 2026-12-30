@@ -1,5 +1,5 @@
 // frontend/lib/downloadHeaders.ts — AA-1197 (S299 live check O6): the extra response headers the admin BFF forwards for
-// the server-built downloads of AI & spend › Spend (a bill's CSV / PDF, the cost statement's CSV / PDF).
+// the server-built downloads of AI & spend › Spend (a bill's CSV / PDF, the cost statement's CSV / PDF), and for the report of one tour import (AA-1494).
 //
 // The BFF proxies forward Content-Type only (lib/proxyResponse.ts, a byte copy vendored by other apps, left as is).
 // For these paths alone the admin proxy (app/api/admin/[...path]/route.ts) also forwards Content-Disposition (the file
@@ -7,7 +7,7 @@
 // shape the backend writes, so nothing else from upstream reaches the browser. The page fetches same-origin, so it can
 // read them (no CORS exposure needed). Pure (no Next import) so node --test can load it.
 
-const DOWNLOAD_PATH = /^(aws-bills\/[a-z][a-z0-9_]{0,31}\/\d{4}-\d{2}\/(pdf|csv)|cost-statement\/\d{4}-\d{2}\/(pdf|csv))$/;
+const DOWNLOAD_PATH = /^(aws-bills\/[a-z][a-z0-9_]{0,31}\/\d{4}-\d{2}\/(pdf|csv)|cost-statement\/\d{4}-\d{2}\/(pdf|csv)|upload-history\/[0-9a-f-]{36}\/report\.csv)$/;
 const CHECKS: Readonly<Record<string, RegExp>> = {
   "content-disposition": /^attachment; filename="[A-Za-z0-9._-]{1,120}"$/,
   "x-pdf-seal": /^(sealed|match|mismatch|unsealed|unresolved|unavailable|not_closed)$/,
