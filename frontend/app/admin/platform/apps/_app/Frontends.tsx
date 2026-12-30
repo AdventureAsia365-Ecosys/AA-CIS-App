@@ -1,6 +1,6 @@
 "use client";
 // app/admin/platform/apps/_app/Frontends.tsx — the web frontend of each app: a link only, none reports its version yet.
-// AA-1300: on the Reference tab of the Ecosystem status page, and on the App health page while that page stays.
+// AA-1300: on the Reference tab of the Ecosystem status page.
 
 import { SPACE, Section, space, useT } from "../../../../_kit";
 import { APP_REGISTRY, PLATFORM_APP_IDS } from "@/lib/apps";

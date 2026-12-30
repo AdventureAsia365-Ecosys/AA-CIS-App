@@ -101,7 +101,7 @@ export function TripPlannerCapsSection() {
     <Section title={t("title")} description={t("description")} testId="cost-tp-caps"
       actions={<span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.md }}>
         <a href={STAGE_CAPS_HREF} style={{ fontSize: TYPE.caption, color: K.accentDeep }}>{t("editStageCaps")}</a>
-        <a href="/admin/platform/apps" style={{ fontSize: TYPE.caption, color: K.accentDeep }}>{t("open")}</a></span>}
+        <a href="/admin/overview?appHealth=tripplanner" style={{ fontSize: TYPE.caption, color: K.accentDeep }}>{t("open")}</a></span>}
       bodyStyle={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
       {q.isError && <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`} onRetry={() => void q.refetch()} />}
       {!q.isError && (q.isLoading || s) && (

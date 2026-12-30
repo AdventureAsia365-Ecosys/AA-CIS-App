@@ -28,6 +28,7 @@ from typing import Any, Optional
 import asyncpg
 import structlog
 
+from api.services.health_reasons import clean_reasons, say, told
 from api.services.issue_refs import clean
 from api.services.ops_status import store
 from api.services.ops_status.ranges import TimeRange
@@ -159,7 +160,7 @@ def app_tiles(series: dict, cards: dict[str, dict], acts: dict, health: dict[str
         api = card.get("api") or {}
         tiles.append({
             "app": app, "label": APP_LABELS[app],
-            "overall": card.get("overall") or {"status": "unknown", "reason": "App card not available"},
+            "overall": card.get("overall") or {"status": "unknown", **told(say("card_missing"))},
             "traffic": traffic,
             "deployed_sha": api.get("git_sha") if app == "cis" else card.get("git_sha"),
             "ready": ready_status(app, card),
@@ -207,7 +208,7 @@ def runtime_rows(samples: list[dict], latest: list[dict], rng: TimeRange, slo: f
             "kind": last["kind"], "subject": last["subject"], "app": last["app"] or v.get("app"),
             "role": v.get("role") or ("health check" if last["kind"] == "app_health" else last["kind"]),
             "state": "no_sample" if stale else last["state"], "reason": clean(v.get("reason"), 300),
-            "reason_code": service_reason_code(last["kind"], v),
+            "reason_code": service_reason_code(last["kind"], v), "reasons": clean_reasons(v.get("reasons")),
             "running": v.get("running"), "desired": v.get("desired"), "pending": v.get("pending"),
             "rollout": v.get("rollout"), "task_definition": v.get("task_definition"),
             "version": v.get("image_tag") or v.get("git_sha"), "sampled_at": last["sampled_at"].isoformat(),

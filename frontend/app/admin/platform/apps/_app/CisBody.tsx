@@ -4,7 +4,9 @@
 // CI guard) and schema readiness. AA-1300: a worker is "Worker n"; its full id (host:pid:suffix, a private host name) is
 // only behind the copy button.
 
-import { Badge, Fact, FactList, K, SPACE, mono, useT, type Tone } from "../../../../_kit";
+import { Badge, Fact, FactList, K, SPACE, mono, useLang, useT, type Tone } from "../../../../_kit";
+import { reasonParts } from "@/lib/healthReasons";
+import { READY_MESSAGES, readyWord } from "@/lib/healthReasons.messages";
 import type { CisCard, CisWorker, DeployGate } from "@/lib/platform";
 import { APPS } from "../messages";
 import { Field, Fields, Problems, ShaLink, mutedStyle } from "./parts";
@@ -23,6 +25,22 @@ function ParityBadge({ parity }: { parity: boolean | null }) {
   );
 }
 
+type T = ReturnType<typeof useT<typeof APPS.en>>;
+
+/** Why a deploy waits, from the gate's own numbers (shared/jobs/worker.py deploy_gate_status `blocked_by`); its English
+ *  text only when the numbers do not say all of it. */
+function gateReasons(gate: DeployGate, t: T): string[] {
+  const said = [
+    ...(gate.open_waves ? [t("gateWaves", gate.open_waves)] : []),
+    ...Object.entries(gate.blocking_running ?? {}).map(([kind, n]) => t("gateRunning", n, kind)),
+    ...Object.entries(gate.blocking_due ?? {}).map(([kind, n]) => t("gateDue", n, kind)),
+    ...(gate.exec_scripts ?? []).map((s) => t("gateScript", s.run_id, s.age_s)),
+    ...(gate.exec_scripts_error ? [t("gateScriptsUnread")] : []),
+  ];
+  const sent = gate.blocked_by ?? [];
+  return said.length === sent.length ? said : sent;
+}
+
 function Gate({ gate }: { gate: DeployGate | null }) {
   const t = useT(APPS);
   if (gate === null) return <span style={{ color: K.muted }}>{t("unreadable")}</span>;
@@ -30,12 +48,13 @@ function Gate({ gate }: { gate: DeployGate | null }) {
     return (
       <>
         <Badge tone="warning" dot={false}>{t("deployWaits")}</Badge>
-        <span style={mutedStyle}>{gate.blocked_by?.length ? gate.blocked_by.join("; ") : t("activeJobs", gate.active)}</span>
+        <span style={mutedStyle}>{gateReasons(gate, t).join("; ") || t("activeJobs", gate.active)}</span>
       </>
     );
   }
   // AA-993 G5: the jobs a deploy releases (info); the gate blocks only on an open wave or a deploy-blocking kind.
-  const released = Object.entries(gate.by_status).map(([s, n]) => `${n} ${s}`).join(", ");
+  const released = Object.entries(gate.by_status).map(([s, n]) =>
+    (s === "queued" ? t("nQueued", n) : s === "running" ? t("running", n) : `${n} ${s}`)).join(", ");
   return (
     <>
       <Badge tone="success" dot={false}>{t("safeToDeploy")}</Badge>
@@ -46,12 +65,13 @@ function Gate({ gate }: { gate: DeployGate | null }) {
 
 function Schema({ schema }: { schema: CisCard["schema"] }) {
   const t = useT(APPS);
+  const lang = useLang();
   return (
     <>
       <span style={{ fontFamily: mono }}>{schema.version ?? "—"}</span>
       <span style={mutedStyle}>{t("needs", schema.required ?? "—")}</span>
       {schema.status && schema.status !== "ok" && (
-        <Badge tone="danger" dot={false}>{schema.status.replace(/_/g, " ")}</Badge>
+        <Badge tone="danger" dot={false}>{readyWord(schema.status, READY_MESSAGES[lang])}</Badge>
       )}
     </>
   );
@@ -73,7 +93,10 @@ function WorkerLine({ worker, apiSha }: { worker: CisWorker; apiSha: string }) {
 
 export function CisBody({ card }: { card: CisCard }) {
   const t = useT(APPS);
+  const lang = useLang();
   const workers = card.workers ?? [];
+  // the check's reason is exactly the list of problems when there are some
+  const problems = card.problems?.length ? reasonParts(card.probe, lang) ?? card.problems : [];
   return (
     <>
       <Fields>
@@ -97,7 +120,7 @@ export function CisBody({ card }: { card: CisCard }) {
           ))}
         </FactList>
       )}
-      <Problems items={card.problems ?? []} />
+      <Problems items={problems} />
     </>
   );
 }

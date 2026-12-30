@@ -538,7 +538,7 @@ shows only when the role may open its page).
 One console (`aa-cis-frontend`). The nav model is plain data in `frontend/lib/adminIa.ts` (`ADMIN_IA`; icons added
 in `frontend/app/_kit/adminNav.tsx`), seven groups (d13) plus Trade (d9, AA-1037), each folding on its own (kit
 NavGroup, S264; no sections, no footer Settings entry):
-- **Home** — Overview, App health (`/admin/platform/apps`), Reports, Data coverage;
+- **Home** — Overview (App health of one app is its drawer since AA-1300), Reports, Data coverage;
 - **Tenants** — Directory (`/admin/tenants`, a row opens **Tenant 360**, a route since AA-1039 R6 rest:
   `/admin/tenants/<id>[?tab=cost]`, panel in `tenants/_components/TenantDetail.tsx`; an old `?tenant=<id>` link is
   replaced in the browser by the route. Since AA-1308 it is the kit RecordLayout with five tabs, Content, Usage & money,
@@ -822,8 +822,8 @@ entries; no deploy/scale button, no AWS/Vercel/GitHub write token):
   alerts topic and is refused on both, and the CIS ops e-mails go to the `alerts` rows only. Notes:
   `docs/implementation-notes/AA-913.md`, `docs/implementation-notes/AA-1171.md`.
 - **Pages** (admin only, kit + react-query, no polling; types in `frontend/lib/platform.ts`, links from
-  `frontend/lib/apps.ts` `APP_REGISTRY`): `/admin/platform/apps` (nav group **Apps**; one card per app, Refresh =
-  `?refresh=1`), `/admin/platform/audit` (People & access › **Audit log**; server filters, keyset "load older", chain
+  `frontend/lib/apps.ts` `APP_REGISTRY`): App health (retired as a page by AA-1300: `/admin/platform/apps` answers 307 to
+  `/admin/overview`, whose app rows open it in a drawer), `/admin/platform/audit` (People & access › **Audit log**; server filters, keyset "load older", chain
   badge; AA-1311: opens on **Changes** = `view=changes`, without the raw `staff.request` / `machine.request` rows, which
   are one click away under Everything; events in words and object links from `frontend/lib/auditEvents.ts`, an unknown key
   shown as it is; filters in the URL, one search `q` over who, event key, route and object id; Legacy badge for `legacy_unverified` rows, link to Booking's own audit log) and Cost per app (since AA-1039
@@ -879,8 +879,8 @@ administrator sets, it shows to whoever has Master Content, and a tour's workspa
 **Ecosystem status (AA-1140, S289).** `/admin/overview` is the Ecosystem status page (S285 advisory, mockup v2):
 three tabs since AA-1300 (`?tab=`, `frontend/lib/opsStatusTabs.ts`). **Now** fits one 1440x900 screen: one verdict with
 the first `cis.ops.status_now_items` Needs attention rows, open incidents, one row per app (a row opens App health of that app
-in a drawer, `?appHealth=<app id>`, `GET /admin/platform/apps/{app_id}`, the body shared with the App health page:
-`platform/apps/_app/`). **Trends**: golden-signal
+in a drawer, `?appHealth=<app id>`, `GET /admin/platform/apps/{app_id}`, code in `platform/apps/_app/`; the reason of a
+status is a code with its values, `api/services/health_reasons.py`, worded in EN and VI by `frontend/lib/healthReasons.ts`). **Trends**: golden-signal
 charts with deploy ticks, alarm bands, warn / critical lines and headroom, what changed, availability and error budget,
 job queues and the deploy gate, cost of the month, AI gateway spend against caps, agencies, the capacity forecast, saved
 views. **Reference**: the services grid with an uptime strip against the objective, external checks, shared resources,

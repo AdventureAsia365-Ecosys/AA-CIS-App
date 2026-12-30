@@ -14,10 +14,6 @@ const LEVEL: Record<string, { tone: Tone; color: string; label: "levelOk" | "lev
   cap_reached: { tone: "danger", color: K.danger, label: "levelCap" },
 };
 
-function capitalize(text: string): string {
-  return text ? text[0].toUpperCase() + text.slice(1) : text;
-}
-
 function SpendBar({ pct, color, label }: { pct: number | null; color: string; label: string }) {
   const w = Math.max(0, Math.min(100, pct ?? 0));
   return (
@@ -41,7 +37,8 @@ function Spend({ spend: s }: { spend: TpSpendToday }) {
         <Badge tone={level.tone} dot={false}>{s.pct_of_cap == null ? "—" : `${s.pct_of_cap} %`}</Badge>
       </div>
       <SpendBar pct={s.pct_of_cap} color={level.color} label={t(level.label)} />
-      <div style={noteStyle}>{t("callsSince", s.calls, s.since, s.stages.join(", "))} {capitalize(s.cap_label)}.</div>
+      <div style={noteStyle}>{t("callsSince", s.calls, s.since === "UTC midnight" ? t("utcMidnight") : s.since, s.stages.join(", "))}{" "}
+        {s.cap_usd == null ? t("noProfileCap") : t("profileCap", formatUsd(s.cap_usd))}</div>
       <TpStageCaps spend={s} testId="platform-tp-stage-caps" />
     </div>
   );
@@ -62,9 +59,10 @@ function SpendUnread({ card }: { card: TripPlannerCard }) {
 }
 
 export function TripPlannerBody({ card }: { card: TripPlannerCard }) {
+  const t = useT(APPS);
   return (
     <>
-      {card.note && <div style={noteStyle}>{card.note}</div>}
+      <div style={noteStyle}>{t("noHealthCheck")}</div>
       {card.spend_today ? <Spend spend={card.spend_today} /> : <SpendUnread card={card} />}
     </>
   );

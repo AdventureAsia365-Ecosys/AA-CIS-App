@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveAdminRoute } from "./adminIa.ts";
 import { nextViewQuery, parseView, resetViewQuery, RESET_VIEW } from "./opsStatus.ts";
 import {
   STATUS_DEFAULT_QUERY, STATUS_TABS, appHealthQuery, firstRows, openedViewQuery, rowHealth, samePart, stayOnTab, tabOf, tabQuery, tabStatusQuery,
@@ -102,10 +103,10 @@ test("the App health drawer has its own URL key: opening and closing keep the vi
   assert.ok(!("appHealth" in RESET_VIEW), "not part of the view: the API refuses a saved view with an unknown key");
 });
 
-test("App health: one body for the drawer and the page, real headings, no table name, no private host name", () => {
+test("App health: the drawer is its only place (the old page answers a redirect), no table name, no private host name", () => {
   const dir = "app/admin/platform/apps";
-  for (const f of [`${dir}/AppsBoard.tsx`, `${dir}/_app/AppDrawer.tsx`]) assert.match(read(f), /<AppBody card=/, f);
-  assert.match(read(`${dir}/AppsBoard.tsx`), /<h2 [^>]*>\{card\.label\}<\/h2>/);
+  assert.match(read(`${dir}/_app/AppDrawer.tsx`), /<AppBody card=/);
+  assert.equal(resolveAdminRoute("/admin/platform/apps"), "/admin/overview");
   assert.match(read(`${dir}/_app/AppDrawer.tsx`), /queryKey: \["platform-apps", id\]/);
   assert.match(read("app/admin/overview/_status/ReferenceTab.tsx"), /<FrontendsSection \/>/);
   assert.doesNotMatch(read(`${dir}/messages.ts`), /crm\.job|three web|Vercel/);

@@ -83,6 +83,7 @@ export const STATUS = defineMessages(
     healthCheck: "health check",
     healthNoCheck: "TripPlanner runs on Lambda and Vercel; the 5-minute sampler checks the health of CIS, Booking "
       + "and the partner CRM only.",
+    healthNotSampled: "no sample",
     healthNoSample: "No health check sample in the history window yet.",
     fewRequests: "too few requests to judge",
     vsPrevious: "vs previous period",
@@ -420,6 +421,7 @@ export const STATUS = defineMessages(
     healthCheck: "kiểm sức khoẻ",
     healthNoCheck: "TripPlanner chạy trên Lambda và Vercel; bộ lấy mẫu 5 phút chỉ kiểm sức khoẻ của CIS, Booking "
       + "và CRM đối tác.",
+    healthNotSampled: "chưa có mẫu",
     healthNoSample: "Chưa có mẫu kiểm sức khoẻ nào trong khoảng lịch sử.",
     fewRequests: "quá ít lượt gọi để đánh giá",
     vsPrevious: "so với kỳ trước",
@@ -544,7 +546,7 @@ export const STATUS = defineMessages(
       "job runner": "Bộ chạy job", database: "Database", "AI gateway": "Cổng AI", "nightly probe": "Probe hằng đêm",
     } as Record<string, string>)[name] ?? name,
     linkName: (name: string) => ({
-      "App health": "Sức khoẻ ứng dụng", "Incident response": "Xử lý sự cố", "Rollback runbooks": "Runbook rollback",
+      "App health": "Sức khoẻ ứng dụng", "Services and data": "Dịch vụ và dữ liệu", "Incident response": "Xử lý sự cố", "Rollback runbooks": "Runbook rollback",
       "Alerts catalogue": "Danh mục cảnh báo", Settings: "Cài đặt", Jobs: "Job", "Database operations": "Vận hành database",
       "AI gateway": "Cổng AI", Reports: "Báo cáo", Delivery: "Bàn giao",
     } as Record<string, string>)[name] ?? name,

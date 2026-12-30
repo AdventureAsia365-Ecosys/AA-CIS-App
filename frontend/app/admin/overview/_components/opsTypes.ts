@@ -1,6 +1,7 @@
 // app/admin/overview/_components/opsTypes.ts
 // AA-858 — response of GET /api/admin/overview/ops (backend api/services/ops_overview/). Every section is
 // either { status: "ok", ... } or { status: "unavailable", reason, message } — the card then shows `message`.
+import type { Reasoned } from "../../../../lib/healthReasons";
 import type { AppHealthVerdict } from "../../../../lib/platform";
 
 export interface Unavailable {
@@ -50,7 +51,8 @@ export interface AppHealth {
   alarms: AlarmBucket | null;
   state: HealthState;
   state_reason: string;
-  /** S243 — the app's one status, the same verdict /admin/platform/apps shows (backend app_health). */
+  state_reasons?: Reasoned["reasons"];
+  /** S243 — the app's one status, the same verdict the App health drawer shows (backend app_health). */
   overall?: AppHealthVerdict;
 }
 

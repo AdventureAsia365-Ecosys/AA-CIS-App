@@ -338,7 +338,7 @@ def what_failed(r: dict) -> tuple[str, Optional[int]]:
 
 def verdict_items(data: dict) -> list[dict]:
     """The Needs-attention rows of the external checks (``verdict._EXTRA_ITEMS``). Pure."""
-    from api.services.ops_status.verdict import PAGES, RUNBOOK_INCIDENT, _item
+    from api.services.ops_status.verdict import PAGES, RUNBOOK_INCIDENT, _item, app_link
 
     out = []
     for iid, sev, kind, r in items(data):
@@ -364,5 +364,5 @@ def verdict_items(data: dict) -> list[dict]:
                              since=r.get("checked_at"), source="external checks", detail_source=True,
                              msg={"key": "external_fails", "app": r["app"], "host": r["host"], "what": what,
                                   "code": code, "status": status, "sources": sources},
-                             links=[("App health", PAGES["apps"]), ("Incident response", RUNBOOK_INCIDENT)]))
+                             links=[app_link(r["app"]), ("Incident response", RUNBOOK_INCIDENT)]))
     return out

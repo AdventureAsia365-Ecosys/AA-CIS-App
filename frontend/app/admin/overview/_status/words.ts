@@ -4,8 +4,9 @@
 // app, a tile, a level or a service reason the same way in EN and VI.
 
 import { useMemo } from "react";
-import { useFormat } from "../../../_kit";
+import { useFormat, useLang } from "../../../_kit";
 import { APP_LABEL, type Msg, type ResourceTile, type RuntimeRow } from "@/lib/opsStatus";
+import { reasonText } from "@/lib/healthReasons";
 import { phrase, type Words } from "@/lib/opsStatusText";
 import { useST, type ST, type SKey } from "./ui";
 
@@ -66,6 +67,7 @@ export interface StatusWords {
 
 export function useWords(): StatusWords {
   const t = useST();
+  const lang = useLang();
   const { formatDateTime } = useFormat();
   return useMemo(() => {
     const { words, say } = makeWords(t, (iso) => formatDateTime(iso));
@@ -78,8 +80,8 @@ export function useWords(): StatusWords {
       tile: (tile) => (TILE_KEY[tile.id] ? t(TILE_KEY[tile.id]) : tile.label),
       unit: (tile) => words.unit(tile.id, tile.unit ?? ""),
       reason: (r) => (r.reason_code ? words.why(r.reason_code, r.running ?? null, r.desired ?? null) : null)
-        ?? r.reason ?? null,
+        ?? (reasonText(r, lang) || null),
       source: (source) => t("srcLabel", SOURCE_KEY[source] ? t(SOURCE_KEY[source]) : t("srcOther")),
     };
-  }, [t, formatDateTime]);
+  }, [t, lang, formatDateTime]);
 }

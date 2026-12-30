@@ -131,7 +131,7 @@ test("8. the seed only lists tabs the role's capabilities open, never admin", ()
   assert.equal("admin" in def.default_value, false);
   // AA-1309: Content Trace is part of Content quality now. The compiled default is a migration's and still names the old
   // tab, which the menu ignores (tabsForRole) and the API drops (role_tabs.RETIRED_TABS).
-  const retired = ["tenant-qa/trace"];
+  const retired = ["tenant-qa/trace", "platform/apps"];   // AA-1300: App health, a drawer of the overview tab
   for (const tab of retired) assert.equal(TAB_IDS.includes(tab), false, tab);
   for (const [role, tabs] of Object.entries(def.default_value)) {
     for (const tab of tabs.filter((x) => !retired.includes(x))) {

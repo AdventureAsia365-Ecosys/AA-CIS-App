@@ -1,7 +1,7 @@
 "use client";
 // app/admin/platform/apps/_app/AppDrawer.tsx — AA-1300: App health of one app in a drawer of the Ecosystem status page
 // (a row of its Now tab, or a link with ?appHealth=<id>). Closed = no request. Open = GET /api/admin/platform/apps/{id}
-// (the 60 s Redis cache of the App health page; no poller), and the CRM's jobs only for the CRM. `id` comes from the URL,
+// (60 s Redis cache; no poller), and the CRM's jobs only for the CRM. `id` comes from the URL,
 // so an unknown one says so and asks nothing. The page is ops.read, this read is staff.read at the BFF: a custom role
 // may hold only the first, and then reads that its role cannot open this.
 

@@ -45,6 +45,7 @@ import structlog
 from api.core import readiness
 from api.core.app_registry import APPS, TP_ONLINE_STAGES
 from api.services import app_health, spend_rules_view
+from api.services.health_reasons import say, text, told
 
 logger = structlog.get_logger()
 
@@ -92,7 +93,7 @@ async def _cis_card(pool: Any) -> dict:
     card: dict[str, Any] = {"id": "cis", "label": info.label, "repo_url": info.repo_url,
                             "api": {"git_sha": sha, "commit_url": info.commit_url(sha),
                                     "task_revision": await _api_task_revision()}}
-    problems: list[str] = []
+    problems: list[dict] = []   # reasons as codes (health_reasons); the card keeps their English in `problems`
     try:
         health = await queue.worker_health(pool)
         workers = [{"worker_id": w["worker_id"], "git_sha": w.get("git_sha"),
@@ -102,23 +103,23 @@ async def _cis_card(pool: Any) -> dict:
         card["workers"] = workers
         if not workers:
             card["parity"] = False
-            problems.append("no live worker")
+            problems.append(say("no_live_worker"))
         elif sha == "unknown":
             card["parity"] = None  # a local / CI process: nothing to compare
         else:
             card["parity"] = all(w["git_sha"] == sha for w in workers)
             if not card["parity"]:
-                problems.append("a live worker runs another commit than the API")
+                problems.append(say("worker_other_commit"))
     except Exception as e:
         logger.warning("platform_apps_workers_failed", error=repr(e)[:200])
         card["workers"], card["parity"] = None, None
-        problems.append(f"workers unreadable ({type(e).__name__})")
+        problems.append(say("workers_unreadable", error=type(e).__name__))
     try:
         # AA-993 G5: unsafe only while a rerun wave is open or a deploy-blocking kind runs (`blocked_by` says which);
         # `active` / `by_status` are the jobs a deploy releases and the new revision re-claims (shown as info).
         card["deploy_gate"] = await deploy_gate_status(pool)
         if card["deploy_gate"].get("exec_scripts_error"):
-            problems.append(card["deploy_gate"]["exec_scripts_error"])
+            problems.append(say("exec_scripts_unreadable"))
     except Exception as e:
         logger.warning("platform_apps_deploy_gate_failed", error=repr(e)[:200])
         card["deploy_gate"] = None
@@ -126,11 +127,10 @@ async def _cis_card(pool: Any) -> dict:
     card["schema"] = {"version": ready.get("schema_version"), "required": ready.get("required_schema"),
                       "status": ready.get("status"), "db": ready.get("db")}
     if ready.get("status") != "ok":
-        problems.append(f"schema/db not ready ({ready.get('status')})")
-    card["problems"] = problems
+        problems.append(say("schema_not_ready", status=ready.get("status")))
+    card["problems"] = [text([p]) for p in problems]
     card["status"] = "ok" if not problems else "degraded"
-    card["probe"] = {"status": card["status"],
-                     "reason": "; ".join(problems) if problems else "Workers on the API's commit, schema ready"}
+    card["probe"] = {"status": card["status"], **told(*(problems or [say("cis_ready")]))}
     return card
 
 
@@ -160,7 +160,7 @@ async def http_health_card(app_id: str, client: Optional[httpx.AsyncClient] = No
     except Exception as e:  # timeout, DNS, TLS: the page says unknown, never fails
         logger.warning("platform_apps_http_probe_failed", app=app_id, error=repr(e)[:200])
         card.update(status="unknown", error=type(e).__name__,
-                    probe={"status": "unknown", "reason": f"health endpoint did not answer ({type(e).__name__})"})
+                    probe={"status": "unknown", **told(say("check_no_answer", error=type(e).__name__))})
         return card
     finally:
         if own:
@@ -179,11 +179,11 @@ async def http_health_card(app_id: str, client: Optional[httpx.AsyncClient] = No
         card["status"] = "degraded"
     else:
         card["status"] = "ok"
-    card["probe"] = {"status": card["status"], "reason": {
-        "down": f"{health_path} answered {health['http_status']}",
-        "degraded": f"{ready_path} answered {ready['http_status']}",
-        "ok": "Health and readiness endpoints answer 200",
-    }[card["status"]]}
+    card["probe"] = {"status": card["status"], **told({
+        "down": say("endpoint_answered", path=health_path, http_status=health["http_status"]),
+        "degraded": say("endpoint_answered", path=ready_path, http_status=ready["http_status"]),
+        "ok": say("endpoints_ok"),
+    }[card["status"]])}
     return card
 
 

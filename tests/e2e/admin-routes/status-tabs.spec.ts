@@ -268,6 +268,107 @@ test("a row opens App health of that app only, and Escape gives the focus back t
   expect(seen.crashes).toEqual([]);
 });
 
+/** Reasons as the API sends them (codes next to the English), for the rows and the drawers of two apps. */
+const BEHIND = { reason: "no live worker; schema/db not ready (schema_behind)",
+  reasons: [{ code: "no_live_worker" }, { code: "schema_not_ready", status: "schema_behind" }] };
+const ALL_OK = { reason: "Health check passes and traffic looks normal", reasons: [{ code: "all_ok" }] };
+const SAID = {
+  en: { all: "Health check passes and traffic looks normal", row: "Healthy", sick: "Needs a look", ready: "schema behind",
+    worker: "no live worker", probe: "503 not ready", db: "db not configured", due: "2 zz_kind jobs due soon",
+    gate: "1 rerun wave open", note: "TripPlanner has no health check yet", cap: "Daily cap",
+    not: /không|Ổn định/ },
+  vi: { all: "Kiểm tra sức khoẻ đạt và lưu lượng bình thường", row: "Ổn định", sick: "Cần xem lại", ready: "schema chưa kịp",
+    worker: "không có worker nào đang chạy", probe: "503 chưa sẵn sàng", db: "db chưa cấu hình",
+    due: "2 job zz_kind sắp đến hạn", gate: "1 wave chạy lại đang mở", note: "TripPlanner chưa có kiểm tra sức khoẻ",
+    cap: "Hạn mức ngày",
+    not: /Health check|no live worker|rerun wave|Needs a look|invented cap|schema behind|not.ready|not.configured|due soon/ },
+} as const;
+
+for (const lang of ["en", "vi"] as const) {
+  for (const width of [1440, 390]) {
+    test(`the status reason follows the page language in the rows and the drawer (${lang}, ${width} px)`, async ({
+      page, context, baseURL }) => {
+      await context.addCookies([{ name: "cis_lang", value: lang, url: baseURL ?? "http://localhost:3001", sameSite: "Lax" }]);
+      await page.setViewportSize({ width, height: 900 });
+      const say = SAID[lang];
+      const seen = await serve(page, async (route, part) => {
+        const a = answer(part ?? "now") as { sections: Record<string, unknown> };
+        const rows = APPS.map((id) => (id === "cis"
+          ? { ...app(id), overall: { status: "degraded", ...BEHIND }, ready: "schema_behind" }
+          : { ...app(id), overall: { status: "ok", ...ALL_OK }, ready: "ok" }));
+        await route.fulfill({ json: { ...a, sections: { ...a.sections, apps: ok(rows) } } });
+        return true;
+      });
+      const cis = { ...CARDS.cis, status: "degraded", overall: { status: "degraded", ...BEHIND, basis: ["Health check"] },
+        probe: { status: "degraded", ...BEHIND }, problems: BEHIND.reason.split("; "), parity: false, workers: [],
+        schema: { version: "899", required: "900", status: "schema_behind", db: "ok" },
+        deploy_gate: { active: 0, by_status: {}, safe_to_deploy: false, exempt_kinds: [], open_waves: 1, blocking_running: {},
+          blocking_due: { zz_kind: 2 }, exec_scripts: [], exec_scripts_error: null,
+          blocked_by: ["1 rerun wave(s) open", "2 zz_kind job(s) due"] } };
+      const tp = { ...CARDS.tripplanner, overall: { status: "ok", ...ALL_OK, basis: [] }, note: "TripPlanner, sent in English" };
+      const probeDown = { reason: "/health/ready answered 503",
+        reasons: [{ code: "endpoint_answered", path: "/health/ready", http_status: 503 }] };
+      const booking = { ...CARDS.booking, status: "degraded", overall: { status: "degraded", ...probeDown, basis: ["Health check"] },
+        probe: { status: "degraded", ...probeDown },
+        ready: { http_status: 503, status: "not_ready", db: "not_configured", schema_version: null } };
+      await page.route("**/api/admin/platform/apps/booking", (r) => r.fulfill({ json: booking }));
+      await page.route("**/api/admin/platform/apps/cis", (r) => r.fulfill({ json: cis }));
+      await page.route("**/api/admin/platform/apps/tripplanner", (r) => r.fulfill({ json: tp }));
+
+      await page.goto("/admin/overview");
+      await expect(page.getByTestId("status-app-cis")).toContainText(say.sick, { timeout: 20_000 });
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      await expect(page.getByTestId("status-app-cis")).toContainText(say.ready);
+      await expect(page.getByTestId("status-app-booking")).toContainText(say.row);
+      await expect(page.getByTestId("status-app-booking").locator(`[title^="${say.all}"]`)).toHaveCount(1);
+
+      await page.getByTestId("status-app-cis").click();
+      await expect(page.getByTestId("platform-app-cis-health")).toContainText(say.worker);
+      for (const text of [say.gate, say.due]) await expect(drawer(page)).toContainText(text);
+      expect(await drawer(page).innerText()).not.toMatch(say.not);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cis-${lang}-${width}.png` });
+      await page.goto("/admin/overview?appHealth=tripplanner");
+      for (const text of [say.all, say.note, say.cap]) await expect(drawer(page)).toContainText(text, { timeout: 20_000 });
+      expect(await drawer(page).innerText()).not.toMatch(say.not);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tp-${lang}-${width}.png` });
+      await page.goto("/admin/overview?appHealth=booking");
+      for (const text of [say.probe, say.db]) await expect(drawer(page)).toContainText(text, { timeout: 20_000 });
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/booking-${lang}-${width}.png` });
+      expect(await drawer(page).innerText()).not.toMatch(say.not);
+      expect(seen.crashes).toEqual([]);
+    });
+  }
+}
+
+test("the old App health page is one redirect to the status page, and has no menu entry", async ({ page }) => {
+  await serve(page);
+  const old = await page.request.get("/admin/platform/apps", { maxRedirects: 0 });
+  expect(old.status()).toBe(307);
+  expect(old.headers().location).toMatch(/[/]admin[/]overview$/);
+  await page.goto("/admin/overview");
+  await expect(page.getByTestId("status-app-crm")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('a[href="/admin/platform/apps"]')).toHaveCount(0);
+});
+
+test("Reference: a service's app name opens the drawer of that app, and a link per app is listed", async ({ page }) => {
+  const seen = await serve(page, async (route, part) => {
+    const a = answer(part ?? "now") as { sections: Record<string, unknown> };
+    const row = (subject: string, id: string) => ({ kind: "ecs_service", subject, app: id, role: "api", state: "ok",
+      running: 1, desired: 1, cells: ["ok"], uptime_pct: 100, budget_left_pct: 100 });
+    await route.fulfill({ json: { ...a, sections: { ...a.sections,
+      runtimes: ok({ slo_pct: 99.5, rows: [row("zz-booking-api", "booking"), row("zz-shared", "shared")] }) } } });
+    return true;
+  });
+  await page.goto("/admin/overview?tab=reference");
+  const services = page.getByTestId("status-services");
+  await services.getByRole("button", { name: "Booking", exact: true }).click({ timeout: 20_000 });
+  await expect(drawer(page)).toContainText("Invented reason of booking");
+  expect(appReads(seen)).toEqual(["platform/apps/booking"]);
+  await expect(page).toHaveURL(/[?]tab=reference&appHealth=booking$/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("status-drill").locator('a[href*="appHealth="]')).toHaveCount(4);
+});
+
 test("a worker is named by number; its id is only what the copy button copies", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await serve(page);

@@ -42,7 +42,7 @@ OWNER_HIDDEN_KEY = "cis.platform.business_owner_hidden_tabs"
 
 # The tabs of the CIS admin, in navigation order (frontend/lib/roleTabs.ts TAB_IDS).
 TABS: tuple[str, ...] = (
-    "overview", "platform/apps", "reports", "data-coverage",
+    "overview", "reports", "data-coverage",
     "tenants", "tenants/assignments", "tenants/agencies", "tenants/data-erasure", "tenants/plans",
     "upload", "upload/reconcile", "content-workspace", "s1-rewrite", "review", "master-content", "atom-curation",
     "places", "places/cards", "photos", "facts", "reference-prices", "supply-content", "aa-content",
@@ -55,9 +55,10 @@ TABS: tuple[str, ...] = (
     "platform/infra", "platform/delivery", "platform/web-vitals", "platform/compliance", "api-docs", "data-model",
     "docs", "platform/catalogue", "platform/ui-kit",
 )
-# Tabs whose page is gone (AA-1309: the piece trace is part of the pieces page). A stored value or the seed may still
-# list one: it is accepted and dropped by clean(), so an administrator's own list keeps working without a rewrite.
-RETIRED_TABS: tuple[str, ...] = ("tenant-qa/trace",)
+# Tabs whose page is gone (AA-1309: the piece trace is part of the pieces page; AA-1300: App health is a drawer of the
+# overview page). A stored value or the seed may still list one: it is accepted and dropped by clean(), so an
+# administrator's own list keeps working without a rewrite.
+RETIRED_TABS: tuple[str, ...] = ("tenant-qa/trace", "platform/apps")
 _TAB_SET = frozenset(TABS + RETIRED_TABS)
 
 # The roles the value may list: every built-in CIS role but admin (staff_authz.ROLE_PERMS).

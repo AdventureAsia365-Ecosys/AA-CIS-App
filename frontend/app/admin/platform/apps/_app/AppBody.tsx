@@ -1,13 +1,14 @@
 "use client";
 // app/admin/platform/apps/_app/AppBody.tsx — AA-1300: everything the console knows about one app (AA-884): why it has its
-// status, its traffic of the last 24 h, its own part (commit, workers, health answers, jobs, spend) and its links. The
-// same body in the drawer of the Ecosystem status page (AppDrawer.tsx) and on the App health page (AppsBoard.tsx).
+// status, its traffic of the last 24 h, its own part (commit, workers, health answers, jobs, spend) and its links: the
+// body of the drawer of the Ecosystem status page (AppDrawer.tsx). Read only; no deploy / scale button (S241).
 // S243, one health definition: `overall` (backend api/services/app_health.py) is the worst of the app's own check and
 // its CloudWatch traffic of the last 24 h.
 
 import { K, RADIUS, SPACE, TYPE, useLang, useT } from "../../../../_kit";
 import { APP_REGISTRY, isPlatformAppId } from "@/lib/apps";
 import { fmtCount } from "@/lib/numberFormat";
+import { reasonText } from "@/lib/healthReasons";
 import { fmtMs } from "@/lib/opsStatus";
 import { basisText, type AppCard, type AppTraffic } from "@/lib/platform";
 import { BASIS_MESSAGES } from "@/lib/platform.messages";
@@ -23,7 +24,7 @@ function HealthReason({ card }: { card: AppCard }) {
   if (!card.overall) return null;
   return (
     <div data-testid={`platform-app-${card.id}-health`} style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.45 }}>
-      {card.overall.reason}
+      {reasonText(card.overall, lang)}
       {card.overall.basis.length > 0 && (
         <span style={{ color: K.muted }}> · {basisText(card.overall.basis, BASIS_MESSAGES[lang])}</span>
       )}

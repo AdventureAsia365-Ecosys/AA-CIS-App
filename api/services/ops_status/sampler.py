@@ -401,7 +401,8 @@ async def health_part(pool, at: datetime, job_id: Optional[str], out: dict, clie
             continue
         st = card.get("status") if card.get("status") in ("ok", "degraded", "down", "unknown") else "unknown"
         rows.append((at, "app_health", app, app, st, {
-            "reason": (card.get("probe") or {}).get("reason"), "git_sha": card.get("git_sha"),
+            "reason": (card.get("probe") or {}).get("reason"),
+            "reasons": (card.get("probe") or {}).get("reasons"), "git_sha": card.get("git_sha"),
             "schema_version": (card.get("ready") or {}).get("schema_version")}))
     out["health_samples"] = await _write_samples(pool, rows, job_id)
 

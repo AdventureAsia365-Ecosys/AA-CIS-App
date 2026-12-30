@@ -84,7 +84,6 @@ const ADMIN_PAGES: PageSpec[] = [
   // AA-884 — Platform › Apps, Audit log, Cost per app. ADMIN-ONLY pages (viewer refused, AA-878) (PAGE_RULES /admin/platform; backend
   // ops.read / audit.read / spend.read): a non-admin smoke account must be refused here, never pass. The
   // Apps and Cost pages are cards / a custom table, so their ready marker renders only once data loaded.
-  { id: 'platform-apps', label: 'Apps', path: '/admin/platform/apps', readySelector: '[data-testid="platform-apps-ready"]', viewerRefused: true },
   { id: 'platform-audit', label: 'Audit log', path: '/admin/platform/audit', viewerRefused: true },
   // AA-1039 R6 slice 3: Cost per app is the By app tab of Spend (was /admin/platform/cost).
   { id: 'spend-by-app', label: 'Spend · By app', path: '/admin/spend?tab=apps', readySelector: '[data-testid="platform-cost-ready"]', viewerRefused: true },

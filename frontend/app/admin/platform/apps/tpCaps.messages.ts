@@ -33,7 +33,7 @@ export const TP_CAPS = defineMessages(
     unreadableProd: "TripPlanner's spend could not be read; under the prod spend rules its AI goes on and staff get a "
       + "bell.",
     loadError: "The TripPlanner caps could not be loaded",
-    open: "Open the Apps board",
+    open: "Open App health",
     editStageCaps: "Edit the stage caps",
   },
   {
@@ -65,7 +65,7 @@ export const TP_CAPS = defineMessages(
     unreadableProd: "Không đọc được số đã chi của TripPlanner; với quy tắc chi tiêu prod, AI vẫn chạy và staff nhận "
       + "chuông cảnh báo.",
     loadError: "Không tải được trần chi của TripPlanner",
-    open: "Mở bảng Ứng dụng",
+    open: "Mở Sức khoẻ ứng dụng",
     editStageCaps: "Sửa trần theo stage",
   },
 );

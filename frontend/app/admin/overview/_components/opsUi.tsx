@@ -25,7 +25,7 @@ export function fmtDay(iso: string, lang: Lang = "en"): string {
 /** Traffic state -> app status, the backend's app_health.TRAFFIC_TO_STATUS (only used when `overall` is missing). */
 const TRAFFIC_TO_STATUS: Record<HealthState, AppStatus> = { ok: "ok", warn: "degraded", alarm: "degraded", unknown: "unknown" };
 
-/** S243 — an app's status pill, with the same words as /admin/platform/apps (lib/platform APP_STATUS_LABEL). */
+/** S243 — an app's status pill, with the same words as the App health drawer (lib/platform APP_STATUS_LABEL). */
 export function AppStatusPill({ status, state }: { status?: AppStatus; state: HealthState }) {
   const t = useT(APP_STATUS_MESSAGES);
   const code = status && Object.hasOwn(APP_STATUS_LABEL, status) ? status : TRAFFIC_TO_STATUS[state] ?? "unknown";

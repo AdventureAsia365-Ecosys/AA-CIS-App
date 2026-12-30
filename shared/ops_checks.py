@@ -82,7 +82,7 @@ _LOCK_KEY = 1_025_263_001
 # window of each check family is a setting too (Check.bell_key: the default, route, daily or nightly window).
 
 JOB_RUNNER_PAGE = "/admin/job-runner"
-PLATFORM_PAGE = "/admin/platform/apps"
+PLATFORM_PAGE = "/admin/overview?tab=reference"   # checks about the database, Redis, the tenant pool: no one app
 COST_PAGE = "/admin/ai-gateway"
 DATA_COVERAGE_PAGE = "/admin/data-coverage"
 
