@@ -83,7 +83,7 @@ export function DecisionCell({ item, decision, result, disabled, needsReason, on
         value={decision ?? ""}
         disabled={disabled}
         onChange={(e) => onDecision((e.target.value || undefined) as Decision | undefined)}
-        style={{ width: "100%", minWidth: 0, fontSize: TYPE.caption, fontFamily: sans }}
+        style={{ width: "100%", minWidth: 0, fontSize: TYPE.caption, fontFamily: sans, textOverflow: "ellipsis" }}
       >
         <option value="">{t("decLater")}</option>
         {Object.entries(decisionLabels(item)).map(([val, label]) => <option key={val} value={val}>{t(label)}</option>)}

@@ -660,6 +660,8 @@ async def decide_staging(
         "new_tour_id": new_tour_id,
         "restored_tour_id": restored_tour_id,
         "lifecycle": outcome.summary(),
+        # AA-1493: what the new version took over: supplier (carried | not_linked: other company | none), photos, cover
+        "carried": (getattr(outcome, "extra", None) or {}).get("carried"),
         # AA-1427: the sheet's SKU was refused (another tour has it): the row named, the SKU the tour kept
         "sku_refused": (getattr(outcome, "extra", None) or {}).get("sku_refused"),
     }

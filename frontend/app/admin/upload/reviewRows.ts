@@ -35,6 +35,24 @@ export function bulkPlan(selected: StagingItem[], decision: BulkDecision, sent: 
 /** What happened to a sent row; `text` is the server's reason of a refusal. */
 export interface RowResult { ok: boolean; decision: Decision; text?: string }
 
+/** AA-1493: a refusal of the server, "code: sentence". `code` is never shown. */
+export function refusalParts(detail: string): { code: string; text: string } {
+  const m = /^([a-z][a-z0-9]*(?:_[a-z0-9]+)+): (\S[\s\S]*)$/.exec(detail);
+  return m ? { code: m[1], text: m[2][0].toUpperCase() + m[2].slice(1) } : { code: "", text: detail };
+}
+
+/** The refusals that say the tour of the row changed since the page read it: the row is read again, so its choices are
+ * the ones the sentence asks for. */
+export const STALE_CODES = ["source_deleted", "not_deleted", "source_not_live"] as const;
+export type StaleCode = (typeof STALE_CODES)[number];
+export const isStale = (code: string): code is StaleCode => (STALE_CODES as readonly string[]).includes(code);
+
+/** The list with the rows of `ids` as they were just read; a row the server no longer has stays as it was. */
+export function withFresh(items: StagingItem[], fresh: StagingItem[], ids: string[]): StagingItem[] {
+  const byId = new Map(fresh.map((i) => [i.staging_id, i]));
+  return items.map((i) => (ids.includes(i.staging_id) ? byId.get(i.staging_id) ?? i : i));
+}
+
 export interface MatchPair { sku: string; tour_id: string }
 
 /** The pairs of a pasted match list ("SKU, tour id" per line; a comma, a semicolon, a tab or spaces between them, so two

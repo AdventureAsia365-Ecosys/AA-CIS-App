@@ -55,6 +55,7 @@ from typing import Optional
 
 import structlog
 
+from services.quality.source_fanout import SAME_TOUR_JOIN
 from services.tenant_account.reader import IN_SERVICE
 
 logger = structlog.get_logger()
@@ -78,24 +79,28 @@ NOTICE_OVER_CAP = "tour.copy_refresh_waits"
 # The admin bell (the spend budget bell row of shared/cost_guard, entity per month and threshold).
 ALERT_EVENT = "spend_budget_alert"
 
-# The newest copy each agency has of the tour's published row, not rejected / failed, written before $2, with what the
-# decision needs. Table and column names: root docs/architecture/db-schema-reference.md.
-COPIES_SQL = """
+# The newest usable copy each agency has of the tour, from any version of its key (AA-1493: ``older_version`` = written
+# from a version that Replace took off sale), written before $2, with what the decision needs. Rejected / failed ones
+# are skipped before the pick: the agency's page still shows the copy before them. Table and column names: root
+# docs/architecture/db-schema-reference.md.
+COPIES_SQL = f"""
     SELECT * FROM (
-        SELECT DISTINCT ON (v.tenant_id, v.published_tour_id)
+        SELECT DISTINCT ON (v.tenant_id)
                v.id::text AS version_id, v.tenant_id::text AS tenant_id, v.published_tour_id::text AS published_tour_id,
+               copied.tour_id <> changed.tour_id AS older_version,
                v.version_number, v.status, v.edit_source, v.rewrite_language, v.seo_mode, v.created_at,
                fs.render_text AS fs_render, fs.builder_version AS fs_builder,
                (tn.is_active IS TRUE AND tn.cancelled_at IS NULL
                 AND tn.account_status = ANY($3::text[])) AS tenant_active
           FROM gold_aa_internal.tenant_tour_versions v
           JOIN gold_aa_internal.published_tours pt ON pt.id = v.published_tour_id
+          {SAME_TOUR_JOIN}
           JOIN shared.tenants tn ON tn.tenant_id = v.tenant_id
           LEFT JOIN acp_shared.fact_sheet fs ON fs.fs_id = v.fs_id
-         WHERE pt.tour_id = $1::uuid
-         ORDER BY v.tenant_id, v.published_tour_id, v.version_number DESC
+         WHERE v.status NOT IN ('rejected', 'failed')
+         ORDER BY v.tenant_id, v.created_at DESC, v.version_number DESC
     ) c
-     WHERE c.created_at <= $2::timestamptz AND c.status NOT IN ('rejected', 'failed')
+     WHERE c.created_at <= $2::timestamptz
      ORDER BY c.created_at, c.version_id"""
 
 # The served Master row of the tour (the placeholder text of a new pending version, like trigger_rewrite).
@@ -206,7 +211,7 @@ def classify(copy: dict, current_render: Optional[str]) -> Optional[str]:
         return INACTIVE
     if copy.get("edit_source") == HAND_EDIT:       # before pending: an agency edit waits as ``pending`` for approval
         return LOCKED
-    if copy.get("status") == "pending":
+    if copy.get("status") == "pending" and not copy.get("older_version"):   # AA-1493: that one reads the old tour
         return IN_FLIGHT
     if copy.get("fs_render") is not None and current_render is not None and copy["fs_render"] == current_render:
         return UNCHANGED
@@ -281,23 +286,24 @@ async def _queue_copy(pool, d: Decision, copy: dict, served: dict, *, tour_id: s
     from services.acp_shared.audit_log import TenantAuditAction, write_audit_log
     from shared.jobs.registry import enqueue
 
+    published_id = str(served["published_tour_id"])      # AA-1493: the tour on sale, not the version the copy came from
     async with pool.acquire() as conn, conn.transaction():
-        await conn.execute(LOCK_SQL, f"t2_rewrite:{d.tenant_id}:{d.published_tour_id}")
-        if await conn.fetchval(PENDING_SQL, d.tenant_id, d.published_tour_id):
+        await conn.execute(LOCK_SQL, f"t2_rewrite:{d.tenant_id}:{published_id}")
+        if await conn.fetchval(PENDING_SQL, d.tenant_id, published_id):
             d.decision = IN_FLIGHT
             return d
-        next_ver = await conn.fetchval(NEXT_VERSION_SQL, d.tenant_id, d.published_tour_id)
+        next_ver = await conn.fetchval(NEXT_VERSION_SQL, d.tenant_id, published_id)
         placeholder = json.dumps({"name": served.get("aa_name"), "summary": served.get("aa_summary"),
                                   "status": "generating"})
-        new_id = await conn.fetchval(INSERT_VERSION_SQL, d.tenant_id, d.published_tour_id, next_ver, d.version_id,
+        new_id = await conn.fetchval(INSERT_VERSION_SQL, d.tenant_id, published_id, next_ver, d.version_id,
                                      placeholder, copy.get("rewrite_language") or "EN-US",
                                      copy.get("seo_mode") or "auto")
         await write_audit_log(
             conn, tenant_id=d.tenant_id, actor=ACTOR, action=TenantAuditAction.TOUR_REWRITE_TRIGGERED,
             resource_type="tenant_tour_version", resource_id=new_id,
-            details={"published_tour_id": d.published_tour_id, "version_number": next_ver, "trigger": TRIGGER,
+            details={"published_tour_id": published_id, "version_number": next_ver, "trigger": TRIGGER,
                      "replaces_version_id": d.version_id, "tour_name": served.get("aa_name")})
-    payload = {"version_id": new_id, "tenant_id": d.tenant_id, "published_tour_id": d.published_tour_id,
+    payload = {"version_id": new_id, "tenant_id": d.tenant_id, "published_tour_id": published_id,
                "rewrite_language": copy.get("rewrite_language") or "EN-US", "trigger": TRIGGER, "tour_id": tour_id,
                "replaces_version_id": d.version_id, **({"source_job_id": source_job_id} if source_job_id else {})}
     job_id, _ = await enqueue(pool, T2_KIND, payload, idempotency_key=f"{T2_KIND}:{new_id}", created_by=ACTOR)

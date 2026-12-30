@@ -18,6 +18,23 @@ def raw_data_json(value) -> str | None:
     return None
 
 
+def list_json(value) -> str:
+    """AA-1493: a list field of raw_tours (src_highlights, links, activities) as the JSON text of a list, the one shape
+    every insert stores: a sheet's cell text is a list of one, a JSON list (parsed or as text) stays, empty is []."""
+    if isinstance(value, str):
+        text = value.strip()
+        if text.startswith("["):
+            try:
+                if isinstance(json.loads(text), list):
+                    return text
+            except ValueError:
+                pass                        # a cell that only starts with a bracket is plain text
+        value = [value] if text else []
+    elif value and not isinstance(value, (list, tuple)):
+        value = [value]
+    return json.dumps(list(value or []), default=str)
+
+
 def _row_number(value) -> int | None:
     try:
         n = int(value)
@@ -93,8 +110,7 @@ class RawTourRepository:
             data.get("src_subtitle"),
             data.get("src_summary"),
             data.get("src_description"),
-            (lambda v: v if (v or "").strip().startswith("[")
-             else json.dumps([v]) if v else "[]")(data.get("src_highlights")),
+            list_json(data.get("src_highlights")),
             data.get("src_itineraries"),
             data.get("country"),
             data.get("duration"),
@@ -103,10 +119,8 @@ class RawTourRepository:
             data.get("price_raw"),
             data.get("inclusions"),
             data.get("exclusions"),
-            (lambda v: v if (v or "").strip().startswith("[")
-             else json.dumps([v]) if v else "[]")(data.get("links")),
-            (lambda v: v if (v or "").strip().startswith("[")
-             else json.dumps([v]) if v else "[]")(data.get("activities")),
+            list_json(data.get("links")),
+            list_json(data.get("activities")),
             data.get("feature"),
             data.get("best_time_to_go"),
             data.get("pipeline_status", "ingested"),
