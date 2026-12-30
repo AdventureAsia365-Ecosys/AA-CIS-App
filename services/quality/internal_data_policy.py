@@ -6,12 +6,15 @@
     cis.content.internal_data.supplier_short_name_min_chars   the letters a one-word short name of a supplier needs
                                                               before the writer and the check look for it
 
-A key the compiled defaults do not hold (a checkout without the seed migration), or a value that cannot be read, serves
-``SEEDED``, the seed row's default.
+A key the compiled defaults do not hold (a checkout without the seed migration) serves ``SEEDED``, the seed row's
+default. The mode fails closed: when no approved values could be read, or the stored mode was refused, the value may be
+an administrator's ``hold``, so ``hold`` is in force until the database answers.
 """
 from __future__ import annotations
 
-from typing import Any
+import os
+from contextlib import asynccontextmanager
+from typing import Any, Optional
 
 import structlog
 
@@ -33,15 +36,36 @@ def short_name_min_chars() -> int:
         return SEEDED[SHORT_NAME_MIN_KEY]
 
 
-async def publish_check_mode() -> str:
-    """The mode in force, refreshed when the snapshot is old, so a switch to ``hold`` applies to the next publish."""
+class _CallerConn:
+    """The caller's connection as the pool the settings reader asks for; the savepoint keeps a failed read out of the
+    caller's transaction."""
+
+    def __init__(self, conn: Any):
+        self._conn = conn
+
+    @asynccontextmanager
+    async def acquire(self):
+        async with self._conn.transaction():
+            yield self._conn
+
+
+async def publish_check_mode(conn: Optional[Any] = None) -> str:
+    """The mode in force, refreshed when the snapshot is old, so a switch to ``hold`` applies to the next publish.
+    ``conn`` is the publish's own connection: a process that installed no settings pool (a script that publishes)
+    reads the approved value through it."""
     from shared import settings
     try:
+        if conn is not None and not settings.installed():
+            await settings.ensure_fresh(_CallerConn(conn))
         value = await settings.aget(MODE_KEY)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("internal_data_mode_unreadable", error=f"{type(exc).__name__}: {exc}"[:200])
-        value = SEEDED[MODE_KEY]
-    return value if value in MODES else SEEDED[MODE_KEY]
+        res = settings.resolve(MODE_KEY)
+    except KeyError:
+        return SEEDED[MODE_KEY]
+    if os.environ.get("ENVIRONMENT") != "test" and res.source == "default" and (res.refused or not settings.loaded()):
+        logger.warning("internal_data_mode_unconfirmed", served=HOLD,
+                       reason="stored_value_refused" if res.refused else "no_snapshot")
+        return HOLD
+    return value if value in MODES else HOLD
 
 
 __all__ = ["COUNT", "HOLD", "KEYS", "MODES", "MODE_KEY", "OFF", "SEEDED", "SHORT_NAME_MIN_KEY", "publish_check_mode",

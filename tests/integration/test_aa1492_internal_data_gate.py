@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 
 from services.quality import internal_data_gate as gate, internal_data_policy as policy  # noqa: E402
+from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MASTER = "00000000-0000-0000-0000-000000000001"
@@ -153,6 +154,24 @@ async def test_count_and_off_publish(conn, mode, value):
 
 
 @pytest.mark.asyncio
+async def test_a_process_without_a_settings_pool_obeys_the_stored_hold(conn, monkeypatch):
+    """A script that publishes through its own connection: nothing installed the settings reader."""
+    monkeypatch.setattr(settings, "READER",
+                        settings.SettingsReader(settings.load_definitions(), key_prefix=settings.KEY_PREFIX))
+    monkeypatch.setenv("ENVIRONMENT", "dev")
+    t = await _tour(conn, inclusions=LEAK)
+    await gate.export_guard(conn, t.gc, t.tour)                # nothing stored: the shipped count
+    value = await conn.fetchval(
+        "INSERT INTO shared.setting_value (key, value, version, proposed_by, reason) VALUES ($1, $2::jsonb, 1, "
+        "'admin:zz-a', 'zz test: a reason of at least twenty characters') RETURNING id", policy.MODE_KEY, '"hold"')
+    await conn.execute("UPDATE shared.setting_value SET status = 'approved', decided_by = proposed_by, "
+                       "decided_at = now(), effective_from = now() WHERE id = $1", value)
+    with pytest.raises(gate.InternalDataHeldError):
+        await gate.export_guard(conn, t.gc, t.tour)
+    assert await _status(conn, t) == "hitl"
+
+
+@pytest.mark.asyncio
 async def test_hold_publishes_a_clean_tour(conn, mode):
     mode("hold")
     t = await _tour(conn, price="NET USD 450 per person")      # the price cell is never public: no finding
@@ -215,6 +234,7 @@ async def test_the_live_count_names_cells_and_keys_only(conn):
     clean, leak = await _tour(conn, live=True), await _tour(conn, live=True, inclusions=LEAK)
     out = await gate.live_count(conn)
     keys = {t["source_key"]: t["cells"] for t in out["tours"]}
+    assert out["short_name_min_chars"] == policy.short_name_min_chars()
     assert keys[leak.tour] == ["source.inclusions:supplier_name", "source.inclusions:phone"]
     assert clean.tour not in keys and "Zorvane" not in json.dumps(out)
 

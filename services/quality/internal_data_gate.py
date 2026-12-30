@@ -147,7 +147,7 @@ async def _file_review(conn: Any, version_id: str, tour_id: str, findings: list,
 async def export_guard(conn: Any, version_id: str, tour_id: str, contract_exit: Optional[str] = None) -> None:
     """The check of one publish (module docstring). A version that waits for its elephant-riding review is left to that
     refusal: an approval of this check's row must never count as the person's answer about the riding."""
-    mode = await policy.publish_check_mode()
+    mode = await policy.publish_check_mode(conn)
     if mode == policy.OFF:
         return
     try:
@@ -209,7 +209,7 @@ async def refuse_new_on_live(conn: Any, tour_id: str, fields: Iterable[str], bef
     """After the UPDATE, in its transaction: refuse what ``before`` (the old values of ``fields``) did not hold already.
     A tour that is not live passes: its publish runs :func:`export_guard`."""
     cells = [f for f in fields if f in idata.SOURCE_CELLS]
-    if not cells or await policy.publish_check_mode() != policy.HOLD:
+    if not cells or await policy.publish_check_mode(conn) != policy.HOLD:
         return
     row = await conn.fetchrow(_LIVE_CELLS_SQL, str(tour_id))
     if row is None:
@@ -244,19 +244,23 @@ async def live_count(conn: Any) -> dict:
         if found:
             tours.append({"source_key": row["source_key"], "country": row["country"],
                           "cells": [f"{w}.{c}:{k}" for w, c, k in found]})
-    return {"live": len(rows), "with_findings": len(tours), "by_cell": dict(by_place.most_common()), "tours": tours}
+    return {"short_name_min_chars": policy.short_name_min_chars(),
+            "live": len(rows), "with_findings": len(tours), "by_cell": dict(by_place.most_common()), "tours": tours}
 
 
 async def _main() -> None:
     import asyncpg
 
+    from shared import settings
     from shared.secrets import get_database_url
-    conn = await asyncpg.connect(get_database_url())
+    pool = await asyncpg.create_pool(get_database_url(), min_size=1, max_size=1)
     try:
-        async with conn.transaction(readonly=True):
+        if not await settings.ensure_fresh(pool):      # a count with the compiled default would not be the gate's
+            raise SystemExit(f"stopped: the settings could not be read ({settings.READER.last_error})")
+        async with pool.acquire() as conn, conn.transaction(readonly=True):
             print(json.dumps(await live_count(conn), ensure_ascii=False, indent=1))
     finally:
-        await conn.close()
+        await pool.close()
 
 
 if __name__ == "__main__":

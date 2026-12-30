@@ -333,7 +333,8 @@
     `hitl`, a pending Review Queue row with cells and kinds only, `InternalDataHeldError`; a second approve accepts
     exactly those findings). In `hold`, `record_raw_revision` also refuses a new finding in such a cell of a live tour
     (422). The writer's do-not-use list holds the same names; the price cell is no source of a figure for the writer or
-    the grounding check. `python -m services.quality.internal_data_gate` counts the live tours (read-only).
+    the grounding check. A mode that could not be read (no settings snapshot, or the stored value refused) counts as
+    `hold`. `python -m services.quality.internal_data_gate` counts the live tours (read-only).
   - **AA-1049 W3 S1 train (opt-in, default off)** (`services/content_generation/s1_train.py`, worker switch
     `S1_CONTROL=contract`; unset / any other value = the A1 path above, byte-equal to it; A1 writer-v2 drafts only):
     code composes the contract fields after the writer (day headings numbered and ordered by the day plan, the

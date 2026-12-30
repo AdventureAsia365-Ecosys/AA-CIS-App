@@ -3,6 +3,7 @@ names, the fact table and the grounding source, the scan of a page, and the sett
 import asyncio
 import json
 import re
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import pytest
@@ -22,8 +23,15 @@ PROVIDER = "Zorvane DMC (Zorvane Holding Co.) - agent sheet"
 NET_TEXTS = ["NET USD 450 per person", "USD 450 nett pp", "Agent rate: USD 300 pp", "B2B price USD 120",
              "USD 99 per person, not for publishing", "USD 99 - not to be published", "Do not publish: USD 80 pp",
              "FYI only USD 100 per person", "Wholesale USD 210 pp", "USD 500 pp, commissionable",
-             "Contract rate USD 70", "Agency price\u00a0USD 55 pp"]
-SELLING_TEXTS = ["USD 450 per person", "From USD 99 pp", "USD 1,450 per group", "EUR 80 pp incl. network fee"]
+             "Contract rate USD 70", "Agency price\u00a0USD 55 pp",
+             "USD 40, not-for-publishing", "USD 40 not\u2011for\u2011publishing",
+             "USD 40 not public", "USD 40, not to publish",
+             "USD 40 non-publishable", "USD 40 nonpublic", "USD 40 do-not-publish", "USD 40, cannot be published",
+             "USD 40 - no publication", "Internal only: USD 40", "USD 40 internal-use", "USD 40 (FYI-only)",
+             "Contract-rate USD 40", "Internal price USD 40"]
+SELLING_TEXTS = ["USD 450 per person", "From USD 99 pp", "USD 1,450 per group", "EUR 80 pp incl. network fee",
+                 "USD 40 pp, not valid on public holidays", "USD 40, no public transport",
+                 "Not published - from USD 40"]
 
 
 @pytest.mark.parametrize("text", NET_TEXTS)
@@ -146,6 +154,12 @@ def _kinds(text, provider=PROVIDER):
     ("Hotline 0912 345 678", idata.PHONE), ("+84 91 234 5678", idata.PHONE), ("see www.quillmere.example", idata.LINK),
     ("Contact us for the menu", idata.CONTACT), ("WhatsApp for pickup", idata.CONTACT),
     ("Net price USD 40", idata.NET), ("agent rate applies", idata.NET), ("not for publishing", idata.NET),
+    ("USD 40 net", idata.NET), ("40 USD net", idata.NET), ("USD 40 (net)", idata.NET), ("$40 net", idata.NET),
+    ("40$ net", idata.NET), ("USD40/pax net", idata.NET), ("USD 40 per person (net)", idata.NET),
+    ("EUR 1,240.50 - net", idata.NET), ("net: USD 40", idata.NET), ("Net 40 USD pp, net: 40", idata.NET),
+    ("net €40", idata.NET), ("SGD 40-60 net", idata.NET), ("Price: net", idata.NET), ("price (net)", idata.NET),
+    ("Rates are net", idata.NET), ("cost net", idata.NET), ("not-for-publishing", idata.NET),
+    ("internal use only", idata.NET), ("do not publish", idata.NET),
     ("Rates 240 180 150 120 90", idata.RATES)])
 def test_internal_data_is_found(text, kind):
     assert kind in _kinds(text)
@@ -154,7 +168,10 @@ def test_internal_data_is_found(text, kind):
 @pytest.mark.parametrize("text", [
     "Mosquito net in every room", "Pickup 06.00- 07.00, lunch 12:30", "Trail of 1200 m, 850 m up",
     "Travel agent handles the visa", "Founded in 1998, 2004 and 2010", "Entrance fees and 2 bottles of water",
-    "Group 2-12 guests", "A net of canals"])
+    "Group 2-12 guests", "A net of canals",
+    "Mosquito net: USD 5", "Fishing net $10", "Mosquito net per person", "Fishing licence USD 5, net provided",
+    "USD 5 net rental", "Boat 40 USD, fishing net", "Internet USD 5", "Entrance price: network of caves",
+    "Not on public holidays"])
 def test_ordinary_tour_text_is_not(text):
     assert _kinds(text) == set()
 
@@ -180,3 +197,94 @@ def test_the_settings_ship_in_count_mode():
 
 def test_the_pattern_uses_only_what_python_and_postgres_read_alike():
     assert not re.search(r"\(\?|\\[dwBAZ]", rp.NET_PRICE_PATTERN)
+
+
+# ── the mode in force ────────────────────────────────────────────────────────────────────────────────────────────
+
+class _SettingsDb:
+    """A connection (and a pool of it) that serves one approved mode, or fails."""
+
+    def __init__(self, stored=None, error=None):
+        self.stored, self.error, self.savepoints = stored, error, 0
+
+    @asynccontextmanager
+    async def transaction(self):
+        self.savepoints += 1
+        yield
+
+    @asynccontextmanager
+    async def acquire(self):
+        yield self
+
+    async def fetch(self, *_):
+        if self.error:
+            raise self.error
+        return [] if self.stored is None else [{"key": policy.MODE_KEY, "tenant_id": None, "version": 1,
+                                                "value_text": json.dumps(self.stored), "effective_from": None}]
+
+
+@pytest.fixture
+def reader(monkeypatch):
+    """A fresh settings reader in a process that is no test process: nothing installed, nothing read."""
+    fresh = settings.SettingsReader(settings.load_definitions(), key_prefix=settings.KEY_PREFIX)
+    monkeypatch.setattr(settings, "READER", fresh)
+    monkeypatch.setenv("ENVIRONMENT", "dev")
+    return fresh
+
+
+def _mode(conn=None):
+    return asyncio.run(policy.publish_check_mode(conn))
+
+
+def test_a_script_without_a_settings_pool_reads_the_stored_mode(reader):
+    conn = _SettingsDb("hold")
+    assert _mode(conn) == "hold" and conn.savepoints == 1
+    conn.stored = "off"
+    assert _mode(conn) == "off"                                # read again at the next publish
+
+
+def test_nothing_stored_is_the_shipped_mode(reader):
+    assert _mode(_SettingsDb()) == "count"
+    reader.install(_SettingsDb())
+    assert _mode() == "count"
+
+
+def test_an_installed_pool_is_read_before_the_first_refresh(reader):
+    reader.install(_SettingsDb("hold"))
+    assert _mode() == "hold"
+
+
+@pytest.mark.parametrize("db", [{"error": OSError("no database")}, {"stored": "block"}])
+@pytest.mark.parametrize("installed", [True, False])
+def test_an_unread_or_refused_mode_holds(reader, db, installed):
+    conn = _SettingsDb(**db)
+    if installed:
+        reader.install(conn)
+    assert _mode(conn) == "hold"
+
+
+def test_the_last_good_mode_outlives_a_failed_refresh(reader):
+    conn = _SettingsDb("off")
+    assert _mode(conn) == "off"
+    conn.error = OSError("no database")
+    assert _mode(conn) == "off"
+
+
+def test_the_live_count_command_stops_when_the_settings_cannot_be_read(reader, monkeypatch):
+    import asyncpg
+
+    from services.quality import internal_data_gate as gate
+    pool = _SettingsDb(error=OSError("no database"))
+
+    async def close():
+        pool.closed = True
+
+    async def create_pool(*_, **__):
+        return pool
+    pool.close = close
+    monkeypatch.setattr(asyncpg, "create_pool", create_pool)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://zz@localhost/zz")
+    monkeypatch.delenv("SECRET_DB_ARN", raising=False)
+    with pytest.raises(SystemExit, match="settings could not be read"):
+        asyncio.run(gate._main())
+    assert pool.closed

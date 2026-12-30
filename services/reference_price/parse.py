@@ -74,14 +74,16 @@ _TIER_RE = re.compile(r"\b\d+\s*(?:-|–|to)\s*\d+\s*(pax|people|persons|travell
 
 # AA-1492: a price cell with one of these words holds a net price. The same pattern (with \y for \b) is in the views
 # AA-Booking reads (catalog.v_tour_price_reference_v1 / _v2): change both, tests/unit/test_aa1492_net_price.py compares
-# them. Only constructs that Python and PostgreSQL read alike.
-_WS = r"[\s\u00a0]"
+# them. Only constructs that Python and PostgreSQL read alike. "Not published - price on request" is no net price: the
+# supplier shows no price at all.
+_SEP = r"[\s\u00a0\u2010-\u2015-]+"          # between two words: spaces or any hyphen or dash ("not-for-publishing")
 NET_PRICE_PATTERN = (
     r"\bnett?\b|\bb2b\b|\bagen(t|ts|cy|cies)\b"
-    rf"|\b(not|never){_WS}+(to{_WS}+be{_WS}+|for{_WS}+)(re)?publi"
-    rf"|\b(do{_WS}+not|don.?t){_WS}+publish"
-    rf"|\bfyi{_WS}+only\b|\binternal{_WS}+use\b|\bconfidential\b|\bwholesale\b|\bcommission"
-    rf"|\b(trade|contract|contracted|buying|cost){_WS}+(rate|price|tariff)s?\b")
+    rf"|\b(not|never|cannot){_SEP}((to{_SEP})?be{_SEP}|for{_SEP})(re-?)?publi"
+    rf"|\b(not|never|cannot){_SEP}(to{_SEP})?(re-?)?publi(c|sh|shable)\b"
+    rf"|\bnon({_SEP})?publi|\b(do{_SEP}not|don.?t|no){_SEP}(re-?)?publi(sh|cation)"
+    rf"|\bfyi{_SEP}only\b|\binternal{_SEP}(use|only)\b|\bconfidential\b|\bwholesale\b|\bcommission"
+    rf"|\b(trade|contract|contracted|buying|cost|internal){_SEP}(rate|price|tariff)s?\b")
 _NET_PRICE_RE = re.compile(NET_PRICE_PATTERN, re.IGNORECASE)
 NET_PRICE = "net_price"
 

@@ -15,6 +15,7 @@ import re
 from typing import Any, Iterable, Mapping, NamedTuple, Optional
 
 from services.quality.supplier_names import find_names, supplier_names
+from services.reference_price.parse import CODES, SYMBOLS
 
 SUPPLIER, EMAIL, PHONE, LINK, CONTACT, NET, RATES = (
     "supplier_name", "email", "phone", "web_link", "contact_wording", "net_price", "rate_table")
@@ -39,11 +40,25 @@ _PHONE_RE = re.compile(r"(?<![\w.])\+\d(?:[ \t().-]{0,2}\d){7,13}(?!\w)"
 _CONTACT_RE = re.compile(r"\b(?:contact|call|e-?mail|message|write\s+to)\s+(?:us|our\s+(?:office|team|sales|staff)|"
                          r"the\s+(?:operator|supplier))\b|\b(?:whats\s?app|wechat|viber)\b|"
                          r"\b(?:tel|telephone|phone|fax|e-?mail)\s*:", re.I)
-_NET_RE = re.compile(r"\bnett\b|\bnet\s+(?:price|rate|cost|tariff|per|usd|amount)s?\b|\brates?\s+(?:are|is)\s+net\b|"
-                     r"\b(?:usd|eur|thb|vnd|idr|myr)\s*[\d.,]+\s*net\b|\bb2b\b|"
-                     r"\b(?:agents?|agency|trade|wholesale|contract(?:ed)?)(?:['’]s)?\s+(?:net\s+)?"
-                     r"(?:rate|price|cost|tariff)s?\b|\bnot\s+(?:to\s+be\s+|for\s+)(?:re)?publi|"
-                     r"\bcommission(?:s|able)?\b|\bfyi\s+only\b", re.I)
+# A net price in either order: "USD 40 net", "40 USD (net)", "$40 pp net", "net: USD 40", "Price: net". A net to sleep
+# under, to fish or to play with is none.
+_SEP = r"[\s\u00a0\u2010-\u2015-]+"
+_GAP = r"\s{0,3}"
+_CUR = ("(?:" + "|".join(re.escape(s) for s, _ in SYMBOLS)
+        + r"|(?<![a-z])(?:" + "|".join(sorted(CODES)) + r"|dollars?|euros?|baht|ringgit|rupees?)(?![a-z]))")
+_AMOUNT = r"\d(?:[\d.,]*\d)?(?:\s?[-\u2013/]\s?\d(?:[\d.,]*\d)?)?"
+_NET = (r"(?<!mosquito[\s-])(?<!fishing[\s-])(?<!insect[\s-])(?<!bed[\s-])(?<!safety[\s-])(?<!volleyball[\s-])"
+        r"(?<!badminton[\s-])\bnet\b(?!\s+(?:fishing|rental|hire|bag))")
+_NET_RE = re.compile(
+    r"\bnett\b|\bb2b\b"
+    rf"|{_NET}\s+(?:price|rate|cost|tariff|per|amount)s?\b"
+    rf"|{_NET}{_GAP}[:=(\u2013-]?{_GAP}{_CUR}|{_NET}{_GAP}[:=]{_GAP}\d"
+    rf"|(?:{_CUR}{_GAP}{_AMOUNT}|(?<![\w.,]){_AMOUNT}{_GAP}{_CUR})"
+    rf"(?:{_GAP}(?:/|per\b)?{_GAP}(?:person|pax|adult|guest|group|pp)\b)?{_GAP}[(\[:=/\u2013-]?{_GAP}{_NET}"
+    rf"|\b(?:price|rate|cost|tariff)s?{_GAP}(?:[:=(\u2013-]|\b(?:is|are)\b)?{_GAP}{_NET}"
+    r"|\b(?:agents?|agency|trade|wholesale|contract(?:ed)?)(?:['’]s)?\s+(?:net\s+)?(?:rate|price|cost|tariff)s?\b"
+    rf"|\bnot{_SEP}(?:to{_SEP}be{_SEP}|for{_SEP})(?:re-?)?publi|\bnon{_SEP}publi|\bdo{_SEP}not{_SEP}(?:re-?)?publish"
+    rf"|\binternal{_SEP}(?:use{_SEP})?only\b|\bcommission(?:s|able)?\b|\bfyi{_SEP}only\b", re.I)
 # Four or more amounts in a row: the rows of a rate sheet pasted into a text cell ("1 pax 2-3 pax ... 240 180 150 120").
 _RATES_RE = re.compile(r"(?<![\d.,:/-])(?:\d{2,4}[ \t|]+){4,}\d{2,4}(?![\d:/-])")
 _PATTERNS = ((EMAIL, _EMAIL_RE), (LINK, _LINK_RE), (PHONE, _PHONE_RE), (CONTACT, _CONTACT_RE), (NET, _NET_RE),
