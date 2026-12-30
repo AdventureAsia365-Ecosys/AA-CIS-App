@@ -87,7 +87,7 @@ SEEDED: dict[str, Any] = {
     LOW_LIKENESS_KEY: 0.5,
     MUCH_SHORTER_KEY: 0.8,
 }
-KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583, CIS 586, CIS NEXT_cis
+KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583, CIS 586, CIS 587
 
 
 class NearDuplicateLimits(NamedTuple):

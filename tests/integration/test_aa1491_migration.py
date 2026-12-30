@@ -1,4 +1,4 @@
-"""AA-1491 (S328) — CIS NEXT_cis: the four shares of Duplicate Review in shared.setting_definition, and the new words of
+"""AA-1491 (S328) — CIS 587: the four shares of Duplicate Review in shared.setting_definition, and the new words of
 two CIS 583 shares (conftest replays every migration). Each row has the content-area shape and equals the compiled
 default; a value stays within its bounds; a re-run changes nothing. Runs in a transaction that is rolled back; invented
 values only."""
@@ -18,7 +18,7 @@ from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MIGRATION = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
-                    "NEXT_cis_aa1491_duplicate_review_settings.sql")
+                    "587_aa1491_duplicate_review_settings.sql")
 EXPECTED = {   # key: (default, lowest value)
     "cis.content.upload.review_itinerary_min": (0.8, 0.5),
     "cis.content.upload.review_contained_min": (0.7, 0.5),
@@ -81,7 +81,7 @@ async def test_the_words_of_an_older_share_are_the_compiled_ones(conn, name):
 
 @pytest.mark.asyncio
 async def test_registered_and_rerun_changes_nothing(conn):
-    registered = "SELECT count(*) AS n FROM shared.schema_versions WHERE version = 'NEXT_cis'"
+    registered = "SELECT count(*) AS n FROM shared.schema_versions WHERE version = '587'"
     definitions = "SELECT count(*) AS n FROM shared.setting_definition"
     assert await conn.fetchval(registered) == 1
     body = open(MIGRATION, encoding="utf-8").read().replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0]

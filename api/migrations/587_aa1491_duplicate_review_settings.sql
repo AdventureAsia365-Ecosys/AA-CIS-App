@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1491 (S328) — how Duplicate Review finds and shows the old tour of an imported row, as four settings
+-- Migration 587: AA-1491 (S328) — how Duplicate Review finds and shows the old tour of an imported row, as four settings
 -- (CIS 407; tech lead S279: a threshold is a setting on Platform › Settings, never a code literal or an env var alone).
 --
 -- Why. A row waited in Duplicate Review only when it shared nearly all itinerary words with a tour. A shorter copy of a tour
@@ -18,7 +18,7 @@
 --                                                          line; the lower share above holds a row against CIS
 --        cis.content.upload.near_duplicate_name_min        also decides whether a copy in another country is found
 --      Their labels, values, bounds and approval do not change.
---   3. A post-check of the six rows, and register NEXT_cis.
+--   3. A post-check of the six rows, and register 587.
 --
 -- Behaviour on apply. None for running code: the compiled defaults ship in this PR. No data changes. DM-6.1: no personal
 -- data. DM-7.1: no new table.
@@ -39,11 +39,11 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
     IF to_regclass('shared.setting_definition') IS NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition missing (apply 407 first)';
+        RAISE EXCEPTION 'migration 587: shared.setting_definition missing (apply 407 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition.guide missing (apply 416 first)';
+        RAISE EXCEPTION 'migration 587: shared.setting_definition.guide missing (apply 416 first)';
     END IF;
 END $$;
 
@@ -93,12 +93,12 @@ BEGIN
                        'cis.content.upload.near_duplicate_itinerary_min', 'cis.content.upload.near_duplicate_name_min')
            AND app = 'cis' AND approval = 'single' AND enforced
            AND shared.setting_guide_complete(guide)) <> 6 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the six Duplicate Review settings are not the rows of this file';
+        RAISE EXCEPTION 'migration 587: the six Duplicate Review settings are not the rows of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1491: four settings of Duplicate Review (cis.content.upload.review_itinerary_min, '
+VALUES ('587', now(), 'AA-1491: four settings of Duplicate Review (cis.content.upload.review_itinerary_min, '
                                 'review_contained_min, low_likeness, much_shorter_share); the words of two CIS 583 settings')
 ON CONFLICT (version) DO NOTHING;
 

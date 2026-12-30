@@ -52,7 +52,7 @@ def test_a_reworded_itinerary_waits_as_similar(monkeypatch):
 
 
 def test_the_older_shares_decide_what_their_guides_say():
-    """The words of the two CIS 583 settings (NEXT_cis): same itinerary, then name, in NearDuplicateLimits."""
+    """The words of the two CIS 583 settings (587): same itinerary, then name, in NearDuplicateLimits."""
     def limits(same=0.9, name=0.8):
         return policy.NearDuplicateLimits(same, name, 0.6, 0.8, 0.7, 0.5)
 
