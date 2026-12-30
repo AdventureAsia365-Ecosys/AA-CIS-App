@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1492 (S328) — a net price never leaves CIS through the two views AA-Booking reads:
+-- Migration 584: AA-1492 (S328) — a net price never leaves CIS through the two views AA-Booking reads:
 -- catalog.v_tour_price_reference_v2 (CIS 403) and its predecessor catalog.v_tour_price_reference_v1 (CIS 365).
 --
 -- Why. Both views serve the supplier's price text of every live tour as it is, and Booking parses that text itself when
@@ -16,7 +16,7 @@
 --      Every other row is as in 403.
 --   2. catalog.v_tour_price_reference_v1, same columns: a net row is left out (Booking reads v1 only without v2, and v1
 --      has no status to say "do not use").
---   3. Register NEXT_cis.
+--   3. Register 584.
 --
 -- The pattern is NET_PRICE_PATTERN of services/reference_price/parse.py (the import and the Reference prices page mark
 -- the same cells net_price) with \y for Python's \b; a unit test of the code PR compares the two. It is in the view and
@@ -50,7 +50,7 @@ DO $$
 BEGIN
     IF to_regclass('catalog.v_tour_price_reference_v1') IS NULL
        OR to_regclass('catalog.v_tour_price_reference_v2') IS NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the price reference views are missing (apply 365 and 403 first)';
+        RAISE EXCEPTION 'migration 584: the price reference views are missing (apply 365 and 403 first)';
     END IF;
 END $$;
 
@@ -89,7 +89,7 @@ SELECT 'cis'::text AS source_system,
                             AS pattern) n) s;
 
 COMMENT ON VIEW catalog.v_tour_price_reference_v2 IS
-    'AA-1091 (403, root ADR 0005 d7), AA-1492 (NEXT_cis): per live published tour (catalog key of catalog.tour.v1), the '
+    'AA-1091 (403, root ADR 0005 d7), AA-1492 (584): per live published tour (catalog key of catalog.tour.v1), the '
     'source price text and the structured reference price staff review in CIS (silver_aa_internal.tour_reference_price, '
     '402): amount, currency, basis, status confirmed | needs_review | parsed. A net, agent, B2B or not-for-publishing '
     'price gives no text ever, and no amount before a person confirms a selling reference (status needs_review). '
@@ -114,7 +114,7 @@ DECLARE
 BEGIN
     IF EXISTS (SELECT 1 FROM catalog.v_tour_price_reference_v2 WHERE price_raw ~* pattern)
        OR EXISTS (SELECT 1 FROM catalog.v_tour_price_reference_v1 WHERE price_raw ~* pattern) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: a price reference view still serves a net price text';
+        RAISE EXCEPTION 'migration 584: a price reference view still serves a net price text';
     END IF;
     IF EXISTS (SELECT 1 FROM catalog.v_tour_price_reference_v2 v
                  JOIN catalog._live_tour l ON l.source_id = v.source_id
@@ -122,9 +122,9 @@ BEGIN
                 WHERE r.price_raw ~* pattern
                   AND (v.reference_status IS NULL
                        OR (v.reference_status <> 'confirmed' AND v.reference_amount IS NOT NULL))) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: an unconfirmed net price still has an amount or no status';
+        RAISE EXCEPTION 'migration 584: an unconfirmed net price still has an amount or no status';
     END IF;
-    RAISE NOTICE 'migration NEXT_cis: as catalog_owner, % live tour(s), % with net wording',
+    RAISE NOTICE 'migration 584: as catalog_owner, % live tour(s), % with net wording',
         (SELECT count(*) FROM catalog.v_tour_price_reference_v2),
         (SELECT count(*) FROM catalog._live_tour l
            JOIN silver_aa_internal.raw_tours r ON r.tour_id = l.tour_id WHERE r.price_raw ~* pattern);
@@ -143,16 +143,16 @@ BEGIN
     FOREACH v IN ARRAY ARRAY['catalog.v_tour_price_reference_v1', 'catalog.v_tour_price_reference_v2'] LOOP
         IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = v::regclass AND pg_get_userbyid(relowner) = 'catalog_owner'
                           AND 'security_barrier=true' = ANY (reloptions)) THEN
-            RAISE EXCEPTION 'migration NEXT_cis: % is not catalog_owner''s with security_barrier', v;
+            RAISE EXCEPTION 'migration 584: % is not catalog_owner''s with security_barrier', v;
         END IF;
         IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'booking')
            AND NOT pg_catalog.has_table_privilege('booking', v, 'SELECT') THEN
-            RAISE EXCEPTION 'migration NEXT_cis: booking cannot read %', v;
+            RAISE EXCEPTION 'migration 584: booking cannot read %', v;
         END IF;
         FOREACH r IN ARRAY ARRAY['tripplanner', 'aa_app_user', 'cis_app', 'crm_app'] LOOP
             IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = r)
                AND pg_catalog.has_table_privilege(r, v, 'SELECT') THEN
-                RAISE EXCEPTION 'migration NEXT_cis: % can read % (booking only)', r, v;
+                RAISE EXCEPTION 'migration 584: % can read % (booking only)', r, v;
             END IF;
         END LOOP;
     END LOOP;
@@ -161,15 +161,15 @@ BEGIN
        AND a.attnum > 0 AND NOT a.attisdropped;
     IF cols IS DISTINCT FROM 'source_system,source_id,price_raw,reference_amount,reference_currency,reference_basis,'
                              'reference_status,reference_origin,reference_reviewed_at,reference_updated_at' THEN
-        RAISE EXCEPTION 'migration NEXT_cis: v2 columns are %', cols;
+        RAISE EXCEPTION 'migration 584: v2 columns are %', cols;
     END IF;
     IF pg_catalog.has_schema_privilege('catalog_owner', 'catalog', 'CREATE') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: catalog_owner still has CREATE on schema catalog';
+        RAISE EXCEPTION 'migration 584: catalog_owner still has CREATE on schema catalog';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1492: the price reference views give Booking no net price text and no unconfirmed net amount')
+VALUES ('584', now(), 'AA-1492: the price reference views give Booking no net price text and no unconfirmed net amount')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;

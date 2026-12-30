@@ -1,8 +1,8 @@
-"""AA-1492 — migration NEXT_cis: the two price reference views AA-Booking reads (CIS 365 / 403) give no net price text,
+"""AA-1492 — migration 584: the two price reference views AA-Booking reads (CIS 365 / 403) give no net price text,
 and no amount of a net price before a person confirms a selling reference.
 
 conftest skips the file (catalog recipe over 253's _live_tour). Built like test_aa1091_migration_403: one transaction on
-the RDS-like state, 253 ... 289 + 365 + 403 + NEXT_cis applied as cis_owner, checks, rollback. Invented names only.
+the RDS-like state, 253 ... 289 + 365 + 403 + 584 applied as cis_owner, checks, rollback. Invented names only.
 """
 import os
 import sys
@@ -19,7 +19,7 @@ from test_aa860_migration_245 import rds_like_245  # noqa: E402,F401  (module fi
 from test_aa990_migration_289 import migration_255  # noqa: E402,F401  (module autouse fixture)
 
 BEFORE = t289.BEFORE + (t289.MIGRATION, "365_tour_price_reference_view.sql", "403_tour_price_reference_view_v2.sql")
-MIGRATION = "NEXT_cis_aa1492_net_price_views.sql"
+MIGRATION = "584_aa1492_net_price_views.sql"
 V1, V2 = "catalog.v_tour_price_reference_v1", "catalog.v_tour_price_reference_v2"
 V2_SQL = (f"SELECT source_id, price_raw, reference_amount::text, reference_currency, reference_basis, reference_status "
           f"FROM {V2} WHERE source_system = 'cis'")
@@ -70,7 +70,7 @@ def _price(c, key, *, seen, reviewed, needs_review=False, reasons=(), amount="64
 
 
 def test_registered_and_booking_only(cur):
-    cur.execute("SELECT count(*) AS n FROM shared.schema_versions WHERE version = 'NEXT_cis'")
+    cur.execute("SELECT count(*) AS n FROM shared.schema_versions WHERE version = '584'")
     assert cur.fetchone()[0] == 1
     for view in (V1, V2):
         cur.execute("SELECT has_table_privilege('booking', %s, 'SELECT') AS a, "

@@ -20,7 +20,7 @@ The writer, import and publish part is in `AA-1492.md` (the code PR).
 
 ## Changed
 
-- Migration `NEXT_cis_aa1492_net_price_views.sql` (contract, catalog recipe): `catalog.v_tour_price_reference_v2` and
+- Migration `584_aa1492_net_price_views.sql` (contract, catalog recipe): `catalog.v_tour_price_reference_v2` and
   `_v1`, same columns, owner and grant.
 - `tests/integration/test_aa1492_net_price_views.py`; conftest skips the file like 365 and 403.
 

@@ -492,12 +492,12 @@ def _apply_schema(conn):
         # the DB Migrate way on the RDS-like state and rolls back.
         and not f.startswith('359')
         # Booking's reference price views, all through the catalog recipe over 253's _live_tour (skipped above): 365
-        # (AA-1029) creates v1, 403 (AA-1091) v2, NEXT_cis (AA-1492) takes the net prices out of both. Each has its test
+        # (AA-1029) creates v1, 403 (AA-1091) v2, 584 (AA-1492) takes the net prices out of both. Each has its test
         # (test_aa1029_migration_365, test_aa1091_migration_403, test_aa1492_net_price_views): 253 ... 289 and the files
         # so far applied the DB Migrate way on the RDS-like state, then rolled back.
         and not f.startswith('365')
         and not f.startswith('403')
-        and not f.startswith('NEXT_cis')
+        and not f.startswith('584')
         # AA-1037 R4 (S269): 377 creates catalog.v_tenant_billing_v1 (Booking's agency invoice read) through the
         # catalog recipe (needs 245's owners and 357's column grants). test_aa1037_migration_377 applies 357 + 377 the
         # DB Migrate way on the RDS-like state and undoes both at teardown.
