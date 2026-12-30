@@ -25,7 +25,7 @@ from typing import Any, Optional
 
 import structlog
 
-from shared.country_resolver import resolve_country
+from shared.country_resolver import country_from_tab, resolve_country
 from shared.llm_client.column_mapper import map_columns, normalize_header
 
 logger = structlog.get_logger()
@@ -504,7 +504,10 @@ class ExcelParser:
             if not current.get("exclusions") and excl:
                 current["exclusions"] = excl
         _raw_country = current.get("country")
-        _resolved_country = resolve_country(_raw_country, self.source_file)
+        _tab_country = country_from_tab(_raw_country, sheet.name)
+        _resolved_country = _tab_country or resolve_country(_raw_country, self.source_file)
+        if _tab_country:        # AA-1490: several countries in the cell; the tab's is saved, the full text kept
+            current["country_raw_unresolved"] = _raw_country
         if _raw_country and not _resolved_country:
             # AA-571 Việc 2B (Cách A, Nghiep confirmed): does NOT block ingestion --
             # the tour still comes in normally, country still ends up NULL (unchanged)

@@ -1,6 +1,6 @@
 """AA-1415 (S314) — what Commit will do with each row of an uploaded file, for the Upload preview (the dry run of
 POST /admin/ingest-s3). The checks run in the order of Commit (services/ingestion/handler.py ``process_file``), so the
-preview and the Commit of one file report the same outcome. Four lists:
+preview and the Commit of one file report the same outcome. Four lists, and the checks:
 
   ready      written as a new tour. A row without a price, duration or country is written too: it stays here and is
              also named in ``warnings`` (reason ``missing_fields``). S313: a Sri Lanka file showed 49 blocked rows, 43
@@ -10,19 +10,24 @@ preview and the Commit of one file report the same outcome. Four lists:
              another name or provider), ``duplicate_in_file`` (another row of the file has the same name and
              provider). ``deleted_at``: the matched tour is deleted. ``twice_in_file``: another row of this file is, or
              matches, the same tour
-  blocked    skipped: not written and not held (``empty_itinerary``, ``not_a_tour``, ``thin_itinerary``,
-             ``missing_name``)
+  blocked    skipped: not written and not held (``missing_name``; ``empty_itinerary`` and ``needs_itinerary``, an
+             itinerary with fewer words than the setting; a row check that blocks, ``cell_too_long`` for one;
+             ``not_a_tour`` and ``thin_itinerary`` of the model gates)
   warnings   the ready rows with a missing field, and (AA-1427) the ready rows whose SKU is refused because another
              active tour or an earlier row of the file has it (reason ``sku_shared``: written without the SKU)
+  checks     (AA-1490) every row, whatever its outcome, with a finding that did not skip it: net price wording, a contact,
+             the supplier's name, elephant riding, ... (services/ingestion/row_checks.py)
 
 ``RowPlacer`` decides the outcome of each row for the preview and for Commit, so the two cannot differ.
 """
 from __future__ import annotations
 
+import asyncio
 import uuid
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from services.ingestion import row_checks
 from services.ingestion.handler import normalize_group_key
 from services.ingestion.jev_gates import DROP_MESSAGES
 from services.ingestion.tour_match import match_existing, preview_message
@@ -38,6 +43,8 @@ EMPTY_ITINERARY = ("No itinerary content — this looks like a point of interest
                    "cannot be rewritten and will be skipped on Commit.")
 EMPTY_ITINERARY_OF_A_TOUR = ("Itineraries is empty — this row matches an existing tour but will be skipped on Commit; "
                              "copy the tour's Itineraries into the row to update it.")
+NEEDS_ITINERARY = ("Needs an itinerary: this one has {words} word(s), the least is {least}. The row is not saved; write "
+                   "the day-by-day itinerary in the file and import it again.")
 
 IN_FILE_MESSAGE = ("Another row of this file has the same name and provider. Duplicate Review will ask you to "
                    "decide.")
@@ -50,17 +57,18 @@ class UploadPreview:
     review: list[dict] = field(default_factory=list)
     blocked: list[dict] = field(default_factory=list)
     warnings: list[dict] = field(default_factory=list)
+    checks: list[dict] = field(default_factory=list)
 
     def as_dict(self) -> dict:
         """The preview's counts and lists as the API answers them."""
         return {"ready_count": len(self.ready), "review_count": len(self.review), "blocked_count": len(self.blocked),
                 "warning_count": len(self.warnings), "tours": self.ready, "review_tours": self.review,
-                "blocked_tours": self.blocked, "warning_tours": self.warnings}
+                "blocked_tours": self.blocked, "warning_tours": self.warnings, "check_tours": self.checks}
 
 
 def _entry(row: dict, reason: str, message: Optional[str], **more: Any) -> dict:
     return {"src_name": row.get("src_name") or "(no name)", "country": row.get("country"),
-            "source_tab": row.get("source_tab"), "source_row_from": row.get("source_row_from"),
+            "source_tab": row.get("source_tab"), "source_row_from": row.get("source_row_from"), "sku": row.get("sku"),
             "reason": reason, "message": message, **more}
 
 
@@ -115,6 +123,7 @@ class Placement:
     group_id: Optional[str] = None
     earlier: Optional[dict] = None
     note: Optional[str] = None             # ready: a similar tour exists
+    findings: list = field(default_factory=list)      # row_checks.Finding
 
     @property
     def twice_in_file(self) -> bool:
@@ -132,13 +141,35 @@ class RowPlacer:
         self.conn, self.tenant_id, self.near_dups = conn, tenant_id, near_dups
         self._by_key: dict[tuple, tuple[dict, Placement]] = {}     # name + provider -> the first such row + placement
         self._by_row: dict[int, tuple[dict, Placement]] = {}       # id(row) -> the same, for an itinerary match
+        self.checks: Any = None                                    # row_checks.RowChecks, read once per file
         self._matched: dict[str, dict] = {}                        # matched key -> the first entry held for it
 
     async def place_all(self, rows: list[dict], jev_by_row: dict[int, Any]) -> list[Placement]:
         """One Placement per row, in the order of ``rows``. ``jev_by_row``: row index -> its Jev verdict."""
-        placed = [await self._against_cis(row) for row in rows]
-        return [self._against_file(row, p, jev_by_row.get(i)) if p.kind == "ready" else p
-                for i, (row, p) in enumerate(zip(rows, placed))]
+        self.checks = await row_checks.load()
+        findings = await asyncio.to_thread(lambda: [self.checks.run(row) for row in rows])      # text scans: seconds
+        placed = [self._not_ready(row, found) or await self._against_cis(row) for row, found in zip(rows, findings)]
+        placed = [self._against_file(row, p, jev_by_row.get(i)) if p.kind == "ready" else p
+                  for i, (row, p) in enumerate(zip(rows, placed))]
+        for p, found in zip(placed, findings):
+            p.findings, stop = found, [f for f in found if f.blocking]
+            if stop and p.entry is not None:        # also on a row skipped for its itinerary: say everything at once
+                p.entry["checks"] = [f.as_dict() for f in stop]
+                if p.entry["reason"] != stop[0].check:
+                    p.entry["message"] = " ".join([p.entry["message"], *(f.message for f in stop)])
+        return placed
+
+    def _not_ready(self, row: dict, findings: list) -> Optional[Placement]:
+        """AA-1490: a row with too short an itinerary, or with a finding that blocks, is skipped before any likeness test.
+        An empty itinerary is left to ``_against_cis``, which knows whether the row matches a tour."""
+        problem = row_checks.itinerary_problem(row, self.checks.min_words)
+        if not row.get("src_name") or problem == row_checks.EMPTY_ITINERARY:
+            return None
+        if problem:
+            return Placement("blocked", _entry(row, row_checks.NEEDS_ITINERARY, NEEDS_ITINERARY.format(
+                words=row_checks.itinerary_words(row), least=self.checks.min_words)))
+        stop = [f for f in findings if f.blocking]
+        return Placement("blocked", _entry(row, stop[0].check, " ".join(f.message for f in stop))) if stop else None
 
     async def _against_cis(self, row: dict) -> Placement:
         """``ready`` here means no tour in CIS matches; ``_against_file`` decides."""
@@ -203,6 +234,16 @@ class RowPlacer:
         self.near_dups.accept(row)
 
 
+def check_entries(rows: list[dict], placed: list[Placement]) -> list[dict]:
+    """The rows with a finding that did not skip them, for the preview and for the answer of a save."""
+    out = []
+    for row, p in zip(rows, placed):
+        shown = [f.as_dict() for f in p.findings if not f.blocking]
+        if shown:
+            out.append(_entry(row, shown[0]["check"], None, outcome=p.kind, checks=shown))
+    return out
+
+
 def _key(row: dict) -> tuple:
     return normalize_group_key(row["src_name"], row.get("provider"))
 
@@ -244,7 +285,9 @@ async def preview_rows(conn: Any, tenant_id: str, rows: list[dict], jev_by_row: 
     out = UploadPreview()
     placer = RowPlacer(conn, tenant_id, near_dups)
     skus: dict[str, str] = {}
-    for i, (row, placed) in enumerate(zip(rows, await placer.place_all(rows, jev_by_row))):
+    placements = await placer.place_all(rows, jev_by_row)
+    out.checks = check_entries(rows, placements)
+    for i, (row, placed) in enumerate(zip(rows, placements)):
         jev = jev_by_row.get(i)
         if placed.kind != "ready":
             getattr(out, placed.kind).append(placed.entry)

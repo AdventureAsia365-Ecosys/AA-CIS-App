@@ -9,7 +9,7 @@ Now both paths call :func:`match_existing`, and a row is the existing tour with 
 ignored) when, in this order of preference:
 
 1. the Provider is the same (the old key; the country may have been corrected since), else
-2. the country is the same, or one side has no country (a Provider change never makes a new tour), else
+2. the country is the same, or one side has no country or lists several (a Provider change never makes a new tour), else
 3. there is no match: the same Name in another country is another tour.
 
 Among several candidates of one rank the newest ingest wins (as before). A matched row goes to Duplicate Review
@@ -38,7 +38,8 @@ FROM silver_aa_internal.raw_tours rt
 WHERE rt.tenant_id = $1::uuid
   AND lower(trim(rt.src_name)) = $2
   AND (lower(trim(coalesce(rt.provider, ''))) = $3
-       OR $4::text IS NULL OR rt.country IS NULL OR lower(trim(rt.country)) = $4)
+       OR $4::text IS NULL OR rt.country IS NULL OR rt.country_raw_unresolved IS NOT NULL
+       OR lower(trim(rt.country)) = $4)
 ORDER BY (lower(trim(coalesce(rt.provider, ''))) = $3) DESC,
          (lower(trim(rt.country)) = $4) DESC NULLS LAST,
          rt.ingest_at DESC
@@ -64,10 +65,11 @@ def same_name(a: Any, b: Any) -> bool:
 
 
 def match_key(row: Mapping[str, Any]) -> tuple[str, str, Optional[str]]:
-    """(name, provider, country) as the match compares them; an empty country is None (unknown, matches any)."""
+    """(name, provider, country) as the match compares them; an empty country is None (unknown, matches any), and
+    so is a row that lists several countries (AA-1490: its saved country is only the one of its tab)."""
     name = str(row.get("src_name") or "").lower().strip()
     provider = _provider_key(row.get("provider"))
-    country = str(row.get("country") or "").lower().strip() or None
+    country = None if row.get("country_raw_unresolved") else str(row.get("country") or "").lower().strip() or None
     return name, provider, country
 
 

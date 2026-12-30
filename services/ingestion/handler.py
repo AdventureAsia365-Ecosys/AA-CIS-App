@@ -62,19 +62,21 @@ def _summarize_drops(insert_failures: list[dict]) -> list[dict]:
 
 
 async def _write_ingest_details(conn, batch_id: str, rows_parsed: int, rows_landed: int, drops: list[dict],
-                                skipped: list[dict] | None = None):
+                                skipped: list[dict] | None = None, checks: list[dict] | None = None):
     """Ingest-level landed/dropped diagnostics — deliberately NOT written into
     tours_passed/tours_failed (those carry different, already-live semantics downstream:
     tours_passed is recomputed to published-count on export, tours_failed is incremented for
     S1 quality failures — see migration 091). AA-1488: ``skipped`` names every row that was not saved,
-    with its reason."""
+    with its reason. AA-1490: ``checks`` names the rows with a finding (the check and the cells, never the text)."""
     details = {
         "rows_parsed":  rows_parsed,
         "rows_landed":  rows_landed,
         "rows_dropped": sum(d["count"] for d in drops),
         "drops":        drops,
-        "skipped":      [{k: x.get(k) for k in ("src_name", "source_tab", "source_row_from", "reason")}
+        "skipped":      [{k: x.get(k) for k in ("src_name", "sku", "source_tab", "source_row_from", "reason")}
                          for x in skipped or []],
+        "checks":       [{**{k: x.get(k) for k in ("src_name", "sku", "source_tab", "source_row_from", "outcome")},
+                          "checks": {c["check"]: c["cells"] for c in x["checks"]}} for x in checks or []],
     }
     await conn.execute("""
         UPDATE shared.pipeline_runs
@@ -91,12 +93,13 @@ def _warn_sku_refused(batch_id: str, refused: list[dict]) -> None:
 
 async def _assess(records: list[dict], filename: str) -> dict:
     """AA-690 — Jev ingest gates by row index, the same function the Upload preview uses. Asked only for rows with
-    itinerary text. Only enforced, confident verdicts drop a row. AA-990: Jev's country guess is never written — a
+    an itinerary that is long enough (AA-1490: a shorter row is skipped anyway). Only enforced, confident verdicts drop a row. AA-990: Jev's country guess is never written — a
     tour's country is what its source says (the column, else the file name), so a row with neither stays NULL
     (country_raw_unresolved / data coverage); the guess is a preview note."""
     from services.ingestion.jev_gates import assess_rows_standalone
+    from services.ingestion.row_checks import itinerary_problem
 
-    idx = [i for i, r in enumerate(records) if (r.get("src_itineraries") or "").strip()]
+    idx = [i for i, r in enumerate(records) if itinerary_problem(r) is None]
     return dict(zip(idx, await assess_rows_standalone([records[i] for i in idx], filename)))
 
 
@@ -140,7 +143,7 @@ async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id
     tour, Duplicate Review (``upload_staging``), or skipped with its reason. Runs in the caller's transaction."""
     from services.ingestion.near_duplicate import Checker
     # AA-1427: a new tour never takes a SKU another active tour (or an earlier row) has; same rule as the preview
-    from services.ingestion.upload_preview import FileSkus, RowPlacer, insert_failed_entry
+    from services.ingestion.upload_preview import FileSkus, RowPlacer, check_entries, insert_failed_entry
     from services.tour_lifecycle import insert_new_sources
 
     placer = RowPlacer(conn, tenant_uuid, Checker(conn, tenant_uuid))
@@ -148,7 +151,9 @@ async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id
     new_records: list[dict] = []
     held: list[tuple] = []        # (row, its Placement)
     skipped: list[dict] = []
-    for r, placed in zip(records, await placer.place_all(records, jev_by_row)):
+    placements = await placer.place_all(records, jev_by_row)
+    checks = check_entries(records, placements)      # before a refused SKU is taken off its row
+    for r, placed in zip(records, placements):
         r["source_id"], r["batch_id"] = source_id, batch_id
         if placed.kind == "blocked":
             skipped.append(placed.entry)
@@ -174,7 +179,7 @@ async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id
     drops = _summarize_drops(failures + [{"identifier": x["src_name"], "reason": x["reason"]} for x in skipped])
     skipped += [insert_failed_entry(f.get("record") or {"src_name": f["identifier"]}, f["reason"]) for f in failures]
     return {"ids": ids, "staged_ids": staged_ids, "skipped": skipped, "failed": len(failures), "drops": drops,
-            "sku_refused": file_skus.refused}
+            "sku_refused": file_skus.refused, "checks": checks}
 
 
 async def _mark_failed(conn, batch_id: str, error: str) -> None:
@@ -279,7 +284,7 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
             ids, staged_ids, skipped = saved["ids"], saved["staged_ids"], saved["skipped"]
             await source_repo.update_status(source_id, "done", row_count=len(ids) + len(staged_ids))
             await _write_ingest_details(conn, batch_id, rows_parsed=len(records), rows_landed=len(ids),
-                                        drops=saved["drops"], skipped=skipped)
+                                        drops=saved["drops"], skipped=skipped, checks=saved["checks"])
         if skipped:
             logger.warning("ingest_rows_dropped", batch_id=batch_id, source_file=s3_key, rows_dropped=len(skipped),
                            drops=saved["drops"])
@@ -297,6 +302,7 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
             "rows_dropped":  len(skipped),
             "rows_failed":   saved["failed"],
             "skipped":       skipped,
+            "checks":        saved["checks"],
             "sku_refused":   saved["sku_refused"],
         }
 

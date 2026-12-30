@@ -21,6 +21,10 @@ a setting, never a code literal or an env var alone).
                                                  tour, not only the same itinerary (it changes the message)
     cis.content.upload.variant_name_min          the share of common name words from which a new tour carries the note
                                                  "a variant?" of a tour of the same provider
+    cis.content.upload.itinerary_min_words       the fewest words an itinerary needs; a row below it is not saved and is
+                                                 listed as "Needs an itinerary" (AA-1490, CIS NEXT_cis, as the next one)
+    cis.content.upload.blocking_checks           the row checks that skip a row; the others only show
+                                                 (services/ingestion/row_checks.py)
     cis.content.upload.max_file_mb               the largest file, in MB, Import tours takes (AA-1307, CIS 570)
     cis.content.upload.default_tours             no effect since AA-1488 (the preview checks every tour of the file)
     cis.content.upload.max_tours                 the most tours a person may ask for, and the most one file may save;
@@ -46,6 +50,8 @@ MAX_TOURS_KEY = "cis.content.upload.max_tours"
 NEAR_ITINERARY_MIN_KEY = "cis.content.upload.near_duplicate_itinerary_min"
 NEAR_NAME_MIN_KEY = "cis.content.upload.near_duplicate_name_min"
 VARIANT_NAME_MIN_KEY = "cis.content.upload.variant_name_min"
+ITINERARY_MIN_WORDS_KEY = "cis.content.upload.itinerary_min_words"
+BLOCKING_CHECKS_KEY = "cis.content.upload.blocking_checks"
 # The default_value of each key's seed row (served only before the compiled defaults hold the key).
 SEEDED: dict[str, Any] = {
     HEADER_SCAN_ROWS_KEY: 10,
@@ -59,8 +65,10 @@ SEEDED: dict[str, Any] = {
     NEAR_ITINERARY_MIN_KEY: 0.9,
     NEAR_NAME_MIN_KEY: 0.8,
     VARIANT_NAME_MIN_KEY: 0.6,
+    ITINERARY_MIN_WORDS_KEY: 25,
+    BLOCKING_CHECKS_KEY: ["unavailable", "period_past"],
 }
-KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583
+KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583, CIS NEXT_cis
 
 
 class NearDuplicateLimits(NamedTuple):
@@ -109,6 +117,16 @@ def near_duplicate_limits() -> NearDuplicateLimits:
     """The three word shares in force; a file reads them once."""
     return NearDuplicateLimits(*(float(_value(k)) for k in (NEAR_ITINERARY_MIN_KEY, NEAR_NAME_MIN_KEY,
                                                             VARIANT_NAME_MIN_KEY)))
+
+
+def itinerary_min_words() -> int:
+    """The fewest words of an itinerary; 0 or 1 = only an empty one is missing."""
+    return max(0, int(_value(ITINERARY_MIN_WORDS_KEY)))
+
+
+def blocking_checks() -> frozenset[str]:
+    """The row checks that skip a row instead of only showing."""
+    return frozenset(str(c) for c in _value(BLOCKING_CHECKS_KEY))
 
 
 def upload_max_file_mb() -> int:
