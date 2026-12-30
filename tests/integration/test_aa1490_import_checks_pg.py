@@ -19,14 +19,13 @@ from services.ingestion import policy, row_checks  # noqa: E402
 from shared import settings  # noqa: E402
 
 HEADERS = ["NAME", "SKU", "COUNTRY", "DURATION", "PROVIDER", "PRICE", "ITINERARIES", "SUBTITLE", "PERIOD", "INCLUDES"]
-LONG_AGO = str(date.today().year - 3)
 # check -> the cells of a row that has this problem and no other
 PROBLEMS = {
     "cell_too_long": {"SUBTITLE": "long " * 101},
     "sku_format": {"SKU": "KAVORA1"},
     "sku_country": {"SKU": "VN-KAV-26077"},
     "unavailable": {"PERIOD": "Tour temporarily unavailable"},
-    "period_past": {"PERIOD": f"May to June {LONG_AGO}"},
+    "period_past": {"PERIOD": "May to June 2020"},
     "net_price": {"PRICE": "USD 40 net per person"},
     "contact": {"INCLUDES": "Guide and lunch. Call us: +99 555 010 2030"},
     "supplier_name": {"SUBTITLE": "A walk with Velmora Trails"},
