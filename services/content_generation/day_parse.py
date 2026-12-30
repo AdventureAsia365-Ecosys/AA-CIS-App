@@ -66,9 +66,12 @@ _NUM_WORDS = {w: i for i, w in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
     "sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four "
     "twenty-five twenty-six twenty-seven twenty-eight twenty-nine thirty".split())}
+# AA-1488 (S328): a title glued to its number ("Day 3Kayaking the river") is a marker too, when it starts with a capital
+# and two small letters: that day was read as the end of the day before and the writer dropped it. "Day 3D" stays out.
+_NUM_END = r"(?:\b|(?<=\d)(?-i:(?=[A-Z][a-z]{2})))"
 _DAY_MARKER_RE = re.compile(
     r"^[\s►▶•*#>\-–—·|\"'“”‘’„«»]*days?\s*#?\s*(\d{1,3}|" + "|".join(sorted(_NUM_WORDS, key=len, reverse=True))
-    + r")\b(?:\s*(?:[-–—]|to\b)\s*(\d{1,3})\b)?[*\s]*[:\-–—|.]?\s*",
+    + r")" + _NUM_END + r"(?:\s*(?:[-–—]|to\b)\s*(\d{1,3})" + _NUM_END + r")?[*\s]*[:\-–—|.]?\s*",
     re.IGNORECASE)
 # "Day 1 - 3 hours drive to Paro" is day 1 with a 3-hour drive, not days 1–3.
 _RANGE_UNIT_RE = re.compile(r"^\s*(?:hours?|hrs?|h\b|km|kms|kilomet|miles?|mins?|minutes?|nights?|days?|m\b|ft\b|"
