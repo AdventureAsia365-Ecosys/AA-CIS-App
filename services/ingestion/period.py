@@ -8,8 +8,7 @@ import re
 from datetime import date
 from typing import Any, Optional
 
-# technical-constant: a dated period is far shorter; the patterns below take quadratic time on a long run of dots.
-MAX_CHARS = 500
+MAX_CHARS = 500  # technical-constant: the patterns below take quadratic time on a long run of dots
 _MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct",
                                        "nov", "dec"), start=1)}
 _YEAR = r"20\d\d"
