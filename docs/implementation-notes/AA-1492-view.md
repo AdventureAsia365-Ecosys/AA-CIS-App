@@ -6,6 +6,9 @@ The writer, import and publish part is in `AA-1492.md` (the code PR).
 
 - **The view decides by the wording itself**, not only by the saved reason `net_price`: a tour whose price nobody parsed
   has no saved row, and that was the gap. The pattern is the one of `services/reference_price/parse.py`.
+- **Any space or hyphen joins the words** ("not-for-publishing"), also a non-breaking one; "not public", "non-publishable"
+  and "internal only" count too. "Not published - price on request" does not: 485 cells of the staff file say it, and
+  they hold no price.
 - **A net row always has a status.** Booking parses the text itself when `reference_status` is NULL; `needs_review` makes
   it keep no amount, and the text is NULL too.
 - **The net text stays hidden after a confirmation.** The issue asks for "until a person confirms a selling reference";

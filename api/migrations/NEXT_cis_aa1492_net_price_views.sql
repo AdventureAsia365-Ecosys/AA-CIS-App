@@ -85,7 +85,7 @@ SELECT 'cis'::text AS source_system,
           FROM catalog._live_tour l
           JOIN silver_aa_internal.raw_tours r ON r.tour_id = l.tour_id
           LEFT JOIN silver_aa_internal.tour_reference_price p ON p.source_key = l.source_id
-         CROSS JOIN (SELECT '\ynett?\y|\yb2b\y|\yagen(t|ts|cy|cies)\y|\y(not|never)[\s\u00a0]+(to[\s\u00a0]+be[\s\u00a0]+|for[\s\u00a0]+)(re)?publi|\y(do[\s\u00a0]+not|don.?t)[\s\u00a0]+publish|\yfyi[\s\u00a0]+only\y|\yinternal[\s\u00a0]+use\y|\yconfidential\y|\ywholesale\y|\ycommission|\y(trade|contract|contracted|buying|cost)[\s\u00a0]+(rate|price|tariff)s?\y'::text
+         CROSS JOIN (SELECT '\ynett?\y|\yb2b\y|\yagen(t|ts|cy|cies)\y|\y(not|never|cannot)[\s\u00a0\u2010-\u2015-]+((to[\s\u00a0\u2010-\u2015-]+)?be[\s\u00a0\u2010-\u2015-]+|for[\s\u00a0\u2010-\u2015-]+)(re-?)?publi|\y(not|never|cannot)[\s\u00a0\u2010-\u2015-]+(to[\s\u00a0\u2010-\u2015-]+)?(re-?)?publi(c|sh|shable)\y|\ynon([\s\u00a0\u2010-\u2015-]+)?publi|\y(do[\s\u00a0\u2010-\u2015-]+not|don.?t|no)[\s\u00a0\u2010-\u2015-]+(re-?)?publi(sh|cation)|\yfyi[\s\u00a0\u2010-\u2015-]+only\y|\yinternal[\s\u00a0\u2010-\u2015-]+(use|only)\y|\yconfidential\y|\ywholesale\y|\ycommission|\y(trade|contract|contracted|buying|cost|internal)[\s\u00a0\u2010-\u2015-]+(rate|price|tariff)s?\y'::text
                             AS pattern) n) s;
 
 COMMENT ON VIEW catalog.v_tour_price_reference_v2 IS
@@ -104,13 +104,13 @@ SELECT 'cis'::text AS source_system,
   JOIN silver_aa_internal.raw_tours r ON r.tour_id = l.tour_id
   LEFT JOIN silver_aa_internal.tour_reference_price p ON p.source_key = l.source_id
  WHERE r.price_raw IS NOT NULL AND btrim(r.price_raw) <> ''
-   AND r.price_raw !~* '\ynett?\y|\yb2b\y|\yagen(t|ts|cy|cies)\y|\y(not|never)[\s\u00a0]+(to[\s\u00a0]+be[\s\u00a0]+|for[\s\u00a0]+)(re)?publi|\y(do[\s\u00a0]+not|don.?t)[\s\u00a0]+publish|\yfyi[\s\u00a0]+only\y|\yinternal[\s\u00a0]+use\y|\yconfidential\y|\ywholesale\y|\ycommission|\y(trade|contract|contracted|buying|cost)[\s\u00a0]+(rate|price|tariff)s?\y'
+   AND r.price_raw !~* '\ynett?\y|\yb2b\y|\yagen(t|ts|cy|cies)\y|\y(not|never|cannot)[\s\u00a0\u2010-\u2015-]+((to[\s\u00a0\u2010-\u2015-]+)?be[\s\u00a0\u2010-\u2015-]+|for[\s\u00a0\u2010-\u2015-]+)(re-?)?publi|\y(not|never|cannot)[\s\u00a0\u2010-\u2015-]+(to[\s\u00a0\u2010-\u2015-]+)?(re-?)?publi(c|sh|shable)\y|\ynon([\s\u00a0\u2010-\u2015-]+)?publi|\y(do[\s\u00a0\u2010-\u2015-]+not|don.?t|no)[\s\u00a0\u2010-\u2015-]+(re-?)?publi(sh|cation)|\yfyi[\s\u00a0\u2010-\u2015-]+only\y|\yinternal[\s\u00a0\u2010-\u2015-]+(use|only)\y|\yconfidential\y|\ywholesale\y|\ycommission|\y(trade|contract|contracted|buying|cost|internal)[\s\u00a0\u2010-\u2015-]+(rate|price|tariff)s?\y'
    AND NOT COALESCE('net_price' = ANY (p.review_reasons), false);
 
 -- ── Closing check as catalog_owner ───────────────────────────────────────────────────────────────────────────────
 DO $$
 DECLARE
-    pattern constant text := '\ynett?\y|\yb2b\y|\yagen(t|ts|cy|cies)\y|\y(not|never)[\s\u00a0]+(to[\s\u00a0]+be[\s\u00a0]+|for[\s\u00a0]+)(re)?publi|\y(do[\s\u00a0]+not|don.?t)[\s\u00a0]+publish|\yfyi[\s\u00a0]+only\y|\yinternal[\s\u00a0]+use\y|\yconfidential\y|\ywholesale\y|\ycommission|\y(trade|contract|contracted|buying|cost)[\s\u00a0]+(rate|price|tariff)s?\y';
+    pattern constant text := '\ynett?\y|\yb2b\y|\yagen(t|ts|cy|cies)\y|\y(not|never|cannot)[\s\u00a0\u2010-\u2015-]+((to[\s\u00a0\u2010-\u2015-]+)?be[\s\u00a0\u2010-\u2015-]+|for[\s\u00a0\u2010-\u2015-]+)(re-?)?publi|\y(not|never|cannot)[\s\u00a0\u2010-\u2015-]+(to[\s\u00a0\u2010-\u2015-]+)?(re-?)?publi(c|sh|shable)\y|\ynon([\s\u00a0\u2010-\u2015-]+)?publi|\y(do[\s\u00a0\u2010-\u2015-]+not|don.?t|no)[\s\u00a0\u2010-\u2015-]+(re-?)?publi(sh|cation)|\yfyi[\s\u00a0\u2010-\u2015-]+only\y|\yinternal[\s\u00a0\u2010-\u2015-]+(use|only)\y|\yconfidential\y|\ywholesale\y|\ycommission|\y(trade|contract|contracted|buying|cost|internal)[\s\u00a0\u2010-\u2015-]+(rate|price|tariff)s?\y';
 BEGIN
     IF EXISTS (SELECT 1 FROM catalog.v_tour_price_reference_v2 WHERE price_raw ~* pattern)
        OR EXISTS (SELECT 1 FROM catalog.v_tour_price_reference_v1 WHERE price_raw ~* pattern) THEN

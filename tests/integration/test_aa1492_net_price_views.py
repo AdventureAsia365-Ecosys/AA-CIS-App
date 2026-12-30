@@ -81,7 +81,10 @@ def test_registered_and_booking_only(cur):
 @pytest.mark.parametrize("text", [
     "USD 480 nett per person", "Net rate USD 480", "B2B only: USD 480", "Agent rate (USD): 2 pax 480",
     "USD 480 pp, not for publishing", "USD 480, not\u00a0for publication", "USD 480 do not publish",
-    "FYI only USD 480", "USD 480 incl. 10% commission", "contracted rates USD 480"])
+    "FYI only USD 480", "USD 480 incl. 10% commission", "contracted rates USD 480",
+    "USD 480, not-for-publishing", "USD 480 not\u2011for\u2011publishing", "USD 480 not public", "USD 480 non-publishable",
+    "USD 480 do-not-publish", "USD 480, cannot be published", "Internal only: USD 480", "USD 480 internal-use",
+    "USD 480 (FYI-only)", "contract-rate USD 480"])
 def test_a_net_text_never_parsed_is_hidden(cur, text):
     key = _tour(cur, text, "unparsed")
     rows = {r[0]: r[1:] for r in _as(cur, "booking", V2_SQL)}
@@ -106,12 +109,14 @@ def test_the_value_of_a_net_price_needs_a_confirmed_selling_reference(cur):
 def test_other_prices_are_served_as_before(cur):
     plain, public, none = _tour(cur, "USD 900 per person", "plain"), _tour(cur, "From USD 70 pp", "public"), \
         _tour(cur, "  ", "none")
+    unpublished = _tour(cur, "Not published \u2013 price on request", "unpublished")     # no price at all, no net price
     marked = _tour(cur, "USD 480 per person", "marked")
     _price(cur, plain, seen="USD 900 per person", reviewed=False, amount="900")
     _price(cur, marked, seen="USD 480 per person", reviewed=False, needs_review=True, reasons=["net_price"])
     rows = {r[0]: r[1:] for r in _as(cur, "booking", V2_SQL)}
     assert rows[plain] == ("USD 900 per person", "900.00", "USD", "per_person", "parsed")
     assert rows[public] == ("From USD 70 pp", None, None, None, None)
+    assert rows[unpublished] == ("Not published \u2013 price on request", None, None, None, None)
     assert rows[none] == (None, None, None, None, None)
     assert rows[marked] == HIDDEN                                            # the saved reason hides it too
     v1 = {r[0] for r in _as(cur, "booking", f"SELECT source_id FROM {V1}")}
