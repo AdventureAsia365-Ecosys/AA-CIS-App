@@ -31,6 +31,9 @@ that is the agency's hand edit, approved or still awaiting the agency's approval
 is left (a wording-only change costs nothing); past the month's cap a copy stays marked and the agency is told; the others get a new version written by
 the normal T2 path, which the agency's approval rule then treats like any rewrite. The agency's rewrite quota is not
 charged. One admin bell and e-mail per month at `cis.content.t2_rerun_alert_pct` of the cap and at the cap.
+A copy belongs to the tour, not to one version of it (AA-1493): after a Replace the marks, the follow and the checks
+find the copies by the catalogue key, so a copy written from the replaced version is marked, and its rewrite is a version
+of the tour now on sale. Only the live version speaks for its key.
 The check `agency_copy_not_followed` (must be zero) proves no copy of a followed tour was left out;
 `agency_copy_refresh_failed` (information) lists a follow rewrite that did not finish. Repair:
 `scripts/aa1442/follow_copies.py` (lists first, then the pin).
