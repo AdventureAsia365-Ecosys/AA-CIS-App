@@ -36,8 +36,12 @@ function useStaged(batchIds: string[]) {
     const fresh = await readStaged(key.split(",")).catch(() => null);
     if (fresh) setLoaded((prev) => prev && { ...prev, items: withFresh(prev.items, fresh, ids) });
   }
+  /** AA-1488: the note a person just saved on a row. */
+  function noted(id: string, note: string) {
+    setLoaded((prev) => prev && { ...prev, items: prev.items.map((i) => (i.staging_id === id ? { ...i, staff_note: note || null } : i)) });
+  }
   return {
-    refresh, items: loaded?.items ?? null, loadedIds: loaded?.key.split(",") ?? [], upToDate: loaded?.key === key,
+    refresh, noted, items: loaded?.items ?? null, loadedIds: loaded?.key.split(",") ?? [], upToDate: loaded?.key === key,
     failed: failedKey === key, retry: () => { setFailedKey(null); setAttempt((n) => n + 1); },
   };
 }
@@ -48,7 +52,7 @@ export function DuplicateReview({ batchIds, busy, onDone, onTour }: {
   batchIds: string[]; busy: boolean; onDone: (batchIds: string[], waiting: number) => void; onTour: () => void;
 }) {
   const t = useT(UP);
-  const { items, loadedIds, upToDate, failed, retry, refresh } = useStaged(batchIds);
+  const { items, loadedIds, upToDate, failed, retry, refresh, noted } = useStaged(batchIds);
   if (!items) {
     return failed ? <LoadError message={t("dupsLoadFailed")} onRetry={retry} /> : (
       <Section>
@@ -64,15 +68,15 @@ export function DuplicateReview({ batchIds, busy, onDone, onTour }: {
       {items.length === 0
         ? <Callout tone="success" title={t("noDups")}
             actions={<Button size="sm" onClick={() => onDone(loadedIds, 0)}>{t("seeResult")}</Button>} />
-        : <Decisions items={items} locked={busy || !upToDate} onTour={onTour} onStale={refresh}
+        : <Decisions items={items} locked={busy || !upToDate} onTour={onTour} onStale={refresh} onNoted={noted}
             onDone={(waiting) => onDone(loadedIds, waiting)} />}
     </>
   );
 }
 
-function Decisions({ items, locked, onDone, onTour, onStale }: {
+function Decisions({ items, locked, onDone, onTour, onStale, onNoted }: {
   items: StagingItem[]; locked: boolean; onDone: (waiting: number) => void; onTour: () => void;
-  onStale: (ids: string[]) => Promise<void>;
+  onStale: (ids: string[]) => Promise<void>; onNoted: (id: string, note: string) => void;
 }) {
   const t = useT(UP);
   const d = useT(DR);
@@ -122,6 +126,7 @@ function Decisions({ items, locked, onDone, onTour, onStale }: {
           disabled={submitting || locked} selected={selected} onSelected={setSelected}
           onDecision={(id, value) => setDecisions((prev) => ({ ...prev, [id]: value }))}
           onMerge={(id, choice) => setMerges((prev) => ({ ...prev, [id]: choice }))}
+          onNoted={onNoted}
           onBulk={(rows, decision, reason) => void run(rows.map((item) => ({ item, decision, reason })))} />
       </Section>
       <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.md }}>

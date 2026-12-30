@@ -2,13 +2,15 @@
 // app/admin/upload/CompareDrawer.tsx — AA-1491: one row of Duplicate Review in full: the new tour and the tour in CIS side
 // by side with both itineraries, why it waits, its decision, and the choices of a merge.
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, Callout, DateText, Drawer, K, SPACE, TYPE, useT } from "../../_kit";
+import { StaffNote } from "../_components/StaffNote";
 import { DR } from "./DuplicateReview.messages";
 import { MatchNote } from "./MatchNote";
 import { MergeSlot, type MergeChoice } from "./MergePanel";
 import { UP } from "./messages";
 import { Likeness, SaleBadge } from "./ReviewCells";
+import { saveStagingNote } from "./sendDecision";
 import type { StagingItem } from "./stagingDecisions";
 
 const label = { fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted,
@@ -41,12 +43,13 @@ function Warnings({ item }: { item: StagingItem }) {
 }
 
 /** `children`: the decision of the row (the table's own control). */
-export function CompareDrawer({ item, merging, merge, onMerge, onClose, children }: {
+export function CompareDrawer({ item, merging, merge, canNote, onNoted, onMerge, onClose, children }: {
   item: StagingItem | undefined; merging: boolean; merge: MergeChoice | undefined; onMerge: (c: MergeChoice) => void;
-  onClose: () => void; children: ReactNode;
+  onClose: () => void; children: ReactNode; canNote: boolean; onNoted: (id: string, note: string) => void;
 }) {
   const t = useT(UP);
   const d = useT(DR);
+  const [notes, setNotes] = useState<Record<string, string | null>>({});   // the notes typed, kept while the drawer is closed
   if (!item) return null;
   const { incoming, existing } = item;
   return (
@@ -59,6 +62,12 @@ export function CompareDrawer({ item, merging, merge, onMerge, onClose, children
             <div><div style={label}>{d("colLikeness")}</div><Likeness item={item} /></div>
           </div>
         )}
+        <StaffNote key={item.staging_id} note={item.staff_note} canEdit={canNote} draft={notes[item.staging_id] ?? null}
+          onDraft={(text) => setNotes((prev) => ({ ...prev, [item.staging_id]: text }))}
+          onSave={async (note) => {
+            await saveStagingNote(item.staging_id, note);
+            onNoted(item.staging_id, note);
+          }} />
         <MatchNote item={item} />
         <Warnings item={item} />
         {children}

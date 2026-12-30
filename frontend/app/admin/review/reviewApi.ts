@@ -127,6 +127,11 @@ export function assignReviews(body: AssignRequest): Promise<AssignResult> {
   return apiSend(`/api/admin/review-queue/assign`, { method: "POST", admin: true, body }) as Promise<AssignResult>;
 }
 
+// AA-1488: what to check on a pending row; an empty note removes it
+export function saveReviewNote(id: string, note: string): Promise<unknown> {
+  return apiSend(`/api/admin/review-queue/${id}/note`, { method: "POST", admin: true, body: { note } });
+}
+
 export function dismissReview(id: string, reasonCode?: ReasonCode): Promise<unknown> {
   return apiSend(`/api/admin/review-queue/${id}/dismiss`, {
     method: "POST", admin: true, body: reasonCode ? { reason_code: reasonCode } : undefined,

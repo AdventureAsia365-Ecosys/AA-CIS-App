@@ -22,6 +22,8 @@ export interface StagingItem {
   matched_other_name?: boolean;
   // AA-1488: another row of the same import is the same tour: Create a new tour too, and the last Replace wins.
   twice_in_file?: boolean;
+  // AA-1488: what a person has to check on this row.
+  staff_note?: string | null;
   // AA-1401: some version of the matched tour was published.
   matched_published?: boolean;
   // AA-1401: the server says this caller's Replace would be refused (a staff role that sends tour content for

@@ -63,6 +63,7 @@ import { usePassLine, useScoreBands } from "../_components/useQualityThresholds"
 import { tabAssignPolicy, tabForStatus, tabFromSearch, tabListPolicy, type ReviewTabFilter } from "@/lib/reviewTabs";
 import { QueueTabs } from "./QueueTabs";
 import { RowReason } from "./RowReason";
+import { NoteLine } from "../_components/StaffNote";
 import { SyncLine } from "./SyncLine";
 
 // AA-1217 (S300 audit P0-07): no reviewer-name prompt on load any more. The admin BFF sets the reviewer handle of the
@@ -396,6 +397,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               <RewordedCopyNote rc={c.row.original.rewordedCopy} />
               {/* AA-1302: the reason (and, AA-728, what to do when Regenerate cannot fix it) as words */}
               <RowReason item={c.row.original} />
+              {c.row.original.raw?.review_status === "pending" && <NoteLine note={c.row.original.note} />}
               <ReasonChips codes={c.row.original.codes} />
             </div>
           );

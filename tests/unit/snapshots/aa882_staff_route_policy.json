@@ -2179,6 +2179,10 @@
     "capability": "review.act",
     "module": "api.routers.admin_pipeline"
   },
+  "POST /admin/review-queue/{review_id}/note": {
+    "capability": "review.act",
+    "module": "api.routers.admin_pipeline"
+  },
   "POST /admin/review-queue/{review_id}/publish": {
     "capability": "content.publish|review.act",
     "module": "api.routers.admin_pipeline"
@@ -2392,6 +2396,10 @@
     "module": "api.routers.v1_trip_page"
   },
   "POST /admin/upload-staging/{staging_id}/decide": {
+    "capability": "content.write",
+    "module": "api.routers.admin_pipeline"
+  },
+  "POST /admin/upload-staging/{staging_id}/note": {
     "capability": "content.write",
     "module": "api.routers.admin_pipeline"
   },
