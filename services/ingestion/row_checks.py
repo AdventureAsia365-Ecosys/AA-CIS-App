@@ -56,6 +56,8 @@ _ELEPHANT_CELL = {"name": "src_name", "subtitle": "src_subtitle", "summary": "sr
                   "description": "src_description", "highlights": "src_highlights", "itineraries": "src_itineraries",
                   "price": "price_raw"}
 
+# technical-constant: the patterns below are detector grammar; what a hit does (block or warn) is the setting
+# cis.content.upload.blocking_checks.
 # "Not available in July" is a season, not a tour that is off sale.
 _UNAVAILABLE_RE = re.compile(
     r"\bunavailable\b(?!\s+(?:in|on|during|from|between|for|if)\b)"

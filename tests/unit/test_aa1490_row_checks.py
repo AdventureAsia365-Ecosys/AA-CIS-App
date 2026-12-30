@@ -10,7 +10,7 @@ import pytest
 
 from services.content_workspace.sku_format import SkuFormat
 from services.ingestion import row_checks as rc
-from services.ingestion.period import period_is_past
+from services.ingestion.period import MAX_CHARS, period_is_past
 from shared.country_resolver import country_from_tab
 
 DAY = date(2031, 6, 15)
@@ -139,6 +139,12 @@ def test_a_period_is_past_only_when_every_date_is(text, past):
         "From now until 31 March 2025"))])
 def test_an_open_period_is_never_past(text, today, past):
     assert period_is_past(text, today) is past
+
+
+def test_a_very_long_period_cell_is_not_read():
+    text = "Valid till 31/03/2025"
+    assert period_is_past(text.ljust(MAX_CHARS, "."), date(2026, 12, 30)) is True
+    assert period_is_past(text.ljust(MAX_CHARS + 1, "."), date(2026, 12, 30)) is False
 
 
 def test_the_day_is_today_by_default():

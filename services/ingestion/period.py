@@ -8,6 +8,8 @@ import re
 from datetime import date
 from typing import Any, Optional
 
+# technical-constant: a dated period is far shorter; the patterns below take quadratic time on a long run of dots.
+MAX_CHARS = 500
 _MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct",
                                        "nov", "dec"), start=1)}
 _YEAR = r"20\d\d"
@@ -80,8 +82,11 @@ def _end_years(text: str, years: list[int]) -> Optional[list[int]]:
 
 def period_is_past(text: Any, today: date) -> bool:
     """Does the Period cell name only dates before this month? Never past: a cell without a year, one that says the tour
-    runs all year or gives a start and no end, a date of this month, and an unclear cell."""
-    text = _NOTE_RE.sub(" ", str(text or ""))
+    runs all year or gives a start and no end, a date of this month, and an unclear or very long cell."""
+    text = str(text or "")
+    if len(text) > MAX_CHARS:
+        return False
+    text = _NOTE_RE.sub(" ", text)
     years = [int(m[1]) for m in _YEAR_RE.finditer(text)]
     if not years or _OPEN_RE.search(text) or _starts_without_end(text):
         return False
