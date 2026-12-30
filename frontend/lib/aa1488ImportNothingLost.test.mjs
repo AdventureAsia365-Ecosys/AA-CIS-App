@@ -20,7 +20,7 @@ test("a row nobody decided is never sent, and Confirm needs at least one decisio
   assert.equal(canConfirm(false, rows, { b: "replace" }, {}, { b: true }), false);
   assert.equal(canConfirm(false, rows, { b: "merge" }, { b: { ready: false } }), false);
   assert.equal(canConfirm(false, rows, { b: undefined }, {}), false);
-  const src = read("DuplicateReview.tsx");
+  const src = read("DuplicateReview.tsx") + read("ReviewCells.tsx");
   assert.doesNotMatch(src, /\?\? "bypass"/);
   assert.match(src, /<option value="">\{t\("decLater"\)\}<\/option>/);
 });

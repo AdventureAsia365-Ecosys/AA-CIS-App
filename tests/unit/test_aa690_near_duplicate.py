@@ -43,8 +43,11 @@ def test_same_itinerary_under_another_name_or_provider_is_held():
         assert got.duplicate.tour_id == "t1"
 
 
-def test_other_country_is_never_compared_and_an_unknown_one_is():
+def test_other_country_counts_only_for_a_copy_of_the_same_name_and_an_unknown_one_always():
+    assert nd.classify(_row("Delta Falls", ITIN_A, country="Thailand"), [_row("Southern Laos", ITIN_A)]).duplicate is None
     assert nd.classify(_row("Southern Laos", ITIN_A, country="Thailand"), [_row("Southern Laos", ITIN_A)]) \
+        .duplicate is not None                      # AA-1491: a trip that crosses a border is filed under either country
+    assert nd.classify(_row("Southern Laos", ITIN_A, country="Thailand"), [_row("Southern Laos", ITIN_A)], in_file=True) \
         .duplicate is None
     assert nd.classify(_row("Southern Laos", ITIN_A, country=None), [_row("Southern Laos", ITIN_A)]) \
         .duplicate is not None
@@ -55,12 +58,12 @@ def test_provider_normalised():
     assert nd.duration_days("8 days`") == 8 and nd.duration_days("DAY TRIP") is None
 
 
-def test_checker_loads_a_country_once_and_catches_in_file_duplicates():
+def test_checker_loads_the_tours_once_and_catches_in_file_duplicates():
     calls = []
 
     class Conn:
-        async def fetch(self, sql, tenant, country):
-            calls.append(country)
+        async def fetch(self, sql, tenant):
+            calls.append(tenant)
             return []
 
     async def run():
@@ -73,19 +76,22 @@ def test_checker_loads_a_country_once_and_catches_in_file_duplicates():
         return first, second
 
     first, second = asyncio.run(run())
-    assert first.duplicate is None and second.duplicate is not None and calls == ["laos"]
+    assert first.duplicate is None and second.duplicate is not None and calls == ["tenant"]
     assert second.duplicate.row["src_name"] == "Southern Laos" and "another row of this file" in second.message()
 
 
 def test_the_limits_are_the_settings_read_once_per_file(monkeypatch):
     from shared import settings
 
-    row, tours = _row("Mekong Falls Discovery", ITIN_B), [_row("Southern Laos", ITIN_A, tour_id="t1")]
-    values = {policy.NEAR_ITINERARY_MIN_KEY: 1, policy.NEAR_NAME_MIN_KEY: 0.8, policy.VARIANT_NAME_MIN_KEY: 0.6}
+    row, tours = _row("Mekong Falls Discovery", ITIN_B.replace("coffee", "tea")), [
+        _row("Southern Laos", ITIN_A, tour_id="t1")]
+    values = {policy.NEAR_ITINERARY_MIN_KEY: 1, policy.NEAR_NAME_MIN_KEY: 0.8, policy.VARIANT_NAME_MIN_KEY: 0.6,
+              policy.REVIEW_ITINERARY_MIN_KEY: 1, policy.REVIEW_CONTAINED_MIN_KEY: 1, policy.LOW_LIKENESS_KEY: 0.5,
+              policy.ITINERARY_MIN_WORDS_KEY: 25}
     before = nd.Checker(None, "tenant")
     monkeypatch.setattr(settings, "get", lambda k, *a, **kw: values[k])
-    assert nd.classify(row, tours).duplicate is None                       # one word differs: below a share of 1
+    assert nd.classify(row, tours).duplicate is None                       # two words differ: below a share of 1
     assert nd.classify(row, tours, before.limits).duplicate is not None
-    assert before.limits == (0.9, 0.8, 0.6) and nd.Checker(None, "tenant").limits.itinerary == 1
+    assert before.limits == (0.9, 0.8, 0.6, 0.8, 0.7, 0.5) and nd.Checker(None, "tenant").limits.itinerary == 1
     values[policy.VARIANT_NAME_MIN_KEY] = 0
     assert nd.classify(row, tours).variant is not None

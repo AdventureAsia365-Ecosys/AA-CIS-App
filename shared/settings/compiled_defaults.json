@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql, 553_aa1428_tour_sync_settings.sql, 556_aa1431_role_tabs_setting.sql, 559_aa1402_place_card_sample_settings.sql, 560_aa1186_plan_chat_switch.sql, 561_aa1468_publish_gate_settings.sql, 563_aa1442_t2_rerun_enforced.sql, 564_aa1352_pii_scrub_fence_settings.sql, 566_aa1480_photo_public_url.sql, 568_aa1482_tour_sku_settings.sql, 569_aa1347_shared_trip_wording.sql, 570_aa1307_upload_limit_settings.sql, 571_aa1255_admin_page_limit_settings.sql, 573_aa1474_wave_settings.sql, 575_aa1305_rewrite_run_settings.sql, 576_aa1110_staff_delegate_roles_setting.sql, 578_aa1475_tp_retention_settings.sql, 579_aa1110_business_owner_hidden_tabs_setting.sql, 581_aa1486_planner_brand_settings.sql, 582_aa1300_status_now_items_setting.sql, 583_aa1488_near_duplicate_settings.sql, 585_aa1492_internal_data_settings.sql, 586_aa1490_import_check_settings.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql, 553_aa1428_tour_sync_settings.sql, 556_aa1431_role_tabs_setting.sql, 559_aa1402_place_card_sample_settings.sql, 560_aa1186_plan_chat_switch.sql, 561_aa1468_publish_gate_settings.sql, 563_aa1442_t2_rerun_enforced.sql, 564_aa1352_pii_scrub_fence_settings.sql, 566_aa1480_photo_public_url.sql, 568_aa1482_tour_sku_settings.sql, 569_aa1347_shared_trip_wording.sql, 570_aa1307_upload_limit_settings.sql, 571_aa1255_admin_page_limit_settings.sql, 573_aa1474_wave_settings.sql, 575_aa1305_rewrite_run_settings.sql, 576_aa1110_staff_delegate_roles_setting.sql, 578_aa1475_tp_retention_settings.sql, 579_aa1110_business_owner_hidden_tabs_setting.sql, 581_aa1486_planner_brand_settings.sql, 582_aa1300_status_now_items_setting.sql, 583_aa1488_near_duplicate_settings.sql, 585_aa1492_internal_data_settings.sql, 586_aa1490_import_check_settings.sql, NEXT_cis_aa1491_duplicate_review_settings.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -3815,6 +3815,42 @@
    }
   },
   {
+   "key": "cis.content.upload.low_likeness",
+   "app": "cis",
+   "area": "content",
+   "label": "Duplicate Review: low likeness below this share",
+   "description": "Below this share of common itinerary words (0 to 1) Duplicate Review marks a waiting row as 'Low likeness' and offers Create a new tour, unless one itinerary is a copy of the other. Among several tours of the same name a share below it does not decide which one is shown; the number of days does then. It never decides whether a row waits. Read by services/ingestion/near_duplicate.py and the Duplicate Review list through services/ingestion/policy.py.",
+   "value_type": "numeric",
+   "unit": "share",
+   "min_value": 0,
+   "max_value": 1,
+   "allowed_values": null,
+   "default_value": 0.5,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Below which likeness of the itineraries a waiting row is shown as probably another tour.",
+     "raise": "More rows carry the mark 'Low likeness' and offer Create a new tour.",
+     "lower": "Fewer rows carry the mark; a different tour with the same name is easier to replace by mistake.",
+     "when": "Raise it when staff replaced a tour that was a different trip; lower it when the mark stands on tours that are the same.",
+     "example": "With the default of 0.5, two treks of the same name with different days are shown with a low likeness."
+    },
+    "vi": {
+     "what": "Dưới mức giống nhau nào của lịch trình thì dòng đang chờ được hiện là có thể là tour khác.",
+     "raise": "Nhiều dòng hơn có dấu 'Ít giống' và có lựa chọn Tạo tour mới.",
+     "lower": "Ít dòng có dấu hơn; một tour khác trùng tên dễ bị thay nhầm hơn.",
+     "when": "Tăng khi nhân viên đã thay nhầm một tour là chuyến khác; giảm khi dấu này nằm trên những tour giống nhau.",
+     "example": "Với mặc định 0,5, hai chuyến leo núi cùng tên nhưng khác từng ngày được hiện là ít giống."
+    }
+   }
+  },
+  {
    "key": "cis.content.upload.max_file_mb",
    "app": "cis",
    "area": "content",
@@ -3887,11 +3923,47 @@
    }
   },
   {
+   "key": "cis.content.upload.much_shorter_share",
+   "app": "cis",
+   "area": "content",
+   "label": "Duplicate Review: warn when the new itinerary is shorter",
+   "description": "Duplicate Review warns on a waiting row when its itinerary has fewer words than this share (0 to 1) of the itinerary of the tour in CIS, because Replace would lose text. It only warns. 0 switches the warning off. Read by the Duplicate Review list through services/ingestion/policy.py.",
+   "value_type": "numeric",
+   "unit": "share",
+   "min_value": 0,
+   "max_value": 1,
+   "allowed_values": null,
+   "default_value": 0.8,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How short the new itinerary may be, compared with the old one, before Duplicate Review warns that text would be lost.",
+     "raise": "More rows carry the warning, also when only a few lines were cut.",
+     "lower": "Fewer rows carry the warning; a tour can be replaced by a much shorter text without a remark.",
+     "when": "Raise it when tours lost content through Replace; lower it when the warning stands on small edits.",
+     "example": "With the default of 0.8, a new itinerary of 700 words beside an old one of 1,000 words shows the warning."
+    },
+    "vi": {
+     "what": "Lịch trình mới được ngắn đến mức nào so với bản cũ thì Duyệt trùng cảnh báo sẽ mất nội dung.",
+     "raise": "Nhiều dòng có cảnh báo hơn, cả khi chỉ bớt vài dòng.",
+     "lower": "Ít dòng có cảnh báo hơn; một tour có thể bị thay bằng văn bản ngắn hơn nhiều mà không có lời nhắc.",
+     "when": "Tăng khi tour bị mất nội dung sau khi Thay thế; giảm khi cảnh báo nằm trên những chỉnh sửa nhỏ.",
+     "example": "Với mặc định 0,8, lịch trình mới 700 từ cạnh bản cũ 1.000 từ sẽ có cảnh báo."
+    }
+   }
+  },
+  {
    "key": "cis.content.upload.near_duplicate_itinerary_min",
    "app": "cis",
    "area": "content",
    "label": "Import tours: same itinerary from this share",
-   "description": "The share of common itinerary words (0.5 to 1) from which a row of an imported file waits in Duplicate Review as the tour it resembles, whatever its name, provider or number of days. It is compared with the tours of the same country and with the other rows of the file. Below it the row is saved as a new tour. A row with the name of an existing tour waits in Duplicate Review whatever this value is. Read once per file by services/ingestion/near_duplicate.py through services/ingestion/policy.py.",
+   "description": "The share of common itinerary words (0.5 to 1) from which two itineraries count as the same text ('Same itinerary'), whatever the name, provider or number of days. Between two rows of one file this share alone decides whether the row waits in Duplicate Review. Against the tours in CIS a row also waits from the lower share 'similar itinerary from this share' or as a shorter copy, so raising this one there changes only the reason shown; to hold fewer or more of those rows change 'similar itinerary from this share' and 'shorter copy from this share'. It is also the share of common words of the route line from which a row waits beside a tour in CIS that has no usable itinerary and the same number of days. Among several tours, shares above it count as equal. A row with the name of an existing tour waits whatever this value is. Read once per file by services/ingestion/near_duplicate.py through services/ingestion/policy.py.",
    "value_type": "numeric",
    "unit": "share",
    "min_value": 0.5,
@@ -3907,18 +3979,18 @@
    "enforced": true,
    "guide": {
     "en": {
-     "what": "How much of the itinerary wording two tours must share before an imported row waits for a person to decide in Duplicate Review.",
-     "raise": "Fewer rows wait for a decision; a tour whose itinerary was lightly reworded can be saved as a second live tour.",
-     "lower": "More rows wait for a decision, some of them only because two tours visit the same places.",
-     "when": "Raise it when Duplicate Review fills with tours that are clearly different; lower it when the same tour is saved twice under two names.",
-     "example": "With the default of 0.9, a renamed tour with one word added to its itinerary waits for a decision, while two different walks in one region are both saved."
+     "what": "How much of the wording two itineraries must share to count as the same text. It decides whether two rows of one file are the same tour, and whether a row matches the route line of a tour in CIS that has no itinerary.",
+     "raise": "Fewer rows wait as a copy of another row of the same file or by their route line. A row that resembles a tour in CIS still waits, from the share 'similar itinerary from this share'; it only reads 'nearly the same itinerary'.",
+     "lower": "More rows of one file wait as copies of each other, some of them only because one supplier uses the same phrases. More rows read 'same itinerary', and below 'similar itinerary from this share' more rows wait beside tours in CIS too.",
+     "when": "Raise it when different rows of one file are held as copies; lower it when a file brings the same tour in twice. When too many or too few rows wait beside tours in CIS, change 'similar itinerary from this share' or 'shorter copy from this share' instead.",
+     "example": "With the default of 0.9, two rows of one file that differ in one word of the itinerary wait for a decision, while two different walks in one region are both saved."
     },
     "vi": {
-     "what": "Hai tour phải trùng bao nhiêu phần chữ trong lịch trình thì dòng nhập vào mới chờ người quyết định ở Duyệt trùng.",
-     "raise": "Ít dòng phải chờ hơn; một tour chỉ sửa nhẹ lịch trình có thể được lưu thành tour thứ hai đang bán.",
-     "lower": "Nhiều dòng phải chờ hơn, có dòng chỉ vì hai tour đi cùng những địa điểm.",
-     "when": "Tăng khi Duyệt trùng đầy những tour rõ ràng khác nhau; giảm khi cùng một tour bị lưu hai lần dưới hai tên.",
-     "example": "Với mặc định 0,9, tour đổi tên và thêm một chữ vào lịch trình sẽ chờ quyết định, còn hai chuyến đi bộ khác nhau trong cùng vùng đều được lưu."
+     "what": "Hai lịch trình phải trùng bao nhiêu phần chữ thì được coi là cùng một văn bản. Mức này quyết định hai dòng trong một tệp có phải cùng tour không, và một dòng có khớp dòng lộ trình của tour trong CIS không có lịch trình hay không.",
+     "raise": "Ít dòng phải chờ hơn vì giống một dòng khác trong cùng tệp hoặc vì dòng lộ trình. Dòng giống một tour trong CIS vẫn chờ, tính từ mức 'similar itinerary from this share'; chỉ lý do đổi thành 'gần như cùng lịch trình'.",
+     "lower": "Nhiều dòng trong một tệp phải chờ hơn vì giống nhau, có dòng chỉ vì một nhà cung cấp dùng chung câu chữ. Nhiều dòng hơn được ghi là 'cùng lịch trình', và khi thấp hơn mức 'similar itinerary from this share' thì cũng có thêm dòng chờ cạnh tour trong CIS.",
+     "when": "Tăng khi các dòng khác nhau của một tệp bị giữ như bản sao; giảm khi một tệp đưa cùng một tour vào hai lần. Khi quá nhiều hoặc quá ít dòng chờ cạnh tour trong CIS, hãy đổi 'similar itinerary from this share' hoặc 'shorter copy from this share'.",
+     "example": "Với mặc định 0,9, hai dòng trong một tệp chỉ khác một chữ trong lịch trình sẽ chờ quyết định, còn hai chuyến đi bộ khác nhau trong cùng vùng đều được lưu."
     }
    }
   },
@@ -3927,7 +3999,7 @@
    "app": "cis",
    "area": "content",
    "label": "Import tours: same name from this share",
-   "description": "For a row that waits in Duplicate Review because of its itinerary: the share of common name words (0.5 to 1) from which the preview calls it the same tour instead of only the same itinerary. The provider must be the same and the number of days must not differ. It changes the reason and the message a person reads, and which tour is shown when several match; it never decides whether the row waits. Read once per file by services/ingestion/near_duplicate.py through services/ingestion/policy.py.",
+   "description": "The share of common name words (0.5 to 1) from which two tours count as having the same name. It has two uses. A tour in CIS of another country is compared with an imported row only from this share: the row then waits in Duplicate Review when one itinerary is a copy of the other ('shorter copy from this share'). And a row that waits because of its itinerary is called the same tour, instead of only the same itinerary, when the names reach this share, the provider is the same and the number of days does not differ; that changes the message and which of several tours is shown, not whether the row waits. Read once per file by services/ingestion/near_duplicate.py through services/ingestion/policy.py.",
    "value_type": "numeric",
    "unit": "share",
    "min_value": 0.5,
@@ -3943,18 +4015,90 @@
    "enforced": true,
    "guide": {
     "en": {
-     "what": "How alike the names must be for the import preview to say 'the same tour' instead of 'the same itinerary'.",
-     "raise": "More waiting rows are described as only the same itinerary, under another name.",
-     "lower": "More waiting rows are described as the same tour, although the names differ.",
-     "when": "Change it only when the reason shown on the preview misleads the content staff.",
-     "example": "With the default of 0.8, a name that differs only in capitals or a stray character still reads as the same tour."
+     "what": "How alike two names must be to count as the same name. It decides whether a copy of a tour filed under another country is found, and whether the preview says 'the same tour' or 'the same itinerary'.",
+     "raise": "Fewer copies of tours filed under another country wait; such a row can be saved as a second live tour. More waiting rows are described as only the same itinerary.",
+     "lower": "More rows wait beside a tour of another country with a partly similar name and a copied text. More waiting rows are described as the same tour, although the names differ.",
+     "when": "Lower it when a trip that crosses a border was saved twice under two countries with slightly different names; raise it when rows wait beside tours of another country that are other trips, or when the reason on the preview misleads the content staff.",
+     "example": "With the default of 0.8, a tour filed under the other country of a two-country trip is found when its name differs only in capitals or a stray character and its itinerary was copied."
     },
     "vi": {
-     "what": "Tên phải giống nhau đến mức nào thì bản xem trước ghi là 'cùng tour' thay vì 'cùng lịch trình'.",
-     "raise": "Nhiều dòng đang chờ hơn được mô tả là chỉ cùng lịch trình, tên khác.",
-     "lower": "Nhiều dòng đang chờ hơn được mô tả là cùng tour, dù tên khác nhau.",
-     "when": "Chỉ đổi khi lý do hiện trên bản xem trước làm nhân viên content hiểu nhầm.",
-     "example": "Với mặc định 0,8, tên chỉ khác chữ hoa hoặc một ký tự thừa vẫn được coi là cùng tour."
+     "what": "Hai tên phải giống nhau đến mức nào thì được coi là cùng tên. Mức này quyết định có tìm ra bản sao của một tour nằm ở nước khác hay không, và bản xem trước ghi 'cùng tour' hay 'cùng lịch trình'.",
+     "raise": "Ít bản sao của tour nằm ở nước khác phải chờ hơn; dòng như vậy có thể được lưu thành tour thứ hai đang bán. Nhiều dòng đang chờ hơn được mô tả là chỉ cùng lịch trình.",
+     "lower": "Nhiều dòng phải chờ hơn cạnh một tour của nước khác có tên giống một phần và nội dung chép lại. Nhiều dòng đang chờ hơn được mô tả là cùng tour, dù tên khác nhau.",
+     "when": "Giảm khi một chuyến đi qua biên giới bị lưu hai lần ở hai nước với tên hơi khác; tăng khi dòng phải chờ cạnh tour của nước khác mà thật ra là chuyến khác, hoặc khi lý do trên bản xem trước làm nhân viên content hiểu nhầm.",
+     "example": "Với mặc định 0,8, một tour nằm ở nước kia của chuyến đi hai nước vẫn được tìm ra khi tên chỉ khác chữ hoa hoặc một ký tự thừa và lịch trình được chép lại."
+    }
+   }
+  },
+  {
+   "key": "cis.content.upload.review_contained_min",
+   "app": "cis",
+   "area": "content",
+   "label": "Import tours: shorter copy from this share",
+   "description": "The share (0.5 to 1) of the shorter of two itineraries, in words and in whole passages, that must stand in the longer one for an imported row to wait in Duplicate Review as a shorter or longer copy of a tour in CIS. An itinerary with fewer words than 'fewest words of an itinerary' is not compared this way. It also finds a tour with the same name in another country. Two rows of one file are not compared this way. Read once per file by services/ingestion/near_duplicate.py through services/ingestion/policy.py.",
+   "value_type": "numeric",
+   "unit": "share",
+   "min_value": 0.5,
+   "max_value": 1,
+   "allowed_values": null,
+   "default_value": 0.7,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How much of the shorter itinerary must be found word for word in the longer one before the row waits as a copy of that tour.",
+     "raise": "Fewer rows wait; a cut or extended copy of a tour can be saved as a new tour.",
+     "lower": "More rows wait, some of them only because two trips share a few days.",
+     "when": "Lower it when shortened copies of old tours are saved as new ones; raise it when many different trips wait as copies.",
+     "example": "With the default of 0.7, a file with only the first days of a tour in CIS waits beside that tour."
+    },
+    "vi": {
+     "what": "Bao nhiêu phần của lịch trình ngắn hơn phải nằm nguyên văn trong lịch trình dài hơn thì dòng mới chờ như bản sao của tour đó.",
+     "raise": "Ít dòng phải chờ hơn; bản cắt bớt hoặc kéo dài của một tour có thể được lưu thành tour mới.",
+     "lower": "Nhiều dòng phải chờ hơn, có dòng chỉ vì hai chuyến đi có vài ngày giống nhau.",
+     "when": "Giảm khi bản rút gọn của tour cũ bị lưu thành tour mới; tăng khi nhiều chuyến khác nhau bị giữ như bản sao.",
+     "example": "Với mặc định 0,7, tệp chỉ có những ngày đầu của một tour trong CIS sẽ chờ cạnh tour đó."
+    }
+   }
+  },
+  {
+   "key": "cis.content.upload.review_itinerary_min",
+   "app": "cis",
+   "area": "content",
+   "label": "Import tours: similar itinerary from this share",
+   "description": "The lower share of common itinerary words (0.5 to 1) from which an imported row waits in Duplicate Review beside a tour in CIS of the same country, as 'Similar itinerary'. The higher setting 'same itinerary from this share' names the same text; between the two the wording was changed. Two rows of one file are not compared with this share. A row that reaches 'same itinerary from this share' waits in any case, so a value above that one changes nothing. Read once per file by services/ingestion/near_duplicate.py through services/ingestion/policy.py.",
+   "value_type": "numeric",
+   "unit": "share",
+   "min_value": 0.5,
+   "max_value": 1,
+   "allowed_values": null,
+   "default_value": 0.8,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How much of the itinerary wording a row may share with a tour in CIS before it waits for a person, although the text was changed.",
+     "raise": "Fewer rows wait; a tour whose itinerary was partly rewritten can be saved as a second live tour. Above 'same itinerary from this share' it has no further effect.",
+     "lower": "More rows wait, some of them only because two tours of one supplier use the same phrases.",
+     "when": "Lower it when a rewritten tour was saved twice; raise it when Duplicate Review fills with different tours.",
+     "example": "With the default of 0.8, a tour that lost two lines of its itinerary waits for a decision."
+    },
+    "vi": {
+     "what": "Dòng nhập vào được trùng bao nhiêu phần chữ lịch trình với một tour trong CIS trước khi phải chờ người xem, dù văn bản đã sửa.",
+     "raise": "Ít dòng phải chờ hơn; tour viết lại một phần lịch trình có thể được lưu thành tour thứ hai đang bán. Cao hơn mức 'same itinerary from this share' thì không còn tác dụng thêm.",
+     "lower": "Nhiều dòng phải chờ hơn, có dòng chỉ vì hai tour của một nhà cung cấp dùng chung câu chữ.",
+     "when": "Giảm khi một tour đã viết lại bị lưu hai lần; tăng khi Duyệt trùng đầy những tour khác nhau.",
+     "example": "Với mặc định 0,8, tour bị bớt hai dòng lịch trình sẽ chờ quyết định."
     }
    }
   },

@@ -7,9 +7,10 @@ preview and the Commit of one file report the same outcome. Four lists, and the 
              of them only had no price and were all loaded.
   review     held in Duplicate Review for a person, never dropped (AA-1488): ``duplicate_tour`` (the tour is in CIS),
              ``duplicate_of_existing`` (almost the same tour), ``same_itinerary`` (the itinerary of a tour with
-             another name or provider), ``duplicate_in_file`` (another row of the file has the same name and
-             provider). ``deleted_at``: the matched tour is deleted. ``twice_in_file``: another row of this file is, or
-             matches, the same tour
+             another name or provider), ``similar_itinerary`` (AA-1491: a similar text, a shorter or longer copy, or the
+             same route), ``match_list`` (AA-1491: the pair a person gave with the file), ``duplicate_in_file`` (another
+             row of the file has the same name and provider). ``deleted_at``: the matched tour is deleted.
+             ``twice_in_file``: another row of this file is, or matches, the same tour
   blocked    skipped: not written and not held (``missing_name``; ``empty_itinerary`` and ``needs_itinerary``, an
              itinerary with fewer words than the setting; a row check that blocks, ``cell_too_long`` for one;
              ``not_a_tour`` and ``thin_itinerary`` of the model gates)
@@ -27,9 +28,10 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from services.ingestion import row_checks
+from services.ingestion import match_list, row_checks
 from services.ingestion.handler import normalize_group_key
 from services.ingestion.jev_gates import DROP_MESSAGES
+from services.ingestion.near_duplicate import SAME
 from services.ingestion.tour_match import match_existing, preview_message
 
 # Fields a tour should have; a row without one is written all the same (a warning, never a skip).
@@ -97,9 +99,17 @@ def _match_entry(row: dict, match: Any) -> dict:
 
 def _near_entry(row: dict, near: Any) -> dict:
     d = near.duplicate
-    return _entry(row, "duplicate_of_existing" if d.same_tour else "same_itinerary", near.message(),
+    reason = "similar_itinerary" if d.how != SAME else "duplicate_of_existing" if d.same_tour else "same_itinerary"
+    return _entry(row, reason, near.message(),
                   deleted_at=str(d.deleted_at) if d.deleted_at else None, matched_tour_id=d.tour_id,
                   matched_provider=d.provider)
+
+
+def _listed_entry(row: dict, tour: dict) -> dict:
+    deleted_on = tour["key_deleted_at"] if not tour["live"] else None
+    return _entry(row, "match_list", match_list.message(tour),
+                  deleted_at=deleted_on.isoformat() if deleted_on else None, matched_tour_id=tour["tour_id"],
+                  matched_provider=tour["provider"])
 
 
 def insert_failed_entry(row: dict, error: str) -> dict:
@@ -131,13 +141,15 @@ class Placement:
 
 
 class RowPlacer:
-    """Decides the rows of one file. ``near_dups``: a services/ingestion/near_duplicate.py Checker.
+    """Decides the rows of one file. ``near_dups``: a services/ingestion/near_duplicate.py Checker. ``listed``: the
+    match list of the import (services/ingestion/match_list.py ``load``); its pairs win over every likeness test.
 
     Every row is compared with the tours in CIS first, then the rows that match none of them with the other rows of the
     file, the held ones included. So a renamed copy of a held row is held against the same tour wherever it stands in
     the file, and only one of two new rows is written."""
 
-    def __init__(self, conn: Any, tenant_id: str, near_dups: Any) -> None:
+    def __init__(self, conn: Any, tenant_id: str, near_dups: Any, listed: Optional[dict[str, dict]] = None) -> None:
+        self.listed = listed or {}
         self.conn, self.tenant_id, self.near_dups = conn, tenant_id, near_dups
         self._by_key: dict[tuple, tuple[dict, Placement]] = {}     # name + provider -> the first such row + placement
         self._by_row: dict[int, tuple[dict, Placement]] = {}       # id(row) -> the same, for an itinerary match
@@ -180,14 +192,20 @@ class RowPlacer:
         if not (row.get("src_itineraries") or "").strip():      # AA-604: S1 cannot rewrite a row without one
             return Placement("blocked", _entry(row, "empty_itinerary",
                                                EMPTY_ITINERARY if match is None else EMPTY_ITINERARY_OF_A_TOUR))
-        if match is not None:
+        listed = self.listed.get(match_list.sku_of(row)) if self.listed else None
+        if listed is not None:
+            return self._held(row, Placement("review", _listed_entry(row, listed), listed["tour_id"],
+                                             listed["source_group_id"]),
+                              self._twins(row, self.near_dups.in_file(row)))
+        near = await self.near_dups.check(row)
+        d = near.duplicate
+        # AA-1491: a tour of the same name gives way to a tour of another name whose text fits the row better.
+        if match is not None and (d is None or d.tour_id == str(match["tour_id"]) or d.fit <= match["fit"]):
             group = match.get("source_group_id")
             return self._held(row, Placement("review", _match_entry(row, match), str(match["tour_id"]),
                                              str(group) if group else None),
                               self._twins(row, self.near_dups.in_file(row)))
-        near = await self.near_dups.check(row)
-        if near.duplicate is not None:
-            d = near.duplicate
+        if d is not None:
             return self._held(row, Placement("review", _near_entry(row, near), d.tour_id, d.source_group_id),
                               self._twins(row, self.near_dups.in_file(row)))
         return Placement("ready", note=near.note())
@@ -277,13 +295,14 @@ class FileSkus:
 
 
 async def preview_rows(conn: Any, tenant_id: str, rows: list[dict], jev_by_row: dict[int, Any],
-                       near_dups: Any) -> UploadPreview:
+                       near_dups: Any, listed: Optional[dict[str, dict]] = None) -> UploadPreview:
     """Sort the parsed ``rows`` into the four lists. ``jev_by_row``: row index -> its Jev verdict (rows with an
-    itinerary only); ``near_dups``: a services/ingestion/near_duplicate.py Checker of the same connection."""
+    itinerary only); ``near_dups``: a services/ingestion/near_duplicate.py Checker of the same connection; ``listed``:
+    the match list."""
     from services.content_workspace.sku import normal as sku_normal, upload_refusal
 
     out = UploadPreview()
-    placer = RowPlacer(conn, tenant_id, near_dups)
+    placer = RowPlacer(conn, tenant_id, near_dups, listed)
     skus: dict[str, str] = {}
     placements = await placer.place_all(rows, jev_by_row)
     out.checks = check_entries(rows, placements)

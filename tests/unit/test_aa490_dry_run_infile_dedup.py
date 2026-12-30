@@ -53,15 +53,17 @@ def _make_request_and_pool(existing_hash_row=None, matches=None, sources_rows=No
     conn = AsyncMock()
 
     async def fetchrow(sql, *args):
-        if "file_hash" in sql:
-            return existing_hash_row
-        assert "FROM silver_aa_internal.raw_tours rt" in sql
-        return (matches or {}).get(args[1])
+        assert "file_hash" in sql
+        return existing_hash_row
+
+    async def fetch(sql, *args):
+        if "FROM silver_aa_internal.raw_tours rt" in sql:       # AA-1491: every tour of that name, ranked in Python
+            found = (matches or {}).get(args[1])
+            return [found] if found else []
+        return sources_rows or []                               # upload_history sources query
 
     conn.fetchrow = AsyncMock(side_effect=fetchrow)
-    conn.fetch = AsyncMock(side_effect=[
-        sources_rows or [],          # upload_history sources query
-    ])
+    conn.fetch = AsyncMock(side_effect=fetch)
     pool = MagicMock()
     pool.acquire.return_value.__aenter__.return_value = conn
     pool.acquire.return_value.__aexit__.return_value = False

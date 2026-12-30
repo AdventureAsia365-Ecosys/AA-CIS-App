@@ -119,7 +119,7 @@ async def test_a_near_duplicate_and_a_renamed_copy_wait_in_duplicate_review(impo
 
 @pytest.mark.asyncio
 async def test_one_workbook_is_committed_tab_by_tab(imports):
-    sheets = {"North": [_tour("Pale Cedar Walk", itinerary=SHORE + " cedar grove lanterns fireflies valley bridge tea")],
+    sheets = {"North": [_tour("Pale Cedar Walk", itinerary="Day 1 cedar grove lanterns fireflies. Day 2 valley bridge tea.")],
               "South": [_tour("Amber Dune Ride", itinerary="Day 1 saddle up amber dunes. Day 2 desert stars camp.")]}
     key = imports.workbook(sheets)
     north = await imports.commit(key, ["North"])

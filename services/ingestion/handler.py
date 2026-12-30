@@ -10,6 +10,7 @@ import structlog
 from urllib.parse import unquote_plus
 
 from .excel_parser import ExcelParser
+from . import match_list
 from .import_key import import_key, imported_before, release_failed
 from .upload_limits import check_stored_size, check_tours_to_save
 from shared.pg_connection import StableSavepointConnection
@@ -139,7 +140,7 @@ async def _parse_prices(conn, batch_id: str, tour_ids: list[str]) -> None:
 
 
 async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id: str, records: list[dict],
-                     jev_by_row: dict) -> dict:
+                     jev_by_row: dict, listed: dict | None = None) -> dict:
     """Write every row of the file where the Upload preview said it goes (``RowPlacer``, one rule for both): a new
     tour, Duplicate Review (``upload_staging``), or skipped with its reason. Runs in the caller's transaction."""
     from services.ingestion.near_duplicate import Checker
@@ -147,7 +148,7 @@ async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id
     from services.ingestion.upload_preview import FileSkus, RowPlacer, check_entries, insert_failed_entry
     from services.tour_lifecycle import insert_new_sources
 
-    placer = RowPlacer(conn, tenant_uuid, Checker(conn, tenant_uuid))
+    placer = RowPlacer(conn, tenant_uuid, Checker(conn, tenant_uuid), listed)
     file_skus = FileSkus(conn)
     new_records: list[dict] = []
     held: list[tuple] = []        # (row, its Placement)
@@ -196,11 +197,15 @@ async def _mark_failed(conn, batch_id: str, error: str) -> None:
         logger.error("pipeline_runs_fail_mark_failed", batch_id=batch_id, error=str(mark_err))
 
 
-async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", tabs: list[str] | None = None) -> dict:
+async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", tabs: list[str] | None = None,
+                       matches: list[dict] | None = None) -> dict:
     """Download Excel từ S3, parse, insert bronze.raw_sources → bronze.raw_tours.
 
     AA-1415: ``tabs`` names the tabs to import (the Upload preview's choice); None = the tour tabs (template and
     block) the parser finds. Price, supplier, duplicate and reference tabs never become tours.
+
+    AA-1491: ``matches`` is the match list (match_list.py), pairs of a new SKU and an old tour id; a wrong line is
+    refused before anything is written.
 
     AA-1488: nothing is lost silently. The same file is "imported before" only with the same tabs (import_key.py); a row
     that looks like an existing tour waits in Duplicate Review; every skipped row is in ``skipped`` with its reason; the
@@ -235,9 +240,11 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
                     existing_filename=existing["filename"])
         return {"status": "skipped_duplicate", "file_hash": file_hash[:12], "existing_source_id": str(existing["id"])}
 
+    tenant_uuid = "00000000-0000-0000-0000-000000000001"
     conn_check = await asyncpg.connect(get_database_url())
     try:
         existing = await imported_before(conn_check, key)
+        listed = {} if existing else await match_list.load(conn_check, tenant_uuid, matches)
     finally:
         await conn_check.close()
     if existing:
@@ -247,7 +254,6 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
 
     conn = await asyncpg.connect(get_database_url(), connection_class=StableSavepointConnection)
     tenant_slug = "aa_internal"  # Phase 1: single tenant
-    tenant_uuid = "00000000-0000-0000-0000-000000000001"
 
     source_repo = RawSourceRepository(conn, tenant_slug)
     tour_repo   = RawTourRepository(conn, tenant_uuid)
@@ -281,7 +287,7 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
                 await _write_ingest_details(conn, batch_id, rows_parsed=0, rows_landed=0, drops=[])
                 return {"status": "skipped", "rows": 0, "source_id": str(source_id)}
 
-            saved = await _save_rows(conn, tour_repo, tenant_uuid, batch_id, source_id, records, jev_by_row)
+            saved = await _save_rows(conn, tour_repo, tenant_uuid, batch_id, source_id, records, jev_by_row, listed)
             ids, staged_ids, skipped = saved["ids"], saved["staged_ids"], saved["skipped"]
             await source_repo.update_status(source_id, "done", row_count=len(ids) + len(staged_ids))
             await _write_ingest_details(conn, batch_id, rows_parsed=len(records), rows_landed=len(ids),

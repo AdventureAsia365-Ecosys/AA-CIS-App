@@ -32,11 +32,11 @@ def test_match_key_normalizes_and_treats_an_empty_country_as_unknown():
 @pytest.mark.asyncio
 async def test_match_existing_skips_a_row_without_a_name_and_passes_the_key():
     conn = AsyncMock()
-    conn.fetchrow = AsyncMock(return_value=None)
+    conn.fetch = AsyncMock(return_value=[])
     assert await tour_match.match_existing(conn, "t-1", {"src_name": "  "}) is None
-    conn.fetchrow.assert_not_called()
+    conn.fetch.assert_not_called()
     await tour_match.match_existing(conn, "t-1", {"src_name": "Zorvane", "provider": "Q", "country": "Laos"})
-    sql, *args = conn.fetchrow.call_args.args
+    sql, *args = conn.fetch.call_args.args
     assert sql == tour_match.MATCH_SQL and args == ["t-1", "zorvane", "q", "laos"]
 
 
@@ -187,7 +187,8 @@ async def test_the_staging_list_flags_a_match_with_another_provider():
                 "created_at": None, "src_name": "Zorvane", "src_summary": None, "country": "Laos",
                 "price_raw": None, "provider": existing_provider, "ingest_at": None, "source_status": "active",
                 "deleted_at": None, "matched_deleted": False, "key_deleted_at": None, "matched_hand_made": False,
-                "matched_published": False, "matched_held": False}
+                "matched_published": False, "matched_held": False, "sku": None, "duration": None,
+                "src_itineraries": None, "sale_state": "served"}
 
     conn = AsyncMock()
     conn.fetch = AsyncMock(return_value=[

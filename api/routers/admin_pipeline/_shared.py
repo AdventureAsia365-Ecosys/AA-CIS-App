@@ -523,6 +523,12 @@ class UploadUrlResponse(BaseModel):
     bucket: str
 
 
+class MatchPair(BaseModel):
+    """One line of the match list of an import (AA-1491): the row with this new SKU is this tour of CIS."""
+    sku: str
+    tour_id: str
+
+
 class IngestS3Request(BaseModel):
     s3_key: str
     bucket: str = ""
@@ -533,6 +539,8 @@ class IngestS3Request(BaseModel):
     max_tours: Optional[int] = None   # AA-1307: tours the preview checks; None = the highest number (setting)
     # AA-1415: the workbook tabs to import (names as the preview lists them); None = the tour tabs it finds.
     tabs: Optional[list[str]] = None
+    # AA-1491: pairs no text rule can find; the same list goes with the preview and the save.
+    matches: Optional[list[MatchPair]] = None
 
     @model_validator(mode="before")
     @classmethod

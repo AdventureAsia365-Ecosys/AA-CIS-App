@@ -17,14 +17,19 @@
   Duplicate Review, so a Provider change never makes a second tour by itself. When the Provider differs, Duplicate
   Review also offers Create a new tour (another operator's tour of the same name) and a Merge asks before it changes
   the Provider (a conflict, default keep). A row with an empty Itineraries is skipped even when it matches; the
-  preview says so for that row.
+  preview says so for that row. Among several tours of that name the one with the most alike itinerary wins, then the same
+  number of days, then a live version (AA-1491); a tour of another name whose itinerary fits better wins over the name.
 - **A0 nothing lost** (AA-1488): no row of an import disappears without a person seeing it. A row with the itinerary of a
   tour of the same country (or of an unknown country), whatever its name, provider or number of days, waits in Duplicate
   Review (`services/ingestion/near_duplicate.py`; before, it was dropped or only noted). Two rows of one file that are the
   same tour both reach Duplicate Review or a tour, marked "Twice in this file"; rows are compared with CIS first, so a
   renamed copy of a row that waits is held against the same tour in either row order. How alike is a setting:
-  `cis.content.upload.near_duplicate_itinerary_min` (0.9, the gate), `.near_duplicate_name_min` (0.8, the message) and
-  `.variant_name_min` (0.6, the variant note), CIS 583. The same file counts as imported before
+  `cis.content.upload.near_duplicate_itinerary_min` (0.9, the same text: the gate between rows of one file and for a
+  route line), `.near_duplicate_name_min` (0.8, the message, and a copy in another country) and
+  `.variant_name_min` (0.6, the variant note), CIS 583. AA-1491 also holds a row that is alike from
+  `.review_itinerary_min` (0.8), or that is a shorter or longer copy: `.review_contained_min` (0.7) of the shorter text's
+  words and of its passages stand in the other one (not between two rows of one file). A copy of the same name is found
+  in another country too, and a deleted tour without an itinerary by its route line and days. The same file counts as imported before
   only with the same chosen tabs (`services/ingestion/import_key.py`), so a workbook with one tab per country is saved tab
   by tab. The source, tours and held rows are one transaction: a failed import leaves nothing and can be tried again. The
   answer of a save lists every skipped row (`skipped_rows`, also in `pipeline_runs.ingest_details.skipped`).
@@ -37,8 +42,17 @@
   (`unavailable`, `period_past`); the others are shown (`check_tours` of the preview, `check_rows` of a save) with the
   columns, never the text found. A country cell that lists several countries takes the country of its tab when the tab names
   one of them; the full text stays in `country_raw_unresolved` and the row is still compared with the tours of every country.
+- **A0 match list** (AA-1491, `services/ingestion/match_list.py`): `matches` of `POST /admin/ingest-s3` pairs a new SKU
+  with the id of an old tour, for a tour no rule can find. The row waits in Duplicate Review beside that tour. A wrong line
+  or an unknown tour refuses the call (422) before anything is written; SKUs the chosen tabs do not hold come back in
+  `match_list_unused`.
 - **A0 Duplicate Review**: no decision is preselected; a row nobody decided is not sent and stays `pending`. `GET
-  /admin/upload-staging` lists the imports with waiting rows, and Import tours opens them again.
+  /admin/upload-staging` lists the imports with waiting rows, and Import tours opens them again. Since AA-1491 it is a
+  table with both tours, their days, SKU, provider, on sale or not, and how alike the itineraries are; Compare shows both
+  itineraries. Under `cis.content.upload.low_likeness` (0.5) Create a new tour is offered too; a new itinerary under
+  `.much_shorter_share` (0.8) of the old one's words is a warning. Replace, Merge and Create new work on many selected
+  rows: the page sends one `decide` per row, each its own transaction, so a refused row stays with its reason and the
+  others are done. A bulk Merge keeps the tour's value of every field that needs a choice.
 - **A0 preview** (AA-1415, `services/ingestion/upload_preview.py`): the dry run of `POST /admin/ingest-s3` decides each
   row with the function of Commit (`RowPlacer`) and answers four lists with their counts: `tours` / `ready_count` (saved),
   `warning_tours` / `warning_count` (saved with an empty price, duration or country), `review_tours` / `review_count` (held

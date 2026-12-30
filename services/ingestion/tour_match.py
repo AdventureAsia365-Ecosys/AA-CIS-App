@@ -12,13 +12,16 @@ ignored) when, in this order of preference:
 2. the country is the same, or one side has no country or lists several (a Provider change never makes a new tour), else
 3. there is no match: the same Name in another country is another tour.
 
-Among several candidates of one rank the newest ingest wins (as before). A matched row goes to Duplicate Review
-(``silver_aa_internal.upload_staging``), where the person chooses Merge (field by field, AA-1146), Bypass, or Restore
-for a deleted tour. A row matched on Name + country with another Provider is also offered Create a new tour (two
-operators really do sell tours of the same name, near_duplicate.py; the staging list's ``matched_other_provider``), and
-its Merge never changes the Provider unless the person takes the sheet's value (the Provider is a conflict of the
-merge plan, uploads.py ``_merge_inputs``). The in-file check (two rows of one file) keeps its Name + Provider key:
-neither row is in the database yet; the second row waits in Duplicate Review against the first one (AA-1488).
+Among several tours of that name (AA-1491, near_duplicate.py ``fit``) the one with the most alike itinerary wins, then
+the one with the same number of days, then a live one; only then the order above and the newest ingest (before, that
+order alone decided, so Replace could take a good tour off sale). An older version answers the id of the live one. A
+matched row goes to Duplicate Review (``silver_aa_internal.upload_staging``), where the person chooses Merge (field by
+field, AA-1146), Bypass, or Restore for a deleted tour. A row matched on Name + country with another Provider is also
+offered Create a new tour (two operators really do sell tours of the same name, near_duplicate.py; the staging list's
+``matched_other_provider``), and its Merge never changes the Provider unless the person takes the sheet's value (the
+Provider is a conflict of the merge plan, uploads.py ``_merge_inputs``). The in-file check (two rows of one file) keeps
+its Name + Provider key: neither row is in the database yet; the second row waits in Duplicate Review against the first
+one (AA-1488).
 
 The Provider stays an internal field (DB-01): it shows on the staff preview and Duplicate Review only.
 """
@@ -26,15 +29,22 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Optional
 
+from services.ingestion.near_duplicate import fit, likeness, same_days
+from services.ingestion.policy import near_duplicate_limits
+
 MATCH_SQL = """
-SELECT rt.tour_id, rt.source_group_id, rt.src_name, rt.provider, rt.country,
+SELECT COALESCE(live.tour_id, rt.tour_id) AS tour_id, rt.source_group_id, rt.src_name, rt.provider, rt.country,
+       rt.duration, rt.src_itineraries,
        lower(trim(coalesce(rt.provider, ''))) = $3 AS same_provider,
-       EXISTS (SELECT 1 FROM silver_aa_internal.raw_tours k
-               WHERE COALESCE(k.source_group_id, k.tour_id) = COALESCE(rt.source_group_id, rt.tour_id)
-                 AND k.source_status = 'active' AND k.deleted_at IS NULL) AS live,
+       live.tour_id IS NOT NULL AS live,
        (SELECT max(k.deleted_at) FROM silver_aa_internal.raw_tours k
          WHERE COALESCE(k.source_group_id, k.tour_id) = COALESCE(rt.source_group_id, rt.tour_id)) AS key_deleted_at
 FROM silver_aa_internal.raw_tours rt
+LEFT JOIN LATERAL (
+    SELECT k.tour_id FROM silver_aa_internal.raw_tours k
+     WHERE COALESCE(k.source_group_id, k.tour_id) = COALESCE(rt.source_group_id, rt.tour_id)
+       AND k.source_status = 'active' AND k.deleted_at IS NULL
+     LIMIT 1) live ON true
 WHERE rt.tenant_id = $1::uuid
   AND lower(trim(rt.src_name)) = $2
   AND (lower(trim(coalesce(rt.provider, ''))) = $3
@@ -43,7 +53,6 @@ WHERE rt.tenant_id = $1::uuid
 ORDER BY (lower(trim(coalesce(rt.provider, ''))) = $3) DESC,
          (lower(trim(rt.country)) = $4) DESC NULLS LAST,
          rt.ingest_at DESC
-LIMIT 1
 """
 
 
@@ -77,11 +86,20 @@ async def match_existing(conn: Any, tenant_id: str, row: Mapping[str, Any]) -> O
     """The existing raw tour this row is (module docstring), or None for a new tour.
 
     The result carries ``tour_id``, ``source_group_id``, the matched ``src_name`` / ``provider`` / ``country``,
-    ``same_provider``, ``live`` (the key still has a live version) and ``key_deleted_at``."""
+    ``same_provider``, ``live`` (the key still has a live version), ``key_deleted_at`` and ``fit`` (how well its text
+    fits the row, compared with the tour of another name that has the row's itinerary)."""
     name, provider, country = match_key(row)
     if not name:
         return None
-    return await conn.fetchrow(MATCH_SQL, tenant_id, name, provider, country)
+    limits, new = near_duplicate_limits(), dict(row)
+    best, best_order = None, ()
+    for found in await conn.fetch(MATCH_SQL, tenant_id, name, provider, country):      # best to worst by the old order
+        tour = dict(found)
+        text = fit(likeness(new, tour, limits), bool(tour["live"]), limits)
+        order = (*text, same_days(new, tour), bool(tour["live"]))
+        if best is None or order > best_order:
+            best, best_order = {**tour, "fit": text}, order
+    return best
 
 
 def preview_message(match: Mapping[str, Any], row: Mapping[str, Any]) -> str:

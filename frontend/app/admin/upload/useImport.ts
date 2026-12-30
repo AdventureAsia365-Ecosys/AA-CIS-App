@@ -58,7 +58,7 @@ export function useImport(onSaved: () => void) {
       update(f.id, { status: "uploading", parseError: undefined });
       const s3Key = await storeFile(f.file, { url: (s) => t("uploadUrlFailed", s), put: (s) => t("storeFailed", s) });
       update(f.id, { status: "parsing", s3Key });
-      const parseResult = await previewFile({ s3Key, tabs: f.tabs }, (s) => t("parseFailed", s));
+      const parseResult = await previewFile({ s3Key, tabs: f.tabs, matches: f.matches }, (s) => t("parseFailed", s));
       update(f.id, { status: parseResult.status === "blocked" ? "blocked-file" : "parsed", parseResult });
     } catch (err) {
       update(f.id, { status: "error", parseError: reason(err, t("uploadFailed")) });
@@ -69,7 +69,7 @@ export function useImport(onSaved: () => void) {
   /** Saves one file; null when it failed (the card says why and offers a retry). */
   async function saveOne(f: ImportFile): Promise<CommitResponse | null> {
     try {
-      const commitResult = await saveFile({ s3Key: f.s3Key ?? "", tabs: f.tabs }, (s) => t("commitFailed", s));
+      const commitResult = await saveFile({ s3Key: f.s3Key ?? "", tabs: f.tabs, matches: f.matches }, (s) => t("commitFailed", s));
       update(f.id, { status: "done", commitResult });
       return commitResult;
     } catch (err) {
