@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1490 (S328) — which imported rows are left out, as two settings (CIS 407; tech lead S279: a
+-- Migration 586: AA-1490 (S328) — which imported rows are left out, as two settings (CIS 407; tech lead S279: a
 -- threshold is a setting on Platform › Settings, never a code literal or an env var alone).
 --
 -- Why. An import now leaves out a row whose itinerary is missing or only a placeholder, and shows every other problem of a
@@ -11,7 +11,7 @@
 --        cis.content.upload.itinerary_min_words   int 0-500, default 25
 --        cis.content.upload.blocking_checks       list of the ten row checks, default unavailable + period_past
 --      Each row carries its plain label and its EN + VI operator guide (CIS 416 rule).
---   2. A post-check of the two rows, and register NEXT_cis.
+--   2. A post-check of the two rows, and register 586.
 --
 -- Behaviour on apply. None for running code: the compiled defaults ship in this PR. No data changes. DM-6.1: no personal
 -- data. DM-7.1: no new table.
@@ -32,11 +32,11 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
     IF to_regclass('shared.setting_definition') IS NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition missing (apply 407 first)';
+        RAISE EXCEPTION 'migration 586: shared.setting_definition missing (apply 407 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition.guide missing (apply 416 first)';
+        RAISE EXCEPTION 'migration 586: shared.setting_definition.guide missing (apply 416 first)';
     END IF;
 END $$;
 
@@ -65,12 +65,12 @@ BEGIN
          WHERE key IN ('cis.content.upload.itinerary_min_words', 'cis.content.upload.blocking_checks')
            AND app = 'cis' AND approval = 'single' AND enforced
            AND shared.setting_guide_complete(guide)) <> 2 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the two import settings are not the rows of this file';
+        RAISE EXCEPTION 'migration 586: the two import settings are not the rows of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1490: two settings of the import row checks (cis.content.upload.itinerary_min_words, '
+VALUES ('586', now(), 'AA-1490: two settings of the import row checks (cis.content.upload.itinerary_min_words, '
                            'blocking_checks)')
 ON CONFLICT (version) DO NOTHING;
 

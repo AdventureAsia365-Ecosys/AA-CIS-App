@@ -22,7 +22,7 @@ a setting, never a code literal or an env var alone).
     cis.content.upload.variant_name_min          the share of common name words from which a new tour carries the note
                                                  "a variant?" of a tour of the same provider
     cis.content.upload.itinerary_min_words       the fewest words an itinerary needs; a row below it is not saved and is
-                                                 listed as "Needs an itinerary" (AA-1490, CIS NEXT_cis, as the next one)
+                                                 listed as "Needs an itinerary" (AA-1490, CIS 586, as the next one)
     cis.content.upload.blocking_checks           the row checks that skip a row; the others only show
                                                  (services/ingestion/row_checks.py)
     cis.content.upload.max_file_mb               the largest file, in MB, Import tours takes (AA-1307, CIS 570)
@@ -68,7 +68,7 @@ SEEDED: dict[str, Any] = {
     ITINERARY_MIN_WORDS_KEY: 25,
     BLOCKING_CHECKS_KEY: ["unavailable", "period_past"],
 }
-KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583, CIS NEXT_cis
+KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583, CIS 586
 
 
 class NearDuplicateLimits(NamedTuple):

@@ -36,7 +36,7 @@ SKU_FORMAT, SKU_COUNTRY, COUNTRY_FROM_TAB = "sku_format", "sku_country", "countr
 UNAVAILABLE, PERIOD_PAST, NOT_A_TOUR = "unavailable", "period_past", "not_a_tour"
 NET_PRICE, CONTACT_DETAILS, SUPPLIER_NAME = "net_price", "contact", "supplier_name"
 WEB_SCRAPS, ELEPHANT = "web_scraps", "elephant"
-# The checks an administrator may set to block (the allowed values of the setting, CIS NEXT_cis).
+# The checks an administrator may set to block (the allowed values of the setting, CIS 586).
 CONFIGURABLE = (SKU_FORMAT, SKU_COUNTRY, UNAVAILABLE, PERIOD_PAST, NET_PRICE, CONTACT_DETAILS, SUPPLIER_NAME,
                 WEB_SCRAPS, NOT_A_TOUR, ELEPHANT)
 CHECKS = (CELL_TOO_LONG, *CONFIGURABLE, COUNTRY_FROM_TAB)
