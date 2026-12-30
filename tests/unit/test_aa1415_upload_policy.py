@@ -1,5 +1,5 @@
 """AA-1415 (S313) — services/ingestion/policy.py serves its SEEDED value only while the compiled defaults lack a key, so
-SEEDED must equal the seed rows (CIS 546, CIS 547, AA-1307's limits, AA-1488's shares) and shared/settings/compiled_defaults.json: a drift would make a checkout
+SEEDED must equal the seed rows (CIS 546, CIS 547, AA-1307's limits, AA-1488's shares, AA-1490's checks) and shared/settings/compiled_defaults.json: a drift would make a checkout
 without the key (or a reader that falls back) use another sheet backfill gate or request cap than the registry shows."""
 import glob
 import json
@@ -17,7 +17,7 @@ SEED_RE = re.compile(r"--\s*settings-seed:begin.*?\$seed\$(.*?)\$seed\$.*?--\s*s
 def _seed_rows() -> dict:
     rows = {}
     for name in ("aa1415_upload_backfill_settings", "aa1415_sheet_reconcile_setting", "aa1307_upload_limit_settings",
-                 "aa1488_near_duplicate_settings"):
+                 "aa1488_near_duplicate_settings", "aa1490_import_check_settings"):
         files = glob.glob(os.path.join(ROOT, "api", "migrations", f"*_{name}.sql"))
         assert len(files) == 1, files
         body = SEED_RE.search(open(files[0], encoding="utf-8").read())
@@ -36,7 +36,10 @@ def test_seeded_values_equal_the_seed_rows():
     assert set(seed) == set(P.KEYS) == set(P.SEEDED)
     for key, value in P.SEEDED.items():
         assert seed[key]["default_value"] == value, key
-        assert seed[key]["min_value"] <= value <= seed[key]["max_value"], key
+        if isinstance(value, list):
+            assert set(value) <= set(seed[key]["allowed_values"]), key
+        else:
+            assert seed[key]["min_value"] <= value <= seed[key]["max_value"], key
 
 
 def test_seeded_values_equal_the_compiled_defaults():

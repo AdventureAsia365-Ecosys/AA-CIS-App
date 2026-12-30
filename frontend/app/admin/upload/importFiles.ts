@@ -50,6 +50,7 @@ export interface CommitResponse {
   rows_dropped?: number | null;
   rows_failed?: number | null;
   skipped_rows?: PreviewRow[];   // every row that was not saved, with its reason (AA-1488)
+  check_rows?: PreviewRow[];     // AA-1490: the preview's check_tours, as saved
 }
 
 export type FileStatus = "pending" | "uploading" | "parsing" | "parsed" | "blocked-file" | "committing" | "done" | "error";

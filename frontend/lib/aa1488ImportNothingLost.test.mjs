@@ -36,10 +36,10 @@ test("Create a new tour is offered when the row may be another tour", () => {
 
 test("every skipped row is listed with its place and reason after the save", () => {
   const skipped = [{ src_name: "Amber Quay", country: null, source_tab: "North", source_row_from: 12, reason: "empty_itinerary" }];
-  assert.deepEqual(outcomeLists({ blocked_tours: skipped }).map((l) => [l.kind, l.rows.length]), [["blocked", 1]]);
+  assert.deepEqual(outcomeLists({ blocked_tours: skipped }).map((l) => [l.kind, l.rows.length]), [["needs", 1]]);
   assert.equal(rowPlace(skipped[0], (n) => `row ${n}`), "North, row 12");
   assert.equal(rowPlace({ src_name: "x", country: null, reason: "y" }, String), "");
-  assert.match(read("FileCard.tsx"), /<PreviewOutcome result=\{\{ blocked_tours: file\.commitResult\?\.skipped_rows \}\} \/>/);
+  assert.match(read("FileCard.tsx"), /<PreviewOutcome result=\{\{ blocked_tours: file\.commitResult\?\.skipped_rows, check_tours: file\.commitResult\?\.check_rows \}\} \/>/);
   const words = read("PreviewOutcome.messages.ts");
   for (const r of ["r_same_itinerary", "r_insert_failed", "r_duplicate_in_file", "r_sku_shared"]) {
     assert.equal(words.split(`${r}:`).length, 3, `${r} in EN and VI`);

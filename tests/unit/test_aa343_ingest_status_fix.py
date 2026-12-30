@@ -120,7 +120,8 @@ async def test_t1_success_leaves_status_ingesting_and_writes_ingest_details():
     details_calls = _pipeline_runs_calls(conn_main, "ingest_details")
     assert len(details_calls) == 1
     written = json.loads(details_calls[0].args[2])
-    assert written == {"rows_parsed": 1, "rows_landed": 1, "rows_dropped": 0, "drops": [], "skipped": []}
+    assert written == {"rows_parsed": 1, "rows_landed": 1, "rows_dropped": 0, "drops": [], "skipped": [],
+                       "checks": []}
 
 
 # ── T2: ingest fails mid-flow — status='ingest_failed', error_message non-empty, completed_at set ──
@@ -211,3 +212,9 @@ async def test_insert_batch_isolates_failures_does_not_abort_remaining_records()
     assert len(failures) == 1
     assert failures[0]["identifier"] == "ext-bad"
     assert "value too long" in failures[0]["reason"]
+
+
+@pytest.fixture(autouse=True)
+def _short_itineraries_are_enough(monkeypatch):
+    """The rows here have one-line itineraries; the least number of words is tested in test_aa1490_row_checks.py."""
+    monkeypatch.setattr("services.ingestion.policy.itinerary_min_words", lambda: 0)

@@ -16,12 +16,12 @@ const r = (reason) => ({ src_name: "Zephyr Ridge Trek", country: "Laos", reason 
 test("the totals of several files; a file not parsed yet counts 0", () => {
   const a = { ready_count: 91, warning_count: 43, blocked_count: 6, review_count: 0 };
   const b = { ready_count: 3, review_count: 3 };
-  assert.deepEqual(previewTotals([a, undefined, b]), { ready: 94, review: 3, blocked: 6, warnings: 43 });
+  assert.deepEqual(previewTotals([a, undefined, b]), { ready: 94, review: 3, blocked: 6, warnings: 43, needs: 0, checks: 0 });
 });
 
 test("each outcome is its own list, and an empty list is not shown", () => {
-  const lists = outcomeLists({ warning_tours: [r("missing_fields")], blocked_tours: [r("empty_itinerary")], review_tours: [] });
-  assert.deepEqual(lists.map((l) => [l.kind, l.rows.length]), [["warnings", 1], ["blocked", 1]]);
+  const lists = outcomeLists({ warning_tours: [r("missing_fields")], blocked_tours: [r("missing_name")], review_tours: [] });
+  assert.deepEqual(lists.map((l) => [l.kind, l.rows.length]), [["blocked", 1], ["warnings", 1]]);
   assert.deepEqual(outcomeLists(undefined), []);
 });
 

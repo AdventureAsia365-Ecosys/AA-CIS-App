@@ -260,3 +260,9 @@ async def test_save_route_turns_a_refusal_into_its_status_and_code(monkeypatch):
         await R.save_sku(A, _Req(), R.SkuSave(sku="ZQ-5"))
     assert e.value.status_code == 409 and e.value.detail["code"] == "sku_taken"
     assert e.value.headers["X-Error-Code"] == "sku_taken" and e.value.detail["holders"] == [{"tour_id": C}]
+
+
+@pytest.fixture(autouse=True)
+def _short_itineraries_are_enough(monkeypatch):
+    """The rows here have one-line itineraries; the least number of words is tested in test_aa1490_row_checks.py."""
+    monkeypatch.setattr("services.ingestion.policy.itinerary_min_words", lambda: 0)

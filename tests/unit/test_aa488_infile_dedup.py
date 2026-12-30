@@ -140,3 +140,9 @@ async def test_distinct_rows_in_file_both_still_insert_unaffected():
     inserted_records = mock_tour_repo.insert_batch.call_args.args[0]
     assert len(inserted_records) == 2
     assert result["rows_dropped"] == 0
+
+
+@pytest.fixture(autouse=True)
+def _short_itineraries_are_enough(monkeypatch):
+    """The rows here have one-line itineraries; the least number of words is tested in test_aa1490_row_checks.py."""
+    monkeypatch.setattr("services.ingestion.policy.itinerary_min_words", lambda: 0)

@@ -56,12 +56,12 @@ async def imports(monkeypatch, tmp_path):
                        "(file_hash) WHERE file_hash IS NOT NULL")
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=pool)))
 
-    def workbook(sheets):
+    def workbook(sheets, headers=HEADERS):
         wb = Workbook()
         wb.remove(wb.active)
         for title, rows in sheets.items():
             ws = wb.create_sheet(title)
-            for r in [HEADERS, *rows]:
+            for r in [headers, *rows]:
                 ws.append(r)
         path = tmp_path / f"{uuid.uuid4()}.xlsx"
         wb.save(path)
@@ -262,3 +262,9 @@ async def test_a_row_like_an_older_version_is_held_against_the_live_one(imports)
         "WHERE tour_id = $1 RETURNING tour_id::text", old_id)
     done = await imports.commit(imports.workbook({"A": [_tour("Planet Tram", itinerary=old)]}))
     assert [i["matched_tour_id"] for i in await imports.staged(done["source_id"])] == [live]
+
+
+@pytest.fixture(autouse=True)
+def _short_itineraries_are_enough(monkeypatch):
+    """The rows here have one-line itineraries; the least number of words is tested in test_aa1490_row_checks.py."""
+    monkeypatch.setattr("services.ingestion.policy.itinerary_min_words", lambda: 0)

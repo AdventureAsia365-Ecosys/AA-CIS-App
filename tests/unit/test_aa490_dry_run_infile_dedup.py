@@ -233,3 +233,9 @@ class TestAA1187PreviewMatchesLikeCommit:
         assert first["reason"] == "empty_itinerary" and "matches an existing tour" in first["message"]
         assert "copy the tour's Itineraries" in first["message"]
         assert second["reason"] == "empty_itinerary" and "point of interest" in second["message"]
+
+
+@pytest.fixture(autouse=True)
+def _short_itineraries_are_enough(monkeypatch):
+    """The rows here have one-line itineraries; the least number of words is tested in test_aa1490_row_checks.py."""
+    monkeypatch.setattr("services.ingestion.policy.itinerary_min_words", lambda: 0)
