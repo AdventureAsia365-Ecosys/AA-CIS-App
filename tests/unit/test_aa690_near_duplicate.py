@@ -55,7 +55,17 @@ def test_other_country_counts_only_for_a_copy_of_the_same_name_and_an_unknown_on
 
 def test_provider_normalised():
     assert nd.norm_provider("Horizon Voyages") == nd.norm_provider("horizon  voyages") == "horizonvoyages"
-    assert nd.duration_days("8 days`") == 8 and nd.duration_days("DAY TRIP") is None
+    assert nd.duration_days("8 days`") == 8 and nd.duration_days("on request") is None
+
+
+def test_a_short_trip_counts_as_one_day():
+    """AA-1488: "4 Hours" was read as 4 days, so a short trip ranked beside a 4-day tour."""
+    for text in ("Half day", "Half-day", "Full day", "4 Hours", "1 Hours", "1 Day", "DAY TRIP"):
+        assert nd.duration_days(text) == 1, text
+    longer = {"2 Days, 1 Night": 2, "6 days / 5 nights": 6, "7": 7, "": None}
+    assert {text: nd.duration_days(text) for text in longer} == longer
+    short, long = {"duration": "4 Hours"}, {"duration": "4 Days"}
+    assert not nd.same_days(short, long) and nd.same_days(short, {"duration": "Half day"})
 
 
 def test_checker_loads_the_tours_once_and_catches_in_file_duplicates():

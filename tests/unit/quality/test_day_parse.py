@@ -62,6 +62,10 @@ def test_subday_duration_no_longer_splits_into_days():
     ("Day One: a\nDay Two: b", [(1, 1, 0), (2, 2, 1)]),
     ("Easy Day 82 km Tarmac Road\nDay 1: a", [(1, 1, 1)]),                    # mid-line number (AA-346)
     ("Day 0: arrive\nDay 1: a", [(1, 1, 1)]),                                 # day 0 is not a day
+    ("Day 1 a\nDay 2Kayaking the river\nDay 12Trek", [(1, 1, 0), (2, 2, 1), (12, 12, 2)]),   # glued title (AA-1488)
+    ("Days 2-4Trek to the lake\nDay 5 b", [(2, 4, 0), (5, 5, 1)]),
+    ("Day 1 - 3Hours by road\nDay 2: b", [(1, 1, 0), (2, 2, 1)]),
+    ("Day 3D cinema\nDay 3rd\nDay 5PM start", []),
     ("no markers here", []),
 ])
 def test_source_day_markers(text, expected):

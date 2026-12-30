@@ -29,6 +29,7 @@ import re
 from dataclasses import dataclass
 from typing import NamedTuple, Optional
 
+from services.content_generation.day_parse import parse_duration
 from services.ingestion import policy
 from services.ingestion.policy import NearDuplicateLimits, near_duplicate_limits
 from services.ingestion.row_checks import itinerary_words
@@ -67,8 +68,11 @@ def _jaccard(a: set, b: set) -> float:
 
 
 def duration_days(d: Optional[str]) -> Optional[int]:
-    m = re.search(r"\d+", str(d or ""))
-    return int(m.group()) if m else None
+    """The days of a duration as staff write it. A trip shorter than a day ("Half day", "4 Hours") counts as one day, as
+    the rewritten tour does; before AA-1488 "4 Hours" was read as 4 days. A bare number is a number of days."""
+    text = str(d or "").strip()
+    days = parse_duration(text).day_count
+    return days if days else int(text) if text.isdecimal() else None
 
 
 def _country_key(tour: dict) -> str:
