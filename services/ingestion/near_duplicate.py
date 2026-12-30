@@ -54,8 +54,10 @@ def duration_days(d: Optional[str]) -> Optional[int]:
     return int(m.group()) if m else None
 
 
-def _country_key(c: Optional[str]) -> str:
-    return (c or "").strip().lower()
+def _country_key(tour: dict) -> str:
+    """The country a tour is compared in; "" (any) without one, and for a row that lists several (AA-1490: the saved
+    country is only the one of its tab, and the same trip may stand in the tab of the other country)."""
+    return "" if tour.get("country_raw_unresolved") else (tour.get("country") or "").strip().lower()
 
 
 @dataclass
@@ -122,9 +124,9 @@ def classify(row: dict, candidates: list[dict], limits: Optional[NearDuplicateLi
     `limits`: the settings in force when None."""
     out, limits = NearDup(), limits or near_duplicate_limits()
     row = {k: row.get(k) for k in _FIELDS}
-    country, provider = _country_key(row["country"]), norm_provider(row["provider"])
+    country, provider = _country_key(row), norm_provider(row["provider"])
     for c in candidates:
-        c_country = _country_key(c.get("country"))
+        c_country = _country_key(c)
         if country and c_country and c_country != country:
             continue
         same_provider = bool(provider) and norm_provider(c.get("provider")) == provider
@@ -141,7 +143,8 @@ def classify(row: dict, candidates: list[dict], limits: Optional[NearDuplicateLi
     return out
 
 
-_FIELDS = ("tour_id", "src_name", "provider", "country", "duration", "src_itineraries")
+_FIELDS = ("tour_id", "src_name", "provider", "country", "duration", "src_itineraries",
+           "country_raw_unresolved")
 
 # AA-986 L2 (Q6): trashed rows are candidates too. A trashed row whose key has no live version carries
 # key_deleted_at (the re-upload of a deleted tour is staged for Restore / Create a new tour, never silently a new
@@ -150,7 +153,7 @@ _FIELDS = ("tour_id", "src_name", "provider", "country", "duration", "src_itiner
 # answers the id of the live version, the one Duplicate Review shows and replaces.
 _CANDIDATES_SQL = """
     SELECT COALESCE(live.tour_id, rt.tour_id)::text AS tour_id, rt.src_name, rt.provider, rt.country, rt.duration,
-           rt.src_itineraries, rt.source_group_id::text AS source_group_id,
+           rt.src_itineraries, rt.country_raw_unresolved, rt.source_group_id::text AS source_group_id,
            CASE WHEN rt.source_status = 'trashed' OR rt.deleted_at IS NOT NULL
                 THEN COALESCE(rt.deleted_at, now()) END AS key_deleted_at
     FROM silver_aa_internal.raw_tours rt
@@ -160,7 +163,8 @@ _CANDIDATES_SQL = """
            AND k.source_status = 'active' AND k.deleted_at IS NULL
          LIMIT 1) live ON true
     WHERE rt.tenant_id = $1::uuid
-      AND ($2::text IS NULL OR rt.country IS NULL OR lower(trim(rt.country)) IN ($2, ''))
+      AND ($2::text IS NULL OR rt.country IS NULL OR rt.country_raw_unresolved IS NOT NULL
+           OR lower(trim(rt.country)) IN ($2, ''))
       AND (NOT (rt.source_status = 'trashed' OR rt.deleted_at IS NOT NULL) OR live.tour_id IS NULL)
 """
 
@@ -177,7 +181,7 @@ class Checker:
 
     async def check(self, row: dict) -> NearDup:
         """The row against the tours in CIS."""
-        c = _country_key(row.get("country"))
+        c = _country_key(row)
         if c not in self._by_country:
             rows = await self.conn.fetch(_CANDIDATES_SQL, self.tenant_id, c or None)
             self._by_country[c] = [dict(r) for r in rows]

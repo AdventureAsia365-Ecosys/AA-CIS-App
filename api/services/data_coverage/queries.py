@@ -70,7 +70,7 @@ SELECT count(*)::int AS rows,
        count(*) FILTER (WHERE source_status = 'active' AND deleted_at IS NULL
                           AND (src_itineraries IS NULL OR btrim(src_itineraries) = ''))::int AS live_no_itinerary,
        count(*) FILTER (WHERE source_status = 'active' AND deleted_at IS NULL
-                          AND (country_iso2 IS NULL OR country_raw_unresolved IS NOT NULL))::int
+                          AND country_iso2 IS NULL)::int
            AS live_country_unresolved,
        count(*) FILTER (WHERE source_status = 'active' AND deleted_at IS NULL
                           AND lifecycle_stage::text <> 'active')::int AS live_lifecycle_not_active

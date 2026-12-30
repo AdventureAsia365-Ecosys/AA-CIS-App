@@ -17,6 +17,8 @@ Order:
      the file name's country -> that country; otherwise None (the caller keeps the raw value in
      country_raw_unresolved, AA-571). The file name never overrides an explicit, different column value
      ('TANZANIA' in INDIA.xlsx stays Tanzania; 'India & Nepal' in THAILAND.xlsx is None).
+AA-1490: before 4, a column that lists several countries takes the country of its tab when the tab names one of them
+(country_from_tab); the parser then keeps the full text in country_raw_unresolved.
 The verbatim Excel row stays in raw_tours.raw_data.
 """
 from __future__ import annotations
@@ -94,6 +96,19 @@ def country_from_filename(filename: Optional[str]) -> Optional[str]:
             if name not in found:
                 found.append(name)
     return found[0] if len(found) == 1 else None
+
+
+def country_from_tab(raw_value: Optional[str], tab: Optional[str]) -> Optional[str]:
+    """AA-1490: the tab's country when the country column lists several countries and the tab names one of them
+    ('Vietnam, Laos' in a tab named laos -> Laos); else None. The tab is nearer to the row than the file name."""
+    raw = raw_value.strip() if isinstance(raw_value, str) else ""
+    if not raw or not tab or _countries.resolve(raw) or _countries.resolve(raw.replace("_", " ")):
+        return None
+    named = _countries.resolve(tab.strip())
+    country = named.name if named else country_from_filename(tab.replace("/", " ") + ".tab")
+    # 'Nepal, Tibet (China)': a part with a remark in brackets counts too
+    parts = {c.name for text in (raw, re.sub(r"\([^()]*\)", " ", raw)) for c in _countries.resolve_parts(text)}
+    return country if len(parts) > 1 and country in parts else None
 
 
 def resolve_country(raw_value: Optional[str], filename: Optional[str] = None) -> Optional[str]:

@@ -202,3 +202,9 @@ async def test_the_staging_list_flags_a_match_with_another_provider():
         out = await up.list_upload_staging("aa118700-0000-4000-8000-0000000000c1", request, x_admin_secret="x")
     assert [i["matched_other_provider"] for i in out["items"]] == [True, False, True, False]
     assert out["items"][0]["incoming"]["provider"] == "Quillon Trek Co"
+
+
+@pytest.fixture(autouse=True)
+def _short_itineraries_are_enough(monkeypatch):
+    """The rows here have one-line itineraries; the least number of words is tested in test_aa1490_row_checks.py."""
+    monkeypatch.setattr("services.ingestion.policy.itinerary_min_words", lambda: 0)

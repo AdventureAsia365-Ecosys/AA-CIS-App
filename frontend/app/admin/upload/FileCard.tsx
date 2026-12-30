@@ -125,8 +125,8 @@ function Details({ file, flow, t }: { file: ImportFile; flow: ImportState; t: Up
           </TableInset>
         </div>
       )}
-      {/* Once saved, the skipped rows are the save's own list below the counts. */}
-      <PreviewOutcome result={file.commitResult ? { ...file.parseResult, blocked_tours: [] } : file.parseResult} />
+      {/* Once saved, the skipped rows and the rows to check are the save's own lists below the counts. */}
+      <PreviewOutcome result={file.commitResult ? { ...file.parseResult, blocked_tours: [], check_tours: [] } : file.parseResult} />
     </div>
   );
 }
@@ -145,8 +145,8 @@ export function FileCard({ file, flow }: { file: ImportFile; flow: ImportState }
         <CardHead file={file} flow={flow} hasPreview={hasPreview} t={t} />
         <Counts file={file} t={t} />
         <Notes file={file} maxTours={flow.limits?.max_tours ?? 0} onRetry={() => flow.retry(file)} t={t} />
-        {/* AA-1488: every row that was not saved, always in view. */}
-        <PreviewOutcome result={{ blocked_tours: file.commitResult?.skipped_rows }} />
+        {/* AA-1488, AA-1490: every row that was not saved and every row to check, always in view. */}
+        <PreviewOutcome result={{ blocked_tours: file.commitResult?.skipped_rows, check_tours: file.commitResult?.check_rows }} />
         {hasPreview && file.expanded && <Details file={file} flow={flow} t={t} />}
       </div>
     </Section>

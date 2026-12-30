@@ -199,3 +199,9 @@ async def test_a_third_copy_of_a_new_tour_waits_against_the_row_that_is_saved(ex
     assert [p.kind for p in placed] == ["ready", "review", "review"]
     assert placed[1].earlier is rows[0] and placed[2].earlier is rows[0]
     assert placed[1].twice_in_file and placed[2].twice_in_file
+
+
+@pytest.fixture(autouse=True)
+def _short_itineraries_are_enough(monkeypatch):
+    """The rows here have one-line itineraries; the least number of words is tested in test_aa1490_row_checks.py."""
+    monkeypatch.setattr("services.ingestion.policy.itinerary_min_words", lambda: 0)

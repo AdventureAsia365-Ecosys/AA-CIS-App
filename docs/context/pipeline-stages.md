@@ -9,7 +9,7 @@
 
 - **A0 — Upload**: raw tour ingestion (`raw_tours`, `pipeline_status='ingested'`).
 - **A0 note**: tours with an empty itinerary are skipped at upload and flagged "No Itinerary"
-  (AA-604). As of the 16/09 data reset: 793 raw tours kept, 30 empty-itinerary rows trashed,
+  (AA-604). Since AA-1490 so is an itinerary under `cis.content.upload.itinerary_min_words` words (25), see A0 row checks. As of the 16/09 data reset: 793 raw tours kept, 30 empty-itinerary rows trashed,
   763 ready for S1.
 - **A0 match**: which existing tour an uploaded row is (AA-1187, `services/ingestion/tour_match.py`, one function
   for the Upload preview and Commit): same Name (case and outer spaces ignored) and same Provider, else same Name and
@@ -28,12 +28,21 @@
   only with the same chosen tabs (`services/ingestion/import_key.py`), so a workbook with one tab per country is saved tab
   by tab. The source, tours and held rows are one transaction: a failed import leaves nothing and can be tried again. The
   answer of a save lists every skipped row (`skipped_rows`, also in `pipeline_runs.ingest_details.skipped`).
+- **A0 row checks** (AA-1490, `services/ingestion/row_checks.py`, one run per row for the preview and the save): a row whose
+  itinerary is empty, a placeholder or too short needs an itinerary; it is skipped before any likeness test, so it is never
+  a tour nor a Duplicate Review row, and the import lists it with its SKU. The other checks are a cell longer than its column
+  (always skips the row), SKU format, SKU of another country, not available, period in the past, net price wording, a contact
+  in a public column, the supplier's own name, web page leftovers, not a tour, and elephant riding or an elephant name with a
+  thin itinerary (a person reviews; no text changes). `cis.content.upload.blocking_checks` names the ones that skip a row
+  (`unavailable`, `period_past`); the others are shown (`check_tours` of the preview, `check_rows` of a save) with the
+  columns, never the text found. A country cell that lists several countries takes the country of its tab when the tab names
+  one of them; the full text stays in `country_raw_unresolved` and the row is still compared with the tours of every country.
 - **A0 Duplicate Review**: no decision is preselected; a row nobody decided is not sent and stays `pending`. `GET
   /admin/upload-staging` lists the imports with waiting rows, and Import tours opens them again.
 - **A0 preview** (AA-1415, `services/ingestion/upload_preview.py`): the dry run of `POST /admin/ingest-s3` decides each
   row with the function of Commit (`RowPlacer`) and answers four lists with their counts: `tours` / `ready_count` (saved),
   `warning_tours` / `warning_count` (saved with an empty price, duration or country), `review_tours` / `review_count` (held
-  in Duplicate Review) and `blocked_tours` / `blocked_count` (skipped: not saved and not held). It checks every row a save
+  in Duplicate Review) and `blocked_tours` / `blocked_count` (skipped: not saved and not held), and `check_tours` (AA-1490). It checks every row a save
   writes (AA-1488).
 - **A0 limits** (AA-1307, CIS 570, `services/ingestion/upload_limits.py`): the settings
   `cis.content.upload.max_file_mb` (50), `.max_tours` (500) and `.default_tours` (50; no

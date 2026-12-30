@@ -137,11 +137,12 @@ async def ingest_s3(
             _tenant = "00000000-0000-0000-0000-000000000001"
 
             # AA-690 — Jev ingest gates (same function the Commit path uses). Asked only for rows
-            # with itinerary text; in shadow mode they only add notes, nothing is dropped.
+            # with a long enough itinerary (AA-1490); in shadow mode they only add notes, nothing is dropped.
             from services.ingestion.jev_gates import assess_rows as _jev_assess
             # AA-1488: every row Commit writes is checked (a file above the limit is refused by Commit).
             candidates = records[:upload_limits.limits()["max_tours"]]
-            jev_idx = [i for i, r in enumerate(candidates) if (r.get("src_itineraries") or "").strip()]
+            from services.ingestion.row_checks import itinerary_problem as _itinerary_problem
+            jev_idx = [i for i, r in enumerate(candidates) if _itinerary_problem(r) is None]
             jev_list = await _jev_assess([candidates[i] for i in jev_idx], pool, _clean_filename(req.s3_key))
             # AA-690 A0-2 — the same near-duplicate rule the Commit path applies.
             from services.ingestion.near_duplicate import Checker as _NearDupChecker
@@ -197,6 +198,7 @@ async def ingest_s3(
         "rows_dropped":  result.get("rows_dropped"),    # skipped and failed together; failed = the insert was refused
         "rows_failed":   result.get("rows_failed"),
         "skipped_rows":  result.get("skipped") or [],        # AA-1488: every row not saved, with its reason
+        "check_rows":    result.get("checks") or [],         # AA-1490: rows with a finding (check_tours)
         "sku_refused":   result.get("sku_refused") or [],    # AA-1427: rows saved without their SKU
     }
 
