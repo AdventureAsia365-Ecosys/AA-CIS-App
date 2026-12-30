@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 sys.path.insert(0, os.path.dirname(__file__))
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 
-from services.ingestion import handler  # noqa: E402
+from services.ingestion import handler, row_checks  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 HEADERS = ["NAME", "COUNTRY", "DURATION", "PROVIDER", "PRICE", "ITINERARIES"]
@@ -209,7 +209,9 @@ async def test_a_renamed_copy_of_a_rewritten_tour_never_becomes_a_second_tour(im
 
 
 @pytest.mark.asyncio
-async def test_the_preview_covers_every_row_and_commit_names_each_skipped_row(imports):
+async def test_the_preview_covers_every_row_and_commit_names_each_skipped_row(imports, monkeypatch):
+    # a row only the database refuses: the check that finds the length before the save (AA-1490) is out of the way
+    monkeypatch.setitem(row_checks.COLUMN_LIMITS, "src_name", 10_000)
     words = ("amber", "birch", "cobalt", "dahlia", "ember", "fennel", "garnet", "hazel")
     rows = [_tour(f"Route {w} {v}", itinerary=f"Day 1 {w} {v} quay. Day 2 {v} {w} mill {w}{v}.")
             for w in words for v in words if w != v]                      # 56 tours, more than the old default of 50
