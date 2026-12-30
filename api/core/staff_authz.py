@@ -474,7 +474,7 @@ POLICY: dict[tuple[str, str], Any] = {
 
     # ── admin_pipeline — Upload (S0), every staff role (restore / set-active / replace: _publish, AA-1393, AA-1401)
     ("POST", "/admin/upload-url"): CONTENT_WRITE, ("POST", "/admin/ingest-s3"): CONTENT_WRITE,
-    ("POST", "/admin/upload-staging/{staging_id}/decide"): CONTENT_WRITE,
+    **{("POST", "/admin/upload-staging/{staging_id}/" + a): CONTENT_WRITE for a in ("decide", "note")},  # note: AA-1488
     ("POST", "/admin/raw-tours/{tour_id}/set-active"): CONTENT_WRITE, ("POST", "/admin/raw-tours/sheet-backfill"): MASTER_ADMIN,  # noqa: E501  AA-1415
     ("DELETE", "/admin/raw-tours/{tour_id}"): CONTENT_WRITE,
     # admin_pipeline — S1 rewrite, every staff role
@@ -484,8 +484,8 @@ POLICY: dict[tuple[str, str], Any] = {
     **{("POST", f"/admin/review-queue/{{review_id}}/{a}"): any_of(CONTENT_PUBLISH, REVIEW_ACT)  # publish: AA-1377
        for a in ("approve", "publish")}, ("GET", "/admin/review-queue/reviewers"): REVIEW_ACT,  # AA-1368: picker
     **{("POST", "/admin/review-queue/{review_id}/" + a): REVIEW_ACT  # AA-845 claims/label; AA-1368 assign (below)
-       for a in ("reject", "dismiss", "supersede", "claims/label")}, ("POST", "/admin/review-queue/assign"): REVIEW_ACT,
-    ("POST", "/admin/review-queue/{review_id}/reopen"): SETTINGS_WRITE,  # AA-1409: admins (they set expire_live_days)
+       for a in ("reject", "dismiss", "supersede", "claims/label", "note")},  # note: AA-1488; reopen: AA-1409, admins
+    ("POST", "/admin/review-queue/assign"): REVIEW_ACT, ("POST", "/admin/review-queue/{review_id}/reopen"): SETTINGS_WRITE,  # noqa: E501
     ("POST", "/admin/review-queue/{review_id}/sentences/plan"): CONTENT_WRITE,  # AA-1428: a preview, writes nothing
     ("POST", "/admin/review-queue/approve-batch"): any_of(CONTENT_PUBLISH, REVIEW_ACT),  # AA-1410: would-publish rows
     ("PATCH", "/admin/tours/{tour_id}/country"): CONTENT_WRITE, ("PATCH", "/admin/tours/{tour_id}/raw"): CONTENT_WRITE,

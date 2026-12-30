@@ -8935,6 +8935,20 @@
         "title": "MyWorkTile",
         "type": "object"
       },
+      "NoteBody": {
+        "properties": {
+          "note": {
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "NoteBody",
+        "type": "object"
+      },
       "OffboardRequest": {
         "properties": {
           "reason": {
@@ -57709,6 +57723,88 @@
         ]
       }
     },
+    "/admin/review-queue/{review_id}/note": {
+      "post": {
+        "operationId": "set_review_note_admin_review_queue__review_id__note_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write what to check on a pending review",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
     "/admin/review-queue/{review_id}/publish": {
       "post": {
         "description": "AA-1377: one Publish to Master per tour. The open draft of this review's version (saved day by day) goes live\nthrough the human-attest gate: 409 ``human_attest_off`` / ``stale_text`` / ``no_human_draft``, 422\n``structural_errors`` / ``confirmation_required`` with each finding's day and position, then the two-person rule\n(unchanged; off on Dev), a live source, process_export with exit ``human_publish`` (the hand-edit lock; A3 atomize\nre-reads only the days whose text changed). No AI judge, no brand audit, no Jev call.",
@@ -69353,7 +69449,7 @@
     },
     "/admin/upload-staging/{batch_id}": {
       "get": {
-        "description": "Return staging rows + existing tour fields for side-by-side comparison. AA-986 L2 (Q6): `existing` carries the\nmatched row's source_status / deleted_at, and `matched_deleted` / `matched_deleted_at` say the matched tour was\ndeleted at S0/A0 (the UI then offers Restore or Create a new tour). AA-1181: `matched_hand_made` says the matched\ntour was made by hand in the content workspace (the UI then offers Bypass or Create a new tour). AA-1187:\n`matched_other_provider` says the row names another Provider than the matched tour (it matched on Name + country):\nthe UI then also offers Create a new tour (another operator's tour of the same name). AA-1401: `matched_published`\nsays some version of the matched tour was published; `replace_needs_approver` says the caller's Replace / Update\nwould be refused (a role that sends tour content for approval, on a published key or one holding a review that\nwaits for an approver): the UI then leaves Replace out and explains Merge / Keep both. A display hint only: the\ndecide route refuses on its own (_publish.refuse_replacing). AA-1488: `matched_other_name` says the row matched on\nits itinerary and has another name than the tour; `twice_in_file` says another row of the same file is the same\ntour, the preview's mark, stored with the row by Commit (the UI offers Create a new tour for both, and says the last\nReplace wins). AA-1491: ``_compare_itineraries`` adds how alike the two itineraries are; `existing.on_sale` says the\nmatched tour is live in the catalogue now.",
+        "description": "Return staging rows + existing tour fields for side-by-side comparison. AA-986 L2 (Q6): `existing` carries the\nmatched row's source_status / deleted_at, and `matched_deleted` / `matched_deleted_at` say the matched tour was\ndeleted at S0/A0 (the UI then offers Restore or Create a new tour). AA-1181: `matched_hand_made` says the matched\ntour was made by hand in the content workspace (the UI then offers Bypass or Create a new tour). AA-1187:\n`matched_other_provider` says the row names another Provider than the matched tour (it matched on Name + country):\nthe UI then also offers Create a new tour (another operator's tour of the same name). AA-1401: `matched_published`\nsays some version of the matched tour was published; `replace_needs_approver` says the caller's Replace / Update\nwould be refused (a role that sends tour content for approval, on a published key or one holding a review that\nwaits for an approver): the UI then leaves Replace out and explains Merge / Keep both. A display hint only: the\ndecide route refuses on its own (_publish.refuse_replacing). AA-1488: `matched_other_name` says the row matched on\nits itinerary and has another name than the tour; `twice_in_file` says another row of the same file is the same\ntour, the preview's mark, stored with the row by Commit (the UI offers Create a new tour for both, and says the last\nReplace wins). AA-1491: ``_compare_itineraries`` adds how alike the two itineraries are; `existing.on_sale` says the\nmatched tour is live in the catalogue now. `staff_note`: what a person has to check on the row (staff_notes.py).",
         "operationId": "list_upload_staging_admin_upload_staging__batch_id__get",
         "parameters": [
           {
@@ -69591,6 +69687,88 @@
           }
         },
         "summary": "Merge Preview",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/upload-staging/{staging_id}/note": {
+      "post": {
+        "operationId": "set_staging_note_admin_upload_staging__staging_id__note_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staging_id",
+            "required": true,
+            "schema": {
+              "title": "Staging Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write what to check on a row of Duplicate Review",
         "tags": [
           "admin-pipeline"
         ]

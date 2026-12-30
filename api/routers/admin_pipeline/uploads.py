@@ -461,7 +461,7 @@ async def list_upload_staging(
     its itinerary and has another name than the tour; `twice_in_file` says another row of the same file is the same
     tour, the preview's mark, stored with the row by Commit (the UI offers Create a new tour for both, and says the last
     Replace wins). AA-1491: ``_compare_itineraries`` adds how alike the two itineraries are; `existing.on_sale` says the
-    matched tour is live in the catalogue now."""
+    matched tour is live in the catalogue now. `staff_note`: what a person has to check on the row (staff_notes.py)."""
     from services.ingestion.tour_match import same_name, same_provider
     verify_admin_secret(x_admin_secret)
     needs_approver = hold_for_approval_of(request)
@@ -526,6 +526,7 @@ async def list_upload_staging(
                 "matched_other_name":      (bool(r["matched_tour_id"])
                                             and not same_name(incoming.get("src_name"), r["src_name"])),
                 "twice_in_file":           bool(incoming.get("twice_in_file")),
+                "staff_note":              incoming.pop("staff_note", None),
                 **comparison,
                 "incoming": incoming,
                 "existing": {

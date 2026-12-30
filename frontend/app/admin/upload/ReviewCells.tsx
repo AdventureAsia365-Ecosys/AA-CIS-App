@@ -4,6 +4,7 @@
 
 import type { ReactNode } from "react";
 import { Badge, K, SPACE, Select, TYPE, sans, useT } from "../../_kit";
+import { NoteLine } from "../_components/StaffNote";
 import { DR } from "./DuplicateReview.messages";
 import { UP } from "./messages";
 import type { RowResult } from "./reviewRows";
@@ -30,6 +31,7 @@ export function NewTour({ item }: { item: StagingItem }) {
   return (
     <TourLines name={r.src_name || "—"} facts={[r.sku || t("noSku"), r.duration || t("noDays"), r.provider, t("words", item.incoming_words ?? 0)]}>
       {item.twice_in_file && <div style={badges}><Badge tone="warning">{u("twiceInFile")}</Badge></div>}
+      <NoteLine note={item.staff_note} />
     </TourLines>
   );
 }

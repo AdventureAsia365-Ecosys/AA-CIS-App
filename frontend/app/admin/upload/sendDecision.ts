@@ -15,6 +15,14 @@ export async function readStaged(batchIds: string[]): Promise<StagingItem[]> {
   return lists.flat();
 }
 
+/** AA-1488: write what to check on a waiting row (an empty note removes it); throws when the row refused it. */
+export async function saveStagingNote(stagingId: string, note: string): Promise<void> {
+  const res = await fetch(`/api/admin/upload-staging/${stagingId}/note`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note }),
+  });
+  if (!res.ok) throw new Error(String(res.status));
+}
+
 /** `stale`: the row's tour changed since the page read it (reviewRows.ts STALE_CODES); the page has its own sentence. */
 export type DecisionSent = { ok: boolean; notice?: string; failure?: string; stale?: StaleCode };
 

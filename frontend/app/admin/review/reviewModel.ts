@@ -152,6 +152,8 @@ export type ReviewItem = {
   // AA-1049: the elephant-riding policy review (server-computed; null for any other row).
   policyReview: PolicyReview | null;
   assignment: Assignment | null;
+  // AA-1488: what a person has to check, or what closed the row (review_queue.reviewer_notes)
+  note: string | null;
   // AA-1409: closed by the daily pass because a newer version of the tour is live (an administrator may reopen it)
   closedAutomatically: boolean;
   // AA-1407: an S1 run held for approval made this row: only an approver closes it (a role that sends content for
@@ -250,6 +252,7 @@ export function mapRow(r: any, text: RowText = ROW_TEXT_EN): ReviewItem {
     hint: typeof r.hint === "string" ? r.hint : "",
     policyReview: objectOrNull<PolicyReview>(r.policy_review),
     assignment: objectOrNull<Assignment>(r.assignment),
+    note: r.reviewer_notes || null,
     closedAutomatically: r.closed_automatically === true,
     heldForApproval: r.held_for_approval === true,
     wouldPublish: r.would_publish === true,

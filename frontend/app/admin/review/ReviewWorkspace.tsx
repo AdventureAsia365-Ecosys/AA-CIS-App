@@ -11,12 +11,13 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import {
   Button, Callout, EmptyState, K, PageFrame, PageFrameBody, RADIUS, SPACE, Spinner, TYPE, useCanWrite, useConfirm, useLang,
   useT,
 } from "../../_kit";
+import { StaffNote, noteDirty } from "../_components/StaffNote";
 import { ActionBar } from "./ActionBar";
 import { ClaimChecks } from "./ClaimChecks";
 import { DaysTab } from "./DaysTab";
@@ -26,7 +27,7 @@ import { M } from "./messages";
 import { PlainFields } from "./PlainFields";
 import { PublishDialog } from "./PublishDialog";
 import { changesOf, stepInputOf, toggled } from "./publishStep";
-import { fetchReviewFindings, fetchReviewQueue } from "./reviewApi";
+import { fetchReviewFindings, fetchReviewQueue, saveReviewNote } from "./reviewApi";
 import { mapRow, type ReviewItem } from "./reviewModel";
 import { useFindingNav } from "./useFindingNav";
 import { SourcePanel } from "./SourcePanel";
@@ -117,6 +118,7 @@ export function ReviewWorkspace({ reviewId }: { reviewId: string }) {
   const may = { canWrite: useCanWrite("content.write"), canAct: useCanWrite("review.act"),
     canPublish: useCanWrite("content.publish") };
   const [done, setDone] = useState<Published | null>(null);
+  const [note, setNote] = useState<string | null>(null);   // the note being typed: above the form, which a new text remounts
   const key = useMemo(() => ["review-findings", reviewId], [reviewId]);
   // Once published the page shows its published state and does not fetch the closed review again. A new text remounts
   // the form (below), so it is read again only when the page asks: never because the connection came back (AA-1428).
@@ -124,7 +126,7 @@ export function ReviewWorkspace({ reviewId }: { reviewId: string }) {
     queryKey: key, queryFn: () => fetchReviewFindings(reviewId), enabled: done === null, refetchOnReconnect: false,
   });
   const tourId = ws?.tour_id ?? null;
-  const { data: row } = useQuery({
+  const { data: row, refetch: refetchRow } = useQuery({
     queryKey: ["review-row", reviewId, tourId, lang],
     queryFn: () => fetchRow(reviewId, tourId as string, lang),
     enabled: !!tourId,
@@ -134,6 +136,13 @@ export function ReviewWorkspace({ reviewId }: { reviewId: string }) {
   // A new text (saved draft) remounts the form with fresh state; no reset-in-effect (React Compiler rule).
   return (
     <WorkspaceForm key={`${ws.text_from}:${ws.text_sha}`} ws={ws} row={row ?? null} {...accessOf(may, ws)} queryKey={key}
+      noteUnsaved={noteDirty(row?.note, note)}
+      noteSlot={row && ws.review_status === "pending" && (
+        <StaffNote note={row.note} canEdit={may.canAct} draft={note} onDraft={setNote} onSave={async (text) => {
+          await saveReviewNote(reviewId, text);
+          await Promise.all([refetchRow(), qc.invalidateQueries({ queryKey: ["review-queue"] })]);
+        }} />
+      )}
       onChanged={async () => {
         await qc.invalidateQueries({ queryKey: ["review-queue"] });
         await refetch();
@@ -153,6 +162,13 @@ function useUnloadGuard(dirty: boolean) {
     window.addEventListener("beforeunload", onUnload);
     return () => window.removeEventListener("beforeunload", onUnload);
   }, [dirty]);
+}
+
+/** Something typed on the page is not saved: the tour text or the note (AA-1488). */
+function useUnsaved(...dirty: boolean[]): boolean {
+  const any = dirty.some(Boolean);
+  useUnloadGuard(any);
+  return any;
 }
 
 /** The header's tour name: the queue row's, else the version's own name, else "Untitled tour". */
@@ -189,10 +205,10 @@ function AnsweredNotice({ show }: { show: boolean }) {
   return <Callout tone="success" role="status" testId="review-all-answered">{t("allAnswered")}</Callout>;
 }
 
-function WorkspaceForm({ ws, row, readOnly, closed, canLabel, canAnswer, mayPublish, refusal, onChanged, onPublished, queryKey }: {
+function WorkspaceForm({ ws, row, noteSlot, noteUnsaved, readOnly, closed, canLabel, canAnswer, mayPublish, refusal, onChanged, onPublished, queryKey }: {
   ws: ReviewWorkspace; row: ReviewItem | null; readOnly: boolean; closed: boolean; canLabel: boolean; canAnswer: boolean;
   mayPublish: boolean; refusal: string | null; onChanged: () => Promise<void>; onPublished: (p: Published) => Promise<void>;
-  queryKey: readonly unknown[];
+  queryKey: readonly unknown[]; noteSlot: ReactNode; noteUnsaved: boolean;
 }) {
   const t = useT(W);
   const td = useT(D);
@@ -208,7 +224,7 @@ function WorkspaceForm({ ws, row, readOnly, closed, canLabel, canAnswer, mayPubl
   const act = useReviewActions(ws, onChanged, queryKey,
     () => onPublished({ name, draftVersion: ws.draft?.version_num ?? null }));
   const fnav = useFindingNav(ws, ed, showAll, setTab, setShowAll);
-  useUnloadGuard(ed.dirty);
+  const unsaved = useUnsaved(ed.dirty, noteUnsaved);
 
   const mustFix = ws.findings.filter((f) => f.severity === "block").length;
   const codes = confirmCodes(ws.findings);
@@ -226,7 +242,7 @@ function WorkspaceForm({ ws, row, readOnly, closed, canLabel, canAnswer, mayPubl
   };
 
   async function back() {
-    const leave = !ed.dirty || await confirm({ title: t("leaveTitle"), body: t("leaveBody"), confirmLabel: t("leaveConfirm"),
+    const leave = !unsaved || await confirm({ title: t("leaveTitle"), body: t("leaveBody"), confirmLabel: t("leaveConfirm"),
       cancelLabel: t("cancel"), destructive: true });
     if (leave) router.push("/admin/review");
   }
@@ -245,6 +261,7 @@ function WorkspaceForm({ ws, row, readOnly, closed, canLabel, canAnswer, mayPubl
         dayFindings={itinFindings} fieldFindings={ws.findings.length - itinFindings} />
       <PageFrameBody style={{ flex: 1 }}>
         {closed && <ClosedNotice />}
+        {noteSlot}
         <AnsweredNotice show={answered} />
         <CutBanner cut={cut} />
         <TabBody tab={tab} ws={ws} ed={ed} readOnly={readOnly} canLabel={canLabel} links={links} showAll={showAll}

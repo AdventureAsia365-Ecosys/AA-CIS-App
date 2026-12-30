@@ -206,6 +206,7 @@ def test_content_work_routes_are_the_every_staff_pages():
     """Guard against a typo that silently makes an admin route a content route (or the reverse)."""
     assert {p for _, p in _CONTENT_WORK_KEYS} == {
         "/admin/upload-url", "/admin/ingest-s3", "/admin/upload-staging/{staging_id}/decide",
+        "/admin/upload-staging/{staging_id}/note", "/admin/review-queue/{review_id}/note",   # AA-1488: what to check
         "/admin/raw-tours/{tour_id}/set-active", "/admin/raw-tours/{tour_id}",
         "/admin/run-tour-async", "/admin/s1-batch/submit", "/admin/s1/seo-prefetch",
         "/admin/s1/runs", "/admin/s1/runs/{run_id}/stop",

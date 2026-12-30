@@ -4,7 +4,7 @@
 // decision; Compare opens both itineraries.
 
 import { useState } from "react";
-import { Button, DataTable, K, SPACE, TYPE, useT, type ColumnDef } from "../../_kit";
+import { Button, DataTable, K, SPACE, TYPE, useCanWrite, useT, type ColumnDef } from "../../_kit";
 import { BulkBar } from "./BulkBar";
 import { CompareDrawer } from "./CompareDrawer";
 import { DR } from "./DuplicateReview.messages";
@@ -24,11 +24,13 @@ export interface ReviewTableProps {
   onSelected: (ids: string[]) => void;
   onDecision: (id: string, d: Decision | undefined) => void;
   onMerge: (id: string, c: MergeChoice) => void;
+  onNoted: (id: string, note: string) => void;
   onBulk: (rows: StagingItem[], decision: BulkDecision, reason: string) => void;
 }
 
 export function ReviewTable(p: ReviewTableProps) {
   const t = useT(DR);
+  const canWrite = useCanWrite("content.write");
   const [openId, setOpenId] = useState<string | null>(null);
   const open = p.items.find((i) => i.staging_id === openId);
 
@@ -75,6 +77,7 @@ export function ReviewTable(p: ReviewTableProps) {
       />
       <CompareDrawer item={open} onClose={() => setOpenId(null)} merge={open && p.merges[open.staging_id]}
         merging={!!open && p.decisions[open.staging_id] === "merge" && !p.submitted[open.staging_id]}
+        canNote={canWrite && !!open && !p.submitted[open.staging_id]} onNoted={p.onNoted}
         onMerge={(c) => open && p.onMerge(open.staging_id, c)}>
         {open && decision(open)}
       </CompareDrawer>
