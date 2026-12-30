@@ -140,7 +140,7 @@ _exempt(_STATE,
         "services/quality/internal_data_gate.py", "services/content_generation/human_lock.py",
         "services/content_generation/to_publish.py",
         "services/content_workspace/facts_draft.py", "services/photos/sheet.py", "services/quality/publish_sample.py",
-        "services/tour_lifecycle/fanout.py")
+        "services/tour_lifecycle/fanout.py", "services/tour_lifecycle/reenable.py")
 _exempt("stores a person's cover choice on the photo itself (photo_kind); the served cover is read live through "
         "shared.v_tour_photos, so nothing derived from the tour is copied (AA-1435)", "services/photos/tour_cover.py")
 _exempt(_FROZEN, "services/ground_truth/review.py", "services/ground_truth/split_plan.py",
