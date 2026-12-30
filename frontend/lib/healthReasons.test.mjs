@@ -40,6 +40,8 @@ test("no codes, or one this page does not know: the API's text, whole", () => {
 
 test("a readiness word: known ones in the language, another one as sent", () => {
   assert.equal(readyWord("schema_behind", READY_MESSAGES.vi), "schema chưa kịp");
+  assert.equal(readyWord("not_configured", READY_MESSAGES.vi), "chưa cấu hình");
+  assert.deepEqual(missingTranslations(READY_MESSAGES), []);
   assert.equal(readyWord("zz_word", READY_MESSAGES.vi), "zz word");
   assert.equal(readyWord(null, READY_MESSAGES.en), "—");
 });

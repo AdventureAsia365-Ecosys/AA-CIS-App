@@ -274,11 +274,14 @@ const BEHIND = { reason: "no live worker; schema/db not ready (schema_behind)",
 const ALL_OK = { reason: "Health check passes and traffic looks normal", reasons: [{ code: "all_ok" }] };
 const SAID = {
   en: { all: "Health check passes and traffic looks normal", row: "Healthy", sick: "Needs a look", ready: "schema behind",
-    worker: "no live worker", gate: "1 rerun wave open", note: "TripPlanner has no health check yet", cap: "Daily cap",
+    worker: "no live worker", probe: "503 not ready", db: "db not configured", due: "2 zz_kind jobs due soon",
+    gate: "1 rerun wave open", note: "TripPlanner has no health check yet", cap: "Daily cap",
     not: /không|Ổn định/ },
   vi: { all: "Kiểm tra sức khoẻ đạt và lưu lượng bình thường", row: "Ổn định", sick: "Cần xem lại", ready: "schema chưa kịp",
-    worker: "không có worker nào đang chạy", gate: "1 wave chạy lại đang mở", note: "TripPlanner chưa có kiểm tra sức khoẻ",
-    cap: "Hạn mức ngày", not: /Health check|no live worker|rerun wave|Needs a look|invented cap|schema behind/ },
+    worker: "không có worker nào đang chạy", probe: "503 chưa sẵn sàng", db: "db chưa cấu hình",
+    due: "2 job zz_kind sắp đến hạn", gate: "1 wave chạy lại đang mở", note: "TripPlanner chưa có kiểm tra sức khoẻ",
+    cap: "Hạn mức ngày",
+    not: /Health check|no live worker|rerun wave|Needs a look|invented cap|schema behind|not.ready|not.configured|due soon/ },
 } as const;
 
 for (const lang of ["en", "vi"] as const) {
@@ -300,8 +303,15 @@ for (const lang of ["en", "vi"] as const) {
         probe: { status: "degraded", ...BEHIND }, problems: BEHIND.reason.split("; "), parity: false, workers: [],
         schema: { version: "899", required: "900", status: "schema_behind", db: "ok" },
         deploy_gate: { active: 0, by_status: {}, safe_to_deploy: false, exempt_kinds: [], open_waves: 1, blocking_running: {},
-          blocking_due: {}, exec_scripts: [], exec_scripts_error: null, blocked_by: ["1 rerun wave(s) open"] } };
+          blocking_due: { zz_kind: 2 }, exec_scripts: [], exec_scripts_error: null,
+          blocked_by: ["1 rerun wave(s) open", "2 zz_kind job(s) due"] } };
       const tp = { ...CARDS.tripplanner, overall: { status: "ok", ...ALL_OK, basis: [] }, note: "TripPlanner, sent in English" };
+      const probeDown = { reason: "/health/ready answered 503",
+        reasons: [{ code: "endpoint_answered", path: "/health/ready", http_status: 503 }] };
+      const booking = { ...CARDS.booking, status: "degraded", overall: { status: "degraded", ...probeDown, basis: ["Health check"] },
+        probe: { status: "degraded", ...probeDown },
+        ready: { http_status: 503, status: "not_ready", db: "not_configured", schema_version: null } };
+      await page.route("**/api/admin/platform/apps/booking", (r) => r.fulfill({ json: booking }));
       await page.route("**/api/admin/platform/apps/cis", (r) => r.fulfill({ json: cis }));
       await page.route("**/api/admin/platform/apps/tripplanner", (r) => r.fulfill({ json: tp }));
 
@@ -314,13 +324,17 @@ for (const lang of ["en", "vi"] as const) {
 
       await page.getByTestId("status-app-cis").click();
       await expect(page.getByTestId("platform-app-cis-health")).toContainText(say.worker);
-      await expect(drawer(page)).toContainText(say.gate);
+      for (const text of [say.gate, say.due]) await expect(drawer(page)).toContainText(text);
       expect(await drawer(page).innerText()).not.toMatch(say.not);
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cis-${lang}-${width}.png` });
       await page.goto("/admin/overview?appHealth=tripplanner");
       for (const text of [say.all, say.note, say.cap]) await expect(drawer(page)).toContainText(text, { timeout: 20_000 });
       expect(await drawer(page).innerText()).not.toMatch(say.not);
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tp-${lang}-${width}.png` });
+      await page.goto("/admin/overview?appHealth=booking");
+      for (const text of [say.probe, say.db]) await expect(drawer(page)).toContainText(text, { timeout: 20_000 });
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/booking-${lang}-${width}.png` });
+      expect(await drawer(page).innerText()).not.toMatch(say.not);
       expect(seen.crashes).toEqual([]);
     });
   }

@@ -1,7 +1,7 @@
 // lib/healthReasons.messages.ts — AA-1300: why an app has its health status, one message per code of the backend
 // (api/services/health_reasons.py REASONS) in English and Vietnamese. lib/healthReasons.ts picks them;
 // lib/healthReasons.test.mjs and tests/unit/test_aa1300_health_reasons.py fail when a code has no message.
-// Also the words of a readiness answer (`ready.status`, CIS `schema.status`).
+// Also the words of a readiness answer (`ready.status`, `ready.db`, CIS `schema.status`).
 
 import { defineMessages } from "../app/_kit/core/i18n.ts";
 
@@ -9,9 +9,9 @@ export type ReasonValues = Readonly<Record<string, unknown>>;
 
 export const READY_MESSAGES = defineMessages(
   { ok: "OK", schema_behind: "schema behind", not_ready: "not ready", unavailable: "unavailable", degraded: "not ready",
-    error: "error" },
+    error: "error", not_configured: "not configured" },
   { ok: "OK", schema_behind: "schema chưa kịp", not_ready: "chưa sẵn sàng", unavailable: "không dùng được",
-    degraded: "chưa sẵn sàng", error: "lỗi" },
+    degraded: "chưa sẵn sàng", error: "lỗi", not_configured: "chưa cấu hình" },
 );
 
 /** A readiness word in the UI language; a word this page does not know stays as sent. */
