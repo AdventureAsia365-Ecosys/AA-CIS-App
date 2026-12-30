@@ -37,6 +37,8 @@ a setting, never a code literal or an env var alone).
     cis.content.upload.blocking_checks           the row checks that skip a row; the others only show
                                                  (services/ingestion/row_checks.py)
     cis.content.upload.max_file_mb               the largest file, in MB, Import tours takes (AA-1307, CIS 570)
+    cis.content.upload.undo_days                 the days after an import in which it can be undone; 0 = never
+                                                 (AA-1494, CIS NEXT_cis)
     cis.content.upload.default_tours             no effect since AA-1488 (the preview checks every tour of the file)
     cis.content.upload.max_tours                 the most tours a person may ask for, and the most one file may save;
                                                  services/ingestion/upload_limits.py holds the refusals of the three
@@ -67,6 +69,7 @@ REVIEW_ITINERARY_MIN_KEY = "cis.content.upload.review_itinerary_min"
 REVIEW_CONTAINED_MIN_KEY = "cis.content.upload.review_contained_min"
 LOW_LIKENESS_KEY = "cis.content.upload.low_likeness"
 MUCH_SHORTER_KEY = "cis.content.upload.much_shorter_share"
+UNDO_DAYS_KEY = "cis.content.upload.undo_days"
 # The default_value of each key's seed row (served only before the compiled defaults hold the key).
 SEEDED: dict[str, Any] = {
     HEADER_SCAN_ROWS_KEY: 10,
@@ -86,8 +89,9 @@ SEEDED: dict[str, Any] = {
     REVIEW_CONTAINED_MIN_KEY: 0.7,
     LOW_LIKENESS_KEY: 0.5,
     MUCH_SHORTER_KEY: 0.8,
+    UNDO_DAYS_KEY: 30,
 }
-KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583, CIS 586, CIS 587
+KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583, CIS 586, CIS 587, CIS NEXT_cis
 
 
 class NearDuplicateLimits(NamedTuple):
@@ -155,6 +159,11 @@ def itinerary_min_words() -> int:
 def blocking_checks() -> frozenset[str]:
     """The row checks that skip a row instead of only showing."""
     return frozenset(str(c) for c in _value(BLOCKING_CHECKS_KEY))
+
+
+def undo_days() -> int:
+    """The days after an import in which it can be undone; 0 = undo is off."""
+    return max(0, int(_value(UNDO_DAYS_KEY)))
 
 
 def upload_max_file_mb() -> int:
