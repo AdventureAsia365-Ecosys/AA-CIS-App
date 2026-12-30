@@ -9,7 +9,7 @@
                                                       needed), services/ingestion/import_undo.py
 """
 import json
-from datetime import datetime
+from datetime import datetime as _DateTime
 from typing import Any, Optional
 from uuid import UUID
 
@@ -87,7 +87,7 @@ def _undo_info(row: Any) -> dict:
 @router.get("/upload-history")
 async def get_upload_history(request: Request, page: int = Query(1, ge=1, le=10000),
                              page_size: int = Query(PAGE_SIZE, ge=1, le=PAGE_SIZE_MAX),
-                             q: Optional[str] = Query(None, max_length=200), since: Optional[datetime] = Query(None),
+                             q: Optional[str] = Query(None, max_length=200), since: Optional[_DateTime] = Query(None),
                              x_admin_secret: str = Header(None)):
     """The imports, newest first. ``row_count`` is the parsed count; ``rows_landed`` / ``rows_dropped`` (AA-344) are null
     for a source of before migration 091. ``tabs`` and ``imported_by`` are null for an import of before AA-1494;

@@ -17694,6 +17694,21 @@
         "title": "TripReallocationConfirmRequest",
         "type": "object"
       },
+      "UndoBody": {
+        "additionalProperties": false,
+        "properties": {
+          "remove": {
+            "minimum": 0.0,
+            "title": "Remove",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "remove"
+        ],
+        "title": "UndoBody",
+        "type": "object"
+      },
       "UndoMergeRequest": {
         "properties": {
           "dry_run": {
@@ -69258,8 +69273,67 @@
     },
     "/admin/upload-history": {
       "get": {
+        "description": "The imports, newest first. ``row_count`` is the parsed count; ``rows_landed`` / ``rows_dropped`` (AA-344) are null\nfor a source of before migration 091. ``tabs`` and ``imported_by`` are null for an import of before AA-1494;\n``report``: the CSV can be downloaded. ``q`` searches the file name, ``since`` is the earliest import time.",
         "operationId": "get_upload_history_admin_upload_history_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
           {
             "in": "header",
             "name": "x-admin-secret",
@@ -69314,6 +69388,238 @@
           }
         },
         "summary": "Get Upload History",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/upload-history/{batch_id}/report.csv": {
+      "get": {
+        "description": "One line per row of the chosen tabs: SKU, name, tab, row, result, reason, tour id. No price, supplier or contact.",
+        "operationId": "get_import_report_admin_upload_history__batch_id__report_csv_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The report of one import (CSV)",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/upload-history/{batch_id}/undo": {
+      "post": {
+        "description": "Removes the new tours of the import that nobody rewrote, edited or published, takes its undecided rows out of\nDuplicate Review and lets the file be imported again. 409 with a code when it is refused; ``changed`` when the count\nis no longer the confirmed one.",
+        "operationId": "undo_import_admin_upload_history__batch_id__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo one import: remove its new tours nobody worked on",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/upload-history/{batch_id}/undo-preview": {
+      "get": {
+        "description": "``remove``: how many tours go; ``kept``: the tours that stay, each with its reason (import_undo.REASONS) and, for a\nreplaced tour, the id of the old version; ``waiting``: rows that leave Duplicate Review.",
+        "operationId": "preview_import_undo_admin_upload_history__batch_id__undo_preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What the undo of one import would do (no write)",
         "tags": [
           "admin-pipeline"
         ]
