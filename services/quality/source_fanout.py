@@ -12,9 +12,9 @@ source      the change (the hook that enqueues the ``source_fanout``    dependen
             job; every hook is best-effort and never fails its write)
 ==========  ==========================================================  ==========================================
 raw_tour    an admin edit of the raw tour (PATCH /admin/tours/{id}/raw,  S1 (the live Master version and the newest
-            /country)                                                    version), T2 (each tenant's newest version
+            /country)                                                    version), T2 (each tenant's newest copy
                                                                          of the tour), T9 (pieces citing its atoms)
-master      a Master publish / promote (``process_export``: the tour's   T2 (each tenant's newest version of the
+master      a Master publish / promote (``process_export``: the tour's   T2 (each tenant's newest copy of the
             published_tours row is upserted, ON CONFLICT (tour_id), so   tour), T9 pieces citing its atoms
             its id stays; A3 re-atomizes after it)
 atom        an admin atom edit or soft delete (PATCH /admin/atoms/{id})  T9 pieces citing that atom
@@ -162,20 +162,30 @@ S1_SQL = """
                                   WHERE g2.tour_id = $1::uuid))
      ORDER BY gc.version_num"""
 
-# T2: each tenant's newest version of the tour (published_tours has one row per tour: a re-publish updates it in place,
-# so every version names the same id), not rejected / failed, written before $2.
-T2_SQL = """
+# AA-1493: the agency copies of a tour ($1), whichever version of its catalogue key they were written from. Replace makes
+# a new tour id (and a new published_tours row) for the same key, and the agency's page keeps the copy of the old one
+# (catalog.v_tenant_tour_v1 reads by key). Only the live version speaks for its key: a change of a replaced version
+# concerns its own copies. Joins ``pt`` (the copy's published row); the newest copy of the key is the last one written.
+SAME_TOUR_JOIN = """JOIN silver_aa_internal.raw_tours copied ON copied.tour_id = pt.tour_id
+          JOIN silver_aa_internal.raw_tours changed ON changed.tour_id = $1::uuid
+           AND (copied.tour_id = changed.tour_id
+                OR (changed.source_status = 'active' AND changed.deleted_at IS NULL
+                    AND copied.source_key = changed.source_key))"""
+
+# T2: each tenant's newest version of the tour (any version of its key), not rejected / failed, written before $2. The
+# mark names the tour that changed, so it is listed on the tour staff see.
+T2_SQL = f"""
     SELECT * FROM (
-        SELECT DISTINCT ON (ttv.tenant_id, ttv.published_tour_id)
-               't2' AS object_kind, ttv.id::text AS object_id, pt.tour_id::text AS tour_id,
+        SELECT DISTINCT ON (ttv.tenant_id)
+               't2' AS object_kind, ttv.id::text AS object_id, changed.tour_id::text AS tour_id,
                ttv.created_at AS object_created_at, ttv.version_number, ttv.status,
                ttv.published_tour_id::text AS published_tour_id, ttv.fs_id::text AS fs_id,
                fs.render_text AS fs_render, fs.builder_version AS fs_builder
           FROM gold_aa_internal.tenant_tour_versions ttv
           JOIN gold_aa_internal.published_tours pt ON pt.id = ttv.published_tour_id
+          {SAME_TOUR_JOIN}
           LEFT JOIN acp_shared.fact_sheet fs ON fs.fs_id = ttv.fs_id
-         WHERE pt.tour_id = $1::uuid
-         ORDER BY ttv.tenant_id, ttv.published_tour_id, ttv.version_number DESC
+         ORDER BY ttv.tenant_id, ttv.created_at DESC, ttv.version_number DESC
     ) v
      WHERE v.object_created_at <= $2::timestamptz AND v.status <> ALL($3::text[])
      ORDER BY v.object_created_at, v.object_id"""
@@ -229,6 +239,7 @@ UPSERT_SQL = """
     VALUES ($1, $2::uuid, $3::uuid, $4, $5, $6, $7::timestamptz, $8::timestamptz, $9::uuid, $10::jsonb)
     ON CONFLICT (object_kind, object_id, source_kind, source_ref) WHERE cleared_at IS NULL
     DO UPDATE SET last_seen_at = now(), hits = m.hits + 1, reason = EXCLUDED.reason, job_id = EXCLUDED.job_id,
+                  tour_id = CASE WHEN m.object_kind = 't2' THEN EXCLUDED.tour_id ELSE m.tour_id END,
                   changed_at = GREATEST(m.changed_at, EXCLUDED.changed_at), details = EXCLUDED.details
     RETURNING (xmax = 0) AS inserted, mark_id::text AS mark_id"""
 
@@ -439,7 +450,7 @@ async def enqueue_safe(pool, change: Change, *, created_by: str = "system") -> d
 
 
 __all__ = ["ATOM", "Change", "DEPENDENTS", "Dependent", "FanoutRefused", "KIND", "MASTER", "OBJECT_KINDS",
-           "PLACE_CARD", "RAW_TOUR", "REASONS", "SOURCE_KINDS", "current_tour_render",
+           "PLACE_CARD", "RAW_TOUR", "REASONS", "SAME_TOUR_JOIN", "SOURCE_KINDS", "current_tour_render",
            "current_tour_renders", "dependent_from_row",
            "dependents", "enqueue", "enqueue_safe", "fan_out", "idempotency_key", "mark_args", "read_tour",
            "recheck", "view_mark"]

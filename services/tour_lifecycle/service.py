@@ -43,9 +43,9 @@ import structlog
 
 from services.notifications import EventType, NotificationService
 from shared.tour_liveness import SourceState, source_not_live_message
-from shared.repository.raw_tour_repository import source_columns
+from shared.repository.raw_tour_repository import list_json, source_columns
 
-from . import derivatives as _d, hand_made as _hand_made, policy as _policy, reenable as _reenable
+from . import carry as _carry, derivatives as _d, hand_made as _hand_made, policy as _policy, reenable as _reenable
 from . import sku_rules as _sku_rules
 
 logger = structlog.get_logger()
@@ -472,10 +472,10 @@ async def _insert_version(conn, *, tenant_id: str, batch_id: str, payload: dict,
         _INSERT_VERSION_SQL,
         tenant_id, batch_id, payload.get("source_id"), payload.get("tour_id_external"), payload.get("sku"),
         payload.get("provider"), payload.get("src_name"), payload.get("src_subtitle"), payload.get("src_summary"),
-        payload.get("src_description"), json.dumps(payload.get("src_highlights") or []),
+        payload.get("src_description"), list_json(payload.get("src_highlights")),
         payload.get("src_itineraries"), country, payload.get("duration"), payload.get("group_size"),
         payload.get("period"), payload.get("price_raw"), payload.get("inclusions"), payload.get("exclusions"),
-        json.dumps(payload.get("links") or []), json.dumps(payload.get("activities") or []), payload.get("feature"),
+        list_json(payload.get("links")), list_json(payload.get("activities")), payload.get("feature"),
         payload.get("best_time_to_go"), group_id, version, status, country_raw_unresolved, *source_columns(payload))
 
 
@@ -484,7 +484,8 @@ async def supersede(conn, *, decision: str, tenant_id: str, batch_id: str, paylo
     """Commit a staged upload (decision replace | update | keep_both | create_new).
 
     replace / update  the incoming row becomes the live version of the matched key; the old live version is
-                      superseded and its Master switched off (reason superseded): the key is paused
+                      superseded and its Master switched off (reason superseded); its SKU, its supplier link and
+                      its photos go to the new version (sku_rules.py, carry.py AA-1493): the key is paused
                       (superseded_pending) until the new version's Master is published (Q11), and a supersede is
                       invisible to tenants (Q2: no notification).
     keep_both         the incoming row is added as a superseded version; nothing else changes.
@@ -529,6 +530,7 @@ async def supersede(conn, *, decision: str, tenant_id: str, batch_id: str, paylo
         out = Outcome("supersede", new_tour_id, await key_of(conn, new_tour_id), payload.get("src_name") or "")
         out.before = before
         out.extra.update({"decision": decision, "superseded": old_live, "source_version": version})
+        await _carry.carry(conn, out, old_live)          # AA-1493: the supplier link and the photos follow the tour
         await _cascade(conn, out, actor, superseded=old_live or None, replaced_by=new_tour_id)
         await _sku_rules.after_supersede(conn, out, actor, payload, live_sku, refused)   # AA-1427, after the cascade
     return out
@@ -566,6 +568,7 @@ async def set_active(conn, tour_id, *, actor: str = "admin") -> Outcome:
             RETURNING tour_id::text AS tour_id
         """, out.tour_id)
         out.masters_on = [r["tour_id"] for r in on]
+        await _carry.carry(conn, out, old_live)          # AA-1493
         await _hold_reenabled(conn, out)
         await _cascade(conn, out, actor, superseded=old_live or None, replaced_by=out.tour_id)
         await _sku_rules.audit_switch(conn, actor, out.tour_id, sku_change)    # AA-1427, after the cascade

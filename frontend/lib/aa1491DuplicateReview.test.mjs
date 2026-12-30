@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { bulkPlan, parseMatchList } from "../app/admin/upload/reviewRows.ts";
+import { bulkPlan, isStale, parseMatchList, refusalParts, withFresh } from "../app/admin/upload/reviewRows.ts";
 import { decisionLabels } from "../app/admin/upload/stagingDecisions.ts";
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(`../app/admin/upload/${rel}`, import.meta.url)), "utf8");
@@ -74,4 +74,22 @@ test("both languages carry the same words, and the new reasons have a label", ()
   for (const key of ["r_similar_itinerary", "r_match_list"]) {
     assert.equal(read("PreviewOutcome.messages.ts").split(`    ${key}: `).length, 3, key);
   }
+});
+
+test("AA-1493: a refusal shows its sentence without the code, and a changed tour is read again", () => {
+  assert.deepEqual(refusalParts("source_deleted: this tour was deleted on 2026-01-02. Choose Restore."),
+    { code: "source_deleted", text: "This tour was deleted on 2026-01-02. Choose Restore." });
+  assert.deepEqual(refusalParts("Note: read this"), { code: "", text: "Note: read this" });
+  assert.deepEqual(refusalParts("409"), { code: "", text: "409" });
+  assert.equal(isStale("source_deleted"), true);
+  assert.equal(isStale("hand_made_match"), false);
+  const row = (id, matched_deleted) => ({ staging_id: id, matched_tour_id: "t", matched_deleted });
+  const before = [row("a", false), row("b", false), row("c", false)];
+  const after = withFresh(before, [row("a", true), row("b", true)], ["a", "c"]);
+  assert.deepEqual(after.map((i) => i.matched_deleted), [true, false, false]);   // b was not asked for, c is gone
+  assert.ok("restore" in decisionLabels(after[0]) && !("restore" in decisionLabels(before[0])));
+  const page = read("DuplicateReview.tsx");
+  assert.match(page, /await onStale\(stale\)/);
+  const words = read("DuplicateReview.messages.ts");
+  for (const key of ["x_source_deleted", "x_not_deleted", "x_source_not_live"]) assert.equal(words.split(`${key}:`).length, 3, key);   // EN + VI
 });

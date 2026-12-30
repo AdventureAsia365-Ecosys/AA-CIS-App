@@ -68,6 +68,9 @@ async def _schema(conn):
             "qa_auto_passed boolean NOT NULL, job_id uuid, generation_meta jsonb, judge_breakdown jsonb, fs_id uuid)")
     await conn.execute("ALTER TABLE gold_aa_internal.tenant_tour_versions ADD COLUMN IF NOT EXISTS fs_id uuid")
     await conn.execute("ALTER TABLE silver_aa_internal.generated_content ADD COLUMN IF NOT EXISTS fs_id uuid")
+    # CIS 258 is a catalog-recipe file the replay skips (AA-1493: the agency copies are found by the key)
+    await conn.execute("ALTER TABLE silver_aa_internal.raw_tours ADD COLUMN IF NOT EXISTS source_key text "
+                       "GENERATED ALWAYS AS ((COALESCE(source_group_id, tour_id))::text) STORED")
     for col in ("job_id uuid", "writer_input jsonb"):
         await conn.execute(f"ALTER TABLE acp_shared.content_piece ADD COLUMN IF NOT EXISTS {col}")
 
