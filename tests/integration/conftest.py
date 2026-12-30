@@ -491,14 +491,13 @@ def _apply_schema(conn):
         # needs 253 / 273 / 289's catalog part (skipped above). test_aa1040_migration_359 applies 253 ... 289 + 359
         # the DB Migrate way on the RDS-like state and rolls back.
         and not f.startswith('359')
-        # AA-1029 R4 (S267): 365 creates catalog.v_tour_price_reference_v1 (Booking's reviewed reference price) through
-        # the catalog recipe over 253's _live_tour (skipped above). test_aa1029_migration_365 applies 253 ... 289 + 365
-        # the DB Migrate way on the RDS-like state and rolls back.
+        # Booking's reference price views, all through the catalog recipe over 253's _live_tour (skipped above): 365
+        # (AA-1029) creates v1, 403 (AA-1091) v2, 584 (AA-1492) takes the net prices out of both. Each has its test
+        # (test_aa1029_migration_365, test_aa1091_migration_403, test_aa1492_net_price_views): 253 ... 289 and the files
+        # so far applied the DB Migrate way on the RDS-like state, then rolled back.
         and not f.startswith('365')
-        # AA-1091 (S278): 403 creates catalog.v_tour_price_reference_v2 (Booking's structured reference price) through
-        # the catalog recipe over 253's _live_tour (skipped above) and 402's table. test_aa1091_migration_403 applies
-        # 253 ... 289 + 403 the DB Migrate way on the RDS-like state and rolls back.
         and not f.startswith('403')
+        and not f.startswith('584')
         # AA-1037 R4 (S269): 377 creates catalog.v_tenant_billing_v1 (Booking's agency invoice read) through the
         # catalog recipe (needs 245's owners and 357's column grants). test_aa1037_migration_377 applies 357 + 377 the
         # DB Migrate way on the RDS-like state and undoes both at teardown.
