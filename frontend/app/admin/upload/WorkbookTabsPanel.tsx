@@ -5,6 +5,7 @@
 
 import React, { useState } from "react";
 import { Badge, Button, Checkbox, DataTable, K, SPACE, TYPE, space, useT } from "../../_kit";
+import type { MatchPair } from "./reviewRows";
 import { WT } from "./WorkbookTabs.messages";
 
 export interface WorkbookTab {
@@ -42,6 +43,7 @@ interface PanelFile<R> {
   status: string;
   s3Key?: string;
   tabs?: string[];
+  matches?: MatchPair[];
   parseResult?: R;
 }
 type PanelUpdate<R> = { parseResult?: R; tabs?: string[]; status?: "parsed" | "blocked-file" | "error"; parseError?: string };
@@ -64,7 +66,7 @@ export function WorkbookTabsPanel<R extends { status: string; tabs?: WorkbookTab
         const res = await fetch("/api/admin/ingest-s3", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ s3_key: file.s3Key, tenant_id: tenantId, dry_run: true, tabs: chosen }),
+          body: JSON.stringify({ s3_key: file.s3Key, tenant_id: tenantId, dry_run: true, tabs: chosen, matches: file.matches }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${res.status}`);

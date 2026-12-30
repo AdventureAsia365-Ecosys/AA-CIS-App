@@ -29,8 +29,18 @@ function show(v: unknown): string {
   return s.length > 240 ? s.slice(0, 240) + "…" : s;
 }
 
-export default function MergePanel({ stagingId, onChange }: {
+const NOTHING_CHOSEN: MergeChoice = { resolutions: {}, reason: "", ready: false };
+
+/** The choices a merge opens with: the ones made before, else the tour's value of every field. */
+function openingChoice(preview: MergePreview, saved: MergeChoice): MergeChoice {
+  const fields = (preview.conflicts || []).map((c) => [c.field, saved.resolutions[c.field] ?? "current"] as const);
+  return { resolutions: Object.fromEntries(fields), reason: saved.reason, ready: saved.ready && !preview.open_draft };
+}
+
+export default function MergePanel({ stagingId, saved, onChange }: {
   stagingId: string;
+  /** AA-1491: the choices made before the comparison was closed. */
+  saved: MergeChoice;
   onChange: (choice: MergeChoice) => void;
 }) {
   const t = useT(D);
@@ -38,7 +48,7 @@ export default function MergePanel({ stagingId, onChange }: {
   const [preview, setPreview] = useState<MergePreview | null>(null);
   const [error, setError] = useState("");
   const [choices, setChoices] = useState<Record<string, "incoming" | "current">>({});
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(saved.reason);
 
   useEffect(() => {
     let alive = true;
@@ -51,10 +61,9 @@ export default function MergePanel({ stagingId, onChange }: {
           return;
         }
         setPreview(body);
-        const initial: Record<string, "incoming" | "current"> = {};
-        for (const c of body.conflicts || []) initial[c.field] = "current";
-        setChoices(initial);
-        onChange({ resolutions: initial, reason: "", ready: false });
+        const opening = openingChoice(body, saved);
+        setChoices(opening.resolutions);
+        onChange(opening);
       })
       .catch(() => { if (alive) setError(t("loadFailed")); });
     return () => { alive = false; };
@@ -134,9 +143,9 @@ export default function MergePanel({ stagingId, onChange }: {
 }
 
 /** The merge panel of one staged row, shown while its decision is "merge" and it is not sent yet. */
-export function MergeSlot({ stagingId, open, done, onChange }: {
-  stagingId: string; open: boolean; done: boolean; onChange: (choice: MergeChoice) => void;
+export function MergeSlot({ stagingId, open, done, saved, onChange }: {
+  stagingId: string; open: boolean; done: boolean; saved?: MergeChoice; onChange: (choice: MergeChoice) => void;
 }) {
   if (!open || done) return null;
-  return <MergePanel stagingId={stagingId} onChange={onChange} />;
+  return <MergePanel stagingId={stagingId} saved={saved ?? NOTHING_CHOSEN} onChange={onChange} />;
 }

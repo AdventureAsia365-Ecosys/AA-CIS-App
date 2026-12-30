@@ -14,13 +14,24 @@ a setting, never a code literal or an env var alone).
     cis.content.sheet_reconcile.min_score        the lowest match score at which the Sheet reconcile page reads a
                                                  sheet tour and a CIS tour as the same tour; below it the sheet tour
                                                  is missing (CIS 547). A pair is sure from min_match_score up
-    cis.content.upload.near_duplicate_itinerary_min   the share of common itinerary words (0.5 to 1) from which an
-                                                 imported row waits in Duplicate Review as the tour it resembles
-                                                 (AA-1488, CIS 583, as the next two)
+    cis.content.upload.near_duplicate_itinerary_min   the share of common itinerary words (0.5 to 1) from which two
+                                                 itineraries are the same text: the gate between rows of one file
+                                                 and for a route line (AA-1488, CIS 583, as the next two); against
+                                                 CIS the lower review_itinerary_min holds the row
     cis.content.upload.near_duplicate_name_min   the share of common name words from which such a row reads as the same
-                                                 tour, not only the same itinerary (it changes the message)
+                                                 tour, not only the same itinerary (the message), and from which a
+                                                 tour of another country is compared at all (AA-1491)
     cis.content.upload.variant_name_min          the share of common name words from which a new tour carries the note
                                                  "a variant?" of a tour of the same provider
+    cis.content.upload.review_itinerary_min      the lower share of common itinerary words from which an imported row
+                                                 waits in Duplicate Review beside a tour in CIS (AA-1491, as the next
+                                                 three)
+    cis.content.upload.review_contained_min      the share of the shorter of two itineraries that must stand in
+                                                 the longer one for the row to wait as a shorter or longer copy
+    cis.content.upload.low_likeness              below this share the two itineraries of a waiting row read as two
+                                                 different tours: Duplicate Review says so and offers Create a new tour
+    cis.content.upload.much_shorter_share        Duplicate Review warns when the new itinerary has fewer words than this
+                                                 share of the old one
     cis.content.upload.itinerary_min_words       the fewest words an itinerary needs; a row below it is not saved and is
                                                  listed as "Needs an itinerary" (AA-1490, CIS 586, as the next one)
     cis.content.upload.blocking_checks           the row checks that skip a row; the others only show
@@ -52,6 +63,10 @@ NEAR_NAME_MIN_KEY = "cis.content.upload.near_duplicate_name_min"
 VARIANT_NAME_MIN_KEY = "cis.content.upload.variant_name_min"
 ITINERARY_MIN_WORDS_KEY = "cis.content.upload.itinerary_min_words"
 BLOCKING_CHECKS_KEY = "cis.content.upload.blocking_checks"
+REVIEW_ITINERARY_MIN_KEY = "cis.content.upload.review_itinerary_min"
+REVIEW_CONTAINED_MIN_KEY = "cis.content.upload.review_contained_min"
+LOW_LIKENESS_KEY = "cis.content.upload.low_likeness"
+MUCH_SHORTER_KEY = "cis.content.upload.much_shorter_share"
 # The default_value of each key's seed row (served only before the compiled defaults hold the key).
 SEEDED: dict[str, Any] = {
     HEADER_SCAN_ROWS_KEY: 10,
@@ -67,8 +82,12 @@ SEEDED: dict[str, Any] = {
     VARIANT_NAME_MIN_KEY: 0.6,
     ITINERARY_MIN_WORDS_KEY: 25,
     BLOCKING_CHECKS_KEY: ["unavailable", "period_past"],
+    REVIEW_ITINERARY_MIN_KEY: 0.8,
+    REVIEW_CONTAINED_MIN_KEY: 0.7,
+    LOW_LIKENESS_KEY: 0.5,
+    MUCH_SHORTER_KEY: 0.8,
 }
-KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583, CIS 586
+KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583, CIS 586, CIS 587
 
 
 class NearDuplicateLimits(NamedTuple):
@@ -76,6 +95,9 @@ class NearDuplicateLimits(NamedTuple):
     itinerary: float
     name: float
     variant_name: float
+    review: float
+    contained: float
+    low: float
 
 
 def _value(key: str) -> Any:
@@ -114,9 +136,15 @@ def reconcile_min_score() -> float:
 
 
 def near_duplicate_limits() -> NearDuplicateLimits:
-    """The three word shares in force; a file reads them once."""
-    return NearDuplicateLimits(*(float(_value(k)) for k in (NEAR_ITINERARY_MIN_KEY, NEAR_NAME_MIN_KEY,
-                                                            VARIANT_NAME_MIN_KEY)))
+    """The word shares in force; a file reads them once."""
+    return NearDuplicateLimits(*(float(_value(k)) for k in (
+        NEAR_ITINERARY_MIN_KEY, NEAR_NAME_MIN_KEY, VARIANT_NAME_MIN_KEY, REVIEW_ITINERARY_MIN_KEY,
+        REVIEW_CONTAINED_MIN_KEY, LOW_LIKENESS_KEY)))
+
+
+def much_shorter_share() -> float:
+    """Below this share of the old itinerary's words the new one is much shorter."""
+    return float(_value(MUCH_SHORTER_KEY))
 
 
 def itinerary_min_words() -> int:

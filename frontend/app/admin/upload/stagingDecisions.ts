@@ -9,6 +9,7 @@ export type Decision = "bypass" | "replace" | "keep_both" | "restore" | "create_
 export interface StagingItem {
   staging_id: string;
   matched_tour_id: string | null;
+  matched_source_group_id?: string | null;
   decision: string;
   // AA-986 L2 (Q6): the matched tour was deleted at S0/A0 (no live version left).
   matched_deleted?: boolean;
@@ -26,6 +27,13 @@ export interface StagingItem {
   // AA-1401: the server says this caller's Replace would be refused (a staff role that sends tour content for
   // approval, on a published tour): Replace is left out and the row explains Merge / Keep both. Display only.
   replace_needs_approver?: boolean;
+  // AA-1491: how alike the two itineraries are (0..1, null without two to compare); the thresholds are the server's.
+  likeness?: number | null;
+  is_copy?: boolean;          // the shorter itinerary stands in the longer one
+  low_likeness?: boolean;     // probably another tour: Create a new tour too
+  much_shorter?: boolean;     // Replace would lose text
+  incoming_words?: number;
+  existing_words?: number;
   incoming: Record<string, string | null>;
   existing: {
     src_name: string | null;
@@ -33,6 +41,10 @@ export interface StagingItem {
     country: string | null;
     price_raw: string | null;
     provider: string | null;
+    sku?: string | null;
+    duration?: string | null;
+    src_itineraries?: string | null;
+    on_sale?: boolean;
     ingest_at: string | null;
     source_status?: string | null;
     deleted_at?: string | null;
@@ -87,7 +99,7 @@ const APPROVER_REPLACE_OTHER_PROVIDER_DECISION_LABELS = withoutReplace(OTHER_PRO
 
 /** The matched tour may be another product than the row, so Create a new tour is offered beside the other choices. */
 function mayBeAnotherTour(item: Partial<StagingItem>): boolean {
-  return !!(item.matched_other_provider || item.matched_other_name || item.twice_in_file);
+  return !!(item.matched_other_provider || item.matched_other_name || item.twice_in_file || item.low_likeness);
 }
 
 export function decisionLabels(item: Partial<StagingItem>): Record<string, DecisionLabel> {

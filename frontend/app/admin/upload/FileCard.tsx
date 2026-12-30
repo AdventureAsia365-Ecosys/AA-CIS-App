@@ -10,6 +10,7 @@ import {
   Badge, Button, Callout, K, LinkButton, SPACE, Section, Spinner, TYPE, space, useT, type Translator,
 } from "../../_kit";
 import { cardCounts, nothingNew, overTourLimit, type FileStatus, type ImportFile } from "./importFiles";
+import { MatchListPanel } from "./MatchListPanel";
 import { UP } from "./messages";
 import { ParsedTours } from "./ParsedTours";
 import { PreviewBadges, PreviewOutcome } from "./PreviewOutcome";
@@ -116,6 +117,7 @@ function Details({ file, flow, t }: { file: ImportFile; flow: ImportState; t: Up
   return (
     <div id={`import-details-${file.id}`} style={{ borderTop: `1px solid ${K.line}` }}>
       <WorkbookTabsPanel file={file} tenantId={TENANT_ID} onUpdate={flow.update} onFailed={() => void flow.retryLimits()} />
+      <MatchListPanel file={file} onUpdate={flow.update} />
       {tours.length > 0 && (
         <div>
           <div style={{ padding: `${SPACE.sm} ${space(5)} ${SPACE.xs}`, fontSize: TYPE.caption, fontWeight: 700,

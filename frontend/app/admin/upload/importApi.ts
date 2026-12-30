@@ -2,6 +2,7 @@
 // sentence when it sent one (a refusal over a limit names the limit), else the page's text for that call.
 
 import type { CommitResponse, DryRunResponse, UploadLimits } from "./importFiles";
+import type { MatchPair } from "./reviewRows";
 
 export const TENANT_ID = "00000000-0000-0000-0000-000000000001";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -29,9 +30,9 @@ export async function storeFile(file: File, failed: { url: (s: number) => string
   return s3_key;
 }
 
-type Ingest = { s3Key: string; tabs?: string[] };
-const ingest = ({ s3Key, tabs }: Ingest, dryRun: boolean) =>
-  post("/api/admin/ingest-s3", { s3_key: s3Key, tenant_id: TENANT_ID, dry_run: dryRun, tabs });
+type Ingest = { s3Key: string; tabs?: string[]; matches?: MatchPair[] };
+const ingest = ({ s3Key, tabs, matches }: Ingest, dryRun: boolean) =>
+  post("/api/admin/ingest-s3", { s3_key: s3Key, tenant_id: TENANT_ID, dry_run: dryRun, tabs, matches });
 
 /** The preview checks every tour a save would take (AA-1488), so neither call sends a number of tours. */
 export async function previewFile(q: Ingest, failed: (status: number) => string): Promise<DryRunResponse> {

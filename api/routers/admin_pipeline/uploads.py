@@ -2,6 +2,7 @@
 # lifecycle, upload history.
 # Moved verbatim out of the single admin_pipeline.py module (AA-1097); see __init__.py.
 
+import asyncio
 import json
 import os
 from uuid import UUID
@@ -73,10 +74,14 @@ def _unprocessable_on_value_error(parse):
         raise HTTPException(status_code=422, detail=str(e))
 
 
+def _match_pairs(req: IngestS3Request) -> list[dict]:
+    return [m.model_dump() for m in req.matches or []]
+
+
 async def _commit_upload(process_file, bucket: str, req: IngestS3Request) -> dict:
     """The Commit of an upload with the preview's tab choice; the parser's refusals are a 422 (AA-1415)."""
     try:
-        return await process_file(bucket, req.s3_key, seo_mode=req.seo_mode, tabs=req.tabs)
+        return await process_file(bucket, req.s3_key, seo_mode=req.seo_mode, tabs=req.tabs, matches=_match_pairs(req))
     except upload_limits.FileTooLarge as e:   # AA-1307: the object changed after the route checked it
         raise HTTPException(status_code=413, detail=str(e))
     except ValueError as e:
@@ -140,6 +145,11 @@ async def ingest_s3(
             # with a long enough itinerary (AA-1490); in shadow mode they only add notes, nothing is dropped.
             from services.ingestion.jev_gates import assess_rows as _jev_assess
             # AA-1488: every row Commit writes is checked (a file above the limit is refused by Commit).
+            from services.ingestion import match_list as _match_list
+            try:
+                listed = await _match_list.load(conn, "00000000-0000-0000-0000-000000000001", _match_pairs(req))
+            except ValueError as e:      # AA-1491: a wrong line, or a tour id CIS does not have
+                raise HTTPException(status_code=422, detail=str(e))
             candidates = records[:upload_limits.limits()["max_tours"]]
             from services.ingestion.row_checks import itinerary_problem as _itinerary_problem
             jev_idx = [i for i, r in enumerate(candidates) if _itinerary_problem(r) is None]
@@ -147,7 +157,7 @@ async def ingest_s3(
             # AA-690 A0-2 — the same near-duplicate rule the Commit path applies.
             from services.ingestion.near_duplicate import Checker as _NearDupChecker
             rows = await _preview_rows(conn, _tenant, candidates, dict(zip(jev_idx, jev_list)),
-                                       _NearDupChecker(conn, _tenant))
+                                       _NearDupChecker(conn, _tenant), listed)
 
             sources = await conn.fetch("""
                 SELECT filename, s3_path, row_count, parsed_at, parse_errors, file_hash
@@ -165,6 +175,7 @@ async def ingest_s3(
                 "tours_checked":  len(candidates),
                 # ready (written), review (held in Duplicate Review), blocked (skipped), warnings (written, empty field)
                 **rows.as_dict(),
+                "match_list_unused": _match_list.unused(listed, records),     # AA-1491: SKUs no row of these tabs has
                 "upload_history": [dict(s) for s in sources],
                 # AA-1415: every tab of the workbook, its kind and what the import leaves out (never silently).
                 **_preview_tabs(parser.tabs),
@@ -414,6 +425,23 @@ _STAGING_KEY_APPROVER_SQL = f"""
 """
 
 
+def _compare_itineraries(incoming: dict, existing) -> dict:
+    """AA-1491: what a person needs to tell the same tour from another one. `likeness`: the share of common itinerary
+    words (null without two itineraries to compare); `is_copy`: the shorter itinerary stands in the longer one;
+    `low_likeness`: neither, so the row may be another tour (the UI offers Create a new tour); `much_shorter`: Replace
+    would lose text; the words of both itineraries. The thresholds are settings (services/ingestion/policy.py)."""
+    from services.ingestion import near_duplicate, policy
+    from services.ingestion.row_checks import itinerary_words
+    old = {"src_itineraries": existing["src_itineraries"]}
+    limits = policy.near_duplicate_limits()
+    words, old_words = itinerary_words(incoming), itinerary_words(old)
+    like = near_duplicate.likeness({"src_itineraries": incoming.get("src_itineraries")}, old, limits)
+    return {"likeness": like.words if words and old_words else None, "is_copy": bool(like.contained),
+            "low_likeness": bool(existing["matched_tour_id"]) and like.words < limits.low and not like.contained,
+            "much_shorter": words < policy.much_shorter_share() * old_words,
+            "incoming_words": words, "existing_words": old_words}
+
+
 @router.get("/upload-staging/{batch_id}")
 async def list_upload_staging(
     batch_id: str,
@@ -432,7 +460,8 @@ async def list_upload_staging(
     decide route refuses on its own (_publish.refuse_replacing). AA-1488: `matched_other_name` says the row matched on
     its itinerary and has another name than the tour; `twice_in_file` says another row of the same file is the same
     tour, the preview's mark, stored with the row by Commit (the UI offers Create a new tour for both, and says the last
-    Replace wins)."""
+    Replace wins). AA-1491: ``_compare_itineraries`` adds how alike the two itineraries are; `existing.on_sale` says the
+    matched tour is live in the catalogue now."""
     from services.ingestion.tour_match import same_name, same_provider
     verify_admin_secret(x_admin_secret)
     needs_approver = hold_for_approval_of(request)
@@ -447,7 +476,9 @@ async def list_upload_staging(
                 us.decision,
                 us.created_at,
                 rt.src_name, rt.src_summary, rt.country, rt.price_raw,
-                rt.provider, rt.ingest_at,
+                rt.provider, rt.ingest_at, rt.sku, rt.duration, rt.src_itineraries,
+                (SELECT tl.state FROM gold_aa_internal.v_tour_liveness tl
+                  WHERE tl.source_id = COALESCE(us.matched_source_group_id, us.matched_tour_id)::text) AS sale_state,
                 rt.source_status::text AS source_status, rt.deleted_at,
                 (kd.deleted_at IS NOT NULL AND NOT COALESCE(kd.has_live, false)) AS matched_deleted,
                 kd.deleted_at AS key_deleted_at,
@@ -470,6 +501,10 @@ async def list_upload_staging(
         p = r["parsed_payload"]
         return json.loads(p) if isinstance(p, str) else dict(p or {})
 
+    payloads = [_incoming(r) for r in rows]
+    # AA-1491: the texts are compared off the event loop (an import can hold hundreds of long itineraries)
+    compared = await asyncio.to_thread(
+        lambda: [_compare_itineraries(incoming, r) for incoming, r in zip(payloads, rows)])
     return {
         "batch_id": batch_id,
         "items": [
@@ -491,6 +526,7 @@ async def list_upload_staging(
                 "matched_other_name":      (bool(r["matched_tour_id"])
                                             and not same_name(incoming.get("src_name"), r["src_name"])),
                 "twice_in_file":           bool(incoming.get("twice_in_file")),
+                **comparison,
                 "incoming": incoming,
                 "existing": {
                     "src_name":  r["src_name"],
@@ -498,13 +534,16 @@ async def list_upload_staging(
                     "country":   r["country"],
                     "price_raw": r["price_raw"],
                     "provider":  r["provider"],
+                    "sku":       r["sku"],
+                    "duration":  r["duration"],
+                    "src_itineraries": r["src_itineraries"],
+                    "on_sale":   r["sale_state"] == "served",
                     "ingest_at": r["ingest_at"].isoformat() if r["ingest_at"] else None,
                     "source_status": r["source_status"],
                     "deleted_at": r["deleted_at"].isoformat() if r["deleted_at"] else None,
                 },
             }
-            for r in rows
-            for incoming in (_incoming(r),)
+            for r, incoming, comparison in zip(rows, payloads, compared)
         ],
         "total": len(rows),
     }

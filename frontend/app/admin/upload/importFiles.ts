@@ -2,6 +2,7 @@
 // step the flow is on, the counts of a file's card, which files Save sends. Tested by lib/aa1307ImportFlow.test.mjs.
 
 import { previewTotals, type PreviewResult, type PreviewRow } from "./uploadOutcome.ts";
+import type { MatchPair } from "./reviewRows";
 import type { WorkbookTab } from "./WorkbookTabsPanel";
 
 /** GET /admin/upload-limits: the settings cis.content.upload.*, the only source of these numbers on the page. */
@@ -37,6 +38,7 @@ export interface DryRunResponse extends PreviewResult {
   tours?: TourPreview[];
   message?: string;
   tabs?: WorkbookTab[];
+  match_list_unused?: string[];   // AA-1491: SKUs of the match list that the chosen tabs do not hold
   tours_found?: number;     // every tour of the chosen tabs
 }
 
@@ -66,6 +68,7 @@ export interface ImportFile {
   commitError?: string;
   expanded: boolean;
   tabs?: string[];        // AA-1415: the tabs chosen in the preview (undefined = the tour tabs the API finds)
+  matches?: MatchPair[];  // AA-1491: the match list the preview was read with
 }
 
 const MB = 1024 * 1024;

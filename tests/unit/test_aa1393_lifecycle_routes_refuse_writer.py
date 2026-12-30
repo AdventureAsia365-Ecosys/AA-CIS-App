@@ -264,7 +264,8 @@ def _staging_row(*, published, held, matched=TOUR):
             "src_name": "Velmora Ridge Walk", "src_summary": None, "country": "Laos", "price_raw": None,
             "provider": None, "ingest_at": None, "source_status": "active", "deleted_at": None,
             "matched_deleted": False, "key_deleted_at": None, "matched_hand_made": False,
-            "matched_published": published, "matched_held": held}
+            "matched_published": published, "matched_held": held, "sku": None, "duration": None,
+            "src_itineraries": None, "sale_state": None}
 
 
 class _ListConn:
