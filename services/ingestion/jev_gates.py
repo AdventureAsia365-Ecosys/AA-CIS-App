@@ -16,6 +16,8 @@ preview. Jev errors/timeouts fail open: the row is handled exactly as before.
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -55,6 +57,14 @@ def _state(row: dict) -> dict:
     }
 
 
+def _subject(source: str, state: dict) -> str:
+    """The key decide() reuses an answer by (CACHE_MAX_AGE_DAYS). It holds the row's content, not its place in the
+    file: a row corrected in the same file is asked again, and the save reuses the answer the preview got."""
+    raw = json.dumps(state, ensure_ascii=False, sort_keys=True, default=str)
+    digest = hashlib.sha256(raw.encode("utf-8", "surrogatepass")).hexdigest()[:32]
+    return f"raw:{source}:{digest}:{state['name'][:80]}"
+
+
 def verdict_from(decision: Decision, ask_country: bool) -> RowVerdict:
     """Pure: turn one row's Decision into what ingest does with it (unit-tested)."""
     out = RowVerdict()
@@ -91,15 +101,15 @@ async def assess_rows(rows: list[dict], pool, source: str) -> list[RowVerdict]:
     """One verdict per row, in order. Never raises (decide() fails open)."""
     sem = asyncio.Semaphore(CONCURRENCY)
 
-    async def _one(i: int, row: dict) -> RowVerdict:
+    async def _one(row: dict) -> RowVerdict:
+        state = _state(row)
         ask_country = not row.get("country")
         keys = [ROW_KIND_Q, ITINERARY_Q] + ([COUNTRY_Q] if ask_country else [])
         async with sem:
-            decision = await decide(STAGE, f"raw:{source}:{i}:{(row.get('src_name') or '')[:80]}",
-                                    _state(row), keys, pool=pool)
+            decision = await decide(STAGE, _subject(source, state), state, keys, pool=pool)
         return verdict_from(decision, ask_country)
 
-    return list(await asyncio.gather(*[_one(i, r) for i, r in enumerate(rows)]))
+    return list(await asyncio.gather(*[_one(r) for r in rows]))
 
 
 async def assess_rows_standalone(rows: list[dict], source: str) -> list[RowVerdict]:

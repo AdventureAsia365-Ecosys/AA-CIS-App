@@ -67,3 +67,23 @@ async def test_assess_rows_asks_country_only_when_missing_and_keeps_order():
         out = await g.assess_rows(rows, pool=None, source="file.xlsx")
     assert len(out) == 2
     assert [g.COUNTRY_Q in k for k in asked] == [False, True]
+
+
+@pytest.mark.asyncio
+async def test_a_corrected_row_is_asked_again_and_an_unchanged_one_is_not():
+    """AA-1490: decide() reuses the answer of a subject, so the subject must change with the row's content."""
+    async def subjects(rows, source="tours.xlsx"):
+        seen = []
+
+        async def fake(stage, subject, state, keys, **kw):
+            seen.append(subject)
+            return _dec()
+        with patch.object(g, "decide", fake):
+            await g.assess_rows(rows, AsyncMock(), source)
+        return seen
+    thin = {"src_name": "Orrin Trek", "country": "Laos", "src_itineraries": "To follow"}
+    fixed = {**thin, "src_itineraries": "Day 1: Walk to the river. Day 2: Return by boat."}
+    other = {**thin, "src_name": "Kavora Trek"}
+    [before], [after] = await subjects([thin]), await subjects([fixed])
+    assert before != after
+    assert await subjects([other, thin]) == [*await subjects([other]), before]      # the row moved, the text did not
