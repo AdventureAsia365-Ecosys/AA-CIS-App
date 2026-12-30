@@ -32,6 +32,14 @@ viet nam laos lao cambodia cambodian khmer thailand thai myanmar burma malaysia 
 indonesian bali java jakarta singapore philippines philippine brunei india indian nepal nepali bhutan sri lanka ceylon
 maldives bangladesh pakistan china chinese tibet taiwan hong kong macau japan japanese korea korean mongolia mongolian
 hanoi saigon bangkok kathmandu himalaya himalayan himalayas mekong
+hue danang nang hoi an sapa dalat halong phu quoc luang prabang vientiane siem reap angkor phnom penh
+chiang mai rai phuket krabi samui isaan pattaya yangon mandalay bagan inle kuala lumpur penang langkawi melaka
+lombok flores komodo sumatra sulawesi yogyakarta ubud manila cebu palawan luzon visayas mindanao boracay
+delhi mumbai kolkata chennai goa kerala rajasthan ladakh kashmir sikkim agra jaipur varanasi assam gujarat punjab
+pokhara everest annapurna mustang langtang kailash thimphu paro punakha bumthang colombo kandy galle ella jaffna
+dhaka lahore karachi islamabad hunza gilgit baltistan karakoram skardu
+beijing shanghai guangzhou yunnan sichuan guilin chengdu lhasa taipei ulaanbaatar gobi altai seoul busan jeju
+okinawa okinawan hokkaido kyushu honshu shikoku kansai kyoto osaka tokyo nara hiroshima nagasaki sapporo fukuoka
 """.split())
 PLAIN_WORDS = frozenset("""
 nature discovery explore explorer explorers classic royal golden green blue wild local active happy magic magical
