@@ -58,6 +58,7 @@ CHECKED: dict[str, tuple[str, ...]] = {
     # photos
     "services/photos/sync.py": ("photo_follows_its_folder", "place_cover_of_its_photo"),
     "services/photos/folder_links.py": ("photo_follows_its_folder",),
+    "services/tour_lifecycle/carry.py": ("photo_follows_its_folder",),
     "services/photos/photo_places.py": ("photo_place_left_the_tour", "flagged_photo_on_show"),
     "services/photos/place_decisions.py": ("flagged_photo_on_show",),
     "services/photos/destinations.py": ("photo_place_left_the_tour",),

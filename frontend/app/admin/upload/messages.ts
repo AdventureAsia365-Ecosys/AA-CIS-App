@@ -54,7 +54,7 @@ export const UP = defineMessages(
     colParsed: "Read",
     colLanded: "Saved",
     // duplicate review
-    decLater: "Decide later — the row stays here",
+    decLater: "Decide later",
     decBypass: "Bypass — discard incoming",
     decReplace: "Replace — incoming overwrites existing",
     decKeepBoth: "Keep both — add as extra version",
@@ -203,7 +203,7 @@ export const UP = defineMessages(
     historyFailed: "Không tải được các lần nhập gần đây.",
     colParsed: "Đã đọc",
     colLanded: "Đã lưu",
-    decLater: "Quyết định sau — dòng vẫn ở đây",
+    decLater: "Quyết định sau",
     decBypass: "Bỏ qua — huỷ bản mới",
     decReplace: "Thay thế — bản mới ghi đè bản hiện có",
     decKeepBoth: "Giữ cả hai — thêm làm phiên bản phụ",

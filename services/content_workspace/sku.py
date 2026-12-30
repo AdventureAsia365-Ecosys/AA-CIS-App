@@ -355,7 +355,8 @@ async def bulk(pool, items: list[Mapping], *, reason: str, dry_run: bool, actor:
             "photo_match": rematch}
 
 
-async def enqueue_rematch(db, iso2s: Iterable[Optional[str]]) -> dict[str, Optional[str]]:
+async def enqueue_rematch(db, iso2s: Iterable[Optional[str]], *,
+                          reason: str = "tour SKU changed") -> dict[str, Optional[str]]:
     """Queue the photo match of each country that has a Drive photo source (one queued run per country absorbs a
     burst of saves). Best effort: a SKU save never fails on it. {iso2: job id, or None (no source / not queued)}."""
     from services.jobs.photo_match_job import FOLDERS, KIND, SKU_TRIGGER
@@ -370,7 +371,7 @@ async def enqueue_rematch(db, iso2s: Iterable[Optional[str]]) -> dict[str, Optio
                 continue
             match = {"trigger": SKU_TRIGGER, "country": country}
             out[iso2], _ = await enqueue_coalesced(
-                db, KIND, {"parts": [FOLDERS], "dry_run": False, **match, "reason": "tour SKU changed"},
+                db, KIND, {"parts": [FOLDERS], "dry_run": False, **match, "reason": reason},
                 match=match, created_by="system:sku_edit")
         except Exception as exc:  # noqa: BLE001 — the SKU is saved; the nightly sync matches the folders anyway
             logger.warning("aa1427_sku_rematch_enqueue_failed", country=iso2, error=type(exc).__name__)

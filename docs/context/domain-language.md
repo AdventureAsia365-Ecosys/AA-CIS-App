@@ -87,7 +87,7 @@ When a source a writer read changes — an admin raw-tour edit (`raw_tour`), a M
 edit or delete (`atom`), an admin place card facts / status edit or merge (`place_card`) — the write path enqueues the
 `$0` job `source_fanout` (`services/quality/source_fanout.py`; one job per source and minute). It finds the writer
 objects written from that source BEFORE the change (S1: the live and the newest Master version; T2: each tenant's
-newest version of the tour; T9: approved / held pieces citing an atom of the tour, or the atom, or an atom linked to
+newest copy of the tour, whichever version of its catalogue key it was written from, AA-1493; T9: approved / held pieces citing an atom of the tour, or the atom, or an atom linked to
 the card, by the angle request or a route moment), re-checks them (an S1 / T2 object of a raw-tour change whose stored
 FactSheet text equals the sheet rebuilt now is left alone) and marks the rest in `shared.source_change_mark` with a
 typed reason (`raw_tour_edited`, `master_published`, `atom_edited`, `atom_deleted`, `place_card_facts_edited`,

@@ -2,6 +2,7 @@
 
 import { FACT_DRAFT_HAND_MADE, refusalText } from "@/lib/factDraftErrors";
 import type { MergeChoice } from "./MergePanel";
+import { isStale, refusalParts, type StaleCode } from "./reviewRows";
 import { decisionBody, type Decision, type StagingItem } from "./stagingDecisions";
 
 /** The staged rows of the given imports; throws when one of them cannot be read (never "no duplicates"). */
@@ -14,15 +15,22 @@ export async function readStaged(batchIds: string[]): Promise<StagingItem[]> {
   return lists.flat();
 }
 
-export type DecisionSent = { ok: boolean; notice?: string; failure?: string };
+/** `stale`: the row's tour changed since the page read it (reviewRows.ts STALE_CODES); the page has its own sentence. */
+export type DecisionSent = { ok: boolean; notice?: string; failure?: string; stale?: StaleCode };
+
+/** The refusal of a call: its sentence without the code, and whether the row's tour changed meanwhile. */
+function refused(body: unknown, status: number, handMade: string): { failure: string; stale?: StaleCode } {
+  const { code, text } = refusalParts(refusalText(body, String(status), { [FACT_DRAFT_HAND_MADE]: handMade }));
+  return { failure: text, stale: isStale(code) ? code : undefined };
+}
 
 /** AA-1491: the merge of one row of a bulk action: every choice keeps the tour's value. `failure`: why it cannot merge. */
 export async function keepCurrentMerge(item: StagingItem, reason: string, handMade: string, failedPlain: string,
-): Promise<{ merge?: MergeChoice; failure?: string }> {
+): Promise<{ merge?: MergeChoice; failure?: string; stale?: StaleCode }> {
   try {
     const res = await fetch(`/api/admin/upload-staging/${item.staging_id}/merge-preview`);
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) return { failure: refusalText(body, String(res.status), { [FACT_DRAFT_HAND_MADE]: handMade }) };
+    if (!res.ok) return refused(body, res.status, handMade);
     const fields = ((body.conflicts ?? []) as { field: string }[]).map((c) => [c.field, "current"] as const);
     return { merge: { resolutions: Object.fromEntries(fields), reason, ready: true } };
   } catch {
@@ -42,8 +50,7 @@ export async function sendDecision(item: StagingItem, dec: Decision, merge: Merg
     });
     const body = await res.json().catch(() => ({}));
     if (res.ok) return { ok: true, notice: body?.sku_refused?.message || undefined };
-    const why = refusalText(body, String(res.status), { [FACT_DRAFT_HAND_MADE]: handMade });
-    return { ok: false, failure: why };
+    return { ok: false, ...refused(body, res.status, handMade) };
   } catch {
     return { ok: false };
   }

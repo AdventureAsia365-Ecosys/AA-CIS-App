@@ -91,6 +91,17 @@ async def fan_out_to_tenants(db, events, *, trigger: str = "after_commit") -> in
         return 0
 
 
+async def match_photos(pool, outcome) -> None:
+    """AA-1493: another version of a tour is live now: queue the photo match of its country, so the folder links follow
+    it (the photos moved in the transaction, carry.py). $0; only sources whose folders were reviewed; one queued run per
+    country takes a bulk Replace. Best-effort: the nightly photo sync follows the tour anyway."""
+    countries = (getattr(outcome, "extra", None) or {}).get("photo_countries")
+    if not countries:
+        return
+    from services.content_workspace.sku import enqueue_rematch
+    await enqueue_rematch(pool, countries, reason="tour version replaced")
+
+
 async def run_after_commit(pool, outcome, recompute=None) -> None:
     """Post-commit work of one lifecycle outcome. `recompute` defaults to recompute_after_status_change (a caller may
     pass its own, e.g. a router's alias that tests patch)."""
@@ -100,6 +111,7 @@ async def run_after_commit(pool, outcome, recompute=None) -> None:
     await fan_out_to_tenants(pool, getattr(outcome, "events", None))
     for tour_id, new_status in outcome.recompute:
         await recompute(pool, tour_id, new_status)
+    await match_photos(pool, outcome)
     await recheck_trip_pages(pool, list(dict.fromkeys(t for t, _ in outcome.recompute)))
     if outcome.cancelled_jobs:
         from shared.jobs.registry import run_terminal_hook

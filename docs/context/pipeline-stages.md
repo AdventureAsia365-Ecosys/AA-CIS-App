@@ -53,6 +53,11 @@
   `.much_shorter_share` (0.8) of the old one's words is a warning. Replace, Merge and Create new work on many selected
   rows: the page sends one `decide` per row, each its own transaction, so a refused row stays with its reason and the
   others are done. A bulk Merge keeps the tour's value of every field that needs a choice.
+- **A0 Replace** (AA-1493, `services/tour_lifecycle/carry.py`): the new version takes over the tour's SKU, its supplier
+  link when the Provider is the same company (another company: no supplier, so the unlinked report lists the tour) and
+  every photo with its role (chosen cover, in-article, hand-set); making an older version live takes them back. After the
+  commit one `photo_match` run per country is queued. The answer of `decide` names it in `carried`. Highlights, links
+  and activities are stored as a JSON list by every insert (`raw_tour_repository.list_json`).
 - **A0 preview** (AA-1415, `services/ingestion/upload_preview.py`): the dry run of `POST /admin/ingest-s3` decides each
   row with the function of Commit (`RowPlacer`) and answers four lists with their counts: `tours` / `ready_count` (saved),
   `warning_tours` / `warning_count` (saved with an empty price, duration or country), `review_tours` / `review_count` (held
