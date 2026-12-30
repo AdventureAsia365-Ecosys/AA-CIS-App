@@ -44,9 +44,9 @@ CHECKS = (CELL_TOO_LONG, *CONFIGURABLE, COUNTRY_FROM_TAB)
 # tests/integration/test_aa1490_import_checks_pg.py); every other text column has no length.
 COLUMN_LIMITS = {"provider": 255, "src_name": 500, "src_subtitle": 500, "best_time_to_go": 500}
 CELL_LABELS = {"sku": "SKU", "country": "Country", "provider": "Provider", "src_name": "Name",
-               "src_subtitle": "Subtitle", "src_summary": "Summary", "src_description": "Description", "src_highlights": "Highlights",
-               "src_itineraries": "Itinerary", "feature": "Feature", "period": "Period", "price_raw": "Price",
-               **SOURCE_CELLS}
+               "src_subtitle": "Subtitle", "src_summary": "Summary", "src_description": "Description",
+               "src_highlights": "Highlights", "src_itineraries": "Itinerary", "feature": "Feature", "period": "Period",
+               "price_raw": "Price", **SOURCE_CELLS}
 TEXT_CELLS = ("src_name", "src_subtitle", "src_summary", "src_description", "src_highlights", "src_itineraries",
               "feature")
 PUBLIC_CELLS = tuple(SOURCE_CELLS)
