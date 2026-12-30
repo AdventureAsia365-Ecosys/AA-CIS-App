@@ -10,6 +10,7 @@ import pytest
 
 from services.content_workspace.sku_format import SkuFormat
 from services.ingestion import row_checks as rc
+from services.ingestion.period import period_is_past
 from shared.country_resolver import country_from_tab
 
 DAY = date(2031, 6, 15)
@@ -109,7 +110,35 @@ def test_a_finding_never_carries_the_text_it_found():
     ("March 2031, November 2031", False), ("2031, dates may change", False), ("June 1 to June 5, 2031", False),
     ("March 30 - April 15, 2031 / 2032", False)])
 def test_a_period_is_past_only_when_every_date_is(text, past):
-    assert rc.period_is_past(text, DAY) is past
+    assert period_is_past(text, DAY) is past
+
+
+@pytest.mark.parametrize("text,today,past", [
+    # a start and no end: the tour is on sale
+    *((t, date(2026, 12, 30), False) for t in (
+        "From March 2026", "Available from March 2025", "from 1 Jan 2026", "Valid from 01/02/2026", "Starting June 2026", "Since 2024",
+        "Since 2024, April to October", "Nov 2025 to present", "Nov 2025 - now", "Nov 2025 -", "2025+",
+        "Effective 1-Oct-2024", "From 2025-03-01", "Valid from: 10/2025", "From mid-March 2025", "After May 2025",
+        "From March 2025, up to 10 guests", "From 2025, April to October", "Until 31 Mar 2025, then from 1 May 2025",
+        "Valid from 1 Jan 2025 until further notice")),
+    # the year dates the text, not the tour
+    ("April to October (updated 2025)", date(2026, 12, 30), False),
+    ("April to October (updated 10/2025)", date(2026, 12, 30), False),
+    ("Valid till 31/03/2025 (updated Jan 2026)", date(2026, 12, 30), True),
+    # the last month has no year: it is the next one when it comes before the start month
+    ("October 2025 - April", date(2026, 1, 15), False), ("October 2025 - April", date(2026, 4, 30), False),
+    ("October 2025 - April", date(2026, 5, 1), True), ("2025 October to April", date(2026, 1, 15), False),
+    ("From 1 October 2025 to end of April", date(2026, 1, 15), False), ("15/10/2025 - April", date(2026, 1, 15), False),
+    ("October 2026 - April", date(2026, 12, 30), False), ("15/10/2025 - 15/04", date(2026, 1, 15), False),
+    ("March 2025 - November", date(2026, 1, 15), True),
+    # a start and an end, both over
+    *((t, date(2026, 12, 30), True) for t in (
+        "1-Oct-2024 to 30-Sep-2025", "Valid till 31/03/2025", "From 1-Oct-2024 to 30-Sep-2025", "From March 2025 - May 2025",
+        "From March 1-April 30, 2025", "from 1/3 to 31/5/2025", "Valid from 01/02/2025 until 30/09/2025", "From 2024 to 2025",
+        "Start date: 1 Mar 2025, end date: 31 May 2025", "from 1 to 5 March 2025", "Departs from the old town, March 2025",
+        "From now until 31 March 2025"))])
+def test_an_open_period_is_never_past(text, today, past):
+    assert period_is_past(text, today) is past
 
 
 def test_the_day_is_today_by_default():

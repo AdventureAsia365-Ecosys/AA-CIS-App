@@ -24,6 +24,7 @@ from datetime import date
 from typing import Any, Mapping, Optional
 
 from services.ingestion import policy
+from services.ingestion.period import period_is_past
 from services.quality import elephant_policy
 from services.quality.internal_data import CONTACT, EMAIL, LINK, NET, PHONE, RATES, SOURCE_CELLS, cell_text, scan_text
 from services.quality.supplier_names import find_names, supplier_names
@@ -75,17 +76,6 @@ _SERVICE_RE = re.compile(r"\b(?:tickets?|admission|entrance\s+fees?|transfers?|r
 _TOUR_WORD_RE = re.compile(r"\b(?:tours?|trips?|treks?|trekking|hik(?:e|es|ing)|walk(?:s|ing)?|cycling|biking|kayaking|"
                            r"explor\w*|adventures?|experiences?|trails?|safaris?|cruises?|journeys?|days?|nights?|"
                            r"packages?|expeditions?)\b", re.I)
-_MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct",
-                                       "nov", "dec"), start=1)}
-_YEAR = r"20\d\d"
-# "may" in small letters is the verb more often than the month.
-_MONTH_RE = re.compile(r"\b((?i:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?|"
-                       r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)|May|MAY)\b"
-                       rf"(?:[\s.,-]*(?:\d{{1,2}}(?:st|nd|rd|th)?\b)?[\s.,-]*({_YEAR})\b)?")
-_NUMERIC_DATE_RE = re.compile(rf"\b(?:(\d{{1,2}})[/.-](\d{{1,2}})[/.-]({_YEAR})|({_YEAR})-(\d{{1,2}})-\d{{1,2}})\b")
-_YEAR_RE = re.compile(rf"(?<!\d)({_YEAR})(?:\s?[-/\u2013]\s?(\d\d)(?!\d|[-/]))?(?!\d)")
-_OPEN_PERIOD_RE = re.compile(r"\byear[\s-]?round\b|\ball\s+(?:the\s+)?year\b|\bonwards?\b|\bany\s?time\b"
-                             r"|\bon\s+request\b", re.I)
 _ELEPHANT_NAME_RE = re.compile(r"\belephants?\b", re.I)
 # Written without spaces (Thai, Lao, Khmer, Chinese, Japanese): about two characters a word.
 _UNSPACED_RE = re.compile(r"[\u0e00-\u0eff\u1780-\u17ff\u3040-\u30ff\u4e00-\u9fff]{2}")
@@ -118,24 +108,6 @@ def itinerary_problem(row: Mapping[str, Any], min_words: Optional[int] = None) -
     if not words:
         return EMPTY_ITINERARY
     return NEEDS_ITINERARY if words < (policy.itinerary_min_words() if min_words is None else min_words) else None
-
-
-def period_is_past(text: Any, today: date) -> bool:
-    """Does the Period cell name only dates before this month? A cell without a year, or one that also says the tour
-    runs all year, is never past. A date of this month counts as not past, and an unclear cell too."""
-    text = str(text or "")
-    if _OPEN_PERIOD_RE.search(text):
-        return False
-    years = [int(m[1]) for m in _YEAR_RE.finditer(text)]
-    years += [int(m[1][:2] + m[2]) for m in _YEAR_RE.finditer(text) if m[2] and int(m[2]) == int(m[1][2:]) + 1]
-    if not years or max(years) != today.year:
-        return bool(years) and max(years) < today.year
-    months = [_MONTHS[m[1][:3].lower()] for m in _MONTH_RE.finditer(text) if m[2] in (None, str(today.year))]
-    for day, month, year, iso_year, iso_month in _NUMERIC_DATE_RE.findall(text):
-        if int(year or iso_year) == today.year:       # 03/09/2026 may be March or September: the later one
-            either = [n for n in (int(day or 0), int(month or 0)) if n <= 12]
-            months.append(int(iso_month) if iso_year else max(either, default=12))
-    return bool(months) and max(months) < today.month
 
 
 def _not_a_tour(name: Any) -> bool:
@@ -229,4 +201,4 @@ async def load() -> RowChecks:
 
 
 __all__ = ["CELL_TOO_LONG", "CHECKS", "COLUMN_LIMITS", "CONFIGURABLE", "Finding", "RowChecks", "itinerary_problem",
-           "itinerary_words", "load", "period_is_past"]
+           "itinerary_words", "load"]
