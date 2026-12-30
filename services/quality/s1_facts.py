@@ -16,7 +16,8 @@ points back at the source text it came from:
 | conflicts | derived | the source contradicting itself (duration vs day markers, an item both included and excluded) |
 | missing | derived | agency fields the source never states (group size, minimum age, difficulty, start time, …): the |
 |   |   | "ask the supplier" list (advisory Q5); the writer must not invent them |
-| do_not_use | verbatim | what the page must not repeat: URLs, e-mails, phone numbers, the operator's own name |
+| do_not_use | verbatim | what the page must not repeat: URLs, e-mails, phone numbers, the operator's own name (also |
+|   |   | the row's Provider and its short form, where the source text has them, AA-1492) |
 
 Two kinds of value (q4-q8 §5): a **verbatim** entry is a substring of its source field, and its `quote` (the
 sentence or line it came from) is too — `verify_pointers` proves that for every entry; a **derived** entry is
@@ -395,13 +396,13 @@ def clean_name(name: str, lower: set[str]) -> str:
     return rest.strip(" ’'\"“”‘")
 
 
-def _places_section(fields: dict[str, str]) -> list[dict]:
+def _places_section(fields: dict[str, str], own: tuple = ()) -> list[dict]:
     """Names in the source. A one-word name is kept only when the source also capitalises it mid-sentence (a
     sentence-initial "Prior" / "Enjoy" is grammar, not a place); operator names (do_not_use) are left out."""
     lower = _lower_vocab(fields)
     mid = {t for f in TEXT_FIELDS for sent in sentences(fields[f]) for n in proper_nouns(sent)
            for t in phrase_tokens(n)}
-    operators = {fold(e["value"]) for e in _do_not_use(fields) if e.get("reason") == "operator"}
+    operators = {fold(e["value"]) for e in _do_not_use(fields, own) if e.get("reason") == "operator"}
     seen: set[str] = set()
     out = []
     for f in TEXT_FIELDS:
@@ -418,10 +419,11 @@ def _places_section(fields: dict[str, str]) -> list[dict]:
     return out
 
 
-def _numbers_section(fields: dict[str, str]) -> list[dict]:
+def _numbers_section(fields: dict[str, str], price_figures: bool = False) -> list[dict]:
     out = []
     for f in SOURCE_FIELDS:
-        if f in ("country",):
+        # AA-1492: a price (often net) is never a figure the page may use
+        if f == "country" or (f == "price" and not price_figures):
             continue
         text = fields[f]
         for mention in number_mentions(text):
@@ -493,7 +495,15 @@ def _missing(fields: dict[str, str], excluded: list[dict]) -> list[str]:
     return out
 
 
-def _do_not_use(fields: dict[str, str]) -> list[dict]:
+def own_names(provider: Any) -> tuple:
+    """The names of the row's own supplier (AA-1492, services/quality/supplier_names.py)."""
+    from services.quality.internal_data_policy import short_name_min_chars
+    from services.quality.supplier_names import supplier_names
+    return supplier_names(provider, short_name_min_chars()) if provider else ()
+
+
+def _do_not_use(fields: dict[str, str], own: tuple = ()) -> list[dict]:
+    from services.quality.supplier_names import find_names
     out = []
     for f in TEXT_FIELDS:
         text = fields[f]
@@ -504,12 +514,21 @@ def _do_not_use(fields: dict[str, str]) -> list[dict]:
             name = m.group(1).strip(" .")
             if name and name.lower() not in ("us", "our", "the"):
                 out.append(_entry(name, f, _sentence_of(text, m.start(1)), reason="operator"))
+        seen: set[str] = set()
+        for m in find_names(text, own):
+            sentence = _sentence_of(text, m.start())
+            if m.group(0) not in seen:
+                seen.add(m.group(0))      # a name broken over two lines sits in no one sentence: it is its own quote
+                out.append(_entry(m.group(0), f, sentence if m.group(0) in sentence else m.group(0),
+                                  reason="operator"))
     return out
 
 
-def build_fact_table(tour: dict) -> dict:
-    """The fact table of one raw source tour (the S1 writer's input dict: SOURCE_FIELDS)."""
+def build_fact_table(tour: dict, *, price_figures: bool = False) -> dict:
+    """The fact table of one raw source tour (the S1 writer's input dict: SOURCE_FIELDS). ``price_figures`` only
+    rebuilds a sheet of factsheet builder version 1 for a comparison; no writer input ever sets it."""
     fields = source_fields(tour)
+    own = own_names(tour.get("provider"))
     duration = _duration_section(fields)
     days = _days_section(fields)
     included, excluded, optional = _items_sections(fields)
@@ -519,14 +538,14 @@ def build_fact_table(tour: dict) -> dict:
         "day_source": "day_markers" if len(days) >= 2 else "none",
         "days": days,
         "schedule": _schedule_section(fields),
-        "places": _places_section(fields),
-        "numbers": _numbers_section(fields),
+        "places": _places_section(fields, own),
+        "numbers": _numbers_section(fields, price_figures),
         "included": included,
         "excluded": excluded,
         "optional": optional,
         "conflicts": _conflicts(fields, duration, days, included, excluded),
         "missing": _missing(fields, excluded),
-        "do_not_use": _do_not_use(fields),
+        "do_not_use": _do_not_use(fields, own),
     }
 
 

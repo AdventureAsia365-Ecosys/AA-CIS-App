@@ -108,6 +108,32 @@ _STAGE_SQL = """
 """
 
 
+async def _parse_prices(conn, batch_id: str, tour_ids: list[str]) -> None:
+    """AA-1492: the reference price of each new tour is parsed with the import, so a net price is marked for review
+    before the tour can go live. In a savepoint: a failure never loses the import (the views Booking reads hide a net
+    price by its wording, parsed or not)."""
+    from services.acp_shared.audit_log import PlatformAuditAction, write_audit_log
+    from services.reference_price import store as reference_price
+    from services.tenant_account import currency as enabled_currency
+    if not tour_ids:
+        return
+    actor = "system:tour_import"
+    try:
+        allowed = await enabled_currency.aenabled()
+        async with conn.transaction():
+            summary, changes = await reference_price.parse_missing(conn, actor=actor, dry_run=False, allowed=allowed,
+                                                                   tour_ids=tour_ids)
+            if changes:
+                await write_audit_log(conn, tenant_id=None, actor=actor,
+                                      action=PlatformAuditAction.REFERENCE_PRICE_PARSED,
+                                      resource_type="tour_reference_price", resource_id=batch_id, details={
+                                          "created": summary["created"], "updated": summary["updated"],
+                                          "needs_review": summary["needs_review"],
+                                          "source_keys": [c.source_key for c in changes]})
+    except Exception as exc:  # noqa: BLE001 — never fails the import
+        logger.warning("import_price_parse_failed", batch_id=batch_id, error=str(exc)[:200])
+
+
 async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id: str, records: list[dict],
                      jev_by_row: dict) -> dict:
     """Write every row of the file where the Upload preview said it goes (``RowPlacer``, one rule for both): a new
@@ -135,6 +161,7 @@ async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id
 
     # AA-986 L2: new keys only (version 1, live): a plain insert with no lifecycle event (ADR 0015 decision 2).
     ids, failures = await insert_new_sources(tour_repo, new_records)
+    await _parse_prices(conn, batch_id, [str(i) for i in ids])
     staged_ids = []
     for r, placed in held:        # after the insert: a row may match a new tour of this very file (``earlier``)
         tour_id, group_id = placed.tour_id, placed.group_id

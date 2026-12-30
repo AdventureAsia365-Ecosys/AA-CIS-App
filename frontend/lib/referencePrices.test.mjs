@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  EMPTY_FILTERS, amountOf, canAccept, suggestionNotEnabled, draftChanged, draftEdited, draftOf, offersAccept, draftProblem, errorMessage, exportUrl, fromBase64,
+  EMPTY_FILTERS, amountOf, canAccept, isNetPrice, showsSuggestionText, suggestionNotEnabled, draftChanged, draftEdited, draftOf, offersAccept, draftProblem, errorMessage, exportUrl, fromBase64,
   linesToShow, listUrl, saveBody, toBase64, trimZeros,
 } from "./referencePrices.ts";
 
@@ -91,6 +91,25 @@ test("canAccept on suggestions, unconfirmed parses and prices to review only", (
   assert.equal(canAccept({ ...ITEM, status: "needs_review" }), true);
   assert.equal(canAccept(ITEM), false);
   assert.equal(canAccept({ ...ITEM, status: "missing", saved: null }), false);
+});
+
+test("a net price is never accepted nor prefilled, a selling price a person entered is (AA-1492)", () => {
+  const net = { ...SUGGESTED, status: "needs_review", parse_reasons: ["net_price"],
+    suggestion: { ...SUGGESTED.suggestion, needs_review: true, reasons: ["net_price"] } };
+  assert.equal(isNetPrice(net), true);
+  assert.equal(canAccept(net), false);
+  assert.equal(draftOf(net).amount, "");
+  assert.equal(draftProblem(draftOf(net)), "errAmount");
+  assert.equal(offersAccept(net, draftOf(net)), false);
+  assert.equal(showsSuggestionText(net), true);
+  const parsed = { ...ITEM, status: "needs_review", parse_reasons: ["net_price"],
+    saved: { ...SAVED, origin: "parsed", review_reasons: ["net_price"], needs_review: true } };
+  assert.equal(canAccept(parsed), false);
+  assert.equal(draftOf(parsed).amount, "");
+  const staff = { ...ITEM, status: "needs_review", parse_reasons: ["net_price"] };
+  assert.equal(isNetPrice(staff), false);
+  assert.equal(canAccept(staff), true);
+  assert.equal(draftOf(staff).amount, "1450");
 });
 
 test("linesToShow keeps errors first, then the changes", () => {

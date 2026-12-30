@@ -50,11 +50,11 @@ async def _agency(conn, *, active=True, status=None) -> str:  # noqa: F811
     return tid
 
 
-async def _sheet(conn, tour: str, tenant: str, render: str) -> str:  # noqa: F811
+async def _sheet(conn, tour: str, tenant: str, render: str, builder: str = "1") -> str:  # noqa: F811
     return str(await conn.fetchval(
         "INSERT INTO acp_shared.fact_sheet (tenant_id, workflow, builder, schema_version, builder_version, fs_sha, "
-        "tour_id, line_count, lines, render_text) VALUES ($1::uuid, 't2', 'tour', 'factsheet/1', '1', $2, $3::uuid, 0, "
-        "'[]'::jsonb, $4) RETURNING fs_id", tenant, uuid.uuid4().hex * 2, tour, render))
+        "tour_id, line_count, lines, render_text) VALUES ($1::uuid, 't2', 'tour', 'factsheet/1', $5, $2, $3::uuid, 0, "
+        "'[]'::jsonb, $4) RETURNING fs_id", tenant, uuid.uuid4().hex * 2, tour, render, builder))
 
 
 async def _copy(conn, tour: str, tenant: str, *, edit_source="ai_generated", fs=None,  # noqa: F811
@@ -195,3 +195,32 @@ async def test_the_tour_sync_check_finds_a_copy_a_follow_left_out(conn):  # noqa
     found = dict(await conn.fetchrow(check.sql))
     assert found["n"] == before["n"] + 1 and tour in (found["examples"] or [])
     assert MASTER  # the AA tenant serves the tour (LIVE reads pt.tenant_id = MASTER)
+
+
+@pytest.mark.asyncio
+async def test_a_wording_republish_after_a_new_builder_rewrites_no_copy(conn):  # noqa: F811
+    """AA-1492: the raw tour did not change; one copy's sheet was stored by builder 1, one by the T2 job today."""
+    from services.jobs.t2_rewrite_job import _PT_SQL
+    from services.quality import factsheet, factsheet_store
+
+    await _shape(conn)
+    tour, _version = await _tour(conn)
+    await conn.execute("UPDATE silver_aa_internal.raw_tours SET price_raw = '$437 for 2-3 pax', provider = 'Zorvane DMC', "
+                       "src_summary = 'A walk with Zorvane DMC' WHERE tour_id = $1::uuid", tour)
+    raw = await conn.fetchrow(source_fanout.RAW_ROW_SQL, tour)
+    old = source_fanout.current_tour_render(raw, "1")
+    assert "$437" in old and old != source_fanout.current_tour_render(raw)
+    a, b = await _agency(conn), await _agency(conn)
+    published = await conn.fetchval("SELECT id FROM gold_aa_internal.published_tours WHERE tour_id = $1::uuid", tour)
+    fs_new = await factsheet_store.save_tour_sheet(conn, await conn.fetchrow(_PT_SQL, published), tenant_id=b,
+                                                   workflow="t2", tour_id=tour)
+    stored = await factsheet_store.load(conn, fs_new)
+    assert stored["builder_version"] == factsheet.BUILDER_VERSION
+    assert "Zorvane DMC" in stored["render_text"].split("DO NOT USE")[1]
+    await _copy(conn, tour, a, fs=await _sheet(conn, tour, a, old))
+    await _copy(conn, tour, b, fs=fs_new)
+    out = await _follow(conn, tour)
+    assert out["counts"]["unchanged"] == 2 and out["counts"]["queued"] == 0
+    await conn.execute("UPDATE silver_aa_internal.raw_tours SET inclusions = 'Guide and tea' WHERE tour_id = $1::uuid",
+                       tour)
+    assert (await _follow(conn, tour))["counts"]["queued"] == 2

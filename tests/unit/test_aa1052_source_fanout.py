@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from services.quality import source_fanout as sf
+from services.quality.factsheet import BUILDER_VERSION  # noqa: E402
 from shared.jobs import registry
 
 NOW = datetime(2026, 11, 8, 10, 30, tzinfo=timezone.utc)
@@ -62,13 +63,14 @@ class FakeConn:
 
 def _s1(oid="s1-a", fs_render=None, live=True):
     return {"object_kind": "s1", "object_id": oid, "tour_id": TOUR, "object_created_at": EARLIER, "version_num": 2,
-            "fs_id": "fs-1" if fs_render is not None else None, "fs_render": fs_render, "live": live}
+            "fs_id": "fs-1" if fs_render is not None else None, "fs_render": fs_render, "live": live,
+            "fs_builder": BUILDER_VERSION if fs_render is not None else None}
 
 
 def _t2(oid="t2-a", fs_render=None):
     return {"object_kind": "t2", "object_id": oid, "tour_id": TOUR, "object_created_at": EARLIER,
             "version_number": 3, "status": "approved", "published_tour_id": "pt-old", "fs_id": None,
-            "fs_render": fs_render}
+            "fs_render": fs_render, "fs_builder": BUILDER_VERSION if fs_render is not None else None}
 
 
 def _t9(oid="t9-a"):

@@ -123,6 +123,8 @@ class PolicyReviewRequiredError(Exception):
     """process_export refused a version with elephant riding and no human approval: the version went back to
     'hitl' and a pending policy review row was filed (``review_id``)."""
 
+    code = POLICY_REVIEW_REQUIRED
+
     def __init__(self, version_id: str, review_id: Optional[str]):
         super().__init__(version_id, review_id)
         self.version_id = version_id

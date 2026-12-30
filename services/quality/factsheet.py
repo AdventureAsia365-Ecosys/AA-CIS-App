@@ -45,7 +45,9 @@ from typing import Iterable, Optional, Sequence
 
 SCHEMA = "factsheet/1"
 # Bumped when a builder changes what lines it emits (the persisted fs_sha moves with it).
-BUILDER_VERSION = "1"
+# "2" (AA-1492): the tour builder takes no figure of the price cell and names the row's supplier under DO NOT USE.
+BUILDER_VERSION = "2"
+TOUR_BUILDER_V1 = "1"
 
 BUILDER_TOUR = "tour"
 BUILDER_ROUTE = "route"
@@ -421,10 +423,27 @@ def build_tour_factsheet(tour: dict, *, agency: Optional[dict] = None, provenanc
                      meta={"day_plan": plan["mode"], "days": len(plan["days"]), **(meta or {})}, text=text)
 
 
+def tour_text(tour: dict, *, agency: Optional[dict] = None,
+              builder_version: str = BUILDER_VERSION) -> Optional[str]:
+    """The text the tour builder of ``builder_version`` gives for this source, to compare with a stored sheet of that
+    version: a change of the builder is then never taken for a change of the tour's facts. None = a version this code
+    cannot rebuild. Never a writer's input."""
+    if builder_version == BUILDER_VERSION:
+        return build_tour_factsheet(tour, agency=agency).render()
+    if builder_version != TOUR_BUILDER_V1:
+        return None
+    from services.content_generation import s1_writer_v2 as v2
+    from services.quality.s1_facts import build_fact_table
+
+    t = v2.with_agency_fields({**(tour or {}), "provider": None}, agency)
+    facts = build_fact_table(t, price_figures=True)
+    return v2.render_fact_sheet(t, facts, v2.day_plan(t, facts))
+
+
 def raw_source_tour(row) -> tuple[dict, dict]:
     """(S1 source dict, agency dict) from a row that carries the raw_tours source columns (src_name … exclusions,
-    country, duration, price_raw, group_size, best_time_to_go): the S1 run_tour row, the T2 ``_PT_SQL`` row and the
-    measurement queries alike. A jsonb list may arrive as its JSON text (no codec on most connections)."""
+    country, duration, price_raw, group_size, best_time_to_go, provider): the S1 run_tour row, the T2 ``_PT_SQL`` row
+    and the measurement queries alike. A jsonb list may arrive as its JSON text (no codec on most connections)."""
     def get(key):
         try:
             return row.get(key) if hasattr(row, "get") else row[key]
@@ -441,7 +460,8 @@ def raw_source_tour(row) -> tuple[dict, dict]:
     tour = {"name": get("src_name"), "subtitle": get("src_subtitle"), "summary": get("src_summary"),
             "description": get("src_description"), "highlights": hl if hl is not None else [],
             "itineraries": get("src_itineraries"), "country": get("country"), "duration": get("duration"),
-            "price": get("price_raw"), "inclusions": get("inclusions"), "exclusions": get("exclusions")}
+            "price": get("price_raw"), "inclusions": get("inclusions"), "exclusions": get("exclusions"),
+            "provider": get("provider")}
     agency = {"group_size": get("group_size"), "best_time_to_go": get("best_time_to_go")}
     return tour, agency
 
@@ -459,7 +479,8 @@ __all__ = [
     "ANCHOR_MIN_SHARE", "ANCHOR_MIN_WORDS", "BUILDERS", "BUILDER_ROUTE", "BUILDER_TOUR", "BUILDER_VERSION",
     "EXCLUDED_FACT_INSTRUCTION", "EXCLUDED_FACTS_BUDGET", "EXCLUDED_FIGURES_CAP", "EXCLUDED_READER_BUDGET", "EXTERNAL",
     "FactLine", "FactSheet",
-    "HUMAN_VERIFIED", "LLM_DERIVED", "PROVENANCES", "SCHEMA", "SOURCE_RAW", "TENANT_ASSERTED", "anchor_check",
+    "HUMAN_VERIFIED", "LLM_DERIVED", "PROVENANCES", "SCHEMA", "SOURCE_RAW", "TENANT_ASSERTED", "TOUR_BUILDER_V1",
+    "anchor_check",
     "RawIndex", "build_route_factsheet", "build_tour_factsheet", "excluded_fact_refs", "raw_source_text",
-    "raw_source_tour", "route_parts",
+    "raw_source_tour", "route_parts", "tour_text",
 ]

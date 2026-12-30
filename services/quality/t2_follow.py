@@ -16,8 +16,9 @@ locked          the agency's newest version is its own hand edit (``edit_source 
                 wave report shows the copy as ``locked``
 in_flight       the agency's newest version is another ``pending`` one (a model rewrite): it is already running and
                 reads the new Master
-unchanged       the copy's stored FactSheet text (CIS 386) equals the tour FactSheet built from the raw tour now: the
-                facts it read did not change (a wording-only edit never triggers a paid rewrite)
+unchanged       the copy's stored FactSheet text (CIS 386) equals the tour FactSheet built from the raw tour now, by the
+                builder version the copy's sheet was made with (AA-1492: a new builder is no new fact): the facts it
+                read did not change (a wording-only edit never triggers a paid rewrite)
 over_cap        the month's cap is used: the copy stays marked "source changed" and the agency gets one notice
 queued          a new ``pending`` version (``edit_source 're_rewrite'``) and its ``t2_rewrite`` job (payload
                 ``trigger: fact_change``); the agency's monthly rewrite quota is not charged (AA's change, not theirs)
@@ -84,7 +85,7 @@ COPIES_SQL = """
         SELECT DISTINCT ON (v.tenant_id, v.published_tour_id)
                v.id::text AS version_id, v.tenant_id::text AS tenant_id, v.published_tour_id::text AS published_tour_id,
                v.version_number, v.status, v.edit_source, v.rewrite_language, v.seo_mode, v.created_at,
-               fs.render_text AS fs_render,
+               fs.render_text AS fs_render, fs.builder_version AS fs_builder,
                (tn.is_active IS TRUE AND tn.cancelled_at IS NULL
                 AND tn.account_status = ANY($3::text[])) AS tenant_active
           FROM gold_aa_internal.tenant_tour_versions v
@@ -212,13 +213,14 @@ def classify(copy: dict, current_render: Optional[str]) -> Optional[str]:
     return None
 
 
-def plan(copies: list, current_render: Optional[str], budget: Budget) -> list[Decision]:
-    """Every copy's decision (pure; oldest copy first, so a cap that runs out leaves the newest copies waiting)."""
+def plan(copies: list, current: dict, budget: Budget) -> list[Decision]:
+    """Every copy's decision (pure; oldest copy first, so a cap that runs out leaves the newest copies waiting).
+    ``current``: the FactSheet text of the raw tour now per builder version (``source_fanout.current_tour_renders``)."""
     out: list[Decision] = []
     queued = 0
     for raw in copies:
         c = _row(raw)
-        d = classify(c, current_render)
+        d = classify(c, current.get(c.get("fs_builder")))
         if d is None:
             if budget.allows(queued):
                 d = QUEUED
@@ -350,7 +352,7 @@ async def follow(pool, tour_id: str, changed_at: datetime, *, source_job_id: Opt
                  now: Optional[datetime] = None) -> dict:
     """Decide every agency copy of the tour written before ``changed_at`` and queue the rewrites the cap allows.
     Returns the ``t2_follow`` summary (ids and numbers only)."""
-    from services.quality.source_fanout import RAW_ROW_SQL, current_tour_render
+    from services.quality.source_fanout import RAW_ROW_SQL, current_tour_renders
 
     now = now or datetime.now(timezone.utc)
     month = now.astimezone(timezone.utc).strftime("%Y-%m")
@@ -359,7 +361,8 @@ async def follow(pool, tour_id: str, changed_at: datetime, *, source_job_id: Opt
         copies = [_row(r) for r in await conn.fetch(COPIES_SQL, str(tour_id), changed_at,
                                                          sorted(IN_SERVICE))]
         budget = await read_budget(conn, now)
-        current = current_tour_render(await conn.fetchrow(RAW_ROW_SQL, str(tour_id))) if copies else None
+        current = current_tour_renders(await conn.fetchrow(RAW_ROW_SQL, str(tour_id)),
+                                       (c.get("fs_builder") for c in copies)) if copies else {}
     served = _row(served) if served is not None else None
     if served is None:              # not served any more (retired / paused meanwhile): nothing is rewritten
         copies_out = [Decision(str(c["version_id"]), str(c["tenant_id"]), str(c["published_tour_id"]), INACTIVE,

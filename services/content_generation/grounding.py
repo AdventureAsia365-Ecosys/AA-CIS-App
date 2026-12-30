@@ -45,8 +45,10 @@ QUESTION = "a1_claim_supported"
 # isolates B so the writer policy (#629) can be measured. Same state, so it adds only its wording.
 PROMISE_QUESTION = "a1_promise_unsupported"
 GROUNDED_FIELDS = ("subtitle", "summary", "highlights", "itineraries")
+# AA-1492: not `price`. The price cell is often a net or agent rate; a page never states a price, so no figure of it may
+# count as sourced.
 SOURCE_FIELDS = ("name", "subtitle", "summary", "description", "highlights", "itineraries",
-                 "country", "duration", "price", "inclusions", "exclusions")
+                 "country", "duration", "inclusions", "exclusions")
 MIN_WORDS = 4                 # shorter units ("Day 3 — Paro") carry no checkable claim
 CONCURRENCY = 4
 POOL_SIZE = 2                 # _decide holds one connection at a time; 2 is plenty for 4 in flight
@@ -709,6 +711,7 @@ def tour_from_row(row) -> dict:
         "price":       row["price_raw"],
         "inclusions":  row["inclusions"],
         "exclusions":  row["exclusions"],
+        "provider":    row.get("provider"),     # AA-1492: the do-not-use list only; None when the query leaves it out
     }
 
 

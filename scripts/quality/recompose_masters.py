@@ -96,7 +96,9 @@ async def run(pool, env: dict, *, publish=None, out=print) -> int:
     the wave was paused or closed during APPLY)."""
     from services.content_generation import s1_recompose_store as st
     from services.quality.final_contract_store import brand_key, brand_words_by_key
+    from shared import settings
 
+    await settings.ensure_fresh(pool)            # the settings in force, not the compiled defaults
     apply = env.get("APPLY") == "1"
     limit = int(env["LIMIT"]) if env.get("LIMIT") else None
     async with pool.acquire() as conn:

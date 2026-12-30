@@ -13,6 +13,7 @@ from services.content_generation import human_lock as _human_lock   # AA-1146: t
 from services.content_workspace.store import export_guard as _required_list_guard   # AA-1148: hand-made tours
 from services.export.a3_follow_steps import REDO_SEGMENTS, place_steps
 from services.export.a3_segment_lock import a3_segment_lock
+from services.export.internal_data_check import guard as _internal_data_guard   # AA-1492
 from services.export.single_conn import _SingleConnAsPool
 
 logger = structlog.get_logger()
@@ -657,6 +658,7 @@ async def process_export(version_id: str, *, atomize_dedupe: bool = True, atomiz
             await _refuse_not_live(src)
         await _human_lock.guard_export(conn, silver, version_id, str(tour_id), contract_exit)   # AA-1146
         await _required_list_guard(conn, silver, version_id, str(tour_id), row, contract_exit)  # AA-1148
+        await _internal_data_guard(conn, version_id, str(tour_id), contract_exit)               # AA-1492
 
         # 2. Insert into published catalog (gold). AA-986 L2: through the tour lifecycle service (ADR 0015
         # decision 2, `publish`): the insert, "never two active Masters per key" and the `restored` record of a key

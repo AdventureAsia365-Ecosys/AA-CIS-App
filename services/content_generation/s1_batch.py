@@ -135,6 +135,7 @@ async def _load_prompt_state(conn, tour_id: str, tenant_uuid: str, *,
         "price":       row["price_raw"],
         "inclusions":  row["inclusions"],
         "exclusions":  row["exclusions"],
+        "provider":    row.get("provider"),      # AA-1492: the do-not-use list only
     }
 
     brand_rules: dict = {}

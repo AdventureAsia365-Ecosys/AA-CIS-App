@@ -32,6 +32,7 @@ reconcile JSON of scripts/aa1415/sheets_reconcile.py.
 """
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from typing import Any, Optional
 
 import asyncpg
@@ -138,6 +139,19 @@ async def _sb_write(conn, row: dict, plan: sb.TourPlan, item: SheetBackfillItem,
     return revision
 
 
+@asynccontextmanager
+async def _sb_internal_data_skips(summary: sb.Summary, ident: dict):
+    """AA-1492: a fill that would put a supplier name, a contact or a net price into a public cell of a live tour is
+    skipped (its transaction rolled back); the other tours of the request go on."""
+    from services.quality.internal_data_gate import LIVE_CODE
+    try:
+        yield
+    except HTTPException as e:
+        if (e.headers or {}).get("X-Error-Code") != LIVE_CODE:
+            raise
+        summary.skipped.append({**ident, "reason": LIVE_CODE})
+
+
 @router.post("/raw-tours/sheet-backfill")
 async def raw_tours_sheet_backfill(body: SheetBackfillRequest, request: Request, x_admin_secret: str = Header(None)):
     """Dry-run (default) or apply the sheet backfill (see the module doc)."""
@@ -161,16 +175,18 @@ async def raw_tours_sheet_backfill(body: SheetBackfillRequest, request: Request,
         if item.score < min_score:
             summary.low_confidence.append({**ident, "score": item.score})
             continue
-        async with pool.acquire() as conn:
+        async with pool.acquire() as conn, _sb_internal_data_skips(summary, ident):
             async with conn.transaction():
                 row, plan, refusal = await _sb_plan(conn, item, may_price, lock=body.apply)
                 if refusal:
                     summary.skipped.append({**ident, "reason": refusal})
                     continue
                 ident = {**ident, "country": row.get("country"), "cis_name": row.get("src_name")}
-                summary.add(row.get("country"), plan, ident)
+                revision = None
                 if body.apply and plan.fills:
                     revision = await _sb_write(conn, row, plan, item, actor, min_score=min_score)
+                summary.add(row.get("country"), plan, ident)
+                if body.apply and plan.fills:
                     changed_at = await conn.fetchval("SELECT now() AS changed_at")
                     summary.written.append({"tour_id": item.tour_id, "fields": sorted(plan.fills),
                                             "revision_num": revision})

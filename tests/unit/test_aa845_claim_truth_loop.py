@@ -100,7 +100,8 @@ def test_rows_build_the_same_dicts_as_the_s1_run():
 
     tour = gr.tour_from_row(RAW_ROW)
     assert tour["highlights"] == ["Taktsang Monastery", "Punakha Dzong"]     # JSON string parsed
-    assert tour["price"] == "USD 1,200" and set(tour) == set(gr.SOURCE_FIELDS)
+    assert tour["price"] == "USD 1,200"
+    assert set(tour) == {*gr.SOURCE_FIELDS, "price", "provider"}
     gen = gr.generated_from_row(RAW_ROW)
     assert gen["highlights"][0].startswith("Hike up") and set(gen) == set(gr.GROUNDED_FIELDS)
     assert gr.generated_from_row({**RAW_ROW, "aa_highlights": None})["highlights"] == []

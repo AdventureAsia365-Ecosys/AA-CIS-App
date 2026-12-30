@@ -18,6 +18,8 @@ currency next to the number, the basis (per person / per group / from) and the r
   tiered              the price depends on the group size ("2-3 pax: ...", "per person for 4 travellers")
   basis_assumed       no basis word: per person is assumed
   basis_unclear       both a per-person and a per-group word
+  net_price           the text says net, agent, B2B or not for publishing (AA-1492): what the supplier asks from AA,
+                      never a reference to show. Always reviewed; only a selling reference a person enters is served
   amount_small        an amount below 5 in its currency unit: probably not a tour price (a ticket, a fee)
 """
 from __future__ import annotations
@@ -68,6 +70,27 @@ _PERSON_RE = re.compile(r"\bper\s+(person|pax|adult|traveller|traveler|head|gues
 _TIER_RE = re.compile(r"\b\d+\s*(?:-|–|to)\s*\d+\s*(pax|people|persons|travell?ers|guests|participants)\b|"
                       r"\b(group\s+of|for)\s+\d+\s*(pax|people|persons|travell?ers|guests)\b|"
                       r"\b\d+\s*\+?\s*(pax|people|persons|travell?ers|guests)\b", re.IGNORECASE)
+
+
+# AA-1492: a price cell with one of these words holds a net price. The same pattern (with \y for \b) is in the views
+# AA-Booking reads (catalog.v_tour_price_reference_v1 / _v2): change both, tests/unit/test_aa1492_net_price.py compares
+# them. Only constructs that Python and PostgreSQL read alike. "Not published - price on request" is no net price: the
+# supplier shows no price at all.
+_SEP = r"[\s\u00a0\u2010-\u2015-]+"          # between two words: spaces or any hyphen or dash ("not-for-publishing")
+NET_PRICE_PATTERN = (
+    r"\bnett?\b|\bb2b\b|\bagen(t|ts|cy|cies)\b"
+    rf"|\b(not|never|cannot){_SEP}((to{_SEP})?be{_SEP}|for{_SEP})(re-?)?publi"
+    rf"|\b(not|never|cannot){_SEP}(to{_SEP})?(re-?)?publi(c|sh|shable)\b"
+    rf"|\bnon({_SEP})?publi|\b(do{_SEP}not|don.?t|no){_SEP}(re-?)?publi(sh|cation)"
+    rf"|\bfyi{_SEP}only\b|\binternal{_SEP}(use|only)\b|\bconfidential\b|\bwholesale\b|\bcommission"
+    rf"|\b(trade|contract|contracted|buying|cost|internal){_SEP}(rate|price|tariff)s?\b")
+_NET_PRICE_RE = re.compile(NET_PRICE_PATTERN, re.IGNORECASE)
+NET_PRICE = "net_price"
+
+
+def is_net_price(raw: Optional[str]) -> bool:
+    """Does the price text say it is a net, agent, B2B or not-for-publishing price?"""
+    return bool(_NET_PRICE_RE.search(raw or ""))
 
 
 @dataclass(frozen=True)
@@ -167,20 +190,21 @@ def parse(raw: Optional[str]) -> Parsed:
     text = clean_text(raw)
     if text is None:
         return Parsed(reasons=("no_text",))
+    net = (NET_PRICE,) if is_net_price(text) else ()
     pairs = _pairs(text)
     if not pairs:
         if not _NUMBER_RE.search(text):
-            return Parsed(reasons=("no_amount",))
+            return Parsed(reasons=("no_amount", *net))
         # a lone currency code elsewhere in the text ("Price: 1,450 (all prices in USD)")
         codes = [c for c in (currency_of(w) for w in re.findall(_ALPHA_ONLY.format("[A-Za-z]{3}"), text)) if c]
         amount = number(_NUMBER_RE.search(text).group(0))
         if len(set(codes)) != 1 or amount is None:
-            return Parsed(reasons=("no_currency",))
+            return Parsed(reasons=("no_currency", *net))
         pairs = [(0, amount, codes[0])]
     _, amount, currency = pairs[0]
     if amount <= 0 or amount > MAX_AMOUNT:
-        return Parsed(reasons=("no_amount",))
-    reasons: list[str] = []
+        return Parsed(reasons=("no_amount", *net))
+    reasons: list[str] = list(net)
     if len({c for _, _, c in pairs}) > 1:
         reasons.append("several_currencies")
     if len({a for _, a, _ in pairs}) > 1:

@@ -17,6 +17,7 @@ build otherwise). The actions:
 The elephant-riding guard (AA-1049, policy.py): `publish` refuses a version with a detector hit and no human approval
 (409 policy_review_required), `activate_master` refuses a held Master or one whose text / source hits without an
 approval, and a Master that `restore_source` / `set_active` would switch back on is held instead when it hits.
+The internal data check (AA-1492, mode hold) guards the same: 409 internal_data_held, or the Master stays off.
 
 In ONE transaction each action: changes the status columns and records why (published_tours.master_status_reason,
 CIS 272); switches off every active Master of the key whose source is not live (never two active Masters per key);
@@ -44,7 +45,8 @@ from services.notifications import EventType, NotificationService
 from shared.tour_liveness import SourceState, source_not_live_message
 from shared.repository.raw_tour_repository import source_columns
 
-from . import derivatives as _d, hand_made as _hand_made, policy as _policy, sku_rules as _sku_rules
+from . import derivatives as _d, hand_made as _hand_made, policy as _policy, reenable as _reenable
+from . import sku_rules as _sku_rules
 
 logger = structlog.get_logger()
 
@@ -117,6 +119,7 @@ class Outcome:
             "jobs_cancelled": len(self.cancelled_jobs),
             "tenants_notified": len(self.notified_tenants),
             "tenants_reinstated": len(self.reinstated_tenants),
+            **{k: list(v) for k, v in self.extra.items() if k == _reenable.INTERNAL_DATA_HELD},
         }
 
 
@@ -413,7 +416,7 @@ async def restore_source(conn, tour_id, *, actor: str = "admin") -> Outcome:
             RETURNING tour_id::text AS tour_id
         """, out.tour_id)
         out.masters_on = [r["tour_id"] for r in rows]
-        await _hold_reenabled_for_policy(conn, out)
+        await _hold_reenabled(conn, out)
         await _cascade(conn, out, actor)
         await _staff_event(conn, EventType.SOURCE_RESTORED, out.tour_id, v["tenant_id"],
                            {"tour_name": out.tour_name, "changed_by": actor})
@@ -563,10 +566,10 @@ async def set_active(conn, tour_id, *, actor: str = "admin") -> Outcome:
             RETURNING tour_id::text AS tour_id
         """, out.tour_id)
         out.masters_on = [r["tour_id"] for r in on]
-        await _hold_reenabled_for_policy(conn, out)
+        await _hold_reenabled(conn, out)
         await _cascade(conn, out, actor, superseded=old_live or None, replaced_by=out.tour_id)
         await _sku_rules.audit_switch(conn, actor, out.tour_id, sku_change)    # AA-1427, after the cascade
-        out.add_recompute(out.tour_id, "inactive" if out.tour_id in out.extra.get("policy_held", []) else "active")
+        out.add_recompute(out.tour_id, "inactive" if _reenable.is_held(out.extra, out.tour_id) else "active")
     return out
 
 
@@ -624,6 +627,9 @@ async def activate_master(conn, tour_id, *, actor: str = "admin") -> Outcome:
                 or (await _policy.master_hits(conn, out.tour_id)
                     and not await _policy.human_approved(conn, m["generated_content_id"]))):
             raise LifecycleError(409, POLICY_REVIEW_REQUIRED, _policy.refusal_message("setting it active"))
+        # AA-1492: no publish runs here, so its internal data check does
+        if m["master_status"] != "active" and (held := await _reenable.internal_data_refusal(conn, out.tour_id)):
+            raise LifecycleError(409, _reenable.INTERNAL_DATA_HELD, held)
         await conn.execute("""
             UPDATE gold_aa_internal.published_tours
                SET master_status = 'active'::gold_aa_internal.master_status_enum, master_status_reason = NULL
@@ -724,26 +730,20 @@ async def publish(conn, data: dict, *, tenant_slug: str = "aa_internal", actor: 
     return out
 
 
-async def _hold_reenabled_for_policy(conn, out: Outcome) -> None:
-    """AA-1049: a Master `restore_source` / `set_active` just switched back on that offers elephant riding with no
-    human approval of its version is held instead (inactive, policy_hold) with a pending policy review."""
+async def _hold_reenabled(conn, out: Outcome) -> None:
+    """A Master `restore_source` / `set_active` just switched back on may have to stay off (reenable.py): for the
+    elephant-riding policy (AA-1049) or for internal data nobody accepted (AA-1492)."""
     for tid in list(out.masters_on):
-        hits = await _policy.master_hits(conn, tid)
-        if not hits:
+        if (hold := await _reenable.hold_of(conn, tid, STAFF_DEACTIVATED)) is None:
             continue
-        version = await conn.fetchval("SELECT generated_content_id::text FROM gold_aa_internal.published_tours "
-                                      "WHERE tour_id = $1::uuid", tid)
-        if await _policy.human_approved(conn, version):
-            continue
-        await conn.execute(f"""
+        await conn.execute("""
             UPDATE gold_aa_internal.published_tours
-               SET master_status = 'inactive'::gold_aa_internal.master_status_enum,
-                   master_status_reason = '{POLICY_HOLD}'
+               SET master_status = 'inactive'::gold_aa_internal.master_status_enum, master_status_reason = $2
              WHERE tour_id = $1::uuid
-        """, tid)
+        """, tid, hold.reason)
         out.masters_on.remove(tid)
-        out.extra.setdefault("policy_held", []).append(tid)
-        await _policy.ensure_policy_review(conn, tid, version, hits)
+        out.extra.setdefault(hold.key, []).append(tid)
+        await hold.file_review(conn)
 
 
 async def policy_hold(conn, tour_id, *, actor: str = "pipeline", version_id: Optional[str] = None) -> Outcome:

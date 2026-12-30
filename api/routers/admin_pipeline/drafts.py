@@ -639,7 +639,7 @@ async def _export_draft(pool, draft, actor: str, review, *, contract_exit: str) 
     refusals as 409."""
     from services.export.handler import process_export
     from services.tour_lifecycle import LifecycleError
-    from services.tour_lifecycle.policy import POLICY_REVIEW_REQUIRED, PolicyReviewRequiredError
+    from services.tour_lifecycle.policy import PolicyReviewRequiredError
     from services.content_workspace.store import RequiredMissingError
     try:
         return await process_export(draft["id"], contract_exit=contract_exit,
@@ -650,9 +650,9 @@ async def _export_draft(pool, draft, actor: str, review, *, contract_exit: str) 
             await review.undo(pool, draft["id"], reopen=False)
         raise HTTPException(status_code=409, detail=source_not_live_message(e.state, "publish this draft"),
                             headers={"X-Error-Code": SOURCE_NOT_LIVE})
-    except PolicyReviewRequiredError as e:   # AA-1049: elephant riding, the version is now in the Review Queue
+    except PolicyReviewRequiredError as e:   # AA-1049 elephant riding, AA-1492 internal data: now in the Review Queue
         raise HTTPException(status_code=409, detail=f"{e} (v{draft['version_num']} is now in the Review Queue)",
-                            headers={"X-Error-Code": POLICY_REVIEW_REQUIRED})
+                            headers={"X-Error-Code": e.code})
     except RequiredMissingError as e:   # AA-1148: the required list changed between the check and the publish
         await _reopen_draft(pool, draft["id"])
         if review is not None:

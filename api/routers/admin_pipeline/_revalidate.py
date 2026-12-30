@@ -36,7 +36,7 @@ async def _revalidate_tour(content_id: str) -> dict:
                    gc.brand_rules_version, gc.metadata, gc.edited_at,
                    rt.src_name, rt.country, rt.duration,
                    rt.src_subtitle, rt.src_summary, rt.src_description, rt.src_highlights,
-                   rt.src_itineraries, rt.price_raw, rt.inclusions, rt.exclusions,
+                   rt.src_itineraries, rt.price_raw, rt.inclusions, rt.exclusions, rt.provider,
                    rt.group_size, rt.best_time_to_go
             FROM silver_aa_internal.generated_content gc
             JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = gc.tour_id
@@ -110,6 +110,7 @@ async def _revalidate_tour(content_id: str) -> dict:
             "price":       gc["price_raw"],
             "inclusions":  gc["inclusions"],
             "exclusions":  gc["exclusions"],
+            "provider":    gc.get("provider"),       # AA-1492: the do-not-use list only
         }
 
         initial_state = {

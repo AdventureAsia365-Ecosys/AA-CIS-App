@@ -234,7 +234,8 @@ def test_every_repair_parameter_is_classified(fn):
 
 # ── 3. off = main ─────────────────────────────────────────────────────────────────────────────────────────────
 # sha256 of (system, user) of each call above, rendered by main's builders before this change (60867997c, no fence
-# parameter; the fence kwarg dropped). A later deliberate prompt edit updates them in its own PR.
+# parameter; the fence kwarg dropped). A later deliberate prompt edit updates them in its own PR
+# (AA-1492: the grounding repair no longer gets the price cell).
 MAIN = [
     ("f6fedf175d70a28162c06a513df4df7a9bf6066b8a2180341cf5ba6936c97a31",  # T9 sentence repair
      "319268d3ce822e09fbb33f9fad909762cf966da03408bfbc87d9fdc1c67e5d8d"),
@@ -249,7 +250,7 @@ MAIN = [
     ("f77bda99a37f373a676f8fef6c1771d48dd1ddbb31392c04e7c365d4cd34f229",  # T9 FAQ
      "9a8b0c7f0944054793ad574f81576ab287a649bd8ab96ac3255916923b406f98"),
     ("249a364f5352bd5be82570874f702fde9d19a67f7ce816d8d4df3da7166d9110",  # grounding repair
-     "3b828dd9e0bc775c46de011474b21099f0e9df493adeac05bb2fc2d2377aeb55"),
+     "9ad5c00f3a590c08f39a7a623f43faf1833bb8ce1f1e83db59a0db68cd976421"),
     ("46f2360b102227b357cc082f2e67ee9d3b28f661cb4cbea548b1a13fc8f4d91c",  # meta re-repair
      "a64525850a42b082b590094514a920c63b7dc7ae1088890fc22ff3b39de54b58"),
     ("10fade9d0aff801bf5b42e528f75c1edbe93bf4d876a23c93889569c9b173ca2",  # itinerary nudge
