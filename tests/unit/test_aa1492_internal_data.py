@@ -98,6 +98,12 @@ def _names(cell, short=5):
     return [n.text for n in supplier_names(cell, short)]
 
 
+@pytest.mark.parametrize("cell", ["hokkaido adventures", "Kerala Travel", "Chiang Mai Tours", "Annapurna Treks"])
+def test_a_region_or_city_is_never_a_short_supplier_name(cell):
+    """A page must name the place it goes to; only the whole supplier name is looked for."""
+    assert _names(cell) == [cell]
+
+
 def test_the_names_of_a_provider_cell():
     assert _names(PROVIDER) == [PROVIDER, "Zorvane Holding Co.", "Zorvane DMC", "Zorvane"]
     assert _names("Mossfen Travel Laos") == ["Mossfen Travel Laos", "Mossfen"]
