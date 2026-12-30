@@ -25,7 +25,7 @@ function keptColumns(t: T): ColumnDef<KeptTour, unknown>[] {
     { id: "reason", header: t("colReason"), accessorFn: (k) => t(`why_${k.reason}`), meta: { priority: 1 },
       cell: ({ row: { original: k } }) => {
         const href = oldVersionHref(k);
-        return <span>{t(`why_${k.reason}`)}{href && <><br /><a href={href}>{t("oldVersion")}</a></>}</span>;
+        return <span>{t(`why_${k.reason}`)}{href && <><br /><a href={href} style={{ color: K.accentDeep, textDecoration: "underline" }}>{t("oldVersion")}</a></>}</span>;
       } },
   ];
 }
