@@ -1,7 +1,7 @@
 """AA-1493 — Replace keeps what belongs to the tour, on real Postgres (each test in one transaction, rolled back):
 
-* after Replace and publish the new version has the tour's SKU, supplier, chosen cover and hand-set photos, and the photo
-  match of its country is queued once; another company's sheet leaves the tour without a supplier; going back
+* after Replace and publish the new version has the tour's SKU, supplier, chosen cover and hand-set photos, and the
+  photo match of its country is queued once; another company's sheet leaves the tour without a supplier; going back
   (set_active) brings the photos back;
 * an agency copy written from the replaced version is found by the source fan-out, the paid follow (one rewrite, of the
   tour now on sale, under the same cap) and the tour sync checks; a mark alone queues nothing;
@@ -69,8 +69,8 @@ async def _photo(conn, tour: str, name: str, kind=None, source="auto") -> str:  
     return str(await conn.fetchval(
         "INSERT INTO shared.place_photo (drive_file_id, drive_root_id, folder_path, country, file_name, tour_id, "
         "match_source, status, photo_kind, sort_order) VALUES ($1, 'zz1493', 'zz1493', 'Vietnam', $2, $3::uuid, $4, "
-        "'matched', $5, CASE WHEN $5::text = 'body' THEN 2 END) RETURNING id", f"zz1493-{uuid.uuid4().hex}", name, tour,
-        source, kind))
+        "'matched', $5, CASE WHEN $5::text = 'body' THEN 2 END) RETURNING id", f"zz1493-{uuid.uuid4().hex}", name,
+        tour, source, kind))
 
 
 async def _photos(conn, tour: str) -> dict:  # noqa: F811
@@ -202,8 +202,8 @@ async def test_the_follow_rewrites_the_copy_of_the_old_version_as_the_tour_on_sa
     assert out["counts"]["queued"] == 2 and out["counts"]["locked"] == 1 and out["counts"]["in_flight"] == 0
     assert sorted(out["decided"]) == sorted([written, edited, writing])
     queued = next(q for q in out["queued"] if q["version_id"] == written)
-    row = await conn.fetchrow("SELECT pt.tour_id::text AS tour_id, v.version_number, v.parent_version_id::text AS parent "
-                              "FROM gold_aa_internal.tenant_tour_versions v JOIN gold_aa_internal.published_tours pt "
+    row = await conn.fetchrow("SELECT pt.tour_id::text AS tour_id, v.version_number, "
+                              "v.parent_version_id::text AS parent FROM gold_aa_internal.tenant_tour_versions v JOIN gold_aa_internal.published_tours pt "
                               "ON pt.id = v.published_tour_id WHERE v.id = $1::uuid", queued["new_version_id"])
     assert (row["tour_id"], row["version_number"], row["parent"]) == (new, 1, written)
     payload = json.loads(await conn.fetchval("SELECT payload FROM shared.job WHERE id = $1::uuid", queued["job_id"]))
