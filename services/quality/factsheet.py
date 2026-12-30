@@ -423,7 +423,8 @@ def build_tour_factsheet(tour: dict, *, agency: Optional[dict] = None, provenanc
                      meta={"day_plan": plan["mode"], "days": len(plan["days"]), **(meta or {})}, text=text)
 
 
-def tour_text(tour: dict, *, agency: Optional[dict] = None, builder_version: str = BUILDER_VERSION) -> Optional[str]:
+def tour_text(tour: dict, *, agency: Optional[dict] = None,
+              builder_version: str = BUILDER_VERSION) -> Optional[str]:
     """The text the tour builder of ``builder_version`` gives for this source, to compare with a stored sheet of that
     version: a change of the builder is then never taken for a change of the tour's facts. None = a version this code
     cannot rebuild. Never a writer's input."""
@@ -441,8 +442,8 @@ def tour_text(tour: dict, *, agency: Optional[dict] = None, builder_version: str
 
 def raw_source_tour(row) -> tuple[dict, dict]:
     """(S1 source dict, agency dict) from a row that carries the raw_tours source columns (src_name … exclusions,
-    country, duration, price_raw, group_size, best_time_to_go, provider): the S1 run_tour row, the T2 ``_PT_SQL`` row and
-    the measurement queries alike. A jsonb list may arrive as its JSON text (no codec on most connections)."""
+    country, duration, price_raw, group_size, best_time_to_go, provider): the S1 run_tour row, the T2 ``_PT_SQL`` row
+    and the measurement queries alike. A jsonb list may arrive as its JSON text (no codec on most connections)."""
     def get(key):
         try:
             return row.get(key) if hasattr(row, "get") else row[key]

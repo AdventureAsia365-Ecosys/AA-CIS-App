@@ -13,6 +13,7 @@ from services.content_generation import human_lock as _human_lock   # AA-1146: t
 from services.content_workspace.store import export_guard as _required_list_guard   # AA-1148: hand-made tours
 from services.export.a3_follow_steps import REDO_SEGMENTS, place_steps
 from services.export.a3_segment_lock import a3_segment_lock
+from services.export.internal_data_check import guard as _internal_data_guard   # AA-1492
 from services.export.single_conn import _SingleConnAsPool
 
 logger = structlog.get_logger()
@@ -562,20 +563,6 @@ async def _source_fanout_master(conn, tour_id: str, catalog_id: str) -> Optional
     except Exception as exc:  # noqa: BLE001 — never fails the publish
         logger.warning("source_fanout_master_failed", tour_id=tour_id, error=str(exc)[:200])
         return None
-
-
-async def _internal_data_guard(conn, version_id: str, tour_id: str, contract_exit: str) -> None:
-    """AA-1492: supplier names, contacts and net prices never go live (services/quality/internal_data_gate.py: counted
-    or held, by its setting); raises InternalDataHeldError in mode ``hold``."""
-    try:
-        from services.quality import internal_data_gate
-    except ModuleNotFoundError as exc:
-        if exc.name not in ("services.quality", "services.quality.internal_data_gate"):
-            raise         # a broken import inside the check must not switch it off
-        # the legacy export Lambda package ships without services/quality
-        logger.warning("internal_data_check_not_packaged", version_id=version_id, tour_id=tour_id, missing=exc.name)
-        return
-    await internal_data_gate.export_guard(conn, version_id, tour_id, contract_exit)
 
 
 async def _refuse_policy_review(conn, silver: str, version_id: str, tour_id: str) -> None:

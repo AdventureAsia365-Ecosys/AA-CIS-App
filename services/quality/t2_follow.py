@@ -215,7 +215,7 @@ def classify(copy: dict, current_render: Optional[str]) -> Optional[str]:
 
 def plan(copies: list, current: dict, budget: Budget) -> list[Decision]:
     """Every copy's decision (pure; oldest copy first, so a cap that runs out leaves the newest copies waiting).
-    ``current``: the FactSheet text of the raw tour now, per builder version (``source_fanout.current_tour_renders``)."""
+    ``current``: the FactSheet text of the raw tour now per builder version (``source_fanout.current_tour_renders``)."""
     out: list[Decision] = []
     queued = 0
     for raw in copies:

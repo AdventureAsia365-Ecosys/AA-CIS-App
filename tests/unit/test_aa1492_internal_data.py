@@ -341,7 +341,7 @@ def test_the_sheet_reads_have_every_column_the_builder_reads():
 def test_a_broken_import_never_switches_the_check_off(monkeypatch, missing, skipped):
     import builtins
 
-    from services.export import handler
+    from services.export import internal_data_check as check
     real = builtins.__import__
 
     def broken(name, globals=None, locals=None, fromlist=(), level=0):
@@ -349,11 +349,11 @@ def test_a_broken_import_never_switches_the_check_off(monkeypatch, missing, skip
             raise ModuleNotFoundError(f"No module named {missing!r}", name=missing)
         return real(name, globals, locals, fromlist, level)
     warned = []
-    monkeypatch.setattr(handler, "logger", type("L", (), {"warning": lambda self, event, **kw: warned.append(event)})())
+    monkeypatch.setattr(check, "logger", type("L", (), {"warning": lambda self, event, **kw: warned.append(event)})())
     monkeypatch.setattr(builtins, "__import__", broken)
     if skipped:
-        asyncio.run(handler._internal_data_guard(None, "v", "t", "approve"))
+        asyncio.run(check.guard(None, "v", "t", "approve"))
         assert warned == ["internal_data_check_not_packaged"]
     else:
         with pytest.raises(ModuleNotFoundError):
-            asyncio.run(handler._internal_data_guard(None, "v", "t", "approve"))
+            asyncio.run(check.guard(None, "v", "t", "approve"))
