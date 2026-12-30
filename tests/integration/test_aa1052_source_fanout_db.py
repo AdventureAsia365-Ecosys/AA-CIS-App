@@ -64,7 +64,8 @@ async def _schema(conn):
             "CREATE TABLE gold_aa_internal.tenant_tour_versions (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, "
             "published_tour_id uuid NOT NULL, version_number int NOT NULL, rewritten_content jsonb NOT NULL, "
             "status text NOT NULL, edit_source text NOT NULL, rewrite_language text NOT NULL, seo_mode text NOT NULL, "
-            "created_at timestamptz NOT NULL DEFAULT now(), qa_status text NOT NULL, qa_repair_count smallint NOT NULL, "
+            "created_at timestamptz NOT NULL DEFAULT now(), qa_status text NOT NULL, "
+            "qa_repair_count smallint NOT NULL, "
             "qa_auto_passed boolean NOT NULL, job_id uuid, generation_meta jsonb, judge_breakdown jsonb, fs_id uuid)")
     await conn.execute("ALTER TABLE gold_aa_internal.tenant_tour_versions ADD COLUMN IF NOT EXISTS fs_id uuid")
     await conn.execute("ALTER TABLE silver_aa_internal.generated_content ADD COLUMN IF NOT EXISTS fs_id uuid")
@@ -275,7 +276,8 @@ async def test_a_sheet_the_s1_run_stored_is_unchanged_when_the_source_names_its_
     from services.quality import factsheet_store
     now = await conn.fetchval("SELECT now() AS ok")
     tour = await _tour(conn)
-    await conn.execute("UPDATE silver_aa_internal.raw_tours SET provider = 'Zorvane DMC', price_raw = '$437 for 2-3 pax', "
+    await conn.execute("UPDATE silver_aa_internal.raw_tours SET provider = 'Zorvane DMC', "
+                       "price_raw = '$437 for 2-3 pax', "
                        "src_summary = 'A quiet walk with Zorvane DMC.' WHERE tour_id = $1", tour)
     row = await conn.fetchrow("SELECT * FROM silver_aa_internal.raw_tours WHERE tour_id = $1", tour)
     new = await factsheet_store.save_tour_sheet(conn, row, tenant_id=TENANT, workflow="s1", tour_id=tour)

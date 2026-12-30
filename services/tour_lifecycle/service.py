@@ -468,15 +468,14 @@ def _staged_country(payload: dict) -> tuple[Optional[str], Optional[str]]:
 async def _insert_version(conn, *, tenant_id: str, batch_id: str, payload: dict, group_id: str, version: int,
                           status: str) -> str:
     country, country_raw_unresolved = _staged_country(payload)
-    return await conn.fetchval(
-        _INSERT_VERSION_SQL,
+    return await conn.fetchval(_INSERT_VERSION_SQL,
         tenant_id, batch_id, payload.get("source_id"), payload.get("tour_id_external"), payload.get("sku"),
         payload.get("provider"), payload.get("src_name"), payload.get("src_subtitle"), payload.get("src_summary"),
-        payload.get("src_description"), list_json(payload.get("src_highlights")),
-        payload.get("src_itineraries"), country, payload.get("duration"), payload.get("group_size"),
-        payload.get("period"), payload.get("price_raw"), payload.get("inclusions"), payload.get("exclusions"),
-        list_json(payload.get("links")), list_json(payload.get("activities")), payload.get("feature"),
-        payload.get("best_time_to_go"), group_id, version, status, country_raw_unresolved, *source_columns(payload))
+        payload.get("src_description"), list_json(payload.get("src_highlights")), payload.get("src_itineraries"),
+        country, payload.get("duration"), payload.get("group_size"), payload.get("period"), payload.get("price_raw"),
+        payload.get("inclusions"), payload.get("exclusions"), list_json(payload.get("links")),
+        list_json(payload.get("activities")), payload.get("feature"), payload.get("best_time_to_go"),
+        group_id, version, status, country_raw_unresolved, *source_columns(payload))
 
 
 async def supersede(conn, *, decision: str, tenant_id: str, batch_id: str, payload: dict,
@@ -484,10 +483,8 @@ async def supersede(conn, *, decision: str, tenant_id: str, batch_id: str, paylo
     """Commit a staged upload (decision replace | update | keep_both | create_new).
 
     replace / update  the incoming row becomes the live version of the matched key; the old live version is
-                      superseded and its Master switched off (reason superseded); its SKU, its supplier link and
-                      its photos go to the new version (sku_rules.py, carry.py AA-1493): the key is paused
-                      (superseded_pending) until the new version's Master is published (Q11), and a supersede is
-                      invisible to tenants (Q2: no notification).
+                      superseded, its Master switched off; its SKU, supplier link and photos move to the new one
+                      (sku_rules.py, carry.py). Paused (superseded_pending) until the new Master is out (Q11, Q2).
     keep_both         the incoming row is added as a superseded version; nothing else changes.
     create_new        the incoming row starts a new key (version 1, live), the matched one is left as it is (Q6).
     A matched key that was deleted at S0/A0 refuses replace / update / keep_both (409 source_deleted, Q6): staff choose

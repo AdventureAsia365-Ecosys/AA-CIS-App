@@ -75,7 +75,8 @@ async def _photo(conn, tour: str, name: str, kind=None, source="auto") -> str:  
 
 async def _photos(conn, tour: str) -> dict:  # noqa: F811
     return {r["file_name"]: (r["photo_kind"], r["match_source"], r["sort_order"]) for r in await conn.fetch(
-        "SELECT file_name, photo_kind, match_source, sort_order FROM shared.place_photo WHERE tour_id = $1::uuid", tour)}
+        "SELECT file_name, photo_kind, match_source, sort_order FROM shared.place_photo WHERE tour_id = $1::uuid",
+        tour)}
 
 
 @pytest.mark.asyncio
@@ -203,8 +204,9 @@ async def test_the_follow_rewrites_the_copy_of_the_old_version_as_the_tour_on_sa
     assert sorted(out["decided"]) == sorted([written, edited, writing])
     queued = next(q for q in out["queued"] if q["version_id"] == written)
     row = await conn.fetchrow("SELECT pt.tour_id::text AS tour_id, v.version_number, "
-                              "v.parent_version_id::text AS parent FROM gold_aa_internal.tenant_tour_versions v JOIN gold_aa_internal.published_tours pt "
-                              "ON pt.id = v.published_tour_id WHERE v.id = $1::uuid", queued["new_version_id"])
+                              "v.parent_version_id::text AS parent FROM gold_aa_internal.tenant_tour_versions v "
+                              "JOIN gold_aa_internal.published_tours pt ON pt.id = v.published_tour_id "
+                              "WHERE v.id = $1::uuid", queued["new_version_id"])
     assert (row["tour_id"], row["version_number"], row["parent"]) == (new, 1, written)
     payload = json.loads(await conn.fetchval("SELECT payload FROM shared.job WHERE id = $1::uuid", queued["job_id"]))
     assert payload["published_tour_id"] == str(await conn.fetchval(

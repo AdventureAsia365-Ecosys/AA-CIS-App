@@ -163,8 +163,8 @@ S1_SQL = """
      ORDER BY gc.version_num"""
 
 # AA-1493: the agency copies of a tour ($1), whichever version of its catalogue key they were written from. Replace
-# makes a new tour id (and a new published_tours row) for the same key, and the agency's page keeps the copy of the old one
-# (catalog.v_tenant_tour_v1 reads by key). Only the live version speaks for its key: a change of a replaced version
+# makes a new tour id (and a new published_tours row) for the same key, and the agency's page keeps the copy of the old
+# one (catalog.v_tenant_tour_v1 reads by key). Only the live version speaks for its key: a change of a replaced version
 # concerns its own copies. Joins ``pt`` (the copy's published row); the newest copy of the key is the last one written.
 SAME_TOUR_JOIN = """JOIN silver_aa_internal.raw_tours copied ON copied.tour_id = pt.tour_id
           JOIN silver_aa_internal.raw_tours changed ON changed.tour_id = $1::uuid
