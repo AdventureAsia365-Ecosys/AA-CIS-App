@@ -1,4 +1,4 @@
-"""AA-1492 (CIS NEXT_cis) — the policy values of the internal data check, from Platform › Settings (tech lead S279).
+"""AA-1492 (CIS 585) — the policy values of the internal data check, from Platform › Settings (tech lead S279).
 
     cis.content.internal_data.publish_check_mode              what a publish does when the page or a public source cell
                                                               holds internal data: off, count (log it, publish) or

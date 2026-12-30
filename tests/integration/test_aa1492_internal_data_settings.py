@@ -1,4 +1,4 @@
-"""AA-1492 (S328) — CIS NEXT_cis: the two settings of the internal data check in shared.setting_definition (conftest
+"""AA-1492 (S328) — CIS 585: the two settings of the internal data check in shared.setting_definition (conftest
 replays every migration). Each row equals the compiled default and refuses a value outside its list or bounds; a re-run
 changes nothing. Runs in a transaction that is rolled back."""
 import json
@@ -17,7 +17,7 @@ from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MIGRATION = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
-                         "NEXT_cis_aa1492_internal_data_settings.sql")
+                         "585_aa1492_internal_data_settings.sql")
 INS = ("INSERT INTO shared.setting_value (key, value, version, proposed_by, reason, evidence_ref) "
        "VALUES ($1, $2::jsonb, $3, 'admin:zz-a', 'zz test: a reason of at least twenty characters', NULL) RETURNING id")
 
@@ -61,7 +61,7 @@ async def test_a_value_outside_the_list_or_the_bounds_is_refused(conn):
 
 @pytest.mark.asyncio
 async def test_registered_and_a_rerun_changes_nothing(conn):
-    registered = "SELECT count(*) AS n FROM shared.schema_versions WHERE version = 'NEXT_cis'"
+    registered = "SELECT count(*) AS n FROM shared.schema_versions WHERE version = '585'"
     definitions = "SELECT count(*) AS n FROM shared.setting_definition"
     assert await conn.fetchval(registered) == 1
     body = open(MIGRATION, encoding="utf-8").read().replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0]
