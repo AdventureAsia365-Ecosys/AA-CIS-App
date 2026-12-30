@@ -43,7 +43,8 @@ _PT_SQL = """
            rt.activities::text AS activities, rt.price_raw,
            -- AA-1047 (Quality W1): the rest of the raw source the T2 FactSheet is built from (tour builder, the same
            -- fields S1 reads: exclusions and the agency fields group_size / best_time_to_go)
-           rt.exclusions, rt.group_size, rt.best_time_to_go
+           -- AA-1492: provider only names what the sheet must not repeat (the same sheet S1 stores)
+           rt.exclusions, rt.group_size, rt.best_time_to_go, rt.provider
     FROM gold_aa_internal.published_tours pt
     LEFT JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = pt.tour_id
     WHERE pt.id = $1::uuid

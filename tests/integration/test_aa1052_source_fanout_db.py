@@ -264,3 +264,24 @@ async def test_the_mark_table_refuses_an_unknown_reason_and_a_mark_newer_than_it
 async def test_cis_app_may_read_and_write_the_marks(conn):
     assert await conn.fetchval(
         "SELECT has_table_privilege('cis_app', 'shared.source_change_mark', 'SELECT, INSERT, UPDATE, DELETE') AS ok")
+
+
+@pytest.mark.asyncio
+async def test_a_sheet_the_s1_run_stored_is_unchanged_when_the_source_names_its_supplier(conn):
+    """AA-1492: the S1 run stores its sheet from the whole raw row (SELECT *), a sheet of builder 1 without it."""
+    from services.quality import factsheet_store
+    now = await conn.fetchval("SELECT now() AS ok")
+    tour = await _tour(conn)
+    await conn.execute("UPDATE silver_aa_internal.raw_tours SET provider = 'Zorvane DMC', price_raw = '$437 for 2-3 pax', "
+                       "src_summary = 'A quiet walk with Zorvane DMC.' WHERE tour_id = $1", tour)
+    row = await conn.fetchrow("SELECT * FROM silver_aa_internal.raw_tours WHERE tour_id = $1", tour)
+    new = await factsheet_store.save_tour_sheet(conn, row, tenant_id=TENANT, workflow="s1", tour_id=tour)
+    assert (await factsheet_store.load(conn, new))["render_text"] == sf.current_tour_render(
+        await conn.fetchrow(sf.RAW_ROW_SQL, str(tour)))
+    old = await _sheet(conn, tour, sf.current_tour_render(row, "1"))
+    v1 = await _version(conn, tour, 1, at=now - timedelta(days=2), fs=old)
+    v2 = await _version(conn, tour, 2, at=now - timedelta(days=1), fs=new)
+    await _master(conn, tour, v1)
+    change = sf.Change(source_kind=sf.RAW_TOUR, reason="raw_tour_edited", changed_at=now, tour_id=str(tour))
+    out = await sf.fan_out(conn, change)
+    assert {u["object_id"] for u in out["unchanged"]} == {str(v1), str(v2)} and not out["marked"]

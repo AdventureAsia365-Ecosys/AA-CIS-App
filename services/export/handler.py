@@ -569,7 +569,11 @@ async def _internal_data_guard(conn, version_id: str, tour_id: str, contract_exi
     or held, by its setting); raises InternalDataHeldError in mode ``hold``."""
     try:
         from services.quality import internal_data_gate
-    except ImportError:   # the legacy export Lambda package ships without services/quality
+    except ModuleNotFoundError as exc:
+        if exc.name not in ("services.quality", "services.quality.internal_data_gate"):
+            raise         # a broken import inside the check must not switch it off
+        # the legacy export Lambda package ships without services/quality
+        logger.warning("internal_data_check_not_packaged", version_id=version_id, tour_id=tour_id, missing=exc.name)
         return
     await internal_data_gate.export_guard(conn, version_id, tour_id, contract_exit)
 

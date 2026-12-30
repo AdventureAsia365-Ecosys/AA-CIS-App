@@ -419,10 +419,11 @@ def _places_section(fields: dict[str, str], own: tuple = ()) -> list[dict]:
     return out
 
 
-def _numbers_section(fields: dict[str, str]) -> list[dict]:
+def _numbers_section(fields: dict[str, str], price_figures: bool = False) -> list[dict]:
     out = []
     for f in SOURCE_FIELDS:
-        if f in ("country", "price"):    # AA-1492: a price (often net) is never a figure the page may use
+        # AA-1492: a price (often net) is never a figure the page may use
+        if f == "country" or (f == "price" and not price_figures):
             continue
         text = fields[f]
         for mention in number_mentions(text):
@@ -523,8 +524,9 @@ def _do_not_use(fields: dict[str, str], own: tuple = ()) -> list[dict]:
     return out
 
 
-def build_fact_table(tour: dict) -> dict:
-    """The fact table of one raw source tour (the S1 writer's input dict: SOURCE_FIELDS)."""
+def build_fact_table(tour: dict, *, price_figures: bool = False) -> dict:
+    """The fact table of one raw source tour (the S1 writer's input dict: SOURCE_FIELDS). ``price_figures`` only
+    rebuilds a sheet of factsheet builder version 1 for a comparison; no writer input ever sets it."""
     fields = source_fields(tour)
     own = own_names(tour.get("provider"))
     duration = _duration_section(fields)
@@ -537,7 +539,7 @@ def build_fact_table(tour: dict) -> dict:
         "days": days,
         "schedule": _schedule_section(fields),
         "places": _places_section(fields, own),
-        "numbers": _numbers_section(fields),
+        "numbers": _numbers_section(fields, price_figures),
         "included": included,
         "excluded": excluded,
         "optional": optional,

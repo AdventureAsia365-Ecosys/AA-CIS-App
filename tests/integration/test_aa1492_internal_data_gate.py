@@ -16,6 +16,9 @@ from fastapi import HTTPException
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
+sys.path.insert(0, os.path.dirname(__file__))
+
+from _tour_sync_live_shape import live_shape  # noqa: E402
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 
 from services.quality import internal_data_gate as gate, internal_data_policy as policy  # noqa: E402
@@ -227,6 +230,102 @@ async def test_a_new_leak_in_a_public_cell_of_a_live_tour_is_refused(conn, mode)
     await write(old, LEAK + " and tea", LEAK)                  # the finding was there before this edit
     mode("count")
     await write(live, LEAK, "Guide, lunch and tea")
+
+
+async def _write(conn, t, value, before):
+    from api.routers.admin_pipeline.tour_detail import record_raw_revision
+    async with conn.transaction():
+        await conn.execute("UPDATE silver_aa_internal.raw_tours SET inclusions = $2 WHERE tour_id = $1::uuid",
+                           t.tour, value)
+        await record_raw_revision(conn, t.tour, source="staff_edit", before={"inclusions": before},
+                                  after={"inclusions": value}, actor="admin:zz", reason="zz test: an invented edit")
+
+
+async def _master(conn, t):
+    r = await conn.fetchrow("SELECT master_status::text AS s, master_status_reason AS r FROM "
+                            "gold_aa_internal.published_tours WHERE tour_id = $1::uuid", t.tour)
+    return r["s"], r["r"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("away", ["pause_master", "trash_master", "retire_source"])
+async def test_an_edit_while_the_tour_is_off_sale_is_no_way_round_the_check(conn, mode, away):
+    from services import tour_lifecycle as tl
+    await live_shape(conn)
+    mode("hold")
+    t = await _tour(conn, live=True)
+    await getattr(tl, away)(conn, t.tour, actor="test")
+    with pytest.raises(HTTPException) as e:
+        await _write(conn, t, LEAK, "Guide and lunch")
+    assert e.value.status_code == 422 and e.value.detail["code"] == gate.LIVE_CODE
+    await _write(conn, t, "Guide, lunch and tea", "Guide and lunch")
+
+
+@pytest.mark.asyncio
+async def test_set_active_refuses_what_was_written_before_hold_until_a_person_accepts_it(conn, mode):
+    from services import tour_lifecycle as tl
+    mode("count")
+    t = await _tour(conn, live=True)
+    await tl.pause_master(conn, t.tour, actor="test")
+    await _write(conn, t, LEAK, "Guide and lunch")
+    mode("hold")
+    with pytest.raises(tl.LifecycleError) as e:
+        await tl.activate_master(conn, t.tour, actor="test")
+    assert e.value.status == 409 and e.value.code == gate.HELD_CODE
+    assert "Includes (source): the supplier's name" in e.value.detail and "Zorvane" not in e.value.detail
+    assert not await _live(conn, t)
+    # the way back for a false alarm: make the version current, approve it, set it active
+    with pytest.raises(gate.InternalDataHeldError) as held:
+        await _export(conn, t, contract_exit="promote")
+    assert (await _approve(conn, held.value.review_id))["status"] == "approved"
+    await tl.activate_master(conn, t.tour, actor="test")
+    assert await _live(conn, t)
+
+
+@pytest.mark.asyncio
+async def test_set_active_takes_a_cleaned_tour_and_the_other_modes(conn, mode):
+    from services import tour_lifecycle as tl
+    t = await _tour(conn, live=True, inclusions=LEAK)
+    for value in ("count", "off"):
+        mode(value)
+        await tl.pause_master(conn, t.tour, actor="test")
+        await tl.activate_master(conn, t.tour, actor="test")
+        assert await _live(conn, t)
+    mode("hold")
+    await tl.activate_master(conn, t.tour, actor="test")       # already on sale: nothing is switched on
+    await tl.pause_master(conn, t.tour, actor="test")
+    await _write(conn, t, "Guide and lunch", LEAK)
+    await tl.activate_master(conn, t.tour, actor="test")
+    assert await _live(conn, t)
+
+
+@pytest.mark.asyncio
+async def test_a_restored_source_leaves_a_leaking_master_off(conn, mode):
+    from services import tour_lifecycle as tl
+    await live_shape(conn)
+    mode("hold")
+    leak, clean = await _tour(conn, live=True, inclusions=LEAK), await _tour(conn, live=True)
+    for t in (leak, clean):
+        await tl.retire_source(conn, t.tour, actor="test")
+    out = await tl.restore_source(conn, leak.tour, actor="test")
+    assert await _master(conn, leak) == ("inactive", "staff_deactivated") and out.masters_on == []
+    assert out.summary()["internal_data_held"] == [leak.tour] and out.after[0] != "served"
+    out = await tl.restore_source(conn, clean.tour, actor="test")
+    assert await _live(conn, clean) and "internal_data_held" not in out.summary()
+
+
+@pytest.mark.asyncio
+async def test_a_failed_count_never_stops_set_active(conn, mode, monkeypatch):
+    from services import tour_lifecycle as tl
+    t = await _tour(conn, live=True, inclusions=LEAK)
+    await tl.pause_master(conn, t.tour, actor="test")
+    monkeypatch.setattr(gate, "_MASTER_SQL", "SELECT no_such_column WHERE $1 = $1::uuid::text")
+    mode("hold")
+    with pytest.raises(asyncpg.PostgresError):
+        await tl.activate_master(conn, t.tour, actor="test")
+    mode("count")
+    await tl.activate_master(conn, t.tour, actor="test")
+    assert await _live(conn, t)
 
 
 @pytest.mark.asyncio

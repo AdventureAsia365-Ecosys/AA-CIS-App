@@ -288,3 +288,72 @@ def test_the_live_count_command_stops_when_the_settings_cannot_be_read(reader, m
     with pytest.raises(SystemExit, match="settings could not be read"):
         asyncio.run(gate._main())
     assert pool.closed
+
+
+# ── a stored fact sheet is compared by the builder version that made it ──────────────────────────────────────────
+
+RAW_ROW = {"src_name": "Quillmere Walk", "src_summary": "A walk with Zorvane DMC above the lake.", "src_highlights": "[]",
+           "src_itineraries": "Day 1: Walk 3 km to Lake Quillmere.", "country": "Laos", "duration": "1 day",
+           "price_raw": "$437 for 2-3 pax", "inclusions": "Guide", "provider": "Zorvane DMC"}
+# What the version 1 builder stored for RAW_ROW (rendered by the code before this change).
+V1_FIGURES = "- 3 km\n- 1 day\n- $437\n- 2-3 pax\n"
+V1_SHA = "dd9fa4a7382041100c97b5c9b52fc8a66fa61263dda9742d157b9754b94d5d2c"
+
+
+def test_a_version_1_sheet_is_rebuilt_as_it_was_written():
+    import hashlib
+
+    from services.quality import factsheet as fs
+    from services.quality.source_fanout import current_tour_render, current_tour_renders
+    v1, now = current_tour_render(RAW_ROW, "1"), current_tour_render(RAW_ROW)
+    assert V1_FIGURES in v1 and hashlib.sha256(v1.encode()).hexdigest() == V1_SHA
+    assert "$437" not in now and "2-3 pax" not in now
+    assert now.split("DO NOT USE")[1].count("Zorvane DMC") == 1 and "Zorvane" not in v1.split("DO NOT USE")[1]
+    assert current_tour_renders(RAW_ROW, ["1", None, fs.BUILDER_VERSION, "1"]) == {"1": v1, "2": now}
+    assert current_tour_render(RAW_ROW, "0") is None           # a version nobody can rebuild counts as changed
+
+
+@pytest.mark.parametrize("builder", ["1", "2"])
+def test_a_new_builder_is_no_new_fact(builder):
+    from services.quality import source_fanout as sf, t2_follow as tf
+    stored = sf.current_tour_render(RAW_ROW, builder)
+    copy = {"version_id": "v", "tenant_id": "t", "published_tour_id": "p", "tenant_active": True,
+            "status": "ai_generated", "edit_source": "ai_generated", "fs_render": stored, "fs_builder": builder}
+    budget = tf.Budget(cap_usd=10.0, alert_pct=80.0, spent_usd=0.0, open_jobs=0, per_copy_usd=0.1)
+
+    def decide(row):
+        return tf.plan([copy], sf.current_tour_renders(row, [builder]), budget)[0].decision
+    assert decide(RAW_ROW) == tf.UNCHANGED
+    assert decide({**RAW_ROW, "inclusions": "Guide and tea"}) == tf.QUEUED
+
+
+def test_the_sheet_reads_have_every_column_the_builder_reads():
+    from services.jobs.t2_rewrite_job import _PT_SQL
+    from services.quality import source_fanout as sf
+    for column in (*RAW_ROW, "src_subtitle", "src_description", "exclusions", "group_size", "best_time_to_go"):
+        assert re.search(rf"\b{column}\b", sf.RAW_ROW_SQL) and re.search(rf"\brt\.{column}\b", _PT_SQL), column
+
+
+# ── the check is off only where it is not packaged ───────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("missing,skipped", [("services.quality", True), ("services.quality.internal_data_gate", True),
+                                             ("services.quality.supplier_names", False), ("structlog", False)])
+def test_a_broken_import_never_switches_the_check_off(monkeypatch, missing, skipped):
+    import builtins
+
+    from services.export import handler
+    real = builtins.__import__
+
+    def broken(name, globals=None, locals=None, fromlist=(), level=0):
+        if name == "services.quality" and "internal_data_gate" in (fromlist or ()):
+            raise ModuleNotFoundError(f"No module named {missing!r}", name=missing)
+        return real(name, globals, locals, fromlist, level)
+    warned = []
+    monkeypatch.setattr(handler, "logger", type("L", (), {"warning": lambda self, event, **kw: warned.append(event)})())
+    monkeypatch.setattr(builtins, "__import__", broken)
+    if skipped:
+        asyncio.run(handler._internal_data_guard(None, "v", "t", "approve"))
+        assert warned == ["internal_data_check_not_packaged"]
+    else:
+        with pytest.raises(ModuleNotFoundError):
+            asyncio.run(handler._internal_data_guard(None, "v", "t", "approve"))

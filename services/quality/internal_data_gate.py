@@ -7,8 +7,9 @@ tells the caller. The person cleans the cell or the text; when a finding is a fa
 name), approving that row publishes the version, and the approval counts for exactly those findings (``fp``): anything
 else found later holds again.
 
-:func:`refuse_new_on_live` is the same rule for a write of the public source cells of a tour that is live: they are
-served at once, with no publish in between.
+:func:`refuse_new_on_live` is the same rule for a write of the public source cells of a tour that was published: they
+are served at once, or as soon as the Master is switched back on, with no publish in between. :func:`reactivation_guard`
+checks a Master that is switched back on (Set Active, a restored source): text accepted before ``hold`` stays off sale.
 
 ``python -m services.quality.internal_data_gate`` counts the live tours against the check (read-only, codes and catalog
 keys only, never the text): run it before ``hold`` is switched on.
@@ -178,19 +179,58 @@ async def export_guard(conn: Any, version_id: str, tour_id: str, contract_exit: 
     raise InternalDataHeldError(version_id, review_id, findings)
 
 
-# ── a write of the public source cells of a live tour ────────────────────────────────────────────────────────────
+# ── a Master switched back on (no publish runs) ──────────────────────────────────────────────────────────────────
+
+_MASTER_SQL = f"""
+    SELECT pt.generated_content_id::text AS version_id, {", ".join(f"pt.{c}" for c in idata.PAGE_CELLS)}, {_SOURCE},
+           rt.provider
+      FROM gold_aa_internal.published_tours pt
+      JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = pt.tour_id
+     WHERE pt.tour_id = $1::uuid
+"""  # noqa: S608
+
+
+async def reactivation_guard(conn: Any, tour_id: str) -> list:
+    """What keeps this Master from going back on sale: its findings in mode ``hold`` unless a person approved exactly
+    those on its version. Empty in the other modes (``count`` logs the cells)."""
+    mode = await policy.publish_check_mode(conn)
+    if mode == policy.OFF:
+        return []
+    try:
+        async with conn.transaction():          # the caller's transaction survives a failed count
+            row = await conn.fetchrow(_MASTER_SQL, str(tour_id))
+        findings = (idata.scan(row, provider=row["provider"], short_min=policy.short_name_min_chars())
+                    if row is not None else [])
+    except Exception as exc:  # noqa: BLE001 — as export_guard: counting never stops, holding fails closed
+        if mode == policy.HOLD:
+            raise
+        logger.warning("internal_data_check_failed", tour_id=str(tour_id), error=str(exc)[:200])
+        return []
+    if not findings:
+        return []
+    held = mode == policy.HOLD and not (row["version_id"] and await accepted(conn, row["version_id"], findings))
+    logger.warning("internal_data_reactivation_held" if held else "internal_data_reactivation_counted",
+                   tour_id=str(tour_id), cells=[f"{w}.{c}:{k}" for w, c, k in idata.places(findings)])
+    return findings if held else []
+
+
+def reactivation_message(findings: list) -> str:
+    return (f"this tour holds data that must stay internal: {idata.describe(findings)}. Remove it, or when it is a "
+            "false alarm make this version current again, approve it in the Review Queue, then set the tour active.")
+
+
+# ── a write of the public source cells of a published tour ───────────────────────────────────────────────────────
 
 _LIVE_CELLS_SQL = f"""
     SELECT {_SOURCE}, rt.provider
       FROM silver_aa_internal.raw_tours rt
       JOIN gold_aa_internal.published_tours pt ON pt.tour_id = rt.tour_id AND pt.tenant_id = rt.tenant_id
-     WHERE rt.tour_id = $1::uuid AND rt.source_status = 'active' AND rt.deleted_at IS NULL
-       AND pt.master_status = 'active' AND pt.deleted_at IS NULL
+     WHERE rt.tour_id = $1::uuid
 """  # noqa: S608
 
 
 class InternalDataWriteError(Exception):
-    """A write puts new internal data into a public cell of a live tour (mode ``hold``); the caller answers 422."""
+    """A write puts new internal data into a public cell of a published tour (mode ``hold``); the caller answers 422."""
 
     code = LIVE_CODE
 
@@ -200,14 +240,15 @@ class InternalDataWriteError(Exception):
 
     def detail(self) -> dict:
         return {"code": self.code,
-                "message": ("This tour is live and agencies read these cells as they are. Remove first: "
+                "message": ("This tour was published and agencies read these cells as they are. Remove first: "
                             f"{idata.describe(self.findings)}"),
                 "items": [{"where": w, "cell": c, "kind": k} for w, c, k in idata.places(self.findings)]}
 
 
 async def refuse_new_on_live(conn: Any, tour_id: str, fields: Iterable[str], before: Mapping[str, Any]) -> None:
     """After the UPDATE, in its transaction: refuse what ``before`` (the old values of ``fields``) did not hold already.
-    A tour that is not live passes: its publish runs :func:`export_guard`."""
+    Only a tour that was never published passes: its publish runs :func:`export_guard`. A paused or trashed Master, or
+    one whose source is off, comes back without a publish, so it is checked like a live one."""
     cells = [f for f in fields if f in idata.SOURCE_CELLS]
     if not cells or await policy.publish_check_mode(conn) != policy.HOLD:
         return

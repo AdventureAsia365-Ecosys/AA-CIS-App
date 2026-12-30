@@ -141,6 +141,7 @@ class Dependent:
     object_created_at: datetime
     details: dict = field(default_factory=dict)
     fs_render: Optional[str] = None    # the stored FactSheet text (S1 / T2 with fs_id); never written to a mark
+    fs_builder: Optional[str] = None   # the builder version that text was made with (AA-1492)
 
 
 # ── SQL (table and column names: root docs/architecture/db-schema-reference.md) ─────────────────────────────────────
@@ -149,7 +150,7 @@ class Dependent:
 S1_SQL = """
     SELECT 's1' AS object_kind, gc.id::text AS object_id, gc.tour_id::text AS tour_id,
            gc.created_at AS object_created_at, gc.version_num, gc.fs_id::text AS fs_id,
-           fs.render_text AS fs_render,
+           fs.render_text AS fs_render, fs.builder_version AS fs_builder,
            EXISTS (SELECT 1 FROM gold_aa_internal.published_tours pt
                     WHERE pt.generated_content_id = gc.id AND pt.deleted_at IS NULL) AS live
       FROM silver_aa_internal.generated_content gc
@@ -169,7 +170,7 @@ T2_SQL = """
                't2' AS object_kind, ttv.id::text AS object_id, pt.tour_id::text AS tour_id,
                ttv.created_at AS object_created_at, ttv.version_number, ttv.status,
                ttv.published_tour_id::text AS published_tour_id, ttv.fs_id::text AS fs_id,
-               fs.render_text AS fs_render
+               fs.render_text AS fs_render, fs.builder_version AS fs_builder
           FROM gold_aa_internal.tenant_tour_versions ttv
           JOIN gold_aa_internal.published_tours pt ON pt.id = ttv.published_tour_id
           LEFT JOIN acp_shared.fact_sheet fs ON fs.fs_id = ttv.fs_id
@@ -217,7 +218,7 @@ CARD_ATOMS_SQL = "SELECT atom_id FROM acp_shared.atom_place_card WHERE card_id =
 # The raw tour row the tour FactSheet is built from (the columns factsheet.raw_source_tour reads).
 RAW_ROW_SQL = """
     SELECT tour_id, src_name, src_subtitle, src_summary, src_description, src_highlights, src_itineraries, country,
-           duration, price_raw, inclusions, exclusions, group_size, best_time_to_go
+           duration, price_raw, inclusions, exclusions, group_size, best_time_to_go, provider
       FROM silver_aa_internal.raw_tours
      WHERE tour_id = $1::uuid"""
 
@@ -245,15 +246,22 @@ MARKS_LIMIT = 500
 
 # ── pure helpers ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def current_tour_render(raw_row) -> Optional[str]:
-    """The tour FactSheet text the writer would read from this raw row now (pure, $0), or None (no row / no name)."""
+def current_tour_render(raw_row, builder_version: Optional[str] = None) -> Optional[str]:
+    """The tour FactSheet text the writer would read from this raw row now (pure, $0), or None (no row / no name).
+    ``builder_version`` = the version a stored sheet was built with (default: today's), so the two texts differ only
+    when the tour's facts do (AA-1492)."""
     if raw_row is None:
         return None
-    from services.quality.factsheet import build_tour_factsheet, raw_source_tour
+    from services.quality.factsheet import BUILDER_VERSION, raw_source_tour, tour_text
     tour, agency = raw_source_tour(raw_row)
     if not (tour.get("name") or "").strip():
         return None
-    return build_tour_factsheet(tour, agency=agency).render()
+    return tour_text(tour, agency=agency, builder_version=builder_version or BUILDER_VERSION)
+
+
+def current_tour_renders(raw_row, stored: Iterable[Any]) -> dict[Optional[str], Optional[str]]:
+    """``current_tour_render`` per builder version of the stored sheets (None = no stored sheet, never compared)."""
+    return {v: current_tour_render(raw_row, v) for v in {s for s in stored if s}}
 
 
 def recheck(dep: Dependent, change: Change, current_render: Optional[str]) -> str:
@@ -285,7 +293,8 @@ def dependent_from_row(r) -> Dependent:
     else:
         details["atom_ids"] = list(r.get("atom_ids") or [])[:50]
     return Dependent(object_kind=kind, object_id=str(r["object_id"]), tour_id=str(r["tour_id"]),
-                     object_created_at=r["object_created_at"], details=details, fs_render=r.get("fs_render"))
+                     object_created_at=r["object_created_at"], details=details, fs_render=r.get("fs_render"),
+                     fs_builder=r.get("fs_builder"))
 
 
 def mark_args(dep: Dependent, change: Change, job_id: Optional[str]) -> tuple:
@@ -344,14 +353,15 @@ async def fan_out(conn, change: Change, *, job_id: Optional[str] = None, dry_run
     """Find the dependents of one change, re-check each ($0) and mark the ones whose source moved. One transaction
     (a retried job starts over). ``dry_run`` reads and re-checks, writes nothing. Returns counts and ids, no text."""
     change.validate()
-    current = None
+    current: dict = {}
     async with conn.transaction():
         deps = await dependents(conn, change)
         if change.source_kind == RAW_TOUR and any(d.object_kind in (S1, T2) for d in deps):
-            current = current_tour_render(await conn.fetchrow(RAW_ROW_SQL, str(change.tour_id)))
+            current = current_tour_renders(await conn.fetchrow(RAW_ROW_SQL, str(change.tour_id)),
+                                           (d.fs_builder for d in deps))
         marked, bumped, unchanged = [], [], []
         for dep in deps:
-            if recheck(dep, change, current) == UNCHANGED:
+            if recheck(dep, change, current.get(dep.fs_builder)) == UNCHANGED:
                 unchanged.append({"object_kind": dep.object_kind, "object_id": dep.object_id})
                 continue
             item = {"object_kind": dep.object_kind, "object_id": dep.object_id}
@@ -429,6 +439,7 @@ async def enqueue_safe(pool, change: Change, *, created_by: str = "system") -> d
 
 
 __all__ = ["ATOM", "Change", "DEPENDENTS", "Dependent", "FanoutRefused", "KIND", "MASTER", "OBJECT_KINDS",
-           "PLACE_CARD", "RAW_TOUR", "REASONS", "SOURCE_KINDS", "current_tour_render", "dependent_from_row",
+           "PLACE_CARD", "RAW_TOUR", "REASONS", "SOURCE_KINDS", "current_tour_render",
+           "current_tour_renders", "dependent_from_row",
            "dependents", "enqueue", "enqueue_safe", "fan_out", "idempotency_key", "mark_args", "read_tour",
            "recheck", "view_mark"]

@@ -465,7 +465,7 @@ async def record_raw_revision(conn, tour_id: str, *, source: str, before: dict, 
     """AA-1146: one history row of a source tour change (append-only, CIS 457) in the caller's transaction, in a
     savepoint: before CIS 457 (no table) nothing is recorded and the change goes on. Returns the revision number.
     AA-1492: every write of source facts passes here after its UPDATE, so this is also where new internal data in a
-    public cell of a live tour is refused (422, the caller's transaction rolls back; mode ``hold`` only)."""
+    public cell of a published tour is refused (422, the caller's transaction rolls back; mode ``hold`` only)."""
     import asyncpg
 
     from services.quality import internal_data_gate

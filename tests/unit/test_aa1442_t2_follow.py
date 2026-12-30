@@ -24,6 +24,7 @@ def _copy(i, **kw):
     base = {"version_id": f"bbbbbbbb-0000-4000-8000-00000000000{i}", "tenant_id": TENANTS[i - 1],
             "published_tour_id": PT, "version_number": 2, "status": "ai_generated", "edit_source": "ai_generated",
             "rewrite_language": "EN-US", "seo_mode": "auto", "created_at": NOW, "fs_render": "OLD FACTS",
+            "fs_builder": "2",
             "tenant_active": True}
     base.update(kw)
     return base
@@ -73,20 +74,20 @@ def test_no_current_sheet_means_changed():
 def test_the_cap_queues_the_oldest_copies_first_and_leaves_the_rest_waiting():
     copies = [_copy(i) for i in range(1, 6)]
     # 10 USD cap, 9.3 spent, one open job at 0.2: room for 0.5 -> two copies at 0.2 each
-    out = tf.plan(copies, "NEW FACTS", _budget(spent=9.3, open_jobs=1))
+    out = tf.plan(copies, {"2": "NEW FACTS"}, _budget(spent=9.3, open_jobs=1))
     assert [d.decision for d in out] == [tf.QUEUED, tf.QUEUED, tf.OVER_CAP, tf.OVER_CAP, tf.OVER_CAP]
 
 
 def test_a_zero_cap_queues_nothing():
-    out = tf.plan([_copy(1)], "NEW FACTS", _budget(cap=0.0))
+    out = tf.plan([_copy(1)], {"2": "NEW FACTS"}, _budget(cap=0.0))
     assert [d.decision for d in out] == [tf.OVER_CAP]
 
 
 def test_without_a_measured_cost_it_queues_while_spent_is_below_the_cap():
     b = _budget(spent=9.99, per_copy=None, open_jobs=3)
     assert b.reserve_usd == 0.0
-    assert [d.decision for d in tf.plan([_copy(1), _copy(2)], "N", b)] == [tf.QUEUED, tf.QUEUED]
-    assert [d.decision for d in tf.plan([_copy(1)], "N", _budget(spent=10.0, per_copy=None))] == [tf.OVER_CAP]
+    assert [d.decision for d in tf.plan([_copy(1), _copy(2)], {"2": "N"}, b)] == [tf.QUEUED, tf.QUEUED]
+    assert [d.decision for d in tf.plan([_copy(1)], {"2": "N"}, _budget(spent=10.0, per_copy=None))] == [tf.OVER_CAP]
 
 
 def test_budget_numbers():
@@ -105,7 +106,7 @@ def test_month_starts_cross_the_year():
 
 def test_summary_lists_every_decided_copy_by_id_and_no_text():
     decisions = tf.plan([_copy(1), _copy(2, edit_source="tenant_edit"), _copy(3, fs_render="NEW FACTS")],
-                        "NEW FACTS", _budget())
+                        {"2": "NEW FACTS"}, _budget())
     out = tf.summary(decisions, _budget(), tour_id=TOUR, now=NOW)
     assert out["decided"] == [c["version_id"] for c in (_copy(1), _copy(2), _copy(3))]
     assert out["counts"] == {"inactive": 0, "in_flight": 0, "locked": 1, "unchanged": 1, "over_cap": 0, "queued": 1}
@@ -332,10 +333,10 @@ def test_a_failed_follow_never_fails_the_fan_out():
 def test_the_wave_report_layer_lists_locked_and_waiting_copies_and_counts_each_copy_once():
     from services.waves import report
 
-    first = tf.summary(tf.plan([_copy(1), _copy(2, edit_source="tenant_edit")], "N", _budget()),
+    first = tf.summary(tf.plan([_copy(1), _copy(2, edit_source="tenant_edit")], {"2": "N"}, _budget()),
                        _budget(), tour_id=TOUR, now=NOW)
     first["locked"][0]["notified"] = True
-    later = tf.summary(tf.plan([_copy(1, status="pending")], "N", _budget()), _budget(), tour_id=TOUR, now=NOW)
+    later = tf.summary(tf.plan([_copy(1, status="pending")], {"2": "N"}, _budget()), _budget(), tour_id=TOUR, now=NOW)
     rows = [{"what": "follow", "tour_id": TOUR, "follow": json.dumps(first), "status": None, "cost_usd": 0},
             {"what": "follow", "tour_id": TOUR, "follow": later, "status": None, "cost_usd": 0},
             {"what": "job", "tour_id": TOUR, "follow": None, "status": "succeeded", "cost_usd": 0.21},
