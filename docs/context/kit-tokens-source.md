@@ -61,6 +61,13 @@ Eight status roles are references because they are equal on purpose, in both the
 (purple), `neutral-text` (neutral-fg). Two colours that only happen to be equal stay two values: `danger-soft` and
 `red-soft` are the same in light and differ in dark.
 
+## Figma variables
+
+The same command writes `frontend/design-tokens/figma/`: the light and dark theme files (one collection, two modes) and
+the theme-free scale. The [README](../../frontend/design-tokens/figma/README.md) there has the import steps, what the
+import needs, and the tokens a Figma variable cannot hold (shadows, easing, fluid sizes, percentages). The flow is one
+way, code to Figma. `lib/kitTokensFigma.mjs` makes the files and `lib/kitTokensFigma.test.mjs` checks them.
+
 ## Code and checks
 
 - `frontend/lib/kitTokens.mjs`: the reader, the checks and the writer. Node only, no package: the contrast test runs
