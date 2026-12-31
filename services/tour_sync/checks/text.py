@@ -37,6 +37,9 @@ PAGE_DAYS = r"""days AS (
 # consecutive days cut into spans of MOST_DAYS, a trailing span shorter than LEAST_DAYS joins the one before; a span
 # needs LEAST_DAYS days and LEAST_PLACES places). The moments are the rows run_route_detection reads (ranked, not
 # excluded, current; the first day of the Segment's live atoms in that tour: run_route_detection's own read).
+# A journey also names its hub (the family of tours that share it). Which tours form a family is found in code
+# (route_detection.families), so the check compares what one row must agree on: the hub's name is the one of its hub,
+# and all journeys of a tour sit in one hub (run_route_detection gives a tour one family). AA-1488
 # S315: the first version joined a day table built from a MATERIALIZED moment CTE back to that CTE. atom_ranking is
 # rewritten by every recompute, so its statistics are often stale; the planner then guessed 1 moment for ~17,000, ran
 # that join as a nested loop that sorted and windowed every moment again for each moment, and the check never
@@ -330,13 +333,33 @@ CHECKS: tuple[Check, ...] = (
           "A journey of a tour is not the one its moments give today.",
           "Một hành trình của tour không phải là hành trình mà các khoảnh khắc hôm nay tạo ra.",
           f"""WITH {ROUTE_WANT},
-              have AS (SELECT tour_id, first_day::int AS f, last_day::int AS l, ordered_segment_ids AS ids
-                         FROM acp_contract.route WHERE superseded_at IS NULL)
-              SELECT count(DISTINCT COALESCE(w.tour_id, h.tour_id))::int AS n,
-                     {examples("COALESCE(w.tour_id, h.tour_id)")}
-                FROM want w FULL JOIN have h ON h.tour_id = w.tour_id AND h.f = w.f AND h.l = w.l
-               WHERE w.tour_id IS NULL OR h.tour_id IS NULL OR h.ids IS DISTINCT FROM w.ids""",
+              have AS (SELECT tour_id, first_day::int AS f, last_day::int AS l, ordered_segment_ids AS ids,
+                              hub_id, hub_name
+                         FROM acp_contract.route WHERE superseded_at IS NULL),
+              bad AS (SELECT COALESCE(w.tour_id, h.tour_id) AS tour_id
+                        FROM want w FULL JOIN have h ON h.tour_id = w.tour_id AND h.f = w.f AND h.l = w.l
+                       WHERE w.tour_id IS NULL OR h.tour_id IS NULL OR h.ids IS DISTINCT FROM w.ids
+                      UNION SELECT h.tour_id FROM have h JOIN acp_contract.hub hb ON hb.hub_id = h.hub_id
+                             WHERE hb.hub_name <> h.hub_name
+                      UNION SELECT h.tour_id FROM have h GROUP BY h.tour_id
+                            HAVING count(DISTINCT h.hub_id) + max((h.hub_id IS NULL)::int) > 1)
+              SELECT count(*)::int AS n, {examples("bad.tour_id")} FROM bad""",
           RECOMPUTE),
+    Check("tour_without_route", "routes", INFO,
+          "A tour with facts on two or more days and at two or more places has no journey.",
+          "Tour có dữ kiện ở từ hai ngày và hai địa danh trở lên nhưng chưa có hành trình nào.",
+          f"""WITH {LIVE}, {ACTIVE}, span AS (
+                SELECT l.tour_id FROM live l JOIN act a ON a.tour_id = l.tour_id
+                 WHERE a.itinerary_day IS NOT NULL AND btrim(COALESCE(a.place, '')) <> '' GROUP BY l.tour_id
+                HAVING count(DISTINCT a.itinerary_day) >= {LEAST_DAYS}
+                   AND count(DISTINCT lower(btrim(a.place))) >= {LEAST_PLACES})
+              SELECT count(*)::int AS n, {examples("s.tour_id")} FROM span s
+               WHERE NOT EXISTS (SELECT 1 FROM acp_contract.route r WHERE r.tour_id = s.tour_id
+                                    AND r.superseded_at IS NULL)""",
+          Repair("job", "recompute", "The next platform recompute makes the journeys ($0). A tour that stays on the "
+                 "list has no ranked moments on two days in a row: look at the facts of its days.",
+                 "Lượt tính lại toàn nền kế tiếp tạo hành trình ($0). Tour nào vẫn còn trong danh sách là chưa có "
+                 "khoảnh khắc được xếp hạng ở hai ngày liền nhau: xem lại dữ kiện của từng ngày.")),
 )
 
 __all__ = ["CHECKS"]
