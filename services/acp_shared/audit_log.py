@@ -118,6 +118,9 @@ class PlatformAuditAction:
     # resource_type "destination", resource_id the place id; details: before / after (photo ids, null = the automatic
     # cover), undo, auto_url (the stored cover before the running chain of choices), url_before / url_after.
     PHOTO_PLACE_COVER_CHOSEN = "photo_place_cover.chosen"
+    # AA-1494 — a person undid one tour import. resource_type "tour_import", resource_id its batch; details: the removed
+    # tour ids, the kept ones with the reason, the rows taken out of Duplicate Review (no names).
+    TOUR_IMPORT_UNDONE = "tour_import.undone"
     # S279 thresholds L1 (CIS 407) — the settings registry (Platform › Settings): a value proposed, approved (details:
     # before / after, self_approved), rejected. resource_type "setting", resource_id the key (tenant rows: key@tenant).
     SETTING_PROPOSED = "settings.value_proposed"

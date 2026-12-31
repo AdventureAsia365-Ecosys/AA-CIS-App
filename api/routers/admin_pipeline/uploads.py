@@ -1,5 +1,5 @@
 # api/routers/admin_pipeline/uploads.py — S0 upload routes: upload URL, ingest, staging decisions, raw tour
-# lifecycle, upload history.
+# lifecycle. The import history lives in import_history.py.
 # Moved verbatim out of the single admin_pipeline.py module (AA-1097); see __init__.py.
 
 import asyncio
@@ -15,7 +15,8 @@ from api.routers.admin import verify_admin_secret
 from shared.aws_client.bronze import bronze_bucket
 from shared.tour_liveness import SOURCE_NOT_LIVE, source_not_live_message, source_state
 
-from api.routers.admin_pipeline._publish import hold_for_approval_of, refuse_live_change, refuse_replacing
+from api.routers.admin_pipeline._publish import (
+    hold_for_approval_of, refuse_live_change, refuse_replacing, request_actor)
 from api.routers.admin_pipeline._shared import IngestS3Request, UploadUrlRequest, UploadUrlResponse, logger, router
 from api.services import content_publish_gate as _held_gate
 from services.content_generation import tour_draft as td
@@ -78,10 +79,11 @@ def _match_pairs(req: IngestS3Request) -> list[dict]:
     return [m.model_dump() for m in req.matches or []]
 
 
-async def _commit_upload(process_file, bucket: str, req: IngestS3Request) -> dict:
+async def _commit_upload(process_file, bucket: str, req: IngestS3Request, request: Request) -> dict:
     """The Commit of an upload with the preview's tab choice; the parser's refusals are a 422 (AA-1415)."""
     try:
-        return await process_file(bucket, req.s3_key, seo_mode=req.seo_mode, tabs=req.tabs, matches=_match_pairs(req))
+        return await process_file(bucket, req.s3_key, seo_mode=req.seo_mode, tabs=req.tabs, matches=_match_pairs(req),
+                                  imported_by=request_actor(request))
     except upload_limits.FileTooLarge as e:   # AA-1307: the object changed after the route checked it
         raise HTTPException(status_code=413, detail=str(e))
     except ValueError as e:
@@ -183,7 +185,7 @@ async def ingest_s3(
 
     # ── dry_run=False: insert raw_sources + raw_tours, no pipeline trigger ────
     from services.ingestion.handler import process_file
-    result = await _commit_upload(process_file, _bucket, req)
+    result = await _commit_upload(process_file, _bucket, req, request)
     if result.get("status") == "skipped_duplicate":
         return {"status": "duplicate", "batch_id": None, "tour_count": 0}
 
@@ -585,7 +587,6 @@ async def decide_staging(
     if body.decision not in VALID:
         raise HTTPException(status_code=400, detail=f"decision must be one of {VALID}")
     if body.decision == "merge":   # AA-1146 T1: field by field into the existing tour, hand edits win
-        from api.routers.admin_pipeline._publish import request_actor
         return await _decide_merge(request, staging_id, body, request_actor(request))
     from services.tour_lifecycle import LifecycleError, deleted_key_info, key_of, restore_source, run_after_commit
     from services.tour_lifecycle import supersede as _supersede
@@ -722,60 +723,3 @@ async def soft_delete_raw_tour(
     await run_after_commit(pool, outcome)
     logger.info("tour_soft_deleted", tour_id=tour_id, deleted_by=x_deleted_by)
     return {"tour_id": outcome.tour_id, "source_status": "trashed", "lifecycle": outcome.summary()}
-
-
-# ── GET /admin/upload-history ─────────────────────────────────────────────────
-
-def _count_parse_errors(parse_errors) -> int:
-    if not parse_errors:
-        return 0
-    if isinstance(parse_errors, list):
-        return len(parse_errors)
-    if isinstance(parse_errors, dict):
-        return sum(len(v) if isinstance(v, list) else 1 for v in parse_errors.values())
-    try:
-        import json as _j
-        parsed = _j.loads(parse_errors)
-        return len(parsed) if isinstance(parsed, list) else 0
-    except Exception:
-        return 0
-
-
-@router.get("/upload-history")
-async def get_upload_history(request: Request, x_admin_secret: str = Header(None)):
-    verify_admin_secret(x_admin_secret)
-    pool = request.app.state.pool
-    async with pool.acquire() as conn:
-        # AA-344: LEFT JOIN shared.pipeline_runs on batch_id to surface the real
-        # landed/dropped counts (migration 091, AA-343 Part C) alongside row_count (the
-        # PARSED count only — the number that misleadingly read "30" while only 16 rows
-        # actually landed, AA-343 P1.3). LEFT JOIN (not JOIN): any source ingested before
-        # migration 091, or whose batch_id has no matching pipeline_runs row, must still
-        # show up in Upload History with rows_landed/rows_dropped simply NULL — degrade
-        # gracefully, per the issue's own proposal, not drop the row.
-        sources = await conn.fetch("""
-            SELECT rs.id::text, rs.filename, rs.file_size_kb, rs.row_count, rs.parsed_at,
-                   rs.parse_errors, rs.batch_id::text,
-                   pr.ingest_details->>'rows_landed'  AS rows_landed,
-                   pr.ingest_details->>'rows_dropped' AS rows_dropped
-            FROM silver_aa_internal.raw_sources rs
-            LEFT JOIN shared.pipeline_runs pr ON pr.batch_id = rs.batch_id
-            WHERE rs.tenant_id = '00000000-0000-0000-0000-000000000001'::uuid
-            ORDER BY rs.parsed_at DESC LIMIT 20
-        """)
-    return {
-        "sources": [
-            {
-                "id":                s["id"],
-                "filename":          s["filename"],
-                "file_size_kb":      float(s["file_size_kb"]) if s["file_size_kb"] else None,
-                "row_count":         s["row_count"],
-                "rows_landed":       int(s["rows_landed"]) if s["rows_landed"] is not None else None,
-                "rows_dropped":      int(s["rows_dropped"]) if s["rows_dropped"] is not None else None,
-                "parsed_at":         str(s["parsed_at"]) if s["parsed_at"] else None,
-                "parse_error_count": _count_parse_errors(s["parse_errors"]),
-                "batch_id":          s["batch_id"],
-            }
-            for s in sources
-        ],
-    }

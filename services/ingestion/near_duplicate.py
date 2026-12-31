@@ -265,6 +265,7 @@ _FIELDS = ("tour_id", "src_name", "provider", "country", "duration", "src_itiner
 # AA-986 L2 (Q6): trashed rows are candidates too. A trashed row whose key has no live version carries
 # key_deleted_at (the re-upload of a deleted tour is staged for Restore / Create a new tour, never silently a new
 # tour); a trashed row of a key that is still live is skipped (the live version is the candidate).
+# AA-1494: a tour an import undo took away (tour_lifecycle UNDO_MARK) is no candidate: the undone file is new again.
 # AA-1488: every provider; an older version of a live key answers the id of the live version, the one Duplicate Review
 # shows and replaces. AA-1491: every country, read once per file (a workbook of many tabs needs them all anyway).
 _CANDIDATES_SQL = """
@@ -281,6 +282,7 @@ _CANDIDATES_SQL = """
          LIMIT 1) live ON true
     WHERE rt.tenant_id = $1::uuid
       AND (NOT (rt.source_status = 'trashed' OR rt.deleted_at IS NOT NULL) OR live.tour_id IS NULL)
+      AND NOT (rt.source_status = 'trashed' AND rt.deleted_by IS NOT DISTINCT FROM 'import_undo')
 """
 
 

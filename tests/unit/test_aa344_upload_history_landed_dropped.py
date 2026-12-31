@@ -20,7 +20,10 @@ from api.routers import admin as admin_module
 
 def _make_request(rows):
     conn = AsyncMock()
-    conn.fetch = AsyncMock(return_value=rows)
+    # AA-1494: the columns an import of before it answers as null
+    conn.fetch = AsyncMock(return_value=[{"tabs": None, "undo": None, "imported_by": None, "recorded": False,
+                                          "status": None, **r} for r in rows])
+    conn.fetchval = AsyncMock(return_value=len(rows))
     pool = MagicMock()
     pool.acquire.return_value.__aenter__.return_value = conn
     pool.acquire.return_value.__aexit__.return_value = False
@@ -40,7 +43,8 @@ class TestAA344UploadHistoryLandedDropped:
             "rows_landed": "16", "rows_dropped": "14",
         }
         request = _make_request([row])
-        result = await admin_pipeline.get_upload_history(request, x_admin_secret="test-secret")
+        result = await admin_pipeline.get_upload_history(request, page=1, page_size=20, q=None, since=None,
+                                                        x_admin_secret="test-secret")
 
         s = result["sources"][0]
         assert s["row_count"] == 30
@@ -58,7 +62,8 @@ class TestAA344UploadHistoryLandedDropped:
             "rows_landed": None, "rows_dropped": None,
         }
         request = _make_request([row])
-        result = await admin_pipeline.get_upload_history(request, x_admin_secret="test-secret")
+        result = await admin_pipeline.get_upload_history(request, page=1, page_size=20, q=None, since=None,
+                                                        x_admin_secret="test-secret")
 
         s = result["sources"][0]
         assert s["row_count"] == 42
@@ -74,7 +79,8 @@ class TestAA344UploadHistoryLandedDropped:
             "rows_landed": "20", "rows_dropped": "0",
         }
         request = _make_request([row])
-        result = await admin_pipeline.get_upload_history(request, x_admin_secret="test-secret")
+        result = await admin_pipeline.get_upload_history(request, page=1, page_size=20, q=None, since=None,
+                                                        x_admin_secret="test-secret")
 
         s = result["sources"][0]
         assert s["rows_dropped"] == 0

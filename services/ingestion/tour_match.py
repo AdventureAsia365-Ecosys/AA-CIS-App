@@ -46,6 +46,7 @@ LEFT JOIN LATERAL (
        AND k.source_status = 'active' AND k.deleted_at IS NULL
      LIMIT 1) live ON true
 WHERE rt.tenant_id = $1::uuid
+  AND NOT (rt.source_status = 'trashed' AND rt.deleted_by IS NOT DISTINCT FROM 'import_undo')   -- AA-1494: UNDO_MARK
   AND lower(trim(rt.src_name)) = $2
   AND (lower(trim(coalesce(rt.provider, ''))) = $3
        OR $4::text IS NULL OR rt.country IS NULL OR rt.country_raw_unresolved IS NOT NULL

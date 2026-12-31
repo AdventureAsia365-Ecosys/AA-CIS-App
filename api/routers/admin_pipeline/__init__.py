@@ -23,6 +23,7 @@ Parts (each under the 800-line file ratchet of .github/code-health.json):
   billing         /admin/billing
   review_days     AA-1375/1377: the Review Queue's per-day findings and its Publish to Master (last: it imports drafts)
   staff_notes     AA-1488: the note of a waiting row (Review Queue, Duplicate Review)
+  import_history  AA-1494: the imports of Import tours, the CSV report of one and its undo
   review_assign   AA-1368: the Review Queue's reviewer picker and assign (one or many rows, a due date)
   review_batch    AA-1410 follow-up: approve the "would have published" rows of held S1 runs in one click
   review_sentences AA-1428: the before / after of removing one sentence from a review's text (writes nothing)
@@ -48,13 +49,14 @@ from api.routers.admin_pipeline import _shared, _engine, _revalidate, _publish  
 from api.routers.admin_pipeline import (  # noqa: F401  route parts, in the original route order
     runs, uploads, tours, review, versions, tour_detail, drafts, fact_drafts, metrics, brands, brand_identity, billing,
     review_days, review_assign, review_batch, sheet_backfill, review_sentences, review_sync,
-    rewrite_runs, staff_notes,
+    rewrite_runs, staff_notes, import_history,
 )
 from api.routers.admin_pipeline._shared import router
 
 _PARTS = (_shared, _engine, _revalidate, _publish, runs, uploads, tours, review, versions, tour_detail, drafts,
           fact_drafts, metrics, brands, brand_identity, billing, review_days, review_assign, review_batch,
-          sheet_backfill, review_sentences, review_sync, rewrite_runs, staff_notes)
+          sheet_backfill, review_sentences, review_sync, rewrite_runs, staff_notes,
+          import_history)
 
 for _part in _PARTS:
     for _name, _value in vars(_part).items():

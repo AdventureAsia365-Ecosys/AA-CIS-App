@@ -1255,6 +1255,14 @@
     "capability": null,
     "module": "api.routers.admin_pipeline"
   },
+  "GET /admin/upload-history/{batch_id}/report.csv": {
+    "capability": null,
+    "module": "api.routers.admin_pipeline"
+  },
+  "GET /admin/upload-history/{batch_id}/undo-preview": {
+    "capability": null,
+    "module": "api.routers.admin_pipeline"
+  },
   "GET /admin/upload-limits": {
     "capability": null,
     "module": "api.routers.admin_pipeline"
@@ -2394,6 +2402,10 @@
   "POST /admin/trip-pages/{tour_id}/publish": {
     "capability": "master.admin",
     "module": "api.routers.v1_trip_page"
+  },
+  "POST /admin/upload-history/{batch_id}/undo": {
+    "capability": "content.write",
+    "module": "api.routers.admin_pipeline"
   },
   "POST /admin/upload-staging/{staging_id}/decide": {
     "capability": "content.write",

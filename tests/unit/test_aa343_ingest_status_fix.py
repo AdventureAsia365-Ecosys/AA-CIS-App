@@ -120,6 +120,8 @@ async def test_t1_success_leaves_status_ingesting_and_writes_ingest_details():
     details_calls = _pipeline_runs_calls(conn_main, "ingest_details")
     assert len(details_calls) == 1
     written = json.loads(details_calls[0].args[2])
+    assert [x["result"] for x in written.pop("rows")] == ["new"]      # AA-1494: one line per row
+    assert written.pop("imported_by") is None and isinstance(written.pop("tabs"), list)
     assert written == {"rows_parsed": 1, "rows_landed": 1, "rows_dropped": 0, "drops": [], "skipped": [],
                        "checks": []}
 

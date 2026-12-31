@@ -58,6 +58,17 @@
   every photo with its role (chosen cover, in-article, hand-set); making an older version live takes them back. After the
   commit one `photo_match` run per country is queued. The answer of `decide` names it in `carried`. Highlights, links
   and activities are stored as a JSON list by every insert (`raw_tour_repository.list_json`).
+- **A0 import history** (AA-1494, `api/routers/admin_pipeline/import_history.py`): `GET /admin/upload-history` is paged and
+  names the chosen tabs and the person. A save keeps one line per row of the chosen tabs in
+  `pipeline_runs.ingest_details.rows` (name, SKU of the sheet, tab, row, result, reason codes, tour id; never a price, a
+  supplier or a contact); `.../{batch_id}/report.csv` is those lines (`services/ingestion/import_report.py`).
+- **A0 undo of one import** (AA-1494, `services/ingestion/import_undo.py`): `GET .../{batch_id}/undo-preview` counts first,
+  `POST .../{batch_id}/undo` (`content.write`, as the delete of one tour) trashes the new tours nobody rewrote, edited or
+  published, in one transaction with one audit row (`tour_import.undone`), and lists the others with the reason. A replaced
+  tour is never undone: the list has the id of the old version. A tour that was never published is in no `catalog.*` view,
+  so Booking and TripPlanner cannot use it. The undecided rows leave Duplicate Review, the file may be imported again, and
+  the import does not hold a row against a tour an undo removed (`raw_tours.deleted_by` = `import_undo`). Allowed for
+  `cis.content.upload.undo_days` (30) days; an import of before this change has no lines, so no report and no undo.
 - **A0 preview** (AA-1415, `services/ingestion/upload_preview.py`): the dry run of `POST /admin/ingest-s3` decides each
   row with the function of Commit (`RowPlacer`) and answers four lists with their counts: `tours` / `ready_count` (saved),
   `warning_tours` / `warning_count` (saved with an empty price, duration or country), `review_tours` / `review_count` (held

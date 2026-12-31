@@ -28,12 +28,13 @@ from .service import (
     supersede,
     trash_master,
 )
+from .withdraw import UNDO_MARK, withdraw_new_sources
 
 __all__ = [
-    "LifecycleError", "Outcome", "PREVIEW_ACTIONS", "SOURCE_HAND_MADE", "activate_master", "deleted_key_info",
-    "hand_made_versions", "insert_new_sources", "key_is_hand_made",
+    "LifecycleError", "Outcome", "PREVIEW_ACTIONS", "SOURCE_HAND_MADE", "UNDO_MARK", "activate_master",
+    "deleted_key_info", "hand_made_versions", "insert_new_sources", "key_is_hand_made",
     "key_of", "key_was_published", "open_batch", "pause_master", "policy_hold", "preview", "publish",
     "recompute_after_status_change",
     "restore_master", "restore_source", "retire_source", "run_after_commit", "served_state", "set_active",
-    "supersede", "trash_master",
+    "supersede", "trash_master", "withdraw_new_sources",
 ]
