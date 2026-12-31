@@ -142,6 +142,8 @@ jobs:
       # All values reach `run:` through env (never `${{ }}` interpolation inside the script).
       - name: Find PR for the deployed sha
         if: always()
+        continue-on-error: true # a note for people: never a reason to roll back
+        timeout-minutes: 2
         id: findpr
         env:
           GH_TOKEN: ${{ github.token }}
@@ -154,6 +156,8 @@ jobs:
 
       - name: Comment smoke result on the PR
         if: always() && steps.findpr.outputs.pr != ''
+        continue-on-error: true # a note for people: never a reason to roll back
+        timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -280,6 +284,8 @@ jobs:
 
       - name: Find PR for the deployed sha
         if: always()
+        continue-on-error: true # a note for people: never a reason to roll back
+        timeout-minutes: 2
         id: findpr
         env:
           GH_TOKEN: ${{ github.token }}
@@ -292,6 +298,8 @@ jobs:
 
       - name: Comment the signed-in smoke result on the PR
         if: always() && steps.findpr.outputs.pr != ''
+        continue-on-error: true # a note for people: never a reason to roll back
+        timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
