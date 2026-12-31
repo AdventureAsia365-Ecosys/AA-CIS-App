@@ -2,7 +2,7 @@
 // AA-1038 R5 slice 3 — the runtime brand-token layer (app/_kit/core/brandTheme.ts, root ADR 0016 amendment): a tenant
 // theme (kit token -> #rrggbb) becomes one CSS block over the `--aa-*` variables of tokens.css. Run: npm run test:unit.
 //
-// Checks: the kit values brandTheme.ts checks against equal tokens.css; only the accent family is themable and only
+// Checks: the kit values brandTheme.ts checks against equal the tokens source; only the accent family is themable and only
 // hex values count; a readable tenant accent is applied with a picked label colour; a pair under its WCAG threshold
 // drops the tenant's token (the kit value comes back); the dark theme takes the accent only when it keeps 3:1 on the
 // dark card; the CSS block has no quote, angle bracket or ampersand (it renders as <style> text) and is empty for no
@@ -15,12 +15,13 @@ import { test } from "node:test";
 import { BRAND_PAIRS, BRAND_TOKENS, BUTTON_FILL_MIX, KIT_DARK_CARD, KIT_LIGHT, NEUTRAL_TENANT_THEME, brandThemeCss,
   buttonFill, contrast, mixHex, onColour, resolveBrandTheme, tenantTheme } from "../app/_kit/core/brandTheme.ts";
 import { TOKENS_PROFILE } from "../app/_kit/core/check-kit-copy.mjs";
-import { readThemeTokens } from "./contrast.mjs";
+import { readSourceThemes } from "./contrast.mjs";
+import { loadSources } from "./kitTokens.mjs";
 
-const css = readFileSync(new URL("../app/_kit/core/tokens.css", import.meta.url), "utf8");
-const themes = readThemeTokens(css);
+// The kit values, from the tokens source (AA-1298; kitTokensSource.test.mjs holds tokens.css equal to it).
+const themes = readSourceThemes(loadSources());
 
-test("the kit values brandTheme.ts checks against are tokens.css's", () => {
+test("the kit values brandTheme.ts checks against are the tokens source's", () => {
   for (const [token, value] of Object.entries(KIT_LIGHT)) {
     assert.equal(themes.light[token].toLowerCase(), value, token);
   }

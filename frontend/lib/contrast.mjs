@@ -1,7 +1,10 @@
 // frontend/lib/contrast.mjs
 // AA-994 S1b — WCAG 2.x contrast of the kit tokens (app/_kit/core/tokens.css), ported from AA-TripPlanner-Web
 // lib/contrast.ts (AA-837, AA-995) when the token set moved into the kit core (root ADR 0016 decision 4).
-// Pure functions, no imports; lib/tokensContrast.test.mjs uses them.
+// Pure functions; lib/tokensContrast.test.mjs uses them. The one import is the reader of the tokens source (AA-1298),
+// Node only: the contrast test runs before npm ci.
+
+import { cssValues, readModel } from "./kitTokens.mjs";
 
 /** "#DB9628" / "#fff" → [r, g, b] 0-255; null for anything else (rgba(), var(), names). */
 export function parseHex(value) {
@@ -97,10 +100,8 @@ export function resolveRole(expr, theme) {
   throw new Error(`role form not understood: ${expr}`);
 }
 
-/** readThemeTokens plus the role tier resolved in each theme (a role name never shadows a theme token). */
-export function readResolvedTokens(css) {
-  const themes = readThemeTokens(css);
-  const roles = readRoleTokens(css);
+/** The role tier resolved in each theme and added to it (a role name never shadows a theme token). */
+function withRoles(themes, roles) {
   for (const theme of Object.values(themes)) {
     for (const [name, expr] of Object.entries(roles)) {
       if (name in theme) throw new Error(`role --aa-${name} is also a theme token`);
@@ -108,6 +109,25 @@ export function readResolvedTokens(css) {
     }
   }
   return themes;
+}
+
+/** readThemeTokens plus the role tier resolved in each theme. */
+export function readResolvedTokens(css) {
+  return withRoles(readThemeTokens(css), readRoleTokens(css));
+}
+
+// ── AA-1298: the same maps read from the tokens source (kitTokens.mjs loadSources()) ────────────────────────────
+// lib/kitTokensSource.test.mjs holds the two readers equal, so a pair has one ratio whichever file it is read from.
+
+/** readThemeTokens over the source files. */
+export function readSourceThemes(sources) {
+  const model = readModel(sources);
+  return { light: cssValues(model, "light"), dark: cssValues(model, "dark") };
+}
+
+/** readResolvedTokens over the source files. */
+export function readSourceTokens(sources) {
+  return withRoles(readSourceThemes(sources), cssValues(readModel(sources), "roles"));
 }
 
 // ── AA-1232: colour difference for the chart palette ────────────────────────────────────────────────────────────

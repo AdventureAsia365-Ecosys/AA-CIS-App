@@ -10,12 +10,14 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
-  CVD_KINDS, compositeOver, contrastRatio, deltaE2000, labOf, parseHex, parseRgba, readResolvedTokens, readRoleTokens,
+  CVD_KINDS, compositeOver, contrastRatio, deltaE2000, labOf, parseHex, parseRgba, readRoleTokens, readSourceTokens,
 } from "./contrast.mjs";
+import { loadSources } from "./kitTokens.mjs";
 
 const css = readFileSync(new URL("../app/_kit/core/tokens.css", import.meta.url), "utf8");
-// The theme blocks plus the role tier (AA-1227) resolved in each theme.
-const themes = readResolvedTokens(css);
+// The values come from the tokens source, design-tokens/*.json (AA-1298; kitTokensSource.test.mjs holds tokens.css equal
+// to it): the theme tokens plus the role tier (AA-1227) resolved in each theme. The tests on the CSS form read `css`.
+const themes = readSourceTokens(loadSources());
 const round = (x) => Math.round(x * 100) / 100;
 
 // [text token, background token], without the --aa- prefix.

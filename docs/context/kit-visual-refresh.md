@@ -28,6 +28,7 @@ token in `core/tokens.css`: no page sets a colour, a shadow or a gradient of its
 ## Role tokens
 
 Defined in both theme blocks of `tokens.css`; `K` in `tokens.ts` names them for inline styles.
+Their values come from `frontend/design-tokens/` ([UI kit tokens source](kit-tokens-source.md)).
 
 | Token | `K` | Use |
 |---|---|---|
