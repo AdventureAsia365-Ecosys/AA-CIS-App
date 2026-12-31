@@ -178,7 +178,7 @@ export default function JobDrawer({ jobId, refetchMs, expectedOf, workerAlive, m
   const active = job ? job.status === "queued" || job.status === "running" : false;
   const { data: llm } = useQuery({
     queryKey: ["job-llm", jobId, active],
-    queryFn: () => apiGet<LlmCalls>(`/api/admin/job-runner/jobs/${jobId}/llm-calls?limit=200`, { admin: true }),
+    queryFn: () => apiGet<LlmCalls>(`/api/admin/job-runner/jobs/${encodeURIComponent(jobId)}/llm-calls?limit=200`, { admin: true }),
     enabled: !!job,
     refetchInterval: active ? refetchMs : false,
     refetchIntervalInBackground: false,

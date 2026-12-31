@@ -6,6 +6,7 @@
 // technical-constant: a protocol bound, GET /admin/search answers nothing to fewer (MIN_Q_LEN in admin_search.py)
 export const SEARCH_MIN_CHARS = 2;
 /** How long the typing pauses before the search is asked. */
+// technical-constant: a typing pause, UI only
 export const SEARCH_DEBOUNCE_MS = 200;
 
 export const JOBS_PATH = "/admin/jobs";

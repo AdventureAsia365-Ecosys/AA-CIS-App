@@ -30,7 +30,7 @@ export interface Job {
 /** One job with its payload and result: the drawer and the retry link read it under one key. */
 export const jobQuery = (id: string) => ({
   queryKey: ["job", id],
-  queryFn: () => apiGet<Job>(`/api/admin/job-runner/jobs/${id}`, { admin: true }),
+  queryFn: () => apiGet<Job>(`/api/admin/job-runner/jobs/${encodeURIComponent(id)}`, { admin: true }),
 });
 
 export interface JobLinks {

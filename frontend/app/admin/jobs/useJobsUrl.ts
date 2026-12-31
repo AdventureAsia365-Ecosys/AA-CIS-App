@@ -37,7 +37,7 @@ export function useJobsUrl({ search, onUrl, retry }: { search: string; onUrl: ()
       if (latest.current.mayRetry && canRetry(job)) latest.current.retry(job);
       else toast.error(t("retryNotOffered"));
     } catch (e) {
-      toast.error(t("retryFailed", e instanceof Error ? e.message : String(e)));
+      toast.error(t("retryNotRead", e instanceof Error ? e.message : String(e)));
     }
   }
 
