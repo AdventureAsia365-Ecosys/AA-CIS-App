@@ -4,9 +4,9 @@ One command palette (Ctrl K / ⌘K) and one list of keyboard shortcuts (`?`) for
 code is in `frontend/app/_kit/core` of this repo; Booking and AA-Partner get byte-identical copies through the kit sync
 (root ADR 0016). See both in the kit gallery (admin Platform > UI kit), entry **Command palette and list of shortcuts**.
 
-**Status:** the CIS admin uses it (below). Booking, the CRM and the Content studio still open their own palettes until their
-adoption change; until then they import the names below from the `core/` files, because an app's barrel exports them in the
-change that deletes its local palette. `?` and its list already work in every ShellFrame.
+**Status:** the CIS admin (below) and the Booking staff admin use it. The CRM and the Content studio still open their own
+palettes until their adoption change; until then they import the names below from the `core/` files, because an app's barrel
+exports them in the change that deletes its local palette. `?` and its list already work in every ShellFrame.
 
 ## Register inside the shell
 
