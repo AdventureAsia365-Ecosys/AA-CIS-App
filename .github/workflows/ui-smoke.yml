@@ -123,6 +123,9 @@ jobs:
 
       - name: Upload smoke artifacts (screenshots + HTML report + axe records only — NO auth state)
         if: always()
+        # Evidence only: a failed or hanging upload must not turn the smoke red (the deploy would be rolled back).
+        continue-on-error: true
+        timeout-minutes: 3
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-smoke-${{ github.run_id }}
@@ -139,6 +142,8 @@ jobs:
       # All values reach `run:` through env (never `${{ }}` interpolation inside the script).
       - name: Find PR for the deployed sha
         if: always()
+        continue-on-error: true # a note for people: never a reason to roll back
+        timeout-minutes: 2
         id: findpr
         env:
           GH_TOKEN: ${{ github.token }}
@@ -151,6 +156,8 @@ jobs:
 
       - name: Comment smoke result on the PR
         if: always() && steps.findpr.outputs.pr != ''
+        continue-on-error: true # a note for people: never a reason to roll back
+        timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -263,6 +270,9 @@ jobs:
       # sign-in code. The axe records hold rule, normalised selector and hash only (the input of `axe-gate.mjs update`).
       - name: Upload smoke screenshots (NO report, NO auth state)
         if: always()
+        # Evidence only: a failed or hanging upload must not turn the smoke red (the deploy would be rolled back).
+        continue-on-error: true
+        timeout-minutes: 3
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-smoke-staff-${{ github.run_id }}
@@ -274,6 +284,8 @@ jobs:
 
       - name: Find PR for the deployed sha
         if: always()
+        continue-on-error: true # a note for people: never a reason to roll back
+        timeout-minutes: 2
         id: findpr
         env:
           GH_TOKEN: ${{ github.token }}
@@ -286,6 +298,8 @@ jobs:
 
       - name: Comment the signed-in smoke result on the PR
         if: always() && steps.findpr.outputs.pr != ''
+        continue-on-error: true # a note for people: never a reason to roll back
+        timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
