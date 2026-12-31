@@ -43,11 +43,15 @@ def _row_number(value) -> int | None:
     return n if n >= 1 else None
 
 
+def stored_tab(value) -> str | None:
+    """A tab name as ``raw_tours.source_tab`` keeps it: no space around it, 1..100 characters."""
+    return (value.strip()[:100] or None) if isinstance(value, str) else None
+
+
 def source_columns(data: dict) -> tuple:
     """(raw_data, source_tab, source_row_from, source_row_to) of a parsed tour, shaped for the CIS 545 checks: a tab
     name of 1..100 characters, a row range only when both ends are known and in order."""
-    tab = data.get("source_tab")
-    tab = tab.strip()[:100] if isinstance(tab, str) and tab.strip() else None
+    tab = stored_tab(data.get("source_tab"))
     lo, hi = _row_number(data.get("source_row_from")), _row_number(data.get("source_row_to"))
     if lo is None or hi is None or hi < lo:
         lo = hi = None

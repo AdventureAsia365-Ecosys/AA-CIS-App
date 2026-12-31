@@ -10,7 +10,7 @@ import structlog
 from urllib.parse import unquote_plus
 
 from .excel_parser import ExcelParser
-from . import match_list
+from . import import_report, match_list
 from .import_key import import_key, imported_before, release_failed
 from .upload_limits import check_stored_size, check_tours_to_save
 from shared.pg_connection import StableSavepointConnection
@@ -63,12 +63,16 @@ def _summarize_drops(insert_failures: list[dict]) -> list[dict]:
 
 
 async def _write_ingest_details(conn, batch_id: str, rows_parsed: int, rows_landed: int, drops: list[dict],
-                                skipped: list[dict] | None = None, checks: list[dict] | None = None):
+                                skipped: list[dict] | None = None, checks: list[dict] | None = None,
+                                rows: list[dict] | None = None, tabs: list[str] | None = None,
+                                imported_by: str | None = None):
     """Ingest-level landed/dropped diagnostics — deliberately NOT written into
     tours_passed/tours_failed (those carry different, already-live semantics downstream:
     tours_passed is recomputed to published-count on export, tours_failed is incremented for
     S1 quality failures — see migration 091). AA-1488: ``skipped`` names every row that was not saved,
-    with its reason. AA-1490: ``checks`` names the rows with a finding (the check and the cells, never the text)."""
+    with its reason. AA-1490: ``checks`` names the rows with a finding (the check and the cells, never the text).
+    AA-1494: ``rows`` is the import's line per row (import_report.py), ``tabs`` the chosen tabs, ``imported_by`` the
+    audit actor of the person."""
     details = {
         "rows_parsed":  rows_parsed,
         "rows_landed":  rows_landed,
@@ -78,6 +82,9 @@ async def _write_ingest_details(conn, batch_id: str, rows_parsed: int, rows_land
                          for x in skipped or []],
         "checks":       [{**{k: x.get(k) for k in ("src_name", "sku", "source_tab", "source_row_from", "outcome")},
                           "checks": {c["check"]: c["cells"] for c in x["checks"]}} for x in checks or []],
+        "rows":         rows or [],
+        "tabs":         tabs or [],
+        "imported_by":  imported_by,
     }
     await conn.execute("""
         UPDATE shared.pipeline_runs
@@ -148,6 +155,8 @@ async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id
     from services.ingestion.upload_preview import FileSkus, RowPlacer, check_entries, insert_failed_entry
     from services.tour_lifecycle import insert_new_sources
 
+    sheet_skus = [r.get("sku") for r in records]
+    sku_refused: list[int] = []   # indexes of the rows saved without their SKU
     placer = RowPlacer(conn, tenant_uuid, Checker(conn, tenant_uuid), listed)
     file_skus = FileSkus(conn)
     new_records: list[dict] = []
@@ -155,14 +164,17 @@ async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id
     skipped: list[dict] = []
     placements = await placer.place_all(records, jev_by_row)
     checks = check_entries(records, placements)      # before a refused SKU is taken off its row
-    for r, placed in zip(records, placements):
+    for i, (r, placed) in enumerate(zip(records, placements)):
         r["source_id"], r["batch_id"] = source_id, batch_id
         if placed.kind == "blocked":
             skipped.append(placed.entry)
         elif placed.kind == "review":
             held.append((r, placed))
         else:
+            before = len(file_skus.refused)
             await file_skus.admit(r)
+            if len(file_skus.refused) > before:
+                sku_refused.append(i)
             r.update(source_group_id=str(uuid.uuid4()), source_version=1, source_status="active")
             new_records.append(r)
 
@@ -181,7 +193,9 @@ async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id
     drops = _summarize_drops(failures + [{"identifier": x["src_name"], "reason": x["reason"]} for x in skipped])
     skipped += [insert_failed_entry(f.get("record") or {"src_name": f["identifier"]}, f["reason"]) for f in failures]
     return {"ids": ids, "staged_ids": staged_ids, "skipped": skipped, "failed": len(failures), "drops": drops,
-            "sku_refused": file_skus.refused, "checks": checks}
+            "sku_refused": file_skus.refused, "checks": checks,
+            "lines": import_report.lines(records, sheet_skus, placements,
+                                         [f["record"] for f in failures if f.get("record")], sku_refused)}
 
 
 async def _mark_failed(conn, batch_id: str, error: str) -> None:
@@ -198,7 +212,7 @@ async def _mark_failed(conn, batch_id: str, error: str) -> None:
 
 
 async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", tabs: list[str] | None = None,
-                       matches: list[dict] | None = None) -> dict:
+                       matches: list[dict] | None = None, imported_by: str | None = None) -> dict:
     """Download Excel từ S3, parse, insert bronze.raw_sources → bronze.raw_tours.
 
     AA-1415: ``tabs`` names the tabs to import (the Upload preview's choice); None = the tour tabs (template and
@@ -206,6 +220,8 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
 
     AA-1491: ``matches`` is the match list (match_list.py), pairs of a new SKU and an old tour id; a wrong line is
     refused before anything is written.
+
+    AA-1494: ``imported_by`` is the audit actor of the person (None: the S3 trigger); the import keeps one line per row.
 
     AA-1488: nothing is lost silently. The same file is "imported before" only with the same tabs (import_key.py); a row
     that looks like an existing tour waits in Duplicate Review; every skipped row is in ``skipped`` with its reason; the
@@ -234,6 +250,7 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
 
     # TD-2: Dedup check — skip if the same file was already imported with the same tabs (AA-1488)
     key = import_key(file_hash, parser.tabs)
+    chosen = [t.name for t in parser.tabs if t.selected]
 
     def _duplicate(existing) -> dict:
         logger.info("dedup_skip", file_hash=file_hash[:12], existing_id=str(existing["id"]),
@@ -284,14 +301,16 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
 
             if not records:
                 await source_repo.update_status(source_id, "skipped", row_count=0)
-                await _write_ingest_details(conn, batch_id, rows_parsed=0, rows_landed=0, drops=[])
+                await _write_ingest_details(conn, batch_id, rows_parsed=0, rows_landed=0, drops=[], tabs=chosen,
+                                            imported_by=imported_by)
                 return {"status": "skipped", "rows": 0, "source_id": str(source_id)}
 
             saved = await _save_rows(conn, tour_repo, tenant_uuid, batch_id, source_id, records, jev_by_row, listed)
             ids, staged_ids, skipped = saved["ids"], saved["staged_ids"], saved["skipped"]
             await source_repo.update_status(source_id, "done", row_count=len(ids) + len(staged_ids))
             await _write_ingest_details(conn, batch_id, rows_parsed=len(records), rows_landed=len(ids),
-                                        drops=saved["drops"], skipped=skipped, checks=saved["checks"])
+                                        drops=saved["drops"], skipped=skipped, checks=saved["checks"],
+                                        rows=saved["lines"], tabs=chosen, imported_by=imported_by)
         if skipped:
             logger.warning("ingest_rows_dropped", batch_id=batch_id, source_file=s3_key, rows_dropped=len(skipped),
                            drops=saved["drops"])

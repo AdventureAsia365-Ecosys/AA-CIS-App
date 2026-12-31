@@ -160,6 +160,8 @@ _exempt("makes smaller renditions of a stored photo; the photo's bytes do not de
 _exempt(_SELF, "api/routers/admin_tour_sync.py", "services/tour_sync/defs.py", "services/tour_sync/checks/people.py",
         "services/tour_sync/checks/photos.py", "services/tour_sync/checks/places.py",
         "services/tour_sync/checks/text.py")
+_exempt("reads the published version and the photos only to decide which new tours an import undo may take away",
+        "services/ingestion/import_undo.py", "services/tour_lifecycle/withdraw.py")
 
 
 def tables_read(source: str) -> set[str]:

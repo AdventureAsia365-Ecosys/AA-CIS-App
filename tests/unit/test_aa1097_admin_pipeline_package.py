@@ -28,7 +28,7 @@ def test_every_part_file_is_in_the_package_tuple():
 def test_one_router_with_every_route_on_it():
     assert all(getattr(p, "router", ap.router) is ap.router for p in _parts())
     routes = [r for r in ap.router.routes if isinstance(r, APIRoute)]
-    assert len(routes) == 87   # AA-1146: + draft (GET, PUT, DELETE, publish), unlock, raw-revisions, merge-preview,
+    assert len(routes) == 90   # AA-1146: + draft (GET, PUT, DELETE, publish), unlock, raw-revisions, merge-preview,
     #                            fact-draft (GET, DELETE, publish); AA-1375/1377: + review findings, review publish;
     #                            AA-1368: + review-queue reviewers, review-queue assign; AA-1409: + review-queue reopen;
     #                            AA-1410: + s1/daily-limit, review-queue/approve-batch;
@@ -38,7 +38,8 @@ def test_one_router_with_every_route_on_it():
     #                            AA-1488: + GET upload-staging (the imports with rows still waiting);
     #                            AA-1307: + upload-limits; AA-1305: + s1/runs (GET, POST), s1/runs/{run_id}/stop;
     #                            AA-1305 S325: - run-tour (every rewrite is a job);
-    #                            AA-1488: + the note of a waiting row (review-queue, upload-staging)
+    #                            AA-1488: + the note of a waiting row (review-queue, upload-staging);
+    #                            AA-1494: + the report, undo-preview and undo of one import
     assert all(r.path.startswith("/admin/") for r in routes)
 
 
