@@ -203,7 +203,7 @@
     autovacuum `scale_factor 0.02`, `threshold 50` (C5.1b as amended by AA-751). Changing the template =
     copy it to AA-Booking in the same session + one migration per owner.
   - Job kinds live in `services/jobs/` (`segment_research`, `tour_paa_backfill` — AA-1122, `t2_rewrite`, `t9_write`, `a3_atomize`,
-    `s1_seo_prefetch`, `photo_sync`, `photo_medium_backfill` — AA-995, `photo_destination_match` — AA-671, `photo_match` — AA-1414, `s1_rewrite`, `s1_batch_ingest`, `llm_batch` — AA-1076, `revalidate`, `recompute`,
+    `s1_seo_prefetch`, `photo_sync`, `photo_medium_backfill` — AA-995, `photo_destination_match` — AA-671, `photo_match` — AA-1414, `tour_import` — AA-1488 (a preview or a save of Import tours, safe to run again), `s1_rewrite`, `s1_batch_ingest`, `llm_batch` — AA-1076, `revalidate`, `recompute`,
     `place_cards_build`, `t7_slate`, `t8_angles`, and the place pipeline `place_extract`,
     `place_geocode`, `tour_graph_build` — AA-712, `place_shape`, `place_dedupe` — AA-847, `place_relocate` — AA-997, the five `retention_*` kinds — AA-825,
     `ops_alert_email` — AA-828, `data_erasure` — AA-839, the writing-memory kinds `writing_signal_backfill`,
@@ -241,7 +241,7 @@
   - **Retention (AA-825, migration 233, data standards DM-7 / C5.4)**: one background kind per log
     table in `services/jobs/retention_job.py` — `retention_llm_call_log` (180 d, daily rollup
     `shared.llm_call_daily`), `retention_tenant_api_usage` (90 d, monthly rollup
-    `shared.tenant_api_usage_monthly`), `retention_job` (succeeded 30 d; failed/cancelled/stopped_budget
+    `shared.tenant_api_usage_monthly`), `retention_job` (also drops import previews past `cis.content.upload.preview_keep_hours`; succeeded 30 d; failed/cancelled/stopped_budget
     90 d), `retention_decision_log` (180 d = Jev `CACHE_MAX_AGE_DAYS`; rows with a human `outcome`
     kept), `retention_cost_explorer_snapshot` (rows superseded by a newer fetch of the same day),
     `retention_llm_cassette` (AA-1186: the AI gateway's raw replies, 30 d, setting `cis.retention.llm_cassette_days`,

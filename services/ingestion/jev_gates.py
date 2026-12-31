@@ -21,6 +21,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Optional
 
+from services.ingestion.import_steps import CHECKING, Steps
 from shared.llm_client.decide import Decision, decide
 
 STAGE = "a0_ingest"
@@ -97,22 +98,26 @@ def verdict_from(decision: Decision, ask_country: bool) -> RowVerdict:
     return out
 
 
-async def assess_rows(rows: list[dict], pool, source: str) -> list[RowVerdict]:
+async def assess_rows(rows: list[dict], pool, source: str, steps: Optional[Steps] = None) -> list[RowVerdict]:
     """One verdict per row, in order. Never raises (decide() fails open)."""
     sem = asyncio.Semaphore(CONCURRENCY)
+    steps, answered = steps or Steps(), 0
 
     async def _one(row: dict) -> RowVerdict:
+        nonlocal answered
         state = _state(row)
         ask_country = not row.get("country")
         keys = [ROW_KIND_Q, ITINERARY_Q] + ([COUNTRY_Q] if ask_country else [])
         async with sem:
             decision = await decide(STAGE, _subject(source, state), state, keys, pool=pool)
+        answered += 1
+        await steps.at(CHECKING, answered, len(rows))
         return verdict_from(decision, ask_country)
 
     return list(await asyncio.gather(*[_one(r) for r in rows]))
 
 
-async def assess_rows_standalone(rows: list[dict], source: str) -> list[RowVerdict]:
+async def assess_rows_standalone(rows: list[dict], source: str, steps: Optional[Steps] = None) -> list[RowVerdict]:
     """For the Commit path (process_file), which has no app pool: a small private pool for the
     duration of the assessment. Never raises — any failure yields empty verdicts (fail-open)."""
     import asyncpg
@@ -126,6 +131,6 @@ async def assess_rows_standalone(rows: list[dict], source: str) -> list[RowVerdi
     except Exception:
         return [RowVerdict() for _ in rows]
     try:
-        return await assess_rows(rows, pool, source)
+        return await assess_rows(rows, pool, source, steps=steps)
     finally:
         await pool.close()
