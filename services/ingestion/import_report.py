@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections import Counter
 from typing import Any, Iterable, Mapping, Optional
 
 from shared.repository.raw_tour_repository import stored_tab
@@ -58,6 +59,14 @@ def place(row: Mapping[str, Any]) -> tuple:
     """(tab, row) as the key that joins a line of the import with its tour. The line has the tab name as the workbook
     has it, the tour has it as :func:`stored_tab` keeps it: compare the two only through here."""
     return stored_tab(row.get("source_tab")), row.get("source_row_from")
+
+
+def decided_tours(ledger: Iterable[Mapping[str, Any]], tours: Iterable[Mapping[str, Any]]) -> dict[tuple, str]:
+    """:func:`place` -> the tour a decision of Duplicate Review made from that row, out of the ``tours`` of the import.
+    A place two lines have (tabs whose names differ only by the spaces around them) names no tour."""
+    ledger = list(ledger)
+    own, lines_at = {x.get("tour_id") for x in ledger}, Counter(place(x) for x in ledger)
+    return {place(t): t["tour_id"] for t in tours if t["tour_id"] not in own and lines_at[place(t)] == 1}
 
 
 def lines(rows: Iterable[Mapping[str, Any]], sheet_skus: Iterable[Any], placements: Iterable[Any],

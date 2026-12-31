@@ -89,23 +89,13 @@ def test_when_an_import_can_be_undone(monkeypatch, days, age, status, details, s
     assert state == iu.OPEN or iu.UndoRefused(state).message
 
 
-def test_a_changed_sku_is_an_edit_a_refused_one_is_not():
-    tour, line = {**{r: False for r in iu.REASONS}, "sku": None}, _line()
-    assert iu.reason_of(tour, _line(reasons=[ir.SKU_SHARED])) is None          # saved without it: another tour has it
-    assert iu.reason_of(tour, _line(sku=" ")) is None                          # the sheet had none
-    assert iu.reason_of(tour, line) == "edited"                                # a person took it away
-    assert iu.reason_of({**tour, "sku": "LA-LPQ-26001"}, _line(sku=" la-lpq-26001 ")) is None
-    assert iu.reason_of({**tour, "sku": "LA-LPQ-26002"}, line) == "edited"
-    assert iu.reason_of({**tour, "sku": "LA-LPQ-26002"}, _line(sku=None)) == "edited"
-    assert iu.reason_of(tour, None) == "edited"                                # in doubt it stays
-    assert iu.reason_of({**tour, "published": True, "edited": True}, line) == "published"
+def test_a_place_two_lines_have_names_no_tour():
+    ledger = [_line(), _line(ir.REVIEW, source_tab="Laos ", source_row_from=2), _line(ir.REVIEW, source_row_from=9)]
+    tours = [{"tour_id": t, "source_tab": "Laos", "source_row_from": n} for t, n in (("t1", 2), ("t2", 2), ("t3", 9))]
+    assert ir.decided_tours(ledger, tours) == {("Laos", 9): "t3"}
 
 
-def test_a_tour_finds_its_own_line_when_two_tabs_differ_by_a_space():
-    first, second = _line(tour_id="t1", sku="S1"), _line(ir.SKIPPED, source_tab="Laos ", sku="S2", tour_id=None)
-    held = _line(ir.REVIEW, source_row_from=9, tour_id=None)
-    line_of = iu.lines_by_tour([first, second, held])
-    tour = {"source_tab": "Laos", "source_row_from": 2}
-    assert line_of({**tour, "tour_id": "t1"}) is first
-    assert line_of({**tour, "tour_id": "t2"}) is None                          # which of the two is not known
-    assert line_of({**tour, "tour_id": "t3", "source_row_from": 9}) is held
+def test_the_first_reason_that_holds_is_given():
+    tour = {r: False for r in iu.REASONS}
+    assert iu.reason_of(tour) is None
+    assert iu.reason_of({**tour, "published": True, "edited": True}) == "published"

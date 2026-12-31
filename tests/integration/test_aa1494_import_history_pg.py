@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from test_aa1488_import_nothing_lost_pg import _hint, imports  # noqa: E402,F401  fixtures
 
 from api.routers import admin_pipeline as ap  # noqa: E402
+from services.content_workspace import sku  # noqa: E402
 from services.ingestion import handler, import_undo, policy, row_checks  # noqa: E402
 
 HEADERS = ["NAME", "SKU", "COUNTRY", "DURATION", "PROVIDER", "PRICE", "ITINERARIES"]
@@ -196,7 +197,7 @@ async def test_each_reason_keeps_its_tour(imports, http):  # noqa: F811
                        json.dumps({"tour_id": ids[names[1]]}))
     await pool.execute("INSERT INTO shared.job (kind, payload, status) VALUES ('s1_batch_ingest', $1::jsonb, 'queued')",
                        json.dumps({"tour_ids": [ids[names[2]]]}))
-    await pool.execute("UPDATE silver_aa_internal.raw_tours SET sku = 'LA-LPQ-26777' WHERE tour_id = $1::uuid", ids[names[3]])
+    await sku.set_one(pool, ids[names[3]], "LA-LPQ-26777", reason="checked by hand", actor=f"admin:{STAFF}")
     await pool.execute("UPDATE silver_aa_internal.raw_tours SET source_status = 'trashed', deleted_at = now(), "
                        "deleted_by = 'admin' WHERE tour_id = $1::uuid", ids[names[4]])
     text = await pool.fetchval("INSERT INTO silver_aa_internal.generated_content (tour_id, tenant_id, version_num, status) "
@@ -265,6 +266,27 @@ async def test_a_tab_name_with_spaces_around_it_joins_its_tours(imports, http): 
     report = _csv((await http.get(f"/admin/upload-history/{batch}/report.csv")).text)
     assert ["undone" in x["Reason"] for x in report] == [True, True, False, True]
     assert report[2]["Tour ID"] == kept
+
+
+@pytest.mark.asyncio
+async def test_a_sku_a_person_took_away_or_gave_back_keeps_the_tour(imports, http):  # noqa: F811
+    """A tour the import saved without its SKU (another tour has it) is untouched; the same SKU given by a person later
+    is an edit, although it equals the sheet."""
+    pool, who = imports.pool, {"reason": "checked by hand", "actor": f"admin:{STAFF}"}
+    shared = _row(0)[1]
+    first = await _commit(imports, imports.workbook({"Old": [_row(9, sku=shared)]}, HEADERS))
+    holder = next(iter((await _tour_ids(pool, first["source_id"])).values()))
+    card = await _commit(imports, imports.workbook({"Laos": [_row(0), _row(1), _row(2)]}, HEADERS))
+    batch, ids = card["source_id"], await _tour_ids(pool, card["source_id"])
+    assert len(card["sku_refused"]) == 1
+    look = f"/admin/upload-history/{batch}/undo-preview"
+    assert (await http.get(look)).json()["remove"] == 3
+    await sku.set_one(pool, holder, "LA-LPQ-26999", **who)
+    await sku.set_one(pool, ids[_row(0)[0]], shared, **who)
+    await sku.set_one(pool, ids[_row(1)[0]], None, **who)
+    seen = (await http.get(look)).json()
+    assert {k["src_name"]: k["reason"] for k in seen["kept"]} == {_row(0)[0]: "edited", _row(1)[0]: "edited"}
+    assert (await _undo(http, batch)).json()["removed"] == 1
 
 
 @pytest.mark.asyncio

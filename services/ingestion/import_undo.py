@@ -27,10 +27,9 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Iterable, Mapping, Optional
+from typing import Any, Mapping, Optional
 
 from services.ingestion import policy
-from services.ingestion.import_report import SKU_SHARED, place
 from services.tour_lifecycle import UNDO_MARK, withdraw_new_sources
 
 REASONS = ("replaced", "superseded", "deleted", "published", "rewritten", "edited", "waiting")
@@ -54,8 +53,14 @@ SELECT pr.batch_id::text AS batch_id, pr.status, pr.ingest_details::text AS deta
 _LOCK_TOURS_SQL = """
 SELECT tour_id FROM silver_aa_internal.raw_tours WHERE batch_id = $1::uuid ORDER BY tour_id FOR UPDATE
 """
-# One row per tour of the import with every fact that keeps it. $2: the tenant.
+# One row per tour of the import with every fact that keeps it. $2: the tenant. A SKU a person set, changed or took away
+# leaves no raw_tour_revision, only its audit row (append-only): that row is asked, never the SKU of the sheet, since
+# the import itself saves a tour without a SKU another tour has. The audit rows are read once, not per tour.
 _FACTS_SQL = """
+WITH sku_audit AS MATERIALIZED (
+    SELECT DISTINCT resource_id FROM acp_shared.audit_log
+     WHERE action IN ('tour.sku_changed', 'tour.sku_backfilled')
+)
 SELECT rt.tour_id::text AS tour_id, rt.src_name, rt.sku, rt.source_tab, rt.source_row_from,
        (SELECT o.tour_id::text FROM silver_aa_internal.raw_tours o
          WHERE COALESCE(o.source_group_id, o.tour_id) = COALESCE(rt.source_group_id, rt.tour_id)
@@ -77,6 +82,7 @@ SELECT rt.tour_id::text AS tour_id, rt.src_name, rt.sku, rt.source_tab, rt.sourc
                                   AND j.payload -> 'tour_ids' ? rt.tour_id::text))) AS rewritten,
        rt.manual_facts IS NOT NULL OR rt.supplier_id IS NOT NULL OR rt.reviewed_at IS NOT NULL
            OR rt.review_notes IS NOT NULL
+           OR EXISTS (SELECT 1 FROM sku_audit a WHERE a.resource_id = rt.tour_id::text)
            OR EXISTS (SELECT 1 FROM silver_aa_internal.raw_tour_revision r WHERE r.tour_id = rt.tour_id)
            OR EXISTS (SELECT 1 FROM silver_aa_internal.raw_tour_fact_draft d WHERE d.tour_id = rt.tour_id)
            OR EXISTS (SELECT 1 FROM silver_aa_internal.tour_reference_price p
@@ -146,43 +152,17 @@ async def load(conn: Any, tenant_id: str, batch_id: str) -> Optional[dict]:
     return {**dict(row), "details": details_of(row["details"])} if row else None
 
 
-def lines_by_tour(rows: Iterable[Mapping[str, Any]]) -> Callable[[Mapping[str, Any]], Optional[Mapping[str, Any]]]:
-    """The line a tour of the import came from: by its tour id, or by :func:`place` for a tour a decision of Duplicate
-    Review made. None when two lines have that place (tabs whose names differ only by the spaces around them)."""
-    by_id, by_place = {}, {}
-    for line in rows:
-        if line.get("tour_id"):
-            by_id[line["tour_id"]] = line
-        by_place[place(line)] = None if place(line) in by_place else line
-    return lambda tour: by_id.get(tour["tour_id"]) or by_place.get(place(tour))
-
-
-def _sku_changed(tour: Mapping[str, Any], line: Optional[Mapping[str, Any]]) -> bool:
-    """A person gave the tour another SKU than the sheet, or took it away. A tour the import itself saved without its
-    SKU (another tour has it) is no change. In doubt it is one, so the tour stays: no line, or a tour of Duplicate
-    Review without the SKU of its row (the line does not say whether the decision refused it)."""
-    from services.content_workspace.sku import normal
-
-    if line is None:
-        return True
-    if not normal(tour["sku"]) and SKU_SHARED in (line.get("reasons") or ()):
-        return False
-    return normal(tour["sku"]) != normal(str(line.get("sku") or ""))
-
-
-def reason_of(tour: Mapping[str, Any], line: Optional[Mapping[str, Any]]) -> Optional[str]:
-    """Why the tour stays, or None when the undo removes it. ``line``: its line of the import."""
-    facts = {**dict(tour), "edited": tour["edited"] or _sku_changed(tour, line)}
-    return next((r for r in REASONS if facts[r]), None)
+def reason_of(tour: Mapping[str, Any]) -> Optional[str]:
+    """Why the tour stays, or None when the undo removes it."""
+    return next((r for r in REASONS if tour[r]), None)
 
 
 async def plan(conn: Any, tenant_id: str, found: Mapping[str, Any]) -> dict:
     """{remove: [tour id], kept: [{tour_id, src_name, sku, source_tab, source_row_from, reason, previous_tour_id}],
     waiting: rows of the import still in Duplicate Review}. Reads only."""
-    line_of = lines_by_tour(found["details"].get("rows") or [])
     remove, kept = [], []
     for tour in await conn.fetch(_FACTS_SQL, found["batch_id"], tenant_id):
-        reason = reason_of(tour, line_of(tour))
+        reason = reason_of(tour)
         if reason is None:
             remove.append(tour["tour_id"])
         else:
