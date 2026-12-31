@@ -176,8 +176,8 @@ async def plan(conn: Any, tenant_id: str, found: Mapping[str, Any]) -> dict:
 
 async def undo(conn: Any, tenant_id: str, batch_id: str, *, expected: int, actor: str) -> Optional[dict]:
     """Remove what :func:`plan` allows, in the caller's transaction; None when there is no such import. ``expected``:
-    the number of tours the person confirmed; another number of tours now is refused (``changed``). The number of waiting
-    rows is not checked: those still undecided at this moment go, and the answer says how many."""
+    the number of tours the person confirmed; another number of tours now is refused (``changed``). The number of
+    waiting rows is not checked: those still undecided at this moment go, and the answer says how many."""
     await conn.fetchval("SELECT 1 FROM shared.pipeline_runs WHERE batch_id = $1::uuid FOR UPDATE", batch_id)
     found = await load(conn, tenant_id, batch_id)
     if found is None:
