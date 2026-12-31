@@ -17,7 +17,7 @@ import structlog
 from services.places import components as comp_mod
 from services.places import days as days_mod
 from services.places import graph as graph_mod
-from services.places import geomatch, guards, locate, name_filter, store
+from services.places import geomatch, guards, known_join, locate, name_filter, store
 from services.places.geocoder import default_accept_rule
 from services.places.names import country_norm, locality_key, name_norm
 from shared import countries as _countries
@@ -312,7 +312,8 @@ async def geocode_pending(pool, generate, geocoder, *, limit: int, job_id: Optio
         due = await store.due_names(conn, limit)
     out = {"names": len(due), "resolved": 0, "inserted": 0, "updated": 0, "kept": 0, "failed": 0,
            "unknown": 0, "deferred": 0, "review": 0, "shapes_pending": 0, "by": {}, "geocoder": geocoder.name,
-           "non_place": 0, "non_place_by": {}, "no_point_by": {}, "centroid_fallback": 0, "with_route": 0}
+           "non_place": 0, "non_place_by": {}, "no_point_by": {}, "centroid_fallback": 0, "with_route": 0,
+           "joined_known": 0}
     if not due:
         return out
     keys = [(r["name_norm"], r["country_norm"], r["locality_norm"]) for r in due]
@@ -347,6 +348,8 @@ async def geocode_pending(pool, generate, geocoder, *, limit: int, job_id: Optio
         # aa997.4 (GEOCODER_ACCEPT_RULE) also weighs the day's other located places
         day_kw = {"day_places": True} if geomatch.needs_day_places(default_accept_rule()) else {}
         routes = await store.route_anchors(conn, [k for _, k, _ in todo_rows], **day_kw)
+        # AA-1488: a phrase that names a place we already know joins it ("streets of <Town>"): no paid call
+        todo_rows = await known_join.join_pending(conn, todo_rows, routes, out)
     todo = [locate.Item(k, q, r["country"], r.get("tour_name") or "", r.get("locality"), routes=routes.get(k, ()))
             for r, k, q in todo_rows]
     out["with_route"] = sum(1 for it in todo if it.routes)
@@ -408,6 +411,7 @@ async def geocode_pending(pool, generate, geocoder, *, limit: int, job_id: Optio
             async with conn.transaction():
                 await store.lock_destinations(conn)
                 out["relinked"] = await store.relink(conn)
+                await known_join.join_late(conn, [it.key for it in todo], out)
             out["outliers"], out["suspects"] = await apply_outlier_rule(conn, touched or None)
         out["touched"] = len(touched)
     return out

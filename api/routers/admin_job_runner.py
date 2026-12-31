@@ -70,9 +70,11 @@ def _iso(d: dict) -> dict:
 def _restricted_results() -> dict[str, tuple[str, Callable[[dict], dict]]]:
     """kind -> (capability needed for the full result, redact function). Imported lazily, like the
     retention_job routes below, so loading this router does not import the job modules."""
+    from services.ingestion import import_jobs
     from services.jobs import erasure_job, staff_reconcile_job
 
-    return {staff_reconcile_job.KIND: (staff_reconcile_job.RESULT_CAPABILITY, staff_reconcile_job.redact_job),
+    return {import_jobs.KIND: (import_jobs.RESULT_CAPABILITY, import_jobs.redact_job),     # AA-1488: net prices
+            staff_reconcile_job.KIND: (staff_reconcile_job.RESULT_CAPABILITY, staff_reconcile_job.redact_job),
             erasure_job.KIND: (erasure_job.RESULT_CAPABILITY, erasure_job.redact_job)}
 
 

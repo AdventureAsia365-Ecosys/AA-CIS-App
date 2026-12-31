@@ -18,7 +18,8 @@ def _seed_rows() -> dict:
     rows = {}
     for name in ("aa1415_upload_backfill_settings", "aa1415_sheet_reconcile_setting", "aa1307_upload_limit_settings",
                  "aa1488_near_duplicate_settings", "aa1490_import_check_settings",
-                 "aa1491_duplicate_review_settings", "aa1494_import_undo_setting"):
+                 "aa1491_duplicate_review_settings", "aa1494_import_undo_setting",
+                 "aa1488_preview_keep_setting"):
         files = glob.glob(os.path.join(ROOT, "api", "migrations", f"*_{name}.sql"))
         assert len(files) == 1, files
         body = SEED_RE.search(open(files[0], encoding="utf-8").read())

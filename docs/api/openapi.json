@@ -12695,7 +12695,7 @@
           },
           "mode": {
             "default": "dry_run",
-            "pattern": "^(dry_run|apply|hide|unhide|hide_flagged)$",
+            "pattern": "^(dry_run|apply|hide|unhide|hide_flagged|join_known)$",
             "title": "Mode",
             "type": "string"
           },
@@ -15081,6 +15081,54 @@
           "reason"
         ],
         "title": "StartBody",
+        "type": "object"
+      },
+      "StartImportRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "matches": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MatchPair"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matches"
+          },
+          "s3_key": {
+            "pattern": "^raw-inbox/",
+            "title": "S3 Key",
+            "type": "string"
+          },
+          "tabs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tabs"
+          }
+        },
+        "required": [
+          "s3_key"
+        ],
+        "title": "StartImportRequest",
         "type": "object"
       },
       "StudioAddOnList": {
@@ -36727,6 +36775,7 @@
     },
     "/admin/ingest-s3": {
       "post": {
+        "description": "The preview or the save of one import in this request. A long file does not fit in the 29 seconds of the API\ngateway: Import tours uses the job of POST /admin/tour-imports instead (AA-1488), which gives the same answer.",
         "operationId": "ingest_s3_admin_ingest_s3_post",
         "parameters": [
           {
@@ -66088,6 +66137,152 @@
         "summary": "Start a read-only view-as session on this tenant (at most 60 minutes, logged)",
         "tags": [
           "admin-view-as"
+        ]
+      }
+    },
+    "/admin/tour-imports": {
+      "post": {
+        "operationId": "start_tour_import_admin_tour_imports_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Tour Import",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/tour-imports/{job_id}": {
+      "get": {
+        "operationId": "read_tour_import_admin_tour_imports__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Tour Import",
+        "tags": [
+          "admin-pipeline"
         ]
       }
     },

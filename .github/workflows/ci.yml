@@ -494,6 +494,10 @@ jobs:
             -c "CREATE DATABASE cis_integration_test OWNER cistest;" 2>/dev/null || true
           PGPASSWORD=cistest psql -h localhost -U cistest -d cis_integration_test \
             -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app_user') THEN CREATE ROLE app_user LOGIN PASSWORD 'appuser123'; END IF; END \$\$;" || true
+          # The migration replay takes locks on every table; an autovacuum ANALYZE of shared.schema_versions in the middle
+          # deadlocked 243 once (S329) and turned a shard red for no reason of its own. A test database needs none.
+          PGPASSWORD=cistest psql -v ON_ERROR_STOP=1 -h localhost -U cistest -d cis_integration_test \
+            -c "ALTER SYSTEM SET autovacuum = off" -c "SELECT pg_reload_conf()"
 
       - name: Run integration tests (this shard)
         env:
