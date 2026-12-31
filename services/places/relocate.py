@@ -96,6 +96,7 @@ from typing import Optional
 import structlog
 
 from services.places import geomatch, guards, locate, name_filter, store
+from services.places.names import country_norm
 
 logger = structlog.get_logger()
 
@@ -134,6 +135,7 @@ HIDE_FLAGGED_DEFAULT = (locate.REVIEW_LLM_POINT, locate.REVIEW_OFF_ROUTE)
 # every stamp a hide policy writes (unhide reverts these; a confirmed relocate shows these rows again)
 POLICY_STAMPS = (HIDE_STAMP, HIDE_FLAGGED_STAMP)
 HIDE_BATCH = 100
+AUDIT_JOIN_KNOWN = "places.relocate.join_known"
 AUDIT_RESOURCE = "places_relocate"
 AUDIT_HIDE = "places.relocate.hide_flagged"
 AUDIT_HIDE_POLICY = "places.relocate.hide"
@@ -1186,6 +1188,47 @@ async def _audit_batch(conn, *, actor: str, action: str, resource_id: str, detai
     from services.acp_shared.audit_log import write_audit_log
     await write_audit_log(conn, tenant_id=None, actor=actor[:64], action=action, resource_type=AUDIT_RESOURCE,
                           resource_id=resource_id[:200], details=json.loads(json.dumps(details, default=str)))
+
+
+async def join_known_pairs(pool, report_job: Optional[str]) -> Optional[list]:
+    """[[name key, destination id], ...] of a finished join_known report; None when the job is not one."""
+    row = await pool.fetchrow(_REPORT_JOB_SQL, report_job) if report_job else None
+    res = _json_obj(row["result"]) if row is not None else {}
+    if row is None or row["status"] != "succeeded" or res.get("mode") != "join_known" or res.get("confirm"):
+        return None
+    return [[r["key"], r["destination_id"]] for r in res.get("rows") or []]
+
+
+async def join_known(pool, *, country: Optional[str], confirm: bool, pairs: Optional[list] = None, actor: str = "job",
+                     job_id: Optional[str] = None, dry_run_job: Optional[str] = None) -> dict:
+    """AA-1488: the `unknown` names that name a place we already know (known_names.match): the list with each target,
+    and with `confirm` the write. `pairs` = the [name key, destination id] list of the report a person read
+    (`dry_run_job`): a confirm writes only the pairs of it that still hold, so a second confirm writes nothing. The
+    places, nights and cards that wait for a name are filled by store.relink, the graph job of the caller carries it
+    on. Undo: each audit row holds the name's status, last_error and tries as they were. No call."""
+    from services.places import known_names
+    only = {tuple(k): d for k, d in pairs or []} if confirm else None
+    land = country_norm(country) if country else None
+    out: dict = {"mode": "join_known", "rule_version": known_names.RULE_VERSION, "country": country,
+                 "confirm": bool(confirm)}
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            if confirm:
+                await store.lock_destinations(conn)
+            rows = await known_names.join_unknown(conn, country=land, only=only, write=confirm)
+            if confirm:
+                out["relinked"] = await store.relink(conn)
+                for i in range(0, len(rows), HIDE_BATCH):
+                    await _audit_batch(conn, actor=actor, action=AUDIT_JOIN_KNOWN,
+                                       resource_id=f"join_known:{country or '*'}:{job_id or '-'}",
+                                       details={"country": country, "job": job_id, "dry_run_job": dry_run_job,
+                                                "rule_version": known_names.RULE_VERSION,
+                                                "names": rows[i:i + HIDE_BATCH]})
+    by: dict = {}
+    for r in rows:
+        by[r["reason"]] = by.get(r["reason"], 0) + 1
+    return {**out, "names": len(rows), "uses": sum(r["uses"] for r in rows), "by_reason": by,
+            "not_written": len(only) - len(rows) if only is not None else None, "rows": rows}
 
 
 def _json_obj(v) -> dict:

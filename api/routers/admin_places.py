@@ -639,7 +639,7 @@ async def dedupe_run(body: DedupeRunRequest, request: Request, x_admin_secret: s
 
 
 class RelocateRequest(BaseModel):
-    mode: str = Field("dry_run", pattern="^(dry_run|apply|hide|unhide|hide_flagged)$")
+    mode: str = Field("dry_run", pattern="^(dry_run|apply|hide|unhide|hide_flagged|join_known)$")
     located_by: list[str] = Field(default_factory=lambda: ["llm"], min_length=1, max_length=2)
     country: Optional[str] = Field(None, max_length=80)
     limit: int = Field(400, ge=1, le=400)
@@ -650,7 +650,7 @@ class RelocateRequest(BaseModel):
     accept_rule: str = Field("v1", pattern="^(v1|aa997\\.[234])$")
     max_requests: Optional[int] = Field(None, ge=1, le=100_000)
     reasons: Optional[list[str]] = Field(None, max_length=8)      # hide
-    confirm: bool = False                                         # hide / hide_flagged: false = report only
+    confirm: bool = False                                         # hide / hide_flagged / join_known: false = report only
     # AA-997 S260 hide_flagged / unhide
     outcomes: Optional[list[str]] = Field(None, max_length=3)
     stamp_versions: list[str] = Field(default_factory=list, max_length=4)
@@ -744,6 +744,15 @@ _HIDE_FLAGGED_REFUSALS = {
                           "narrow it by country and run it again",
     "report_stale": "the latest hide_flagged report is older than the confirm window: run it again",
 }
+# AA-1488: the newest finished join_known report of this selection (a confirm writes only the pairs it listed)
+_LAST_JOIN_KNOWN_REPORT_SQL = """
+    SELECT id::text AS id, extract(epoch FROM (now() - finished_at))::float8 AS age_s,
+           result ->> 'rule_version' AS rule_version, result ->> 'country' AS country
+      FROM shared.job
+     WHERE kind = $1 AND status = 'succeeded' AND payload ->> 'mode' = 'join_known'
+       AND coalesce((payload ->> 'confirm')::boolean, false) = false
+     ORDER BY finished_at DESC NULLS LAST LIMIT 1
+"""
 _LAST_RELOCATE_DRY_RUN_SQL = """
     SELECT id::text AS id, result FROM shared.job
      WHERE kind = 'place_relocate' AND status = 'succeeded' AND payload ->> 'mode' = 'dry_run'
@@ -778,6 +787,8 @@ async def relocate_run(body: RelocateRequest, request: Request, x_admin_secret: 
         payload.update({"outcomes": relocate.hide_flagged_outcomes(body.outcomes),
                         "stamp_versions": body.stamp_versions, "stamp_accept": body.stamp_accept,
                         "confirm": body.confirm})
+    if body.mode == "join_known":
+        payload["confirm"] = body.confirm
     if body.mode == "unhide":
         payload["by"] = relocate.policy_stamps(body.by)
         if body.destination_ids:
@@ -804,6 +815,15 @@ async def relocate_run(body: RelocateRequest, request: Request, x_admin_secret: 
             res = _json(last["result"]) or {}
             payload["dry_run_job"] = last["id"]
             payload["max_rows"] = len(res["ids"])
+        if body.mode == "join_known" and body.confirm:
+            from services.places.known_names import RULE_VERSION as JOIN_RULE
+            last = await conn.fetchrow(_LAST_JOIN_KNOWN_REPORT_SQL, RELOCATE_KIND)
+            if (last is None or last["rule_version"] != JOIN_RULE or (last["country"] or None) != (body.country or None)
+                    or last["age_s"] > relocate.REPORT_MAX_AGE_S):
+                raise HTTPException(status_code=409, detail={
+                    "error": "run the join_known report of this country first (confirm=false), read it, then confirm",
+                    "max_age_s": relocate.REPORT_MAX_AGE_S, "last_report": last["id"] if last is not None else None})
+            payload["dry_run_job"] = last["id"]
         if body.mode == "apply":
             last = await conn.fetchrow(_LAST_RELOCATE_DRY_RUN_SQL)
             res = (_json(last["result"]) or {}) if last is not None else {}

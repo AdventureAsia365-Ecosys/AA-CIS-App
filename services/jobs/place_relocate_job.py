@@ -1,7 +1,7 @@
 """AA-997 — `place_relocate` job kind (platform, background, cap 1): re-locate destinations whose point came from the
 model through the geocoder-only path (services/places/relocate.py; S254 geocode audit, fix plan step 1).
 
-Payload: {"mode": "dry_run" | "apply" | "hide" | "unhide" (default dry_run), "located_by"?: ["llm"] (| "mapbox"),
+Payload: {"mode": "dry_run" | "apply" | "hide" | "unhide" | "hide_flagged" | "join_known" (default dry_run), "located_by"?: ["llm"] (| "mapbox"),
 "country"?, "limit"? (apply, ≤ 400 a run), "hide_unconfirmed"? (default false), "reason"?,
 AA-997 v2: "recheck"? (outcomes of an earlier rule version to take again: llm_point / off_route / confirmed; default
 none), "strategy"? ("v1" default | "v2": query variants, hint bias, compact names — geocoder.STRATEGIES),
@@ -14,6 +14,8 @@ a chain queued before a rule change stops instead of running the new rule with a
 "confirm"? (hide), "outcomes"? / "stamp_versions"? / "stamp_accept"? / "confirm"? / "dry_run_job"? / "max_rows"?
 (hide_flagged: rows a relocate run stamped llm_point / off_route (| weak_confirm) and left on the model's point,
 located_by as given; report unless confirm, a confirm hides only the unchanged rows of the report dry_run_job),
+"confirm"? / "dry_run_job"? (join_known, AA-1488: `unknown` names that name a place we already know join it; report
+unless confirm, a confirm writes only the pairs of the report dry_run_job),
 "by"? / "destination_ids"? (unhide: the policy stamps to revert, only these rows)}.
 Queued by POST /admin/places/relocate.
 
@@ -52,8 +54,8 @@ LOCKED_DELAY_S = 120
 CONTINUE_DELAY_S = 15
 
 
-MODES = ("dry_run", "apply", "hide", "unhide", "hide_flagged")
-NO_CALL_MODES = ("hide", "unhide", "hide_flagged")
+MODES = ("dry_run", "apply", "hide", "unhide", "hide_flagged", "join_known")
+NO_CALL_MODES = ("hide", "unhide", "hide_flagged", "join_known")
 MAX_UNHIDE_IDS = 500
 
 
@@ -103,6 +105,9 @@ def _payload(p: dict) -> dict:
                 out["max_rows"] = 0         # unreadable cap: a confirm refuses rather than hides an unknown set
         if p.get("dry_run_job"):
             out["dry_run_job"] = str(p["dry_run_job"])
+    if mode == "join_known":
+        out["confirm"] = bool(p.get("confirm"))
+        out["dry_run_job"] = str(p["dry_run_job"]) if p.get("dry_run_job") else None
     if mode == "unhide":
         out["by"] = relocate.policy_stamps(p.get("by"))
         ids = [str(i) for i in (p.get("destination_ids") or []) if i][:MAX_UNHIDE_IDS]
@@ -153,6 +158,14 @@ async def run(ctx: JobContext) -> Optional[dict]:
                                               country=p["country"], confirm=p["confirm"],
                                               dry_run_job=p.get("dry_run_job"), max_rows=p.get("max_rows"),
                                               actor=actor, job_id=ctx.job_id)
+        elif p["mode"] == "join_known":
+            pairs = None
+            if p["confirm"]:       # only what the report listed: no report, nothing to write
+                pairs = await relocate.join_known_pairs(ctx.pool, p["dry_run_job"])
+                if pairs is None:
+                    return {"status": "refused_no_report", "mode": "join_known", "dry_run_job": p["dry_run_job"]}
+            out = await relocate.join_known(ctx.pool, country=p["country"], confirm=p["confirm"], pairs=pairs,
+                                            actor=actor, job_id=ctx.job_id, dry_run_job=p["dry_run_job"])
         else:
             out = await relocate.unhide(ctx.pool, country=p["country"], by=p["by"],
                                         destination_ids=p.get("destination_ids"), actor=actor, job_id=ctx.job_id)

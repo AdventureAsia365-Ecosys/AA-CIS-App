@@ -17,7 +17,7 @@ import structlog
 from services.places import components as comp_mod
 from services.places import days as days_mod
 from services.places import graph as graph_mod
-from services.places import geomatch, guards, locate, name_filter, store
+from services.places import geomatch, guards, known_names, locate, name_filter, store
 from services.places.geocoder import default_accept_rule
 from services.places.names import country_norm, locality_key, name_norm
 from shared import countries as _countries
@@ -312,7 +312,8 @@ async def geocode_pending(pool, generate, geocoder, *, limit: int, job_id: Optio
         due = await store.due_names(conn, limit)
     out = {"names": len(due), "resolved": 0, "inserted": 0, "updated": 0, "kept": 0, "failed": 0,
            "unknown": 0, "deferred": 0, "review": 0, "shapes_pending": 0, "by": {}, "geocoder": geocoder.name,
-           "non_place": 0, "non_place_by": {}, "no_point_by": {}, "centroid_fallback": 0, "with_route": 0}
+           "non_place": 0, "non_place_by": {}, "no_point_by": {}, "centroid_fallback": 0, "with_route": 0,
+           "joined_known": 0}
     if not due:
         return out
     keys = [(r["name_norm"], r["country_norm"], r["locality_norm"]) for r in due]
@@ -347,10 +348,21 @@ async def geocode_pending(pool, generate, geocoder, *, limit: int, job_id: Optio
         # aa997.4 (GEOCODER_ACCEPT_RULE) also weighs the day's other located places
         day_kw = {"day_places": True} if geomatch.needs_day_places(default_accept_rule()) else {}
         routes = await store.route_anchors(conn, [k for _, k, _ in todo_rows], **day_kw)
+        # AA-1488: a phrase that names a place we already know joins it ("streets of <Town>"): no paid call
+        joined = await known_names.match_rows(conn, [r for r, _, _ in todo_rows], routes)
+        if joined:
+            async with conn.transaction():
+                await store.lock_destinations(conn)
+                for k, m in joined.items():
+                    await store.mark_name(conn, k, destination_id=m.destination_id)
+            out["joined_known"] = len(joined)
+            out["resolved"] += len(joined)
+            todo_rows = [t for t in todo_rows if t[1] not in joined]
     todo = [locate.Item(k, q, r["country"], r.get("tour_name") or "", r.get("locality"), routes=routes.get(k, ()))
             for r, k, q in todo_rows]
     out["with_route"] = sum(1 for it in todo if it.routes)
     touched: list[str] = []
+    not_placed: list[tuple] = []
     try:
         for start in range(0, len(todo), locate.BATCH):
             chunk = todo[start:start + locate.BATCH]
@@ -377,6 +389,8 @@ async def geocode_pending(pool, generate, geocoder, *, limit: int, job_id: Optio
                     if o.point is None:
                         st = await store.mark_name(conn, it.key, error=o.error or o.reason, final=o.final)
                         out["unknown" if st == "unknown" else "failed"] += 1
+                        if st == "unknown":
+                            not_placed.append(it.key)
                         why = (o.reason or "error").split(":")[0]
                         out["no_point_by"][why] = out["no_point_by"].get(why, 0) + 1
                         continue
@@ -408,6 +422,14 @@ async def geocode_pending(pool, generate, geocoder, *, limit: int, job_id: Optio
             async with conn.transaction():
                 await store.lock_destinations(conn)
                 out["relinked"] = await store.relink(conn)
+                # AA-1488: the towns this run located are the route now, so a phrase around one of them can join it
+                late = await known_names.join_unknown(conn, keys=not_placed, write=True) if not_placed else []
+                if late:
+                    out["joined_known"] += len(late)
+                    out["resolved"] += len(late)
+                    out["unknown"] -= len(late)
+                    again = await store.relink(conn)
+                    out["relinked"] = {k: n + again[k] for k, n in out["relinked"].items()}
             out["outliers"], out["suspects"] = await apply_outlier_rule(conn, touched or None)
         out["touched"] = len(touched)
     return out
