@@ -18,6 +18,9 @@ DDL = """
         destination_name text, lat double precision, lng double precision,
         activity_types text[] NOT NULL DEFAULT ARRAY[]::text[], located_by text, precision text,
         refreshed_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (tour_id, ord));
+    -- AA-1488: vector(1536) on Dev; the checks only ask whether it is there, so without pgvector the type is plain text
+    DO $$ BEGIN IF to_regtype('vector') IS NULL THEN CREATE DOMAIN public.vector AS text; END IF; END $$;
+    ALTER TABLE geo.tour_place ADD COLUMN IF NOT EXISTS embedding vector;
 """
 
 

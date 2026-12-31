@@ -12695,7 +12695,7 @@
           },
           "mode": {
             "default": "dry_run",
-            "pattern": "^(dry_run|apply|hide|unhide|hide_flagged)$",
+            "pattern": "^(dry_run|apply|hide|unhide|hide_flagged|join_known)$",
             "title": "Mode",
             "type": "string"
           },

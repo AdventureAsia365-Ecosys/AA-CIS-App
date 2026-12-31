@@ -64,7 +64,7 @@ async def _pipeline(conn, tour: str, version: str) -> None:
         await segment_matching.run_segment_matching(tour, OnePool(conn))
     live = await place_store.live_tour(conn, tour)
     deps = pipeline.ExtractDeps(generate_days=AsyncMock(side_effect=AssertionError("no model call expected")),
-                                embed=AsyncMock(side_effect=lambda texts: [None] * len(texts)), spent={})
+                                embed=AsyncMock(side_effect=lambda texts: [[0.1] * 1536 for _ in texts]), spent={})
     await pipeline.extract_tour_places(OnePool(conn), live, deps)
 
 

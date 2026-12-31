@@ -48,11 +48,38 @@ STATEMENTS = (
                   WHERE m.segment_id LIKE 'zz_s%') p
           CROSS JOIN unnest(ARRAY['US', 'AU', 'UK', 'CA', 'DE']) mk CROSS JOIN generate_series(1, 2) v
           WHERE v = 2 OR mk = 'US'""",
+    # AA-1488: 4,000 places, two places a day (about 15,000), one in eight without a point; a graph of the same days
+    "UPDATE silver_aa_internal.raw_tours rt SET duration = t.days || ' days' FROM zz_scale_tour t "
+    "WHERE rt.tour_id = t.tour_id",
+    """INSERT INTO shared.destinations (id, name, country, lat, lng, located_by, geo_status, name_norm, geo_precision)
+         SELECT md5('zz1428 scale place ' || g)::uuid, 'Velmora scale place ' || g, 'Vietnam', 15.5, 108.5, 'manual', 'ok',
+                'velmora scale place ' || g, 'point' FROM generate_series(1, 4000) g""",
+    """INSERT INTO geo.tour_place (component_id, source_id, tour_id, day_index, name, name_norm, country, country_norm,
+                                    locality_norm, destination_id, activity, intensity_level, season_months,
+                                    duration_hint, text_extract, text_hash, atom_ids)
+         SELECT gen_random_uuid(), t.tour_id::text, t.tour_id, d, 'Spot ' || k, 'spot ' || (t.n * 31 + d * 7 + k) % 9000,
+                'Vietnam', 'vietnam', '',
+                CASE WHEN (t.n + d + k) % 8 > 0
+                     THEN md5('zz1428 scale place ' || (1 + (t.n * 31 + d * 7 + k) % 4000))::uuid END,
+                'cultural_heritage', 'leisurely', '{}', 'half_day', 'x', 'x', '{}'
+           FROM zz_scale_tour t CROSS JOIN LATERAL generate_series(1, t.days) d CROSS JOIN generate_series(1, 2) k""",
+    "UPDATE geo.graph_build SET is_current = false WHERE is_current",
+    "INSERT INTO geo.graph_build (build_id, is_current) VALUES (md5('zz1428 scale graph')::uuid, true)",
+    """INSERT INTO geo.tour_stop (build_id, source_id, day_index, destination_id, country, source)
+         SELECT DISTINCT ON (tp.source_id, tp.day_index) md5('zz1428 scale graph')::uuid, tp.source_id,
+                tp.day_index, tp.destination_id, 'Vietnam', 'overnight'
+           FROM geo.tour_place tp JOIN zz_scale_tour t ON t.tour_id = tp.tour_id WHERE tp.destination_id IS NOT NULL
+          ORDER BY tp.source_id, tp.day_index, tp.component_id""",
 )
+
+STORED_PLACES = """INSERT INTO gold_aa_internal.tour_place_read (tour_id, ord, day_number, destination_id, lat, lng)
+         SELECT tp.tour_id, row_number() OVER (PARTITION BY tp.tour_id ORDER BY tp.day_index, tp.component_id)::int,
+                tp.day_index, tp.destination_id, 15.5, 108.5
+           FROM geo.tour_place tp JOIN zz_scale_tour t ON t.tour_id = tp.tour_id WHERE tp.destination_id IS NOT NULL"""
 
 TABLES = ("silver_aa_internal.raw_tours", "silver_aa_internal.generated_content", "gold_aa_internal.published_tours",
           "acp_contract.tour_atoms", "acp_contract.atom_segment", "acp_contract.atom_segment_member",
-          "acp_contract.atom_ranking", "acp_contract.route")
+          "acp_contract.atom_ranking", "acp_contract.route", "shared.destinations", "geo.tour_place", "geo.tour_stop")
 
 
 async def build(conn, tours: int = 1000) -> None:
@@ -60,5 +87,16 @@ async def build(conn, tours: int = 1000) -> None:
     await conn.execute(STATEMENTS[0], tours)
     for sql in STATEMENTS[1:]:
         await conn.execute(sql)
-    for table in TABLES:
+    tables = list(TABLES)
+    if await conn.fetchval("SELECT to_regclass('gold_aa_internal.tour_place_read')"):      # only in the live shape
+        await conn.execute(STORED_PLACES)
+        tables.append("gold_aa_internal.tour_place_read")
+    # two tours in three have vectors; without pgvector the column is text (the shape helper) or real[] (AA-1181's)
+    kind = await conn.fetchval("SELECT atttypid::regtype::text FROM pg_attribute "
+                               "WHERE attrelid = 'geo.tour_place'::regclass AND attname = 'embedding'")
+    if kind:
+        numbers = ",".join(["0.1"] * 1536)
+        await conn.execute("UPDATE geo.tour_place tp SET embedding = '" + (f"{{{numbers}}}" if kind.endswith("[]")
+                           else f"[{numbers}]") + "' FROM zz_scale_tour t WHERE tp.tour_id = t.tour_id AND t.n % 3 > 0")
+    for table in tables:
         await conn.execute(f"ANALYZE {table}")

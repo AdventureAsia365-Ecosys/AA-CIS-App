@@ -218,6 +218,11 @@
   stored as Hong Kong / Macao. Only `GEOCODER_PROVIDER=model_only` still stores the model's point (`llm`, `area`,
   `review_reason='llm_point'`). Names that are not places (route legs, generic lodging, activities, regions,
   descriptions: `services/places/name_filter.py`) never reach a paid call (`unknown`, `last_error='non_place:<cause>'`).
+  A phrase that names a place we already know joins it without a call (AA-1488, `services/places/known_names.py`:
+  "streets of <Town>", "<site> in <Town>"; every word explained, on the route of every tour that uses the name, else
+  nothing), before the paid call and again at the end of the run. For names that are already `unknown`:
+  `POST /admin/places/relocate` mode `join_known` (report, then `confirm` writes only the report's pairs; the audit log
+  `places.relocate.join_known` keeps each name's earlier status and reason; the graph build it queues carries it on).
   Existing model-placed rows are re-located by the job kind `place_relocate` (`POST /admin/places/relocate`, dry run
   first; flags `off_route` / `llm_point`, optional hide; no model call; 1,000 daily credits kept for place_geocode).
   Its no-call modes hide flagged pins from every reader (`suspect`): `hide` by review reason, `hide_flagged` (S260)
