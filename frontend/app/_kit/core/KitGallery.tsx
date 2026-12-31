@@ -28,6 +28,7 @@
 // AA-1238 adds the settings page with the form hook (KitGalleryForms.tsx).
 // AA-1243 adds the number, percentage, day-of-year and search fields (KitGalleryForms.tsx), last in the gallery.
 // AA-1241 adds the propose / approve pattern (KitGalleryPropose.tsx): the PendingBand and the ProposeDrawer.
+// AA-1293 adds the CommandPalette and the list of shortcuts (KitGalleryPalette.tsx).
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
@@ -45,6 +46,7 @@ import { ToastProvider, undoableToast, useToast } from "./Toast";
 import { AiNotice } from "./AiNotice";
 import { NavPatternEntries } from "./KitGalleryNav";
 import { LegalDocumentEntry } from "./KitGalleryLegal";
+import { PaletteEntry } from "./KitGalleryPalette";
 import { TourListEntry, TourPickerEntry } from "./KitGalleryPicker";
 import { RecordPatternEntries } from "./KitGalleryRecord";
 import { Section } from "./Section";
@@ -759,6 +761,7 @@ export function KitGallery() {
 
       <TourPickerEntry Entry={Entry} />
       <TourListEntry Entry={Entry} />
+      <PaletteEntry Entry={Entry} />
     </div>
   );
 }

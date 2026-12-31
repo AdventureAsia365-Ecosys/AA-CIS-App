@@ -228,7 +228,7 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     the app's lint. **Shell frame (AA-1008 S6e):** `core/ShellFrame.tsx` is the one app shell frame of every kit
     consumer (CIS admin, Booking admin, the AA-Partner agency app): layout [sidebar | topbar over the page], the phone
     drawer below 768 or 900 px (off-canvas, backdrop, Esc, out of the tab order while closed: its own hoisted style
-    element keyed on `data-kit-shell`), the ⌘K palette state, bottom bar and footer slots, scroll "main" or
+    element keyed on `data-kit-shell`), the ⌘K palette state, the page's shortcuts and palette actions with the `?` list ([reference](kit-command-palette.md)), bottom bar and footer slots, scroll "main" or
     "document", and `main="shell"` (it renders the `<main>`) or `"page"` (the page's PageFrame is the `<main>`); the
     nav, identity, sign-out and brand are the apps' own slot components. CIS-local, outside `core/`: `api.ts`,
     `guideContent.ts` (the guide checks, re-exporting the core shape), the shell configuration (`AdminShell`, a

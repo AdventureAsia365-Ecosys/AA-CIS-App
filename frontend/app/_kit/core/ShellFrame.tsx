@@ -25,6 +25,9 @@
 // again whenever the page's DOM changes (one animation frame later), so a client route change renames the tab
 // without a router in core.
 //
+// AA-1293 / AA-1294: the frame holds the page's keyboard shortcuts and palette actions (ShortcutProvider: one keydown
+// listener, useShortcuts.tsx) and draws the list of shortcuts, `?`. An `embedded` frame listens to no key.
+//
 // Layout hooks are data attributes (no class names, the kit lint rule), and the CSS that needs a media query is the
 // kit's own style element (ShellStyles, hoisted once like ButtonStyles): `data-kit-shell` on each part, the
 // breakpoint on the frame (`data-kit-shell-bp`, 768 or 900), `data-drawer="open"` while the drawer is open. Apps keep
@@ -33,7 +36,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { K, sans } from "./tokens";
 import { KIT_MESSAGES } from "./kit.messages";
+import { ShortcutHelp } from "./ShortcutHelp";
+import { isPaletteShortcut } from "./shortcuts";
 import { useT } from "./useI18n";
+import { useShellOverlays } from "./useShellOverlays";
+import { ShortcutProvider } from "./useShortcuts";
+
+export { isPaletteShortcut };
 
 /** Below this width (px) the sidebar is an off-canvas drawer. CIS / Booking: 768; the agency app: 900. */
 export type ShellBreakpoint = 768 | 900;
@@ -46,6 +55,8 @@ export interface ShellControls {
   openPalette: () => void;
   closePalette: () => void;
   togglePalette: () => void;
+  /** Opens the list of keyboard shortcuts (AA-1294). */
+  openShortcuts: () => void;
   /** The id of the sidebar wrapper, for `aria-controls` on the menu button. */
   sidebarId: string;
 }
@@ -59,7 +70,7 @@ export interface ShellFrameProps {
   topbar?: Slot;
   /** A phone bottom bar (fixed; the app's CSS shows it below its breakpoint). */
   bottomNav?: Slot;
-  /** The command palette. Given one, ⌘K / Ctrl K toggles it. */
+  /** The command palette (core CommandPalette). Given one, ⌘K / Ctrl K toggles it. */
   palette?: Slot;
   /** A line under the page (inside the column, after the main). */
   footer?: Slot;
@@ -76,7 +87,8 @@ export interface ShellFrameProps {
   mainId?: string;
   /** The sidebar wrapper's id (default "kit-shell-sidebar"). */
   sidebarId?: string;
-  /** A shell inside a box (the kit gallery demo): the frame fills its parent's height instead of the screen's. */
+  /** A shell inside a box (the kit gallery demo): the frame fills its parent's height instead of the screen's, and no
+   *  key does anything (the shell around it has the listener). */
   embedded?: boolean;
   /** Merged into the frame. */
   style?: CSSProperties;
@@ -125,11 +137,6 @@ export function useShell(): ShellControls | null {
 function renderSlot(slot: Slot | undefined, c: ShellControls): ReactNode {
   if (slot === undefined || slot === null) return null;
   return typeof slot === "function" ? (slot as (c: ShellControls) => ReactNode)(c) : slot;
-}
-
-/** The modifier shortcut that toggles the palette (⌘K on a Mac, Ctrl K elsewhere). */
-export function isPaletteShortcut(e: { key: string; metaKey: boolean; ctrlKey: boolean }): boolean {
-  return (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k";
 }
 
 // The drawer rules for one breakpoint. Below it the sidebar wrapper leaves the row: fixed, slid out of view and
@@ -208,28 +215,12 @@ export function ShellFrame({
   const t = useT(KIT_MESSAGES);
   const frameRef = useRef<HTMLDivElement>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  const hasPalette = palette !== undefined && palette !== null;
+  const {
+    paletteOpen, openPalette, closePalette, togglePalette, shortcutsOpen, openShortcuts, closeShortcuts, keys,
+  } = useShellOverlays(palette !== undefined && palette !== null, embedded);
 
   const openDrawer = useCallback(() => setDrawerOpen(true), []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
-  const openPalette = useCallback(() => setPaletteOpen(true), []);
-  const closePalette = useCallback(() => setPaletteOpen(false), []);
-  const togglePalette = useCallback(() => setPaletteOpen((v) => !v), []);
-
-  // ⌘K / Ctrl K toggles the palette (modifier-gated, so typing in a field never triggers it). Esc on the palette is
-  // the palette's own.
-  useEffect(() => {
-    if (!hasPalette) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (isPaletteShortcut(e)) {
-        e.preventDefault();
-        setPaletteOpen((v) => !v);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [hasPalette]);
 
   // Esc closes the drawer.
   useEffect(() => {
@@ -277,8 +268,8 @@ export function ShellFrame({
   }, []);
 
   const controls = useMemo<ShellControls>(
-    () => ({ drawerOpen, openDrawer, closeDrawer, paletteOpen, openPalette, closePalette, togglePalette, sidebarId }),
-    [drawerOpen, openDrawer, closeDrawer, paletteOpen, openPalette, closePalette, togglePalette, sidebarId],
+    () => ({ drawerOpen, openDrawer, closeDrawer, paletteOpen, openPalette, closePalette, togglePalette, openShortcuts, sidebarId }),
+    [drawerOpen, openDrawer, closeDrawer, paletteOpen, openPalette, closePalette, togglePalette, openShortcuts, sidebarId],
   );
 
   const docScroll = scroll === "document";
@@ -292,39 +283,42 @@ export function ShellFrame({
 
   return (
     <ShellContext.Provider value={controls}>
-      <ShellStyles />
-      <div
-        {...frameProps}
-        data-kit-shell="frame"
-        data-kit-shell-bp={String(drawerBelow)}
-        data-kit-shell-scroll={scroll}
-        data-drawer={drawerOpen ? "open" : "closed"}
-        data-testid={testId}
-        ref={frameRef}
-        style={{ display: "flex", ...(embedded ? { height: "100%" } : { minHeight: "100vh" }), background: K.surfacePage, color: K.body, ...style }}
-      >
-        <a href={`#${mainId}`} data-kit-shell="skip" onClick={skipToMain} style={{ fontFamily: sans }}>
-          {t("skipToContent")}
-        </a>
-        <div data-kit-shell="sidebar" id={sidebarId}>
-          {renderSlot(sidebar, controls)}
+      <ShortcutProvider own={keys} listen={!embedded}>
+        <ShellStyles />
+        <div
+          {...frameProps}
+          data-kit-shell="frame"
+          data-kit-shell-bp={String(drawerBelow)}
+          data-kit-shell-scroll={scroll}
+          data-drawer={drawerOpen ? "open" : "closed"}
+          data-testid={testId}
+          ref={frameRef}
+          style={{ display: "flex", ...(embedded ? { height: "100%" } : { minHeight: "100vh" }), background: K.surfacePage, color: K.body, ...style }}
+        >
+          <a href={`#${mainId}`} data-kit-shell="skip" onClick={skipToMain} style={{ fontFamily: sans }}>
+            {t("skipToContent")}
+          </a>
+          <div data-kit-shell="sidebar" id={sidebarId}>
+            {renderSlot(sidebar, controls)}
+          </div>
+          {drawerOpen && <div data-kit-shell="backdrop" onClick={closeDrawer} aria-hidden="true" />}
+          <div data-kit-shell="column" style={column}>
+            {renderSlot(topbar, controls)}
+            {renderSlot(banner, controls)}
+            {main === "shell" ? (
+              <main {...mainProps} data-kit-shell="main" id={mainId} style={{ ...mainBase, ...mainStyle }}>
+                {children}
+              </main>
+            ) : (
+              children
+            )}
+            {renderSlot(footer, controls)}
+          </div>
+          {renderSlot(bottomNav, controls)}
+          {renderSlot(palette, controls)}
+          <ShortcutHelp open={shortcutsOpen} onClose={closeShortcuts} own={keys} />
         </div>
-        {drawerOpen && <div data-kit-shell="backdrop" onClick={closeDrawer} aria-hidden="true" />}
-        <div data-kit-shell="column" style={column}>
-          {renderSlot(topbar, controls)}
-          {renderSlot(banner, controls)}
-          {main === "shell" ? (
-            <main {...mainProps} data-kit-shell="main" id={mainId} style={{ ...mainBase, ...mainStyle }}>
-              {children}
-            </main>
-          ) : (
-            children
-          )}
-          {renderSlot(footer, controls)}
-        </div>
-        {renderSlot(bottomNav, controls)}
-        {renderSlot(palette, controls)}
-      </div>
+      </ShortcutProvider>
     </ShellContext.Provider>
   );
 }

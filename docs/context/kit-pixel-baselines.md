@@ -29,6 +29,8 @@ The opened states today:
 | `propose-open` | The ProposeDrawer opened from "Propose a change" |
 | `settings-invalid` | The settings page after a Save with an empty name: the error at its field, the footer |
 | `pending-withdraw` | The PendingBand's Withdraw confirm |
+| `palette-open` | The command palette with the results of two sources, the first row marked |
+| `shortcuts-open` | The list of keyboard shortcuts with the single-key switch |
 
 All files live in `tests/e2e/visual/kit-baselines/`. A new gallery entry is picked up from the page, so it needs a
 baseline the day it lands. A state that needs a click works the same way: the control (or region) that opens it
