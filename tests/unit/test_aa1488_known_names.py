@@ -28,7 +28,7 @@ INDEX = {c: kn.Index(kn.Known(_id(p), p["name"], p["lat"], p["lng"], name_norm(p
 # right places the rule leaves alone on purpose: not explained word by word, just past the town's radius, or far from
 # the tour's route
 MISSED = {"Thien Mu Pagoda, Hue", "countryside of Battambang", "hill station town of Munnar",
-          "archaeological site of Sambor Prei Kuk"}
+          "archaeological site of Sambor Prei Kuk", "traditional village of Shirakawago"}
 
 
 def _match(case: dict, routes=None):
@@ -57,6 +57,14 @@ def test_no_wrong_link_and_few_missed():
     print(f"links right {right}, wrong {len(wrong)}, missed {len(missed)}: {missed}")
     assert wrong == []
     assert set(missed) == MISSED
+
+
+@pytest.mark.parametrize("head", ["village of", "town of", "city of", "streets of", "heart of", "ruins of"])
+@pytest.mark.parametrize("word", ["pottery", "weaving", "train", "zzz", "Pottery"])
+def test_a_word_outside_the_lists_ends_the_match(word, head):
+    case = {"country": "Vietnam", "near": "Hoi An"}
+    assert _match({**case, "name": f"{head} Hoi An"}).destination_id == "Hoi An"
+    assert _match({**case, "name": f"{word} {head} Hoi An"}) is None
 
 
 def test_off_the_route_or_no_route_links_nothing():

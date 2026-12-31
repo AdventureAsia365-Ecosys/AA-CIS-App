@@ -9,6 +9,10 @@ information checks of the tour sync (`AA-1488-place-checks.md`).
   phrase, then reads the rest as its town ("in <Town>", "<Town> <site>") or as a description of a whole town ("streets
   of", "fishing village of"). A word it cannot explain ends it. So "Colombo Light House" or "Kalpitiya Island" need no
   exception list.
+- **The words before "village / town / streets of" are a closed list** (rule `aa1488.2`, after the review): size, age,
+  setting and mood ("fishing village of", "bustling streets of"). The first version took any lower-case word, so
+  "pottery village of Hoi An" or "train streets of Hanoi" joined the town although each is a place of its own. Before
+  "streets", "heart" or "centre" only mood words count: a "historic centre" is the old town.
 - **The place must be on the route of every day that uses the name** (`guards.on_route`, the existing 50 / 100 km). One
   name used by two tours far apart may hide two places, so it stays unlinked.
 - **No route known: only a town in the phrase decides**, within dedupe's town radius (5 km). A generic name ("Night
@@ -31,9 +35,9 @@ information checks of the tour sync (`AA-1488-place-checks.md`).
 
 ## Tradeoffs
 
-- Labelled set: 172 public names, 42 A, 44 B, 86 C; 82 right, 0 wrong, 4 missed. It was written together with the rule, so the dry run
+- Labelled set: 192 public names, 42 A, 47 B, 103 C; 84 right, 0 wrong, 5 missed. It was written together with the rule, so the dry run
   on the live names still has to be read before the confirm.
-- Left unlinked on purpose: "countryside of <Town>", "surroundings of", "near <Town>", a site more than 5 km from the
+- Left unlinked on purpose: "traditional village of <Town>" (often a craft village near it), "countryside of <Town>", "surroundings of", "near <Town>", a site more than 5 km from the
   town it is said to be in, spelling variants.
 
 ## Should know

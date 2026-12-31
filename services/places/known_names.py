@@ -12,7 +12,8 @@ A wrong link is worse than a missing one, so every word of the phrase must be ex
                      radius of the site (Hanuman Temple in Chunnakkam is not the one in Jaffna);
   a description      "<kind words> of <place>" (streets of, fishing village of, ruins of) or a town word after a
                      settlement ("Jaffna town"). A word that names a site of its own ("Jaffna Public Library",
-                     "Kalpitiya Island", "old town of Galle") is no description.
+                     "Kalpitiya Island", "old town of Galle") is no description. The words before the kind word are
+                     a closed list too: "pottery village of <Town>" is a village near the town, not the town.
 
 Then the place must fit the tours: on the route of EVERY day that uses the name (guards.on_route), or, when no route
 is known, inside the town the phrase itself names. A generic name ("Night Market") needs its town as well. Two places
@@ -34,7 +35,7 @@ from typing import Iterable, Optional
 from services.places import dedupe, geomatch, guards, name_filter
 from services.places.names import is_generic, name_norm
 
-RULE_VERSION = "aa1488.1"
+RULE_VERSION = "aa1488.2"
 
 # what a match answers with (the `reason` of the report and of the log)
 SAME_NAME, IN_TOWN, REORDERED, DESCRIBED = "same_name", "in_its_town", "same_words", "described"
@@ -79,13 +80,19 @@ _ALL_OVER_HEADS = frozenset({"streets", "lanes", "beaches", "waters", "shores", 
 # "<head> of <place>": the place is that thing
 _SAME_THING_HEADS = frozenset({"ruins", "site"})
 _SAME_THING_PHRASE = ("rock", "fortress")       # a bare "fortress of <town>" is the town's fort, its own site
+# the only words that may stand before those heads: they say how big, how old or where the place is, or how it feels.
+# Any other word, lower-case or not, may name another place ("silk village of", "train streets of").
+_MOOD_WORDS = frozenset({"famous", "beautiful", "charming", "picturesque", "quiet", "peaceful", "sleepy", "busy",
+                         "bustling", "lively", "vibrant"})
+_AGE_WORDS = frozenset({"ancient", "historic", "historical"})
+_TOWN_WORDS = _MOOD_WORDS | _AGE_WORDS | {
+    "small", "little", "tiny", "big", "large", "holy", "sacred", "capital", "coastal", "seaside", "beach", "port",
+    "fishing", "riverside", "lakeside", "mountain", "hill", "hilltop", "hillside", "highland", "desert"}
+_SAME_THING_WORDS = _MOOD_WORDS | _AGE_WORDS | {"archaeological"}
 _TOWN_TAILS = (("town",), ("city",), ("village",), ("city", "centre"), ("city", "center"), ("town", "centre"),
                ("town", "center"))
 _TOWN_KINDS = frozenset({"town", "village"})
 _ALL_OVER_KINDS = _TOWN_KINDS | {"island", "old_town"}
-# a qualifier that names a part of the town or another town ("old", "upper", "northern"); a size does not
-_PART_WORDS = ((dedupe.QUALIFIERS - {"little", "small", "big", "great", "grand"})
-               | {first for first, _ in geomatch.PHRASE_KINDS} - {"ancient"})
 _TOWN_LINKS = ((), ("in",), ("at",), ("of",), (_COMMA,), (_COMMA, "in"))
 
 
@@ -142,14 +149,10 @@ class Index:
         return [s for s in found if not any(o[:2] != s[:2] and o[0] <= s[0] and s[1] <= o[1] for o in found)]
 
 
-def _plain(t: _Tok) -> bool:
+def _plain(t: _Tok, words: frozenset) -> bool:
     """A word that only describes the head word after it ("fishing" village, "mountain" town)."""
-    if t.norm in name_filter._STOP or t.norm in _PART_WORDS or not t.norm.isalpha():
-        return False
-    if geomatch.KIND_OF_WORD.get(t.norm, "mountain") not in dedupe.NATURAL_BARE:
-        return False                                # "temple village of", "market town of"
     # a Capitalised word may be a name
-    return t.lower or t.norm in geomatch.GENERIC_WORDS | dedupe.WEAK | dedupe.GENERIC
+    return t.norm in words and (t.lower or t.norm in geomatch.GENERIC_WORDS | dedupe.WEAK | dedupe.GENERIC)
 
 
 def _description_ok(lead: list[_Tok], places: list[Known]) -> list[Known]:
@@ -162,7 +165,9 @@ def _description_ok(lead: list[_Tok], places: list[Known]) -> list[Known]:
     phrase = bool(mods) and (mods[-1].norm, head) == _SAME_THING_PHRASE
     if phrase:
         mods = mods[:-1]
-    if not all(_plain(t) for t in mods) or (mods and (mods[-1].norm, head) in geomatch.PHRASE_KINDS):
+    words = (_MOOD_WORDS if head in _ALL_OVER_HEADS         # "historic centre of <Town>" is its old town
+             else _SAME_THING_WORDS if phrase or head in _SAME_THING_HEADS else _TOWN_WORDS)
+    if not all(_plain(t, words) for t in mods) or (mods and (mods[-1].norm, head) in geomatch.PHRASE_KINDS):
         return []                                   # "ancient town of <X>": the quarter, not the town
     if head in _ALL_OVER_HEADS:
         return [p for p in places if not _hard_kinds(p) - _ALL_OVER_KINDS]
