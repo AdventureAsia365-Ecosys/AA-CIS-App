@@ -124,7 +124,8 @@ before(async () => {
     writeFileSync(join(dir, name.replace(/\.(ts|tsx)$/, ".mjs")), out);
   }
   const load = (name) => import(pathToFileURL(join(dir, name)).href);
-  kit = { ...(await load("CommandPalette.mjs")), ...(await load("ShellFrame.mjs")), ...(await load("ShortcutHelp.mjs")) };
+  kit = { ...(await load("CommandPalette.mjs")), ...(await load("ShellFrame.mjs")), ...(await load("ShortcutHelp.mjs")),
+    ...(await load("useShortcuts.mjs")) };
 });
 after(() => dir && rmSync(dir, { recursive: true, force: true }));
 
@@ -160,4 +161,19 @@ test("markup: inside a shell the list of shortcuts is an action; the list names 
   assert.match(help, /aria-label="Single-key shortcuts" data-testid="kit-single-keys" role="switch" aria-checked="true"/);
   assert.match(help, /<dt[^>]*>Search<\/dt><dd[^>]*>[\s\S]*?Ctrl<\/kbd><kbd[^>]*>K<\/kbd>/);
   assert.equal(draw(kit.ShortcutHelp, { open: false, onClose: () => {}, own }), "");
+});
+
+test("dialogs: a page's shortcut waits, one of a dialog runs while its dialog is the top one, \"any\" always", (t) => {
+  let open = [];
+  globalThis.document = { querySelector: () => open[0] ?? null, querySelectorAll: () => open };
+  t.after(() => delete globalThis.document);
+  const drawer = { name: "drawer" };
+  const confirm = { name: "confirm" };
+  const inside = (dialog) => ({ inDialog: { current: { closest: () => dialog } } });
+  const runs = (s) => kit.shortcutReachable(s);
+  assert.deepEqual([runs({}), runs(inside(null)), runs({ inDialog: "any" })], [true, true, true], "no dialog");
+  open = [drawer];
+  assert.deepEqual([runs({}), runs(inside(null)), runs(inside(drawer)), runs({ inDialog: "any" })], [false, false, true, true]);
+  open = [drawer, confirm];
+  assert.deepEqual([runs(inside(drawer)), runs(inside(confirm))], [false, true]);
 });

@@ -23,7 +23,8 @@ export function dialogOpen(): boolean {
   return document.querySelector(DIALOG) !== null;
 }
 
-function reachable({ inDialog }: Shortcut): boolean {
+/** Do the open dialogs let this shortcut run? */
+export function shortcutReachable({ inDialog }: Pick<Shortcut, "inDialog">): boolean {
   if (inDialog === "any") return true;
   const own = inDialog?.current?.closest(DIALOG);
   return own ? isTopDialog(own) : !dialogOpen();
@@ -51,7 +52,7 @@ export function ShortcutProvider({ own, listen, children }: {
     if (!listen) return;
     const onKey = (e: KeyboardEvent) => {
       const all = [...registries.shortcuts.current(), ...latestOwn.current];
-      const hit = pickShortcut(all, e, { singleKeys: readSingleKeys(), reachable });
+      const hit = pickShortcut(all, e, { singleKeys: readSingleKeys(), reachable: shortcutReachable });
       if (!hit) return;
       e.preventDefault();
       hit.run();

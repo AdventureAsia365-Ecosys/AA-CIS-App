@@ -55,7 +55,10 @@ test("the switch stops ?, not Ctrl K", async ({ page }) => {
 
 test("the page with the kit gallery opens one list, not one per shell", async ({ page }) => {
   await ready(page, "/admin/platform/ui-kit");
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "Gallery" }).click();
   await expect(page.getByTestId("kit-gallery-palette-open")).toBeAttached();
+  await page.keyboard.press("?");
   await expect(list(page)).toHaveCount(1);
   await expect(list(page).getByTestId("kit-shortcut"), "the demo page's keys stay in its own shell").toHaveCount(2);
 });
