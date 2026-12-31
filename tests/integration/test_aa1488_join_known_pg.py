@@ -170,7 +170,7 @@ async def test_a_town_located_by_the_run_takes_the_phrases_around_it(env, monkey
     monkeypatch.setattr(store, "due_names", only_ours)
 
     async def nothing(items, _generate, _geocoder):
-        return {i.key: locate.Outcome(None, error="unconfirmed_by_geocoder", final=True) for i in items}
+        return {i.key: locate.Outcome(None, reason="unconfirmed_by_geocoder") for i in items}
     monkeypatch.setattr(locate, "locate_many", nothing)
     out = await pipeline.geocode_pending(e["pool"], None, _NoGeocoder(), limit=10)
     assert (out["joined_known"], out["resolved"], out["unknown"]) == (1, 2, 0)
