@@ -90,19 +90,21 @@ def _reason(line: Mapping[str, Any], *more: Optional[str]) -> str:
 
 
 def to_csv(ledger: Iterable[Mapping[str, Any]], *, decided: Mapping[tuple, str], removed: Iterable[str],
-           undone: bool) -> str:
+           dropped: Iterable[Iterable[Any]] = ()) -> str:
     """The report. ``decided``: (tab, row) -> the tour a decision of Duplicate Review made from that row; ``removed``:
-    the tours an undo of this import took away. Starts with a byte order mark, so Excel reads the letters of any
+    the tours an undo of this import took away; ``dropped``: (tab, row) of the rows that undo took out of Duplicate Review
+    (a row a person bypassed or merged before has no tour either, and is not one of them). Starts with a byte order mark, so Excel reads the letters of any
     language."""
-    gone, buf = set(removed), io.StringIO()
+    gone, waiting, buf = set(removed), {tuple(d) for d in dropped}, io.StringIO()
     buf.write("\ufeff")
     w = csv.writer(buf, lineterminator="\r\n")
     w.writerow(CSV_COLUMNS)
     for line in ledger:
         tour_id, note = line.get("tour_id"), None
         if line["result"] == REVIEW:
-            tour_id = decided.get((line.get("source_tab"), line.get("source_row_from")))
-            note = WAITING_DROPPED if undone and tour_id is None else None
+            place = (line.get("source_tab"), line.get("source_row_from"))
+            tour_id = decided.get(place)
+            note = WAITING_DROPPED if place in waiting and tour_id is None else None
         if tour_id in gone:
             note = UNDONE
         w.writerow([_text(line.get("sku")), _text(line.get("src_name")), _text(line.get("source_tab")),

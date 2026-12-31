@@ -95,8 +95,10 @@ SELECT rt.tour_id::text AS tour_id, rt.src_name, rt.sku, rt.source_tab, rt.sourc
 _WAITING_SQL = """
 SELECT count(*) FROM silver_aa_internal.upload_staging WHERE batch_id = $1::uuid AND decision = 'pending'
 """
+# The tab and row of each, as the lines of the import have them: the report names only these as taken out by the undo.
 _DROP_WAITING_SQL = """
-DELETE FROM silver_aa_internal.upload_staging WHERE batch_id = $1::uuid AND decision = 'pending' RETURNING id
+DELETE FROM silver_aa_internal.upload_staging WHERE batch_id = $1::uuid AND decision = 'pending'
+RETURNING jsonb_build_array(parsed_payload -> 'source_tab', parsed_payload -> 'source_row_from')::text AS place
 """
 _RELEASE_FILE_SQL = "UPDATE silver_aa_internal.raw_sources SET file_hash = NULL WHERE batch_id = $1::uuid"
 _MARK_SQL = """
@@ -197,7 +199,8 @@ async def undo(conn: Any, tenant_id: str, batch_id: str, *, expected: int, actor
     await conn.execute(_RELEASE_FILE_SQL, batch_id)
     at = datetime.now(timezone.utc).isoformat()
     await conn.execute(_MARK_SQL, batch_id, json.dumps({
-        "at": at, "by": actor, "removed": len(removed), "kept": len(planned["kept"]), "waiting_dropped": len(dropped)}))
+        "at": at, "by": actor, "removed": len(removed), "kept": len(planned["kept"]), "waiting_dropped": len(dropped),
+        "waiting_rows": [json.loads(d["place"]) for d in dropped]}))
     from services.acp_shared.audit_log import PlatformAuditAction, write_audit_log
     await write_audit_log(conn, tenant_id=None, actor=actor, action=PlatformAuditAction.TOUR_IMPORT_UNDONE,
                           resource_type="tour_import", resource_id=batch_id, details={

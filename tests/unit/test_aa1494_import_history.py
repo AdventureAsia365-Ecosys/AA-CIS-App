@@ -61,16 +61,17 @@ def test_every_reason_code_has_words():
 
 @pytest.mark.parametrize("lead", ["=", "+", "-", "@", "\t"])
 def test_a_text_cell_is_never_a_formula(lead):
-    out = _rows(ir.to_csv([_line(src_name=f"{lead}1+1", sku=f"{lead}2", source_tab=f"{lead}3")], decided={}, removed=[],
-                          undone=False))[0]
+    out = _rows(ir.to_csv([_line(src_name=f"{lead}1+1", sku=f"{lead}2", source_tab=f"{lead}3")], decided={}, removed=[]))[0]
     assert all(out[c].startswith("'" + lead) for c in ("Name", "SKU", "Tab"))
 
 
 def test_the_report_follows_decisions_and_the_undo():
-    lines = [_line(), _line(ir.REVIEW, source_row_from=3), _line(ir.REVIEW, source_row_from=4), _line(ir.SKIPPED)]
-    out = _rows(ir.to_csv(lines, decided={("Laos", 3): "t9"}, removed=["t1"], undone=True))
-    assert [x["Tour ID"] for x in out] == ["t1", "t9", "", ""]
-    assert [x["Reason"] for x in out] == [ir.UNDONE, "", ir.WAITING_DROPPED, ""]
+    lines = [_line(), _line(ir.REVIEW, source_row_from=3), _line(ir.REVIEW, source_row_from=4),
+             _line(ir.REVIEW, source_row_from=5), _line(ir.SKIPPED)]
+    out = _rows(ir.to_csv(lines, decided={("Laos", 3): "t9"}, removed=["t1"], dropped=[["Laos", 4]]))
+    assert [x["Tour ID"] for x in out] == ["t1", "t9", "", "", ""]
+    # row 5: a person bypassed or merged it before the undo
+    assert [x["Reason"] for x in out] == [ir.UNDONE, "", ir.WAITING_DROPPED, "", ""]
 
 
 @pytest.mark.parametrize("days,age,status,details,state", [

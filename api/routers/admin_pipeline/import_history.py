@@ -39,7 +39,7 @@ _LIST_SQL = f"""
            pr.ingest_details->>'rows_landed'  AS rows_landed,
            pr.ingest_details->>'rows_dropped' AS rows_dropped,
            (pr.ingest_details->'tabs')::text  AS tabs,
-           (pr.ingest_details->'undo')::text  AS undo,
+           ((pr.ingest_details->'undo') - 'waiting_rows')::text AS undo,
            COALESCE(jsonb_array_length(NULLIF(pr.ingest_details->'rows', 'null'::jsonb)), 0) > 0 AS recorded,
            u.display_name AS imported_by
       FROM silver_aa_internal.raw_sources rs
@@ -146,7 +146,8 @@ async def get_import_report(batch_id: UUID, request: Request, x_admin_secret: st
                                                     "no report.", headers={"X-Error-Code": import_undo.NOT_RECORDED})
     body = import_report.to_csv(
         ledger, decided={(t["source_tab"], t["source_row_from"]): t["tour_id"] for t in tours},
-        removed=[t["tour_id"] for t in tours if t["undone"]], undone=bool(found["details"].get("undo")))
+        removed=[t["tour_id"] for t in tours if t["undone"]],
+        dropped=(found["details"].get("undo") or {}).get("waiting_rows") or ())
     return Response(content=body, media_type="text/csv; charset=utf-8", headers={
         "Content-Disposition": f'attachment; filename="import-{str(batch_id)[:8]}.csv"', "Cache-Control": "no-store"})
 
