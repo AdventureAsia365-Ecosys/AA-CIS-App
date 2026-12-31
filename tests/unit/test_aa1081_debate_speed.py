@@ -199,16 +199,39 @@ def test_the_setting_is_read_when_no_width_is_passed(monkeypatch):
     assert judge.max_in_flight == 2
 
 
-def test_concurrent_run_is_faster_than_serial_with_a_slow_judge():
-    """The offline benchmark in miniature: 40 cache misses, 50 ms a judge call."""
-    cands = _pool(40)
-    t0 = time.perf_counter()
-    _run(cands, _Conn(), _FakeJudge(delay_s=0.05), concurrency=1)
-    serial_s = time.perf_counter() - t0
-    t0 = time.perf_counter()
-    _run(cands, _Conn(), _FakeJudge(delay_s=0.05), concurrency=8)
-    concurrent_s = time.perf_counter() - t0
-    assert concurrent_s < serial_s / 3
+class _MeetingJudge(_FakeJudge):
+    """Each call waits until `width` calls are inside the judge at the same moment. No clock: a run that is not that
+    wide never gets there and the wait ends with `met` False."""
+
+    def __init__(self, width: int, patience_s: float):
+        super().__init__(delay_s=0)
+        self.width = width
+        self.patience_s = patience_s
+        self.together = threading.Event()
+        self.met = True
+
+    def __call__(self, brand_profile, topic, *, stage):
+        with self.lock:
+            self.in_flight += 1
+            if self.in_flight >= self.width:
+                self.together.set()
+        try:
+            if self.met and not self.together.wait(self.patience_s):
+                self.met = False
+        finally:
+            with self.lock:
+                self.in_flight -= 1
+        return super().__call__(brand_profile, topic, stage=stage)
+
+
+def test_eight_judge_calls_run_at_the_same_moment_and_one_at_a_time_does_not():
+    """The gain of the change, without a wall clock: a ratio of two run times fails on a busy CI machine."""
+    wide = _MeetingJudge(8, patience_s=30)
+    _run(_pool(40), _Conn(), wide, concurrency=8)
+    assert wide.met
+    serial = _MeetingJudge(2, patience_s=0.05)
+    _run(_pool(4), _Conn(), serial, concurrency=1)
+    assert not serial.met and serial.max_in_flight == 1
 
 
 def test_a_failing_call_lets_its_candidate_pass_and_the_others_are_still_judged():
@@ -377,8 +400,8 @@ def _bench():
     return mod
 
 
-def test_benchmark_shows_the_drop_and_the_same_signals():
+def test_benchmark_reports_every_width_with_the_same_signals():
+    """The speed itself is for the person who runs the benchmark; a wall time is no assertion for CI."""
     out = _bench().run_benchmark(n=24, widths=(1, 8), reply_s=2.2, scale=0.005)
-    serial, wide = out["runs"]
-    assert serial["same_signals"] and wide["same_signals"]
-    assert wide["wall_s"] < serial["wall_s"] / 3 and wide["speedup"] > 3
+    assert [r["width"] for r in out["runs"]] == [1, 8]
+    assert all(r["same_signals"] and r["wall_s"] > 0 and r["speedup"] > 0 for r in out["runs"])
