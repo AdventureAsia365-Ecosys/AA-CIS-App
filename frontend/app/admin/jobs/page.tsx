@@ -31,6 +31,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useRef, useState } from "react";
 import {
   K, LoadingScreen, mono,
@@ -101,16 +102,10 @@ interface View {
   job: string | null; // open drawer
 }
 
-const EMPTY_VIEW: View = {
-  tab: "jobs", kind: "", status: "", createdBy: "", since: "", until: "", q: "", tourId: "",
-  sort: "created_at", dir: "desc", page: 0, pageSize: DEFAULT_PAGE_SIZE, job: null,
-};
-
-/** Read the view once from the URL as lazy initial state (not in an effect — the React Compiler
- * forbids setState in effects; AGENTS.md / AA-739 pattern). Null-safe for SSR. */
-function readView(): View {
-  if (typeof window === "undefined") return { ...EMPTY_VIEW };
-  const p = new URLSearchParams(window.location.search);
+/** The view an address asks for. The first one comes from useSearchParams, not from window.location: while a link from
+ *  another page opens this one, window.location still holds the page before. */
+function readView(search: string): View {
+  const p = new URLSearchParams(search);
   const tabRaw = p.get("tab");
   const tab: TabKey = tabRaw === "queue" || tabRaw === "kinds" ? tabRaw : "jobs";
   const dir = p.get("dir") === "asc" ? "asc" : "desc";
@@ -136,7 +131,7 @@ function readView(): View {
 /** The view of the address as it is now; the same object when nothing changed. In an updater, so it runs after the
  *  changes queued before it, which write the address themselves. */
 function viewOfUrl(prev: View): View {
-  const next = readView();
+  const next = readView(window.location.search);
   return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
 }
 
@@ -191,7 +186,8 @@ function JobsPageInner() {
   const { confirm, confirmDialog } = useConfirm();   // AA-1217: the kit ConfirmModal, not the browser's confirm()
   const qc = useQueryClient();
 
-  const [view, setView] = useState<View>(() => readView());
+  const search = useSearchParams().toString();
+  const [view, setView] = useState<View>(() => readView(search));
 
   /** Merge a patch into the view, reset the page when a filter changed, and sync the URL. */
   const update = (patch: Partial<View>) => {
@@ -304,7 +300,7 @@ function JobsPageInner() {
   const act = async (jb: Job, action: JobAction) => {
     if (await confirm(jobConfirm(t, jb, action))) actM.mutate({ job: jb, action });
   };
-  useJobsUrl({ onUrl: () => setView(viewOfUrl), retry: (jb) => void act(jb, "retry") });
+  useJobsUrl({ search, onUrl: () => setView(viewOfUrl), retry: (jb) => void act(jb, "retry") });
   const busyId = actM.isPending ? (actM.variables?.job.id ?? null) : null;
 
   const expected = (k: string) => kinds.find(x => x.kind === k)?.expected_seconds;
@@ -457,7 +453,7 @@ function JobsPageInner() {
 export default function JobsPage() {
   return (
     <ToastProvider>
-      {/* useSearchParams (useJobsUrl) needs a boundary. */}
+      {/* useSearchParams needs a boundary. */}
       <Suspense fallback={null}><JobsPageInner /></Suspense>
     </ToastProvider>
   );

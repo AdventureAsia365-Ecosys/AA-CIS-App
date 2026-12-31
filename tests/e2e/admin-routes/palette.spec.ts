@@ -131,7 +131,7 @@ test("a retry link opened in a new tab asks once; a job the runner never repeats
   expect(seen.retries).toEqual([]);
 });
 
-test("the Jobs page keeps what is typed in its search while its address changes", async ({ page, baseURL }) => {
+test("a filter of the Jobs page and its address stay together", async ({ page, baseURL }) => {
   await serve(page, baseURL);
   await page.goto("/admin/jobs", { waitUntil: "load" });
   const chip = page.getByTestId("jobs-status-chips").getByRole("button", { name: /failed/i });
@@ -180,9 +180,9 @@ test("Review Queue: J, K and A stand in the list, A moves to the step before pub
   await serve(page, baseURL);
   const sent: string[] = [];
   page.on("request", (r) => { if (r.method() !== "GET") sent.push(r.url()); });
-  await page.route("**/api/admin/review-queue**", (r) => r.fulfill({ json: { items: [QUEUE_ROW], total: 1 } }));
-  await page.route(`**/api/admin/review-queue/${REVIEW_ID}/workspace`, (r) => r.fulfill({ json: workspace() }));
-  await page.goto(`/admin/review?id=${REVIEW_ID}`, { waitUntil: "load" });
+  await page.route("**/api/admin/review-queue?*", (r) => r.fulfill({ json: { data: [QUEUE_ROW], pagination: { total: 1 } } }));
+  await page.route(`**/api/admin/review-queue/${REVIEW_ID}/findings`, (r) => r.fulfill({ json: workspace() }));
+  await page.goto(`/admin/review/${REVIEW_ID}`, { waitUntil: "load" });
   await expect(page.getByTestId("review-action-bar")).toBeVisible({ timeout: 20_000 });
   await page.keyboard.press("?");
   const list = page.getByTestId("kit-shortcuts");

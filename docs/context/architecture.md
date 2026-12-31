@@ -232,7 +232,7 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     "document", and `main="shell"` (it renders the `<main>`) or `"page"` (the page's PageFrame is the `<main>`); the
     nav, identity, sign-out and brand are the apps' own slot components. CIS-local, outside `core/`: `api.ts`,
     `guideContent.ts` (the guide checks, re-exporting the core shape), the shell configuration (`AdminShell`, a
-    ShellFrame with `main="page"`; `Sidebar`, `Topbar`, `BottomNav`, `CommandPalette`, `SessionKeepAlive`), `adminNav.tsx`, `useAdminIdentity.ts`,
+    ShellFrame with `main="page"`; `Sidebar`, `Topbar`, `BottomNav`, `AdminPalette` (the pages, the search and the actions given to the kit palette), `SessionKeepAlive`), `adminNav.tsx`, `useAdminIdentity.ts`,
     `useReviewPendingCount.ts`, `chart.ts` (`CHART_TOOLTIP`, the recharts tooltip style, moved out of `adminUi.tsx`
     in AA-994 S6b), and `theme.ts` / `useTheme.ts` (the core store and hooks bound to `cis_theme`; the
     root layout's restore script is `themeStore.restoreScript`). Pages import the barrel `app/_kit` (which re-exports

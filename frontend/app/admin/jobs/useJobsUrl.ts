@@ -1,13 +1,12 @@
 "use client";
 // app/admin/jobs/useJobsUrl.ts — AA-1293: links that arrive while the Jobs page is open (the command palette, Back), and
-// the "retry" link. The page writes its view to the address with history.replaceState and reads it once when it opens, so a
+// the "retry" link. The page writes its view to the address with history.replaceState and read it once when it opened, so a
 // link to /admin/jobs?... from the page itself changed nothing.
 //
 // The retry link (/admin/jobs?job=<id>&act=retry, lib/adminSearch.ts) only asks: `act` is read once and taken off the
 // address, so a reload asks nothing; then the job is read, and the page's own confirm runs before anything is sent.
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useCanWrite, useT, useToast } from "../../_kit";
 import { canRetry } from "@/lib/jobDiagnosis";
@@ -24,14 +23,13 @@ function takeRetry(): string | null {
   return p.get("job");
 }
 
-/** `onUrl` runs when the address changed after the page opened; `retry` is the page's Retry, which asks first. */
-export function useJobsUrl({ onUrl, retry }: { onUrl: () => void; retry: (job: Job) => void }) {
+/** `search`: the address's query (useSearchParams). `onUrl` runs when it changed; `retry` is the page's Retry, which asks
+ *  first. */
+export function useJobsUrl({ search, onUrl, retry }: { search: string; onUrl: () => void; retry: (job: Job) => void }) {
   const t = useT(JOBS);
   const toast = useToast();
   const qc = useQueryClient();
   const mayRetry = useCanWrite("ops.write");
-  const search = useSearchParams().toString();
-  const seen = useRef(search);
 
   async function retryFromLink(id: string) {
     try {
@@ -48,10 +46,7 @@ export function useJobsUrl({ onUrl, retry }: { onUrl: () => void; retry: (job: J
     latest.current = { onUrl, retry, mayRetry, retryFromLink };
   });
   useEffect(() => {
-    if (seen.current !== search) {
-      seen.current = search;
-      latest.current.onUrl();
-    }
+    latest.current.onUrl();
     // After this commit: on the first load Next takes over history.replaceState only once the page has mounted.
     const timer = setTimeout(() => {
       const id = takeRetry();
