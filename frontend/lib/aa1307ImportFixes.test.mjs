@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { previewFile, saveFile } from "../app/admin/upload/importApi.ts";
+import { startJob } from "../app/admin/upload/importJob.ts";
 import * as tourLink from "../app/admin/s1-rewrite/tourLink.ts";
 
 const path = (rel) => fileURLToPath(new URL(rel, import.meta.url));
@@ -98,10 +98,10 @@ test("without the anchor nothing scrolls, and leaving before the rows are loaded
 
 test("neither the preview nor the save sends a number of tours: both take every tour of the tabs", async (t) => {
   const sent = [];
-  t.mock.method(globalThis, "fetch", async (_url, init) => { sent.push(JSON.parse(init.body)); return Response.json({ status: "done" }); });
-  const failed = (s) => `failed ${s}`;
-  await previewFile({ s3Key: "k" }, failed);
-  await saveFile({ s3Key: "k", tabs: ["A"] }, failed);
+  t.mock.method(globalThis, "fetch", async (_url, init) => { sent.push(JSON.parse(init.body)); return Response.json({ job_id: "j" }); });
+  const words = { start: (s) => `failed ${s}` };
+  await startJob({ s3Key: "k" }, true, words);
+  await startJob({ s3Key: "k", tabs: ["A"] }, false, words);
   assert.deepEqual([sent[0].dry_run, "max_tours" in sent[0]], [true, false]);
   assert.deepEqual([sent[1].dry_run, "max_tours" in sent[1], sent[1].tabs], [false, false, ["A"]]);
 });

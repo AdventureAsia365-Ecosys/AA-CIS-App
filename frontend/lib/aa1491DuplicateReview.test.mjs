@@ -54,9 +54,9 @@ test("a match list is read from commas, tabs, semicolons or spaces; a wrong line
 });
 
 test("the preview, the tab choice and the save send the same match list", () => {
-  assert.match(read("importApi.ts"), /dry_run: dryRun, tabs, matches \}/);
-  assert.equal(read("useImport.ts").match(/tabs: f\.tabs, matches: f\.matches/g).length, 2);
-  assert.match(read("WorkbookTabsPanel.tsx"), /tabs: chosen, matches: file\.matches/);
+  assert.match(read("importJob.ts"), /dry_run: dryRun, tabs: q\.tabs, matches: q\.matches \}/);
+  assert.equal(read("useImport.ts").match(/tabs: f\.tabs, matches: f\.matches/g).length, 3);
+  assert.match(read("useImport.ts"), /tabs: f\.tabs, matches: f\.matches, \.\.\.change/);
 });
 
 test("a bulk action uses the decision call of one row, row after row", () => {

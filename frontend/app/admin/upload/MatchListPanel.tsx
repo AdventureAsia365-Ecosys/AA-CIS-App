@@ -5,10 +5,9 @@
 import { useState } from "react";
 import { Button, Callout, K, SPACE, TYPE, Textarea, mono, space, useT } from "../../_kit";
 import { DR } from "./DuplicateReview.messages";
-import { previewFile } from "./importApi";
-import type { ImportFile } from "./importFiles";
+import type { DryRunResponse, ImportFile } from "./importFiles";
 import { UP } from "./messages";
-import { parseMatchList } from "./reviewRows";
+import { parseMatchList, type MatchPair } from "./reviewRows";
 
 /** What the last check said: the error, else the pairs in use and the SKUs the chosen tabs do not hold. */
 function ListState({ error, used, unused }: { error: string; used: number; unused: string[] }) {
@@ -22,8 +21,8 @@ function ListState({ error, used, unused }: { error: string; used: number; unuse
   );
 }
 
-export function MatchListPanel({ file, onUpdate }: {
-  file: ImportFile; onUpdate: (id: string, change: Partial<ImportFile>) => void;
+export function MatchListPanel({ file, preview, onUpdate }: {
+  file: ImportFile; preview: (matches: MatchPair[]) => Promise<DryRunResponse>; onUpdate: (id: string, change: Partial<ImportFile>) => void;
 }) {
   const t = useT(DR);
   const u = useT(UP);
@@ -39,7 +38,7 @@ export function MatchListPanel({ file, onUpdate }: {
     setBusy(true);
     setError("");
     try {
-      const parseResult = await previewFile({ s3Key: file.s3Key ?? "", tabs: file.tabs, matches: pairs }, (s) => u("parseFailed", s));
+      const parseResult = await preview(pairs);
       onUpdate(file.id, { parseResult, matches: pairs });
     } catch (err) {
       setError(err instanceof Error ? err.message : u("uploadFailed"));

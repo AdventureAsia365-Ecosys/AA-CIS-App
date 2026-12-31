@@ -2,6 +2,7 @@
 // step the flow is on, the counts of a file's card, which files Save sends. Tested by lib/aa1307ImportFlow.test.mjs.
 
 import { previewTotals, type PreviewResult, type PreviewRow } from "./uploadOutcome.ts";
+import type { JobProgress } from "./importJob";
 import type { MatchPair } from "./reviewRows";
 import type { WorkbookTab } from "./WorkbookTabsPanel";
 
@@ -32,7 +33,7 @@ export interface TourPreview {
   best_time_to_go: string | null;
 }
 
-/** The dry run of POST /admin/ingest-s3 (AA-1415: the counts and the rows that need a look are PreviewResult). */
+/** The answer of a preview (AA-1415: the counts and the rows that need a look are PreviewResult). */
 export interface DryRunResponse extends PreviewResult {
   status: "parsed" | "blocked";
   tours?: TourPreview[];
@@ -59,8 +60,10 @@ export type FileStatus = "pending" | "uploading" | "parsing" | "parsed" | "block
 
 export interface ImportFile {
   id: string;
-  file: File;
+  file: { name: string; size: number };   // the chosen File, or its name and size after a reload (AA-1488)
   status: FileStatus;
+  progress?: JobProgress; // AA-1488: where the running preview or save is
+  rechecking?: boolean;   // AA-1488: read again with other tabs or a match list; the shown preview is not the choice any more
   s3Key?: string;
   parseResult?: DryRunResponse;
   parseError?: string;
@@ -93,9 +96,10 @@ export function overTourLimit(f: ImportFile, maxTours: number): boolean {
   return (f.parseResult?.tours_found ?? 0) > maxTours;
 }
 
-/** The files Save sends. A file with 0 tours to save is sent too: the server decides (AA-312). */
+/** The files Save sends, never one that is read again: its save would take the last choice, not the one on the page.
+ *  A file with 0 tours to save is sent too: the server decides (AA-312). */
 export function filesToSave(files: ImportFile[], maxTours: number): ImportFile[] {
-  return files.filter((f) => f.status === "parsed" && !overTourLimit(f, maxTours));
+  return files.filter((f) => f.status === "parsed" && !f.rechecking && !overTourLimit(f, maxTours));
 }
 
 export type FlowStep = 1 | 2 | 3 | 4 | 5;
