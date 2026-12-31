@@ -13,26 +13,6 @@
       "count": 2
     }
   },
-  "app/_kit/CommandPalette.tsx": {
-    "aa-kit/no-hand-styled-button": {
-      "count": 1
-    },
-    "aa-kit/no-hex-colour": {
-      "count": 2
-    },
-    "aa-kit/no-raw-dialog": {
-      "count": 1
-    },
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    },
-    "aa-kit/no-raw-form-control": {
-      "count": 1
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 12
-    }
-  },
   "app/_kit/MarkdownView.tsx": {
     "aa-kit/no-class-name": {
       "count": 8

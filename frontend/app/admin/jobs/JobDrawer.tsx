@@ -23,7 +23,7 @@ import { accountName, withAccountNames } from "@/lib/awsAccounts";
 import { canRetry, diagnoseJob, retryBlocked, runnerHold, stepHref, type Diagnosis } from "@/lib/jobDiagnosis";
 import { principalLabel } from "@/lib/jobPrincipal";
 import {
-  canCancel, fmtSeconds, isJevHeld, jevBlock, releases, runSeconds, stepProgress, type Job, type JobAction, type JevBlock,
+  canCancel, fmtSeconds, isJevHeld, jevBlock, jobQuery, releases, runSeconds, stepProgress, type Job, type JobAction, type JevBlock,
 } from "./jobsShared";
 import { JOBS } from "./messages";
 
@@ -166,8 +166,7 @@ export default function JobDrawer({ jobId, refetchMs, expectedOf, workerAlive, m
   const awsAccounts = useAwsAccounts();
   const accountText = useAccountText();
   const { data: job, isError, error, dataUpdatedAt } = useQuery({
-    queryKey: ["job", jobId],
-    queryFn: () => apiGet<Job>(`/api/admin/job-runner/jobs/${jobId}`, { admin: true }),
+    ...jobQuery(jobId),
     // Before the first response (no data) keep polling so a transient error still retries.
     refetchInterval: (query) => {
       const st = query.state.data?.status;

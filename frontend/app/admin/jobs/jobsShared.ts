@@ -1,7 +1,7 @@
 // app/admin/jobs/jobsShared.ts — types and small helpers shared by the Jobs page, its drawer and the
 // worker health panel (AA-650 / AA-687). API: /admin/job-runner/* via /api/admin proxy.
 
-import { formatDateTime } from "../../_kit";
+import { apiGet, formatDateTime } from "../../_kit";
 import { JEV_CAP_HELD } from "@/lib/jobDiagnosis";
 
 export interface Job {
@@ -27,6 +27,12 @@ export interface Job {
   finished_at: string | null;
   links?: JobLinks | null;
 }
+/** One job with its payload and result: the drawer and the retry link read it under one key. */
+export const jobQuery = (id: string) => ({
+  queryKey: ["job", id],
+  queryFn: () => apiGet<Job>(`/api/admin/job-runner/jobs/${id}`, { admin: true }),
+});
+
 export interface JobLinks {
   tour_versions: { version_id: string; published_tour_id: string; tenant_id: string; version_number: number; status: string }[];
   content_pieces: { piece_id: string; tenant_id: string; status: string }[];

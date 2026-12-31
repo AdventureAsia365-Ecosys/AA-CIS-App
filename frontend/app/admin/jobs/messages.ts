@@ -157,6 +157,7 @@ export const JOBS = defineMessages(
     next_waitHold: "Nothing now: it starts by itself in the next hour.",
     nextRunAt: (at: string, used: number, max: number) => `Not before ${at}; ${used} of ${max} attempts used.`,
     nextOpen: "Open the page",
+    retryNotOffered: "Retry is not offered for this job.",
     noRetry: "Retry is not offered: the same job would fail the same way.",
     recordedError: "Recorded error",
     // AA-1083 — recompute Jev spend
@@ -364,6 +365,7 @@ export const JOBS = defineMessages(
     next_waitHold: "Chưa cần làm gì: job tự bắt đầu trong giờ tới.",
     nextRunAt: (at: string, used: number, max: number) => `Không sớm hơn ${at}; đã dùng ${used}/${max} lần thử.`,
     nextOpen: "Mở trang",
+    retryNotOffered: "Job này không chạy lại được.",
     noRetry: "Không có nút Chạy lại: cùng job này sẽ lại lỗi như cũ.",
     recordedError: "Lỗi đã ghi",
     jevTitle: "Chi phí Jev",

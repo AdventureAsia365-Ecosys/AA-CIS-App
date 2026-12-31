@@ -23,10 +23,21 @@ test("the keys are the panel's: no second listener on the two pages, one rule fo
   for (const dir of ["tenant-qa/compliance", "supply-content"]) {
     const files = readdirSync(ADMIN + dir, { recursive: true }).map(String).filter((f) => /\.tsx?$/.test(f));
     assert.ok(files.length > 2, dir);
-    for (const f of files) assert.doesNotMatch(read(`${dir}/${f}`), /keydown|onKeyDown|navKey/, `${dir}/${f}`);
+    for (const f of files) assert.doesNotMatch(read(`${dir}/${f}`), /keydown|onKeyDown|useShortcuts/, `${dir}/${f}`);
   }
-  assert.equal((PANEL.match(/addEventListener\("keydown"/g) ?? []).length, 1);
-  for (const src of [PANEL, read("review/useFindingNav.ts")]) assert.match(src, /import \{ navKey \} from "@\/lib\/reviewKeys"/);
+  for (const src of [PANEL, read("review/useFindingNav.ts"), read("_components/DecisionKeys.tsx")]) {
+    assert.match(src, /\buseShortcuts\(/);
+    assert.doesNotMatch(src, /keydown|onKeyDown/, "the kit's listener is the only one");
+  }
+});
+
+test("A and R only move the focus, and only to a control this person has", () => {
+  const keys = read("_components/DecisionKeys.tsx");
+  assert.match(keys, /\)\?\.focus\(\);/);
+  assert.doesNotMatch(keys, /\.click\(|onClick|mutate|apiSend/);
+  assert.match(SUPPLY, /approve=\{acts\.publish \? \{/);
+  assert.match(SUPPLY, /reject=\{mayReview \? \{/);
+  assert.match(read("review/ActionBar.tsx"), /approve: mayPublish \? \{/);
 });
 
 test("the panel fetches nothing", () => {

@@ -26,7 +26,7 @@
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { BottomNav } from "./BottomNav";
-import { CommandPalette } from "./CommandPalette";
+import { AdminPalette } from "./AdminPalette";
 import { SessionKeepAlive } from "./SessionKeepAlive";
 import { ShellFrame } from "./core/ShellFrame";
 import { ReadOnlyProvider } from "./core/ReadOnly";
@@ -58,7 +58,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           topbar={(c) => <Topbar onOpenSearch={c.openPalette} onOpenMenu={c.openDrawer} />}
           banner={() => <StaffViewAsBanner />}
           bottomNav={(c) => <BottomNav onOpenMore={c.openDrawer} />}
-          palette={(c) => <CommandPalette open={c.paletteOpen} onClose={c.closePalette} />}
+          palette={(c) => <AdminPalette open={c.paletteOpen} onClose={c.closePalette} />}
         >
           {/* The page renders the kit AdminMain as its frame and scroll region (never a hand-written <main>). */}
           <ToastProvider><AdminPageIa>{children}</AdminPageIa></ToastProvider>

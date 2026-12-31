@@ -5,10 +5,11 @@
 // Previous / Next (J / K) through the rows of the page; a typed reason is asked about before every move.
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import {
   Button, Field, K, SPACE, TYPE, Textarea, apiSend, mono, useCanWrite, useFormat, useT, useUnsavedClose, Callout, type Translator,
 } from "../../../_kit";
+import { DecisionKeys } from "../../_components/DecisionKeys";
 import { EvidenceTarget, ReviewPanel, type EvidenceLink } from "../../_components/ReviewPanel";
 import { useReasonRule } from "../../_components/usePageLimits";
 import { DrawerSection, ERROR_GAP } from "../quality/pieceParts";
@@ -116,13 +117,19 @@ function useRelease(flag: FlagRow, reason: string) {
   });
 }
 
-/** Release, off until the reason has its length. */
-function ReleaseButton({ ready, busy, onRelease }: { ready: boolean; busy: boolean; onRelease: () => void }) {
+/** Release, off until the reason has its length: A then moves to the reason. */
+function ReleaseButton({ ready, busy, reason, onRelease }: {
+  ready: boolean; busy: boolean; reason: RefObject<HTMLTextAreaElement | null>; onRelease: () => void;
+}) {
   const t = useT(COMPLIANCE);
+  const button = useRef<HTMLButtonElement>(null);
   return (
-    <Button variant="primary" size="sm" disabled={!ready || busy} onClick={onRelease}>
-      {busy ? t("releasing") : t("releaseButton")}
-    </Button>
+    <>
+      <Button ref={button} variant="primary" size="sm" disabled={!ready || busy} onClick={onRelease}>
+        {busy ? t("releasing") : t("releaseButton")}
+      </Button>
+      <DecisionKeys approve={{ label: t("releaseButton"), button, unlock: () => reason.current }} busy={busy} />
+    </>
   );
 }
 
@@ -141,6 +148,7 @@ export function FlagDrawer({ flag, notice, position, onPrev, onNext, onReleased,
   const t = useT(COMPLIANCE);
   const rule = useReasonRule();
   const [reason, setReason] = useState("");
+  const reasonField = useRef<HTMLTextAreaElement>(null);
   const mayWrite = useCanWrite("quality.write", { e2eAllowlisted: true });
   const mayRelease = flag.kind === "subject_gate" && flag.state === "open" && mayWrite;
   const release = useRelease(flag, reason);
@@ -148,7 +156,7 @@ export function FlagDrawer({ flag, notice, position, onPrev, onNext, onReleased,
   const asked = (go: (() => void) | null) => go && (() => ifClean(go));   // a typed reason is asked about first
   // onReleased is given to mutate(), not to the mutation: it does not run for a drawer closed in the meantime
   const decisions = mayRelease ? (
-    <ReleaseButton ready={rule.ok(reason)} busy={release.isPending}
+    <ReleaseButton ready={rule.ok(reason)} busy={release.isPending} reason={reasonField}
       onRelease={() => release.mutate(undefined, { onSuccess: onReleased })} />
   ) : undefined;
   return (
@@ -161,7 +169,7 @@ export function FlagDrawer({ flag, notice, position, onPrev, onNext, onReleased,
         <Findings flag={flag} />
         {mayRelease && (
           <Field label={t("releaseReason")} hint={`${t("releaseHelp")} ${rule.range}`}>
-            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={rule.max} />
+            <Textarea ref={reasonField} value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={rule.max} />
           </Field>
         )}
         {release.isError && <Callout tone="danger" role="alert" style={ERROR_GAP}>{release.error.message}</Callout>}
