@@ -194,8 +194,8 @@ async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id
     skipped += [insert_failed_entry(f.get("record") or {"src_name": f["identifier"]}, f["reason"]) for f in failures]
     return {"ids": ids, "staged_ids": staged_ids, "skipped": skipped, "failed": len(failures), "drops": drops,
             "sku_refused": file_skus.refused, "checks": checks,
-            "lines": import_report.lines(records, sheet_skus, placements, [f["record"] for f in failures if f.get("record")],
-                                         sku_refused)}
+            "lines": import_report.lines(records, sheet_skus, placements,
+                                         [f["record"] for f in failures if f.get("record")], sku_refused)}
 
 
 async def _mark_failed(conn, batch_id: str, error: str) -> None:
@@ -309,8 +309,8 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
             ids, staged_ids, skipped = saved["ids"], saved["staged_ids"], saved["skipped"]
             await source_repo.update_status(source_id, "done", row_count=len(ids) + len(staged_ids))
             await _write_ingest_details(conn, batch_id, rows_parsed=len(records), rows_landed=len(ids),
-                                        drops=saved["drops"], skipped=skipped, checks=saved["checks"], rows=saved["lines"],
-                                        tabs=chosen, imported_by=imported_by)
+                                        drops=saved["drops"], skipped=skipped, checks=saved["checks"],
+                                        rows=saved["lines"], tabs=chosen, imported_by=imported_by)
         if skipped:
             logger.warning("ingest_rows_dropped", batch_id=batch_id, source_file=s3_key, rows_dropped=len(skipped),
                            drops=saved["drops"])

@@ -476,8 +476,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/upload-url"): CONTENT_WRITE, ("POST", "/admin/ingest-s3"): CONTENT_WRITE,
     **{("POST", "/admin/upload-staging/{staging_id}/" + a): CONTENT_WRITE for a in ("decide", "note")},  # note: AA-1488
     ("POST", "/admin/raw-tours/{tour_id}/set-active"): CONTENT_WRITE, ("POST", "/admin/raw-tours/sheet-backfill"): MASTER_ADMIN,  # noqa: E501  AA-1415
-    ("DELETE", "/admin/raw-tours/{tour_id}"): CONTENT_WRITE,
-    ("POST", "/admin/upload-history/{batch_id}/undo"): CONTENT_WRITE,   # AA-1494: never a published tour
+    ("DELETE", "/admin/raw-tours/{tour_id}"): CONTENT_WRITE, ("POST", "/admin/upload-history/{batch_id}/undo"): CONTENT_WRITE,  # noqa: E501  AA-1494
     # admin_pipeline — S1 rewrite, every staff role
     **{("POST", f"/admin/{p}"): CONTENT_WRITE for p in (
         "run-tour-async", "s1-batch/submit", "s1/seo-prefetch", "s1/runs", "s1/runs/{run_id}/stop")},

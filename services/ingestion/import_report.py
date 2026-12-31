@@ -1,10 +1,10 @@
 """AA-1494 — what an import keeps about itself, and the report staff download.
 
-The import writes one line per row of the chosen tabs in ``shared.pipeline_runs.ingest_details.rows`` (:func:`lines`), in
-the transaction that writes the tours, beside ``tabs`` and ``imported_by``. A line holds the name, the SKU as the sheet has
-it, the tab, the sheet row, the result, the reason code and the tour id: no price, no contact, no supplier, and never the
-text a check found. The CSV (:func:`to_csv`) is those lines, so its counts are the ones of the result card for good:
-a later decision of Duplicate Review adds the tour id, it does not move the row to another result.
+The import writes one line per row of the chosen tabs in ``shared.pipeline_runs.ingest_details.rows`` (:func:`lines`),
+in the transaction that writes the tours, beside ``tabs`` and ``imported_by``. A line holds the name, the SKU as the
+sheet has it, the tab, the sheet row, the result, the reason code and the tour id: no price, no contact, no supplier,
+and never the text a check found. The CSV (:func:`to_csv`) is those lines, so its counts are the ones of the result card
+for good: a later decision of Duplicate Review adds the tour id, it does not move the row to another result.
 
 An import of before AA-1494 has no lines: it can be neither downloaded nor undone (``recorded`` is false).
 """
@@ -54,8 +54,9 @@ _TEXT = ("src_name", "sku", "source_tab", "source_row_from")
 
 def lines(rows: Iterable[Mapping[str, Any]], sheet_skus: Iterable[Any], placements: Iterable[Any],
           failed: Iterable[Mapping[str, Any]], sku_refused: Iterable[int]) -> list[dict]:
-    """One line per parsed row, in the order of the file. ``failed``: the rows the database refused; ``sku_refused``: the
-    indexes of the rows saved without their SKU. Called after the insert, when a written row carries its ``tour_id``."""
+    """One line per parsed row, in the order of the file. ``failed``: the rows the database refused; ``sku_refused``:
+    the indexes of the rows saved without their SKU. Called after the insert, when a written row carries its
+    ``tour_id``."""
     failed_ids, refused, out = {id(r) for r in failed}, set(sku_refused), []
     for i, (row, sku, placed) in enumerate(zip(rows, sheet_skus, placements)):
         result, codes = _RESULT_OF[placed.kind], [(placed.entry or {}).get("reason")]
@@ -90,8 +91,9 @@ def _reason(line: Mapping[str, Any], *more: Optional[str]) -> str:
 
 def to_csv(ledger: Iterable[Mapping[str, Any]], *, decided: Mapping[tuple, str], removed: Iterable[str],
            undone: bool) -> str:
-    """The report. ``decided``: (tab, row) -> the tour a decision of Duplicate Review made from that row; ``removed``: the
-    tours an undo of this import took away. Starts with a byte order mark, so Excel reads the letters of every language."""
+    """The report. ``decided``: (tab, row) -> the tour a decision of Duplicate Review made from that row; ``removed``:
+    the tours an undo of this import took away. Starts with a byte order mark, so Excel reads the letters of any
+    language."""
     gone, buf = set(removed), io.StringIO()
     buf.write("\ufeff")
     w = csv.writer(buf, lineterminator="\r\n")
@@ -104,5 +106,6 @@ def to_csv(ledger: Iterable[Mapping[str, Any]], *, decided: Mapping[tuple, str],
         if tour_id in gone:
             note = UNDONE
         w.writerow([_text(line.get("sku")), _text(line.get("src_name")), _text(line.get("source_tab")),
-                    line.get("source_row_from") or "", RESULT_LABELS[line["result"]], _reason(line, note), tour_id or ""])
+                    line.get("source_row_from") or "", RESULT_LABELS[line["result"]], _reason(line, note),
+                    tour_id or ""])
     return buf.getvalue()

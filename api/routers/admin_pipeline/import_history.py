@@ -2,8 +2,8 @@
 """AA-1494 routes (GET /upload-history moved here from uploads.py):
 
   GET  /admin/upload-history                          the imports, newest first, in pages: file, tabs, person, counts
-  GET  /admin/upload-history/{batch_id}/report.csv    one line per row of the chosen tabs (services/ingestion/import_report.py)
-  GET  /admin/upload-history/{batch_id}/undo-preview  what an undo would remove and what stays, with the reason; no write
+  GET  /admin/upload-history/{batch_id}/report.csv    one line per row of the chosen tabs (import_report.py)
+  GET  /admin/upload-history/{batch_id}/undo-preview  what an undo would remove, what stays and why; no write
   POST /admin/upload-history/{batch_id}/undo          the undo (content.write, the right to delete a tour that was never
                                                       published; a published tour always stays, so master.admin is not
                                                       needed), services/ingestion/import_undo.py
@@ -89,8 +89,8 @@ async def get_upload_history(request: Request, page: int = Query(1, ge=1, le=100
                              page_size: int = Query(PAGE_SIZE, ge=1, le=PAGE_SIZE_MAX),
                              q: Optional[str] = Query(None, max_length=200), since: Optional[_DateTime] = Query(None),
                              x_admin_secret: str = Header(None)):
-    """The imports, newest first. ``row_count`` is the parsed count; ``rows_landed`` / ``rows_dropped`` (AA-344) are null
-    for a source of before migration 091. ``tabs`` and ``imported_by`` are null for an import of before AA-1494;
+    """The imports, newest first. ``row_count`` is the parsed count; ``rows_landed`` / ``rows_dropped`` (AA-344) are
+    null for a source of before migration 091. ``tabs`` and ``imported_by`` are null for an import of before AA-1494;
     ``report``: the CSV can be downloaded. ``q`` searches the file name, ``since`` is the earliest import time."""
     verify_admin_secret(x_admin_secret)
     if since is not None and since.tzinfo is None:
@@ -135,7 +135,7 @@ def _refused(e: import_undo.UndoRefused) -> HTTPException:
 
 @router.get("/upload-history/{batch_id}/report.csv", summary="The report of one import (CSV)")
 async def get_import_report(batch_id: UUID, request: Request, x_admin_secret: str = Header(None)):
-    """One line per row of the chosen tabs: SKU, name, tab, row, result, reason, tour id. No price, supplier or contact."""
+    """One line per row of the chosen tabs: SKU, name, tab, row, result, reason, tour id. No price, no contact."""
     verify_admin_secret(x_admin_secret)
     async with request.app.state.pool.acquire() as conn:
         found = await _found(conn, batch_id)
@@ -153,8 +153,8 @@ async def get_import_report(batch_id: UUID, request: Request, x_admin_secret: st
 
 @router.get("/upload-history/{batch_id}/undo-preview", summary="What the undo of one import would do (no write)")
 async def preview_import_undo(batch_id: UUID, request: Request, x_admin_secret: str = Header(None)):
-    """``remove``: how many tours go; ``kept``: the tours that stay, each with its reason (import_undo.REASONS) and, for a
-    replaced tour, the id of the old version; ``waiting``: rows that leave Duplicate Review."""
+    """``remove``: how many tours go; ``kept``: the tours that stay, each with its reason (import_undo.REASONS) and, for
+    a replaced tour, the id of the old version; ``waiting``: rows that leave Duplicate Review."""
     verify_admin_secret(x_admin_secret)
     async with request.app.state.pool.acquire() as conn:
         found = await _found(conn, batch_id)

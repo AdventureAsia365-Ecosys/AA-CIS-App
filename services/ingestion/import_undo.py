@@ -5,8 +5,8 @@ plans again under row locks and removes exactly what that second plan allows, in
 
 A tour stays, with the first reason that holds (:data:`REASONS`):
 
-    replaced     the row became a version of a tour CIS already had (Replace, Keep both): an undo would not bring the old
-                 text back, so the answer carries the id of the old version
+    replaced     the row became a version of a tour CIS already had (Replace, Keep both): an undo would not bring the
+                 old text back, so the answer carries the id of the old version
     superseded   a later import replaced it
     deleted      somebody deleted it already
     published    it was published at least once
@@ -15,12 +15,13 @@ A tour stays, with the first reason that holds (:data:`REASONS`):
     waiting      a row of another import waits in Duplicate Review against it
 
 Booking and TripPlanner read tours through ``catalog.*`` only, and every view there starts from a published version
-(``catalog._live_tour``), so ``published`` also covers "used in Booking or TripPlanner": CIS cannot read their schemas, and a
-tour that never had a published version never reached them.
+(``catalog._live_tour``), so ``published`` also covers "used in Booking or TripPlanner": CIS cannot read their schemas,
+and a tour that never had a published version never reached them.
 
-What an undo also does: the rows of the import nobody decided leave Duplicate Review, and the file is no longer "imported
-before". The removed tours are trashed (Restore still works) with ``deleted_by`` = :data:`UNDO_MARK`; the import never holds
-a row against such a tour (tour_match.py, near_duplicate.py), so the same file can be imported again as new tours.
+What an undo also does: the rows of the import nobody decided leave Duplicate Review, and the file is no longer
+"imported before". The removed tours are trashed (Restore still works) with ``deleted_by`` = :data:`UNDO_MARK`; the
+import never holds a row against such a tour (tour_match.py, near_duplicate.py), so the same file can be imported again
+as new tours.
 """
 from __future__ import annotations
 
@@ -108,7 +109,7 @@ class UndoRefused(Exception):
     """A refused undo: ``code`` is a key of REFUSALS, or ``nothing_to_undo`` / ``changed``."""
 
     def __init__(self, code: str, message: Optional[str] = None):
-        super().__init__(code)
+        super().__init__(code, message)
         self.code, self.message = code, message or REFUSALS[code]
 
 
@@ -171,8 +172,9 @@ async def plan(conn: Any, tenant_id: str, found: Mapping[str, Any]) -> dict:
 
 
 async def undo(conn: Any, tenant_id: str, batch_id: str, *, expected: int, actor: str) -> Optional[dict]:
-    """Remove what :func:`plan` allows, in the caller's transaction; None when there is no such import. ``expected``: the
-    count the person confirmed; another count now is refused (``changed``), so nobody confirms one number and gets another."""
+    """Remove what :func:`plan` allows, in the caller's transaction; None when there is no such import. ``expected``:
+    the count the person confirmed; another count now is refused (``changed``): nobody confirms one number and gets
+    another."""
     await conn.fetchval("SELECT 1 FROM shared.pipeline_runs WHERE batch_id = $1::uuid FOR UPDATE", batch_id)
     found = await load(conn, tenant_id, batch_id)
     if found is None:
@@ -180,13 +182,14 @@ async def undo(conn: Any, tenant_id: str, batch_id: str, *, expected: int, actor
     state = state_of(found["status"], found["details"], found["parsed_at"])
     if state != OPEN:
         raise UndoRefused(state)
-    await conn.fetch(_LOCK_TOURS_SQL, batch_id)      # an edit or a publish that holds a tour is finished before the plan
+    # An edit or a publish that holds a tour is finished before the plan.
+    await conn.fetch(_LOCK_TOURS_SQL, batch_id)
     planned = await plan(conn, tenant_id, found)
     if not planned["remove"] and not planned["waiting"]:
         raise UndoRefused("nothing_to_undo", "No tour of this import can be removed.")
     if len(planned["remove"]) != expected:
-        raise UndoRefused("changed", f"The import changed meanwhile: {len(planned['remove'])} tours can be removed now, "
-                                     f"not {expected}. Look at the list again.")
+        raise UndoRefused("changed", f"The import changed meanwhile: {len(planned['remove'])} tours can be removed "
+                                     f"now, not {expected}. Look at the list again.")
     removed = await withdraw_new_sources(conn, planned["remove"], mark=UNDO_MARK)
     if len(removed) != len(planned["remove"]):
         raise UndoRefused("changed", "The import changed meanwhile. Look at the list again.")

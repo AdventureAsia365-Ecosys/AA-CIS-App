@@ -69273,7 +69273,7 @@
     },
     "/admin/upload-history": {
       "get": {
-        "description": "The imports, newest first. ``row_count`` is the parsed count; ``rows_landed`` / ``rows_dropped`` (AA-344) are null\nfor a source of before migration 091. ``tabs`` and ``imported_by`` are null for an import of before AA-1494;\n``report``: the CSV can be downloaded. ``q`` searches the file name, ``since`` is the earliest import time.",
+        "description": "The imports, newest first. ``row_count`` is the parsed count; ``rows_landed`` / ``rows_dropped`` (AA-344) are\nnull for a source of before migration 091. ``tabs`` and ``imported_by`` are null for an import of before AA-1494;\n``report``: the CSV can be downloaded. ``q`` searches the file name, ``since`` is the earliest import time.",
         "operationId": "get_upload_history_admin_upload_history_get",
         "parameters": [
           {
@@ -69395,7 +69395,7 @@
     },
     "/admin/upload-history/{batch_id}/report.csv": {
       "get": {
-        "description": "One line per row of the chosen tabs: SKU, name, tab, row, result, reason, tour id. No price, supplier or contact.",
+        "description": "One line per row of the chosen tabs: SKU, name, tab, row, result, reason, tour id. No price, no contact.",
         "operationId": "get_import_report_admin_upload_history__batch_id__report_csv_get",
         "parameters": [
           {
@@ -69553,7 +69553,7 @@
     },
     "/admin/upload-history/{batch_id}/undo-preview": {
       "get": {
-        "description": "``remove``: how many tours go; ``kept``: the tours that stay, each with its reason (import_undo.REASONS) and, for a\nreplaced tour, the id of the old version; ``waiting``: rows that leave Duplicate Review.",
+        "description": "``remove``: how many tours go; ``kept``: the tours that stay, each with its reason (import_undo.REASONS) and, for\na replaced tour, the id of the old version; ``waiting``: rows that leave Duplicate Review.",
         "operationId": "preview_import_undo_admin_upload_history__batch_id__undo_preview_get",
         "parameters": [
           {
