@@ -96,3 +96,80 @@ def test_a_line_is_never_a_target():
 def test_odd_names_never_raise(name):
     m = kn.match(name, "Sri Lanka", INDEX["Sri Lanka"], (((9.66, 80.02),),))
     assert m is None or m.destination_id == "Jaffna"
+
+
+# ── the run over the unknown names: a confirm only follows its report ──────────────────────────────────────────────
+
+class _Db:
+    """One canned row for every read; the pool is its own connection."""
+
+    def __init__(self, row):
+        self.row = row
+
+    def acquire(self):
+        return self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_exc):
+        return False
+
+    async def fetchrow(self, *_args):
+        return self.row
+
+
+async def _post(monkeypatch, row, **body):
+    from types import SimpleNamespace
+
+    from api.routers import admin_places
+    from shared.jobs import registry
+    queued = []
+
+    async def enqueue(_conn, kind, payload, **_kw):
+        queued.append((kind, payload))
+        return "job-1", True
+    monkeypatch.setattr(admin_places, "verify_admin_secret", lambda _s: None)
+    monkeypatch.setattr(registry, "enqueue", enqueue)
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=_Db(row))))
+    await admin_places.relocate_run(admin_places.RelocateRequest(mode="join_known", **body), request,
+                                    x_admin_secret="s")
+    return queued
+
+
+@pytest.mark.asyncio
+async def test_the_report_needs_nothing_and_a_confirm_names_its_report(monkeypatch):
+    kind, payload = (await _post(monkeypatch, None, country="Sri Lanka"))[0]
+    assert (kind, payload["mode"], payload["confirm"]) == ("place_relocate", "join_known", False)
+    report = {"id": "r1", "age_s": 60.0, "rule_version": kn.RULE_VERSION, "country": "Sri Lanka"}
+    _, payload = (await _post(monkeypatch, report, country="Sri Lanka", confirm=True))[0]
+    assert (payload["confirm"], payload["dry_run_job"]) == (True, "r1")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", [None, {"country": None}, {"rule_version": "aa1488.0"}, {"age_s": 1e9}])
+async def test_a_confirm_without_its_fresh_report_is_refused(monkeypatch, change):
+    from fastapi import HTTPException
+    row = None if change is None else {"id": "r1", "age_s": 60.0, "rule_version": kn.RULE_VERSION,
+                                       "country": "Sri Lanka", **change}
+    with pytest.raises(HTTPException) as e:
+        await _post(monkeypatch, row, country="Sri Lanka", confirm=True)
+    assert e.value.status_code == 409
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("row", [None, {"status": "failed", "result": None},
+                                 {"status": "succeeded", "result": {"mode": "hide", "rows": []}},
+                                 {"status": "succeeded", "result": {"mode": "join_known", "confirm": True}}])
+async def test_only_a_finished_report_gives_pairs(row):
+    from services.places import relocate
+    assert await relocate.join_known_pairs(_Db(row), "r1") is None
+
+
+@pytest.mark.asyncio
+async def test_a_finished_report_gives_its_pairs():
+    from services.places import relocate
+    result = json.dumps({"mode": "join_known", "confirm": False,
+                         "rows": [{"key": ["streets of x", "y", ""], "destination_id": "d1", "name": "Streets of X"}]})
+    assert await relocate.join_known_pairs(_Db({"status": "succeeded", "result": result}), "r1") == [
+        [["streets of x", "y", ""], "d1"]]
