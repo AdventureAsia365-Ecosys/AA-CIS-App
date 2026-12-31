@@ -303,7 +303,8 @@ async def set_one(pool, tour_id: str, raw: Optional[str], *, reason: Optional[st
                 raise SkuError(409, SKU_TAKEN, taken_message(key, held), {"holders": held})
             await conn.execute(UPDATE_SQL, tour_id, key or None)
             await sku_alias.keep_old(conn, tour_id, old=tour["sku_key"], new=key, actor=actor)
-            await _audit(conn, actor=actor, tour_id=tour_id, sku=key or None, previous=tour["sku_key"] or None,
+            # the id as the database writes it, not the URL's text: import_undo.py finds a person's change through it
+            await _audit(conn, actor=actor, tour_id=tour["tour_id"], sku=key or None, previous=tour["sku_key"] or None,
                          reason=reason, source="tour_editor", country=tour["country"], name=tour["src_name"])
         rematch = await enqueue_rematch(conn, [tour["country_iso2"]])
     logger.info("aa1427_tour_sku_set", tour_id=tour_id, sku=key or None, previous=tour["sku_key"] or None)

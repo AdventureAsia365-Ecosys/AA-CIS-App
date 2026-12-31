@@ -290,6 +290,10 @@ def _register(spec: TableSpec):
     @job_kind(spec.kind, concurrency=1, max_attempts=2, expected_seconds=1800, background=True)
     async def run(ctx: JobContext) -> dict:
         result = await run_spec(ctx, current(spec))   # S279: the windows in force (Platform › Settings)
+        if spec.table == "shared.job" and result["trigger"] == "schedule":
+            # AA-1488: an import preview holds net prices; its own window is hours, not the window of the job row
+            from services.ingestion import import_jobs
+            result["import_previews_dropped"] = await import_jobs.drop_old_previews(ctx.pool)
         ctx.set_result(result)
         return result
     return run

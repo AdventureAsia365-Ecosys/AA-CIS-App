@@ -74,6 +74,14 @@
   `warning_tours` / `warning_count` (saved with an empty price, duration or country), `review_tours` / `review_count` (held
   in Duplicate Review) and `blocked_tours` / `blocked_count` (skipped: not saved and not held), and `check_tours` (AA-1490). It checks every row a save
   writes (AA-1488).
+- **A0 import job** (AA-1488, `services/ingestion/import_jobs.py`, kind `tour_import`): `POST /admin/tour-imports` starts a
+  preview (`dry_run`, the default) or a save on the worker, `GET /admin/tour-imports/{job_id}` gives its state (phase
+  `reading` / `checking` / `comparing` / `saving`, rows done) and at the end the answer of `POST /admin/ingest-s3`, or
+  the reason of the failure. Same capability as before (`content.write`). The same request again answers the job that
+  runs, and a finished save while its import stands. The batch id of a save is the job id and its answer is written in the
+  transaction of the import, so a second attempt never writes twice. A preview (net prices) stays on the job row for
+  `cis.content.upload.preview_keep_hours` (24) hours. `POST /admin/ingest-s3` runs the same code in the request, within
+  the 29 s of the API gateway.
 - **A0 limits** (AA-1307, CIS 570, `services/ingestion/upload_limits.py`): the settings
   `cis.content.upload.max_file_mb` (50), `.max_tours` (500) and `.default_tours` (50; no
   effect since AA-1488: the preview checks every tour). `GET /admin/upload-limits` gives the page all three; the API refuses on its own: 413 for a

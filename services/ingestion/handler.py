@@ -3,15 +3,15 @@ import asyncio
 import asyncpg
 import json
 import os
-import tempfile
 import uuid
-import hashlib
 import structlog
 from urllib.parse import unquote_plus
 
 from .excel_parser import ExcelParser
 from . import import_report, match_list
 from .import_key import import_key, imported_before, release_failed
+from .import_run import read_workbook
+from .import_steps import READING, SAVING, Steps
 from .upload_limits import check_stored_size, check_tours_to_save
 from shared.pg_connection import StableSavepointConnection
 from shared.repository.raw_tour_repository import RawTourRepository
@@ -37,11 +37,6 @@ def _sfn():
     if _sfn_client is None:
         _sfn_client = boto3.client("stepfunctions", region_name=_AWS_REGION)
     return _sfn_client
-
-
-def compute_file_hash(file_bytes: bytes) -> str:
-    """SHA256 hash of raw file — dedup key."""
-    return hashlib.sha256(file_bytes).hexdigest()
 
 
 def normalize_group_key(src_name: str, provider: str | None) -> tuple[str, str]:
@@ -99,7 +94,7 @@ def _warn_sku_refused(batch_id: str, refused: list[dict]) -> None:
         logger.warning("aa1427_upload_sku_refused", batch_id=batch_id, rows=[x["row"] for x in refused])
 
 
-async def _assess(records: list[dict], filename: str) -> dict:
+async def _assess(records: list[dict], filename: str, steps: Steps) -> dict:
     """AA-690 — Jev ingest gates by row index, the same function the Upload preview uses. Asked only for rows with
     an itinerary that is long enough (AA-1490: a shorter row is skipped anyway). Only enforced, confident verdicts drop
     a row. AA-990: Jev's country guess is never written — a
@@ -109,7 +104,7 @@ async def _assess(records: list[dict], filename: str) -> dict:
     from services.ingestion.row_checks import itinerary_problem
 
     idx = [i for i, r in enumerate(records) if itinerary_problem(r) is None]
-    return dict(zip(idx, await assess_rows_standalone([records[i] for i in idx], filename)))
+    return dict(zip(idx, await assess_rows_standalone([records[i] for i in idx], filename, steps=steps)))
 
 
 _STAGE_SQL = """
@@ -147,7 +142,7 @@ async def _parse_prices(conn, batch_id: str, tour_ids: list[str]) -> None:
 
 
 async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id: str, records: list[dict],
-                     jev_by_row: dict, listed: dict | None = None) -> dict:
+                     jev_by_row: dict, listed: dict | None = None, steps: Steps | None = None) -> dict:
     """Write every row of the file where the Upload preview said it goes (``RowPlacer``, one rule for both): a new
     tour, Duplicate Review (``upload_staging``), or skipped with its reason. Runs in the caller's transaction."""
     from services.ingestion.near_duplicate import Checker
@@ -157,12 +152,13 @@ async def _save_rows(conn, tour_repo, tenant_uuid: str, batch_id: str, source_id
 
     sheet_skus = [r.get("sku") for r in records]
     sku_refused: list[int] = []   # indexes of the rows saved without their SKU
-    placer = RowPlacer(conn, tenant_uuid, Checker(conn, tenant_uuid), listed)
+    placer = RowPlacer(conn, tenant_uuid, Checker(conn, tenant_uuid), listed, steps)
     file_skus = FileSkus(conn)
     new_records: list[dict] = []
     held: list[tuple] = []        # (row, its Placement)
     skipped: list[dict] = []
     placements = await placer.place_all(records, jev_by_row)
+    await placer.steps.at(SAVING)
     checks = check_entries(records, placements)      # before a refused SKU is taken off its row
     for i, (r, placed) in enumerate(zip(records, placements)):
         r["source_id"], r["batch_id"] = source_id, batch_id
@@ -211,8 +207,15 @@ async def _mark_failed(conn, batch_id: str, error: str) -> None:
         logger.error("pipeline_runs_fail_mark_failed", batch_id=batch_id, error=str(mark_err))
 
 
+def failure_text(error: BaseException) -> str:
+    """The first line of an error. asyncpg adds the refused row to the text of a constraint error (``DETAIL``), and a
+    row holds the supplier's net price: it never reaches a log line, the run row or a job."""
+    return (str(error).splitlines() or [""])[0][:500] or type(error).__name__
+
+
 async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", tabs: list[str] | None = None,
-                       matches: list[dict] | None = None, imported_by: str | None = None) -> dict:
+                       matches: list[dict] | None = None, imported_by: str | None = None,
+                       batch_id: str | None = None, steps: Steps | None = None, on_saved=None) -> dict:
     """Download Excel từ S3, parse, insert bronze.raw_sources → bronze.raw_tours.
 
     AA-1415: ``tabs`` names the tabs to import (the Upload preview's choice); None = the tour tabs (template and
@@ -226,26 +229,20 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
     AA-1488: nothing is lost silently. The same file is "imported before" only with the same tabs (import_key.py); a row
     that looks like an existing tour waits in Duplicate Review; every skipped row is in ``skipped`` with its reason; the
     source, the tours and the held rows are written in one transaction, so a failed import leaves nothing behind and
-    can be tried again."""
+    can be tried again.
+
+    AA-1488 (the job ``tour_import``): ``batch_id`` is the job's id, so a second attempt uses the same run row;
+    ``on_saved(conn, result)`` runs in the transaction of the import, last, so the result is kept exactly when the tours
+    are; ``steps`` is told the phase and the rows done."""
+    steps = steps or Steps()
+    await steps.at(READING)
 
     # AA-1307: every caller meets the size limit, before the download; the size is stored with the source below.
     file_size_kb = round(check_stored_size(_s3(), s3_bucket, s3_key) / 1024, 1)
 
-    # Download về /tmp
     filename = s3_key.split("/")[-1]
-    with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
-        _s3().download_fileobj(s3_bucket, s3_key, tmp)
-        tmp_path = tmp.name
-
-    # Read file bytes for hash computation
-    with open(tmp_path, "rb") as fh:
-        file_bytes = fh.read()
-    file_hash = compute_file_hash(file_bytes)
+    parser, records, file_hash = await asyncio.to_thread(read_workbook, _s3(), s3_bucket, s3_key, tabs, ExcelParser)
     logger.info("file_downloaded", s3_key=s3_key, file_hash=file_hash[:12], seo_mode=seo_mode)
-
-    # Parse Excel
-    parser = ExcelParser(tmp_path, source_file=s3_key, tabs=tabs)
-    records = parser.parse()
     logger.info("excel_parsed", total_rows=len(records))
 
     # TD-2: Dedup check — skip if the same file was already imported with the same tabs (AA-1488)
@@ -267,14 +264,14 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
     if existing:
         return _duplicate(existing)
     check_tours_to_save(len(records))   # AA-1307: before the first write, so a refused file leaves nothing behind
-    jev_by_row = await _assess(records, filename)    # before the transaction: it waits on a model
+    jev_by_row = await _assess(records, filename, steps)    # before the transaction: it waits on a model
 
     conn = await asyncpg.connect(get_database_url(), connection_class=StableSavepointConnection)
     tenant_slug = "aa_internal"  # Phase 1: single tenant
 
     source_repo = RawSourceRepository(conn, tenant_slug)
     tour_repo   = RawTourRepository(conn, tenant_uuid)
-    batch_id = str(uuid.uuid4())
+    batch_id = batch_id or str(uuid.uuid4())
 
     try:
         # pipeline_runs first (raw_sources.batch_id FK → pipeline_runs), outside the transaction: a failed import keeps
@@ -283,7 +280,7 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
             INSERT INTO shared.pipeline_runs
                 (batch_id, tenant_id, s3_source_path, status, tours_total)
             VALUES ($1::uuid, $2::uuid, $3, $4, $5)
-            ON CONFLICT (batch_id) DO NOTHING
+            ON CONFLICT (batch_id) DO UPDATE SET status = EXCLUDED.status, completed_at = NULL, error_message = NULL
         """, batch_id, tenant_uuid, s3_key, "ingesting", len(records))
 
         async with conn.transaction():
@@ -303,38 +300,45 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", 
                 await source_repo.update_status(source_id, "skipped", row_count=0)
                 await _write_ingest_details(conn, batch_id, rows_parsed=0, rows_landed=0, drops=[], tabs=chosen,
                                             imported_by=imported_by)
-                return {"status": "skipped", "rows": 0, "source_id": str(source_id)}
+                result = {"status": "skipped", "rows": 0, "source_id": str(source_id)}
+                if on_saved is not None:
+                    await on_saved(conn, result)
+                return result
 
-            saved = await _save_rows(conn, tour_repo, tenant_uuid, batch_id, source_id, records, jev_by_row, listed)
+            saved = await _save_rows(conn, tour_repo, tenant_uuid, batch_id, source_id, records, jev_by_row, listed,
+                                     steps)
             ids, staged_ids, skipped = saved["ids"], saved["staged_ids"], saved["skipped"]
             await source_repo.update_status(source_id, "done", row_count=len(ids) + len(staged_ids))
             await _write_ingest_details(conn, batch_id, rows_parsed=len(records), rows_landed=len(ids),
                                         drops=saved["drops"], skipped=skipped, checks=saved["checks"],
                                         rows=saved["lines"], tabs=chosen, imported_by=imported_by)
+            result = {
+                "status":        "done",
+                "rows":          len(ids),
+                "rows_parsed":   len(records),
+                "tours_written": len(ids),
+                "tours_staged":  len(staged_ids),
+                "staged_ids":    staged_ids,
+                "source_id":     batch_id,
+                "rows_dropped":  len(skipped),
+                "rows_failed":   saved["failed"],
+                "skipped":       skipped,
+                "checks":        saved["checks"],
+                "sku_refused":   saved["sku_refused"],
+            }
+            if on_saved is not None:
+                await on_saved(conn, result)
         if skipped:
             logger.warning("ingest_rows_dropped", batch_id=batch_id, source_file=s3_key, rows_dropped=len(skipped),
                            drops=saved["drops"])
         logger.info("inserted", count=len(ids), staged=len(staged_ids), source_id=source_id)
         _warn_sku_refused(batch_id, saved["sku_refused"])
 
-        return {
-            "status":        "done",
-            "rows":          len(ids),
-            "rows_parsed":   len(records),
-            "tours_written": len(ids),
-            "tours_staged":  len(staged_ids),
-            "staged_ids":    staged_ids,
-            "source_id":     batch_id,
-            "rows_dropped":  len(skipped),
-            "rows_failed":   saved["failed"],
-            "skipped":       skipped,
-            "checks":        saved["checks"],
-            "sku_refused":   saved["sku_refused"],
-        }
+        return result
 
     except Exception as e:
-        logger.error("processing_failed", error=str(e))
-        await _mark_failed(conn, batch_id, str(e))
+        logger.error("processing_failed", error=failure_text(e))
+        await _mark_failed(conn, batch_id, failure_text(e))
         if isinstance(e, asyncpg.UniqueViolationError) and (first := await imported_before(conn, key)):
             return _duplicate(first)     # two saves of the same file at once: the other one was first
         raise

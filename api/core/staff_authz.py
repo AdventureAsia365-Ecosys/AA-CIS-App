@@ -473,8 +473,8 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/view-as/sessions/{session_id}/end"): TENANT_VIEW_AS,
 
     # ── admin_pipeline — Upload (S0), every staff role (restore / set-active / replace: _publish, AA-1393, AA-1401)
-    ("POST", "/admin/upload-url"): CONTENT_WRITE, ("POST", "/admin/ingest-s3"): CONTENT_WRITE,
-    **{("POST", "/admin/upload-staging/{staging_id}/" + a): CONTENT_WRITE for a in ("decide", "note")},  # note: AA-1488
+    ("GET", "/admin/tour-imports/{job_id}"): CONTENT_WRITE, **{("POST", "/admin/" + p): CONTENT_WRITE for p in (
+        "upload-url", "ingest-s3", "tour-imports", *("upload-staging/{staging_id}/" + a for a in ("decide", "note")))},
     ("POST", "/admin/raw-tours/{tour_id}/set-active"): CONTENT_WRITE, ("POST", "/admin/raw-tours/sheet-backfill"): MASTER_ADMIN,  # noqa: E501  AA-1415
     ("DELETE", "/admin/raw-tours/{tour_id}"): CONTENT_WRITE, ("POST", "/admin/upload-history/{batch_id}/undo"): CONTENT_WRITE,  # noqa: E501  AA-1494
     # admin_pipeline — S1 rewrite, every staff role

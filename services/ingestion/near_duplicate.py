@@ -25,8 +25,10 @@ Among several tours the one with the best text wins, then the same number of day
 """
 from __future__ import annotations
 
+import asyncio
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import NamedTuple, Optional
 
 from services.content_generation.day_parse import parse_duration
@@ -64,13 +66,20 @@ def _text_tokens(s: Optional[str]) -> set[str]:
 
 
 def _jaccard(a: set, b: set) -> float:
-    return len(a & b) / len(a | b) if a and b else 0.0
+    if not a or not b:
+        return 0.0
+    common = len(a & b)
+    return common / (len(a) + len(b) - common)
 
 
 def duration_days(d: Optional[str]) -> Optional[int]:
     """The days of a duration as staff write it. A trip shorter than a day ("Half day", "4 Hours") counts as one day, as
     the rewritten tour does; before AA-1488 "4 Hours" was read as 4 days. A bare number is a number of days."""
-    text = str(d or "").strip()
+    return _days_of(str(d or "").strip())
+
+
+@lru_cache(maxsize=4096)      # technical-constant: a catalogue has a few hundred spellings, a file asks for each pair
+def _days_of(text: str) -> Optional[int]:
     days = parse_duration(text).day_count
     return days if days else int(text) if text.isdecimal() else None
 
@@ -92,9 +101,10 @@ def _passages(s: Optional[str]) -> set[tuple]:
     return {tuple(words[i:i + PASSAGE_WORDS]) for i in range(len(words) - PASSAGE_WORDS + 1)}
 
 
-def _long_enough(text: Optional[str]) -> bool:
-    """A placeholder or a line of a few words stands in many itineraries: it proves nothing."""
-    return itinerary_words({"src_itineraries": text}) >= max(1, policy.itinerary_min_words())
+def _long_enough(tour: dict) -> bool:
+    """A placeholder or a line of a few words stands in many itineraries: it proves nothing. Counted once per tour."""
+    return _words_of(tour, "_itinerary_count", "src_itineraries",
+                     lambda text: itinerary_words({"src_itineraries": text})) >= max(1, policy.itinerary_min_words())
 
 
 def _share_of_shorter(a: set, b: set) -> float:
@@ -104,7 +114,7 @@ def _share_of_shorter(a: set, b: set) -> float:
 def _contained(a: dict, b: dict, least: float) -> float:
     """The passages are only cut for a pair whose words already fit: few pairs of a file get that far."""
     words = _share_of_shorter(_itinerary_words_of(a), _itinerary_words_of(b))
-    if words < least or not (_long_enough(a.get("src_itineraries")) and _long_enough(b.get("src_itineraries"))):
+    if words < least or not (_long_enough(a) and _long_enough(b)):
         return 0.0
     share = min(words, _share_of_shorter(_passages(a.get("src_itineraries")), _passages(b.get("src_itineraries"))))
     return share if share >= least else 0.0
@@ -123,7 +133,7 @@ def same_days(row: dict, tour: dict) -> bool:
 
 def _route(row: dict, tour: dict) -> float:
     """The likeness of the route lines, for a tour without a usable itinerary and with the same number of days."""
-    if _long_enough(tour.get("src_itineraries")) or not same_days(row, tour):
+    if _long_enough(tour) or not same_days(row, tour):
         return 0.0
     return round(_jaccard(_name_tokens(row.get("src_subtitle")), _name_tokens(tour.get("src_subtitle"))), 2)
 
@@ -181,7 +191,7 @@ class NearDup:
             if self.variant else None
 
 
-def _words_of(tour: dict, key: str, field: str, words) -> set:
+def _words_of(tour: dict, key: str, field: str, words):
     """Computed once per tour: a long file meets each of them many times."""
     if key not in tour:
         tour[key] = words(tour.get(field))
@@ -300,7 +310,8 @@ class Checker:
         """The row against the tours in CIS."""
         if self._tours is None:
             self._tours = [dict(r) for r in await self.conn.fetch(_CANDIDATES_SQL, self.tenant_id)]
-        return classify(row, self._tours, self.limits)
+        # AA-1488: off the event loop, some hundred thousand comparisons for a long file
+        return await asyncio.to_thread(classify, row, self._tours, self.limits)
 
     def in_file(self, row: dict) -> NearDup:
         """The row against the accepted rows of this file (``Match.row`` is the one it matches)."""
