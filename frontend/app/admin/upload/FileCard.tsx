@@ -10,11 +10,11 @@ import {
   Badge, Button, Callout, K, LinkButton, SPACE, Section, Spinner, TYPE, space, useT, type Translator,
 } from "../../_kit";
 import { cardCounts, nothingNew, overTourLimit, type FileStatus, type ImportFile } from "./importFiles";
+import type { JobProgress } from "./importJob";
 import { MatchListPanel } from "./MatchListPanel";
 import { UP } from "./messages";
 import { ParsedTours } from "./ParsedTours";
 import { PreviewBadges, PreviewOutcome } from "./PreviewOutcome";
-import { TENANT_ID } from "./importApi";
 import { WorkbookTabsPanel } from "./WorkbookTabsPanel";
 import type { ImportState } from "./useImport";
 
@@ -25,6 +25,16 @@ const STATUS: Record<FileStatus, { label: keyof (typeof UP)["en"]; tone: "neutra
   "blocked-file": { label: "stBlocked", tone: "danger" }, committing: { label: "stSaving", tone: "info" },
   done: { label: "stSaved", tone: "success" }, error: { label: "stError", tone: "danger" },
 };
+function progressText({ phase, done, total }: JobProgress, t: UpT): string {
+  switch (phase) {
+    case "reading": return t("runReading");
+    case "checking": return t("runChecking", done, total);
+    case "comparing": return t("runComparing", done, total);
+    case "saving": return t("runSaving");
+    default: return t("runWaiting");
+  }
+}
+
 const BUSY: FileStatus[] = ["uploading", "parsing", "committing"];
 
 function StatusBadge({ file, t }: { file: ImportFile; t: UpT }) {
@@ -35,6 +45,17 @@ function StatusBadge({ file, t }: { file: ImportFile; t: UpT }) {
       {BUSY.includes(file.status) && <Spinner size={13} />}
       <Badge tone={s.tone}>{String(t(s.label as "stReady"))}</Badge>
     </span>
+  );
+}
+
+/** AA-1488: what the running preview or save is doing. Not announced: the badge is, and this text changes every second. */
+function Progress({ file, t }: { file: ImportFile; t: UpT }) {
+  const p = file.progress;
+  if (!p) return null;
+  return (
+    <div data-testid="import-file-progress" style={{ padding: `0 ${space(5)} ${SPACE.md}`, fontSize: TYPE.small, color: K.muted }}>
+      {progressText(p, t)} {t("keepsRunning")}
+    </div>
   );
 }
 
@@ -116,8 +137,8 @@ function Details({ file, flow, t }: { file: ImportFile; flow: ImportState; t: Up
   const tours = file.parseResult?.tours ?? [];
   return (
     <div id={`import-details-${file.id}`} style={{ borderTop: `1px solid ${K.line}` }}>
-      <WorkbookTabsPanel file={file} tenantId={TENANT_ID} onUpdate={flow.update} onFailed={() => void flow.retryLimits()} />
-      <MatchListPanel file={file} onUpdate={flow.update} />
+      <WorkbookTabsPanel file={file} preview={(tabs) => flow.previewAgain(file, { tabs })} onUpdate={flow.update} onFailed={() => void flow.retryLimits()} />
+      <MatchListPanel file={file} preview={(matches) => flow.previewAgain(file, { matches })} onUpdate={flow.update} />
       {tours.length > 0 && (
         <div>
           <div style={{ padding: `${SPACE.sm} ${space(5)} ${SPACE.xs}`, fontSize: TYPE.caption, fontWeight: 700,
@@ -145,6 +166,7 @@ export function FileCard({ file, flow }: { file: ImportFile; flow: ImportState }
     <Section padded={false} style={failed(file) ? { border: `1px solid ${K.danger}` } : undefined}>
       <div data-testid="import-file-card">
         <CardHead file={file} flow={flow} hasPreview={hasPreview} t={t} />
+        <Progress file={file} t={t} />
         <Counts file={file} t={t} />
         <Notes file={file} maxTours={flow.limits?.max_tours ?? 0} onRetry={() => flow.retry(file)} t={t} />
         {/* AA-1488, AA-1490: every row that was not saved and every row to check, always in view. */}
