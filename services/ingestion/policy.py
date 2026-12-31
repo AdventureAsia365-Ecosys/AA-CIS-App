@@ -40,7 +40,7 @@ a setting, never a code literal or an env var alone).
     cis.content.upload.undo_days                 the days after an import in which it can be undone; 0 = never
                                                  (AA-1494, CIS 588)
     cis.content.upload.preview_keep_hours        the hours a finished import preview, net prices included, can be opened
-                                                 again (AA-1488, CIS NEXT_cis)
+                                                 again (AA-1488, CIS 589)
     cis.content.upload.default_tours             no effect since AA-1488 (the preview checks every tour of the file)
     cis.content.upload.max_tours                 the most tours a person may ask for, and the most one file may save;
                                                  services/ingestion/upload_limits.py holds the refusals of the three
@@ -95,7 +95,7 @@ SEEDED: dict[str, Any] = {
     UNDO_DAYS_KEY: 30,
     PREVIEW_KEEP_HOURS_KEY: 24,
 }
-KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583, CIS 586, CIS 587, CIS 588, CIS NEXT_cis
+KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583, CIS 586, CIS 587, CIS 588, CIS 589
 
 
 class NearDuplicateLimits(NamedTuple):

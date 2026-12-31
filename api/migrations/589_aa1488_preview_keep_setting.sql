@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1488 (S329) — how long the result of an import preview is kept, as a setting (CIS 407; tech lead
+-- Migration 589: AA-1488 (S329) — how long the result of an import preview is kept, as a setting (CIS 407; tech lead
 -- S279: a limit is a setting on Platform › Settings, never a code literal or an env var alone).
 --
 -- Why. The preview of an import runs as a job now, and its result (every row of the file, net prices included) waits on
@@ -10,7 +10,7 @@
 --      evidence, no env override, enforced (services/ingestion/policy.py names the key):
 --        cis.content.upload.preview_keep_hours   integer 1-168, default 24
 --      It carries its plain label and its EN + VI operator guide (CIS 416 rule).
---   2. A post-check of the row, and register NEXT_cis.
+--   2. A post-check of the row, and register 589.
 --
 -- Behaviour on apply. None for running code: the compiled default ships in this PR. No data changes. DM-6.1: no personal
 -- data. DM-7.1: no new table (the result is shared.job.result; retention_job stays its outer limit).
@@ -31,11 +31,11 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
     IF to_regclass('shared.setting_definition') IS NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition missing (apply 407 first)';
+        RAISE EXCEPTION 'migration 589: shared.setting_definition missing (apply 407 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition.guide missing (apply 416 first)';
+        RAISE EXCEPTION 'migration 589: shared.setting_definition.guide missing (apply 416 first)';
     END IF;
 END $$;
 
@@ -63,12 +63,12 @@ BEGIN
          WHERE key IN ('cis.content.upload.preview_keep_hours')
            AND app = 'cis' AND approval = 'single' AND enforced
            AND shared.setting_guide_complete(guide)) <> 1 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the preview keep setting is not the row of this file';
+        RAISE EXCEPTION 'migration 589: the preview keep setting is not the row of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1488: the setting cis.content.upload.preview_keep_hours (how long an import preview is kept)')
+VALUES ('589', now(), 'AA-1488: the setting cis.content.upload.preview_keep_hours (how long an import preview is kept)')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;
