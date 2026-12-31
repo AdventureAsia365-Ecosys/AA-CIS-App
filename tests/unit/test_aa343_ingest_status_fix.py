@@ -109,7 +109,8 @@ async def test_t1_success_leaves_status_ingesting_and_writes_ingest_details():
 
     # No UPDATE ever sets pipeline_runs.status on the success path — only the initial
     # INSERT ('ingesting') and the ingest_details UPDATE happen.
-    status_updates = _pipeline_runs_calls(conn_main, "SET status")
+    # (AA-1488: the INSERT itself sets 'ingesting' again when a second attempt of a job finds its row)
+    status_updates = [c for c in _pipeline_runs_calls(conn_main, "SET status") if "INSERT" not in c.args[0]]
     assert status_updates == []
 
     tours_passed_writes = _pipeline_runs_calls(conn_main, "tours_passed")

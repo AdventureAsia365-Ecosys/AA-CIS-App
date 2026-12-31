@@ -20,7 +20,7 @@ from api.routers.admin_pipeline._publish import (
 from api.routers.admin_pipeline._shared import IngestS3Request, UploadUrlRequest, UploadUrlResponse, logger, router
 from api.services import content_publish_gate as _held_gate
 from services.content_generation import tour_draft as td
-from services.ingestion import upload_limits
+from services.ingestion import import_run, upload_limits
 
 
 # ── GET /admin/upload-limits (AA-1307) ────────────────────────────────────────
@@ -67,14 +67,6 @@ def _refuse_over_limit(check, *args):
         raise HTTPException(status_code=422, detail=str(e))
 
 
-def _unprocessable_on_value_error(parse):
-    """AA-1415: the parser's refusals (an unknown tab name, an exported/reviewed file) are a 422, not a 500."""
-    try:
-        return parse()
-    except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
-
-
 def _match_pairs(req: IngestS3Request) -> list[dict]:
     return [m.model_dump() for m in req.matches or []]
 
@@ -96,6 +88,8 @@ async def ingest_s3(
     request: Request,
     x_admin_secret: str = Header(None),
 ):
+    """The preview or the save of one import in this request. A long file does not fit in the 29 seconds of the API
+    gateway: Import tours uses the job of POST /admin/tour-imports instead (AA-1488), which gives the same answer."""
     verify_admin_secret(x_admin_secret)
 
     _bucket = req.bucket or bronze_bucket()
@@ -104,116 +98,16 @@ async def ingest_s3(
     s3_client = _boto3.client("s3", region_name=os.environ.get("AWS_REGION", "us-west-1"))
     _refuse_over_limit(upload_limits.check_stored_size, s3_client, _bucket, req.s3_key)
 
-    # ── dry_run=True: parse-only preview, no DB write ─────────────────────────
-    if req.dry_run:
-        import tempfile as _tempfile
-        import hashlib as _hashlib
-        from services.ingestion.excel_parser import ExcelParser as _ExcelParser
+    if req.dry_run:      # decides every row, writes nothing (services/ingestion/import_run.py, also the job's preview)
+        try:
+            return await import_run.preview_file(request.app.state.pool, s3_client, _bucket, req.s3_key, tabs=req.tabs,
+                                                 matches=_match_pairs(req))
+        except ValueError as e:      # an unknown tab, an exported file, a wrong line of the match list
+            raise HTTPException(status_code=422, detail=str(e))
 
-        with _tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
-            s3_client.download_fileobj(_bucket, req.s3_key, tmp)
-            tmp_path = tmp.name
-
-        with open(tmp_path, "rb") as fh:
-            file_bytes = fh.read()
-        file_hash = _hashlib.sha256(file_bytes).hexdigest()
-
-        import re as _re
-
-        def _clean_filename(path: str) -> str:
-            """Strip UUID prefix and path prefix from s3 key or filename."""
-            basename = path.split("/")[-1]
-            return _re.sub(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_', '', basename)
-
-        pool = request.app.state.pool
-        async with pool.acquire() as conn:
-            parser = _ExcelParser(tmp_path, source_file=req.s3_key, tabs=req.tabs)
-            records = _unprocessable_on_value_error(parser.parse)
-
-            from services.ingestion.excel_parser import preview_tabs as _preview_tabs
-            from services.ingestion import import_key as _ik
-            # AA-1488: the check of Commit (the same file and tabs, whatever its name); the tabs are answered too, so
-            # the person can choose the others.
-            before = await _ik.imported_before(conn, _ik.import_key(file_hash, parser.tabs))
-            if before:
-                return {"status": "blocked", "reason": "duplicate_file_hash", "dry_run": True,
-                        "message": _ik.imported_message(before, parser.tabs), **_preview_tabs(parser.tabs)}
-
-            # AA-1415: one function decides the outcome of every row, in the order of Commit (AA-490, AA-604, AA-1187).
-            from services.ingestion.upload_preview import preview_rows as _preview_rows
-            _tenant = "00000000-0000-0000-0000-000000000001"
-
-            # AA-690 — Jev ingest gates (same function the Commit path uses). Asked only for rows
-            # with a long enough itinerary (AA-1490); in shadow mode they only add notes, nothing is dropped.
-            from services.ingestion.jev_gates import assess_rows as _jev_assess
-            # AA-1488: every row Commit writes is checked (a file above the limit is refused by Commit).
-            from services.ingestion import match_list as _match_list
-            try:
-                listed = await _match_list.load(conn, "00000000-0000-0000-0000-000000000001", _match_pairs(req))
-            except ValueError as e:      # AA-1491: a wrong line, or a tour id CIS does not have
-                raise HTTPException(status_code=422, detail=str(e))
-            candidates = records[:upload_limits.limits()["max_tours"]]
-            from services.ingestion.row_checks import itinerary_problem as _itinerary_problem
-            jev_idx = [i for i, r in enumerate(candidates) if _itinerary_problem(r) is None]
-            jev_list = await _jev_assess([candidates[i] for i in jev_idx], pool, _clean_filename(req.s3_key))
-            # AA-690 A0-2 — the same near-duplicate rule the Commit path applies.
-            from services.ingestion.near_duplicate import Checker as _NearDupChecker
-            rows = await _preview_rows(conn, _tenant, candidates, dict(zip(jev_idx, jev_list)),
-                                       _NearDupChecker(conn, _tenant), listed)
-
-            sources = await conn.fetch("""
-                SELECT filename, s3_path, row_count, parsed_at, parse_errors, file_hash
-                FROM silver_aa_internal.raw_sources
-                WHERE tenant_id = $1::uuid
-                ORDER BY parsed_at DESC LIMIT 20
-            """, UUID("00000000-0000-0000-0000-000000000001"))
-
-            return {
-                "status":         "parsed",
-                "dry_run":        True,
-                "batch_id":       None,
-                # AA-1307: the tours in the chosen tabs and how many of them this preview checked (all, up to the limit)
-                "tours_found":    len(records),
-                "tours_checked":  len(candidates),
-                # ready (written), review (held in Duplicate Review), blocked (skipped), warnings (written, empty field)
-                **rows.as_dict(),
-                "match_list_unused": _match_list.unused(listed, records),     # AA-1491: SKUs no row of these tabs has
-                "upload_history": [dict(s) for s in sources],
-                # AA-1415: every tab of the workbook, its kind and what the import leaves out (never silently).
-                **_preview_tabs(parser.tabs),
-            }
-
-    # ── dry_run=False: insert raw_sources + raw_tours, no pipeline trigger ────
+    # dry_run=False: insert raw_sources + raw_tours, no pipeline trigger
     from services.ingestion.handler import process_file
-    result = await _commit_upload(process_file, _bucket, req, request)
-    if result.get("status") == "skipped_duplicate":
-        return {"status": "duplicate", "batch_id": None, "tour_count": 0}
-
-    batch_id     = result.get("source_id")
-    tours_staged = result.get("tours_staged", 0)
-    staged_ids   = result.get("staged_ids", [])
-
-    pool = request.app.state.pool
-    async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            "SELECT tour_id FROM silver_aa_internal.raw_tours WHERE batch_id = $1::uuid",
-            batch_id,
-        )
-
-    return {
-        "status":        "done",
-        "batch_id":      str(batch_id),
-        "tour_count":    len(rows),
-        "tours_written": len(rows),
-        "tours_staged":  tours_staged,
-        "staged_ids":    staged_ids,
-        "rows_parsed":   result.get("rows_parsed"),     # AA-1307: the counts of the file's result card
-        "rows_dropped":  result.get("rows_dropped"),    # skipped and failed together; failed = the insert was refused
-        "rows_failed":   result.get("rows_failed"),
-        "skipped_rows":  result.get("skipped") or [],        # AA-1488: every row not saved, with its reason
-        "check_rows":    result.get("checks") or [],         # AA-1490: rows with a finding (check_tours)
-        "sku_refused":   result.get("sku_refused") or [],    # AA-1427: rows saved without their SKU
-    }
+    return import_run.save_answer(await _commit_upload(process_file, _bucket, req, request))
 
 
 # ── GET /admin/upload-staging — the imports with rows still waiting (AA-1488) ─
