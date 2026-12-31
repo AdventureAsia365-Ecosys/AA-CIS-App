@@ -5,7 +5,6 @@
 
 import React, { useState } from "react";
 import { Badge, Button, Checkbox, DataTable, K, SPACE, TYPE, space, useT } from "../../_kit";
-import type { MatchPair } from "./reviewRows";
 import { WT } from "./WorkbookTabs.messages";
 
 export interface WorkbookTab {
@@ -41,18 +40,17 @@ function Heading({ children, tone }: { children: React.ReactNode; tone?: string 
 interface PanelFile<R> {
   id: string;
   status: string;
-  s3Key?: string;
   tabs?: string[];
-  matches?: MatchPair[];
   parseResult?: R;
 }
 type PanelUpdate<R> = { parseResult?: R; tabs?: string[]; status?: "parsed" | "blocked-file" | "error"; parseError?: string };
 
 /** Every tab of a parsed file (nothing for a file that is not read or a response without tabs). Ticking tour tabs and
  * "Preview with these tabs" reads the uploaded file again with exactly those tabs; Commit sends the same list. */
-export function WorkbookTabsPanel<R extends { status: string; tabs?: WorkbookTab[] }>({ file, tenantId, onUpdate, onFailed }: {
+export function WorkbookTabsPanel<R extends { status: string; tabs?: WorkbookTab[] }>({ file, preview, onUpdate, onFailed }: {
   file: PanelFile<R>;
-  tenantId: string;
+  /** Reads the uploaded file again with these tabs (and its match list). */
+  preview: (tabs: string[]) => Promise<R>;
   onUpdate: (id: string, update: PanelUpdate<R>) => void;
   /** After a refused preview: the limits may have changed, so the page reads them again. */
   onFailed: () => void;
@@ -63,14 +61,8 @@ export function WorkbookTabsPanel<R extends { status: string; tabs?: WorkbookTab
     <TabsBody key={(file.tabs ?? []).join("\n")} tabs={tabs} onApply={async (chosen, setBusy) => {
       setBusy(true);
       try {
-        const res = await fetch("/api/admin/ingest-s3", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ s3_key: file.s3Key, tenant_id: tenantId, dry_run: true, tabs: chosen, matches: file.matches }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${res.status}`);
-        onUpdate(file.id, { parseResult: data as R, tabs: chosen, status: data.status === "blocked" ? "blocked-file" : "parsed" });
+        const data = await preview(chosen);
+        onUpdate(file.id, { parseResult: data, tabs: chosen, status: data.status === "blocked" ? "blocked-file" : "parsed" });
       } catch (err) {
         onUpdate(file.id, { status: "error", parseError: err instanceof Error ? err.message : String(err) });
         onFailed();
