@@ -794,7 +794,7 @@ start_scratch_pg() {
   port=$(free_port) || return 1
   "$initdb" -D "$PG_TMP/data" -U postgres -A trust >"$PG_TMP/initdb.log" 2>&1 || { cat "$PG_TMP/initdb.log" >&2; return 1; }
   "$PG_BIN/pg_ctl" -D "$PG_TMP/data" -l "$PG_TMP/pg.log" -w \
-    -o "-p $port -c listen_addresses=127.0.0.1 -c unix_socket_directories='' -c fsync=off -c timezone=UTC" \
+    -o "-p $port -c listen_addresses=127.0.0.1 -c unix_socket_directories='' -c fsync=off -c autovacuum=off -c timezone=UTC" \
     start >/dev/null || { cat "$PG_TMP/pg.log" >&2; return 1; }
   # AA-1425 (lesson S313 "local lane Postgres runs in UTC like CI"): initdb copies the machine's zone (+07 here) into
   # postgresql.conf, so date / now() tests that pass in CI (UTC) failed or passed by luck locally. Refuse otherwise.
