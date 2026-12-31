@@ -38,7 +38,7 @@ a setting, never a code literal or an env var alone).
                                                  (services/ingestion/row_checks.py)
     cis.content.upload.max_file_mb               the largest file, in MB, Import tours takes (AA-1307, CIS 570)
     cis.content.upload.undo_days                 the days after an import in which it can be undone; 0 = never
-                                                 (AA-1494, CIS NEXT_cis)
+                                                 (AA-1494, CIS 588)
     cis.content.upload.default_tours             no effect since AA-1488 (the preview checks every tour of the file)
     cis.content.upload.max_tours                 the most tours a person may ask for, and the most one file may save;
                                                  services/ingestion/upload_limits.py holds the refusals of the three
@@ -91,7 +91,7 @@ SEEDED: dict[str, Any] = {
     MUCH_SHORTER_KEY: 0.8,
     UNDO_DAYS_KEY: 30,
 }
-KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583, CIS 586, CIS 587, CIS NEXT_cis
+KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547, CIS 570, CIS 583, CIS 586, CIS 587, CIS 588
 
 
 class NearDuplicateLimits(NamedTuple):

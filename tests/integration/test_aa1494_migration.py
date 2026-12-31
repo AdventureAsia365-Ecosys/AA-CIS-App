@@ -1,4 +1,4 @@
-"""AA-1494 (S329) — CIS NEXT_cis: how long an import can be undone, one row of shared.setting_definition (conftest
+"""AA-1494 (S329) — CIS 588: how long an import can be undone, one row of shared.setting_definition (conftest
 replays every migration): it equals the compiled default, a value stays within its bounds, a re-run changes nothing.
 Runs in a transaction that is rolled back; invented values only."""
 import json
@@ -17,7 +17,7 @@ from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MIGRATION = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
-                    "NEXT_cis_aa1494_import_undo_setting.sql")
+                    "588_aa1494_import_undo_setting.sql")
 KEY = "cis.content.upload.undo_days"
 INS = ("INSERT INTO shared.setting_value (key, value, version, proposed_by, reason, evidence_ref) "
        "VALUES ($1, $2::jsonb, 1, 'admin:zz-a', 'zz test: a reason of at least twenty characters', NULL) RETURNING id")
@@ -61,7 +61,7 @@ async def test_the_days_stay_within_their_bounds(conn):
 
 @pytest.mark.asyncio
 async def test_registered_and_rerun_changes_nothing(conn):
-    registered = "SELECT count(*) AS n FROM shared.schema_versions WHERE version = 'NEXT_cis'"
+    registered = "SELECT count(*) AS n FROM shared.schema_versions WHERE version = '588'"
     definitions = "SELECT count(*) AS n FROM shared.setting_definition"
     assert await conn.fetchval(registered) == 1
     body = open(MIGRATION, encoding="utf-8").read().replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0]
