@@ -88,7 +88,8 @@ async def test_the_preview_and_the_save_say_the_same_for_each_check(imports, mon
     stored = await imports.pool.fetchval("SELECT ingest_details::text AS d FROM shared.pipeline_runs "
                                          "WHERE batch_id = $1::uuid", done["source_id"])
     assert len(json.loads(stored)["checks"]) == len(plan["check_tours"])
-    assert not re.search(r"555|USD|Velmora", stored)
+    # a random tour id may hold the same digits
+    assert not re.search(r"555|USD|Velmora", re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "", stored))
 
 
 @pytest.mark.asyncio

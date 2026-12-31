@@ -127,7 +127,8 @@ async def test_the_report_has_one_line_per_row_and_the_counts_of_the_result_card
     assert lines[4]["SKU"] == "LA-LPQ-26500" and "another tour has it" in lines[4]["Reason"]
     ids = await _tour_ids(imports.pool, card["source_id"])
     assert {x["Tour ID"] for x in lines if x["Tour ID"]} == set(ids.values()) and lines[3]["Tour ID"] == ""
-    assert "Kavora Trails Co" not in res.text and "410" not in res.text       # no supplier, no price
+    said = " ".join(v for x in lines for k, v in x.items() if k != "Tour ID")  # a random tour id may hold the digits
+    assert "Kavora Trails Co" not in res.text and "410" not in said           # no supplier, no price
 
     item = (await imports.staged(card["source_id"]))[0]                       # decided later: the tour id joins its line
     made = await ap.decide_staging(item["staging_id"], ap.DecideRequest(decision="create_new"), imports.request,
