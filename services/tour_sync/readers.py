@@ -51,6 +51,7 @@ CHECKED: dict[str, tuple[str, ...]] = {
     "services/places/embed_fill.py": ("places_of_served_text",),
     "services/places/merges.py": ("pointer_to_merged_place",),
     "services/places/relocate.py": ("graph_of_todays_places",),
+    "services/places/known_join.py": ("graph_of_todays_places",),
     "services/places/validity_fix.py": ("pointer_to_merged_place", "graph_of_todays_places"),
     "services/acp_shared/place_cards.py": ("fact_without_card_link",),
     "services/jobs/place_cards_job.py": ("fact_without_card_link",),

@@ -90,7 +90,7 @@ from api.core.staff_authz import staff_policy
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from api.routers.admin import verify_admin_secret
-from services.places import validity_cache
+from services.places import known_join, relocate, validity_cache
 
 ATTRIBUTION = {"geoapify": "Powered by Geoapify", "geoapify_url": "https://www.geoapify.com/",
                "osm": "© OpenStreetMap contributors", "osm_url": "https://www.openstreetmap.org/copyright"}
@@ -744,15 +744,6 @@ _HIDE_FLAGGED_REFUSALS = {
                           "narrow it by country and run it again",
     "report_stale": "the latest hide_flagged report is older than the confirm window: run it again",
 }
-# AA-1488: the newest finished join_known report of this selection (a confirm writes only the pairs it listed)
-_LAST_JOIN_KNOWN_REPORT_SQL = """
-    SELECT id::text AS id, extract(epoch FROM (now() - finished_at))::float8 AS age_s,
-           result ->> 'rule_version' AS rule_version, result ->> 'country' AS country
-      FROM shared.job
-     WHERE kind = $1 AND status = 'succeeded' AND payload ->> 'mode' = 'join_known'
-       AND coalesce((payload ->> 'confirm')::boolean, false) = false
-     ORDER BY finished_at DESC NULLS LAST LIMIT 1
-"""
 _LAST_RELOCATE_DRY_RUN_SQL = """
     SELECT id::text AS id, result FROM shared.job
      WHERE kind = 'place_relocate' AND status = 'succeeded' AND payload ->> 'mode' = 'dry_run'
@@ -760,11 +751,25 @@ _LAST_RELOCATE_DRY_RUN_SQL = """
 """
 
 
+def _policy_payload(body: RelocateRequest) -> dict:
+    """The payload keys of the modes that make no call (place_relocate_job.NO_CALL_MODES)."""
+    if body.mode == "hide":
+        return {"reasons": relocate.hide_reasons(body.reasons), "confirm": body.confirm}
+    if body.mode == "hide_flagged":
+        return {"outcomes": relocate.hide_flagged_outcomes(body.outcomes), "stamp_versions": body.stamp_versions,
+                "stamp_accept": body.stamp_accept, "confirm": body.confirm}
+    if body.mode == known_join.MODE:
+        return {"confirm": body.confirm}
+    if body.mode != "unhide":
+        return {}
+    ids = {"destination_ids": sorted({str(i) for i in body.destination_ids})} if body.destination_ids else {}
+    return {"by": relocate.policy_stamps(body.by), **ids}
+
+
 @router.post("/relocate", summary="Queue one place_relocate run (dry_run by default; apply after a dry run)")
 async def relocate_run(body: RelocateRequest, request: Request, x_admin_secret: str = Header(None),
                        x_admin_user_id: Optional[str] = Header(None)):
     verify_admin_secret(x_admin_secret)
-    from services.places import relocate
     from services.places.enqueue import RELOCATE_KIND
     from shared.jobs.registry import enqueue
     actor = f"admin:{x_admin_user_id or 'unknown'}"
@@ -780,19 +785,7 @@ async def relocate_run(body: RelocateRequest, request: Request, x_admin_secret: 
         payload["max_requests"] = body.max_requests
         if body.mode == "apply":      # the chain's request count is read from geo.geocode_call of its jobs
             payload["chain_id"] = str(uuid.uuid4())
-    if body.mode == "hide":
-        payload["reasons"] = relocate.hide_reasons(body.reasons)
-        payload["confirm"] = body.confirm
-    if body.mode == "hide_flagged":
-        payload.update({"outcomes": relocate.hide_flagged_outcomes(body.outcomes),
-                        "stamp_versions": body.stamp_versions, "stamp_accept": body.stamp_accept,
-                        "confirm": body.confirm})
-    if body.mode == "join_known":
-        payload["confirm"] = body.confirm
-    if body.mode == "unhide":
-        payload["by"] = relocate.policy_stamps(body.by)
-        if body.destination_ids:
-            payload["destination_ids"] = sorted({str(i) for i in body.destination_ids})
+    payload.update(_policy_payload(body))
     async with request.app.state.pool.acquire() as conn:
         if body.mode == "hide_flagged" and body.confirm:
             busy = await conn.fetchrow(_OPEN_ANY_RELOCATE_APPLY_SQL, RELOCATE_KIND)
@@ -815,15 +808,8 @@ async def relocate_run(body: RelocateRequest, request: Request, x_admin_secret: 
             res = _json(last["result"]) or {}
             payload["dry_run_job"] = last["id"]
             payload["max_rows"] = len(res["ids"])
-        if body.mode == "join_known" and body.confirm:
-            from services.places.known_names import RULE_VERSION as JOIN_RULE
-            last = await conn.fetchrow(_LAST_JOIN_KNOWN_REPORT_SQL, RELOCATE_KIND)
-            if (last is None or last["rule_version"] != JOIN_RULE or (last["country"] or None) != (body.country or None)
-                    or last["age_s"] > relocate.REPORT_MAX_AGE_S):
-                raise HTTPException(status_code=409, detail={
-                    "error": "run the join_known report of this country first (confirm=false), read it, then confirm",
-                    "max_age_s": relocate.REPORT_MAX_AGE_S, "last_report": last["id"] if last is not None else None})
-            payload["dry_run_job"] = last["id"]
+        if body.mode == known_join.MODE and body.confirm:
+            payload["dry_run_job"] = await known_join.report_to_confirm(conn, body.country)
         if body.mode == "apply":
             last = await conn.fetchrow(_LAST_RELOCATE_DRY_RUN_SQL)
             res = (_json(last["result"]) or {}) if last is not None else {}

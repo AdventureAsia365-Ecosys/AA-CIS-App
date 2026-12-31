@@ -1,4 +1,5 @@
-"""AA-1488 — a phrase that names a place we already know joins that place (pure rule; the reads and the write below it).
+"""AA-1488 — a phrase that names a place we already know joins that place (the pure rule; services/places/known_join.py
+reads the places and writes the joins).
 
 A new tour spells known places its own way: "Temple of the Tooth in Kandy", "streets of Jaffna", "rock fortress of
 Sigiriya". The geocoder does not confirm such a phrase, so the name ended `unknown` and its day had no point. match()
@@ -30,7 +31,7 @@ import re
 from dataclasses import dataclass
 from typing import Iterable, Optional
 
-from services.places import dedupe, geomatch, guards, name_filter, store
+from services.places import dedupe, geomatch, guards, name_filter
 from services.places.names import is_generic, name_norm
 
 RULE_VERSION = "aa1488.1"
@@ -41,7 +42,7 @@ SAME_NAME, IN_TOWN, REORDERED, DESCRIBED = "same_name", "in_its_town", "same_wor
 
 @dataclass(frozen=True)
 class Known:
-    """A usable destination (store.known_places)."""
+    """A usable destination (known_join.known_places)."""
     id: str
     name: str
     lat: float
@@ -141,6 +142,16 @@ class Index:
         return [s for s in found if not any(o[:2] != s[:2] and o[0] <= s[0] and s[1] <= o[1] for o in found)]
 
 
+def _plain(t: _Tok) -> bool:
+    """A word that only describes the head word after it ("fishing" village, "mountain" town)."""
+    if t.norm in name_filter._STOP or t.norm in _PART_WORDS or not t.norm.isalpha():
+        return False
+    if geomatch.KIND_OF_WORD.get(t.norm, "mountain") not in dedupe.NATURAL_BARE:
+        return False                                # "temple village of", "market town of"
+    # a Capitalised word may be a name
+    return t.lower or t.norm in geomatch.GENERIC_WORDS | dedupe.WEAK | dedupe.GENERIC
+
+
 def _description_ok(lead: list[_Tok], places: list[Known]) -> list[Known]:
     """The places a lead such as "the fishing village of" describes as a whole; [] when it names something else."""
     if [t.norm for t in lead] == ["to"]:
@@ -151,16 +162,8 @@ def _description_ok(lead: list[_Tok], places: list[Known]) -> list[Known]:
     phrase = bool(mods) and (mods[-1].norm, head) == _SAME_THING_PHRASE
     if phrase:
         mods = mods[:-1]
-    before = [t.norm for t in mods]
-    if before and (before[-1], head) in geomatch.PHRASE_KINDS:
+    if not all(_plain(t) for t in mods) or (mods and (mods[-1].norm, head) in geomatch.PHRASE_KINDS):
         return []                                   # "ancient town of <X>": the quarter, not the town
-    for t in mods:
-        if t.norm in name_filter._STOP or t.norm in _PART_WORDS or not t.norm.isalpha():
-            return []
-        if geomatch.KIND_OF_WORD.get(t.norm, "mountain") not in dedupe.NATURAL_BARE:
-            return []                               # "temple village of", "market town of"
-        if not t.lower and t.norm not in geomatch.GENERIC_WORDS | dedupe.WEAK | dedupe.GENERIC:
-            return []                               # a Capitalised word may be a name
     if head in _ALL_OVER_HEADS:
         return [p for p in places if not _hard_kinds(p) - _ALL_OVER_KINDS]
     if link != "of":
@@ -259,49 +262,3 @@ def match(name: Optional[str], country: Optional[str], index: Index, routes: Ite
     if len({p.id for p in places}) != 1:
         return None
     return Match(places[0].id, places[0].name, reason)
-
-
-# ── reads and the write ────────────────────────────────────────────────────────────────────────────────────────────
-
-async def match_rows(conn, rows: list[dict], routes: Optional[dict] = None) -> dict[tuple, Match]:
-    """{name key: Match} for geo.place_name rows (name_norm, country_norm, locality_norm, display_name, country,
-    locality). `routes` = store.route_anchors of those keys when the caller has read them."""
-    if not rows:
-        return {}
-    keys = {(r["name_norm"], r["country_norm"], r["locality_norm"]): r for r in rows}
-    indexes: dict[str, list[Known]] = {}
-    for d in await store.known_places(conn, sorted({k[1] for k in keys})):
-        indexes.setdefault(d["country_norm"], []).append(
-            Known(d["id"], d["name"], float(d["lat"]), float(d["lng"]), d["locality_norm"] or "",
-                  bool(d["settlement"])))
-    built = {c: Index(v) for c, v in indexes.items()}
-    if routes is None:
-        routes = await store.route_anchors(conn, keys)
-    out = {}
-    for k, r in keys.items():
-        if k[1] in built:
-            m = match(r["display_name"], r["country"], built[k[1]], routes.get(k, ()), r.get("locality"))
-            if m is not None:
-                out[k] = m
-    return out
-
-
-async def join_unknown(conn, *, country: Optional[str] = None, keys: Optional[Iterable[tuple]] = None,
-                       only: Optional[dict] = None, write: bool = False) -> list[dict]:
-    """The `unknown` names (of one country, or of `keys`) that name a known place, with what they were before. With
-    `write` they become resolved (inside the caller's transaction, under store.lock_destinations); `only` = {name key:
-    destination id} of the report a person read, and no other pair is written. The caller runs store.relink after."""
-    rows = await store.unknown_names(conn, country=country, keys=keys)
-    found = await match_rows(conn, rows)
-    out = []
-    for r in rows:
-        key = (r["name_norm"], r["country_norm"], r["locality_norm"])
-        m = found.get(key)
-        if m is None or (only is not None and only.get(key) != m.destination_id):
-            continue
-        if write:
-            await store.mark_name(conn, key, destination_id=m.destination_id)
-        out.append({"key": list(key), "name": r["display_name"], "destination_id": m.destination_id, "to": m.name,
-                    "reason": m.reason, "uses": r["uses"],
-                    "was": {"status": "unknown", "last_error": r["last_error"], "tries": r["tries"]}})
-    return out

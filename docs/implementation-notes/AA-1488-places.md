@@ -24,8 +24,8 @@ information checks of the tour sync (`AA-1488-place-checks.md`).
 
 ## Changed
 
-- `services/places/known_names.py` (new), `store.known_places`, `store.unknown_names`, `pipeline.geocode_pending`
-  (`joined_known` in the job result), `relocate.join_known`, job `place_relocate`, `POST /admin/places/relocate`.
+- `services/places/known_names.py` (new: the rule), `services/places/known_join.py` (new: the reads and writes),
+  `pipeline.geocode_pending` (`joined_known` in the job result), job `place_relocate`, `POST /admin/places/relocate`.
 - After a confirm the job queues `tour_graph_build`, which already queues the photo recheck, the stored browse places and
   the TripPlanner cache purge. Nothing else has to be started.
 

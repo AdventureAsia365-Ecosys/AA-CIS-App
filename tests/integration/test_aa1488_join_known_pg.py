@@ -14,8 +14,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 from _audit_cleanup import delete_audit_rows  # noqa: E402
 
-from services.places import pipeline, store  # noqa: E402
-from services.places import relocate as R  # noqa: E402
+from services.places import known_join, pipeline, store  # noqa: E402
 from services.places.names import name_norm  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
@@ -76,6 +75,7 @@ async def env():
             await c.execute("DELETE FROM geo.tour_day WHERE source_id = $1", source)
             await c.execute("DELETE FROM geo.place_name WHERE country_norm = $1", name_norm(country))
             await c.execute("DELETE FROM shared.destinations WHERE country = $1", country)
+            await c.execute("DELETE FROM shared.job WHERE created_by = $1", source)
         await delete_audit_rows(pool, "resource_id LIKE $1", f"join_known:{country}:%")
     finally:
         await pool.close()
@@ -87,6 +87,14 @@ async def _status(e, name):
                                     name_norm(name), name_norm(e["country"]))
 
 
+async def _finished(e, report) -> str:
+    """The report as the finished job a confirm reads."""
+    return await e["pool"].fetchval(
+        "INSERT INTO shared.job (kind, status, payload, result, created_by, finished_at) VALUES ('place_relocate', "
+        "'succeeded', '{\"mode\": \"join_known\"}'::jsonb, $1::jsonb, $2, now()) RETURNING id::text",
+        json.dumps(report), e["source"])
+
+
 @pytest.mark.asyncio
 async def test_report_then_confirm_then_nothing_left(env):
     e = env
@@ -96,16 +104,17 @@ async def test_report_then_confirm_then_nothing_left(env):
         await e["unknown"](n)
     cids = {n: await e["place"](1, n) for n in names}
 
-    report = await R.join_known(e["pool"], country=e["country"], confirm=False)
+    report = await known_join.run(e["pool"], country=e["country"], confirm=False)
     assert {r["name"]: r["destination_id"] for r in report["rows"]} == {n: d for n, d in names.items() if d}
     assert (report["names"], report["uses"], report["confirm"]) == (2, 2, False)
     assert (await _status(e, "streets of Veldmoor"))["status"] == "unknown"
 
-    pairs = [[r["key"], r["destination_id"]] for r in report["rows"]]
+    report_job = await _finished(e, report)
     # a name that came after the report is not written by its confirm
     await e["unknown"]("outskirts of Veldmoor")
     await e["place"](1, "outskirts of Veldmoor")
-    done = await R.join_known(e["pool"], country=e["country"], confirm=True, pairs=pairs, actor="admin:t", job_id="j1")
+    done = await known_join.run(e["pool"], country=e["country"], confirm=True, dry_run_job=report_job,
+                                actor="admin:t", job_id="j1")
     assert (done["names"], done["not_written"], done["relinked"]["places"]) == (2, 0, 2)
     assert (await _status(e, "outskirts of Veldmoor"))["status"] == "unknown"
     for n, d in names.items():
@@ -119,15 +128,17 @@ async def test_report_then_confirm_then_nothing_left(env):
     assert was == {n: {"status": "unknown", "last_error": "unconfirmed_by_geocoder", "tries": 2}
                    for n, d in names.items() if d}
 
-    again = await R.join_known(e["pool"], country=e["country"], confirm=True, pairs=pairs, actor="admin:t", job_id="j2")
+    again = await known_join.run(e["pool"], country=e["country"], confirm=True, dry_run_job=report_job,
+                                 actor="admin:t", job_id="j2")
     assert (again["names"], again["not_written"]) == (0, 2)
 
 
 @pytest.mark.asyncio
-async def test_a_confirm_without_pairs_writes_nothing(env):
+async def test_a_confirm_without_its_report_writes_nothing(env):
     await env["unknown"]("streets of Veldmoor")
     await env["place"](1, "streets of Veldmoor")
-    assert (await R.join_known(env["pool"], country=env["country"], confirm=True))["names"] == 0
+    assert (await known_join.run(env["pool"], country=env["country"], confirm=True))["status"] == \
+        "refused_no_report"
     assert (await _status(env, "streets of Veldmoor"))["status"] == "unknown"
 
 

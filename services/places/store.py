@@ -185,52 +185,6 @@ async def known_destinations(conn, keys: Iterable[tuple]) -> dict[tuple, str]:
     return {(r["name_norm"], r["cn"], r["locality_norm"]): r["d"] for r in rows}   # direct rows last: they win
 
 
-# AA-1488: the places a new spelling may join (services/places/known_names.py): the rows known_destinations would reuse,
-# with a point (a line's point is one spot on a long feature). `settlement`: the geocoder answered a town or a district
-# for it, or a live tour sleeps there.
-_KNOWN_PLACES_SQL = """
-    SELECT d.id::text AS id, d.name, lower(btrim(d.country)) AS country_norm, d.locality_norm, d.lat, d.lng,
-           (coalesce(d.geocoder_meta ->> 'result_type', '') IN ('city', 'suburb', 'district')
-            OR d.id IN (SELECT td.overnight_destination_id FROM geo.tour_day td
-                         WHERE td.overnight_destination_id IS NOT NULL)) AS settlement
-      FROM shared.destinations d
-     WHERE lower(btrim(d.country)) = ANY($1::text[]) AND d.located_by IS NOT NULL AND d.duplicate_of IS NULL
-       AND d.geo_status <> 'suspect' AND d.geo_precision IS DISTINCT FROM 'line'
-       AND d.lat IS NOT NULL AND d.lng IS NOT NULL
-     ORDER BY d.id
-"""
-
-
-async def known_places(conn, country_norms: list[str]) -> list[dict]:
-    return [dict(r) for r in await conn.fetch(_KNOWN_PLACES_SQL, list(country_norms))]
-
-
-# `uses` = the unlinked places and nights that wait for the name (0: no tour has it any more); the two partial indexes on
-# unlinked rows answer it
-_UNKNOWN_NAMES_SQL = """
-    SELECT pn.name_norm, pn.country_norm, pn.locality_norm, pn.display_name, pn.country, pn.locality, pn.last_error,
-           pn.tries,
-           (SELECT count(*) FROM geo.tour_place tp
-             WHERE tp.destination_id IS NULL AND (tp.name_norm, tp.country_norm, tp.locality_norm)
-                   = (pn.name_norm, pn.country_norm, pn.locality_norm))::int
-           + (SELECT count(*) FROM geo.tour_day td
-               WHERE td.overnight_destination_id IS NULL AND td.anchor_norm IS NOT NULL
-                 AND (td.anchor_norm, td.anchor_country_norm, td.anchor_locality_norm)
-                     = (pn.name_norm, pn.country_norm, pn.locality_norm))::int AS uses
-      FROM geo.place_name pn
-     WHERE pn.status = 'unknown' AND ($1::text IS NULL OR pn.country_norm = $1)
-       AND ($2::text[] IS NULL OR (pn.name_norm, pn.country_norm, pn.locality_norm) IN (
-             SELECT * FROM unnest($2::text[], $3::text[], $4::text[])))
-     ORDER BY pn.country_norm, pn.name_norm, pn.locality_norm
-"""
-
-
-async def unknown_names(conn, *, country: Optional[str] = None, keys: Optional[Iterable[tuple]] = None) -> list[dict]:
-    """The names no one could place, of one country (its country_norm) or of `keys`; all when neither is given."""
-    a, b, c = _keys_arrays(keys) if keys is not None else (None, None, None)
-    return [dict(r) for r in await conn.fetch(_UNKNOWN_NAMES_SQL, country, a, b, c)]
-
-
 async def duplicate_keeper(conn, key: tuple) -> Optional[str]:
     """AA-847: the usable keeper of a merged duplicate holding `key` when no live row holds it, else None."""
     return await conn.fetchval(

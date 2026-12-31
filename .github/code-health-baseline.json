@@ -214,8 +214,6 @@
   "services/jobs/photo_medium_backfill_job.py::run": 15,
   "services/jobs/place_geocode_job.py::_run_locked": 12,
   "services/jobs/place_relocate_job.py::_apply_locked": 12,
-  "services/jobs/place_relocate_job.py::_payload": 14,
-  "services/jobs/place_relocate_job.py::run": 13,
   "services/jobs/recompute_job.py::run": 16,
   "services/jobs/report_jobs.py::run_report": 11,
   "services/jobs/retention_job.py::run_spec": 13,

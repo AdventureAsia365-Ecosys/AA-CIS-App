@@ -161,15 +161,7 @@ async def test_a_confirm_without_its_fresh_report_is_refused(monkeypatch, change
 @pytest.mark.parametrize("row", [None, {"status": "failed", "result": None},
                                  {"status": "succeeded", "result": {"mode": "hide", "rows": []}},
                                  {"status": "succeeded", "result": {"mode": "join_known", "confirm": True}}])
-async def test_only_a_finished_report_gives_pairs(row):
-    from services.places import relocate
-    assert await relocate.join_known_pairs(_Db(row), "r1") is None
-
-
-@pytest.mark.asyncio
-async def test_a_finished_report_gives_its_pairs():
-    from services.places import relocate
-    result = json.dumps({"mode": "join_known", "confirm": False,
-                         "rows": [{"key": ["streets of x", "y", ""], "destination_id": "d1", "name": "Streets of X"}]})
-    assert await relocate.join_known_pairs(_Db({"status": "succeeded", "result": result}), "r1") == [
-        [["streets of x", "y", ""], "d1"]]
+async def test_a_confirm_run_stops_without_a_finished_report(row):
+    from services.places import known_join
+    out = await known_join.run(_Db(row), country=None, confirm=True, dry_run_job="r1")
+    assert out["status"] == "refused_no_report"
