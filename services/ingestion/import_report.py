@@ -92,9 +92,9 @@ def _reason(line: Mapping[str, Any], *more: Optional[str]) -> str:
 def to_csv(ledger: Iterable[Mapping[str, Any]], *, decided: Mapping[tuple, str], removed: Iterable[str],
            dropped: Iterable[Iterable[Any]] = ()) -> str:
     """The report. ``decided``: (tab, row) -> the tour a decision of Duplicate Review made from that row; ``removed``:
-    the tours an undo of this import took away; ``dropped``: (tab, row) of the rows that undo took out of Duplicate Review
-    (a row a person bypassed or merged before has no tour either, and is not one of them). Starts with a byte order mark, so Excel reads the letters of any
-    language."""
+    the tours an undo of this import took away; ``dropped``: (tab, row) of the rows that undo took out of Duplicate
+    Review (a row a person bypassed or merged before has no tour either, and is not one of them). Starts with a byte
+    order mark, so Excel reads the letters of any language."""
     gone, waiting, buf = set(removed), {tuple(d) for d in dropped}, io.StringIO()
     buf.write("\ufeff")
     w = csv.writer(buf, lineterminator="\r\n")
