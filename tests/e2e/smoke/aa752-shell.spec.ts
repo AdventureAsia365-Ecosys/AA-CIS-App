@@ -139,12 +139,12 @@ test.describe('AA-752 — admin shell', { tag: '@staff' }, () => {
       await waitForShellHydrated(page);
       await page.keyboard.press('ControlOrMeta+KeyK');
       const dialog = page.getByRole('dialog', { name: /Global search/i });
-      const input = dialog.getByRole('textbox');
+      const input = dialog.getByRole('combobox');
       await expect(input).toBeVisible({ timeout: 5000 });
       await input.fill(frag);
 
-      // A tour row (its deep link href carries ?tour=) appears for the real name. Bounded.
-      const tourRow = dialog.locator('button', { hasText: new RegExp(frag, 'i') });
+      // A row of the Tours group appears for the real name. Bounded.
+      const tourRow = dialog.getByRole('group', { name: 'Tours' }).getByRole('option', { hasText: new RegExp(frag, 'i') });
       await expect(tourRow.first()).toBeVisible({ timeout: 10000 });
     } finally {
       await context.close();

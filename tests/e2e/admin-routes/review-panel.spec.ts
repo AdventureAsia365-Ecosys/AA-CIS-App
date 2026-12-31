@@ -311,6 +311,48 @@ test("Supply copy: a role that sends for approval reads who publishes and keeps 
   await expect(page.getByTestId("supply-hand-over")).toBeVisible();
 });
 
+test("A and R move to the decision and send nothing; Enter then does what a click does", async ({ page, baseURL }) => {
+  const api = await serve(page, baseURL);
+  await PAGES[1].open(page);
+  await page.keyboard.press("a");
+  await expect(page.getByTestId("supply-publish").getByRole("button")).toBeFocused();
+  await page.keyboard.press("r");
+  await expect(page.getByTestId("supply-reject").getByRole("button")).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("?");
+  for (const text of ["Next record", "Previous record", "Move to “Publish”", "Move to “Reject”"]) {
+    await expect(page.getByTestId("kit-shortcuts")).toContainText(text);
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("supply-reject").getByRole("button"), "the focus is back").toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog").getByLabel(/^Note/)).toBeVisible();
+
+  await PAGES[0].open(page);
+  await page.keyboard.press("r");                                                  // Compliance has no reject
+  await page.keyboard.press("a");
+  await expect(reason(page), "Release is off until there is a reason").toBeFocused();
+  await reason(page).fill(REASON);
+  await page.getByTestId("review-reasons").getByRole("button", { name: "What the tenant reads" }).click();
+  await page.keyboard.press("a");
+  await expect(bar(page).getByRole("button", { name: "Release" })).toBeFocused();
+  expect(api.sent).toEqual([]);
+});
+
+test("Supply copy: A goes to what blocks the publish; without the right to publish there is no A", async ({ page, baseURL }) => {
+  const api = await serve(page, baseURL);
+  api.detail = { entity: { ...entity(1), active: false } };
+  await PAGES[1].open(page);
+  await expect(page.getByTestId("supply-publish").getByRole("button")).toBeDisabled();
+  await page.keyboard.press("a");
+  await expect(page.locator(":focus")).toContainText("Publish");
+  await expect(page.locator(":focus").getByTestId("supply-blockers")).toBeVisible();
+  api.detail = { publish_refusal: "approval_required", publish_refusal_message: "example" };
+  await PAGES[1].open(page);
+  await expect(bar(page)).not.toContainText("A goes to");
+  await expect(bar(page)).toContainText("R goes to Reject");
+});
+
 const LOOKS = [["en", 1440, 900, "light"], ["vi", 1440, 900, "dark"], ["en", 390, 844, "dark"], ["vi", 390, 844, "light"]] as const;
 for (const [lang, width, height, theme] of LOOKS) {
   test(`both pages fit and pass axe (${lang}, ${width}px, ${theme})`, async ({ page, baseURL }) => {

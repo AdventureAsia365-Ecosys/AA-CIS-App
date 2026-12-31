@@ -202,11 +202,11 @@ test("--svg rewrites SVG presentation attributes: a chart tick and a <text> font
 
 // ── the CIS admin shell stays on the scale ────────────────────────────────────────────────────────────────────────
 
-/** Raw literals left in the CIS shell (app/_kit/*.ts(x) outside core: Sidebar, Topbar, BottomNav, CommandPalette ...),
+/** Raw literals left in the CIS shell (app/_kit/*.ts(x) outside core: Sidebar, Topbar, BottomNav, AdminPalette ...),
  *  which the page lint does not cover. Font sizes left are off-scale (15 / 17 px ...); spacing is off-scale (6 / 10 /
  *  14 px ...). Lower these when a change removes some; they may never grow. */
-const SHELL_RAW_FONT_MAX = 5;
-const SHELL_RAW_SPACING_MAX = 46;
+const SHELL_RAW_FONT_MAX = 4;
+const SHELL_RAW_SPACING_MAX = 34;
 
 test("CIS shell raw font sizes and spacing only shrink", () => {
   const linter = new Linter({ configType: "flat" });

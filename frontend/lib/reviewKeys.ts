@@ -1,21 +1,6 @@
-// frontend/lib/reviewKeys.ts — AA-1303: the J / K rule and the neighbour rule of the review screens. The Review Queue
-// workspace moves between the findings of one tour with them (app/admin/review/useFindingNav.ts); Compliance and Supply
-// copy move between records (app/admin/_components/ReviewPanel.tsx). Pure, tested in lib/reviewKeys.test.mjs.
-
-import { inTextField } from "../app/_kit/core/shortcuts.ts";
-
-export { inTextField };   // the kit's rule (AA-1294)
-
-type KeyTarget = Parameters<typeof inTextField>[0];
-
-const NAV_KEYS: Record<string, 1 | -1> = { j: 1, k: -1 };
-
-/** J (next) or K (previous) pressed on the page itself, else null. */
-export function navKey(e: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "defaultPrevented">,
-  target: KeyTarget): 1 | -1 | null {
-  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || inTextField(target)) return null;
-  return NAV_KEYS[e.key.toLowerCase()] ?? null;
-}
+// frontend/lib/reviewKeys.ts — AA-1303: the neighbour rule of the review screens Compliance and Supply copy, whose J / K
+// move between records (app/admin/_components/ReviewPanel.tsx). The keys themselves are kit shortcuts (AA-1294,
+// app/_kit/core/shortcuts.ts). Pure, tested in lib/reviewKeys.test.mjs.
 
 export interface Neighbours { index: number; prev: string | null; next: string | null }
 

@@ -19,7 +19,8 @@
 //
 // URL state (AA-755): tab, kind, status, created_by, since, until, q, sort, dir, page, page_size are
 // all kept in the URL via history.replaceState (same approach as the older deep links), so a view is
-// shareable and survives a refresh.
+// shareable and survives a refresh. A link that arrives while the page is open changes the view too, and
+// `?job=<id>&act=retry` asks "Retry?" (AA-1293, useJobsUrl.ts).
 //
 // Server contract: the list endpoint takes page/page_size/sort/sort_dir + since/until/created_by/q
 // and returns a `total`/`pagination` block that counts ALL filter-matching rows. An older Dev API
@@ -30,7 +31,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useRef, useState } from "react";
 import {
   K, LoadingScreen, mono,
   Button,
@@ -49,6 +51,7 @@ import JobDrawer from "./JobDrawer";
 import JobsTable from "./JobsTable";
 import QueuePanel from "./QueuePanel";
 import JobKinds from "./JobKinds";
+import { useJobsUrl } from "./useJobsUrl";
 import {
   STATUSES, fmtSeconds, jevBlock, stepProgress,
   type Count, type Job, type JobAction, type Kind, type WorkerHealthResp,
@@ -99,16 +102,10 @@ interface View {
   job: string | null; // open drawer
 }
 
-const EMPTY_VIEW: View = {
-  tab: "jobs", kind: "", status: "", createdBy: "", since: "", until: "", q: "", tourId: "",
-  sort: "created_at", dir: "desc", page: 0, pageSize: DEFAULT_PAGE_SIZE, job: null,
-};
-
-/** Read the view once from the URL as lazy initial state (not in an effect — the React Compiler
- * forbids setState in effects; AGENTS.md / AA-739 pattern). Null-safe for SSR. */
-function readView(): View {
-  if (typeof window === "undefined") return { ...EMPTY_VIEW };
-  const p = new URLSearchParams(window.location.search);
+/** The view an address asks for. The first one comes from useSearchParams, not from window.location: while a link from
+ *  another page opens this one, window.location still holds the page before. */
+function readView(search: string): View {
+  const p = new URLSearchParams(search);
   const tabRaw = p.get("tab");
   const tab: TabKey = tabRaw === "queue" || tabRaw === "kinds" ? tabRaw : "jobs";
   const dir = p.get("dir") === "asc" ? "asc" : "desc";
@@ -129,6 +126,13 @@ function readView(): View {
     pageSize: PAGE_SIZES.includes(ps) ? ps : DEFAULT_PAGE_SIZE,
     job: p.get("job"),
   };
+}
+
+/** The view of the address as it is now; the same object when nothing changed. In an updater, so it runs after the
+ *  changes queued before it, which write the address themselves. */
+function viewOfUrl(prev: View): View {
+  const next = readView(window.location.search);
+  return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
 }
 
 /** Write only the non-default fields to the URL (replaceState — no history spam, matches the old
@@ -182,7 +186,8 @@ function JobsPageInner() {
   const { confirm, confirmDialog } = useConfirm();   // AA-1217: the kit ConfirmModal, not the browser's confirm()
   const qc = useQueryClient();
 
-  const [view, setView] = useState<View>(() => readView());
+  const search = useSearchParams().toString();
+  const [view, setView] = useState<View>(() => readView(search));
 
   /** Merge a patch into the view, reset the page when a filter changed, and sync the URL. */
   const update = (patch: Partial<View>) => {
@@ -295,6 +300,7 @@ function JobsPageInner() {
   const act = async (jb: Job, action: JobAction) => {
     if (await confirm(jobConfirm(t, jb, action))) actM.mutate({ job: jb, action });
   };
+  useJobsUrl({ search, onUrl: () => setView(viewOfUrl), retry: (jb) => void act(jb, "retry") });
   const busyId = actM.isPending ? (actM.variables?.job.id ?? null) : null;
 
   const expected = (k: string) => kinds.find(x => x.kind === k)?.expected_seconds;
@@ -447,7 +453,8 @@ function JobsPageInner() {
 export default function JobsPage() {
   return (
     <ToastProvider>
-      <JobsPageInner />
+      {/* useSearchParams needs a boundary. */}
+      <Suspense fallback={null}><JobsPageInner /></Suspense>
     </ToastProvider>
   );
 }

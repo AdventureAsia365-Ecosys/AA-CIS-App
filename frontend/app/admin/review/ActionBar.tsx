@@ -3,8 +3,11 @@
 // AA-1376 (S305 UX rework) — the sticky bottom bar of the Review Queue workspace, in step order: the four steps
 // (Fix -> Save draft -> Confirm -> Publish) with their state, "Why you edited" at full width, Save draft, then
 // "Review and publish", which opens the confirm step (PublishDialog). When a step is not done the button that follows
-// it stays disabled and the reason is written next to it (never a silent grey button).
+// it stays disabled and the reason is written next to it (never a silent grey button). The A key moves to "Review and
+// publish" and, while it is off, to the step before it (AA-1294); there is no reject here, so no R.
 
+import { useRef, type RefObject } from "react";
+import { useDecisionKeys } from "../_components/DecisionKeys";
 import { ApprovalNote } from "../_components/ApprovalNote";
 import { Check, Save, Send } from "lucide-react";
 import { Button, Input, K, RADIUS, SPACE, Spinner, TYPE, useIsPhone, useT, type Translator } from "../../_kit";
@@ -81,31 +84,35 @@ function reviewOpens(block: PublishBlock): boolean {
   return block === null || block === "confirm" || block === "attestOff";
 }
 
-function WhyField({ reason, reasonOk, onReason }: { reason: string; reasonOk: boolean; onReason: (v: string) => void }) {
+function WhyField({ field, reason, reasonOk, onReason }: {
+  field: RefObject<HTMLInputElement | null>; reason: string; reasonOk: boolean; onReason: (v: string) => void;
+}) {
   const t = useT(W);
   return (
     <div style={{ flex: "1 1 320px", minWidth: 0 }}>
       <label htmlFor="rv-why" style={{ display: "block", fontSize: TYPE.caption, fontWeight: 600, color: K.ink,
         marginBottom: SPACE["2xs"] }}>{t("whyLabel")}</label>
-      <Input id="rv-why" value={reason} invalid={!reasonOk} maxLength={500} aria-describedby="rv-why-help"
+      <Input ref={field} id="rv-why" value={reason} invalid={!reasonOk} maxLength={500} aria-describedby="rv-why-help"
         onChange={(e) => onReason(e.target.value)} style={{ width: "100%" }} />
     </div>
   );
 }
 
-function SaveButton({ primary, busy, canSave, onSave }: { primary: boolean; busy: Busy; canSave: boolean; onSave: () => void }) {
+function SaveButton({ button, primary, busy, canSave, onSave }: {
+  button: RefObject<HTMLButtonElement | null>; primary: boolean; busy: Busy; canSave: boolean; onSave: () => void;
+}) {
   const t = useT(W);
   const saving = busy === "save";
   return (
-    <Button variant={primary ? "primary" : "secondary"} disabled={!canSave} onClick={onSave}>
+    <Button ref={button} variant={primary ? "primary" : "secondary"} disabled={!canSave} onClick={onSave}>
       {saving ? <Spinner size={12} color="currentColor" /> : <Save size={13} />}
       {saving ? t("saving") : t("saveDraft")}
     </Button>
   );
 }
 
-function StatusLine({ phone, reasonOk, status, dirty, reason }: {
-  phone: boolean; reasonOk: boolean; status: string; dirty: boolean; reason: string | null;
+function StatusLine({ line, phone, reasonOk, status, dirty, reason }: {
+  line: RefObject<HTMLSpanElement | null>; phone: boolean; reasonOk: boolean; status: string; dirty: boolean; reason: string | null;
 }) {
   const t = useT(W);
   const rule = useReasonRule();
@@ -115,24 +122,30 @@ function StatusLine({ phone, reasonOk, status, dirty, reason }: {
     <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", fontSize: TYPE.caption }}>
       <span id="rv-why-help" style={helpStyle}>{t("whyHelp", rule.range)}</span>
       <span style={{ color: dirty ? K.ink : K.muted, fontWeight: dirty ? 600 : 400 }}>{status}</span>
-      {reason != null && <span id="rv-bar-why" role="status" style={{ color: K.ink }}>{reason}</span>}
+      {reason != null && <span ref={line} id="rv-bar-why" role="status" tabIndex={-1} style={{ color: K.ink }}>{reason}</span>}
     </div>
   );
 }
 
 /** "Review and publish", or (AA-1407) who approves when the API would refuse the publish. */
-function PublishSlot({ mayPublish, primary, disabled, onReview, refusal, refusalMessage }: {
-  mayPublish: boolean; primary: boolean; disabled: boolean; onReview: () => void;
+function PublishSlot({ button, mayPublish, primary, disabled, onReview, refusal, refusalMessage }: {
+  button: RefObject<HTMLButtonElement | null>; mayPublish: boolean; primary: boolean; disabled: boolean; onReview: () => void;
   refusal: string | null; refusalMessage: string | null;
 }) {
   const t = useT(W);
   if (!mayPublish) return <ApprovalNote code={refusal} serverMessage={refusalMessage} testId="review-approval-note" />;
   return (
-    <Button variant={primary ? "primary" : "secondary"} disabled={disabled} onClick={onReview}
+    <Button ref={button} variant={primary ? "primary" : "secondary"} disabled={disabled} onClick={onReview}
       aria-describedby="rv-bar-why">
       <Send size={13} /> {t("reviewPublish")}
     </Button>
   );
+}
+
+/** What stands before "Review and publish": saving the edits (or why they cannot be saved yet), else the line that says it. */
+function stepBefore(saveFirst: boolean, canSave: boolean, reasonOk: boolean): "save" | "why" | "line" {
+  if (saveFirst && canSave) return "save";
+  return saveFirst && !reasonOk ? "why" : "line";
 }
 
 export function ActionBar({
@@ -152,18 +165,27 @@ export function ActionBar({
   const phone = useIsPhone();
   const why = answered ? ts("allAnswered") : barReason(t, block, mustFix);
   const saveFirst = steps.save === "current";
+  const publishButton = useRef<HTMLButtonElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const whyField = useRef<HTMLInputElement>(null);
+  const whyLine = useRef<HTMLSpanElement>(null);
+  const before = stepBefore(saveFirst, canSave, reasonOk);
+  useDecisionKeys({ busy: busy !== null, approve: mayPublish ? {
+    label: t("reviewPublish"), button: publishButton,
+    unlock: () => ({ save: saveButton, why: whyField, line: whyLine })[before].current,
+  } : null });
   return (
     <div role="region" aria-label={t("stepsAria")} data-testid="review-action-bar"
       style={{ position: "sticky", bottom: 0, zIndex: 4, background: K.card, borderTop: `1px solid ${K.line}`,
         boxShadow: K.shadowMd, padding: phone ? SPACE.md : `${SPACE.md} ${SPACE.xl}`, display: "grid", gap: SPACE.sm }}>
       {!phone && <StepList steps={steps} attest={attest} />}
       <div style={{ display: "flex", alignItems: "flex-end", gap: SPACE.sm, flexWrap: "wrap" }}>
-        <WhyField reason={reason} reasonOk={reasonOk} onReason={onReason} />
-        <SaveButton primary={saveFirst} busy={busy} canSave={canSave} onSave={onSave} />
-        <PublishSlot mayPublish={mayPublish} primary={!saveFirst} disabled={busy !== null || !reviewOpens(block)}
+        <WhyField field={whyField} reason={reason} reasonOk={reasonOk} onReason={onReason} />
+        <SaveButton button={saveButton} primary={saveFirst} busy={busy} canSave={canSave} onSave={onSave} />
+        <PublishSlot button={publishButton} mayPublish={mayPublish} primary={!saveFirst} disabled={busy !== null || !reviewOpens(block)}
           onReview={onReview} refusal={refusal} refusalMessage={refusalMessage} />
       </div>
-      <StatusLine phone={phone} reasonOk={reasonOk} status={saveStatus(t, dirtyCount, draftVersion)} dirty={dirtyCount > 0}
+      <StatusLine line={whyLine} phone={phone} reasonOk={reasonOk} status={saveStatus(t, dirtyCount, draftVersion)} dirty={dirtyCount > 0}
         reason={mayPublish ? why : null} />
     </div>
   );

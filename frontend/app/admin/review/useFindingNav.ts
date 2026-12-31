@@ -5,14 +5,15 @@
 // editor and selects the words. Previous / next and the J / K keys (outside text fields, no dialog open) never move
 // the focus, so a second J does not type a "j".
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { PREAMBLE, headingTitle, type ReviewDay, type ReviewFinding, type ReviewWorkspace, type Span } from "@/lib/reviewDays";
-import { navKey } from "@/lib/reviewKeys";
 import {
   cpToUnit, fieldText, navFindings, relocateSpans, stepIndex, type FindingTarget, type NavFinding,
 } from "@/lib/reviewWorkspace";
 import type { CutPlace } from "@/lib/sentenceCut";
 import { fieldSpan } from "@/lib/sourceCheck";
+import { useShortcuts, useT } from "../../_kit";
+import { RP } from "../_components/reviewPanel.messages";
 import type { WorkspaceEdits } from "./useWorkspaceEdits";
 import type { WorkspaceTab } from "./WorkspaceHeader";
 
@@ -96,6 +97,7 @@ function showWords(area: HTMLTextAreaElement | null, words: string | undefined) 
 
 export function useFindingNav(ws: ReviewWorkspace, ed: WorkspaceEdits, showAll: boolean,
   setTab: (t: WorkspaceTab) => void, setShowAll: (v: boolean) => void) {
+  const t = useT(RP);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const editors = useRef(new Map<string, HTMLTextAreaElement>());
   const nav = useMemo(() => navFindings(ws.findings), [ws.findings]);
@@ -139,21 +141,10 @@ export function useFindingNav(ws: ReviewWorkspace, ed: WorkspaceEdits, showAll: 
     if (i != null) select(nav[i].key, false);
   }
 
-  // The listener is added once; it calls the latest handler (state changes every render).
-  const handler = useRef<(e: KeyboardEvent) => void>(() => {});
-  useEffect(() => {
-    handler.current = (e: KeyboardEvent) => {
-      const dir = navKey(e, e.target as HTMLElement | null);
-      if (dir == null || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
-      e.preventDefault();
-      step(dir);
-    };
-  });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => handler.current(e);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useShortcuts(nav.length === 0 ? [] : [
+    { id: "review.next", keys: "j", label: t("nextFinding"), group: t("group"), run: () => step(1) },
+    { id: "review.previous", keys: "k", label: t("previousFinding"), group: t("group"), run: () => step(-1) },
+  ]);
 
   const register = (slot: string, el: HTMLTextAreaElement | null) => {
     if (el) editors.current.set(slot, el);

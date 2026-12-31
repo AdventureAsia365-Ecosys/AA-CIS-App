@@ -337,7 +337,6 @@
  "typescript": {
   "frontend/app/_kit/MermaidDiagram.tsx::MermaidDiagram": 13,
   "frontend/app/_kit/Sidebar.tsx::NavItem": 13,
-  "frontend/app/_kit/Sidebar.tsx::Sidebar.useEffect().onKey": 11,
   "frontend/app/_kit/adminNav.tsx::activeEntry": 11,
   "frontend/app/_kit/core/Buttons.tsx::IconButton": 18,
   "frontend/app/_kit/core/Buttons.tsx::LinkButton": 12,

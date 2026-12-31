@@ -2,7 +2,7 @@
 // app/_kit/Sidebar.tsx
 // AA-752 — the admin shell sidebar. Navy panel in both themes (--aa-side-* tokens). The logo is a
 // link to /admin/overview; the nav groups/items/roles come from adminNav.tsx.
-// Collapse/expand via the chevron button and the `[` key (ignored while typing); collapsed = a
+// Collapse/expand via the chevron button and the `[` key (a kit shortcut, AA-1294); collapsed = a
 // 68px icon rail with tooltips (title + aria-label). The active item gets a gold rail + tinted bg.
 // The Review Queue item shows the pending count (useReviewPendingCount: one query shared with the
 // BottomNav, 180 s; badge hidden on error). Collapsed state is read via useSyncExternalStore (useSidebarCollapsed) — no
@@ -33,7 +33,6 @@
 // full load), not buttons that push the router, so staff can middle-click, Ctrl-click or copy a nav item's link. A click
 // still closes the phone drawer (onNavigate).
 
-import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, CalendarCheck, ChevronsLeft, ChevronsRight, Map as MapIcon } from "lucide-react";
@@ -50,6 +49,8 @@ import { landingPage } from "@/lib/rbac";
 import { useReviewPendingCount } from "./useReviewPendingCount";
 import { useNavLabel } from "./adminNav";
 import { useT } from "./core/useI18n";
+import { KIT_MESSAGES } from "./core/kit.messages";
+import { useShortcuts } from "./core/useShortcuts";
 import { SHELL_MESSAGES } from "./shell.messages";
 import { K, alpha, sans, serif, SPACE, TYPE } from "./core/tokens";
 
@@ -61,19 +62,8 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
   const hydrated = useHydrated();
   const t = useT(SHELL_MESSAGES);
 
-  // `[` toggles collapse, ignored while typing in an input/textarea/select or contenteditable.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "[" || e.metaKey || e.ctrlKey || e.altKey) return;
-      const t = e.target as HTMLElement | null;
-      const tag = t?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t?.isContentEditable) return;
-      e.preventDefault();
-      setCollapsed(!collapsed);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [collapsed, setCollapsed]);
+  const general = useT(KIT_MESSAGES)("shortcutsGeneral");   // the shell's own heading in the `?` list
+  useShortcuts([{ id: "cis.sidebar", keys: "[", label: t("sidebarKey"), group: general, run: () => setCollapsed(!collapsed) }]);
 
   // Review Queue pending count — shared with the BottomNav (one key, one request).
   const pending = useReviewPendingCount();

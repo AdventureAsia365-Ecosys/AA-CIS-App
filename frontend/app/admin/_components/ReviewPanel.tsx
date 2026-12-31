@@ -6,15 +6,14 @@
 //   evidence   buttons that scroll to and focus a section of `children` (an <EvidenceTarget>)
 //   bar        the page's decisions, Previous / Next and the place in the list; at the bottom of the drawer or, on a
 //              page, sticky at the bottom of the screen (above the phone navigation)
-// Keys: J = next record, K = previous record (lib/reviewKeys.ts). Not in a text field, with a modifier, while a decision
-// runs, or while another dialog is open. No key takes a decision.
+// Keys (kit shortcuts, AA-1294): J = next record, K = previous record; not in a text field, with a modifier, while a
+// decision runs, or while another dialog is open. A and R move to the decisions (DecisionKeys.tsx). No key takes one.
 // The Review Queue keeps its own workspace: there J / K move between the findings of one tour.
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
-import { navKey } from "@/lib/reviewKeys";
+import { useRef, type ReactNode } from "react";
 import {
-  Button, Drawer, Eyebrow, K, RADIUS, SPACE, TYPE, isTopDialog, useIsPhone, useT,
+  Button, Drawer, Eyebrow, K, RADIUS, SPACE, TYPE, useIsPhone, useShortcuts, useT,
 } from "../../_kit";
 import { RP } from "./reviewPanel.messages";
 
@@ -55,30 +54,16 @@ function showEvidence(id: string) {
   el?.focus({ preventScroll: true });
 }
 
-/** True when a key pressed now is meant for this panel, not for a dialog above it. */
-function hasTheKeys(frame: ReviewPanelProps["frame"], inside: HTMLElement | null): boolean {
-  if (frame === "page") return !document.querySelector('[role="dialog"], [role="alertdialog"]');
-  const drawer = inside?.closest('[role="dialog"]');
-  return !!drawer && isTopDialog(drawer);
-}
-
-/** J / K on the window; the listener is added once and calls the latest handler. Returns the ref of the panel's body. */
-function useRecordKeys({ frame, onPrev, onNext, busy }: Pick<ReviewPanelProps, "frame" | "onPrev" | "onNext" | "busy">) {
+/** J / K for as long as the panel is open. Returns the ref of its body: in a drawer the keys are the drawer's, so they
+ *  work while it is the top dialog; on a page they work while no dialog is open. */
+function useRecordKeys({ frame, position, onPrev, onNext, busy }: Pick<ReviewPanelProps, "frame" | "position" | "onPrev" | "onNext" | "busy">) {
+  const t = useT(RP);
   const body = useRef<HTMLDivElement>(null);
-  const handler = useRef<(e: KeyboardEvent) => void>(() => {});
-  useEffect(() => {
-    handler.current = (e) => {
-      const dir = navKey(e, e.target as HTMLElement | null);
-      if (dir === null || busy || !hasTheKeys(frame, body.current)) return;
-      e.preventDefault();
-      (dir === 1 ? onNext : onPrev)?.();
-    };
-  });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => handler.current(e);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  const shared = { group: t("group"), inDialog: frame === "drawer" ? body : undefined };
+  useShortcuts(!position || busy ? [] : [
+    { ...shared, id: "review.next", keys: "j", label: t("nextRecord"), run: () => onNext?.() },
+    { ...shared, id: "review.previous", keys: "k", label: t("previousRecord"), run: () => onPrev?.() },
+  ]);
   return body;
 }
 

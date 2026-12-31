@@ -150,6 +150,11 @@ export { tabFromSearch, searchWithTab, splitOverflow } from "./core/tabsUrl";
 export { Callout, type CalloutProps, type CalloutRole, type CalloutTone } from "./core/Callout";
 // AA-1252 — a card or panel whose read failed (Retry), in place of its content.
 export { LoadError, type LoadErrorProps } from "./core/LoadError";
+// AA-1293 / AA-1294 — the command palette and what a page adds to it and to the `?` list.
+export { CommandPalette, type CommandPaletteProps } from "./core/CommandPalette";
+export type { PaletteAction, PaletteAnswer, PaletteRow, PaletteSource } from "./core/commandPalette";
+export type { Shortcut } from "./core/shortcuts";
+export { usePaletteActions, useShortcuts } from "./core/useShortcuts";
 export { PageNotFound, type PageNotFoundProps } from "./core/PageNotFound";
 // S300 UI audit P2-11 / P2-13 — the record page frame, its label / value rows, and the one-card page.
 export {
@@ -179,7 +184,6 @@ export { KX } from "./adminTokens";
 export { AdminShell } from "./AdminShell";
 export { Sidebar } from "./Sidebar";
 export { Topbar } from "./Topbar";
-export { CommandPalette } from "./CommandPalette";
 export { BottomNav } from "./BottomNav";
 export * from "./adminNav";
 export { useAdminIdentity } from "./useAdminIdentity";
