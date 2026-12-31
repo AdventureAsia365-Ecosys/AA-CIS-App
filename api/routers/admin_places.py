@@ -650,7 +650,7 @@ class RelocateRequest(BaseModel):
     accept_rule: str = Field("v1", pattern="^(v1|aa997\\.[234])$")
     max_requests: Optional[int] = Field(None, ge=1, le=100_000)
     reasons: Optional[list[str]] = Field(None, max_length=8)      # hide
-    confirm: bool = False                                         # hide / hide_flagged / join_known: false = report only
+    confirm: bool = False                                        # hide, hide_flagged, join_known: false = report only
     # AA-997 S260 hide_flagged / unhide
     outcomes: Optional[list[str]] = Field(None, max_length=3)
     stamp_versions: list[str] = Field(default_factory=list, max_length=4)

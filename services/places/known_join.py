@@ -40,8 +40,8 @@ async def known_places(conn, country_norms: list[str]) -> list[dict]:
     return [dict(r) for r in await conn.fetch(_KNOWN_PLACES_SQL, list(country_norms))]
 
 
-# `uses` = the unlinked places and nights that wait for the name (0: no tour has it any more); the two partial indexes on
-# unlinked rows answer it
+# `uses` = the unlinked places and nights that wait for the name (0: no tour has it any more); the two partial indexes
+# on unlinked rows answer it
 _UNKNOWN_NAMES_SQL = """
     SELECT pn.name_norm, pn.country_norm, pn.locality_norm, pn.display_name, pn.country, pn.locality, pn.last_error,
            pn.tries,
