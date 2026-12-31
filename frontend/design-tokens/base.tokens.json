@@ -1,0 +1,79 @@
+{
+  "$description": "AA kit tokens that do not change with the theme: fonts, type sizes, radius, space, layers, motion. Guide: docs/context/kit-tokens-source.md",
+  "$extensions": {
+    "com.adventureasia.css": {
+      "scopes": {
+        "@media (min-width: 1024px) :root": {
+          "--aa-text-lead": "1.125rem"
+        },
+        "html[data-motion=\"reduce\"]": {
+          "--aa-dur-instant": "0.01ms",
+          "--aa-dur-fast": "0.01ms",
+          "--aa-dur-base": "0.01ms",
+          "--aa-dur-slow": "0.01ms",
+          "--aa-dur-reveal": "0.01ms"
+        }
+      }
+    }
+  },
+  "scale": {
+    "font-sans": { "$type": "fontFamily", "$value": ["Poppins", "Be Vietnam Pro", "system-ui", "-apple-system", "Segoe UI", "sans-serif"], "$extensions": { "com.adventureasia.css": { "name": "--aa-font-sans", "tier": "scale", "css": "var(--font-poppins, \"Poppins\"), var(--font-be-vietnam-pro, \"Be Vietnam Pro\"), system-ui, -apple-system, \"Segoe UI\", sans-serif" } } },
+    "font-display": { "$type": "fontFamily", "$value": ["Fahkwang", "Poppins", "Georgia", "serif"], "$extensions": { "com.adventureasia.css": { "name": "--aa-font-display", "tier": "scale", "css": "var(--font-fahkwang, \"Fahkwang\"), var(--font-poppins, \"Poppins\"), Georgia, serif" } } },
+    "font-mono": { "$type": "fontFamily", "$value": ["JetBrains Mono", "IBM Plex Mono", "monospace"], "$extensions": { "com.adventureasia.css": { "name": "--aa-font-mono", "tier": "scale", "css": "var(--font-jetbrains-mono, \"JetBrains Mono\"), \"IBM Plex Mono\", monospace" } } },
+    "text-display": { "$type": "dimension", "$value": { "value": 3.25, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-text-display", "tier": "scale", "css": "clamp(2rem, 1.4rem + 2.6vw, 3.25rem)" } } },
+    "text-h1": { "$type": "dimension", "$value": { "value": 2.5, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-text-h1", "tier": "scale", "css": "clamp(1.75rem, 1.35rem + 1.7vw, 2.5rem)" } } },
+    "text-h2": { "$type": "dimension", "$value": { "value": 1.875, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-text-h2", "tier": "scale", "css": "clamp(1.375rem, 1.2rem + 0.8vw, 1.875rem)" } } },
+    "text-h3": { "$type": "dimension", "$value": { "value": 1.25, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-text-h3", "tier": "scale", "css": "clamp(1.125rem, 1.08rem + 0.2vw, 1.25rem)" } } },
+    "text-lead": { "$type": "dimension", "$value": { "value": 1.0625, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-text-lead", "tier": "scale", "css": "1.0625rem" } } },
+    "text-body": { "$type": "dimension", "$value": { "value": 1, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-text-body", "tier": "scale", "css": "1rem" } } },
+    "text-small": { "$type": "dimension", "$value": { "value": 0.875, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-text-small", "tier": "scale", "css": "0.875rem" } } },
+    "text-caption": { "$type": "dimension", "$value": { "value": 0.8125, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-text-caption", "tier": "scale", "css": "0.8125rem" } } },
+    "text-kicker": { "$type": "dimension", "$value": { "value": 0.75, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-text-kicker", "tier": "scale", "css": "0.75rem" } } },
+    "type-caption": { "$type": "dimension", "$value": { "value": 0.75, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-type-caption", "tier": "scale", "css": "0.75rem" } } },
+    "leading-caption": { "$type": "dimension", "$value": { "value": 1, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-leading-caption", "tier": "scale", "css": "1rem" } } },
+    "type-small": { "$type": "dimension", "$value": { "value": 0.8125, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-type-small", "tier": "scale", "css": "0.8125rem" } } },
+    "leading-small": { "$type": "dimension", "$value": { "value": 1.125, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-leading-small", "tier": "scale", "css": "1.125rem" } } },
+    "type-body": { "$type": "dimension", "$value": { "value": 0.875, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-type-body", "tier": "scale", "css": "0.875rem" } } },
+    "leading-body": { "$type": "dimension", "$value": { "value": 1.25, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-leading-body", "tier": "scale", "css": "1.25rem" } } },
+    "type-h3": { "$type": "dimension", "$value": { "value": 1, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-type-h3", "tier": "scale", "css": "1rem" } } },
+    "leading-h3": { "$type": "dimension", "$value": { "value": 1.5, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-leading-h3", "tier": "scale", "css": "1.5rem" } } },
+    "type-h2": { "$type": "dimension", "$value": { "value": 1.25, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-type-h2", "tier": "scale", "css": "1.25rem" } } },
+    "leading-h2": { "$type": "dimension", "$value": { "value": 1.75, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-leading-h2", "tier": "scale", "css": "1.75rem" } } },
+    "type-h1": { "$type": "dimension", "$value": { "value": 1.5, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-type-h1", "tier": "scale", "css": "1.5rem" } } },
+    "leading-h1": { "$type": "dimension", "$value": { "value": 2, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-leading-h1", "tier": "scale", "css": "2rem" } } },
+    "type-metric": { "$type": "dimension", "$value": { "value": 1.875, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-type-metric", "tier": "scale", "css": "1.875rem" } } },
+    "leading-metric": { "$type": "dimension", "$value": { "value": 2.25, "unit": "rem" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-leading-metric", "tier": "scale", "css": "2.25rem" } } },
+    "radius-sm": { "$type": "dimension", "$value": { "value": 6, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-radius-sm", "tier": "scale" } } },
+    "radius-md": { "$type": "dimension", "$value": { "value": 8, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-radius-md", "tier": "scale" } } },
+    "radius-lg": { "$type": "dimension", "$value": { "value": 12, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-radius-lg", "tier": "scale" } } },
+    "radius-xl": { "$type": "dimension", "$value": { "value": 16, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-radius-xl", "tier": "scale" } } },
+    "radius-2xl": { "$type": "dimension", "$value": { "value": 24, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-radius-2xl", "tier": "scale" } } },
+    "radius-pill": { "$type": "dimension", "$value": { "value": 999, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-radius-pill", "tier": "scale" } } },
+    "space-0": { "$type": "dimension", "$value": { "value": 0, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-space-0", "tier": "scale", "css": "0" } } },
+    "space-0_5": { "$type": "dimension", "$value": { "value": 2, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-space-0_5", "tier": "scale" } } },
+    "space-1": { "$type": "dimension", "$value": { "value": 4, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-space-1", "tier": "scale" } } },
+    "space-2": { "$type": "dimension", "$value": { "value": 8, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-space-2", "tier": "scale" } } },
+    "space-3": { "$type": "dimension", "$value": { "value": 12, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-space-3", "tier": "scale" } } },
+    "space-4": { "$type": "dimension", "$value": { "value": 16, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-space-4", "tier": "scale" } } },
+    "space-5": { "$type": "dimension", "$value": { "value": 20, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-space-5", "tier": "scale" } } },
+    "space-6": { "$type": "dimension", "$value": { "value": 24, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-space-6", "tier": "scale" } } },
+    "space-7": { "$type": "dimension", "$value": { "value": 32, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-space-7", "tier": "scale" } } },
+    "space-8": { "$type": "dimension", "$value": { "value": 40, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-space-8", "tier": "scale" } } },
+    "space-9": { "$type": "dimension", "$value": { "value": 48, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-space-9", "tier": "scale" } } },
+    "space-10": { "$type": "dimension", "$value": { "value": 64, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-space-10", "tier": "scale" } } },
+    "space-11": { "$type": "dimension", "$value": { "value": 96, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-space-11", "tier": "scale" } } },
+    "frame-inset": { "$type": "dimension", "$value": { "value": 36, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-frame-inset", "tier": "scale" } } },
+    "hairline": { "$type": "dimension", "$value": { "value": 1, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-hairline", "tier": "scale" } } },
+    "z-header": { "$type": "number", "$value": 30, "$extensions": { "com.adventureasia.css": { "name": "--aa-z-header", "tier": "scale" } } },
+    "z-sticky-cta": { "$type": "number", "$value": 40, "$extensions": { "com.adventureasia.css": { "name": "--aa-z-sticky-cta", "tier": "scale" } } },
+    "z-popover": { "$type": "number", "$value": 50, "$extensions": { "com.adventureasia.css": { "name": "--aa-z-popover", "tier": "scale" } } },
+    "dur-instant": { "$type": "duration", "$value": { "value": 100, "unit": "ms" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-dur-instant", "tier": "scale" } } },
+    "dur-fast": { "$type": "duration", "$value": { "value": 160, "unit": "ms" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-dur-fast", "tier": "scale" } } },
+    "dur-base": { "$type": "duration", "$value": { "value": 240, "unit": "ms" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-dur-base", "tier": "scale" } } },
+    "dur-slow": { "$type": "duration", "$value": { "value": 420, "unit": "ms" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-dur-slow", "tier": "scale" } } },
+    "dur-reveal": { "$type": "duration", "$value": { "value": 560, "unit": "ms" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-dur-reveal", "tier": "scale" } } },
+    "ease-std": { "$type": "cubicBezier", "$value": [0.4, 0, 0.2, 1], "$extensions": { "com.adventureasia.css": { "name": "--aa-ease-std", "tier": "scale", "css": "cubic-bezier(0.4, 0, 0.2, 1)" } } },
+    "ease-out": { "$type": "cubicBezier", "$value": [0.22, 0.61, 0.36, 1], "$extensions": { "com.adventureasia.css": { "name": "--aa-ease-out", "tier": "scale", "css": "cubic-bezier(0.22, 0.61, 0.36, 1)" } } },
+    "ease-in": { "$type": "cubicBezier", "$value": [0.4, 0, 1, 1], "$extensions": { "com.adventureasia.css": { "name": "--aa-ease-in", "tier": "scale", "css": "cubic-bezier(0.4, 0, 1, 1)" } } }
+  }
+}

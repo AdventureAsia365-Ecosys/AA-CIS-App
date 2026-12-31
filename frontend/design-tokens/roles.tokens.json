@@ -1,0 +1,32 @@
+{
+  "$description": "AA kit roles that refer to a theme token, the same in both themes; each reference resolves in the theme file. Guide: docs/context/kit-tokens-source.md",
+  "$extensions": {
+    "com.adventureasia.css": {
+      "scopes": {
+        "[data-kit-shell=\"frame\"]": {
+          "--aa-bg": "var(--aa-surface-page)"
+        }
+      }
+    }
+  },
+  "role": {
+    "surface-card": { "$type": "color", "$value": "{palette.card}", "$extensions": { "com.adventureasia.css": { "name": "--aa-surface-card", "tier": "role" } } },
+    "surface-inverse": { "$type": "color", "$value": "{component.side-bg}", "$extensions": { "com.adventureasia.css": { "name": "--aa-surface-inverse", "tier": "role" } } },
+    "fg-primary": { "$type": "color", "$value": "{palette.ink}", "$extensions": { "com.adventureasia.css": { "name": "--aa-fg-primary", "tier": "role" } } },
+    "fg-body": { "$type": "color", "$value": "{palette.body}", "$extensions": { "com.adventureasia.css": { "name": "--aa-fg-body", "tier": "role" } } },
+    "fg-subtle": { "$type": "color", "$value": "{palette.muted}", "$extensions": { "com.adventureasia.css": { "name": "--aa-fg-subtle", "tier": "role" } } },
+    "fg-link": { "$type": "color", "$value": "{palette.blue-link}", "$extensions": { "com.adventureasia.css": { "name": "--aa-fg-link", "tier": "role" } } },
+    "fg-accent": { "$type": "color", "$value": "{palette.accent-deep}", "$extensions": { "com.adventureasia.css": { "name": "--aa-fg-accent", "tier": "role" } } },
+    "fg-on-inverse": { "$type": "color", "$value": "{component.side-text}", "$extensions": { "com.adventureasia.css": { "name": "--aa-fg-on-inverse", "tier": "role" } } },
+    "fg-on-inverse-subtle": { "$type": "color", "$value": "{component.side-text2}", "$extensions": { "com.adventureasia.css": { "name": "--aa-fg-on-inverse-subtle", "tier": "role" } } },
+    "fill-accent": { "$type": "color", "$value": "{palette.accent}", "$extensions": { "com.adventureasia.css": { "name": "--aa-fill-accent", "tier": "role" } } },
+    "fill-accent-hover": { "$type": "color", "$value": "{palette.accent}", "$extensions": { "com.adventureasia.css": { "name": "--aa-fill-accent-hover", "tier": "role", "css": "color-mix(in srgb, var(--aa-accent) 90%, #000000)" } } }
+  },
+  "component": {
+    "chart-grid": { "$type": "color", "$value": "{palette.line2}", "$extensions": { "com.adventureasia.css": { "name": "--aa-chart-grid", "tier": "component" } } },
+    "chart-axis": { "$type": "color", "$value": "{role.border-input}", "$extensions": { "com.adventureasia.css": { "name": "--aa-chart-axis", "tier": "component" } } },
+    "chart-label": { "$type": "color", "$value": "{palette.muted}", "$extensions": { "com.adventureasia.css": { "name": "--aa-chart-label", "tier": "component" } } },
+    "chart-tooltip-bg": { "$type": "color", "$value": "{component.side-bg}", "$extensions": { "com.adventureasia.css": { "name": "--aa-chart-tooltip-bg", "tier": "component" } } },
+    "chart-tooltip-fg": { "$type": "color", "$value": "{role.on-dark}", "$extensions": { "com.adventureasia.css": { "name": "--aa-chart-tooltip-fg", "tier": "component" } } }
+  }
+}
