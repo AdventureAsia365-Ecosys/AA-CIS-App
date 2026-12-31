@@ -46,6 +46,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 async function choose(page: Page) {
   await page.goto("/admin/upload");
+  await expect(page.getByRole("button", { name: "Choose files" }), "no file is taken before the limits are read").toBeEnabled();
   await page.getByTestId("import-file-input").setInputFiles({ name: "velmora.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
   await page.getByRole("button", { name: "Upload and check" }).click();
 }
@@ -110,7 +111,7 @@ async function checkOtherTab(page: Page) {
   await expect(progress(page)).toContainText("40 of 344");
   await page.reload();
   await expect(progress(page)).toContainText("40 of 344");
-  await expect(page.getByRole("button", { name: /^Save/ }), "nothing to save while it runs").toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Save/ }), "nothing to save while it runs").toHaveCount(0);
   return api;
 }
 

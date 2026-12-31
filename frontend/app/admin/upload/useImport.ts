@@ -71,15 +71,26 @@ export function useImport(onSaved: () => void) {
     }
   }, [update]);
 
+  /** Waits for a check of a file that already has a preview, and keeps its answer or drops it. */
+  const followNext = useCallback(async (id: string, previewJob: string): Promise<DryRunResponse> => {
+    try {
+      const result = await follow<DryRunResponse>(id, previewJob, words.preview);
+      endNextPreview(id, previewJob, true);
+      return result;
+    } catch (err) {
+      // A lost connection is not a failed job: the next reload looks for it again.
+      if (reason(err, "") !== words.preview.lost) endNextPreview(id, previewJob, false);
+      throw err;
+    }
+  }, [follow, words]);
+
   async function preview(f: ImportFile, q: JobRequest): Promise<DryRunResponse> {
     const previewJob = await startJob(q, true, words.preview);
     const asked = { previewJob, tabs: q.tabs, matches: q.matches };
     // A file already on the page keeps its last preview until the new one is there; a reload finds both.
     const again = f.status === "parsed" || f.status === "blocked-file";
     keepImport(f, again ? { next: asked } : { s3Key: q.s3Key, ...asked, next: undefined });
-    const result = await follow<DryRunResponse>(f.id, previewJob, words.preview);
-    if (again) endNextPreview(f.id, previewJob, true);
-    return result;
+    return again ? followNext(f.id, previewJob) : follow<DryRunResponse>(f.id, previewJob, words.preview);
   }
 
   const showPreview = useCallback((id: string, parseResult: DryRunResponse) =>
@@ -88,19 +99,15 @@ export function useImport(onSaved: () => void) {
   /** After a reload: the preview with other tabs or a match list. False when it failed; the last preview is shown then. */
   const restoreNext = useCallback(async (id: string, { previewJob, tabs, matches }: NextPreview): Promise<boolean> => {
     try {
-      const result = await follow<DryRunResponse>(id, previewJob, words.preview);
-      endNextPreview(id, previewJob, true);
+      const result = await followNext(id, previewJob);
       update(id, { tabs, matches });
       showPreview(id, result);
       return true;
     } catch (err) {
-      const why = reason(err, t("uploadFailed"));
-      // A lost connection is not a failed job: the next reload looks for it again.
-      if (why !== words.preview.lost) endNextPreview(id, previewJob, false);
-      toast.error(why);
+      toast.error(reason(err, t("uploadFailed")));
       return false;
     }
-  }, [follow, showPreview, t, toast, update, words]);
+  }, [followNext, showPreview, t, toast, update]);
 
   /** The jobs this tab started before a reload: each card comes back and waits for its job, or shows how it ended. */
   const restore = useCallback(async (k: KeptImport) => {
