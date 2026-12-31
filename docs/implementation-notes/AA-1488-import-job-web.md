@@ -9,6 +9,8 @@ Follows `AA-1488-import-job.md` (the API). Merge after the API is deployed.
 - **A reload finds the jobs of the browser tab.** `importStore.ts` keeps names and ids in `sessionStorage`, never a row or a
   price. A card comes back with its preview or its result; a closed Duplicate Review stays closed. "Start again"
   forgets them.
+- **A check with other tabs or a match list is kept next to the last preview** (`next` in the store) from the moment it
+  starts. A reload waits for it; when it failed, the page says why and shows the last preview with its own tabs.
 - **A lost connection is not a failed import.** Ten looks in a row without an answer end the wait with a sentence that
   the import may still run; a deploy is shorter than that. Trying a save again answers the same job, so nothing is
   written twice.

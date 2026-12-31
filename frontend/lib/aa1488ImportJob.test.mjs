@@ -89,6 +89,20 @@ test("a reload finds the preview, and the save once there is one", () => {
   assert.equal(store.restoredFile(store.keptImports()[0]).status, "committing");
 });
 
+test("a check with other tabs is kept while it runs, next to the last preview", () => {
+  const kept = () => store.keptImports().map((k) => [k.previewJob, k.tabs, k.next?.previewJob]);
+  store.keepImport(file("a"), { previewJob: "p1" });
+  store.keepImport(file("a"), { next: { previewJob: "p2", tabs: ["Nepal"] } });
+  assert.deepEqual(kept(), [["p1", ["Laos"], "p2"]]);
+  store.endNextPreview("a", "p2", false);
+  assert.deepEqual(kept(), [["p1", ["Laos"], undefined]], "it failed: the last preview is still there");
+  store.keepImport(file("a"), { next: { previewJob: "p3", tabs: ["Nepal"] } });
+  store.endNextPreview("a", "p2", true);
+  assert.deepEqual(kept(), [["p1", ["Laos"], "p3"]], "an older check does not end the newer one");
+  store.endNextPreview("a", "p3", true);
+  assert.deepEqual(kept(), [["p3", ["Nepal"], undefined]]);
+});
+
 test("a closed Duplicate Review stays closed, and Start again forgets the files", () => {
   store.keepImport(file("a"), { saveJob: "s1" });
   store.markReviewed(["s1"]);

@@ -6,6 +6,9 @@ import type { MatchPair } from "./reviewRows";
 
 const KEY = "aa.import-tours.jobs";
 
+/** A check of a file that already has a preview: its job, with the tabs and the match list it reads. */
+export interface NextPreview { previewJob: string; tabs?: string[]; matches?: MatchPair[] }
+
 export interface KeptImport {
   id: string;
   name: string;
@@ -14,6 +17,7 @@ export interface KeptImport {
   tabs?: string[];
   matches?: MatchPair[];
   previewJob?: string;
+  next?: NextPreview;      // the last good preview stays until this one is there
   saveJob?: string;
   reviewed?: boolean;      // its Duplicate Review was closed
 }
@@ -36,6 +40,15 @@ export function keepImport(f: ImportFile, change: Partial<KeptImport>) {
   const before = kept.find((k) => k.id === f.id)
     ?? { id: f.id, name: f.file.name, size: f.file.size, s3Key: f.s3Key ?? "", tabs: f.tabs, matches: f.matches };
   write([...kept.filter((k) => k.id !== f.id), { ...before, ...change }]);
+}
+
+/** The next preview of a file is there and takes the place of the last one, or (`good` false) it ended without an answer. */
+export function endNextPreview(id: string, previewJob: string, good: boolean) {
+  write(keptImports().map((k) => {
+    if (k.id !== id || k.next?.previewJob !== previewJob) return k;
+    const { next, ...last } = k;
+    return good ? { ...last, previewJob, tabs: next.tabs, matches: next.matches } : last;
+  }));
 }
 
 export const forgetImport = (id: string) => write(keptImports().filter((k) => k.id !== id));

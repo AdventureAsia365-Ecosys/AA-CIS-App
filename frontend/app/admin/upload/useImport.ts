@@ -13,7 +13,8 @@ import {
 } from "./importFiles";
 import { followJob, startJob, type JobRequest, type JobWords } from "./importJob";
 import {
-  forgetImport, forgetImports, keepImport, keptImports, markReviewed, restoredFile, type KeptImport,
+  endNextPreview, forgetImport, forgetImports, keepImport, keptImports, markReviewed, restoredFile, type KeptImport,
+  type NextPreview,
 } from "./importStore";
 
 const NO_REVIEW: ReviewOutcome = { brought: 0, waiting: 0 };
@@ -72,15 +73,34 @@ export function useImport(onSaved: () => void) {
 
   async function preview(f: ImportFile, q: JobRequest): Promise<DryRunResponse> {
     const previewJob = await startJob(q, true, words.preview);
-    const result = follow<DryRunResponse>(f.id, previewJob, words.preview);
-    // A file already on the page keeps its last good preview until the new one is there.
-    if (f.status === "parsed") await result;
-    keepImport(f, { s3Key: q.s3Key, tabs: q.tabs, matches: q.matches, previewJob });
+    const asked = { previewJob, tabs: q.tabs, matches: q.matches };
+    // A file already on the page keeps its last preview until the new one is there; a reload finds both.
+    const again = f.status === "parsed" || f.status === "blocked-file";
+    keepImport(f, again ? { next: asked } : { s3Key: q.s3Key, ...asked, next: undefined });
+    const result = await follow<DryRunResponse>(f.id, previewJob, words.preview);
+    if (again) endNextPreview(f.id, previewJob, true);
     return result;
   }
 
   const showPreview = useCallback((id: string, parseResult: DryRunResponse) =>
     update(id, { status: parseResult.status === "blocked" ? "blocked-file" : "parsed", parseResult }), [update]);
+
+  /** After a reload: the preview with other tabs or a match list. False when it failed; the last preview is shown then. */
+  const restoreNext = useCallback(async (id: string, { previewJob, tabs, matches }: NextPreview): Promise<boolean> => {
+    try {
+      const result = await follow<DryRunResponse>(id, previewJob, words.preview);
+      endNextPreview(id, previewJob, true);
+      update(id, { tabs, matches });
+      showPreview(id, result);
+      return true;
+    } catch (err) {
+      const why = reason(err, t("uploadFailed"));
+      // A lost connection is not a failed job: the next reload looks for it again.
+      if (why !== words.preview.lost) endNextPreview(id, previewJob, false);
+      toast.error(why);
+      return false;
+    }
+  }, [follow, showPreview, t, toast, update, words]);
 
   /** The jobs this tab started before a reload: each card comes back and waits for its job, or shows how it ended. */
   const restore = useCallback(async (k: KeptImport) => {
@@ -91,6 +111,8 @@ export function useImport(onSaved: () => void) {
         const batch = stagedBatch(commitResult);
         if (batch && !k.reviewed) setDupBatchIds((prev) => (prev.includes(batch) ? prev : [...prev, batch]));
         onSaved();
+      } else if (k.next && await restoreNext(k.id, k.next)) {
+        return;
       } else if (k.previewJob) {
         showPreview(k.id, await follow<DryRunResponse>(k.id, k.previewJob, words.preview));
       }
@@ -98,7 +120,7 @@ export function useImport(onSaved: () => void) {
       const why = reason(err, t("uploadFailed"));
       update(k.id, { status: "error", ...(k.saveJob ? { commitError: why } : { parseError: why }) });
     }
-  }, [follow, onSaved, showPreview, t, update, words]);
+  }, [follow, onSaved, restoreNext, showPreview, t, update, words]);
 
   const restoreRef = useRef(restore);
   useEffect(() => { restoreRef.current = restore; }, [restore]);
@@ -146,7 +168,7 @@ export function useImport(onSaved: () => void) {
   async function saveOne(f: ImportFile): Promise<CommitResponse | null> {
     try {
       const saveJob = await startJob({ s3Key: f.s3Key ?? "", tabs: f.tabs, matches: f.matches }, false, words.save);
-      keepImport(f, { saveJob });
+      keepImport(f, { saveJob, next: undefined });
       const commitResult = await follow<CommitResponse>(f.id, saveJob, words.save);
       update(f.id, { status: "done", commitResult });
       return commitResult;
