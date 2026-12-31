@@ -25,10 +25,11 @@ GEOCODE = Repair("job", "place_geocode", "The next place job looks them up (free
 #   places   else at least half of the days have a place where any live tour has a place with a vector, and that is more
 #            days than the graph pins
 # A place with a vector = a row of catalog.v_tour_component with an embedding: a live tour, a usable destination.
-PLANNER_MIN_DAY_SHARE = 0.5
+PLANNER_MIN_DAY_SHARE = 0.5     # technical-constant: a copy of TripPlanner's own rule, see above
 NOT_ON_MAP_SQL = rf"""WITH {LIVE}, {PAGE_DAYS},
       len AS (SELECT l.tour_id, l.source_id, GREATEST(COALESCE(
-                     substring(lower(rt.duration) FROM '(\d+)\s*-?\s*days?')::int, max(d.n), 0), count(d.n))::int AS days
+                     substring(lower(rt.duration) FROM '(\d+)\s*-?\s*days?')::int, max(d.n), 0), count(d.n))::int
+                     AS days
                 FROM live l JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = l.tour_id
                 LEFT JOIN days d ON d.tour_id = l.tour_id GROUP BY l.tour_id, l.source_id, rt.duration),
       usable AS (SELECT d.id FROM shared.destinations d WHERE d.geo_status <> 'suspect' AND d.duplicate_of IS NULL),
@@ -163,8 +164,8 @@ CHECKS: tuple[Check, ...] = (
           NOT_ON_MAP_SQL,
           Repair("route", "POST /admin/places/relocate", "Mode join_known links names to places we already know ($0, "
                  "report first). For a tour that stays on the list, look at its places without a point.",
-                 "Chế độ join_known nối tên gọi với địa danh đã có ($0, xem báo cáo trước). Tour nào vẫn còn trong danh "
-                 "sách thì xem các địa danh chưa có toạ độ của tour đó.")),
+                 "Chế độ join_known nối tên gọi với địa danh đã có ($0, xem báo cáo trước). Tour nào vẫn còn trong "
+                 "danh sách thì xem các địa danh chưa có toạ độ của tour đó.")),
     # AA-1461: the stored places of TripPlanner country browse (gold_aa_internal.tour_place_read) are the rows of
     # catalog.v_tour_place, tour by tour (the job's own statement)
     Check("place_read_model_stale", "places", MUST,

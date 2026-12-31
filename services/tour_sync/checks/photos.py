@@ -22,8 +22,8 @@ CHECKS: tuple[Check, ...] = (
                                     AND p.status = 'matched')""",
           Repair("person", "Content › Photos", "Link the tour's photo folder on Content › Photos, or add its photos to "
                  "the shared folder; the nightly sync takes them.",
-                 "Gắn thư mục ảnh của tour ở Content › Photos, hoặc thêm ảnh vào thư mục chung; lượt đồng bộ ban đêm sẽ "
-                 "lấy về."), needs_empty_queue=False),
+                 "Gắn thư mục ảnh của tour ở Content › Photos, hoặc thêm ảnh vào thư mục chung; lượt đồng bộ ban đêm "
+                 "sẽ lấy về."), needs_empty_queue=False),
     Check("photo_follows_its_folder", "photos", MUST,
           "A photo sits on another tour than its folder.", "Ảnh đang gắn với một tour khác với thư mục của nó.",
           f"""SELECT count(*)::int AS n, {examples("p.id")} FROM shared.place_photo p

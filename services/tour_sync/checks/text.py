@@ -38,8 +38,8 @@ PAGE_DAYS = r"""days AS (
 # needs LEAST_DAYS days and LEAST_PLACES places). The moments are the rows run_route_detection reads (ranked, not
 # excluded, current; the first day of the Segment's live atoms in that tour: run_route_detection's own read).
 # A journey also names its hub (the family of tours that share it). Which tours form a family is found in code
-# (route_detection.families), so the check compares what one row must agree on: the hub's name is the one of its hub, and
-# all journeys of a tour sit in one hub (run_route_detection gives a tour one family). AA-1488
+# (route_detection.families), so the check compares what one row must agree on: the hub's name is the one of its hub,
+# and all journeys of a tour sit in one hub (run_route_detection gives a tour one family). AA-1488
 # S315: the first version joined a day table built from a MATERIALIZED moment CTE back to that CTE. atom_ranking is
 # rewritten by every recompute, so its statistics are often stale; the planner then guessed 1 moment for ~17,000, ran
 # that join as a nested loop that sorted and windowed every moment again for each moment, and the check never
@@ -356,10 +356,10 @@ CHECKS: tuple[Check, ...] = (
               SELECT count(*)::int AS n, {examples("s.tour_id")} FROM span s
                WHERE NOT EXISTS (SELECT 1 FROM acp_contract.route r WHERE r.tour_id = s.tour_id
                                     AND r.superseded_at IS NULL)""",
-          Repair("job", "recompute", "The next platform recompute makes the journeys ($0). A tour that stays on the list "
-                 "has no ranked moments on two days in a row: look at the facts of its days.",
-                 "Lượt tính lại toàn nền kế tiếp tạo hành trình ($0). Tour nào vẫn còn trong danh sách là chưa có khoảnh "
-                 "khắc được xếp hạng ở hai ngày liền nhau: xem lại dữ kiện của từng ngày.")),
+          Repair("job", "recompute", "The next platform recompute makes the journeys ($0). A tour that stays on the "
+                 "list has no ranked moments on two days in a row: look at the facts of its days.",
+                 "Lượt tính lại toàn nền kế tiếp tạo hành trình ($0). Tour nào vẫn còn trong danh sách là chưa có "
+                 "khoảnh khắc được xếp hạng ở hai ngày liền nhau: xem lại dữ kiện của từng ngày.")),
 )
 
 __all__ = ["CHECKS"]
