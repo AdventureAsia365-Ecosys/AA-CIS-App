@@ -103,6 +103,22 @@ const STATES: State[] = [
     open: (m) => m.getByTestId('kit-gallery-tour-box').fill('lan'),
     target: (page) => page.locator('[data-kit-combobox-panel]:has([role="option"])'),
   },
+  // AA-1293: the command palette with results: two tours and a supplier, the first row marked.
+  {
+    id: 'palette-open',
+    open: async (m) => {
+      await m.getByRole('button').click();
+      await m.page().getByTestId('kit-gallery-palette-box').fill('lantern');
+      await expect(m.page().getByTestId('kit-gallery-palette-row')).toHaveCount(3);
+    },
+    target: (page) => page.getByTestId('kit-gallery-palette'),
+  },
+  // AA-1294: the list of keyboard shortcuts, with the switch for the single keys.
+  {
+    id: 'shortcuts-open',
+    open: (m) => m.getByRole('button').click(),
+    target: (page) => page.getByTestId('kit-shortcuts'),
+  },
 ];
 
 // Playwright turns every run of non-alphanumerics in a snapshot name into one '-', so the names use '-' only.

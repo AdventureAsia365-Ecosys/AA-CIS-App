@@ -2,13 +2,11 @@
 // workspace moves between the findings of one tour with them (app/admin/review/useFindingNav.ts); Compliance and Supply
 // copy move between records (app/admin/_components/ReviewPanel.tsx). Pure, tested in lib/reviewKeys.test.mjs.
 
-type KeyTarget = { tagName?: string; isContentEditable?: boolean } | null;
+import { inTextField } from "../app/_kit/core/shortcuts.ts";
 
-/** A key typed into a text field (or an editable element) belongs to that field. */
-export function inTextField(target: KeyTarget): boolean {
-  if (!target) return false;
-  return !!target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName ?? "");
-}
+export { inTextField };   // the kit's rule (AA-1294)
+
+type KeyTarget = Parameters<typeof inTextField>[0];
 
 const NAV_KEYS: Record<string, 1 | -1> = { j: 1, k: -1 };
 

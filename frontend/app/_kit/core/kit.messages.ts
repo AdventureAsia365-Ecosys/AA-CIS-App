@@ -2,7 +2,8 @@
 // app/_kit/core/kit.messages.ts
 // AA-994 — the kit core components' own text (DataTable, Modal, Drawer, Toast, primitives, GuidePanel, LangSwitch,
 // and since S4a FilterBar, DateField, RowMenu, ConfirmModal, KpiTile, DateText; since S6a the form Field; since
-// AA-804 TraceTimeline and LatencyStrip; since S264 NavGroup; since AA-1127 ReadOnlyNote; since AA-1221 LoadError; since AA-1242 the DateField read-back), English and Vietnamese. Every app that renders an
+// AA-804 TraceTimeline and LatencyStrip; since S264 NavGroup; since AA-1127 ReadOnlyNote; since AA-1221 LoadError; since AA-1242 the DateField read-back;
+// since AA-1293 the command palette and the list of shortcuts), English and Vietnamese. Every app that renders an
 // I18nProvider gets these in its UI language; outside a provider they are English.
 
 import { defineMessages } from "./i18n";
@@ -110,6 +111,19 @@ export const KIT_MESSAGES = defineMessages(
     groupBadge: (n: number) => `${n} in this group`,
     readOnlySession: "Read-only session: actions that change data are hidden.",
     loadErrorWhat: (what: string) => `Could not load ${what}. Check your connection and try again.`,
+    shortcutsTitle: "Keyboard shortcuts",
+    shortcutsGeneral: "General",
+    shortcutsShow: "Show this list",
+    shortcutsPalette: "Search, or go to a page or an action",
+    shortcutsSingle: "Single-key shortcuts",
+    shortcutsSingleOn: "Turn off if you press them by accident.",
+    shortcutsSingleOff: "Off: only shortcuts with Ctrl or ⌘ work.",
+    paletteActions: "Actions",
+    palettePages: "Pages",
+    paletteFailed: (source: string) => `${source}: the search did not work. Change the words to try again.`,
+    paletteMove: "↑ ↓ to move",
+    paletteOpen: "Enter to open",
+    paletteClose: "Esc to close",
     loadErrorGeneric: "This could not load. Check your connection and try again.",
   },
   {
@@ -214,6 +228,19 @@ export const KIT_MESSAGES = defineMessages(
     groupBadge: (n: number) => `${n} trong nhóm này`,
     readOnlySession: "Phiên chỉ đọc: các thao tác thay đổi dữ liệu được ẩn.",
     loadErrorWhat: (what: string) => `Không tải được ${what}. Hãy kiểm tra kết nối rồi thử lại.`,
+    shortcutsTitle: "Phím tắt",
+    shortcutsGeneral: "Chung",
+    shortcutsShow: "Mở danh sách này",
+    shortcutsPalette: "Tìm, hoặc đi tới một trang hay thao tác",
+    shortcutsSingle: "Phím tắt một phím",
+    shortcutsSingleOn: "Tắt đi nếu bạn hay bấm nhầm.",
+    shortcutsSingleOff: "Đang tắt: chỉ phím tắt có Ctrl hoặc ⌘ hoạt động.",
+    paletteActions: "Thao tác",
+    palettePages: "Trang",
+    paletteFailed: (source: string) => `${source}: không tìm được. Hãy đổi từ để thử lại.`,
+    paletteMove: "↑ ↓ để di chuyển",
+    paletteOpen: "Enter để mở",
+    paletteClose: "Esc để đóng",
     loadErrorGeneric: "Không tải được phần này. Hãy kiểm tra kết nối rồi thử lại.",
   },
 );

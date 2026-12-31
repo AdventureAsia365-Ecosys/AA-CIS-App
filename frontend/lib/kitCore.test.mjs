@@ -84,12 +84,12 @@ test("ADR 0016 decision 1: the portable files are in core, the CIS-specific ones
   const core = new Set(readdirSync(CORE));
   for (const f of ["tokens.ts", "brand.ts", "primitives.tsx", "DataTable.tsx", "csv.ts", "savedViews.ts", "Drawer.tsx",
     "Modal.tsx", "Toast.tsx", "Providers.tsx", "theme.ts", "useTheme.ts", "useHydrated.ts", "useMediaQuery.ts",
-    "sidebarStore.ts", "useSidebar.ts", "PageFrame.tsx", "GuidePanel.tsx", "check-kit-copy.mjs", "tokens.css", MANIFEST]) {
+    "sidebarStore.ts", "useSidebar.ts", "PageFrame.tsx", "GuidePanel.tsx", "check-kit-copy.mjs", "tokens.css", MANIFEST,
+    "CommandPalette.tsx", "ShortcutHelp.tsx", "useShortcuts.tsx"]) {
     assert.ok(core.has(f), `${f} is in core`);
   }
   for (const f of ["api.ts", "guideContent.ts", "SessionKeepAlive.tsx", "adminNav.tsx",
-    "useAdminIdentity.ts", "useReviewPendingCount.ts", "AdminShell.tsx", "Sidebar.tsx", "Topbar.tsx", "BottomNav.tsx",
-    "CommandPalette.tsx"]) {
+    "useAdminIdentity.ts", "useReviewPendingCount.ts", "AdminShell.tsx", "Sidebar.tsx", "Topbar.tsx", "BottomNav.tsx"]) {
     assert.ok(!core.has(f), `${f} stays CIS-local`);
   }
 });
