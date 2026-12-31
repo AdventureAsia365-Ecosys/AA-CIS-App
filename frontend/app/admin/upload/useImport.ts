@@ -93,6 +93,16 @@ export function useImport(onSaved: () => void) {
     return again ? followNext(f.id, previewJob) : follow<DryRunResponse>(f.id, previewJob, words.preview);
   }
 
+  /** Reads a stored file again with other tabs or another match list; it cannot be saved until the answer is there. */
+  async function previewAgain(f: ImportFile, change: Pick<JobRequest, "tabs"> | Pick<JobRequest, "matches">) {
+    update(f.id, { rechecking: true });
+    try {
+      return await preview(f, { s3Key: f.s3Key ?? "", tabs: f.tabs, matches: f.matches, ...change });
+    } finally {
+      update(f.id, { rechecking: undefined });
+    }
+  }
+
   const showPreview = useCallback((id: string, parseResult: DryRunResponse) =>
     update(id, { status: parseResult.status === "blocked" ? "blocked-file" : "parsed", parseResult }), [update]);
 
@@ -211,9 +221,7 @@ export function useImport(onSaved: () => void) {
     remove: (id: string) => { forgetImport(id); setFiles((prev) => prev.filter((f) => f.id !== id)); },
     start: () => { setStarted(true); void Promise.all(files.map(read)); },
     save,
-    /** Reads a stored file again with other tabs or another match list. */
-    previewAgain: (f: ImportFile, change: Pick<JobRequest, "tabs"> | Pick<JobRequest, "matches">) =>
-      preview(f, { s3Key: f.s3Key ?? "", tabs: f.tabs, matches: f.matches, ...change }),
+    previewAgain,
     /** A failed save is saved again; a failed upload or preview is read again. */
     retry: (f: ImportFile) => void (f.commitError ? save([f]) : read(f)),
     decisionBroughtTour: () => setReview((prev) => ({ ...prev, brought: prev.brought + 1 })),

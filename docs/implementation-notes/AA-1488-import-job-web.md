@@ -30,3 +30,5 @@ Follows `AA-1488-import-job.md` (the API). Merge after the API is deployed.
 ## Should know
 
 - Nothing on the page calls `POST /admin/ingest-s3` any more. It can go once no old page is open.
+- A file that is read again with other tabs or a match list cannot be saved until the answer is there (`rechecking`): the
+  check can now take minutes, and Save would have taken the choice of the last preview. Its count leaves the Save button.

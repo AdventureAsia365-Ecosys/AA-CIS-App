@@ -63,6 +63,7 @@ export interface ImportFile {
   file: { name: string; size: number };   // the chosen File, or its name and size after a reload (AA-1488)
   status: FileStatus;
   progress?: JobProgress; // AA-1488: where the running preview or save is
+  rechecking?: boolean;   // AA-1488: read again with other tabs or a match list; the shown preview is not the choice any more
   s3Key?: string;
   parseResult?: DryRunResponse;
   parseError?: string;
@@ -95,9 +96,10 @@ export function overTourLimit(f: ImportFile, maxTours: number): boolean {
   return (f.parseResult?.tours_found ?? 0) > maxTours;
 }
 
-/** The files Save sends. A file with 0 tours to save is sent too: the server decides (AA-312). */
+/** The files Save sends, never one that is read again: its save would take the last choice, not the one on the page.
+ *  A file with 0 tours to save is sent too: the server decides (AA-312). */
 export function filesToSave(files: ImportFile[], maxTours: number): ImportFile[] {
-  return files.filter((f) => f.status === "parsed" && !overTourLimit(f, maxTours));
+  return files.filter((f) => f.status === "parsed" && !f.rechecking && !overTourLimit(f, maxTours));
 }
 
 export type FlowStep = 1 | 2 | 3 | 4 | 5;

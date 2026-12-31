@@ -55,6 +55,11 @@ test("a file over the tour limit is not sent to Save", () => {
   assert.deepEqual(filesToSave(files, 500).map((x) => x.id), ["ok"]);
 });
 
+test("a file that is read again with other tabs is not saved with the old choice", () => {
+  const files = [f("parsed", { ...parsed(3), id: "again", rechecking: true }), f("parsed", { ...parsed(3), id: "ok" })];
+  assert.deepEqual(filesToSave(files, 500).map((x) => x.id), ["ok"]);
+});
+
 test("the card counts: the plan after the preview, the facts after the save", () => {
   assert.equal(cardCounts(f("pending")), null);
   assert.equal(cardCounts(f("blocked-file", { parseResult: { status: "blocked" } })), null);
