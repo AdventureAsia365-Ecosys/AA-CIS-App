@@ -27,10 +27,10 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta, timezone
-from typing import Any, Mapping, Optional
+from typing import Any, Callable, Iterable, Mapping, Optional
 
 from services.ingestion import policy
-from services.ingestion.import_report import place
+from services.ingestion.import_report import SKU_SHARED, place
 from services.tour_lifecycle import UNDO_MARK, withdraw_new_sources
 
 REASONS = ("replaced", "superseded", "deleted", "published", "rewritten", "edited", "waiting")
@@ -146,26 +146,43 @@ async def load(conn: Any, tenant_id: str, batch_id: str) -> Optional[dict]:
     return {**dict(row), "details": details_of(row["details"])} if row else None
 
 
-def _sku_changed(tour: Mapping[str, Any], sheet_sku: Any) -> bool:
-    """The tour has a SKU the sheet did not give it. No SKU is no change: the import itself refuses a shared one."""
+def lines_by_tour(rows: Iterable[Mapping[str, Any]]) -> Callable[[Mapping[str, Any]], Optional[Mapping[str, Any]]]:
+    """The line a tour of the import came from: by its tour id, or by :func:`place` for a tour a decision of Duplicate
+    Review made. None when two lines have that place (tabs whose names differ only by the spaces around them)."""
+    by_id, by_place = {}, {}
+    for line in rows:
+        if line.get("tour_id"):
+            by_id[line["tour_id"]] = line
+        by_place[place(line)] = None if place(line) in by_place else line
+    return lambda tour: by_id.get(tour["tour_id"]) or by_place.get(place(tour))
+
+
+def _sku_changed(tour: Mapping[str, Any], line: Optional[Mapping[str, Any]]) -> bool:
+    """A person gave the tour another SKU than the sheet, or took it away. A tour the import itself saved without its
+    SKU (another tour has it) is no change. In doubt it is one, so the tour stays: no line, or a tour of Duplicate
+    Review without the SKU of its row (the line does not say whether the decision refused it)."""
     from services.content_workspace.sku import normal
 
-    return bool(tour["sku"]) and normal(tour["sku"]) != normal(str(sheet_sku or ""))
+    if line is None:
+        return True
+    if not normal(tour["sku"]) and SKU_SHARED in (line.get("reasons") or ()):
+        return False
+    return normal(tour["sku"]) != normal(str(line.get("sku") or ""))
 
 
-def reason_of(tour: Mapping[str, Any], sheet_sku: Any) -> Optional[str]:
-    """Why the tour stays, or None when the undo removes it."""
-    facts = {**dict(tour), "edited": tour["edited"] or _sku_changed(tour, sheet_sku)}
+def reason_of(tour: Mapping[str, Any], line: Optional[Mapping[str, Any]]) -> Optional[str]:
+    """Why the tour stays, or None when the undo removes it. ``line``: its line of the import."""
+    facts = {**dict(tour), "edited": tour["edited"] or _sku_changed(tour, line)}
     return next((r for r in REASONS if facts[r]), None)
 
 
 async def plan(conn: Any, tenant_id: str, found: Mapping[str, Any]) -> dict:
     """{remove: [tour id], kept: [{tour_id, src_name, sku, source_tab, source_row_from, reason, previous_tour_id}],
     waiting: rows of the import still in Duplicate Review}. Reads only."""
-    skus = {place(x): x.get("sku") for x in found["details"].get("rows") or []}
+    line_of = lines_by_tour(found["details"].get("rows") or [])
     remove, kept = [], []
     for tour in await conn.fetch(_FACTS_SQL, found["batch_id"], tenant_id):
-        reason = reason_of(tour, skus.get(place(tour)))
+        reason = reason_of(tour, line_of(tour))
         if reason is None:
             remove.append(tour["tour_id"])
         else:
