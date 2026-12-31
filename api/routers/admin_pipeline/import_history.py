@@ -145,7 +145,7 @@ async def get_import_report(batch_id: UUID, request: Request, x_admin_secret: st
         raise HTTPException(status_code=409, detail="This import was made before CIS kept a line per row, so there is "
                                                     "no report.", headers={"X-Error-Code": import_undo.NOT_RECORDED})
     body = import_report.to_csv(
-        ledger, decided={(t["source_tab"], t["source_row_from"]): t["tour_id"] for t in tours},
+        ledger, decided={import_report.place(t): t["tour_id"] for t in tours},
         removed=[t["tour_id"] for t in tours if t["undone"]],
         dropped=(found["details"].get("undo") or {}).get("waiting_rows") or ())
     return Response(content=body, media_type="text/csv; charset=utf-8", headers={

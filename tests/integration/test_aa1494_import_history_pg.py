@@ -246,6 +246,28 @@ async def test_the_report_does_not_say_the_undo_dropped_a_row_a_person_decided(i
 
 
 @pytest.mark.asyncio
+async def test_a_tab_name_with_spaces_around_it_joins_its_tours(imports, http):  # noqa: F811
+    """The line has the tab as the workbook has it, the tour has it trimmed: every tour with a SKU looked edited."""
+    tab = " Lao's \"é, "
+    await _commit(imports, imports.workbook({"Old": [_row(2), _row(3)]}, HEADERS))
+    card = await _commit(imports, imports.workbook({tab: [_row(i) for i in range(4)]}, HEADERS))
+    batch = card["source_id"]
+    waiting = {r["name"]: r["id"] for r in await imports.pool.fetch(
+        "SELECT id::text, parsed_payload->>'src_name' AS name FROM silver_aa_internal.upload_staging "
+        "WHERE batch_id = $1::uuid", batch)}
+    await ap.decide_staging(waiting[_row(2)[0]], ap.DecideRequest(decision="keep_both", reason="checked by hand"),
+                            imports.request, x_admin_secret="x", x_admin_user_id=None)
+    kept = (await _tour_ids(imports.pool, batch))[_row(2)[0]]
+    preview = (await http.get(f"/admin/upload-history/{batch}/undo-preview")).json()
+    assert (preview["remove"], preview["waiting"]) == (2, 1)
+    assert [(k["tour_id"], k["reason"]) for k in preview["kept"]] == [(kept, "replaced")]
+    assert (await _undo(http, batch)).json()["removed"] == 2
+    report = _csv((await http.get(f"/admin/upload-history/{batch}/report.csv")).text)
+    assert ["undone" in x["Reason"] for x in report] == [True, True, False, True]
+    assert report[2]["Tour ID"] == kept
+
+
+@pytest.mark.asyncio
 async def test_a_deleted_tour_is_still_offered_for_restore(imports, http):  # noqa: F811
     """Only the undo's own tours are forgotten: a tour a person deleted is matched as before (AA-986)."""
     card = await _commit(imports, imports.workbook({"Laos": [_row(0)]}, HEADERS))

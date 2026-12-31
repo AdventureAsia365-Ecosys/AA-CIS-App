@@ -30,6 +30,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping, Optional
 
 from services.ingestion import policy
+from services.ingestion.import_report import place
 from services.tour_lifecycle import UNDO_MARK, withdraw_new_sources
 
 REASONS = ("replaced", "superseded", "deleted", "published", "rewritten", "edited", "waiting")
@@ -161,10 +162,10 @@ def reason_of(tour: Mapping[str, Any], sheet_sku: Any) -> Optional[str]:
 async def plan(conn: Any, tenant_id: str, found: Mapping[str, Any]) -> dict:
     """{remove: [tour id], kept: [{tour_id, src_name, sku, source_tab, source_row_from, reason, previous_tour_id}],
     waiting: rows of the import still in Duplicate Review}. Reads only."""
-    skus = {(x.get("source_tab"), x.get("source_row_from")): x.get("sku") for x in found["details"].get("rows") or []}
+    skus = {place(x): x.get("sku") for x in found["details"].get("rows") or []}
     remove, kept = [], []
     for tour in await conn.fetch(_FACTS_SQL, found["batch_id"], tenant_id):
-        reason = reason_of(tour, skus.get((tour["source_tab"], tour["source_row_from"])))
+        reason = reason_of(tour, skus.get(place(tour)))
         if reason is None:
             remove.append(tour["tour_id"])
         else:
@@ -175,8 +176,8 @@ async def plan(conn: Any, tenant_id: str, found: Mapping[str, Any]) -> dict:
 
 async def undo(conn: Any, tenant_id: str, batch_id: str, *, expected: int, actor: str) -> Optional[dict]:
     """Remove what :func:`plan` allows, in the caller's transaction; None when there is no such import. ``expected``:
-    the count the person confirmed; another count now is refused (``changed``): nobody confirms one number and gets
-    another."""
+    the number of tours the person confirmed; another number of tours now is refused (``changed``). The number of waiting
+    rows is not checked: those still undecided at this moment go, and the answer says how many."""
     await conn.fetchval("SELECT 1 FROM shared.pipeline_runs WHERE batch_id = $1::uuid FOR UPDATE", batch_id)
     found = await load(conn, tenant_id, batch_id)
     if found is None:

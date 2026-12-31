@@ -14,6 +14,8 @@ import csv
 import io
 from typing import Any, Iterable, Mapping, Optional
 
+from shared.repository.raw_tour_repository import stored_tab
+
 NEW, REVIEW, SKIPPED = "new", "review", "skipped"
 _RESULT_OF = {"ready": NEW, "review": REVIEW, "blocked": SKIPPED}
 RESULT_LABELS = {NEW: "New tour", REVIEW: "Duplicate Review", SKIPPED: "Not saved"}
@@ -50,6 +52,12 @@ WAITING_DROPPED = "Taken out of Duplicate Review: the import was undone"
 CSV_COLUMNS = ("SKU", "Name", "Tab", "Row", "Result", "Reason", "Tour ID")
 _FORMULA_LEADS = ("=", "+", "-", "@", "\t", "\r")
 _TEXT = ("src_name", "sku", "source_tab", "source_row_from")
+
+
+def place(row: Mapping[str, Any]) -> tuple:
+    """(tab, row) as the key that joins a line of the import with its tour. The line has the tab name as the workbook
+    has it, the tour has it as :func:`stored_tab` keeps it: compare the two only through here."""
+    return stored_tab(row.get("source_tab")), row.get("source_row_from")
 
 
 def lines(rows: Iterable[Mapping[str, Any]], sheet_skus: Iterable[Any], placements: Iterable[Any],
@@ -91,20 +99,19 @@ def _reason(line: Mapping[str, Any], *more: Optional[str]) -> str:
 
 def to_csv(ledger: Iterable[Mapping[str, Any]], *, decided: Mapping[tuple, str], removed: Iterable[str],
            dropped: Iterable[Iterable[Any]] = ()) -> str:
-    """The report. ``decided``: (tab, row) -> the tour a decision of Duplicate Review made from that row; ``removed``:
+    """The report. ``decided``: :func:`place` -> the tour a decision of Duplicate Review made from that row; ``removed``:
     the tours an undo of this import took away; ``dropped``: (tab, row) of the rows that undo took out of Duplicate
     Review (a row a person bypassed or merged before has no tour either, and is not one of them). Starts with a byte
     order mark, so Excel reads the letters of any language."""
-    gone, waiting, buf = set(removed), {tuple(d) for d in dropped}, io.StringIO()
+    gone, waiting, buf = set(removed), {(stored_tab(tab), row) for tab, row in dropped}, io.StringIO()
     buf.write("\ufeff")
     w = csv.writer(buf, lineterminator="\r\n")
     w.writerow(CSV_COLUMNS)
     for line in ledger:
         tour_id, note = line.get("tour_id"), None
         if line["result"] == REVIEW:
-            place = (line.get("source_tab"), line.get("source_row_from"))
-            tour_id = decided.get(place)
-            note = WAITING_DROPPED if place in waiting and tour_id is None else None
+            tour_id = decided.get(place(line))
+            note = WAITING_DROPPED if place(line) in waiting and tour_id is None else None
         if tour_id in gone:
             note = UNDONE
         w.writerow([_text(line.get("sku")), _text(line.get("src_name")), _text(line.get("source_tab")),
