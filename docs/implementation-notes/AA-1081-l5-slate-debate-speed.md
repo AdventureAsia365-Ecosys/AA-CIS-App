@@ -114,3 +114,10 @@ tenants in S275, yet no call was served from the cache.
   `python3 /tmp/s.py --run-start <first S278 t7_slate created_at, ISO>` (tenants default to every tenant with a
   `t7_slate` job since then; `--tenant <uuid>` narrows). Read `summary.by_cause` and each tenant's `verdict`,
   `brand_version_changed`, `current_brand_version` vs `cache_by_version`, and `judge_calls` of the earlier slate.
+
+## Tests without a wall clock (31/12/2026)
+
+- `test_concurrent_run_is_faster_than_serial_with_a_slow_judge` compared two run times. On a busy CI machine the
+  concurrent run took 0.76 s against a limit of 0.34 s, and the merge queue put an unrelated frontend PR out.
+- The test now makes eight judge calls meet inside the judge at the same moment, which a narrower run cannot do. The
+  benchmark test checks the signals and the report, not the speed.
