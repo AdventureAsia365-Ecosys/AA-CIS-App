@@ -7,10 +7,13 @@ change a value, change the source JSON ([guide](../../../docs/context/kit-tokens
 
 ## What the import needs
 
-- **A paid Figma plan.** Figma documents variable modes and their JSON import for Professional, Education, Organization,
-  Government and Enterprise. The team's plan is Starter, which is not on that list, so the built-in import is not
-  expected to work there. The other way is a plugin, or an agent that writes the variables through the Figma connector;
-  the limits of both on Starter are not checked. This page proposes no plan change.
+- **A paid Figma plan, for the built-in import.** Figma documents variable modes and their JSON import for Professional,
+  Education, Organization, Government and Enterprise. On Starter a collection holds one mode (checked 31/12/2026: "Limited
+  to 1 modes only").
+- **On Starter: the Figma connector.** An agent writes the same variables as three collections, `AA theme light`,
+  `AA theme dark` and `AA scale`, with the same names, references and `var(--aa-...)` code syntax. Done once on 31/12/2026
+  for the company's token file: 146, 146 and 51 variables, every value equal to the files here. A frame cannot switch
+  between light and dark there; choose the variable of the theme.
 - **"Can edit" on the Figma file** that gets the variables.
 
 ## Import
