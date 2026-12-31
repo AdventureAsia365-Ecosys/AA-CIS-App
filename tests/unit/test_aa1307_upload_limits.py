@@ -77,14 +77,9 @@ async def test_a_number_of_tours_outside_the_limit_is_a_422(values, dry_run, ask
 async def test_a_changed_setting_changes_the_refusal(values):
     values[P.MAX_FILE_MB_KEY] = 80
     values[P.MAX_TOURS_KEY] = 600
-    done = {"status": "done", "source_id": "aa130700-0000-4000-8000-000000000001", "tours_staged": 0, "staged_ids": [],
-            "rows_parsed": 3, "rows_dropped": 1, "rows_failed": 0}
-    conn = AsyncMock()
-    conn.fetch.return_value = [{"tour_id": "1"}, {"tour_id": "2"}]
-    pool = MagicMock()
-    pool.acquire.return_value.__aenter__.return_value = conn
+    done = {"status": "done", "source_id": "aa130700-0000-4000-8000-000000000001", "tours_written": 2, "tours_staged": 0,
+            "staged_ids": [], "rows_parsed": 3, "rows_dropped": 1, "rows_failed": 0}
     request = MagicMock()
-    request.app.state.pool = pool
     with patch.object(admin_pipeline, "_boto3") as boto, \
          patch("services.ingestion.handler.process_file", new=AsyncMock(return_value=done)):
         boto.client.return_value = _s3(62 * MB)

@@ -141,6 +141,8 @@ def test_policy_reads_are_admin_only_and_the_s1_reads_stay_open():
         ("GET", "/admin/docs/search"),
         # AA-1368: the Review Queue's reviewer picker (review.act, the same capability that decides)
         ("GET", "/admin/review-queue/reviewers"),
+        # AA-1488: the answer of an import (net prices), for who may import; viewer, Tenant QA and AI ops stay out
+        ("GET", "/admin/tour-imports/{job_id}"),
         # AA-1393: the Place cards page reads (places.read; tenant_content.read keeps them for Tenant QA)
         ("GET", "/admin/content-quality/place-cards"), ("GET", "/admin/content-quality/place-cards/duplicates"),
         ("GET", "/admin/content-quality/place-cards/{card_id}"),
@@ -206,6 +208,7 @@ def test_content_work_routes_are_the_every_staff_pages():
     """Guard against a typo that silently makes an admin route a content route (or the reverse)."""
     assert {p for _, p in _CONTENT_WORK_KEYS} == {
         "/admin/upload-url", "/admin/ingest-s3", "/admin/upload-staging/{staging_id}/decide",
+        "/admin/tour-imports", "/admin/tour-imports/{job_id}",   # AA-1488: a preview or a save as a job, and its answer
         "/admin/upload-staging/{staging_id}/note", "/admin/review-queue/{review_id}/note",   # AA-1488: what to check
         "/admin/upload-history/{batch_id}/undo",   # AA-1494: undo of one import
         "/admin/raw-tours/{tour_id}/set-active", "/admin/raw-tours/{tour_id}",

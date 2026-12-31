@@ -30,6 +30,7 @@ from typing import Any, Optional
 
 from services.ingestion import match_list, row_checks
 from services.ingestion.handler import normalize_group_key
+from services.ingestion.import_steps import COMPARING, Steps
 from services.ingestion.jev_gates import DROP_MESSAGES
 from services.ingestion.near_duplicate import SAME
 from services.ingestion.tour_match import match_existing, preview_message
@@ -148,8 +149,9 @@ class RowPlacer:
     file, the held ones included. So a renamed copy of a held row is held against the same tour wherever it stands in
     the file, and only one of two new rows is written."""
 
-    def __init__(self, conn: Any, tenant_id: str, near_dups: Any, listed: Optional[dict[str, dict]] = None) -> None:
-        self.listed = listed or {}
+    def __init__(self, conn: Any, tenant_id: str, near_dups: Any, listed: Optional[dict[str, dict]] = None,
+                 steps: Optional[Steps] = None) -> None:
+        self.listed, self.steps = listed or {}, steps or Steps()
         self.conn, self.tenant_id, self.near_dups = conn, tenant_id, near_dups
         self._by_key: dict[tuple, tuple[dict, Placement]] = {}     # name + provider -> the first such row + placement
         self._by_row: dict[int, tuple[dict, Placement]] = {}       # id(row) -> the same, for an itinerary match
@@ -160,9 +162,13 @@ class RowPlacer:
         """One Placement per row, in the order of ``rows``. ``jev_by_row``: row index -> its Jev verdict."""
         self.checks = await row_checks.load()
         findings = await asyncio.to_thread(lambda: [self.checks.run(row) for row in rows])      # text scans: seconds
-        placed = [self._not_ready(row, found) or await self._against_cis(row) for row, found in zip(rows, findings)]
-        placed = [self._against_file(row, p, jev_by_row.get(i)) if p.kind == "ready" else p
-                  for i, (row, p) in enumerate(zip(rows, placed))]
+        placed = []
+        for row, found in zip(rows, findings):
+            await self.steps.at(COMPARING, len(placed), len(rows))
+            placed.append(self._not_ready(row, found) or await self._against_cis(row))
+        placed = await asyncio.to_thread(lambda: [        # AA-1488: no database call in here
+            self._against_file(row, p, jev_by_row.get(i)) if p.kind == "ready" else p
+            for i, (row, p) in enumerate(zip(rows, placed))])
         for p, found in zip(placed, findings):
             p.findings, stop = found, [f for f in found if f.blocking]
             if stop and p.entry is not None:        # also on a row skipped for its itinerary: say everything at once
@@ -295,14 +301,15 @@ class FileSkus:
 
 
 async def preview_rows(conn: Any, tenant_id: str, rows: list[dict], jev_by_row: dict[int, Any],
-                       near_dups: Any, listed: Optional[dict[str, dict]] = None) -> UploadPreview:
+                       near_dups: Any, listed: Optional[dict[str, dict]] = None,
+                       steps: Optional[Steps] = None) -> UploadPreview:
     """Sort the parsed ``rows`` into the four lists. ``jev_by_row``: row index -> its Jev verdict (rows with an
     itinerary only); ``near_dups``: a services/ingestion/near_duplicate.py Checker of the same connection; ``listed``:
     the match list."""
     from services.content_workspace.sku import normal as sku_normal, upload_refusal
 
     out = UploadPreview()
-    placer = RowPlacer(conn, tenant_id, near_dups, listed)
+    placer = RowPlacer(conn, tenant_id, near_dups, listed, steps)
     skus: dict[str, str] = {}
     placements = await placer.place_all(rows, jev_by_row)
     out.checks = check_entries(rows, placements)
