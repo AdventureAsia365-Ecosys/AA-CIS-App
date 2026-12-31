@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from services.places.days import RULE_VERSION
 from services.places.read_model import KIND as PLACE_READ_KIND, STALE_CTE
+from services.tour_sync.checks.text import PAGE_DAYS
 from services.tour_sync.defs import (
     ACTIVE, INFO, LIVE, MUST, PLACE, Check, Repair, examples, since_baseline,
 )
@@ -15,6 +16,44 @@ BACKFILL = Repair("route", "POST /admin/places/backfill", "Build the places of t
                   "tự cập nhật theo.")
 GEOCODE = Repair("job", "place_geocode", "The next place job looks them up (free daily credits, reset at 00:00 UTC).",
                  "Job địa danh kế tiếp sẽ tra cứu (lượt miễn phí theo ngày, đặt lại lúc 00:00 UTC).")
+
+# AA-1488: when TripPlanner opens a tour on its map. Its rule, copied because CIS cannot import it: AA-TripPlanner-Web
+# backend/browse/routes.py `tour_route` (PLACES_MIN_DAY_SHARE, TOUR_DAYS_COUNT_SQL, _graph_route, _graph_span,
+# _places_route); when neither way holds, the page gets `match: "none"` and shows the day list.
+#   graph    the tour has a stop in the current graph, and at least half of its days (1..N, N = the longer of its stated
+#            length and its day headings) carry a place with a vector
+#   places   else at least half of the days have a place where any live tour has a place with a vector, and that is more
+#            days than the graph pins
+# A place with a vector = a row of catalog.v_tour_component with an embedding: a live tour, a usable destination.
+PLANNER_MIN_DAY_SHARE = 0.5
+NOT_ON_MAP_SQL = rf"""WITH {LIVE}, {PAGE_DAYS},
+      len AS (SELECT l.tour_id, l.source_id, GREATEST(COALESCE(
+                     substring(lower(rt.duration) FROM '(\d+)\s*-?\s*days?')::int, max(d.n), 0), count(d.n))::int AS days
+                FROM live l JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = l.tour_id
+                LEFT JOIN days d ON d.tour_id = l.tour_id GROUP BY l.tour_id, l.source_id, rt.duration),
+      usable AS (SELECT d.id FROM shared.destinations d WHERE d.geo_status <> 'suspect' AND d.duplicate_of IS NULL),
+      comp AS (SELECT DISTINCT tp.source_id, tp.day_index, tp.destination_id
+                 FROM geo.tour_place tp JOIN live l ON l.source_id = tp.source_id
+                 JOIN usable u ON u.id = tp.destination_id WHERE tp.embedding IS NOT NULL),
+      span AS (SELECT s.source_id, min(s.day_index) AS f, max(s.day_index) AS t
+                 FROM geo.graph_build b JOIN geo.tour_stop s ON s.build_id = b.build_id
+                 JOIN usable u ON u.id = s.destination_id WHERE b.is_current GROUP BY s.source_id),
+      graph AS (SELECT len.tour_id, GREATEST(len.days, span.t) - LEAST(1, span.f) + 1 AS total,
+                       count(DISTINCT c.day_index) FILTER (WHERE c.day_index BETWEEN LEAST(1, span.f)
+                                                             AND GREATEST(len.days, span.t)) AS pinned
+                  FROM len JOIN span ON span.source_id = len.source_id
+                  LEFT JOIN comp c ON c.source_id = len.source_id
+                 GROUP BY len.tour_id, len.days, span.f, span.t),
+      known AS (SELECT DISTINCT comp.destination_id FROM comp),
+      byplace AS (SELECT r.tour_id, count(DISTINCT r.day_number) AS shown,
+                         count(DISTINCT r.day_number) FILTER (WHERE k.destination_id IS NOT NULL) AS pinned
+                    FROM gold_aa_internal.tour_place_read r LEFT JOIN known k ON k.destination_id = r.destination_id
+                   WHERE r.day_number IS NOT NULL AND r.lat IS NOT NULL AND r.lng IS NOT NULL GROUP BY r.tour_id)
+      SELECT count(*)::int AS n, {examples("len.tour_id")}
+        FROM len LEFT JOIN graph g ON g.tour_id = len.tour_id LEFT JOIN byplace p ON p.tour_id = len.tour_id
+       WHERE NOT COALESCE(g.pinned >= {PLANNER_MIN_DAY_SHARE} * g.total, false)
+         AND NOT COALESCE(p.pinned > COALESCE(g.pinned, 0)
+                          AND p.pinned >= {PLANNER_MIN_DAY_SHARE} * COALESCE(NULLIF(len.days, 0), p.shown), false)"""
 
 CHECKS: tuple[Check, ...] = (
     Check("places_of_served_text", "places", MUST,
@@ -118,6 +157,14 @@ CHECKS: tuple[Check, ...] = (
           Repair("job", "tour_graph_build", "Any place job queues a new graph ($0, minutes). Retry the last one on the "
                  "Jobs page when it failed.", "Mỗi job địa danh đều xếp hàng dựng lại sơ đồ ($0, vài phút). Nếu lượt "
                  "cuối lỗi thì bấm Retry ở trang Jobs.")),
+    Check("tour_not_on_planner_map", "graph", INFO,
+          "The trip planner cannot open this tour on its map: fewer than half of its days have a place with a point.",
+          "Trình lập hành trình không mở được tour này trên bản đồ: chưa tới một nửa số ngày có địa danh có toạ độ.",
+          NOT_ON_MAP_SQL,
+          Repair("route", "POST /admin/places/relocate", "Mode join_known links names to places we already know ($0, "
+                 "report first). For a tour that stays on the list, look at its places without a point.",
+                 "Chế độ join_known nối tên gọi với địa danh đã có ($0, xem báo cáo trước). Tour nào vẫn còn trong danh "
+                 "sách thì xem các địa danh chưa có toạ độ của tour đó.")),
     # AA-1461: the stored places of TripPlanner country browse (gold_aa_internal.tour_place_read) are the rows of
     # catalog.v_tour_place, tour by tour (the job's own statement)
     Check("place_read_model_stale", "places", MUST,

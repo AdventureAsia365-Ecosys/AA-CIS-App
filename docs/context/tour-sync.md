@@ -62,6 +62,12 @@ The job kind `tour_sync_check` runs them one by one, each with its own time limi
 wait: a place job that put itself off until the free daily credits return (`place_geocode`, `place_relocate`), and a
 queued bulk job while an open wave is paused.
 
+What a new tour may still lack is listed as information (AA-1488): `tour_not_on_planner_map` (fewer than half of its days
+have a place TripPlanner can pin, the planner's own rule), `tour_without_own_photo` and `tour_without_route`.
+`routes_of_todays_moments` also compares the hub of a journey: its name is that of the hub, and all journeys of a tour sit
+in one hub. There is no check for facts without a vector: a vector is made only for the facts of a moment that has
+travellers' questions to match (`atom_ranking.precompute_question_landings`), so most facts rightly have none.
+
 It runs by itself after the pipeline has been quiet for a while (after a change) and once a night, and on demand:
 `POST /admin/tour-sync/run`. When the pipeline never gets quiet, a run still starts once no run has started for
 `tour_sync_max_gap_hours` (24): it ends `not_ready` at best, but it is stored and the checks that need no quiet pipeline

@@ -14,6 +14,16 @@ FOLDERS = Repair("route", "POST /admin/photos/match", "Run the photo match for f
                  "Chạy khớp thư mục ảnh (chạy thử trước, $0). Ảnh đã gắn bằng tay thì sửa ngay trên ảnh.")
 
 CHECKS: tuple[Check, ...] = (
+    Check("tour_without_own_photo", "photos", INFO,
+          "A tour on sale has no photo of its own: its page shows photos of its places, or none.",
+          "Tour đang bán chưa có ảnh riêng: trang của tour dùng ảnh của các địa danh, hoặc không có ảnh.",
+          f"""WITH {LIVE} SELECT count(*)::int AS n, {examples("l.tour_id")} FROM live l
+               WHERE NOT EXISTS (SELECT 1 FROM shared.place_photo p WHERE p.tour_id = l.tour_id
+                                    AND p.status = 'matched')""",
+          Repair("person", "Content › Photos", "Link the tour's photo folder on Content › Photos, or add its photos to "
+                 "the shared folder; the nightly sync takes them.",
+                 "Gắn thư mục ảnh của tour ở Content › Photos, hoặc thêm ảnh vào thư mục chung; lượt đồng bộ ban đêm sẽ "
+                 "lấy về."), needs_empty_queue=False),
     Check("photo_follows_its_folder", "photos", MUST,
           "A photo sits on another tour than its folder.", "Ảnh đang gắn với một tour khác với thư mục của nó.",
           f"""SELECT count(*)::int AS n, {examples("p.id")} FROM shared.place_photo p
