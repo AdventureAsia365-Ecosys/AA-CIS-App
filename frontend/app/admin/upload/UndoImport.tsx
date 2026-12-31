@@ -57,10 +57,10 @@ function Plan({ plan }: { plan: UndoPreview }) {
   );
 }
 
-export function UndoImport({ row, onClose, onUndone }: { row: ImportRow; onClose: () => void; onUndone: () => void }) {
+/** The count, the refusal of the server and the undo itself. */
+function useUndo(batch: string, onUndone: () => void) {
   const t = useT(IH);
   const toast = useToast();
-  const batch = row.batch_id ?? "";
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const plan = useQuery({ queryKey: ["import-undo", batch], queryFn: () => apiGet<UndoPreview>(undoPreviewUrl(batch)),
@@ -80,25 +80,44 @@ export function UndoImport({ row, onClose, onUndone }: { row: ImportRow; onClose
       setBusy(false);
     }
   }
+  return { plan, ready: plan.data && !plan.isFetching ? plan.data : null, busy, refused, undo };
+}
 
-  const ready = plan.data && !plan.isFetching ? plan.data : null;
+function Footer({ ready, busy, onClose, onUndo }: { ready: UndoPreview | null; busy: boolean; onClose: () => void;
+  onUndo: (remove: number) => void }) {
+  const t = useT(IH);
   return (
-    <Drawer open onClose={onClose} width={720} title={t("title")} testId="undo-import" footer={
-      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, justifyContent: "flex-end" }}>
-        <Button variant="secondary" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
-        {ready && undoDoes(ready) && (
-          <Button variant="danger" disabled={busy} onClick={() => void undo(ready.remove)}>
-            {ready.remove > 0 ? t("confirm", ready.remove) : t("confirmRows")}
-          </Button>
-        )}
-      </div>}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, justifyContent: "flex-end" }}>
+      <Button variant="secondary" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+      {ready && undoDoes(ready) && (
+        <Button variant="danger" disabled={busy} onClick={() => onUndo(ready.remove)}>
+          {ready.remove > 0 ? t("confirm", ready.remove) : t("confirmRows")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function PlanBody({ plan, ready }: Pick<ReturnType<typeof useUndo>, "plan" | "ready">) {
+  const t = useT(IH);
+  if (plan.isError) {
+    return <LoadError message={plan.error instanceof ApiError ? plan.error.message : t("failed")} onRetry={() => void plan.refetch()} />;
+  }
+  return ready ? <Plan plan={ready} /> : <p role="status" style={text}>{t("loading")}</p>;
+}
+
+export function UndoImport({ row, onClose, onUndone }: { row: ImportRow; onClose: () => void; onUndone: () => void }) {
+  const t = useT(IH);
+  const { plan, ready, busy, refused, undo } = useUndo(row.batch_id ?? "", onUndone);
+  return (
+    <Drawer open onClose={onClose} width={720} title={t("title")} testId="undo-import"
+      footer={<Footer ready={ready} busy={busy} onClose={onClose} onUndo={(n) => void undo(n)} />}>
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <p style={{ ...text, fontWeight: 600, overflowWrap: "anywhere" }}>
           {uploadFileName(row.filename)}{row.tabs?.length ? ` · ${t("tabs", row.tabs.join(", "))}` : ""}
         </p>
         {refused && <Callout tone="danger" role="alert">{refused}</Callout>}
-        {plan.isError ? <LoadError message={plan.error instanceof ApiError ? plan.error.message : t("failed")} onRetry={() => void plan.refetch()} />
-          : ready ? <Plan plan={ready} /> : <p role="status" style={text}>{t("loading")}</p>}
+        <PlanBody plan={plan} ready={ready} />
       </div>
     </Drawer>
   );

@@ -1,7 +1,9 @@
 // app/admin/upload/ImportHistory.messages.ts — AA-1494: the words of the report and the undo of one import (EN + VI). `why_*`: one per
 // reason of importHistory.ts KEPT_REASONS.
-export const IH = {
-  en: {
+import { defineMessages } from "../../_kit/core/i18n";
+
+export const IH = defineMessages(
+  {
     colPerson: "Imported by", colActions: "Actions", tabs: (names: string) => `Tabs: ${names}`,
     report: "Report", reportFor: (name: string) => `Download the report of ${name}`,
     reportFailed: "Could not download the report. Try again.",
@@ -23,7 +25,7 @@ export const IH = {
     why_published: "Published at least once", why_rewritten: "Rewritten, or a rewrite is running", why_edited: "Edited by a person",
     why_waiting: "A row in Duplicate Review waits against it",
   },
-  vi: {
+  {
     colPerson: "Người nhập", colActions: "Thao tác", tabs: (names: string) => `Tab: ${names}`,
     report: "Báo cáo", reportFor: (name: string) => `Tải báo cáo của ${name}`,
     reportFailed: "Không tải được báo cáo. Hãy thử lại.",
@@ -44,4 +46,4 @@ export const IH = {
     why_published: "Đã từng xuất bản", why_rewritten: "Đã viết lại, hoặc đang viết lại", why_edited: "Đã có người sửa",
     why_waiting: "Có dòng trong Duyệt trùng đang chờ so với tour này",
   },
-};
+);

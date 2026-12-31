@@ -111,6 +111,32 @@ function columnsOf({ t, h: words }: Words, onCopy: (id: string) => void,
   ];
 }
 
+/** The title, the refresh button and the filters. */
+function HistoryHead({ showFilter, onRefresh }: { showFilter: boolean; onRefresh: () => void }) {
+  const t = useT(UP);
+  return (
+    <>
+      <div style={{ padding: `${SPACE.md} ${space(5)}`, borderBottom: `1px solid ${K.line}`,
+        display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <h2 style={{ margin: 0, fontFamily: serif, fontSize: TYPE.h3, fontWeight: 500, color: K.ink }}>{t("uploadHistory")}</h2>
+        <IconButton variant="plain" size="sm" onClick={onRefresh} label={t("refresh")}><RefreshCw size={14} /></IconButton>
+      </div>
+      {showFilter && (
+        <div style={{ padding: `${SPACE.sm} ${space(5)}`, borderBottom: `1px solid ${K.line}` }}>
+          <FilterBar
+            testId="upload-history-filters"
+            search={{ key: SEARCH_KEY, placeholder: t("searchFilename") }}
+            segments={[{
+              key: WHEN_KEY, label: t("uploadedWhen"),
+              options: [{ value: "", label: t("allTime") }, { value: "today", label: t("today") }, { value: "week", label: t("last7") }],
+            }]}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 /** `onUndone`: an import was undone (its rows left Duplicate Review). */
 export function RecentImports({ refreshKey, onUndone }: { refreshKey: number; onUndone: () => void }) {
   const t = useT(UP);
@@ -123,28 +149,13 @@ export function RecentImports({ refreshKey, onUndone }: { refreshKey: number; on
   const { list, index, size, move } = useHistoryPage(refreshKey, search, when);
   const [undoing, setUndoing] = useState<ImportRow | null>(null);
   const filtered = Boolean(search || when);
+  const total = list.data?.total ?? 0;
   const copy = (id: string) => void navigator.clipboard.writeText(id)
     .then(() => toast.success(t("batchCopied"))).catch(() => toast.error(t("copyFailed")));
 
   return (
     <Section padded={false} style={{ marginTop: SPACE["2xl"] }}>
-      <div style={{ padding: `${SPACE.md} ${space(5)}`, borderBottom: `1px solid ${K.line}`,
-        display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <h2 style={{ margin: 0, fontFamily: serif, fontSize: TYPE.h3, fontWeight: 500, color: K.ink }}>{t("uploadHistory")}</h2>
-        <IconButton variant="plain" size="sm" onClick={() => void list.refetch()} label={t("refresh")}><RefreshCw size={14} /></IconButton>
-      </div>
-      {(filtered || (list.data?.total ?? 0) > 0) && (
-        <div style={{ padding: `${SPACE.sm} ${space(5)}`, borderBottom: `1px solid ${K.line}` }}>
-          <FilterBar
-            testId="upload-history-filters"
-            search={{ key: SEARCH_KEY, placeholder: t("searchFilename") }}
-            segments={[{
-              key: WHEN_KEY, label: t("uploadedWhen"),
-              options: [{ value: "", label: t("allTime") }, { value: "today", label: t("today") }, { value: "week", label: t("last7") }],
-            }]}
-          />
-        </div>
-      )}
+      <HistoryHead showFilter={filtered || total > 0} onRefresh={() => void list.refetch()} />
       <TableInset>
         <DataTable<ImportRow>
           tableId="upload-history"
@@ -154,7 +165,7 @@ export function RecentImports({ refreshKey, onUndone }: { refreshKey: number; on
           error={list.isError ? t("historyFailed") : null}
           onRetry={() => void list.refetch()}
           searchable={false}
-          serverPagination={{ pageIndex: index, pageSize: size, total: list.data?.total ?? 0, onChange: move }}
+          serverPagination={{ pageIndex: index, pageSize: size, total, onChange: move }}
           compact
           caption={t("uploadHistory")}
           emptyTitle={t("noUploads")}
