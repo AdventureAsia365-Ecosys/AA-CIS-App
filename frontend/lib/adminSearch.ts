@@ -2,7 +2,8 @@
 // and jobs under their own headings, without the rows whose page the role's tabs hide (AA-1431), and next to a failed job
 // a row that retries it. Pure, tested in lib/adminSearch.test.mjs; app/_kit/AdminPalette.tsx draws the rows.
 
-/** From how many letters the search is asked (the API answers nothing to fewer). */
+/** From how many letters the search is asked. */
+// technical-constant: a protocol bound, GET /admin/search answers nothing to fewer (MIN_Q_LEN in admin_search.py)
 export const SEARCH_MIN_CHARS = 2;
 /** How long the typing pauses before the search is asked. */
 export const SEARCH_DEBOUNCE_MS = 200;
