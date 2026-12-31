@@ -29,7 +29,6 @@ export const TIER_LEVEL = { scale: 0, palette: 0, role: 1, component: 2 };
  *  link round would change tokens.css. A new link upwards fails; one of these that goes away must leave the list. */
 export const UPWARD_LINKS = ["surface-inverse", "fg-on-inverse", "fg-on-inverse-subtle"];
 
-const TYPES = ["color", "dimension", "duration", "number", "fontFamily", "cubicBezier", "shadow"];
 const NUM = "-?(?:\\d+\\.?\\d*|\\.\\d+)";
 const ALIAS = /^\{([^{}]+)\}$/;
 
@@ -42,23 +41,21 @@ export function loadSources(dir = new URL("../design-tokens/", import.meta.url))
     [key, JSON.parse(readFileSync(new URL(file, dir), "utf8"))]));
 }
 
+const isObject = (v) => Boolean(v) && typeof v === "object";
+
+function tokenOf(path, node) {
+  const { name = "", tier, css } = node.$extensions?.[EXT] ?? {};
+  return { path, name: String(name).replace(/^--aa-/, ""), tier, type: node.$type, value: node.$value, css, node };
+}
+
 /** Every token of one file: { path, name (without --aa-), tier, type, value, css, node }. */
 export function flatten(doc) {
-  const out = [];
-  const walk = (node, path) => {
-    for (const [key, child] of Object.entries(node)) {
-      if (key.startsWith("$")) continue;
-      const here = [...path, key];
-      if (child && typeof child === "object" && "$value" in child) {
-        const ext = child.$extensions?.[EXT] ?? {};
-        out.push({ path: here.join("."), name: String(ext.name ?? "").replace(/^--aa-/, ""), tier: ext.tier,
-          type: child.$type, value: child.$value, css: ext.css, node: child });
-      } else if (child && typeof child === "object") walk(child, here);
-      else throw new Error(`${here.join(".")}: neither a token nor a group`);
-    }
-  };
-  walk(doc, []);
-  return out;
+  const walk = (node, path) => Object.entries(node).filter(([key]) => !key.startsWith("$")).flatMap(([key, child]) => {
+    const here = [...path, key];
+    if (!isObject(child)) throw new Error(`${here.join(".")}: neither a token nor a group`);
+    return "$value" in child ? [tokenOf(here.join("."), child)] : walk(child, here);
+  });
+  return walk(doc, []);
 }
 
 /** The values a file sets under another selector (a breakpoint, reduced motion, the app shell):
@@ -100,36 +97,43 @@ function shadowFromCss(css) {
   return layers.length === 1 ? layers[0] : layers;
 }
 
+function numberFromCss(css) {
+  const m = new RegExp(`^(${NUM})(%?)$`).exec(css);
+  if (!m) throw new Error(`not a number: ${css}`);
+  return m[2] ? Number(m[1]) / 100 : Number(m[1]);
+}
+
+function mixOrColour(css, pathOf) {
+  const mix = /^color-mix\(in srgb, var\(--aa-([\w-]+)\) /.exec(css);
+  if (!mix) return colorFromCss(css);
+  const path = pathOf(mix[1]);
+  if (!path) throw new Error(`color-mix of an unknown token: --aa-${mix[1]}`);
+  return `{${path}}`;
+}
+
+function easingFromCss(css) {
+  const m = /^cubic-bezier\((.+)\)$/.exec(css);
+  if (!m) throw new Error(`not a cubic-bezier(): ${css}`);
+  return m[1].split(/,\s*/).map(Number);
+}
+
+/** Per $type, how a CSS text becomes the DTCG value. */
+const FROM_CSS = {
+  color: mixOrColour,
+  dimension: (css) => unitFromCss(/^clamp\(.+, ([^,]+)\)$/.exec(css)?.[1] ?? css, ["px", "rem"]),
+  duration: (css) => unitFromCss(css, ["ms", "s"]),
+  number: numberFromCss,
+  fontFamily: (css) =>
+    css.replace(/var\(--[\w-]+, ("[^"]+")\)/g, "$1").split(/,\s*/).map((f) => f.replace(/^"|"$/g, "")),
+  cubicBezier: easingFromCss,
+  shadow: shadowFromCss,
+};
+
 /** The DTCG value of a CSS text. A clamp() size gives its upper bound (the desktop size), a percentage a fraction, a
  *  color-mix() the reference to the colour it starts from (the text is exact, DTCG has no form for a mix). */
 export function valueFromCss(type, css, pathOf = () => null) {
-  if (type === "color") {
-    const mix = /^color-mix\(in srgb, var\(--aa-([\w-]+)\) /.exec(css);
-    if (!mix) return colorFromCss(css);
-    const path = pathOf(mix[1]);
-    if (!path) throw new Error(`color-mix of an unknown token: --aa-${mix[1]}`);
-    return `{${path}}`;
-  }
-  if (type === "dimension") {
-    const clamp = /^clamp\(.+, ([^,]+)\)$/.exec(css);
-    return unitFromCss(clamp ? clamp[1] : css, ["px", "rem"]);
-  }
-  if (type === "duration") return unitFromCss(css, ["ms", "s"]);
-  if (type === "number") {
-    const m = new RegExp(`^(${NUM})(%?)$`).exec(css);
-    if (!m) throw new Error(`not a number: ${css}`);
-    return m[2] ? Number(m[1]) / 100 : Number(m[1]);
-  }
-  if (type === "fontFamily") {
-    return css.replace(/var\(--[\w-]+, ("[^"]+")\)/g, "$1").split(/,\s*/).map((f) => f.replace(/^"|"$/g, ""));
-  }
-  if (type === "cubicBezier") {
-    const m = /^cubic-bezier\((.+)\)$/.exec(css);
-    if (!m) throw new Error(`not a cubic-bezier(): ${css}`);
-    return m[1].split(/,\s*/).map(Number);
-  }
-  if (type === "shadow") return shadowFromCss(css);
-  throw new Error(`unknown $type: ${type}`);
+  if (!Object.hasOwn(FROM_CSS, type)) throw new Error(`unknown $type: ${type}`);
+  return FROM_CSS[type](css, pathOf);
 }
 
 /** The CSS text of a token that is not a reference: its own `css` text, else written from the value. */
@@ -144,87 +148,113 @@ function cssOf(token) {
 
 // ── The model: checked tokens of the four files ─────────────────────────────────────────────────────────────────
 
-/** Every token by file, with lookups. Throws one Error that lists every problem found (names, tiers, types, themes that differ,
- *  references, a CSS text and a value that disagree). `checkValues: false` skips the last check: the generator repairs it. */
-export function readModel(sources, { checkValues = true } = {}) {
-  const problems = [];
-  const files = {};
-  for (const [key, { file }] of Object.entries(SOURCES)) {
-    files[key] = flatten(sources[key]);
-    const seen = new Set();
-    for (const t of files[key]) {
-      const bad = (msg) => problems.push(`${file} ${t.path}: ${msg}`);
-      if (!(t.tier in TIER_LEVEL)) bad(`unknown tier "${t.tier}"`);
-      if (t.path !== `${t.tier}.${t.name}`) bad(`the path must be <tier>.<CSS name without --aa->, got ${t.tier}.${t.name}`);
-      if (t.node.$extensions?.[EXT]?.name !== `--aa-${t.name}`) bad("the CSS name must start with --aa-");
-      if (!TYPES.includes(t.type)) bad(`unknown $type "${t.type}"`);
-      if ((t.tier === "scale") !== (key === "scale")) bad(`tier ${t.tier} does not belong in this file`);
-      if (seen.has(t.name)) bad("defined twice");
-      seen.add(t.name);
-    }
-  }
-  // A theme-free name, a theme name and a role name never meet.
-  const themeNames = new Set([...files.light, ...files.dark].map((t) => t.name));
-  for (const t of files.roles) if (themeNames.has(t.name)) problems.push(`--aa-${t.name}: a role is also a theme token`);
-  for (const t of files.scale) {
-    if (themeNames.has(t.name) || files.roles.some((r) => r.name === t.name)) {
-      problems.push(`--aa-${t.name}: a theme-free token is also in a theme or a role`);
-    }
-  }
-  const [light, dark] = THEMES.map((k) => new Map(files[k].map((t) => [t.name, t])));
-  for (const name of themeNames) {
-    const [l, d] = [light.get(name), dark.get(name)];
-    if (!l || !d) problems.push(`--aa-${name}: only in ${SOURCES[l ? "light" : "dark"].file}, both themes need it`);
-    else if (l.type !== d.type || l.tier !== d.tier || aliasPath(l.value) !== aliasPath(d.value)) {
-      problems.push(`--aa-${name}: the $type, the tier or the reference differs between light and dark`);
-    }
-  }
+/** Each token on its own: tier, path, CSS name, $type, the right file, no double. */
+function tokenProblems(key, tokens) {
+  const seen = new Set();
+  return tokens.flatMap((t) => {
+    const checks = [
+      [t.tier in TIER_LEVEL, `unknown tier "${t.tier}"`],
+      [t.path === `${t.tier}.${t.name}`, `the path must be <tier>.<CSS name without --aa->, got ${t.tier}.${t.name}`],
+      [t.node.$extensions?.[EXT]?.name === `--aa-${t.name}`, "the CSS name must start with --aa-"],
+      [Object.hasOwn(FROM_CSS, t.type), `unknown $type "${t.type}"`],
+      [(t.tier === "scale") === (key === "scale"), `tier ${t.tier} does not belong in this file`],
+      [!seen.has(t.name), "defined twice"],
+    ];
+    seen.add(t.name);
+    return checks.filter(([ok]) => !ok).map(([, msg]) => `${SOURCES[key].file} ${t.path}: ${msg}`);
+  });
+}
 
-  const model = { sources, files };
-  const upward = new Set();
-  for (const theme of THEMES) {
-    const byPath = new Map([...files[theme], ...files.roles].map((t) => [t.path, t]));
-    model[theme] = byPath;
-    for (const start of byPath.values()) {
-      const trail = [start.path];
-      let t = start;
-      while (aliasPath(t.value)) {
-        const next = byPath.get(aliasPath(t.value));
-        if (!next) { problems.push(`${theme} ${t.path}: refers to ${t.value}, which does not exist`); break; }
-        if (trail.includes(next.path)) { problems.push(`${theme} ${start.path}: reference cycle ${trail.join(" -> ")}`); break; }
-        if (next.type !== t.type) problems.push(`${theme} ${t.path}: a ${t.type} refers to a ${next.type}`);
-        if (TIER_LEVEL[next.tier] > TIER_LEVEL[t.tier]) {
-          upward.add(t.name);
-          if (!UPWARD_LINKS.includes(t.name)) problems.push(`${theme} ${t.path}: a ${t.tier} token refers up to ${next.path}`);
-        }
-        trail.push(next.path);
-        t = next;
-      }
+/** A theme-free name, a theme name and a role name never meet. */
+function overlapProblems(files) {
+  const theme = new Set([...files.light, ...files.dark].map((t) => t.name));
+  const roles = new Set(files.roles.map((t) => t.name));
+  return [
+    ...files.roles.filter((t) => theme.has(t.name)).map((t) => `--aa-${t.name}: a role is also a theme token`),
+    ...files.scale.filter((t) => theme.has(t.name) || roles.has(t.name))
+      .map((t) => `--aa-${t.name}: a theme-free token is also in a theme or a role`),
+  ];
+}
+
+/** Light and dark: the same names, each with the same $type, tier and reference. */
+function themeProblems({ light, dark }) {
+  const [inLight, inDark] = [light, dark].map((list) => new Map(list.map((t) => [t.name, t])));
+  const form = (t) => [t.type, t.tier, aliasPath(t.value)].join(" ");
+  return [
+    ...light.filter((t) => !inDark.has(t.name)).map((t) => `--aa-${t.name}: only in ${SOURCES.light.file}, both themes need it`),
+    ...dark.filter((t) => !inLight.has(t.name)).map((t) => `--aa-${t.name}: only in ${SOURCES.dark.file}, both themes need it`),
+    ...light.filter((t) => inDark.has(t.name) && form(t) !== form(inDark.get(t.name)))
+      .map((t) => `--aa-${t.name}: the $type, the tier or the reference differs between light and dark`),
+  ];
+}
+
+/** One step of a reference: what is wrong with `t` referring to `next`. */
+function linkProblems(t, next) {
+  const out = [];
+  if (next.type !== t.type) out.push(`${t.path}: a ${t.type} refers to a ${next.type}`);
+  if (TIER_LEVEL[next.tier] > TIER_LEVEL[t.tier] && !UPWARD_LINKS.includes(t.name)) {
+    out.push(`${t.path}: a ${t.tier} token refers up to ${next.path}`);
+  }
+  return out;
+}
+
+/** Follow the references of one token to the end: every target exists, no cycle, every step allowed. */
+function chainProblems(byPath, start) {
+  const out = [];
+  const trail = [start.path];
+  for (let t = start; aliasPath(t.value);) {
+    const next = byPath.get(aliasPath(t.value));
+    if (!next) return [...out, `${t.path}: refers to ${t.value}, which does not exist`];
+    if (trail.includes(next.path)) return [...out, `${start.path}: reference cycle ${trail.join(" -> ")}`];
+    out.push(...linkProblems(t, next));
+    trail.push(next.path);
+    t = next;
+  }
+  return out;
+}
+
+/** An entry of UPWARD_LINKS that no longer refers up must leave the list. */
+function staleUpwardLinks({ files, light }) {
+  const up = new Set([...files.light, ...files.roles]
+    .filter((t) => TIER_LEVEL[light.get(aliasPath(t.value))?.tier] > TIER_LEVEL[t.tier]).map((t) => t.name));
+  return UPWARD_LINKS.filter((name) => !up.has(name)).map((name) => `--aa-${name}: no longer refers up, take it out of UPWARD_LINKS`);
+}
+
+/** The tokens whose $value is not what their css text or hex gives. */
+function valueProblems(model) {
+  return Object.entries(SOURCES).flatMap(([key, { file }]) => model.files[key].flatMap((t) => {
+    try {
+      if (isDeepStrictEqual(expectedValue(model, t), t.value)) return [];
+      return [`${file} ${t.path}: $value does not match its ${t.css === undefined ? "hex" : "css text"}; run npm run kit:tokens`];
+    } catch (e) {
+      return [`${file} ${t.path}: ${e.message}`];
     }
-  }
-  for (const t of files.scale) if (aliasPath(t.value)) problems.push(`base ${t.path}: a theme-free token holds its own value`);
-  for (const name of UPWARD_LINKS) {
-    if (themeNames.size && !upward.has(name)) problems.push(`--aa-${name}: no longer refers up, take it out of UPWARD_LINKS`);
-  }
-  if (checkValues && !problems.length) {
-    for (const [key, { file }] of Object.entries(SOURCES)) {
-      for (const t of files[key]) {
-        try {
-          if (!isDeepStrictEqual(expectedValue(model, key, t), t.value)) {
-            problems.push(`${file} ${t.path}: $value does not match its ${t.css === undefined ? "hex" : "css text"}; run npm run kit:tokens`);
-          }
-        } catch (e) {
-          problems.push(`${file} ${t.path}: ${e.message}`);
-        }
-      }
-    }
-  }
+  }));
+}
+
+/** Every token by file, with lookups. Throws one Error that lists every problem found (names, tiers, types, themes that
+ *  differ, references, a CSS text and a value that disagree). `checkValues: false` skips the last check: the generator
+ *  repairs it. */
+export function readModel(sources, { checkValues = true } = {}) {
+  const files = Object.fromEntries(Object.keys(SOURCES).map((key) => [key, flatten(sources[key])]));
+  const byPath = (theme) => new Map([...files[theme], ...files.roles].map((t) => [t.path, t]));
+  const model = { sources, files, light: byPath("light"), dark: byPath("dark") };
+  const problems = [
+    ...Object.keys(SOURCES).flatMap((key) => tokenProblems(key, files[key])),
+    ...overlapProblems(files),
+    ...themeProblems(files),
+    ...THEMES.flatMap((theme) => [...model[theme].values()]
+      .flatMap((t) => chainProblems(model[theme], t).map((msg) => `${theme} ${msg}`))),
+    ...files.scale.filter((t) => aliasPath(t.value)).map((t) => `base ${t.path}: a theme-free token holds its own value`),
+    ...staleUpwardLinks(model),
+  ];
+  if (checkValues && !problems.length) problems.push(...valueProblems(model));
   if (problems.length) throw new Error([...new Set(problems)].join("\n"));
   return model;
 }
 
 /** What `$value` must be: made from the css text when the token has one, a colour from its hex, else as written. */
-function expectedValue(model, key, t) {
+function expectedValue(model, t) {
   const pathOf = (name) => [...model.files.light, ...model.files.roles].find((x) => x.name === name)?.path ?? null;
   if (t.css !== undefined) return valueFromCss(t.type, t.css, pathOf);
   if (t.type === "color" && !aliasPath(t.value)) return colorValue(t.value?.hex, t.value?.alpha ?? 1);
@@ -282,44 +312,54 @@ export function cssDeclarations(css) {
   return out;
 }
 
+/** What each block of tokens.css must hold: Map selector → { file, values }. */
+function wantedBlocks(model) {
+  const want = new Map();
+  for (const [key, { file, selector }] of Object.entries(SOURCES)) {
+    const scopes = Object.entries(scopesOf(model.sources[key])).map(([scope, values]) =>
+      [scope, Object.fromEntries(Object.entries(values).map(([n, v]) => [n.replace(/^--aa-/, ""), v]))]);
+    for (const [block, values] of [[selector, cssValues(model, key)], ...scopes]) {
+      if (want.has(block)) throw new Error(`${file}: the block "${block}" is defined twice`);
+      want.set(block, { file, values });
+    }
+  }
+  return want;
+}
+
+/** The names that are in only one of tokens.css and the source, or twice in one block. */
+function nameProblems(declarations, want) {
+  const idOf = (selector, name) => `${selector} ${name}`;
+  const seen = new Set();
+  const inCss = declarations.flatMap(({ selector, name }) => {
+    const [block, id] = [want.get(selector), idOf(selector, name)];
+    if (seen.has(id)) return [`--aa-${name}: twice in the tokens.css block ${selector}`];
+    seen.add(id);
+    if (block && Object.hasOwn(block.values, name)) return [];
+    return [`--aa-${name}: in the tokens.css block ${selector} but not in ${SOURCE_DIR}/${block?.file ?? "*.json"}; add it there`];
+  });
+  const inJson = [...want].flatMap(([selector, { file, values }]) =>
+    Object.keys(values).filter((name) => !seen.has(idOf(selector, name))).map((name) =>
+      `--aa-${name}: in ${SOURCE_DIR}/${file} but not in the tokens.css block ${selector}; add a line for it there, with its reason`));
+  return [...inCss, ...inJson];
+}
+
 /** tokens.css with every value taken from the source, and the list of values that changed. Throws one Error that names
  *  every token that is in only one of the two. */
 export function writeCss(css, model) {
-  const want = new Map();
-  for (const [key, { file, selector }] of Object.entries(SOURCES)) {
-    want.set(selector, { file, values: cssValues(model, key) });
-    for (const [scope, values] of Object.entries(scopesOf(model.sources[key]))) {
-      if (want.has(scope)) throw new Error(`${file}: the scope "${scope}" is defined twice`);
-      want.set(scope, { file, values: Object.fromEntries(Object.entries(values).map(([n, v]) => [n.replace(/^--aa-/, ""), v])) });
-    }
-  }
-  const problems = [];
+  const want = wantedBlocks(model);
+  const declarations = cssDeclarations(css);
+  const problems = nameProblems(declarations, want);
+  if (problems.length) throw new Error(problems.join("\n"));
   const changes = [];
-  const seen = new Set();
   let out = "";
   let at = 0;
-  for (const d of cssDeclarations(css)) {
-    const block = want.get(d.selector);
-    const id = `${d.selector} ${d.name}`;
-    if (seen.has(id)) problems.push(`--aa-${d.name}: twice in the tokens.css block ${d.selector}`);
-    seen.add(id);
-    if (!block || !Object.hasOwn(block.values, d.name)) {
-      problems.push(`--aa-${d.name}: in the tokens.css block ${d.selector} but not in ${SOURCE_DIR}/${block?.file ?? "*.json"}; add it there`);
-      continue;
-    }
-    const value = block.values[d.name];
-    if (value !== d.value) changes.push({ name: d.name, selector: d.selector, file: block.file, from: d.value, to: value });
+  for (const d of declarations) {
+    const { file, values } = want.get(d.selector);
+    const value = values[d.name];
+    if (value !== d.value) changes.push({ name: d.name, selector: d.selector, file, from: d.value, to: value });
     out += css.slice(at, d.start) + value;
     at = d.end;
   }
-  for (const [selector, { file, values }] of want) {
-    for (const name of Object.keys(values)) {
-      if (!seen.has(`${selector} ${name}`)) {
-        problems.push(`--aa-${name}: in ${SOURCE_DIR}/${file} but not in the tokens.css block ${selector}; add a line for it there, with its reason`);
-      }
-    }
-  }
-  if (problems.length) throw new Error(problems.join("\n"));
   return { css: out + css.slice(at), changes };
 }
 
@@ -327,7 +367,7 @@ export function writeCss(css, model) {
 
 const inline = (v) => {
   if (Array.isArray(v)) return `[${v.map(inline).join(", ")}]`;
-  if (v && typeof v === "object") return `{ ${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${inline(x)}`).join(", ")} }`;
+  if (isObject(v)) return `{ ${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${inline(x)}`).join(", ")} }`;
   return JSON.stringify(v);
 };
 
@@ -335,7 +375,7 @@ const inline = (v) => {
 export function formatDoc(doc) {
   const block = (node, pad) => {
     const lines = Object.entries(node).map(([k, v]) => {
-      const nested = v && typeof v === "object" && !Array.isArray(v) && !("$value" in v);
+      const nested = isObject(v) && !Array.isArray(v) && !("$value" in v);
       return `${pad}  ${JSON.stringify(k)}: ${nested ? block(v, `${pad}  `) : inline(v)}`;
     });
     return `{\n${lines.join(",\n")}\n${pad}}`;
@@ -350,7 +390,7 @@ export function sourceTexts(sources) {
   return Object.fromEntries(Object.keys(SOURCES).map((key) => {
     for (const t of model.files[key]) {
       try {
-        t.node.$value = expectedValue(model, key, t);
+        t.node.$value = expectedValue(model, t);
       } catch (e) {
         throw new Error(`${SOURCES[key].file} ${t.path}: ${e.message}`);
       }
