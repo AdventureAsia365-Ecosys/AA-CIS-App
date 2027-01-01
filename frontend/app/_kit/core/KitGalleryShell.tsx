@@ -56,7 +56,7 @@ function SideNavDemo() {
   const t = useT(GALLERY_SHELL_MESSAGES);
   const sections = useDemoSections();
   return (
-    <div data-kit-gallery-state="side-nav-rail" style={{ height: 680, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, overflow: "hidden" }}>
+    <div data-kit-gallery-state="side-nav-rail" style={{ height: 760, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, overflow: "hidden" }}>
       <ShellFrame
         embedded
         sidebarId="kit-gallery-side-nav-drawer"

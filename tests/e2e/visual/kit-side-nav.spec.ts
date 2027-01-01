@@ -33,7 +33,7 @@ test.describe('kit side navigation', () => {
   test.skip(SLUGS !== 'all' && !SLUGS.split(',').includes('kit-gallery'), 'the kit gallery is not in this run');
 
   test('desktop: fold a section, collapse to the rail, reload', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+    test.skip((page.viewportSize()?.width ?? 0) < 768, 'the desktop project');
     const { side, collapse } = await open(page);
     expect(await widthOf(page)).toBe(236);
     await expect(side.locator('[aria-current="page"]')).toHaveAccessibleName('Review 12 waiting');
@@ -63,8 +63,8 @@ test.describe('kit side navigation', () => {
   });
 
   test('phone: the full drawer whatever is stored; the close button and a link close it', async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 0) >= 768, 'the phone project');
     await page.addInitScript(() => window.localStorage.setItem('cis_sidebar', 'collapsed'));
-    await page.setViewportSize({ width: 390, height: 844 });
     const { side, collapse, entry } = await open(page);
     await expect(side).toBeHidden();
     const menu = entry.getByRole('button', { name: 'Open the menu' });

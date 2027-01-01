@@ -220,16 +220,17 @@ function NavItem({ item, active }: { item: ShellItem; active: boolean }) {
       {active && (
         <span aria-hidden="true" style={{ position: "absolute", left: 0, top: 6, bottom: 6, width: 3, background: K.accent, borderRadius: "0 3px 3px 0" }} />
       )}
-      <span style={{ flexShrink: 0, opacity: active ? 1 : 0.75, position: "relative", display: "flex" }}>
-        {item.icon}
+      <span style={{ flexShrink: 0, position: "relative", display: "flex" }}>
+        {/* Only the icon is quiet: the count over it keeps its contrast. */}
+        <span style={{ display: "flex", opacity: active ? 1 : 0.75 }}>{item.icon}</span>
         {count && <span data-kit-nav="dot" style={DOT_STYLE}>{count}</span>}
       </span>
       <span data-kit-nav="label" style={LABEL_STYLE}>{item.label}</span>
+      {/* The space keeps the label and what follows two words in the visible text ("Review 12"). */}
+      {" "}
       {trailing != null && (
         <span data-kit-nav="label" aria-hidden="true" style={{ flexShrink: 0, opacity: 0.75, display: "flex" }}>{trailing}</span>
       )}
-      {/* The space keeps the label and the count two words ("Review 12"). */}
-      {count && " "}
       {count && <span data-kit-nav="label" style={PILL_STYLE}>{count}</span>}
     </ItemLink>
   );

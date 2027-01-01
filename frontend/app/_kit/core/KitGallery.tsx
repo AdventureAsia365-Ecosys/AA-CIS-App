@@ -29,7 +29,7 @@
 // AA-1243 adds the number, percentage, day-of-year and search fields (KitGalleryForms.tsx), last in the gallery.
 // AA-1241 adds the propose / approve pattern (KitGalleryPropose.tsx): the PendingBand and the ProposeDrawer.
 // AA-1293 adds the CommandPalette and the list of shortcuts (KitGalleryPalette.tsx); AA-1297 the SideNav
-// (KitGalleryShell.tsx), last.
+// (KitGalleryShell.tsx).
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
@@ -764,8 +764,9 @@ export function KitGallery() {
 
       <TourPickerEntry Entry={Entry} />
       <TourListEntry Entry={Entry} />
-      <PaletteEntry Entry={Entry} />
+      {/* Before the palette: its open state is captured over the foot of the page, so it stays last. */}
       <SideNavEntry Entry={Entry} />
+      <PaletteEntry Entry={Entry} />
     </div>
   );
 }
