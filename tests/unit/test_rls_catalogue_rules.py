@@ -171,8 +171,10 @@ def test_cis_side_entries_are_the_cis_objects_the_replay_builds(rule, key, obj, 
 
 
 def test_shipped_allowlist_has_no_entry_for_a_dropped_or_revoked_object():
-    """AA-1112: the entries the S284 cleanup removed (stale on Dev) do not come back."""
-    removed = {("a", "acp_shared.acp_output_rules"), ("a", "retired.acp_runs"), ("a", "retired.route_pick"),
+    """AA-1112: the entries the S284 cleanup removed (stale on Dev) and the one of the table CIS 590 drops (AA-923) do
+    not come back."""
+    removed = {("a", "acp_shared.acp_output_rules"), ("a", "retired.acp_output_rules"), ("a", "retired.acp_runs"),
+               ("a", "retired.route_pick"),
                ("e", "tripplanner.*->shared.destinations"), ("g", "shared.llm_role_config:tripplanner"),
                ("g", "silver_aa_internal.raw_tours.tour_id:tripplanner"), ("g", "acp_contract:tripplanner")}
     assert not {(r, k) for r, k in removed if k in rules.ALLOWLIST.get(r, {})}

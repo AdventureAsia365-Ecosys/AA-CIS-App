@@ -70,7 +70,6 @@ def _d(table: str, reason: str, **kw) -> TenantTable:
 TENANT_TABLES: tuple[TenantTable, ...] = (
     # ── content and planning (T2 / T7 / T8 / T9, quarter plans)
     _d("acp_deliver.tenant_tour_pages", "tenant tour page URLs"),
-    _d("acp_shared.acp_output_rules", "tenant output rules (NULL tenant = global rules, untouched)"),
     _d("acp_shared.acp_quota_ledger", "tenant quota ledger"),
     _d("acp_shared.angle_gate_request", "T8 angle requests (options follow through the FK)"),
     _d("acp_shared.content_piece", "T9 content pieces (labels and publish rows follow)"),
@@ -421,7 +420,8 @@ TENANT_CHECKLIST: tuple[ChecklistItem, ...] = (
                   "whose DB rows the apply deletes)",
                   "runbook section 4: copy the list from the approved DRY RUN, remove each object after the apply"),
     ChecklistItem("AA-CIS (operator)", "retention archives s3://<bronze>/archive/{llm_call_log,"
-                  "tenant_api_usage,job,decision_log}/ (gzipped JSONL rows that still carry the tenant id)",
+                  "tenant_api_usage,job,decision_log,acp_output_rules}/ (gzipped JSONL rows that still carry the "
+                  "tenant id; acp_output_rules, dropped by CIS 590: platform rows only when archived)",
                   "runbook section 4: scan for the tenant id (S3 Select), then rewrite or remove the object, or "
                   "record the decision to keep it until its lifecycle expiry"),
     ChecklistItem("AA-CIS (operator)", "golden-set fixture and score files under bronze "

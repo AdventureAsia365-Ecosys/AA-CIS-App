@@ -79,7 +79,6 @@ def test_catalogue_has_no_unallowlisted_violation(catalog):
 # AA-1112: shared CIS-side entries this replay cannot use, because conftest builds the object differently from Dev.
 # They are still checked on the Dev dump (AA-CIS-Infra db/check_rls_allowlist.py). One line each: why the replay misses.
 REPLAY_MISSES = {
-    ("a", "retired.acp_output_rules"): "no repo migration creates the table: conftest's X1 stand-in has no tenant_id",
     ("a", "shared.tenant_tripplanner_site"): "conftest skips 379; test_aa1038_migration_379 applies it and undoes it",
 }
 

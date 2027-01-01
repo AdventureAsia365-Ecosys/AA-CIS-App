@@ -1,9 +1,9 @@
 """AA-923 WM-34 — migration 316: quarantine shared.pipeline_lessons and acp_shared.acp_output_rules in `retired`.
 
 conftest replays 316 as committed: the CI database has pipeline_lessons (CIS 049) and no acp_output_rules (no repo
-migration creates it; it is live-only on Dev), and the file must apply there as committed. Checked:
-  * the replay applied it: pipeline_lessons sits in `retired` with no grant, nothing named acp_output_rules is left
-    in acp_shared, 316 registered; the file re-runs as a no-op;
+migration creates it; it was live-only on Dev), and the file must apply there as committed. CIS 590 then drops what 316
+quarantined (test_aa923_migration_590.py), so a test that needs the tables rebuilds them. Checked:
+  * the replay applied it: neither table is left in its source schema, 316 registered; the file re-runs as a no-op;
   * from the Dev shape (both tables in their source schemas, cis_app holding DELETE / INSERT / SELECT / UPDATE, an
     owned sequence) it moves both, tags the comments with the way back and leaves no privilege to any app role;
   * the guard refuses a view over one, an inbound FK from outside, and an output rule of a non-platform tenant;
@@ -56,11 +56,9 @@ def _privileged_roles(c, table):
 
 
 def _dev_shape(c):
-    """Both tables back in their source schemas as on Dev (the output rules with the live columns that matter here),
-    granted to cis_app; 316 unregistered."""
-    c.execute("SELECT to_regclass('retired.pipeline_lessons') IS NOT NULL")
-    if c.fetchone()[0]:
-        c.execute("ALTER TABLE retired.pipeline_lessons SET SCHEMA shared")
+    """Both tables in their source schemas as on Dev before 316 (the lessons from CIS 049, the output rules with the
+    live columns that matter here), granted to cis_app; 316 unregistered."""
+    c.execute(migration_body("049"))
     c.execute("CREATE TABLE IF NOT EXISTS acp_shared.acp_output_rules (rule_id uuid PRIMARY KEY, "
               "tenant_id varchar(50), rule_type varchar(20) NOT NULL DEFAULT 'flag', is_active boolean)")
     for t in ("shared.pipeline_lessons", "acp_shared.acp_output_rules"):
@@ -78,13 +76,12 @@ def _refused(c, needle):
 
 
 def test_replay_applied_316(cur):
-    assert _where(cur, "pipeline_lessons") == ["retired"]
+    assert _where(cur, "pipeline_lessons") == []                       # moved by 316, dropped by 590
     assert _where(cur, "acp_output_rules") == []
-    assert _privileged_roles(cur, "retired.pipeline_lessons") == []
     cur.execute("SELECT count(*) FROM shared.schema_versions WHERE version = '316'")
     assert cur.fetchone()[0] == 1
-    cur.execute(migration_body(316))                                   # re-run: a no-op
-    assert _where(cur, "pipeline_lessons") == ["retired"]
+    cur.execute(migration_body(316))                                   # both absent: a no-op
+    assert _where(cur, "pipeline_lessons") == []
 
 
 def test_moves_both_from_the_dev_shape_and_revokes_every_grant(cur):
@@ -102,6 +99,8 @@ def test_moves_both_from_the_dev_shape_and_revokes_every_grant(cur):
     assert cur.fetchone()[0] is False
     cur.execute("SELECT count(*) FROM retired.acp_output_rules")
     assert cur.fetchone()[0] == 2                                        # no row changes
+    cur.execute(migration_body(316))                                     # re-run: a no-op
+    assert _where(cur, "pipeline_lessons") == ["retired"] and _where(cur, "acp_output_rules") == ["retired"]
 
 
 def test_guard_refuses_a_view_an_inbound_fk_and_a_tenant_rule(cur):
