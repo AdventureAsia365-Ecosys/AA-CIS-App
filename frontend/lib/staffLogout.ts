@@ -5,7 +5,7 @@
 // The client accepts only those two shapes; anything else falls back to /login (same idea as AA-Booking
 // ui/signOut.ts, which accepts only an https logoutUrl).
 //
-// No imports: used by the client Topbar and by the smoke unit test.
+// No imports: used by the client shell (app/_kit/useAdminShell.tsx) and by the smoke unit test.
 
 export const LOGIN_PATH = "/login";
 

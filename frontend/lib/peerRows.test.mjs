@@ -138,7 +138,7 @@ test("the sidebar's number: the total of Today's rows; nothing before Today aske
 
 test("only Today asks: the sidebar, on every page, reads the answer that is there", () => {
   assert.equal(TODAY_PEERS_API, "/api/admin/today/peers");
-  assert.match(text("../app/_kit/Sidebar.tsx"), /useTodayPeers\(false\)/);
+  assert.match(text("../app/_kit/SidebarApps.tsx"), /useTodayPeers\(false\)/);
   assert.match(text("../app/admin/today/page.tsx"), /useTodayPeers\(!!data\)/);
   assert.match(text("../app/_kit/useTodayPeers.ts"), /enabled: ask,/);
   assert.doesNotMatch(text("../app/_kit/useTodayPeers.ts"), /refetchInterval/);

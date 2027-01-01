@@ -64,6 +64,9 @@ ${menuFrom(900)}
 @media (max-width: 1023px) {
   ${BAR} [data-kit-top="density"] { display: none; }
 }
+@media (max-width: 1199px) {
+  ${BAR} [data-kit-top="key"] { display: none; }
+}
 @media (max-width: 767px) {
   ${BAR} { gap: 8px; padding: 0 8px; }
   ${BAR} > [data-kit-top="end"] { gap: 4px; }

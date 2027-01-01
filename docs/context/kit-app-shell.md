@@ -6,7 +6,8 @@ ADR 0016). See it in the kit gallery (admin Platform > UI kit), entries **Side n
 bar (phone)**.
 
 **Status:** `ShellFrame` is in use in all four apps. `AppShell` and its parts (`SideNav`, `ShellTopbar`, `BottomBar`) are
-ready and **no page uses them yet**; CIS, Booking and the agency app still render their own sidebar, top bar and bottom bar.
+in use in the **CIS admin** (`app/_kit/AdminShell.tsx`, its data in `app/_kit/useAdminShell.tsx`, the worked example);
+Booking and the agency app still render their own sidebar, top bar and bottom bar.
 
 ## AppShell (`core/AppShell.tsx`)
 
@@ -49,7 +50,7 @@ An app that needs something no other app has uses a slot, not a new prop.
 | Prop | What it does |
 |---|---|
 | `crumb` | "section / page"; a phone shows the page only. null outside the menu. |
-| `searchLabel` | The words in the search box, which opens the palette. Pass `palette` too. Without it there is no search. |
+| `searchLabel` | The words in the search box, which opens the palette; the Ctrl K hint shows from 1200 px. Pass `palette` too. Without it there is no search. |
 | `tools` | The app's own buttons (apps menu, assistant, bell), between the switches and the account. |
 | `theme`, `density` | The app's `createThemeStore` and `createDensityStore` store. Without `density` there is no such switch; it hides below 1024 px. |
 | `langSwitch` | false when the app sets the language elsewhere. |
@@ -135,9 +136,17 @@ Use `count` for work to do and `trailing` for a size ("312 tours").
 `KitLinkProps` takes `onClick` (it runs beside the navigation), `role` (a link in a menu) and any `data-*`. An app's own link
 component must pass them on; `next/link` does.
 
+## A list that must not fold
+
+A section with a title folds; one without has no title and no name for a screen reader. A short list that must stay in view
+with its title (the Apps of CIS, `app/_kit/SidebarApps.tsx`) goes in `sidebarFoot`: `role="group"` named by its title,
+rows with `data-kit-nav="row"`, what the rail hides with `data-kit-nav="label"`. It is pinned above Collapse, so it takes
+its height from the menu.
+
 ## Tests
 
 - `frontend/lib/kitAppShell.test.mjs`: the data rules, the names, the markup and the CSS keys.
 - `tests/e2e/visual/kit-side-nav.spec.ts`: the gallery entry in a browser, 1440 and 390, with axe.
 - `tests/e2e/visual/kit-app-shell.spec.ts`: the account menu's keys and focus, and what the width changes.
+- `tests/e2e/admin-routes/shell.spec.ts`: the CIS shell itself on the built admin with the stub API.
 - Pixel baselines: entries `side-nav`, `app-shell`, `bottom-bar`, states `side-nav-rail`, `account-menu-open` (`kit-pixel-baselines.md`).

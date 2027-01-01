@@ -322,8 +322,8 @@ test.describe('UI smoke — admin', { tag: '@staff' }, () => {
     const page = await context.newPage();
     try {
       await assertNavOk(page, '/admin/supply-content');
-      await expect(page.locator('.aa-sidebar-label').first()).toBeVisible({ timeout: 15000 });
-      const cut = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.aa-sidebar-label'))
+      await expect(page.locator('[data-testid="admin-sidebar"] a [data-kit-nav="label"]').first()).toBeVisible({ timeout: 15000 });
+      const cut = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('[data-testid="admin-sidebar"] a [data-kit-nav="label"]'))
         .filter((el) => el.offsetParent !== null && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
         .map((el) => `"${(el.textContent ?? '').trim()}" (${el.scrollWidth}px in ${el.clientWidth}px)`));
       expect(cut, `sidebar labels cut with an ellipsis at 1440:\n  ${cut.join('\n  ')}`).toEqual([]);

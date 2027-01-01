@@ -80,6 +80,11 @@ async function openEntry(page: Page, id: string) {
   await page.goto('/kit-gallery', { waitUntil: 'load' });
   const entry = page.locator(`[data-kit-gallery="${id}"]`);
   await entry.scrollIntoViewIfNeeded();
+  // A click before React has the entry does nothing, and "load" does not wait for that: the shell's own marker first, then
+  // the entry's control, which may sit in a Suspense part that hydrates later.
+  await expect(page.getByTestId('kit-gallery-app-shell-side')).toHaveAttribute('data-hydrated', 'true', { timeout: 15_000 });
+  await expect.poll(() => entry.locator('button, input, [role="radio"]').first()
+    .evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))), { timeout: 15_000 }).toBe(true);
   return entry;
 }
 

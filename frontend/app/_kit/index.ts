@@ -194,9 +194,6 @@ export { KX } from "./adminTokens";
 
 // AA-752 — admin shell (collapsible sidebar, topbar, ⌘K command palette, phone bottom nav).
 export { AdminShell } from "./AdminShell";
-export { Sidebar } from "./Sidebar";
-export { Topbar } from "./Topbar";
-export { BottomNav } from "./BottomNav";
 export * from "./adminNav";
 export { useAdminIdentity } from "./useAdminIdentity";
 export { PageLink } from "./PageLink";

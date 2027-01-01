@@ -1,5 +1,6 @@
 // app/_kit/shell.messages.ts
-// AA-994 — the admin shell's messages (topbar, sidebar, bottom nav, command palette, markdown view). English is the
+// AA-994 — the admin shell's messages (the start page link, the Apps list, the bell, the command palette, the markdown
+// view); the kit has the text of the sidebar, the top bar and the bottom bar itself (AA-1297). English is the
 // source; the Vietnamese side must carry every key (tsc). Dictionary files (`messages.ts`, `*.messages.ts`) are the only frontend files where Vietnamese may appear
 // (tests/unit/test_aa994_admin_i18n.py).
 
@@ -8,16 +9,8 @@ import { PRODUCT_NAME } from "../../lib/productName";
 
 export const SHELL_MESSAGES = defineMessages(
   {
-    language: "Language",
-    openMenu: "Open navigation menu",
     searchPlaceholder: "Search tours, tenants, jobs…",
-    search: "Search",
     admin: "Admin",
-    themeLight: "Light",
-    themeDark: "Dark",
-    themeSystem: "System",
-    themeTitle: (current: string, next: string) => `Theme: ${current} — click for ${next}`,
-    themeAria: (current: string, next: string) => `Theme: ${current}. Switch to ${next}`,
     notifications: "Notifications",
     markAllRead: "Mark all read",
     noNotifications: "No notifications",
@@ -25,11 +18,9 @@ export const SHELL_MESSAGES = defineMessages(
     openToday: "Open Today",
     openNotification: (title: string) => `Open: ${title}`,
     // WCAG 2.5.3 (label in name, axe label-content-name-mismatch): a control's accessible name holds its visible
-    // words, in order. The account button shows the user's name; the bell shows the unread count; a nav item shows its
-    // label and its pending count.
-    accountMenuFor: (name: string) => `${name} — account menu`,
+    // words, in order. The bell shows the unread count; the kit puts `waiting` after a nav item's label.
     notificationsUnread: (count: string) => `Notifications, ${count} unread`,
-    navItemCount: (label: string, count: string) => `${label} ${count} waiting`,
+    waiting: (count: string) => `${count} waiting`,
     settings: "Settings",
     security: "Security",
     signOut: "Sign out",
@@ -38,14 +29,6 @@ export const SHELL_MESSAGES = defineMessages(
     logoAria: `Adventure Asia ${PRODUCT_NAME} — go to your start page`,
     adminSubtitle: PRODUCT_NAME,
     appsTitle: "Apps",
-    expandSidebar: "Expand sidebar",
-    collapseSidebar: "Collapse sidebar",
-    expandSidebarKey: "Expand sidebar ([)",
-    collapseSidebarKey: "Collapse sidebar ([)",
-    sidebarKey: "Collapse or expand the sidebar",
-    collapse: "Collapse",
-    showSection: (name: string) => `Show ${name}`,
-    hideSection: (name: string) => `Hide ${name}`,
     opensNewTab: (name: string) => `${name} (opens in a new tab)`,
     appBookingLabel: "Booking admin",
     appBookingHint: "AA-Booking staff admin (opens in a new tab; sign in with your CIS account until Cognito)",
@@ -53,11 +36,6 @@ export const SHELL_MESSAGES = defineMessages(
     appCountUnknown: (name: string) => `${name}, number waiting: not known`,
     appTripplannerLabel: "TripPlanner",
     appTripplannerHint: "TripPlanner public site (opens in a new tab)",
-    // BottomNav
-    primaryMobile: "Primary (mobile)",
-    // AA-1431: the phone menu button opens the whole menu of the role (its tabs only), never a "More" fold.
-    moreNavigation: "Open the menu",
-    more: "Menu",
     // CommandPalette
     globalSearch: "Global search",
     searchSource: "Tours, tenants, jobs",
@@ -84,25 +62,16 @@ export const SHELL_MESSAGES = defineMessages(
       `Diagram source (Mermaid)${why === "tooBig" ? ", too large to draw" : ", could not be drawn"}`,
   },
   {
-    language: "Ngôn ngữ",
-    openMenu: "Mở menu điều hướng",
     searchPlaceholder: "Tìm tour, tenant, job…",
-    search: "Tìm kiếm",
     admin: "Quản trị",
-    themeLight: "Sáng",
-    themeDark: "Tối",
-    themeSystem: "Theo hệ thống",
-    themeTitle: (current: string, next: string) => `Giao diện: ${current} — bấm để chuyển sang ${next}`,
-    themeAria: (current: string, next: string) => `Giao diện: ${current}. Chuyển sang ${next}`,
     notifications: "Thông báo",
     markAllRead: "Đánh dấu đã đọc hết",
     noNotifications: "Không có thông báo",
     viewAllNotifications: "Xem tất cả",
     openToday: "Mở Hôm nay",
     openNotification: (title: string) => `Mở: ${title}`,
-    accountMenuFor: (name: string) => `${name} — menu tài khoản`,
     notificationsUnread: (count: string) => `Thông báo, ${count} chưa đọc`,
-    navItemCount: (label: string, count: string) => `${label} ${count} đang chờ`,
+    waiting: (count: string) => `${count} đang chờ`,
     settings: "Cài đặt",
     security: "Bảo mật",
     signOut: "Đăng xuất",
@@ -110,14 +79,6 @@ export const SHELL_MESSAGES = defineMessages(
     logoAria: `Adventure Asia ${PRODUCT_NAME} — về trang bắt đầu của bạn`,
     adminSubtitle: PRODUCT_NAME,
     appsTitle: "Ứng dụng",
-    expandSidebar: "Mở rộng thanh bên",
-    collapseSidebar: "Thu gọn thanh bên",
-    expandSidebarKey: "Mở rộng thanh bên ([)",
-    collapseSidebarKey: "Thu gọn thanh bên ([)",
-    sidebarKey: "Thu gọn hoặc mở rộng thanh bên",
-    collapse: "Thu gọn",
-    showSection: (name: string) => `Hiện ${name}`,
-    hideSection: (name: string) => `Ẩn ${name}`,
     opensNewTab: (name: string) => `${name} (mở trong tab mới)`,
     appBookingLabel: "Booking admin",
     appBookingHint: "Trang quản trị nhân viên AA-Booking (mở trong tab mới; đăng nhập bằng tài khoản CIS cho tới khi có Cognito)",
@@ -125,9 +86,6 @@ export const SHELL_MESSAGES = defineMessages(
     appCountUnknown: (name: string) => `${name}, số việc đang chờ: chưa biết`,
     appTripplannerLabel: "TripPlanner",
     appTripplannerHint: "Trang công khai TripPlanner (mở trong tab mới)",
-    primaryMobile: "Điều hướng chính (di động)",
-    moreNavigation: "Mở menu",
-    more: "Menu",
     globalSearch: "Tìm kiếm toàn cục",
     searchSource: "Tour, tenant, job",
     retryAJob: "Chạy lại một job",

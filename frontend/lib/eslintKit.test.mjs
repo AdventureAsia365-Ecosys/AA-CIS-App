@@ -442,7 +442,7 @@ test("frontend eslint.config.mjs: kit preset at error on page code, the kit fold
   const coreCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "_kit", "core", "DataTable.tsx"));
   assert.equal(coreCfg.rules["aa-kit/no-raw-main"], undefined, "the kit core (DataTable, Modal, Drawer) is exempt");
   // AA-1228 (S300 audit P1-04): every path that renders UI is linted, the CIS-local kit parts and components/ too.
-  for (const file of [["app", "_kit", "AdminShell.tsx"], ["app", "_kit", "Sidebar.tsx"], ["components", "X.tsx"]]) {
+  for (const file of [["app", "_kit", "AdminShell.tsx"], ["app", "_kit", "SidebarApps.tsx"], ["components", "X.tsx"]]) {
     const cfg = await eslint.calculateConfigForFile(join(FRONTEND, ...file));
     for (const n of [...PRESETS.inline, "no-raw-form-control", "no-brand-object", "no-raw-spacing"]) {
       assert.deepEqual(cfg.rules[`aa-kit/${n}`], [2], `aa-kit/${n} on ${file.join("/")}`);

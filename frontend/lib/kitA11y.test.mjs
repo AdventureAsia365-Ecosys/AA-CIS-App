@@ -12,19 +12,18 @@
 //      elements left out);
 //   3. PageFrame: the <main> of both variants is position: relative (an sr-only child cannot grow the document);
 //   4. PageHeader: the kit's own layout CSS (text basis 420 px when description AND actions, stack below 768 px);
-//   5. CIS shell sidebar (app/_kit/Sidebar.tsx, not core): the Collapse toggle sits outside the scrolling part;
+//   5. CIS shell (app/_kit/AdminShell.tsx, not core): a configuration of the kit AppShell (AA-1297), and its Apps list;
 //   6. LangSwitch: each button's accessible name is its visible code (no aria-label), the endonym is its title
 //      (WCAG 2.5.3 label in name, axe label-content-name-mismatch; AA-1394).
-//   7. CIS admin shell (Topbar, Sidebar, NotificationsBell; not core) and the Photos page (AA-1393 axe follow-up): every
+//   7. CIS admin shell (its texts and the NotificationsBell; not core) and the Photos page (AA-1393 axe follow-up): every
 //      aria-label holds the control's visible words in order, checked the way axe does (tokens, contiguous), EN + VI;
 //      the Photos drop-downs are named and its in-text job links are underlined.
 //   8. AA-1230 (S300 audit P1-07): the DataTable loader is a role="status" region (axe aria-prohibited-attr), a blank
 //      header (an actions column) reads "Actions" to a screen reader (empty-table-header), the NavGroup header is 32 px
-//      or more (target-size), the CIS sidebar logo and items and the bottom nav items are links, and the bottom nav
-//      Review count sits after its label inside the name (label-content-name-mismatch).
+//      or more (target-size). Its links and counts of the sidebar and the bottom bar: kitAppShell.test.mjs.
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -254,18 +253,27 @@ test("a PageHeader with a description and actions is the stacking kind and loads
   assert.match(plain, /class="aa-page-header"/);
 });
 
-// ── 5. CIS shell sidebar (not core) ──────────────────────────────────────────────────────────────────────────────
+// ── 5. CIS shell ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-test("the CIS sidebar keeps the Collapse toggle outside the scrolling part", () => {
-  const src = readFileSync(join(FRONTEND, "app", "_kit", "Sidebar.tsx"), "utf8");
-  const aside = src.slice(src.indexOf("<aside"), src.indexOf("{/* Brand"));
-  assert.match(aside, /overflow: "hidden"/);
-  assert.doesNotMatch(aside, /overflowY: "auto"/);
-  const scroll = src.indexOf('data-testid="sidebar-scroll"');
-  assert.ok(scroll > 0, "a scrolling wrapper");
-  assert.match(src.slice(scroll, scroll + 200), /minHeight: 0, overflowY: "auto"/);
-  assert.ok(src.indexOf('data-testid="admin-nav"') > scroll && src.indexOf('data-testid="sidebar-apps"') > scroll);
-  assert.ok(src.indexOf('data-testid="sidebar-collapse"') > src.indexOf('data-testid="sidebar-apps"'));
+test("the CIS shell is a configuration of the kit AppShell: no sidebar, top bar or bottom bar of its own", () => {
+  for (const f of ["Sidebar.tsx", "Topbar.tsx", "BottomNav.tsx"]) assert.ok(!existsSync(join(FRONTEND, "app", "_kit", f)), f);
+  const css = readFileSync(join(FRONTEND, "app", "globals.css"), "utf8");
+  assert.doesNotMatch(css, /aa-(admin-sidebar|shell-sidebar|sidebar-|topbar|bottom-nav)|--kit-bottom-inset/, "its CSS went with it");
+  const shell = SHELL_SRC("AdminShell.tsx");
+  const at = ["<KitLinkProvider component={Link}>", "<AdminFrame>", "{children}"].map((x) => shell.indexOf(x));
+  assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], "the router's link is around the shell and the page");
+  // The hooks the browser tests read, and the stored fold state of today.
+  for (const id of ["admin-sidebar", "admin-nav", "sidebar-collapse", "admin-bottom-nav", "admin-sidebar-drawer", "cis-admin"]) {
+    assert.ok(shell.includes(`"${id}"`), id);
+  }
+  assert.match(SHELL_SRC("useAdminShell.tsx"), /id: navGroupId\(g\.label\)/, "the English label, in every language");
+});
+
+test("the Apps list stands outside the folding menu, with a name for screen readers", () => {
+  assert.match(SHELL_SRC("AdminShell.tsx"), /sidebarFoot=\{<SidebarApps \/>\}/);
+  const apps = SHELL_SRC("SidebarApps.tsx");
+  assert.match(apps, /role="group" aria-labelledby=\{titleId\}/);
+  assert.match(apps, /<div id=\{titleId\} data-kit-nav="row"[^>]*>\{t\("appsTitle"\)\}/);
 });
 
 // ── 6. LangSwitch ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -322,32 +330,14 @@ test("the word check matches axe on the findings it fixed (a name without the vi
 test("the shell's composed names hold the visible words first, in both languages", () => {
   for (const lang of ["en", "vi"]) {
     const m = SH[lang];
-    assert.ok(labelInName("Route Check Admin", m.accountMenuFor("Route Check Admin")), `account menu (${lang})`);
     for (const n of ["5", "99+"]) assert.ok(labelInName(n, m.notificationsUnread(n)), `bell ${n} (${lang})`);
-    assert.ok(labelInName("Review Queue 12", m.navItemCount("Review Queue", "12")), `nav item (${lang})`);
-    assert.ok(labelInName("12", m.navItemCount("Review Queue", "12")), `nav item in the icon rail (${lang})`);
+    // The kit's item name is the label and this, one space between (kitAppShell.test.mjs).
+    assert.ok(labelInName("Review Queue 12", `Review Queue ${m.waiting("12")}`), `nav item (${lang})`);
     assert.ok(labelInName(`Adventure Asia ${m.adminSubtitle}`, m.logoAria), `logo (${lang})`);
-    assert.ok(labelInName(m.collapse, m.collapseSidebar), `collapse (${lang})`);
   }
 });
 
-test("the topbar: the search pill is named by its words, the avatar initial is not a text node", () => {
-  const src = SHELL_SRC("Topbar.tsx");
-  const pill = src.slice(src.indexOf('className="aa-topbar-search"'), src.indexOf("</button>", src.indexOf('className="aa-topbar-search"')));
-  assert.doesNotMatch(pill, /aria-label=/, "the search pill takes its name from its visible words");
-  assert.match(pill, /<kbd aria-hidden="true"/);
-  assert.match(pill, /aria-keyshortcuts=/);
-  assert.match(src, /aria-label=\{t\("accountMenuFor", userName\)\}/);
-  assert.match(src, /className="aa-topbar-avatar" aria-hidden="true" data-initial=\{[^}]+\}[^>]*\/>/s);
-  assert.match(readFileSync(join(FRONTEND, "app", "globals.css"), "utf8"), /\.aa-topbar-avatar::before \{ content: attr\(data-initial\); \}/);
-});
-
-test("the sidebar and the bell put their visible count in the name", () => {
-  const side = SHELL_SRC("Sidebar.tsx");
-  assert.match(side, /aria-label=\{name\}/);
-  assert.match(side, /t\("navItemCount", label, badgeText\)/);
-  assert.match(side, /\{badge != null && " "\}/, "a space keeps the label and the count two words");
-  assert.match(side, /<img src=\{LOGO_SRC\} alt="" /);
+test("the bell puts its visible count in the name", () => {
   const bell = SHELL_SRC("NotificationsBell.tsx");
   assert.match(bell, /aria-label=\{unread > 0 \? t\("notificationsUnread", unreadText\) : t\("notifications"\)\}/);
 });
@@ -416,30 +406,4 @@ test("the nav group header is a 32 px target (WCAG 2.5.8), whatever padding an a
   assert.match(html, /min-height:32px/);
   assert.match(html, /box-sizing:border-box/);
   assert.match(html, /padding:14px 20px 4px/, "an app's padding still applies");
-});
-
-test("the CIS sidebar logo and nav items are links; an outside page is a plain same-tab <a>", () => {
-  const side = SHELL_SRC("Sidebar.tsx");
-  assert.match(side, /import Link from "next\/link";/);
-  assert.doesNotMatch(side, /useRouter|router\.push/, "no router push behind a button");
-  assert.match(side, /<Link\s+href=\{landingPage\(role\)\}/);
-  assert.match(side, /return external \? <a href=\{href\} \{\.\.\.rest\} \/> : <Link href=\{href\} \{\.\.\.rest\} \/>;/);
-  assert.match(side, /<NavAnchor\s+external=\{entry\.external\}\s+href=\{entry\.href\}/);
-  assert.doesNotMatch(side.slice(side.indexOf("<NavAnchor")), /^\s*target=/m, "an outside nav item opens in the same tab");
-  const css = readFileSync(join(FRONTEND, "app", "globals.css"), "utf8");
-  assert.match(css, /\.aa-shell-sidebar\[data-collapsed="true"\] nav a,/, "the icon rail centres link items too");
-});
-
-test("the bottom nav items are links and the Review count follows its label inside the name", () => {
-  const src = SHELL_SRC("BottomNav.tsx");
-  assert.match(src, /<Link\s+key=\{it\.href\}\s+href=\{it\.href\}/);
-  assert.doesNotMatch(src, /router\.push/);
-  assert.match(src, /aria-label=\{count \? t\("navItemCount", label, count\) : undefined\}/);
-  const order = ["{label}</span>", '{count && " "}', "{count && <span"].map((x) => src.indexOf(x));
-  assert.ok(order.every((i) => i > 0) && order[0] < order[1] && order[1] < order[2], "label, space, count in DOM order");
-  for (const lang of ["en", "vi"]) {
-    const m = SH[lang];
-    assert.ok(labelInName("Review 12", m.navItemCount("Review", "12")), `bottom nav (${lang})`);
-    assert.ok(labelInName(m.more, m.moreNavigation), `more (${lang})`);
-  }
 });

@@ -12,13 +12,13 @@
 // AA-816 (C4) — Cognito sessions: revoke the refresh token first (/oauth2/revoke also invalidates
 // the access tokens issued from it), drop the BFF verify-cache entry, clear every session cookie
 // (cis_staff_rt at its own /api/auth path), then answer with the Cognito /logout URL. The browser must
-// navigate there (Topbar uses window.location): it clears the managed-login session cookie, which
+// navigate there (app/_kit/useAdminShell.tsx uses window.location): it clears the managed-login session cookie, which
 // otherwise signs the user straight back in for up to an hour (ADR 0006 §7). Cognito then returns to
 // /login, which never auto-redirects. A legacy session gets { redirect: "/login" }.
 //
 // AA-816 (cutover prep, S244) — same-origin check first, like AA-Booking /api/auth/logout: another site must
 // not be able to sign staff out (logout CSRF). A cross-site POST gets 403 and changes nothing (no revoke, no
-// cookie cleared). The Topbar only follows a redirect of the two shapes above (lib/staffLogout.ts).
+// cookie cleared). The shell only follows a redirect of the two shapes above (lib/staffLogout.ts).
 //
 // AA-1035 follow-up (S268) — signing out ends the member's own open view-as sessions at once (CIS GET
 // /admin/view-as/sessions?open_only=true, then POST .../end for each of the member's own: one tenant.view_as_ended

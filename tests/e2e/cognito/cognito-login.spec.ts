@@ -151,7 +151,7 @@ test.describe('AA-816 — Cognito email-code sign-in (production host)', () => {
 
     // ── 5. Sign out → Cognito /logout → /login ──
     await account.click();
-    await page.getByRole('button', { name: 'Sign out' }).click({ timeout: 5000 });
+    await page.getByRole('menuitem', { name: 'Sign out' }).click({ timeout: 5000 });
     await page.waitForURL((u) => u.origin === CIS_PROD_ORIGIN && u.pathname === '/login', { timeout: 30000 });
     await shot(page, '05-after-sign-out');
     const after = await page.context().cookies(CIS_PROD_ORIGIN);

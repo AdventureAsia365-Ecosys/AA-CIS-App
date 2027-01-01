@@ -31,11 +31,6 @@
       },
       {
         "rule": "label-content-name-mismatch",
-        "hash": "aa92a8729de02c69",
-        "selector": ".aa-topbar-search"
-      },
-      {
-        "rule": "label-content-name-mismatch",
         "hash": "c5a9f004beb92776",
         "selector": "button[title]"
       },
