@@ -420,8 +420,9 @@ TENANT_CHECKLIST: tuple[ChecklistItem, ...] = (
                   "whose DB rows the apply deletes)",
                   "runbook section 4: copy the list from the approved DRY RUN, remove each object after the apply"),
     ChecklistItem("AA-CIS (operator)", "retention archives s3://<bronze>/archive/{llm_call_log,"
-                  "tenant_api_usage,job,decision_log,acp_output_rules}/ (gzipped JSONL rows that still carry the "
-                  "tenant id; acp_output_rules, dropped by CIS 590: platform rows only when archived)",
+                  "tenant_api_usage,job,decision_log,acp_output_rules,pipeline_lessons}/ (gzipped JSONL rows that "
+                  "still carry the tenant id; dropped by CIS 590: acp_output_rules held platform rows only, "
+                  "pipeline_lessons has no tenant id, so search its text and batch for the tenant's tours)",
                   "runbook section 4: scan for the tenant id (S3 Select), then rewrite or remove the object, or "
                   "record the decision to keep it until its lifecycle expiry"),
     ChecklistItem("AA-CIS (operator)", "golden-set fixture and score files under bronze "
