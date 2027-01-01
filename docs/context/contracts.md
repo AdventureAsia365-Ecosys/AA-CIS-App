@@ -304,7 +304,9 @@ negative entries), then the pilot fence, E2E caps, custom role and `staff_mfa.ch
 never-linked or inactive row: 200 `access: none` (CIS cannot tell "never signed in" without the e-mail lookup, so it
 never answers `link_required`); the MFA rule: `access: mfa_required`. **Queues** are the My work tiles
 (`tiles_for`, so the business owner never gets `ops_open_problems`) whose keys are in the registry
-`docs/contracts/rules/workqueue.registry.v1.json` (byte copy of the root), each counted by its tile counter in one
+`docs/contracts/rules/workqueue.registry.v1.json` (byte copy of the root) and whose page is one of the person's tabs
+(AA-1390: `role_tabs.session_matrix`, so the business owner's hidden tabs count too; map `QUEUE_TABS`, a page outside
+the tabs is always kept, an unreadable setting serves the seed; My work itself does not narrow by tab), each counted by its tile counter in one
 READ ONLY transaction (`statement_timeout` 1500 ms, a savepoint per counter; a failed counter answers
 `available: false`, never 0; one 1.8 s deadline for every counter of a request, a counter that would start after it
 answers `available: false`). Switches: the admin settings `cis.platform.workqueue.serve_enabled`, `.serve_per_minute`,
