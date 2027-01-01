@@ -1167,6 +1167,10 @@
     "capability": "tenant.read|tenant.book.account.read|billing.read",
     "module": "api.routers.admin"
   },
+  "GET /admin/today/peers": {
+    "capability": "notifications.read",
+    "module": "api.routers.admin_today"
+  },
   "GET /admin/tour-imports/{job_id}": {
     "capability": "content.write",
     "module": "api.routers.admin_pipeline"

@@ -102,6 +102,8 @@ from api.routers.admin_waves import router as admin_waves_router  # AA-727 — r
 from api.routers.admin_content_quality import router as admin_content_quality_router  # AA-769
 from api.routers.admin_tenant_compliance import router as admin_tenant_compliance_router  # AA-1039 R6
 from api.routers.admin_my_work import router as admin_my_work_router  # AA-1156
+from api.routers.admin_today import router as admin_today_router
+from api.services import workqueue_peers  # AA-1390
 from api.routers.admin_tenant360 import router as admin_tenant360_router  # AA-766
 from api.routers.admin_view_as import router as admin_view_as_router  # AA-1035 R2 slice 2 — view as tenant
 from api.routers.admin_session import router as admin_session_router  # AA-1127 C3 — /admin/session read-only hint
@@ -267,6 +269,7 @@ async def lifespan(app: FastAPI):
 
     # S263 review: the stop also flushes the ops log events counted since the last tick (bounded, 5 s).
     await stop_ops_metrics_sampler(ops_metrics_task, pool=pool)
+    await workqueue_peers.RELAY.aclose()
     await stop_cis_staff_jwks_prefetch(identity_prefetch_task)
     await stop_m2m_jwks_prefetch(m2m_prefetch_task)
     await stop_partner_jwks_prefetch(partner_prefetch_task)
@@ -478,6 +481,7 @@ app.include_router(admin_search_router)  # AA-752 — GET /admin/search (global 
 app.include_router(admin_waves_router)  # AA-727 — /admin/waves (expected set, report, check)
 app.include_router(admin_content_quality_router)  # AA-769 — /admin/content-quality (T2/T9 quality, place cards)
 app.include_router(admin_tenant_compliance_router)  # AA-1039 R6 — /admin/tenant-qa/compliance (d20 / d21 flags)
+app.include_router(admin_today_router)  # AA-1390 — GET /admin/today/peers (what waits in the other apps)
 app.include_router(admin_my_work_router)  # AA-1156 — GET /admin/my-work/summary (content queues of the caller's role)
 app.include_router(admin_tenant360_router)  # AA-766 — /admin/tenants/{id}/{cost,quality,markets}
 app.include_router(photos_public_router)  # AA-708 — /content/photos/{id} (public image redirect)
