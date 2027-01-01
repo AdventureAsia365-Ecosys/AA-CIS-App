@@ -110,7 +110,7 @@
       "sha256": "f802bca9950d85eacf67cc9ae09aadbc0dd27eb771cfaa6aa761c16adaca3b21"
     },
     "KitGalleryShell.tsx": {
-      "sha256": "9f905fd7f769405f24fccbbf9eed40e85f3b903e3e71c251dd6cf5a43bef6d4c"
+      "sha256": "1541e7ebcb16c4963318f2938323cb964cb1821cb8e0c7aee081c28d78f03cf3"
     },
     "KitLink.tsx": {
       "sha256": "c74b46876293f2a9ceb6b2ef9c480e274612874a5fa6af9cf45f2a382f3c50c6"
@@ -200,7 +200,7 @@
       "sha256": "bbee829f1dec009d2897865c0d2d3a3a425eb9b7cf20ac45cd711bc889c853bd"
     },
     "SideNav.tsx": {
-      "sha256": "fed82fe71e5e2b94d940205e98abbbbbd130e621ded18b03959c0260b448ffef"
+      "sha256": "f305a99c2614f2bb31ab378c8622b4042f88f3767aa52278a440349ebb399467"
     },
     "Sparkline.tsx": {
       "sha256": "757332527c58e30867ed5ae99d11d87594ada70b834807785f49fca5290cd176"
@@ -404,7 +404,7 @@
       "sha256": "a636f93411e69cc8cd195aa0fe70141b6be83f2100e92d237391762731308429"
     },
     "sideNav.ts": {
-      "sha256": "00a4d458342eb7fa5edf5f13b5ebdf9a0c83a359ae6d4b9b577f7528e4b12edf"
+      "sha256": "3d145d84a56ae5a14b6108fb3fa602852a7ad82f742979a807dde778b0e69982"
     },
     "sidebarStore.ts": {
       "sha256": "dba86f9478c51e7398efcd4120618fe59f3bc5ea7597229ff6b7c228de6ce06b"

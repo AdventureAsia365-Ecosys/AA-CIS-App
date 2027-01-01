@@ -45,7 +45,7 @@ function useDemoSections(): ShellSection[] {
 /** A slot's two lines of text; the rail has no room for them. */
 function SlotText({ name, detail }: { name: string; detail: string }) {
   return (
-    <div data-kit-nav="label" style={{ padding: "9px 12px", borderRadius: RADIUS.md, background: K.sidePanel, color: K.sideTitle, fontSize: TYPE.small }}>
+    <div data-kit-nav="label" style={{ padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: RADIUS.md, background: K.sidePanel, color: K.sideTitle, fontSize: TYPE.small }}>
       <div style={{ fontWeight: 600 }}>{name}</div>
       <div style={{ fontSize: TYPE.caption, color: K.sideText2 }}>{detail}</div>
     </div>

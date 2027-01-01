@@ -99,7 +99,7 @@ export function sectionGap(section: ShellSection, prev: ShellSection | undefined
 // first paint (sidebarStore.ts), so a collapsed sidebar never flashes wide. Layout constants of the kit, not limits.
 
 /** Up to this width (px) a `forceRail` sidebar is the icon rail whatever is stored. */
-export const FORCED_RAIL_MAX = 1199;
+export const FORCED_RAIL_MAX = 1199;   // technical-constant: a layout breakpoint, like the drawer's 768 and 900
 const SIDE = '[data-kit-nav="side"]';
 
 /** The icon rail's look for the sidebars `side` selects. !important: a part may carry an inline display. */
@@ -131,7 +131,9 @@ export const SIDE_NAV_CSS = `${SIDE} {
   display: flex; flex-direction: column; gap: 24px; flex-shrink: 0; box-sizing: border-box; overflow: hidden;
   width: 236px; height: 100vh; max-height: 100%; padding: 22px 14px 24px; transition: width .18s ease;
 }
-${SIDE} [data-kit-nav="row"] { display: flex; align-items: center; gap: 10px; }
+${SIDE} [data-kit-nav="row"] {
+  display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 7px;
+}
 ${SIDE} [data-kit-nav="dot"], ${SIDE} [data-kit-nav="close"] { display: none; }
 ${SIDE} [data-kit-nav="section"][data-gap="tight"] { margin-top: 6px; }
 ${SIDE} [data-kit-nav="section"][data-gap="wide"] { margin-top: 16px; }
