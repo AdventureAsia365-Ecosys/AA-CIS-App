@@ -15,6 +15,7 @@
 import { flexRender, type Header } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import type { CellPadding } from "./density";
 import { KIT_MESSAGES } from "./kit.messages";
 import { K, SPACE, TYPE } from "./tokens";
 import { useT } from "./useI18n";
@@ -100,11 +101,11 @@ function HeaderWords<T>({ header, direction }: { header: Header<T, unknown>; dir
 }
 
 /** One <th> of the column header row. */
-export function HeaderCell<T>({ header, align, padX, position }: {
+export function HeaderCell<T>({ header, align, pad, position }: {
   header: Header<T, unknown>;
   align: "left" | "right";
-  /** The cell's side padding in px. */
-  padX: number;
+  /** The table's cell padding (density.ts cellPadding). */
+  pad: CellPadding;
   /** Sticky or not (the table decides). */
   position: CSSProperties;
 }) {
@@ -120,7 +121,7 @@ export function HeaderCell<T>({ header, align, padX, position }: {
       aria-sort={sorted ? ARIA_SORT[sorted] : undefined}
       onClick={canSort ? onClick : undefined}
       style={{
-        padding: `10px ${padX}px`,
+        padding: `${pad.headY} ${pad.x}`,
         fontSize: TYPE.caption,
         // S308 v2: a sunken header band in sentence case (no upper case tracking).
         fontWeight: 600,

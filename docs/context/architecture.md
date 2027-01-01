@@ -237,7 +237,7 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     ShellFrame with `main="page"`; `Sidebar`, `Topbar`, `BottomNav`, `AdminPalette` (the pages, the search and the actions given to the kit palette), `SessionKeepAlive`), `adminNav.tsx`, `useAdminIdentity.ts`,
     `useReviewPendingCount.ts`, `chart.ts` (`CHART_TOOLTIP`, the recharts tooltip style, moved out of `adminUi.tsx`
     in AA-994 S6b), and `theme.ts` / `useTheme.ts` (the core store and hooks bound to `cis_theme`; the
-    root layout's restore script is `themeStore.restoreScript`). Pages import the barrel `app/_kit` (which re-exports
+    root layout's restore script is `themeStore.restoreScript`), and `density.ts` (the core store of the table density bound to `cis_density`, [reference](kit-density.md)). Pages import the barrel `app/_kit` (which re-exports
     core), never `core/` directly; only the root layout and the login form import core files directly (server
     layout, light login bundle); a `messages.ts` may import `defineMessages` from `core/i18n`. `KX`
     (`app/_kit/adminTokens.ts`, AA-1006) names the few `--aa-*` colours the admin draws that core `K` does not

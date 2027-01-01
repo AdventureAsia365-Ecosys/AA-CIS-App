@@ -12,6 +12,7 @@ import { KIT_VIETNAMESE_FONT_CLASS } from "./_kit/core/fontsVietnamese";
 import { Providers } from "./_kit/core/Providers";
 import { WebVitalsReporter } from "./_kit/core/WebVitalsReporter";
 import { themeStore } from "./_kit/theme";
+import { densityStore } from "./_kit/density";
 import { langStore } from "./_kit/i18n";
 import { NONCE_HEADER } from "@/lib/securityHeaders";
 import { PRODUCT_NAME } from "../lib/productName";
@@ -28,7 +29,7 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
   return (
-    // The head scripts set data-theme / data-sidebar / lang before paint, so <html> attributes may differ from the
+    // The head scripts set data-theme / data-sidebar / data-density / lang before paint, so <html> attributes may differ from the
     // server HTML on purpose.
     <html lang="en" data-theme="light" className={`${KIT_FONT_CLASS} ${KIT_VIETNAMESE_FONT_CLASS}`} suppressHydrationWarning>
       <head>
@@ -57,6 +58,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           })();
         `}} />
 
+        {/* AA-1295 — table density restore: <html data-density> from localStorage.cis_density, before paint. Its argument
+            is the app's default ("comfortable" when none is given). */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: densityStore.restoreScript() }} />
       </head>
       <body style={{ margin: 0 }}>
         {/* AA-662: app-wide react-query provider (client entry point) around all routes. */}
