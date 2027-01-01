@@ -26,7 +26,7 @@ def _registry() -> dict:
 
 
 def _tab_of(path: str):
-    """frontend/lib/roleTabs.ts tabOf: the page a menu item follows, else the longest tab that is the path or a parent."""
+    """frontend/lib/roleTabs.ts tabOf: the page a menu item follows, else the longest tab at or above the path."""
     src = (ROOT / "frontend/lib/adminIa.ts").read_text()
     items = ITEM_RE.findall(src[src.index("export const ADMIN_IA"):])
     assert not any("also:" in rest for _, rest in items), "a tab has sub-pages (also): teach this test the rule"
@@ -94,11 +94,13 @@ def test_the_business_owners_hidden_tabs_count(env, stored):  # noqa: F811
 
 
 @pytest.mark.parametrize("value", [RuntimeError("no database"), ["not", "a", "matrix"]], ids=["unreadable", "bad"])
-def test_an_unreadable_setting_serves_the_seed_never_every_tab(env, stored, value):  # noqa: F811
-    stored[role_tabs.KEY] = {"tenant_qa": list(role_tabs.TABS)}
-    everything = _served(env, "tenant_qa")
+def test_an_unreadable_setting_serves_the_seed_never_every_tab(env, stored, monkeypatch, value):  # noqa: F811
+    """The shipped seed hides no served queue, so a narrower one stands in: only then do the two fallbacks differ."""
+    stored[role_tabs.KEY] = {"content_lead": list(role_tabs.TABS)}
+    everything = _served(env, "content_lead")
+    assert not set(everything) <= UNTABBED | {"tours_without_cover"}
     wc.LIMITER.clear()
+    seed = {**role_tabs.default_matrix(), "content_lead": ["photos"]}
+    monkeypatch.setattr(role_tabs, "default_matrix", lambda: seed)
     stored[role_tabs.KEY] = value
-    seed = role_tabs.default_matrix()["tenant_qa"]
-    assert _served(env, "tenant_qa") == [k for k in everything if wc.visible(k, seed)]
-    assert not wc.visible("ops_open_problems", seed)
+    assert _served(env, "content_lead") == [k for k in everything if wc.visible(k, ["photos"])]
