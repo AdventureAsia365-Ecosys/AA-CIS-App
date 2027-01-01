@@ -43,3 +43,5 @@ this relay (CIS 591). Code of this note: `api/services/workqueue_peers.py`, `api
 - The CRM joins when its registry block has keys: the reader, `BOOKING_QUEUES` and the sidebar each need that app then
   (`lib/peerRows.test.mjs` fails as a reminder).
 - Outside dev / test / local the relay stays off until root ADR 0025 Phase B.
+- After the live check (01/01/2027): the admin proxy forwarded only Content-Type, so the browser never saw the route's
+  `no-store`. `frontend/lib/upstreamHeaders.ts` now keeps an upstream `no-store` and still drops any other Cache-Control.
