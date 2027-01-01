@@ -414,7 +414,7 @@ test("wiring: every write route checks same origin first and nothing secret is l
 });
 
 test("links: the account menu and the mfa_required notice open the Security page", () => {
-  assert.match(read("app/_kit/Topbar.tsx"), /window\.location\.assign\("\/security"\)/);
+  assert.match(read("app/_kit/useAdminShell.tsx"), /href: "\/security", open: "app"/);
   assert.match(read("app/login/LoginForm.tsx"), /initialError === "errMfaRequired"[\s\S]{0,200}href="\/security"/);
 });
 

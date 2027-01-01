@@ -3,12 +3,11 @@
 // AA-752 — the single admin shell. The admin layout (app/admin/layout.tsx) renders it once around
 // every admin page; no page renders a sidebar itself any more.
 //
-// AA-1008 (S6e, root ADR 0016 decision 1): the frame is the kit core ShellFrame; this file is the CIS
-// configuration of it. Layout: [Sidebar | (Topbar over the page content)]. Every page renders the kit
-// AdminMain / PageFrame (the standard padding, phone rule and its own scroll), which is the scroll region
-// (`main="page"`). Below 768px the ShellFrame turns the sidebar into an off-canvas drawer opened by the
-// topbar ☰ or the BottomNav "More", with the backdrop and Esc; the fixed BottomNav appears (globals.css).
-// The ⌘K / Ctrl K palette state is the ShellFrame's too.
+// AA-1297: the kit draws the shell (core AppShell: the sidebar, the top bar with the account menu, the phone's bottom bar,
+// in the ShellFrame); this file passes the CIS configuration. The menu, the crumb and the account are in
+// useAdminShell.tsx; what only CIS has stands in slots: the Apps list (SidebarApps), the bell, the view-as banner and the
+// palette. Every page renders the kit PageFrame, which is the scroll region (`main="page"`). KitLinkProvider is around
+// all of it: a kit link, in the menu or on a page, moves through the Next router instead of loading the app again.
 //
 // AA-994: the shell renders the one I18nProvider of the admin (language from the `cis_lang` cookie, English by
 // default), so the topbar switch changes the text of the shell and of every page below it.
@@ -23,24 +22,32 @@
 // language) through the kit PageIaProvider, so a PageHeader without `title` says what the nav and the top bar crumb
 // say; the tab's app name is the one product name (lib/productName.ts).
 
-import { Sidebar } from "./Sidebar";
-import { Topbar } from "./Topbar";
-import { BottomNav } from "./BottomNav";
+import { useCallback } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { PRODUCT_NAME } from "../../lib/productName";
+import { navLabelIn, pageSection, pageTitle } from "./adminNav";
 import { AdminPalette } from "./AdminPalette";
-import { SessionKeepAlive } from "./SessionKeepAlive";
-import { ShellFrame } from "./core/ShellFrame";
+import { AppShell } from "./core/AppShell";
+import type { Lang } from "./core/i18n";
+import { KitLinkProvider } from "./core/KitLink";
+import { PageIaProvider } from "./core/PageHeaderParts";
 import { ReadOnlyProvider } from "./core/ReadOnly";
 import { ToastProvider } from "./core/Toast";
-import { PageIaProvider } from "./core/PageHeaderParts";
-import { usePathname } from "next/navigation";
-import { useCallback } from "react";
-import { navLabelIn, pageSection, pageTitle } from "./adminNav";
-import { PRODUCT_NAME } from "../../lib/productName";
-import type { Lang } from "./core/i18n";
-import { I18nProvider } from "./core/useI18n";
+import { I18nProvider, useT } from "./core/useI18n";
+import { densityStore } from "./density";
 import { langStore } from "./i18n";
-import { useSessionAccess } from "./useSessionAccess";
+import { NotificationsBell } from "./NotificationsBell";
+import { SessionKeepAlive } from "./SessionKeepAlive";
+import { SHELL_MESSAGES } from "./shell.messages";
+import { SidebarApps } from "./SidebarApps";
 import { StaffViewAsBanner } from "./StaffViewAsBanner";
+import { themeStore } from "./theme";
+import { useAdminAccount, useAdminNav } from "./useAdminShell";
+import { useSessionAccess } from "./useSessionAccess";
+
+// The names the browser tests read.
+const TEST_IDS = { side: "admin-sidebar", nav: "admin-nav", collapse: "sidebar-collapse", bottom: "admin-bottom-nav" };
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { readOnly } = useSessionAccess();
@@ -49,22 +56,39 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <ReadOnlyProvider readOnly={readOnly}>
         {/* AA-816: refreshes a Cognito session while the page stays open (no-op for legacy). */}
         <SessionKeepAlive />
-        <ShellFrame
-          drawerBelow={768}
-          main="page"
-          appName={PRODUCT_NAME}
-          sidebarId="admin-sidebar-drawer"
-          sidebar={(c) => <Sidebar drawerOpen={c.drawerOpen} onNavigate={c.closeDrawer} />}
-          topbar={(c) => <Topbar onOpenSearch={c.openPalette} onOpenMenu={c.openDrawer} />}
-          banner={() => <StaffViewAsBanner />}
-          bottomNav={(c) => <BottomNav onOpenMore={c.openDrawer} />}
-          palette={(c) => <AdminPalette open={c.paletteOpen} onClose={c.closePalette} />}
-        >
+        <KitLinkProvider component={Link}>
           {/* The page renders the kit AdminMain as its frame and scroll region (never a hand-written <main>). */}
-          <ToastProvider><AdminPageIa>{children}</AdminPageIa></ToastProvider>
-        </ShellFrame>
+          <AdminFrame><ToastProvider><AdminPageIa>{children}</AdminPageIa></ToastProvider></AdminFrame>
+        </KitLinkProvider>
       </ReadOnlyProvider>
     </I18nProvider>
+  );
+}
+
+/** The kit shell with the CIS menu, account and slots. Inside the I18nProvider: its texts follow the language. */
+function AdminFrame({ children }: { children: React.ReactNode }) {
+  const nav = useAdminNav();
+  const account = useAdminAccount();
+  const t = useT(SHELL_MESSAGES);
+  return (
+    <AppShell
+      {...nav}
+      account={account}
+      appName={PRODUCT_NAME}
+      main="page"
+      navScope="cis-admin"
+      sidebarId="admin-sidebar-drawer"
+      sidebarFoot={<SidebarApps />}
+      searchLabel={t("searchPlaceholder")}
+      tools={<NotificationsBell />}
+      theme={themeStore}
+      density={densityStore}
+      banner={() => <StaffViewAsBanner />}
+      palette={(c) => <AdminPalette open={c.paletteOpen} onClose={c.closePalette} />}
+      testIds={TEST_IDS}
+    >
+      {children}
+    </AppShell>
   );
 }
 

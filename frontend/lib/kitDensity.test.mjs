@@ -180,5 +180,5 @@ test("the CIS admin sets the density before paint and has its own key", () => {
   const app = (p) => readFileSync(join(FRONTEND, "app", p), "utf8");
   assert.match(app("_kit/density.ts"), /storageKey: "cis_density"/);
   assert.match(app("layout.tsx"), /<head>[\s\S]*nonce=\{nonce\}[^>]*densityStore\.restoreScript\([\s\S]*<\/head>/);
-  assert.match(app("_kit/Topbar.tsx"), /<DensityToggle \/>/);
+  assert.match(app("_kit/AdminShell.tsx"), /density=\{densityStore\}/);
 });

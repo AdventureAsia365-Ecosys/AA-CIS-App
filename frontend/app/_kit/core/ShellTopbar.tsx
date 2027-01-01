@@ -111,13 +111,13 @@ function SearchBox({ label, testId }: { label: string; testId?: string }) {
       aria-keyshortcuts="Control+K Meta+K"
       style={{
         display: undefined,   // in the CSS: a phone has the icon instead
-        alignItems: "center", gap: SPACE.sm, maxWidth: 420, minWidth: 0, padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: RADIUS.pill,
+        alignItems: "center", gap: SPACE.sm, maxWidth: 420, minWidth: 0, overflow: "hidden", padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: RADIUS.pill,
         border: `1px solid ${K.line}`, background: K.bg, color: K.muted, fontFamily: sans, fontSize: TYPE.small,
       }}
     >
       <Search size={15} style={{ flexShrink: 0 }} />
       <span style={{ flex: 1, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
-      <kbd aria-hidden="true" style={{
+      <kbd aria-hidden="true" data-kit-top="key" style={{
         fontFamily: sans, fontSize: TYPE.caption, color: K.muted, border: `1px solid ${K.line}`, borderRadius: RADIUS.sm,
         padding: `0 ${SPACE.sm}`, background: K.card, flexShrink: 0,
       }}>{mac ? "⌘K" : "Ctrl K"}</kbd>

@@ -74,7 +74,7 @@ every key without Ctrl or ⌘, `?` too; Ctrl K and its action "Keyboard shortcut
 | What | Where |
 |---|---|
 | Pages of the role's menu, the search (`GET /admin/search`), the action "Retry a job" | `app/_kit/AdminPalette.tsx`, `lib/adminSearch.ts` |
-| `[` folds the sidebar | `app/_kit/Sidebar.tsx` |
+| `[` folds the sidebar | the kit SideNav (`app/_kit/core/SideNav.tsx`) |
 | J, K: next and previous record (Compliance, Supply copy) or finding (Review Queue) | `admin/_components/ReviewPanel.tsx`, `admin/review/useFindingNav.ts` |
 | A, R: move to the approve and the reject control | `admin/_components/DecisionKeys.tsx` |
 

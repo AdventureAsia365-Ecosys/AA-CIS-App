@@ -366,7 +366,7 @@ for (const [lang, width, height, theme] of LOOKS) {
       await expect(place(page)).toHaveText(lang === "en" ? "1 of 3" : "1 trên 3", { timeout: 20_000 });
       await expect(bar(page).getByText(lang === "en" ? "J next · K previous" : "J tới · K lùi")).toHaveCount(width > 767 ? 1 : 0);
       await expect(move(page, "Next").or(bar(page).getByRole("button", { name: "Tiếp" }))).toBeInViewport({ ratio: 1 });
-      const nav = page.locator(".aa-bottom-nav");
+      const nav = page.getByTestId("admin-bottom-nav");
       if (name === "supply" && width < 768) {
         const [barBox, navBox] = [await bar(page).boundingBox(), await nav.boundingBox()];
         expect(barBox!.y + barBox!.height, "above the phone navigation").toBeLessThanOrEqual(navBox!.y);

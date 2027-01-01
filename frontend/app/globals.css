@@ -10,8 +10,8 @@
 /* ──────────────────────────────────────────────────────────────────────────
    AA-601 part B — admin dark theme (CIS-local part).
 
-   Resolution order (handled by layout.tsx's restore script + the Topbar
-   toggle; localStorage key `cis_theme`):
+   Resolution order (handled by layout.tsx's restore script + the top bar's
+   switch; localStorage key `cis_theme`):
      - no stored choice  → follow `prefers-color-scheme`
      - 'light' | 'dark'  → that explicit choice wins
    The resolved value is written to <html data-theme="light|dark"> before paint,
@@ -121,12 +121,12 @@ body {
 
 @media (max-width: 767px) {
   /* AA-752 — the shell's topbar is in-flow now (no fixed hamburger), so the old 56px top gap is
-     gone; the bottom padding clears the fixed BottomNav so page content is never hidden behind it. */
+     gone; the bottom padding clears the fixed bottom bar so page content is never hidden behind it. */
   .aa-admin-main {
     padding: 16px 16px 84px !important;
   }
   /* S252 — the kit AdminMain "split" frame (sticky header band + body) has no padding of its own; only the
-     BottomNav gap. Its AdminPaneHeader / AdminPaneBody (and any `.aa-admin-pane-x` band) take the 16px phone
+     bottom bar's gap. Its AdminPaneHeader / AdminPaneBody (and any `.aa-admin-pane-x` band) take the 16px phone
      inset, so a split page never stacks 16 + 32px on each side. */
   .aa-admin-split {
     padding: 0 0 84px !important;
@@ -144,12 +144,6 @@ body {
     padding-bottom: 24px !important;
   }
 
-  /* AA-752 — the drawer is always the full expanded width on phones, even when the desktop rail is
-     collapsed (the collapsed 68px inline width would make a useless drawer). */
-  .aa-admin-sidebar {
-    width: 264px !important;
-    padding: 22px 14px 24px !important;
-  }
   /* The Social Content split (sub-nav + body) already stacks via its own rule at 980px. */
 
   /* AA-601 (feedback 1) — the atom-curation inner split (tour list 280px + body) kept a fixed
@@ -163,84 +157,7 @@ body {
   .aa-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
-
-  /* AA-752 — the phone drawer always shows full labels + group titles, even when the desktop rail
-     is collapsed (its own CSS below hides them off `data-collapsed`). Reset that here, and center
-     nothing — the drawer is a full-width panel. */
-  .aa-shell-sidebar .aa-sidebar-label,
-  .aa-shell-sidebar .aa-sidebar-group-title {
-    display: block !important;
-  }
-  .aa-shell-sidebar .aa-sidebar-badge-pill { display: grid !important; }
-  .aa-shell-sidebar .aa-sidebar-badge-dot { display: none !important; }
 }
-
-/* ──────────────────────────────────────────────────────────────────────────
-   AA-752 — admin shell: collapsible sidebar presentation, phone bottom nav,
-   and the topbar's mobile/desktop element swap. Media queries + attribute
-   selectors cannot be inline styles, so they live here (no Tailwind classes).
-   ────────────────────────────────────────────────────────────────────────── */
-
-/* Collapsed desktop rail: hide the text labels + group titles + the inline badge pill, show the
-   small on-icon badge dot instead, and center every row. The <aside> keeps its 68px inline width. */
-.aa-shell-sidebar[data-collapsed="true"] .aa-sidebar-label,
-.aa-shell-sidebar[data-collapsed="true"] .aa-sidebar-group-title,
-.aa-shell-sidebar[data-collapsed="true"] .aa-sidebar-badge-pill {
-  display: none;
-}
-.aa-shell-sidebar[data-collapsed="true"] .aa-sidebar-badge-dot {
-  display: grid;
-}
-.aa-shell-sidebar[data-collapsed="true"] nav button,
-.aa-shell-sidebar[data-collapsed="true"] nav a,
-.aa-shell-sidebar[data-collapsed="true"] > div:last-child button,
-.aa-shell-sidebar[data-collapsed="true"] > div:first-child button,
-.aa-shell-sidebar[data-collapsed="true"] > div:first-child a,
-.aa-shell-sidebar[data-collapsed="true"] [data-testid^="sidebar-app-"] {
-  justify-content: center;
-}
-
-/* Phone bottom navigation — fixed, hidden ≥ 768px. */
-.aa-bottom-nav { display: none; }
-
-@media (max-width: 767px) {
-  .aa-bottom-nav {
-    display: flex;
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 900;
-    height: 60px;
-    background: var(--aa-card);
-    border-top: 1px solid var(--aa-line);
-    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.08);
-  }
-  /* AA-1238: the kit SettingsPage keeps its sticky Save above this bar. */
-  :root:has(.aa-bottom-nav) { --kit-bottom-inset: 60px; }
-
-  /* Topbar element swap: hide the full search pill + the "Admin /" crumb root, show the mobile
-     hamburger + search icon + the flex spacer that keeps the right cluster right-aligned. Tighten
-     the gap + padding and hide the account name so the fixed items fit within 390px (AA-752 fb1). */
-  .aa-topbar { gap: 6px !important; padding: 0 10px !important; }
-  .aa-topbar-search,
-  .aa-topbar-crumb-root,
-  .aa-topbar-account-name { display: none !important; }
-  .aa-topbar-menu,
-  .aa-topbar-search-icon { display: inline-flex !important; }
-  .aa-topbar-spacer { display: block !important; }
-}
-
-/* AA-1295: below 1024 px the density switch would leave no room for the breadcrumb and the search box. The stored
-   choice still applies there (a phone shows cards, which have no density). */
-@media (max-width: 1023px) {
-  .aa-topbar [data-topbar="density"] { display: none; }
-}
-
-/* AA-1393 axe follow-up: the topbar avatar initial is generated content, not a text node, so the account button's
-   visible words are only the user's name and its accessible name ("<name> — account menu") can hold them in order
-   (WCAG 2.5.3 label in name; as text the initial ran into the name: "RRoute Check Admin"). */
-.aa-topbar-avatar::before { content: attr(data-initial); }
 
 /* AA-883 (S241 polish) — the kit PageHeader layout (text beside the actions; a header with a description AND actions
    stacks on a phone) moved into the kit itself in AA-1131: core/primitives.tsx PAGE_HEADER_CSS, hoisted once. */

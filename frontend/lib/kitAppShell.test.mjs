@@ -223,7 +223,9 @@ test("top bar: names and states of its buttons", () => {
   const search = part(html, "button", 'data-kit-top="search"');
   assert.match(search, /aria-keyshortcuts="Control\+K Meta\+K"/);
   assert.doesNotMatch(search, /aria-label|display:/, "its words are its name; its display is in the CSS");
-  assert.match(search, /<kbd aria-hidden="true"/);
+  assert.match(search, /<kbd aria-hidden="true" data-kit-top="key"/);
+  assert.match(search, /overflow:hidden/, "a narrow box cuts its words, it does not draw over its neighbour");
+  assert.match(C.TOPBAR_CSS, /max-width: 1199px\) \{\n  [^\n]*\[data-kit-top="key"\] \{ display: none; \}/);
   assert.match(html, /aria-label="Theme: System\. Switch to Light"/);
   assert.match(shell({ theme: store("light") }), /aria-label="Theme: Light\. Switch to Dark"/);
   assert.match(shell({ theme: store("dark") }), /title="Theme: Dark\. Click for System"/);

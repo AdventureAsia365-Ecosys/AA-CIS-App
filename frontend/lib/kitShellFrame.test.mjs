@@ -156,10 +156,10 @@ test("scroll models: one screen high column, or min-height with the document scr
   assert.match(box, /data-kit-shell="column" style="[^"]*height:100%/);
 });
 
-test("the CIS AdminShell is a configuration of the ShellFrame (no drawer state or key listener of its own)", () => {
+test("the CIS AdminShell is a configuration of the kit AppShell (no drawer state or key listener of its own)", () => {
   const src = readFileSync(join(FRONTEND, "app", "_kit", "AdminShell.tsx"), "utf8");
-  assert.match(src, /from "\.\/core\/ShellFrame"/);
-  assert.match(src, /<ShellFrame/);
+  assert.match(src, /from "\.\/core\/AppShell"/);
+  assert.match(src, /<AppShell/);
   assert.ok(!/useState|addEventListener|aa-admin-backdrop/.test(src));
   const css = readFileSync(join(FRONTEND, "app", "globals.css"), "utf8");
   assert.ok(!css.includes("aa-admin-sidebar--open"), "the drawer slide is the ShellFrame's, not globals.css");
