@@ -492,6 +492,12 @@ body,
   /* A hairline: the 1 px border width. tokens.ts NEG_HAIRLINE (-1 px) pulls an element over a neighbour's border. */
   --aa-hairline: 1px;
 
+  /* Density (AA-1295): the cell padding of a DataTable without its own `compact`. Comfortable here, the two densities in
+     the blocks below; density.ts sets <html data-density>. */
+  --aa-density-cell-x: 16px;
+  --aa-density-cell-y: 13px;
+  --aa-density-head-y: 10px;
+
   --aa-z-header: 30;
   --aa-z-sticky-cta: 40;
   --aa-z-popover: 50;
@@ -512,6 +518,19 @@ body,
   :root {
     --aa-text-lead: 1.125rem;
   }
+}
+
+/* Density (AA-1295). Comfortable repeats the values of :root so that a region can be pinned inside a compact page. Compact
+   gives a 32 px row (13 px text): every row and header is still at least 24 px high (WCAG 2.5.8). */
+[data-density="comfortable"] {
+  --aa-density-cell-x: 16px;
+  --aa-density-cell-y: 13px;
+  --aa-density-head-y: 10px;
+}
+[data-density="compact"] {
+  --aa-density-cell-x: 10px;
+  --aa-density-cell-y: 6px;
+  --aa-density-head-y: 6px;
 }
 
 html[data-motion="reduce"] {

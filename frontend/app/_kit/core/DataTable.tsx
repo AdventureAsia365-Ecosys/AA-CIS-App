@@ -69,6 +69,7 @@ import {
 import { ArrowLeftRight, Columns3, Download, Save, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { downloadCsv, toCsv } from "./csv";
+import { cellPadding } from "./density";
 import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
 import { EmptyState } from "./primitives";
 import { LoadError } from "./LoadError";
@@ -206,7 +207,8 @@ export type DataTableProps<T> = {
    * a wide actions column), the table keeps this width and the wrapper (overflow:auto) scrolls
    * horizontally with a visible scrollbar, instead of squeezing columns and clipping their content. */
   tableMinWidth?: number;
-  /** S251 — narrower cell padding (10 px a side instead of 16 px) for a table with many columns. Default false. */
+  /** S251 — narrower cell padding (10 px a side instead of 16 px) for a table with many columns. AA-1295: true or false
+   * fixes the padding of this table; omitted (the default), it follows the density the person or the app chose. */
   compact?: boolean;
 
   /** AA-755 — opt-in controlled + server-side sorting. When `onSortingChange` is given the caller
@@ -264,7 +266,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
     stickyHeader = true,
     maxBodyHeight,
     tableMinWidth,
-    compact = false,
+    compact,
     paginate = true,
     onRowClick,
     sorting: controlledSorting,
@@ -450,7 +452,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const pageIndex = table.getState().pagination.pageIndex;
   const pageCount = table.getPageCount();
   const effPageSize = sp ? sp.pageSize : pageSizeState;
-  const padX = compact ? 10 : 16;
+  const pad = cellPadding(compact); // AA-1295
 
   // AA-1236 (dataTableView.ts): which body, and whether the chrome is light.
   const searchActive = isSearching(globalFilter, columnFilters);
@@ -675,7 +677,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
                   {hg.headers.map((header) => (
-                    <HeaderCell key={header.id} header={header} align={columnAlign(header.column.columnDef)} padX={padX}
+                    <HeaderCell key={header.id} header={header} align={columnAlign(header.column.columnDef)} pad={pad}
                       position={stickyTh} />
                   ))}
                 </tr>
@@ -689,7 +691,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                   <tr>
                     <th colSpan={table.getVisibleLeafColumns().length} scope="rowgroup"
                       style={{
-                        padding: `${SPACE.sm} ${padX}px`, textAlign: "left", fontSize: TYPE.caption, fontWeight: 600,
+                        padding: `${SPACE.sm} ${pad.x}`, textAlign: "left", fontSize: TYPE.caption, fontWeight: 600,
                         color: K.ink3, background: K.surfaceSunken, borderBottom: `1px solid ${K.line}`,
                       }}>
                       <GroupHeader groupKey={g.key} rows={g.rows.map((r) => r.original)} groupLabel={groupLabel} />
@@ -711,7 +713,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                     <td
                       key={cell.id}
                       style={{
-                        padding: `${compact ? 12 : 13}px ${padX}px`,
+                        padding: `${pad.y} ${pad.x}`,
                         fontSize: TYPE.small,
                         color: K.body,
                         borderBottom: `1px solid ${K.line2}`,

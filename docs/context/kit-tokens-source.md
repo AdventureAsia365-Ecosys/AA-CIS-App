@@ -7,7 +7,7 @@ Root ADR 0016 decision 4 (one token set) does not change.
 
 | File | Holds | Block in `tokens.css` |
 |---|---|---|
-| `base.tokens.json` | What no theme changes: fonts, type sizes, radius, space, layers, motion; also the 1024 px and reduced-motion values | `:root`, the media query, `html[data-motion="reduce"]` |
+| `base.tokens.json` | What no theme changes: fonts, type sizes, radius, space, layers, motion, table density; also the 1024 px, reduced-motion and per-density values | `:root`, the media query, `html[data-motion="reduce"]`, `[data-density="…"]` |
 | `theme.light.tokens.json` | The light values | `:root, [data-theme="light"]` |
 | `theme.dark.tokens.json` | The dark values, the same names | `[data-theme="dark"]` |
 | `roles.tokens.json` | The roles that refer to a theme token (`fg-primary` is `ink`); also the canvas inside an app shell | `:root, body, [data-theme]`, `[data-kit-shell="frame"]` |

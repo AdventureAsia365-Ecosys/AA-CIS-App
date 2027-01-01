@@ -231,6 +231,12 @@ body {
   .aa-topbar-spacer { display: block !important; }
 }
 
+/* AA-1295: below 1024 px the density switch would leave no room for the breadcrumb and the search box. The stored
+   choice still applies there (a phone shows cards, which have no density). */
+@media (max-width: 1023px) {
+  .aa-topbar [data-topbar="density"] { display: none; }
+}
+
 /* AA-1393 axe follow-up: the topbar avatar initial is generated content, not a text node, so the account button's
    visible words are only the user's name and its accessible name ("<name> — account menu") can hold them in order
    (WCAG 2.5.3 label in name; as text the initial ran into the name: "RRoute Check Admin"). */
