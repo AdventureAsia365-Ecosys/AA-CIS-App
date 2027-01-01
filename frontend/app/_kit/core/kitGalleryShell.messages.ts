@@ -1,0 +1,61 @@
+// UI kit core (root ADR 0016). Canonical: AA-CIS-App frontend/app/_kit/core. Edit only there; copies are checked byte for byte (kit.lock.json).
+// app/_kit/core/kitGalleryShell.messages.ts
+// The demo text of the gallery entry for the app shell parts (core/KitGalleryShell.tsx: SideNav), English and
+// Vietnamese. Invented labels only.
+
+import { defineMessages } from "./i18n";
+
+export const GALLERY_SHELL_MESSAGES = defineMessages(
+  {
+    title: "Side navigation",
+    name: "Demo app",
+    detail: "Kit gallery",
+    brand: "Demo app Kit gallery, go to the start page",
+    home: "Home",
+    tours: "Tours",
+    browse: "Browse tours",
+    review: "Review",
+    places: "Places",
+    partners: "Partners",
+    requests: "Requests",
+    agreements: "Agreements",
+    apps: "Apps",
+    planner: "Planner",
+    website: "Website",
+    settings: "Settings",
+    waiting: (n: string) => `${n} waiting`,
+    onSale: (n: string) => `${n} on sale`,
+    agency: "Lantern Valley Travel",
+    agencyDetail: "Plan: Starter",
+    staff: "Mai Demo",
+    staffDetail: "Reviewer",
+    body: "Collapse turns the sidebar into the icon rail. Partners is folded and shows the sum of its counts.",
+    openMenu: "Open the menu",
+  },
+  {
+    title: "Thanh điều hướng bên",
+    name: "Ứng dụng mẫu",
+    detail: "Bộ giao diện",
+    brand: "Ứng dụng mẫu Bộ giao diện, về trang bắt đầu",
+    home: "Trang chủ",
+    tours: "Tour",
+    browse: "Xem tour",
+    review: "Duyệt",
+    places: "Địa điểm",
+    partners: "Đối tác",
+    requests: "Yêu cầu",
+    agreements: "Thoả thuận",
+    apps: "Ứng dụng",
+    planner: "Lên lịch trình",
+    website: "Trang web",
+    settings: "Cài đặt",
+    waiting: (n: string) => `${n} đang chờ`,
+    onSale: (n: string) => `${n} đang bán`,
+    agency: "Lantern Valley Travel",
+    agencyDetail: "Gói: Starter",
+    staff: "Mai Demo",
+    staffDetail: "Người duyệt",
+    body: "Nút Thu gọn biến thanh bên thành dải biểu tượng. Nhóm Đối tác đang gập và hiện tổng số việc.",
+    openMenu: "Mở menu",
+  },
+);

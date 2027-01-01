@@ -115,6 +115,9 @@ export {
 export { KitGallery } from "./core/KitGallery";
 // AA-1008 (S6e): the shell frame every app shell configures (CIS: ./AdminShell).
 export { ShellFrame, useShell, isPaletteShortcut, type ShellControls, type ShellFrameProps, type ShellBreakpoint } from "./core/ShellFrame";
+// AA-1297: the one sidebar, drawn from data (docs/context/kit-app-shell.md). No page uses it yet.
+export { SideNav, type SideNavProps } from "./core/SideNav";
+export type { ShellBrand, ShellItem, ShellItemOpen, ShellSection } from "./core/sideNav";
 export { useSidebarCollapsed, useNavGroups, type NavGroups } from "./core/useSidebar";
 // S264 — collapsible sidebar nav groups (the same component and store in every app's sidebar).
 export { NavGroup, NavGroupHeader, navBadgeText, type NavGroupProps, type NavGroupHeaderProps } from "./core/NavGroup";

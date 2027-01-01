@@ -119,6 +119,12 @@ const STATES: State[] = [
     open: (m) => m.getByRole('button').click(),
     target: (page) => page.getByTestId('kit-shortcuts'),
   },
+  // AA-1297: the sidebar as the icon rail, after Collapse (every item shown, counts on the icons).
+  {
+    id: 'side-nav-rail',
+    open: (m) => m.getByTestId('kit-gallery-side-nav-collapse').click(),
+    target: (page) => page.getByTestId('kit-gallery-side-nav'),
+  },
 ];
 
 // Playwright turns every run of non-alphanumerics in a snapshot name into one '-', so the names use '-' only.

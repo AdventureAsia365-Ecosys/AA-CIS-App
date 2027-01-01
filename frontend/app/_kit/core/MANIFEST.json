@@ -86,7 +86,7 @@
       "sha256": "999fadc13a84e0826eaa317097fdf36da90ce039db3f02c9df407adf04fce41b"
     },
     "KitGallery.tsx": {
-      "sha256": "f21b0495ee6260b8a9cfa42c9b6c726dd1c5d3792d7ac2e5eb913a8f5fbf71e6"
+      "sha256": "fec8a4691caa9e005d09b9740275e25e930492ee26677137f179dbb7f6be4837"
     },
     "KitGalleryForms.tsx": {
       "sha256": "9ea833dd3a79dd72853daa0ea3b382d3ff29a4701aaa3eb891d763cb6e1eb959"
@@ -109,8 +109,11 @@
     "KitGalleryRecord.tsx": {
       "sha256": "f802bca9950d85eacf67cc9ae09aadbc0dd27eb771cfaa6aa761c16adaca3b21"
     },
+    "KitGalleryShell.tsx": {
+      "sha256": "1541e7ebcb16c4963318f2938323cb964cb1821cb8e0c7aee081c28d78f03cf3"
+    },
     "KitLink.tsx": {
-      "sha256": "8163b2dab1a24fc140a8e4e355b79c01446e028bbf7ae16157cd82ac517f8e58"
+      "sha256": "c74b46876293f2a9ceb6b2ef9c480e274612874a5fa6af9cf45f2a382f3c50c6"
     },
     "KpiTile.tsx": {
       "sha256": "7969f3ca62f358041b3cd97fb20e3c14cfa50fcacdfd2f5fcab2d5b59b702bef"
@@ -195,6 +198,9 @@
     },
     "ShortcutHelp.tsx": {
       "sha256": "bbee829f1dec009d2897865c0d2d3a3a425eb9b7cf20ac45cd711bc889c853bd"
+    },
+    "SideNav.tsx": {
+      "sha256": "f305a99c2614f2bb31ab378c8622b4042f88f3767aa52278a440349ebb399467"
     },
     "Sparkline.tsx": {
       "sha256": "757332527c58e30867ed5ae99d11d87594ada70b834807785f49fca5290cd176"
@@ -355,6 +361,9 @@
     "kitGallerySettings.messages.ts": {
       "sha256": "eb9508a2c8558ead5be3dbe96fb1a31c8206f9d9b99c5da89c6c82f4bb3c54e1"
     },
+    "kitGalleryShell.messages.ts": {
+      "sha256": "ee22f5f7166a6d394b45d347e857fa3fe861f69313b151ef4c032886bc2d5b3e"
+    },
     "kitGalleryTables.tsx": {
       "sha256": "9d3551185f842fc87e1ec7d33675967622b4d6dc9c8a992e8b7f43d87571be1e"
     },
@@ -390,6 +399,12 @@
     },
     "shortcuts.ts": {
       "sha256": "fbd5e7f74dfe18ca3529b4e13097dad6e8975bcf371a1c44d50c04ae5280dc47"
+    },
+    "sideNav.messages.ts": {
+      "sha256": "a636f93411e69cc8cd195aa0fe70141b6be83f2100e92d237391762731308429"
+    },
+    "sideNav.ts": {
+      "sha256": "3d145d84a56ae5a14b6108fb3fa602852a7ad82f742979a807dde778b0e69982"
     },
     "sidebarStore.ts": {
       "sha256": "dba86f9478c51e7398efcd4120618fe59f3bc5ea7597229ff6b7c228de6ce06b"

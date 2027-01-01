@@ -12,7 +12,9 @@
 //   back      the way back to a list: a left arrow, quiet ("Back to Suppliers", the PageHeader `back`)
 //   external  the inline look with an arrow; opens in a new tab and says so to a screen reader. Always a plain <a>.
 
-import { createContext, createElement, useContext, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import {
+  createContext, createElement, useContext, type ComponentType, type CSSProperties, type MouseEvent, type ReactNode,
+} from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { RECORD_MESSAGES } from "./record.messages";
 import { K, SPACE, TYPE } from "./tokens";
@@ -29,6 +31,9 @@ export type KitLinkProps = {
   /** The current page or step of a set of links (Tabs variant="links"). */
   "aria-current"?: "page" | "step" | "true";
   "data-testid"?: string;
+  /** Runs beside the navigation, never instead of it (closing a phone drawer). */
+  onClick?: (e: MouseEvent<HTMLAnchorElement>) => void;
+  [data: `data-${string}`]: string | undefined;
 };
 
 export type KitLinkComponent = ComponentType<KitLinkProps>;
