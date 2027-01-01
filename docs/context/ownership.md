@@ -26,8 +26,8 @@ frozen by AA-915 behind `PIPELINE_LESSONS_ENABLED` and its code is gone since AA
 reader, no writer, the S1 system prompt carries no lessons block, and `flag_fix_node._write_lessons_safe`
 is a logging no-op kept only because the AA-729 harness patches it by name. The N8 output rules
 (`acp_shared.acp_output_rules`, `/v1/rules`, `api/services/acp_post_processor.py`,
-`services/acp_produce/rule_adapter.py`) went in the same change. Both tables move to the `retired`
-quarantine schema by a later contract migration and are dropped after 14 days (DM-3.9); a unit test
+`services/acp_produce/rule_adapter.py`) went in the same change. CIS 316 moved both tables to the
+`retired` quarantine schema and CIS 590 drops them, their rows archived to S3 first (DM-3.9); a unit test
 (`tests/unit/test_aa923_retired_lesson_paths.py`) keeps every file from naming them again.
 Learned rules reach a writer only through a writing-memory release (ADR 0010).
 
@@ -49,7 +49,7 @@ everything from the Slate onward is per tenant.** The shared parts:
 One former **latent** cross-tenant path, retired: `shared.pipeline_lessons` (AA-132) has no
 `tenant_id` and was written from the shared S1/T2 flag_fix node, so a working loop would have let
 one tenant's T2 failures steer the global S1 prompt. Frozen by AA-915; its code was removed by
-AA-923 (WM-34) and the table goes to quarantine.
+AA-923 (WM-34), CIS 316 quarantined the table and CIS 590 drops it.
 
 Plus one **cross-tenant read (not a cache)**: the F10 cannibalization Gate (row 8) compares a new
 Piece's embedding against every other tenant's approved content to block near-duplicates.
