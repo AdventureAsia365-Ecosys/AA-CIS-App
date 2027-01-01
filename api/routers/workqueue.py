@@ -21,7 +21,8 @@ and this route has its own guard and verifier (:mod:`api.core.workqueue_identity
    200 ``access: none``; the MFA rule -> 200 ``access: mfa_required``; the directory down -> 503 ``unavailable``.
    CIS cannot tell "never signed in to CIS" from "unknown" without the e-mail lookup, so it never answers
    ``link_required``;
-7. the counts (:func:`api.services.workqueue_counts.count_queues`, read-only transaction).
+7. the counts (:func:`api.services.workqueue_counts.count_queues`, read-only transaction), only of the queues whose page
+   is one of the person's tabs (:func:`api.core.role_tabs.session_matrix`, AA-1390: the tabs the CIS admin shows them).
 
 The handler makes no outbound HTTP call (T2), ignores ``x-admin-*`` and forwarding headers (identity comes from the
 token only, T3), answers ``Cache-Control: no-store`` and no CORS header. Log lines: ``workqueue_counts_served`` (client
@@ -38,7 +39,7 @@ import structlog
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from api.core import staff_identity, staff_mfa, workqueue_identity
+from api.core import role_tabs, staff_identity, staff_mfa, workqueue_identity
 from api.core.identity_verifier import AuthUnavailable, InvalidToken
 from api.routers.admin_my_work import Viewer
 from api.services import workqueue_counts as wc
@@ -137,7 +138,8 @@ async def _person_queues(pool, principal, token: str, client: str) -> tuple[str,
                     is_business_owner=owner, staff_id=str(identity.admin_id) if identity.admin_id else None,
                     publishes=publishes)
     try:
-        queues = await wc.count_queues(pool, viewer)
+        tabs = role_tabs.tabs_for(identity.role, await role_tabs.session_matrix(identity))
+        queues = await wc.count_queues(pool, viewer, tabs=tabs)
     except Exception as exc:  # noqa: BLE001 - a pool failure: the relay shows "unavailable", never 0
         logger.error("workqueue_counts_unavailable", app=wc.APP, error=type(exc).__name__)
         raise _Refused(_refuse(503, "unavailable", client=client)) from exc
