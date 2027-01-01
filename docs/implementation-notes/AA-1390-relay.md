@@ -16,6 +16,10 @@ this relay (CIS 591). Code of this note: `api/services/workqueue_peers.py`, `api
   was opened, "–" when the answer is stale, failed or incomplete, no number at all without Booking access.
 - **The writer's empty own queue no longer says "All clear"**, which would speak for Booking too; it says that nothing is
   assigned to the person.
+- **The settings reader is in both PRs, byte for byte.** `api/services/workqueue_relay_settings.py` ships with CIS 591
+  (the settings lint wants a reader next to the seed), and this branch does not stack on that one, so it carries the same
+  file: the app imports and its tests run before 591 merges, and identical adds merge without a conflict. Change the file
+  in both branches or in neither until 591 has merged.
 
 ## Changed
 
