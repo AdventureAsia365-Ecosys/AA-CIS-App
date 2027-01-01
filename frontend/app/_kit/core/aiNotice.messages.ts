@@ -11,7 +11,9 @@
 //                since the AUP notice of 12/11/2026, kept word for word);
 //   traveller  — public pages that show AI-written tour text (TripPlanner tour page and footer);
 //   narration  — a traveller who asked the AI for text and reads its answer (TripPlanner trip narration): the
-//                person is told they are reading an AI system's output (EU AI Act Art. 50(1), AA-1040).
+//                person is told they are reading an AI system's output (EU AI Act Art. 50(1), AA-1040);
+//   assistant  — a person who puts a question to an AI assistant (the agency assistant of the CRM and Content studio,
+//                AA-704): they are talking to an AI system, and the page it cites is where to check.
 //
 // The badge (AA-1040): one short label, "AI-assisted", for lists and cards where a full sentence does not fit
 // (Content studio piece cards). AiNotice renders it with `form="badge"`; the variant's sentence is its accessible
@@ -35,6 +37,7 @@ export const AI_NOTICE_MESSAGES = defineMessages(
     narration:
       "This text was written by AI when you asked for it and may contain mistakes. Prices, itineraries and visa " +
       "conditions are confirmed in your official quote.",
+    assistant: "You are asking an AI system. Its answers can be wrong; check them on the page it cites.",
   },
   {
     staff:
@@ -47,6 +50,7 @@ export const AI_NOTICE_MESSAGES = defineMessages(
     narration:
       "Đoạn này do AI viết theo yêu cầu của bạn và có thể có sai sót. Giá, lịch trình và điều kiện visa được " +
       "xác nhận trong báo giá chính thức của bạn.",
+    assistant: "Bạn đang hỏi một hệ thống AI. Câu trả lời có thể sai; hãy kiểm lại trên trang được dẫn.",
   },
 );
 
@@ -55,7 +59,7 @@ export const AI_BADGE_MESSAGES = defineMessages({ badge: "AI-assisted" }, { badg
 
 export type AiNoticeVariant = keyof typeof AI_NOTICE_MESSAGES.en;
 
-export const AI_NOTICE_VARIANTS: readonly AiNoticeVariant[] = ["staff", "publisher", "traveller", "narration"];
+export const AI_NOTICE_VARIANTS: readonly AiNoticeVariant[] = ["staff", "publisher", "traveller", "narration", "assistant"];
 
 function isVi(lang?: string | null): boolean {
   return (lang ?? "").toLowerCase().split("-")[0] === "vi";

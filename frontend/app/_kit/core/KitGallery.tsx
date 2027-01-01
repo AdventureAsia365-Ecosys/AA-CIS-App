@@ -656,6 +656,7 @@ export function KitGallery() {
           <AiNotice variant="publisher" testId="kit-gallery-ai-publisher" />
           <AiNotice variant="traveller" testId="kit-gallery-ai-traveller" />
           <AiNotice variant="narration" testId="kit-gallery-ai-narration" />
+          <AiNotice variant="assistant" testId="kit-gallery-ai-assistant" />
           <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm }}>
             <AiNotice variant="publisher" form="badge" testId="kit-gallery-ai-badge" />
             <AiNotice variant="staff" form="badge" testId="kit-gallery-ai-badge-staff" />

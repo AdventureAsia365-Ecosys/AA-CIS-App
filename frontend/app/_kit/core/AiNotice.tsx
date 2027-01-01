@@ -7,6 +7,7 @@
 //   <AiNotice variant="publisher" />    Content studio, where a tenant reviews, publishes or exports AI content
 //   <AiNotice variant="traveller" />    a public page with AI-written tour text
 //   <AiNotice variant="narration" />    text the AI wrote when a traveller asked for it (AA-1040, EU AI Act Art. 50(1))
+//   <AiNotice variant="assistant" />    beside an AI assistant a person asks questions (AA-704)
 //   <AiNotice variant="publisher" form="badge" />   the "AI-assisted" label on a card or list row of AI content (AA-1040)
 //
 // A `<p role="note">` (a quiet, non-interactive line, read in place by screen readers), muted 12px text with an info
