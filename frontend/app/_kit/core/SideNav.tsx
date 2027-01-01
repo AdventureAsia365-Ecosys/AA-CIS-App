@@ -199,8 +199,9 @@ function Sections({ sections, activeId, navScope, rail }: {
   ));
 }
 
-/** The link of one item by how it opens: the app's own link, or a plain <a> (a full load here, or a new tab). */
-function ItemLink({ open = "page", ...props }: KitLinkProps & { open?: ShellItem["open"] }) {
+/** The link of one item by how it opens: the app's own link, or a plain <a> (a full load here, or a new tab). The bottom
+ *  bar and the account menu use it too. */
+export function ItemLink({ open = "page", ...props }: KitLinkProps & { open?: ShellItem["open"] }) {
   if (open === "page") return <KitLink {...props} />;
   const { children, ...rest } = props;
   return <a {...rest} {...(open === "tab" ? { target: "_blank", rel: "noopener noreferrer" } : null)}>{children}</a>;

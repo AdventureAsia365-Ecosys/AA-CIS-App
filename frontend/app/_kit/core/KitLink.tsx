@@ -30,6 +30,8 @@ export type KitLinkProps = {
   "aria-describedby"?: string;
   /** The current page or step of a set of links (Tabs variant="links"). */
   "aria-current"?: "page" | "step" | "true";
+  /** A link in a menu (the account menu). */
+  role?: "menuitem";
   "data-testid"?: string;
   /** Runs beside the navigation, never instead of it (closing a phone drawer). */
   onClick?: (e: MouseEvent<HTMLAnchorElement>) => void;
