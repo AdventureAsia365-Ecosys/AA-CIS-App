@@ -27,7 +27,7 @@ reader, no writer, the S1 system prompt carries no lessons block, and `flag_fix_
 is a logging no-op kept only because the AA-729 harness patches it by name. The N8 output rules
 (`acp_shared.acp_output_rules`, `/v1/rules`, `api/services/acp_post_processor.py`,
 `services/acp_produce/rule_adapter.py`) went in the same change. CIS 316 moved both tables to the
-`retired` quarantine schema and CIS 590 drops them, their rows archived to S3 first (DM-3.9); a unit test
+`retired` quarantine schema and CIS 590 dropped them (Dev, 01/01/2027: both empty, so no S3 archive); a unit test
 (`tests/unit/test_aa923_retired_lesson_paths.py`) keeps every file from naming them again.
 Learned rules reach a writer only through a writing-memory release (ADR 0010).
 
