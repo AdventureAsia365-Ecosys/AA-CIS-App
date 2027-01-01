@@ -29,7 +29,7 @@
 // AA-1243 adds the number, percentage, day-of-year and search fields (KitGalleryForms.tsx), last in the gallery.
 // AA-1241 adds the propose / approve pattern (KitGalleryPropose.tsx): the PendingBand and the ProposeDrawer.
 // AA-1293 adds the CommandPalette and the list of shortcuts (KitGalleryPalette.tsx); AA-1297 the SideNav
-// (KitGalleryShell.tsx).
+// (KitGalleryShell.tsx); AA-1295 the table density (KitGalleryDensity.tsx).
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
@@ -45,6 +45,7 @@ import {
 import { ConfirmModal, useConfirm } from "./Modal";
 import { ToastProvider, undoableToast, useToast } from "./Toast";
 import { AiNotice } from "./AiNotice";
+import { DensityEntry } from "./KitGalleryDensity";
 import { NavPatternEntries } from "./KitGalleryNav";
 import { LegalDocumentEntry } from "./KitGalleryLegal";
 import { PaletteEntry } from "./KitGalleryPalette";
@@ -766,6 +767,7 @@ export function KitGallery() {
       <TourListEntry Entry={Entry} />
       {/* Before the palette: its open state is captured over the foot of the page, so it stays last. */}
       <SideNavEntry Entry={Entry} />
+      <DensityEntry Entry={Entry} />
       <PaletteEntry Entry={Entry} />
     </div>
   );

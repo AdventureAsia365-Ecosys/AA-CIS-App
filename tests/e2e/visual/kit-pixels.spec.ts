@@ -125,6 +125,12 @@ const STATES: State[] = [
     open: (m) => m.getByTestId('kit-gallery-side-nav-collapse').click(),
     target: (page) => page.getByTestId('kit-gallery-side-nav'),
   },
+  // AA-1295: the same demo after "Compact": the first table is denser, the one with its own `compact` is as before.
+  {
+    id: 'density-compact',
+    open: (m) => m.locator('[data-density-option="compact"]').click(),
+    target: (page) => page.getByTestId('kit-gallery-density'),
+  },
 ];
 
 // Playwright turns every run of non-alphanumerics in a snapshot name into one '-', so the names use '-' only.

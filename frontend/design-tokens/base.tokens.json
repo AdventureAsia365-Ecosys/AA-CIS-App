@@ -12,6 +12,16 @@
           "--aa-dur-base": "0.01ms",
           "--aa-dur-slow": "0.01ms",
           "--aa-dur-reveal": "0.01ms"
+        },
+        "[data-density=\"comfortable\"]": {
+          "--aa-density-cell-x": "16px",
+          "--aa-density-cell-y": "13px",
+          "--aa-density-head-y": "10px"
+        },
+        "[data-density=\"compact\"]": {
+          "--aa-density-cell-x": "10px",
+          "--aa-density-cell-y": "6px",
+          "--aa-density-head-y": "6px"
         }
       }
     }
@@ -64,6 +74,9 @@
     "space-11": { "$type": "dimension", "$value": { "value": 96, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-space-11", "tier": "scale" } } },
     "frame-inset": { "$type": "dimension", "$value": { "value": 36, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-frame-inset", "tier": "scale" } } },
     "hairline": { "$type": "dimension", "$value": { "value": 1, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-hairline", "tier": "scale" } } },
+    "density-cell-x": { "$type": "dimension", "$value": { "value": 16, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-density-cell-x", "tier": "scale" } } },
+    "density-cell-y": { "$type": "dimension", "$value": { "value": 13, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-density-cell-y", "tier": "scale" } } },
+    "density-head-y": { "$type": "dimension", "$value": { "value": 10, "unit": "px" }, "$extensions": { "com.adventureasia.css": { "name": "--aa-density-head-y", "tier": "scale" } } },
     "z-header": { "$type": "number", "$value": 30, "$extensions": { "com.adventureasia.css": { "name": "--aa-z-header", "tier": "scale" } } },
     "z-sticky-cta": { "$type": "number", "$value": 40, "$extensions": { "com.adventureasia.css": { "name": "--aa-z-sticky-cta", "tier": "scale" } } },
     "z-popover": { "$type": "number", "$value": 50, "$extensions": { "com.adventureasia.css": { "name": "--aa-z-popover", "tier": "scale" } } },

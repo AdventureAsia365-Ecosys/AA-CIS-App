@@ -42,7 +42,7 @@ so a renamed or removed token leaves its old variable behind: delete it by hand.
 | Collection | Modes | Variables |
 |---|---|---|
 | AA theme | light, dark | 146 |
-| AA scale | one | 51 |
+| AA scale | one | 54 |
 
 Left out (20), because a Figma variable cannot hold them:
 

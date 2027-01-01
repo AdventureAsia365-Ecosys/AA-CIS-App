@@ -3,7 +3,7 @@
 // AA-752 — the admin shell topbar (60px, on every admin page). Left: breadcrumb (<Section> / <page>;
 // AA-883: the nav section, Platform or CIS Content, "Admin" for pages outside the nav).
 // Centre: the global search trigger (a pill that opens the ⌘K palette, with a ⌘K / Ctrl K hint).
-// Right: the language switch (AA-994: EN | VI, the only one in the admin), theme switch (moved from the sidebar),
+// Right: the language switch (AA-994: EN | VI, the only one in the admin), the table density (AA-1295), theme switch (moved from the sidebar),
 // notifications bell (NotificationsBell.tsx, AA-1254), and the account menu (avatar initial + name → Settings, Security (AA-1366), Sign out — the existing admin-logout). No
 // environment label.
 //
@@ -27,6 +27,9 @@ import { pageSection, pageTitle, useNavLabel } from "./adminNav";
 import { LOGIN_PATH, logoutNavigationTarget } from "@/lib/staffLogout";
 import { useT } from "./core/useI18n";
 import { LangSwitch } from "./core/LangSwitch";
+import { DensitySwitch } from "./core/DensitySwitch";
+import { useDensity } from "./core/useDensity";
+import { densityStore } from "./density";
 import { SHELL_MESSAGES } from "./shell.messages";
 import { NotificationsBell } from "./NotificationsBell";
 
@@ -113,12 +116,19 @@ export function Topbar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
       {/* Right cluster */}
       <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
         <span className="aa-topbar-lang"><LangSwitch ariaLabel={t("language")} /></span>
+        <span data-topbar="density"><DensityToggle /></span>
         <span className="aa-topbar-theme"><ThemeToggle /></span>
         <span className="aa-topbar-notif"><NotificationsBell /></span>
         <AccountMenu />
       </div>
     </header>
   );
+}
+
+// AA-1295: on a phone the tables are cards, so globals.css hides it there.
+function DensityToggle() {
+  const [density, setDensity] = useDensity(densityStore);
+  return <DensitySwitch density={density} onChange={setDensity} />;
 }
 
 // ── Theme switch (moved from AdminSidebar) ──────────────────────────────────
