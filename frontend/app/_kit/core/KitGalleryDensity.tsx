@@ -21,7 +21,7 @@ type EntryFrame = (p: { id: string; title: string; children: ReactNode }) => Rea
 // The demo is 280 px high in both densities (the comfortable one needs 264), so nothing below it moves on a switch. The
 // entry sits just above the palette, whose dialogs are captured over the foot of the page: with this height their round
 // corners stay over the plain gap between two entries. Another height can move the baseline `shortcuts-open`.
-const MIN_HEIGHT = 280;
+const MIN_HEIGHT = 280; // technical-constant: layout of the gallery demo
 
 function DensityDemo() {
   const t = useT(GALLERY_DENSITY_MESSAGES);
