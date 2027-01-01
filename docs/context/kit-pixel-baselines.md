@@ -32,6 +32,7 @@ The opened states today:
 | `palette-open` | The command palette with the results of two sources, the first row marked |
 | `shortcuts-open` | The list of keyboard shortcuts with the single-key switch |
 | `side-nav-rail` | The SideNav as the icon rail, after Collapse |
+| `account-menu-open` | The account menu of the kit top bar: the name, the actions, and what stands under them |
 | `density-compact` | The table density demo after Compact: one table follows, one keeps its own padding |
 
 All files live in `tests/e2e/visual/kit-baselines/`. A new gallery entry is picked up from the page, so it needs a

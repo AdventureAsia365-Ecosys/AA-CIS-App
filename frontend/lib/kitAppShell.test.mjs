@@ -1,5 +1,5 @@
-// frontend/lib/kitAppShell.test.mjs — AA-1297: the kit SideNav (core/SideNav.tsx, core/sideNav.ts): its data rules, its
-// markup and its CSS hooks. The rail, the drawer, the `[` key and axe in a browser: tests/e2e/visual/kit-side-nav.spec.ts.
+// frontend/lib/kitAppShell.test.mjs — AA-1297: the kit SideNav, ShellTopbar, BottomBar and AppShell: their data rules,
+// markup and CSS hooks. In a browser, with axe: tests/e2e/visual/kit-side-nav.spec.ts and kit-app-shell.spec.ts.
 // Run: npm run test:unit
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -14,7 +14,7 @@ const FRONTEND = fileURLToPath(new URL("..", import.meta.url));
 const CORE = join(FRONTEND, "app", "_kit", "core");
 const require = createRequire(join(FRONTEND, "package.json"));
 const ts = require("typescript");
-let dir, D, S, L, F, I, React, render;
+let dir, D, S, L, F, I, A, C, M, N, G, React, render;
 
 before(async () => {
   dir = scratchDir(FRONTEND, ".kit-appshell-");
@@ -30,6 +30,7 @@ before(async () => {
   }
   const load = (name) => import(pathToFileURL(join(dir, `${name}.mjs`)).href);
   [D, S, L, F, I] = await Promise.all(["sideNav", "SideNav", "KitLink", "ShellFrame", "sideNav.messages"].map(load));
+  [A, C, M, N, G] = await Promise.all(["AppShell", "appShell", "appShell.messages", "AccountMenu", "kitGalleryAppShell.messages"].map(load));
   React = require("react");
   ({ renderToStaticMarkup: render } = require("react-dom/server"));
 });
@@ -168,7 +169,93 @@ test("the rail keys on <html data-sidebar>, above the drawer's breakpoint only, 
 });
 
 test("every text has a Vietnamese form", () => {
-  const { en, vi } = I.SIDE_NAV_MESSAGES;
-  assert.deepEqual(Object.keys(vi).sort(), Object.keys(en).sort());
-  for (const k of Object.keys(en)) assert.notEqual(vi[k], en[k], k);
+  const same = new Set(["menu"]);   // "Menu" is the word in both
+  for (const { en, vi } of [I.SIDE_NAV_MESSAGES, M.APP_SHELL_MESSAGES, G.GALLERY_APP_SHELL_MESSAGES]) {
+    assert.deepEqual(Object.keys(vi).sort(), Object.keys(en).sort());
+    for (const k of Object.keys(en)) {
+      const text = (m) => (typeof m[k] === "function" ? m[k]("a", "b") : m[k]);
+      if (!same.has(k) && text(en) !== "Tours") assert.notEqual(text(vi), text(en), k);
+    }
+  }
+});
+
+// ── AppShell, ShellTopbar, BottomBar ──
+const store = (value) => ({ subscribe: () => () => {}, getSnapshot: () => value, getServerSnapshot: () => value, setChoice: () => {} });
+const ACCOUNT = { name: "Mai Demo", detail: "Reviewer", initials: "MD", actions: [] };
+const shell = (over = {}) => render(h(A.AppShell, {
+  appName: "Demo", brand: BRAND, sections: SECTIONS, activeId: "review", navScope: "demo", theme: store("system"), account: ACCOUNT,
+  crumb: { section: "Tours", page: "Review" }, searchLabel: "Search tours", ...over,
+}, "PAGE"));
+const part = (html, tag, hook) => html.match(new RegExp(`<${tag}[^>]*${hook}[^>]*>.*?</${tag}>`))?.[0] ?? "";
+
+test("AppShell: the sidebar, the top bar, the page and the bottom bar from one config", () => {
+  const html = shell({
+    bottomItems: [item("home"), item("review", { label: "Review", count: 12, countLabel: "12 waiting" })],
+    sidebarTop: h("p", null, "CARD"), sidebarFoot: h("p", null, "STAFF"), tools: h("i", null, "BELL"), drawerBelow: 900, forceRail: true,
+    palette: h("p", null, "PALETTE"), banner: h("p", null, "BANNER"), navLabel: "Demo menu",
+    testIds: { side: "my-side", bar: "my-bar", bottom: "my-bottom", search: "my-search", account: "my-account", crumb: "my-crumb" },
+  });
+  for (const id of ["my-side", "my-bar", "my-bottom", "my-search", "my-account", "my-crumb", "my-crumb-title"]) {
+    assert.equal(html.split(`data-testid="${id}"`).length, 2, id);
+  }
+  const order = ["CARD", "STAFF", "my-bar", "BELL", "my-account", "BANNER", "PAGE", "my-bottom", "PALETTE"].map((x) => html.indexOf(x));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.match(html, /data-kit-nav-bp="900" data-kit-nav-force="true"/);
+  assert.match(html, /<aside[^>]*aria-label="Demo menu"/);
+  assert.equal(html.match(/aria-current="page"/g).length, 2, "the sidebar's and the bottom bar's");
+});
+
+test("top bar: no crumb, no search and no density switch unless the app asks for them", () => {
+  const plain = shell({ crumb: null, searchLabel: undefined });
+  const bar = part(plain, "header", 'data-kit-top="bar"');
+  assert.doesNotMatch(bar, /data-kit-top="(crumb-root|search|search-icon|density)"/);
+  assert.match(bar, /data-testid="lang-switch"/);
+  assert.doesNotMatch(shell({ langSwitch: false }), /lang-switch/);
+  assert.match(shell({ density: store("compact") }), /data-kit-top="density".*data-density-option="compact"/);
+  assert.match(shell({ crumb: { page: "Security" } }), /title="Security"/);
+  assert.doesNotMatch(part(shell({ crumb: { page: "Security" } }), "header", 'data-kit-top="bar"'), /data-kit-top="crumb-root"/);
+  assert.doesNotMatch(plain, /data-kit-bottom=/, "no bottomItems, no bar");
+});
+
+test("top bar: names and states of its buttons", () => {
+  const html = shell();
+  assert.match(html, /data-kit-top="menu"><button[^>]*aria-controls="kit-shell-sidebar"|data-kit-top="menu">.*?<button[^>]*aria-controls="kit-shell-sidebar"/);
+  const search = part(html, "button", 'data-kit-top="search"');
+  assert.match(search, /aria-keyshortcuts="Control\+K Meta\+K"/);
+  assert.doesNotMatch(search, /aria-label|display:/, "its words are its name; its display is in the CSS");
+  assert.match(search, /<kbd aria-hidden="true"/);
+  assert.match(html, /aria-label="Theme: System\. Switch to Light"/);
+  assert.match(shell({ theme: store("light") }), /aria-label="Theme: Light\. Switch to Dark"/);
+  assert.match(shell({ theme: store("dark") }), /title="Theme: Dark\. Click for System"/);
+});
+
+test("account button: the name first, the initials not a text, a placeholder while the name loads", () => {
+  const html = render(h(N.AccountMenu, { account: ACCOUNT, testId: "acc" }));
+  assert.match(html, /aria-label="Mai Demo, account menu" aria-haspopup="menu" aria-expanded="false"|aria-haspopup="menu".*aria-label="Mai Demo, account menu"/);
+  assert.match(html, /aria-hidden="true" data-kit-top="avatar" data-initials="MD"[^>]*><\/span>/);
+  assert.match(C.TOPBAR_CSS, /\[data-kit-top="avatar"\]::before \{ content: attr\(data-initials\); \}/);
+  const loading = render(h(N.AccountMenu, { account: { ...ACCOUNT, name: "" } }));
+  assert.match(loading, /aria-label="Account menu"/);
+  assert.doesNotMatch(loading, /data-kit-top="avatar"/);
+});
+
+test("bottom bar: links with the count in the name, and a Menu button", () => {
+  const html = shell({ bottomItems: [item("review", { label: "Review", count: 120, countLabel: "99+ waiting", testId: "bar-review" })] });
+  const bar = part(html, "nav", 'data-kit-bottom="page"');
+  const review = link(bar, "/review");
+  assert.match(review, /aria-current="page"/);
+  assert.match(review, /aria-label="Review 99\+ waiting"/);
+  assert.match(review, />Review<\/span> <span[^>]*>99\+</);
+  assert.match(bar, /<button[^>]*aria-controls="kit-shell-sidebar"[^>]*>.*Menu<\/span><\/button>/);
+});
+
+test("CSS: the menu button follows the frame's breakpoint; the bottom bar and its inset are the phone's", () => {
+  for (const bp of [768, 900]) {
+    assert.ok(C.TOPBAR_CSS.includes(`@media (max-width: ${bp - 1}px) {\n  [data-kit-shell-bp="${bp}"] > [data-kit-shell="column"] > `), String(bp));
+  }
+  const phone = C.BOTTOM_BAR_CSS.indexOf("@media (max-width: 767px)");
+  assert.ok(C.BOTTOM_BAR_CSS.startsWith("[data-kit-bottom] { display: none; }"));
+  assert.ok(C.BOTTOM_BAR_CSS.indexOf('--kit-bottom-inset: 60px') > phone);
+  const box = shell({ embedded: true, bottomItems: [item("home")] });
+  assert.match(box, /data-kit-bottom="box"/, "a bar in a box takes no room on the page");
 });

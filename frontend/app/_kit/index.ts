@@ -118,6 +118,11 @@ export { ShellFrame, useShell, isPaletteShortcut, type ShellControls, type Shell
 // AA-1297: the one sidebar, drawn from data (docs/context/kit-app-shell.md). No page uses it yet.
 export { SideNav, type SideNavProps } from "./core/SideNav";
 export type { ShellBrand, ShellItem, ShellItemOpen, ShellSection } from "./core/sideNav";
+// AA-1297: the top bar, the phone's bottom bar, and the whole shell from one config. No page uses them yet.
+export { AppShell, type AppShellProps } from "./core/AppShell";
+export { ShellTopbar, type ShellTopbarProps } from "./core/ShellTopbar";
+export { BottomBar, type BottomBarProps } from "./core/BottomBar";
+export type { ShellAccount, ShellAction, ShellChoice, ShellCrumb } from "./core/appShell";
 export { useSidebarCollapsed, useNavGroups, type NavGroups } from "./core/useSidebar";
 // S264 — collapsible sidebar nav groups (the same component and store in every app's sidebar).
 export { NavGroup, NavGroupHeader, navBadgeText, type NavGroupProps, type NavGroupHeaderProps } from "./core/NavGroup";

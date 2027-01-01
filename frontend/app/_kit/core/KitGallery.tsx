@@ -29,7 +29,7 @@
 // AA-1243 adds the number, percentage, day-of-year and search fields (KitGalleryForms.tsx), last in the gallery.
 // AA-1241 adds the propose / approve pattern (KitGalleryPropose.tsx): the PendingBand and the ProposeDrawer.
 // AA-1293 adds the CommandPalette and the list of shortcuts (KitGalleryPalette.tsx); AA-1297 the SideNav
-// (KitGalleryShell.tsx); AA-1295 the table density (KitGalleryDensity.tsx).
+// (KitGalleryShell.tsx) and the AppShell (KitGalleryAppShell.tsx); AA-1295 the table density (KitGalleryDensity.tsx).
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
@@ -51,6 +51,7 @@ import { LegalDocumentEntry } from "./KitGalleryLegal";
 import { PaletteEntry } from "./KitGalleryPalette";
 import { TourListEntry, TourPickerEntry } from "./KitGalleryPicker";
 import { RecordPatternEntries } from "./KitGalleryRecord";
+import { AppShellEntries } from "./KitGalleryAppShell";
 import { SideNavEntry } from "./KitGalleryShell";
 import { Section } from "./Section";
 import { KpiTile } from "./KpiTile";
@@ -767,6 +768,7 @@ export function KitGallery() {
       <TourListEntry Entry={Entry} />
       {/* Before the palette: its open state is captured over the foot of the page, so it stays last. */}
       <SideNavEntry Entry={Entry} />
+      <AppShellEntries Entry={Entry} />
       <DensityEntry Entry={Entry} />
       <PaletteEntry Entry={Entry} />
     </div>
