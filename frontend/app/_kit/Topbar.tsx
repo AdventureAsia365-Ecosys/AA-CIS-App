@@ -125,7 +125,7 @@ export function Topbar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
   );
 }
 
-// AA-1295: on a phone the tables are cards, so globals.css hides it there.
+// AA-1295: globals.css hides it below 1024 px, where the topbar has no room.
 function DensityToggle() {
   const [density, setDensity] = useDensity(densityStore);
   return <DensitySwitch density={density} onChange={setDensity} />;

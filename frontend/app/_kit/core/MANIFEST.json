@@ -92,7 +92,7 @@
       "sha256": "ea78fb4c2b33962e23a21e7829231c082e4e766dd51e301a3a1ae69ea793d024"
     },
     "KitGalleryDensity.tsx": {
-      "sha256": "dc8df7c1358a76005defce3da29866d0284cd4483a0fa263595b2b21eebd29dc"
+      "sha256": "ceda545c0beb62a18216e9e80f60bd0f552e6674c89d107fccdd6d89accc1325"
     },
     "KitGalleryForms.tsx": {
       "sha256": "9ea833dd3a79dd72853daa0ea3b382d3ff29a4701aaa3eb891d763cb6e1eb959"
@@ -350,7 +350,7 @@
       "sha256": "5e34a3e20763ec62bbeaa0c65df1ff83c74eb16277b9578b64ce41abe3d11f73"
     },
     "kitGalleryDensity.messages.ts": {
-      "sha256": "3946fba4263c75bbdeb0df1c3504b498a1b0fab56c99f24ad16e48bd4c94405c"
+      "sha256": "3667a7d706ec6a745900296ae571cd3e60d8ce442d4b7f3c6f772c4ba298fb8b"
     },
     "kitGalleryFields.messages.ts": {
       "sha256": "1f8bb512a54dd34224ff7215ca009974b64e971c8fdd4f91d25e1b8d1a649a58"

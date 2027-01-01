@@ -18,6 +18,11 @@ import { useT } from "./useI18n";
 
 type EntryFrame = (p: { id: string; title: string; children: ReactNode }) => ReactNode;
 
+// The demo is 280 px high in both densities (the comfortable one needs 264), so nothing below it moves on a switch. The
+// entry sits just above the palette, whose dialogs are captured over the foot of the page: with this height their round
+// corners stay over the plain gap between two entries. Another height can move the baseline `shortcuts-open`.
+const MIN_HEIGHT = 280;
+
 function DensityDemo() {
   const t = useT(GALLERY_DENSITY_MESSAGES);
   const tg = useT(GALLERY_MESSAGES);
@@ -36,13 +41,15 @@ function DensityDemo() {
   );
   return (
     <div data-kit-gallery-state="density-compact" data-density={density} data-testid="kit-gallery-density"
-      style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
+      style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0, minHeight: MIN_HEIGHT }}>
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: SPACE.md }}>
         <DensitySwitch density={density} onChange={setDensity} testId="kit-gallery-density-switch" />
         <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("hint")}</span>
       </div>
-      {table("kit-gallery-density-follows", t("follows"))}
-      {table("kit-gallery-density-fixed", t("fixed"), true)}
+      <div style={{ display: "grid", gap: SPACE.lg, gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))" }}>
+        {table("kit-gallery-density-follows", t("follows"))}
+        {table("kit-gallery-density-fixed", t("fixed"), true)}
+      </div>
     </div>
   );
 }
