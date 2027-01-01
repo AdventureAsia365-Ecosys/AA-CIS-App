@@ -49,6 +49,8 @@ export const SHELL_MESSAGES = defineMessages(
     opensNewTab: (name: string) => `${name} (opens in a new tab)`,
     appBookingLabel: "Booking admin",
     appBookingHint: "AA-Booking staff admin (opens in a new tab; sign in with your CIS account until Cognito)",
+    appCount: (name: string, count: number) => `${name}, ${count} waiting for you`,
+    appCountUnknown: (name: string) => `${name}, number waiting: not known`,
     appTripplannerLabel: "TripPlanner",
     appTripplannerHint: "TripPlanner public site (opens in a new tab)",
     // BottomNav
@@ -119,6 +121,8 @@ export const SHELL_MESSAGES = defineMessages(
     opensNewTab: (name: string) => `${name} (mở trong tab mới)`,
     appBookingLabel: "Booking admin",
     appBookingHint: "Trang quản trị nhân viên AA-Booking (mở trong tab mới; đăng nhập bằng tài khoản CIS cho tới khi có Cognito)",
+    appCount: (name: string, count: number) => `${name}, ${count} việc đang chờ bạn`,
+    appCountUnknown: (name: string) => `${name}, số việc đang chờ: chưa biết`,
     appTripplannerLabel: "TripPlanner",
     appTripplannerHint: "Trang công khai TripPlanner (mở trong tab mới)",
     primaryMobile: "Điều hướng chính (di động)",

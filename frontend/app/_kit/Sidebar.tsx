@@ -32,6 +32,10 @@
 // AA-1230 (S300 audit K-3): the logo and every nav item are links (next/link; an outside page a plain <a>, a same-tab
 // full load), not buttons that push the router, so staff can middle-click, Ctrl-click or copy a nav item's link. A click
 // still closes the phone drawer (onNavigate).
+//
+// AA-1390 (root ADR 0025 decision 6): the Apps entry of Booking shows how many items wait there for the signed-in person,
+// the kit total of the same rows Today shows (lib/peerRows.ts). The sidebar is on every page, so it never asks: it shows
+// the answer Today already has in this tab (no number before that), "–" when that answer is not known, never a guessed 0.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -46,6 +50,8 @@ import { useHydrated } from "./core/useHydrated";
 import { useAdminIdentity } from "./useAdminIdentity";
 import { useRoleTabs } from "./useRoleTabs";
 import { landingPage } from "@/lib/rbac";
+import { bookingTotal } from "@/lib/peerRows";
+import { useTodayPeers } from "./useTodayPeers";
 import { useReviewPendingCount } from "./useReviewPendingCount";
 import { useNavLabel } from "./adminNav";
 import { useT } from "./core/useI18n";
@@ -67,6 +73,8 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
 
   // Review Queue pending count — shared with the BottomNav (one key, one request).
   const pending = useReviewPendingCount();
+  // What waits in Booking, from the answer Today has (AA-1390): read only, this never asks.
+  const inBooking = bookingTotal(useTodayPeers(false));
 
   // The 68px icon rail: desktop collapsed. The phone drawer always shows the full panel (globals.css),
   // whatever the stored desktop state, so folding works there as on the expanded desktop sidebar.
@@ -150,7 +158,7 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
         {/* AA-883 — the other apps of the ecosystem (lib/apps.ts), each in a new tab. */}
         <div data-testid="sidebar-apps" style={{ display: "flex", flexDirection: "column", gap: 1 }}>
           <div className="aa-sidebar-group-title" style={groupTitleStyle}>{t("appsTitle")}</div>
-          {APP_LINKS.map((a) => <AppLinkItem key={a.id} app={a} />)}
+          {APP_LINKS.map((a) => <AppLinkItem key={a.id} app={a} waiting={a.id === "booking" ? inBooking : undefined} />)}
         </div>
       </div>
 
@@ -238,17 +246,19 @@ const APP_TEXT: Record<AppId, { label: "appBookingLabel" | "appTripplannerLabel"
   tripplanner: { label: "appTripplannerLabel", hint: "appTripplannerHint" },
 };
 
-function AppLinkItem({ app }: { app: AppLink }) {
+/** One app of the Apps list. `waiting`: its number for this person; null = not known ("–"), undefined = no number. */
+function AppLinkItem({ app, waiting }: { app: AppLink; waiting?: number | null }) {
   const t = useT(SHELL_MESSAGES);
   const text = APP_TEXT[app.id];
   const label = text ? t(text.label) : app.label;
+  const name = waiting === undefined ? label : waiting === null ? t("appCountUnknown", label) : t("appCount", label, waiting);
   return (
     <a
       href={app.href}
       target={app.external ? "_blank" : undefined}
       rel={app.external ? "noopener noreferrer" : undefined}
       title={text ? t(text.hint) : app.hint}
-      aria-label={t("opensNewTab", label)}
+      aria-label={t("opensNewTab", name)}
       data-testid={`sidebar-app-${app.id}`}
       style={{
         display: "flex", alignItems: "center", gap: 10, width: "100%",
@@ -261,8 +271,13 @@ function AppLinkItem({ app }: { app: AppLink }) {
         {label}
       </span>
       {app.external && (
-        <span className="aa-sidebar-label" aria-hidden="true" style={{ flexShrink: 0, opacity: 0.6 }}>
-          <ArrowUpRight size={12} />
+        <span className="aa-sidebar-label" aria-hidden="true" style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: SPACE.sm }}>
+          {waiting !== undefined && (
+            <span data-testid={`sidebar-app-count-${app.id}`} style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+              {waiting ?? "–"}
+            </span>
+          )}
+          <ArrowUpRight size={12} style={{ opacity: 0.6 }} />
         </span>
       )}
     </a>

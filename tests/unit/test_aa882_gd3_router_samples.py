@@ -63,6 +63,7 @@ SAMPLES = [
     ("admin_overview", "GET", "/admin/overview", None),
     ("admin_ops_assist", "GET", "/admin/ops-assist/catalog", None),                     # AA-1154
     ("admin_my_work", "GET", "/admin/my-work/summary", None),                           # AA-1156
+    ("admin_today", "GET", "/admin/today/peers", None),                                 # AA-1390
     ("admin_content_workspace", "POST", "/admin/content-workspace/supplier-links/apply-suggestions",
      {"dry_run": True, "reason": "zz test"}),                                           # AA-1148
     ("admin_content_workspace", "GET", "/admin/content-workspace/tours/{tour_id}/impact", None),   # AA-1181 e
