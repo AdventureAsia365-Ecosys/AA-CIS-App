@@ -74,7 +74,7 @@ after(() => {
 const h = (...a) => React.createElement(...a);
 
 test("every variant has English and Vietnamese text, none empty", () => {
-  assert.deepEqual([...AI_NOTICE_VARIANTS].sort(), ["narration", "publisher", "staff", "traveller"]);
+  assert.deepEqual([...AI_NOTICE_VARIANTS].sort(), ["assistant", "narration", "publisher", "staff", "traveller"]);
   for (const lang of ["en", "vi"]) {
     assert.deepEqual(Object.keys(AI_NOTICE_TEXT[lang]).sort(), [...AI_NOTICE_VARIANTS].sort(), lang);
     for (const v of AI_NOTICE_VARIANTS) assert.ok(AI_NOTICE_TEXT[lang][v].trim().length > 20, `${lang}.${v}`);
@@ -167,6 +167,16 @@ test("narration (AA-1040): says the AI wrote it on request, may be wrong, the qu
   assert.match(en, /confirmed in your official quote/);
   assert.equal(aiNoticeText("narration", "vi"), AI_NOTICE_TEXT.vi.narration);
   assert.notEqual(AI_NOTICE_TEXT.vi.narration, en);
+});
+
+test("assistant (AA-704): the approved sentence, in both languages", () => {
+  assert.equal(
+    aiNoticeText("assistant", "vi"),
+    "Bạn đang hỏi một hệ thống AI. Câu trả lời có thể sai; hãy kiểm lại trên trang được dẫn.",
+  );
+  assert.equal(
+    aiNoticeText("assistant"), "You are asking an AI system. Its answers can be wrong; check them on the page it cites.",
+  );
 });
 
 test("badge text (AA-1040): AI-assisted in English, Vietnamese for vi, the same language rule", () => {

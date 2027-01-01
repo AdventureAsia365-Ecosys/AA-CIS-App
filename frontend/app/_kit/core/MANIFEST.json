@@ -29,7 +29,7 @@
   },
   "files": {
     "AiNotice.tsx": {
-      "sha256": "31019d920f3159aa0d636229a34a36aa645e9a134290048636fc431f6722c2a1"
+      "sha256": "af757f20fa8d7a65384fdf61c9456983168f2b50ae644199fdd6dfebed7a55b6"
     },
     "Badge.tsx": {
       "sha256": "39a8ed8c866822113315f2ee44b3c87207dd01f1a635c461a6f74d40e58bbed0"
@@ -86,7 +86,7 @@
       "sha256": "999fadc13a84e0826eaa317097fdf36da90ce039db3f02c9df407adf04fce41b"
     },
     "KitGallery.tsx": {
-      "sha256": "5c5c7ea2a15633ca26265d204f63bf02411059598784c9056f200255ca67b1bc"
+      "sha256": "f21b0495ee6260b8a9cfa42c9b6c726dd1c5d3792d7ac2e5eb913a8f5fbf71e6"
     },
     "KitGalleryForms.tsx": {
       "sha256": "9ea833dd3a79dd72853daa0ea3b382d3ff29a4701aaa3eb891d763cb6e1eb959"
@@ -218,7 +218,7 @@
       "sha256": "e4efeef0565d9a394f5cf9006198cde699ae089fd2b8353727db3d08af0c91fb"
     },
     "aiNotice.messages.ts": {
-      "sha256": "4e14c790280b0d8a99b09db5dd7a90fd12721ff70c324bc24da277b8c6ede525"
+      "sha256": "b36c67c8db80c2ae0f39002d8049332d3f76a1ca1f21d48eea5cda329bcf06ef"
     },
     "axe-gate.d.mts": {
       "sha256": "afa9eeb70c7cd6d38f0f1d3b073d83d6aa7c61fe594f8cd38c020d3da65f912e"
