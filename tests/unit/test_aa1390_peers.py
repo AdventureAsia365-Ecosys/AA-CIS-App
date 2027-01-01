@@ -552,12 +552,17 @@ def test_the_origins_have_defaults_in_dev_only(environment, dev, monkeypatch):
 
 @pytest.fixture
 def signed_in(monkeypatch):
-    """(issuer, fake Booking): the real app, its bearer middleware and a directory row for SUB."""
+    """(issuer, fake Booking): the real app, its bearer middleware, a directory row for SUB and the relay switched on
+    (stated here: the seeded values belong to tests/unit/test_aa1390_relay_settings.py)."""
+    async def on():
+        return ON
+
     issuer, _ = install_issuer()
     directory, peer = Directory(), FakePeer()
     directory.add(role="admin", iss=ISS, sub=SUB)
     monkeypatch.setattr(app.state, "pool", directory, raising=False)
     monkeypatch.setattr(wp, "RELAY", make_relay(peer))
+    monkeypatch.setattr(rs, "current", on)
     yield issuer, peer
     identity_config.reset_cis_staff_verifier()
     staff_identity.clear_cache()
