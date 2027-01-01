@@ -32,7 +32,7 @@ test.describe('kit app shell', () => {
   test.skip(SLUGS !== 'all' && !SLUGS.split(',').includes('kit-gallery'), 'the kit gallery is not in this run');
 
   test('the account menu: keys, focus, and every way out', async ({ page }) => {
-    const { entry, account, panel } = await open(page);
+    const { account, panel } = await open(page);
     const item = (name: string) => panel.getByRole('menuitem', { name });
     await account.focus();
     await page.keyboard.press('Enter');
@@ -56,7 +56,7 @@ test.describe('kit app shell', () => {
     await expect(account).toBeFocused();
 
     await account.click();
-    await entry.getByText('come from one config').click();
+    await page.getByTestId('kit-gallery-topbar').getByTitle('Requests').click();
     await expect(panel, 'a press outside').toBeHidden();
 
     await account.click();
@@ -105,7 +105,7 @@ test.describe('kit app shell', () => {
     await expect(page.getByTestId('kit-gallery-search')).toBeHidden();
     await expect(entry.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
     await expect(bar.getByText('Work')).toBeHidden();
-    await expect(bar.getByText('Requests')).toBeVisible();
+    await expect(bar.getByTitle('Requests')).toBeVisible();
     await expect(bottom.getByRole('link', { name: 'Requests 12 waiting' })).toHaveAttribute('aria-current', 'page');
     await expectNoAxeFinding(page);
     for (const button of [page.getByTestId('kit-gallery-menu'), bottom.getByRole('button', { name: 'Menu' })]) {

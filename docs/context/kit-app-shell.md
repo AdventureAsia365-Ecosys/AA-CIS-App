@@ -2,10 +2,71 @@
 
 The kit draws the shell of the staff and agency apps; an app passes its menu, brand and texts as data. The canonical code
 is in `frontend/app/_kit/core` of this repo; Booking and AA-Partner get byte-identical copies through the kit sync (root
-ADR 0016). See it in the kit gallery (admin Platform > UI kit), entry **Side navigation**.
+ADR 0016). See it in the kit gallery (admin Platform > UI kit), entries **Side navigation**, **App shell** and **Bottom
+bar (phone)**.
 
-**Status:** `ShellFrame` is in use in all four apps. `SideNav` is ready and **no page uses it yet**; CIS, Booking and the
-agency app still render their own sidebar. The kit top bar, bottom bar and `AppShell` do not exist yet.
+**Status:** `ShellFrame` is in use in all four apps. `AppShell` and its parts (`SideNav`, `ShellTopbar`, `BottomBar`) are
+ready and **no page uses them yet**; CIS, Booking and the agency app still render their own sidebar, top bar and bottom bar.
+
+## AppShell (`core/AppShell.tsx`)
+
+`AppShell` is the `ShellFrame` with the three parts in their slots. Use it, not the parts.
+
+```tsx
+<KitLinkProvider component={Link}>
+  <AppShell
+    appName="CIS admin"
+    main="page"
+    navScope="cis-admin"
+    brand={brand} sections={sections} activeId="review"
+    crumb={{ section: t("catalogue"), page: t("review") }}
+    searchLabel={t("searchPlaceholder")}
+    tools={<NotificationsBell />}
+    theme={themeStore} density={densityStore}
+    account={{ name, detail: role, initials: "M", actions: [
+      { id: "settings", label: t("settings"), icon: <Settings size={15} />, href: "/admin/settings" },
+      { id: "sign-out", label: t("signOut"), icon: <LogOut size={15} />, onSelect: signOut },
+    ] }}
+    bottomItems={[{ id: "review", href: "/admin/review", label: t("review"), icon: <Check size={20} />, count: 12 }]}
+    palette={(c) => <AdminPalette open={c.paletteOpen} onClose={c.closePalette} />}
+  >
+```
+
+It takes the props of `ShellFrame` (the palette, banner and footer slots, `drawerBelow`, `scroll`, `main`), of `SideNav` and
+of `ShellTopbar` below, with these names of its own:
+
+| Prop | What it does |
+|---|---|
+| `appName` | The product's name in the browser tab. Required. |
+| `sidebarTop`, `sidebarFoot`, `navLabel` | `top`, `foot` and `label` of the SideNav. |
+| `bottomItems` | The phone's bottom bar. Without them there is none. Give an item the id it has in the sidebar: `activeId` marks both. |
+| `testIds` | One object for the parts: `side`, `nav`, `collapse`, `bar`, `menu`, `crumb`, `search`, `theme`, `account`, `bottom`. |
+
+An app that needs something no other app has uses a slot, not a new prop.
+
+## ShellTopbar (`core/ShellTopbar.tsx`, `core/AccountMenu.tsx`, `core/appShell.ts`)
+
+| Prop | What it does |
+|---|---|
+| `crumb` | "section / page"; a phone shows the page only. null outside the menu. |
+| `searchLabel` | The words in the search box, which opens the palette. Pass `palette` too. Without it there is no search. |
+| `tools` | The app's own buttons (apps menu, assistant, bell), between the switches and the account. |
+| `theme`, `density` | The app's `createThemeStore` and `createDensityStore` store. Without `density` there is no such switch; it hides below 1024 px. |
+| `langSwitch` | false when the app sets the language elsewhere. |
+| `account` | `name` ("" shows a placeholder while it loads), `detail`, `initials`, `actions`, `extra`. |
+
+An **action** is a link (`href`, with `open` as on a sidebar item) or something the app runs (`onSelect`). Signing out is
+the app's own code. Only actions are in the menu (`role="menu"`); what is not one, such as a language form or legal links,
+goes in `extra`.
+
+Keys: opening the menu moves the focus to its first action; the arrow keys, Home and End move; Esc and a pick give the
+focus back to the button; Tab goes on to `extra`, then out, which closes the menu.
+
+## BottomBar (`core/BottomBar.tsx`)
+
+Below 768 px: a few sidebar items with a 20 px icon, and a Menu button that opens the drawer. While it is on the page,
+`--kit-bottom-inset` is 60 px on a phone, which SettingsPage and Combobox read. The app removes its own rule when it adopts
+the bar. The page still needs its own room at the bottom.
 
 ## SideNav (`core/SideNav.tsx`, `core/sideNav.ts`)
 
@@ -60,6 +121,7 @@ Use `count` for work to do and `trailing` for a size ("312 tours").
 
 ### Rules
 
+- **The crumb's section, the search box and the account name leave a phone** in CSS, so the server's HTML is right there.
 - **Set `KitLinkProvider` around the shell**, not only around the page. Without it every menu link is a full page load.
 - **The SideNav is the only child of the `sidebar` slot**: the ShellFrame paints that child.
 - **The rail keys on `<html data-sidebar>`**, which each app's layout script sets before the first paint. Do not key CSS on
@@ -70,11 +132,12 @@ Use `count` for work to do and `trailing` for a size ("312 tours").
 
 ## KitLink
 
-`KitLinkProps` takes `onClick` (it runs beside the navigation) and any `data-*`. An app's own link component must pass both
-on; `next/link` does.
+`KitLinkProps` takes `onClick` (it runs beside the navigation), `role` (a link in a menu) and any `data-*`. An app's own link
+component must pass them on; `next/link` does.
 
 ## Tests
 
 - `frontend/lib/kitAppShell.test.mjs`: the data rules, the names, the markup and the CSS keys.
 - `tests/e2e/visual/kit-side-nav.spec.ts`: the gallery entry in a browser, 1440 and 390, with axe.
-- Pixel baselines: entry `side-nav`, state `side-nav-rail` (`kit-pixel-baselines.md`).
+- `tests/e2e/visual/kit-app-shell.spec.ts`: the account menu's keys and focus, and what the width changes.
+- Pixel baselines: entries `side-nav`, `app-shell`, `bottom-bar`, states `side-nav-rail`, `account-menu-open` (`kit-pixel-baselines.md`).
