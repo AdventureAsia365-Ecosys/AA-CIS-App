@@ -1,5 +1,5 @@
 """AA-1389 (S308; root ADR 0025 decision 6.7, CIS 534) — the three settings of the cross-app counts route
-(cis.platform.workqueue.*), conftest replays every migration. Registered once; three rows, app cis, area platform,
+(cis.platform.workqueue.serve_*), conftest replays every migration. Registered once; three rows, app cis, area platform,
 platform scope, single approval, no evidence, no env override, enforced, cache 30 s, a label and a complete EN + VI
 guide; the switch is bool on, the two limits are int with their bounds; each row equals its compiled default and is
 named by the code that reads it; a re-run changes nothing. Runs in a transaction that is rolled back."""
@@ -29,7 +29,7 @@ EXPECTED = {
 ROWS_SQL = (
     "SELECT key, app, area, value_type, min_value, max_value, default_value::text AS d, scope_kind, approval, "
     "evidence_required, env_override, enforced, cache_s, label, shared.setting_guide_complete(guide) AS guided "
-    "FROM shared.setting_definition WHERE key LIKE 'cis.platform.workqueue.%' ORDER BY key")
+    "FROM shared.setting_definition WHERE key LIKE 'cis.platform.workqueue.serve%' ORDER BY key")
 
 
 @pytest_asyncio.fixture

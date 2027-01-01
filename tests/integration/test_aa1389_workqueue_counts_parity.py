@@ -94,12 +94,12 @@ async def test_a_counter_that_writes_is_refused_by_the_database(conn, monkeypatc
 
 @pytest.mark.asyncio
 async def test_migration_531_seeds_the_switch_and_limits_equal_to_the_compiled_defaults(conn):
-    """CIS 534: the three cis.platform.workqueue.* definitions, single approval, the bounds the code clamps to."""
+    """CIS 534: the three cis.platform.workqueue.serve_* definitions, single approval, the bounds the code clamps to."""
     from shared import settings
 
     rows = await conn.fetch(
         "SELECT key, value_type, min_value, max_value, default_value, approval, scope_kind"
-        " FROM shared.setting_definition WHERE key LIKE 'cis.platform.workqueue.%' ORDER BY key")
+        " FROM shared.setting_definition WHERE key LIKE 'cis.platform.workqueue.serve%' ORDER BY key")
     assert [r["key"] for r in rows] == ["cis.platform.workqueue.serve_enabled",
                                         "cis.platform.workqueue.serve_per_client_per_minute",
                                         "cis.platform.workqueue.serve_per_minute"]
