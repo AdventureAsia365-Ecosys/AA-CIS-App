@@ -2,12 +2,12 @@
 
 The kit draws the shell of the staff and agency apps; an app passes its menu, brand and texts as data. The canonical code
 is in `frontend/app/_kit/core` of this repo; Booking and AA-Partner get byte-identical copies through the kit sync (root
-ADR 0016). See it in the kit gallery (admin Platform > UI kit), entries **Side navigation**, **App shell** and **Bottom
-bar (phone)**.
+ADR 0016). See it in the kit gallery (admin Platform > UI kit), entries **Side navigation**, **App shell**, **Top bar
+(phone)** and **Bottom bar (phone)**.
 
 **Status:** `ShellFrame` is in use in all four apps. `AppShell` and its parts (`SideNav`, `ShellTopbar`, `BottomBar`) are
-in use in the **CIS admin** (`app/_kit/AdminShell.tsx`, its data in `app/_kit/useAdminShell.tsx`, the worked example);
-Booking and the agency app still render their own sidebar, top bar and bottom bar.
+in use in the **CIS admin** (`app/_kit/AdminShell.tsx`, its data in `app/_kit/useAdminShell.tsx`, the worked example) and in
+Booking; the agency app still renders its own sidebar, top bar and bottom bar.
 
 ## AppShell (`core/AppShell.tsx`)
 
@@ -54,6 +54,7 @@ An app that needs something no other app has uses a slot, not a new prop.
 | `tools` | The app's own buttons (apps menu, assistant, bell), between the switches and the account. |
 | `theme`, `density` | The app's `createThemeStore` and `createDensityStore` store. Without `density` there is no such switch; it hides below 1024 px. |
 | `langSwitch` | false when the app sets the language elsewhere. |
+| `phoneSwitches` | `"bar"` (default), or `"account"`: below 768 px the language and theme switches are in the account menu, and the page name has their room in the bar. |
 | `account` | `name` ("" shows a placeholder while it loads), `detail`, `initials`, `actions`, `extra`. |
 
 An **action** is a link (`href`, with `open` as on a sidebar item) or something the app runs (`onSelect`). Signing out is
@@ -61,7 +62,8 @@ the app's own code. Only actions are in the menu (`role="menu"`); what is not on
 goes in `extra`.
 
 Keys: opening the menu moves the focus to its first action; the arrow keys, Home and End move; Esc and a pick give the
-focus back to the button; Tab goes on to `extra`, then out, which closes the menu.
+focus back to the button; Tab goes on to the phone's switches and to `extra`, then out, which closes the menu. In the theme
+switch the arrow keys choose the theme.
 
 ## BottomBar (`core/BottomBar.tsx`)
 
@@ -122,6 +124,8 @@ Use `count` for work to do and `trailing` for a size ("312 tours").
 
 ### Rules
 
+- **Use `phoneSwitches="account"`** when a page name is longer than two short words. With one tool of 36 px about 170 px are
+  left for it at 390 px, and about 60 px with the switches in the bar. More tools take their width from it.
 - **The crumb's section, the search box and the account name leave a phone** in CSS, so the server's HTML is right there.
 - **Set `KitLinkProvider` around the shell**, not only around the page. Without it every menu link is a full page load.
 - **The SideNav is the only child of the `sidebar` slot**: the ShellFrame paints that child.
@@ -147,6 +151,7 @@ its height from the menu.
 
 - `frontend/lib/kitAppShell.test.mjs`: the data rules, the names, the markup and the CSS keys.
 - `tests/e2e/visual/kit-side-nav.spec.ts`: the gallery entry in a browser, 1440 and 390, with axe.
-- `tests/e2e/visual/kit-app-shell.spec.ts`: the account menu's keys and focus, and what the width changes.
-- `tests/e2e/admin-routes/shell.spec.ts`: the CIS shell itself on the built admin with the stub API.
-- Pixel baselines: entries `side-nav`, `app-shell`, `bottom-bar`, states `side-nav-rail`, `account-menu-open` (`kit-pixel-baselines.md`).
+- `tests/e2e/visual/kit-app-shell.spec.ts`: the account menu's keys and focus, what the width changes, and the phone's switches.
+- `tests/e2e/admin-routes/shell.spec.ts`: the CIS shell itself on the built admin with the stub API, with every page name at 390 px.
+- Pixel baselines: entries `side-nav`, `app-shell`, `phone-bar`, `bottom-bar`, states `side-nav-rail`, `account-menu-open`,
+  `phone-account-menu-open` (`kit-pixel-baselines.md`).

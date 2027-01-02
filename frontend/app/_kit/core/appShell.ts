@@ -44,6 +44,7 @@ export interface ShellChoice<T> {
 // ── CSS ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 // What changes with the width, so the server HTML is right on a phone. The menu button follows the frame's own
 // breakpoint (768 or 900); the rest is the phone's (below 768). Layout constants of the kit, not limits.
+// wide-only and phone-only: the two places of the language and theme switches (ShellTopbar `phoneSwitches`).
 
 const BAR = '[data-kit-top="bar"]';
 const menuFrom = (bp: number) =>
@@ -51,14 +52,26 @@ const menuFrom = (bp: number) =>
   [data-kit-shell-bp="${bp}"] > [data-kit-shell="column"] > ${BAR} > [data-kit-top="menu"] { display: flex; }
 }`;
 
+/** The bar on a phone. `bar` is its selector: the kit gallery shows this look in a box at every width. */
+export const phoneTopbarCss = (bar: string) => `${bar} { gap: 8px; padding: 0 8px; }
+  ${bar} > [data-kit-top="middle"] { display: none; }
+  ${bar} > [data-kit-top="end"] { gap: 4px; margin-left: auto; }
+  ${bar} [data-kit-top="search"], ${bar} [data-kit-top="crumb-root"], ${bar} [data-kit-top="account-name"] { display: none; }
+  ${bar} [data-kit-top="search-icon"] { display: flex; }
+  ${bar} [data-kit-top="wide-only"] { display: none; }
+  ${bar} [data-kit-top="phone-only"] { display: grid; }`;
+
 export const TOPBAR_CSS = `${BAR} {
   display: flex; align-items: center; gap: 16px; flex-shrink: 0; box-sizing: border-box; min-width: 0;
   height: 60px; padding: 0 24px; position: sticky; top: 0; z-index: 20;
 }
 ${BAR} > [data-kit-top="menu"], ${BAR} [data-kit-top="search-icon"] { display: none; }
 ${BAR} [data-kit-top="search"] { display: flex; }
+${BAR} > [data-kit-top="middle"] { flex: 1; min-width: 0; display: flex; justify-content: center; }
 ${BAR} > [data-kit-top="end"] { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 ${BAR} [data-kit-top="avatar"]::before { content: attr(data-initials); }
+${BAR} [data-kit-top="wide-only"] { display: contents; }
+${BAR} [data-kit-top="phone-only"] { display: none; }
 ${menuFrom(768)}
 ${menuFrom(900)}
 @media (max-width: 1023px) {
@@ -68,10 +81,7 @@ ${menuFrom(900)}
   ${BAR} [data-kit-top="key"] { display: none; }
 }
 @media (max-width: 767px) {
-  ${BAR} { gap: 8px; padding: 0 8px; }
-  ${BAR} > [data-kit-top="end"] { gap: 4px; }
-  ${BAR} [data-kit-top="search"], ${BAR} [data-kit-top="crumb-root"], ${BAR} [data-kit-top="account-name"] { display: none; }
-  ${BAR} [data-kit-top="search-icon"] { display: flex; }
+  ${phoneTopbarCss(BAR)}
 }`;
 
 // --kit-bottom-inset: what sticks to the bottom of a page (SettingsPage) and a list that opens near it (Combobox) keep

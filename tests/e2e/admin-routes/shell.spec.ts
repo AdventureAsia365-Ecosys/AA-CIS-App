@@ -1,7 +1,7 @@
 // tests/e2e/admin-routes/shell.spec.ts
 // AA-1297: the CIS admin's shell, drawn by the kit AppShell from app/_kit/useAdminShell.tsx, on the built admin with the
 // stub API: how each kind of link opens, what a person stored before still counts (rail, folded groups, theme, density), the
-// account menu by keyboard, signing out, a role with few tabs, the phone drawer, Vietnamese, and no hydration error. The kit
+// account menu by keyboard, signing out, a role with few tabs, the phone drawer and the phone's top bar (no page name cut), Vietnamese, and no hydration error. The kit
 // parts on their own: visual/kit-side-nav.spec.ts and visual/kit-app-shell.spec.ts.
 // SHELL_SHOTS=<folder> also saves a picture of every state (1440, 1024, 390 px; light and dark; EN and VI).
 
@@ -166,6 +166,49 @@ test("a phone: the drawer opens from both buttons at full width whatever is stor
   expect(wide, "the page scrolls sideways").toBeLessThanOrEqual(0);
   expect(errors).toEqual([]);
 });
+
+test("a phone: the language and theme switches are in the account menu, and only there", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await open(page, baseURL, "/admin/review");
+  const bar = page.getByRole("banner");
+  const shownLang = page.getByTestId("lang-switch").filter({ visible: true });
+  const barTheme = bar.getByRole("button", { name: /^(Theme|Giao diện): / });
+  await expect(shownLang).toHaveCount(0);
+  await expect(barTheme).toHaveCount(0);
+  await account(page).click();
+  await shownLang.getByRole("button", { name: "VI" }).click();
+  await bar.getByRole("radiogroup", { name: "Giao diện" }).getByRole("radio", { name: "Tối" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.reload({ waitUntil: "load" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+  // The same menu on a wide screen: the switches are in the bar, and no one finds them twice.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(barTheme).toHaveCount(1);
+  await bar.locator('button[aria-haspopup="menu"]').click();
+  await expect(shownLang).toHaveCount(1);
+  await expect(bar.getByRole("radiogroup")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+for (const lang of ["en", "vi"]) {
+  test(`a phone: the top bar cuts no page's name at 390 (${lang})`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, baseURL, "/admin/review", { lang });
+    await page.evaluate(() => document.fonts.ready);
+    const names = await page.evaluate(() => {
+      // Every name the crumb can show from the menu, each put in the crumb in turn.
+      const title = document.querySelector<HTMLElement>('header[data-kit-top="bar"] span[title]')!;
+      const labels = [...document.querySelectorAll<HTMLElement>('[data-testid="admin-nav"] a [data-kit-nav="label"]')].map((e) => e.textContent!);
+      return [title.textContent!, ...labels].map((name) => {
+        title.textContent = name;
+        return { name, over: title.scrollWidth - title.clientWidth, room: title.parentElement!.clientWidth };
+      });
+    });
+    expect(names.length).toBeGreaterThan(25);
+    expect(names.filter((n) => n.over > 0)).toEqual([]);
+  });
+}
 
 const SHOTS = process.env.SHELL_SHOTS;
 for (const size of [1440, 1024, 390]) for (const theme of ["light", "dark"]) for (const lang of ["en", "vi"]) {

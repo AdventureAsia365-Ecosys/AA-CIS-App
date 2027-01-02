@@ -1,6 +1,6 @@
 // UI kit core (root ADR 0016). Canonical: AA-CIS-App frontend/app/_kit/core. Edit only there; copies are checked byte for byte (kit.lock.json).
 // app/_kit/core/kitGalleryAppShell.messages.ts
-// The demo text of the gallery entries "app-shell" and "bottom-bar" (core/KitGalleryAppShell.tsx), English and
+// The demo text of the gallery entries "app-shell", "phone-bar" and "bottom-bar" (core/KitGalleryAppShell.tsx), English and
 // Vietnamese. Invented labels only.
 
 import { defineMessages } from "./i18n";
@@ -8,7 +8,11 @@ import { defineMessages } from "./i18n";
 export const GALLERY_APP_SHELL_MESSAGES = defineMessages(
   {
     title: "App shell",
+    phoneTitle: "Top bar (phone)",
     bottomTitle: "Bottom bar (phone)",
+    inBar: "The language and theme switches in the bar (the default): the page name is cut.",
+    inAccount: "The switches in the account menu: the page name has their room.",
+    invoices: "Supplier invoices",
     name: "Demo app",
     detail: "Kit gallery",
     brand: "Demo app Kit gallery, go to the start page",
@@ -30,7 +34,11 @@ export const GALLERY_APP_SHELL_MESSAGES = defineMessages(
   },
   {
     title: "Khung ứng dụng",
+    phoneTitle: "Thanh trên (điện thoại)",
     bottomTitle: "Thanh dưới (điện thoại)",
+    inBar: "Nút đổi ngôn ngữ và giao diện nằm trên thanh (mặc định): tên trang bị cắt.",
+    inAccount: "Hai nút nằm trong menu tài khoản: tên trang có thêm chỗ.",
+    invoices: "Hóa đơn nhà cung cấp",
     name: "Ứng dụng mẫu",
     detail: "Bộ giao diện",
     brand: "Ứng dụng mẫu Bộ giao diện, về trang bắt đầu",
