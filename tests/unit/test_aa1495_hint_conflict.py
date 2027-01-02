@@ -210,6 +210,9 @@ ROAD = {"outcome": "town_fallback", "result_type": "street", "town": "Kochi"}
 @pytest.mark.asyncio
 @pytest.mark.parametrize("row,page,routes,why", [
     (_row("Maheshwar", MAHESHWAR_WRONG, MAHESHWAR, result_type="suburb"), MAHESHWAR_MAP, (_route((24.58, 76.17), own=False),), "town_agrees"),
+    # the same, near the straight line of a long leg (Kota to Bhopal) and far from both nights
+    (_row("Maheshwar", MAHESHWAR_WRONG, MAHESHWAR, result_type="suburb"), MAHESHWAR_MAP,
+     (_route((25.18, 75.83), (23.26, 77.40), own=False),), "town_agrees"),
     # its town is right now, so the fort's old point is off the route
     (_row("Maheshwar Fort", MAHESHWAR_WRONG, MAHESHWAR, outcome="town_fallback", result_type="suburb", town="Maheshwar"),
      MAHESHWAR_MAP, (_route(MAHESHWAR),), "old_off_route"),
@@ -240,10 +243,17 @@ async def test_a_wrong_point_is_moved(geo, row, page, routes, why):
     (_row("Gopal Mandir", GOPAL, GOPAL_HINT), {("Gopal Mandir", None): [_res("Gopal Mandir", UJJAIN, "amenity")]}, (),
      "both_fit"),
     (_row("Gopal Mandir", GOPAL, GOPAL_HINT), {}, (_route(INDORE),), "unconfirmed_by_geocoder"),
+    # within a day trip of a located night, which is no proof against the old point: a person decides
+    (_row("Maheshwar", MAHESHWAR_WRONG, MAHESHWAR, result_type="suburb"), MAHESHWAR_MAP,
+     (_route(INDORE, DELHI, own=False),), "both_fit"),
     # only the night before is located, in the other town: the day's own night may well be where the point is
     (_row("Gopal Mandir", GOPAL, GOPAL_HINT),
      {("Gopal Mandir", None): [_res("Gopal Mandir", GOPAL, "amenity"), _res("Gopal Mandir", UJJAIN, "amenity")]},
      (_route(UJJAIN, own=False),), "both_fit"),
+    # one tour sleeps in the other town, a second tour only passes by this one: the point is near a stop of that tour
+    (_row("Gopal Mandir", GOPAL, GOPAL_HINT),
+     {("Gopal Mandir", None): [_res("Gopal Mandir", GOPAL, "amenity"), _res("Gopal Mandir", UJJAIN, "amenity")]},
+     (_route(UJJAIN), _route(INDORE, own=False)), "both_fit"),
     # a town stored as a suburb or a district, between two located nights
     *[(_row("Bilaspur", BILASPUR, BILASPUR_HINT, result_type=kind),
        {("Bilaspur", None): [_res("Bilaspur", BILASPUR, "city"), _res("Bilaspur", BILASPUR_HINT)]},

@@ -538,8 +538,9 @@ def _conflict(reasons: list[str]) -> bool:
 
 def _near_step(asked: tuple, steps: list[tuple], hint: tuple, settlement: bool) -> tuple:
     """AA-1495: the last search of a name whose answer is far from the model's point: `asked`, the text whose
-    answer disagreed, near that point (the plan itself is biased to the route). Every kind of place, also for a name that reads like a town's: "Rankoth
-    Vehera" has no site word. Only the town fallback keeps the towns-only search of its plan."""
+    answer disagreed, near that point (the plan itself is biased to the route). Every kind of place, also for a name
+    that reads like a town's: "Rankoth Vehera" has no site word. Only the town fallback keeps the towns-only search of
+    its plan."""
     return *asked, steps[-1][2] if settlement else None, hint
 
 

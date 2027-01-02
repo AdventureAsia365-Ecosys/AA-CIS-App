@@ -143,11 +143,11 @@ async def queue(conn, rows: list[dict], as_of: str, job_id) -> list[dict]:
 def verdict(row: dict, routes: tuple, outcome: locate.Outcome) -> tuple[bool, str]:
     """(move, why). `outcome` passed the whole rule or carries no point. The old point loses only when
       old_not_a_town   it is the area of a town, taken from a shop, a gate or a road with the town's name;
-      old_off_route    no stop of any tour that uses the place is near it, and the new point is on the route. Only routes
-                       that know the night of the day itself count: the night before or after is often another town;
+      old_off_route    no stop of any tour that uses the place is near it, and the new point is on a route that knows
+                       the night of the day itself: the night before or after is often another town;
       town_agrees      it is a suburb, a shop or a road with a town's name, and map search and hint agree on the town
-                       itself (geomatch.hint_agrees: the night of its days is not located). A point that fits
-                       between two located nights stays.
+                       itself (geomatch.hint_agrees: the night of its days is not located). A point near
+                       one of two or more located nights stays; near the straight line between them says nothing.
     Both points on the route is no evidence against the old one: two temples of one name in two cities of a tour. Nor is
     a second town of the same name at the hint: a place stored as a city stays."""
     new = outcome.point
@@ -162,11 +162,12 @@ def verdict(row: dict, routes: tuple, outcome: locate.Outcome) -> tuple[bool, st
     if meta.get("outcome") == "town_fallback" and kind not in _NO_TYPE and kind not in geomatch.ADMIN_TYPES:
         return True, "old_not_a_town"
     known = tuple(r for r in routes if getattr(r, "anchored", True))
-    if guards.on_route(*old, known, row["name"]) is False and guards.on_route(new.lat, new.lng, known, row["name"]):
+    if guards.on_route(*old, routes, row["name"]) is False and guards.on_route(new.lat, new.lng, known, row["name"]):
         return True, "old_off_route"
-    between = tuple(r for r in routes if len(r) > 1)
+    near_a_night = any(len(r) > 1 and guards.km(*old, *stop) <= guards.route_radius(row["name"])
+                       for r in routes for stop in r)
     if ((new.meta or {}).get("choice") == geomatch.HINT_AGREES and kind not in _MAYBE_A_TOWN
-            and not guards.on_route(*old, between, row["name"])):
+            and not near_a_night):
         return True, "town_agrees"
     return False, "both_fit"
 
