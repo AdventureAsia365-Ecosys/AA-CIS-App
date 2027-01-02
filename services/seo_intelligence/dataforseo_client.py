@@ -27,7 +27,15 @@ SERP_PAA_DEEP_ENDPOINT = "serp_advanced_paa_deep"
 # AA-647 — HTTP statuses / DFS status-code families that mean "every further call will fail too"
 # (auth or payment). Anything else is a failure of this one call only.
 _FATAL_HTTP = {401, 402, 403}
-_FATAL_DFS_PREFIXES = ("401", "402")
+_FATAL_DFS_PREFIX = "402"
+
+
+def _fatal_code(code) -> bool:
+    """Auth (provider_circuit.DFS_AUTH_CODES) or payment (402xx). The other 401xx fail one task only: 40102 is "no
+    search results"."""
+    return str(code).startswith(_FATAL_DFS_PREFIX) or code in provider_circuit.DFS_AUTH_CODES
+
+
 # AA-642 (S263 L2, B1): DataForSEO's row in shared.llm_provider_connection. Its ``enabled`` is the admin switch (read
 # before every live call, cached 30 s, connections.provider_enabled); the outcome of a call goes to its access_state.
 DFS_CONNECTION_KEY = "dataforseo"
@@ -62,7 +70,7 @@ def _dfs_status_error(data: dict, task_ok: tuple[int, ...] = (DFS_OK,)) -> DFSCa
     top = data.get("status_code")
     if top is not None and top != DFS_OK:
         return DFSCallError(f"DataForSEO status {top}: {data.get('status_message')}",
-                            fatal=str(top).startswith(_FATAL_DFS_PREFIXES), status_code=top)
+                            fatal=_fatal_code(top), status_code=top)
     for task in data.get("tasks") or []:
         if not isinstance(task, dict):
             continue
@@ -70,13 +78,13 @@ def _dfs_status_error(data: dict, task_ok: tuple[int, ...] = (DFS_OK,)) -> DFSCa
         if code is not None and code not in task_ok:
             message = task.get("status_message") or data.get("status_message")
             return DFSCallError(f"DataForSEO status {code}: {message}",
-                                fatal=str(code).startswith(_FATAL_DFS_PREFIXES), status_code=code)
+                                fatal=_fatal_code(code), status_code=code)
     return None
 
 
 def access_state_of(err: DFSCallError) -> str | None:
     """The lasting access_state a failed call proves: payment (HTTP 402 / DFS 402xx) = quota_exhausted, auth (401 / 403
-    / DFS 401xx) = access_denied; any other failure proves nothing lasting (None)."""
+    / DFS 40100, 40104) = access_denied; any other failure proves nothing lasting (None)."""
     if not err.fatal or err.status_code is None:
         return None
     return "quota_exhausted" if str(err.status_code).startswith("402") else "access_denied"
@@ -93,8 +101,8 @@ def as_dfs_error(exc: Exception) -> DFSCallError:
 
 async def _note_circuit(status_err: DFSCallError | None) -> None:
     """AA-1025 B3: the outcome of an answered call on the shared circuit. A 20000 body, or a body code that refuses
-    only this request (40xxx other than 401xx / 402xx: a bad keyword or field), is a success; 401xx / 402xx / 5xxxx
-    count as failures (provider_circuit.failure_class reads the first three digits)."""
+    only this request (a bad keyword or field, 40101 search engine error, 40102 no results), is a success; 40100 /
+    40104, 402xx and 5xxxx count as failures (provider_circuit.failure_class)."""
     cls = None if status_err is None else provider_circuit.failure_class(status_err.status_code)
     if cls is None:
         await provider_circuit.record_success(DFS_CONNECTION_KEY)

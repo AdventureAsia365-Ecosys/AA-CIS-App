@@ -17,7 +17,7 @@ failures" means 5 calls that each failed every retry.
 What counts (``failure_class``): HTTP 401 / 403 access_denied, 402 quota_exhausted, 429 throttled, 404 / 405 /
 408 / 410 / 5xx and a timeout or transport error other. Any other 4xx is a refusal of the request's own content (a bad
 keyword, a malformed body): not counted, the provider answered. DataForSEO's five-digit body codes are read by their
-first three digits (40100 -> 401): 401 / 402 / 403 and 5xxxx count, the other 4xxxx (a bad field) do not.
+first three digits (40200 -> 402): 402 / 403 and 5xxxx count, of 401xx only 40100 / 40104; the other 4xxxx do not.
 
 The calls. ``admit(key)`` before a call: None = go ahead (closed, or this call took the half-open probe lease), else
 the refusal text (the circuit is open; nothing is sent; the caller writes its 0 USD refused ledger row and fails like
@@ -94,11 +94,18 @@ _ok_written: dict[str, float] = {}
 
 # ── classification (pure) ────────────────────────────────────────────────────────────────────────────────────────
 
+# DataForSEO body codes that refuse the account itself. The other 401xx concern one task (docs.dataforseo.com
+# v3/appendix/errors: 40101 search engine error, 40102 no search results, 40103 task failed, 40105 task deleted,
+# 40106 partial results, 40107 response timeout): they say nothing about the key and must not pause the provider.
+DFS_AUTH_CODES = frozenset({40100, 40104})
+
+
 def failure_class(status: Optional[int]) -> Optional[str]:
     """The circuit class of a failed call from its HTTP status (None = a timeout / transport error = ``other``;
     404 / 405 / 410 = the endpoint is wrong or gone, every request fails alike), or
     None when the failure says nothing about the provider (a refusal of the request's own content: 400, 409, 413, 422
-    and the other 4xx). A DataForSEO body code (5 digits) is read by its first three digits."""
+    and the other 4xx). A DataForSEO body code (5 digits) is read by its first three digits, except 401xx: only
+    ``DFS_AUTH_CODES`` refuse the account."""
     if status is None:
         return OTHER
     try:
@@ -107,6 +114,8 @@ def failure_class(status: Optional[int]) -> Optional[str]:
         return OTHER
     if code >= 10000:              # a DataForSEO body code: only auth, payment and server failures say anything
         head = int(str(code)[:3])
+        if head == 401 and code not in DFS_AUTH_CODES:
+            return None
         return {401: ACCESS_DENIED, 403: ACCESS_DENIED, 402: QUOTA_EXHAUSTED}.get(
             head, OTHER if head >= 500 else None)
     if code in (401, 403):
