@@ -53,6 +53,7 @@ CHECKED: dict[str, tuple[str, ...]] = {
     "services/places/relocate.py": ("graph_of_todays_places",),
     "services/places/known_join.py": ("graph_of_todays_places",),
     "services/places/relookup.py": ("graph_of_todays_places",),
+    "services/places/hint_recheck.py": ("graph_of_todays_places",),
     "services/places/validity_fix.py": ("pointer_to_merged_place", "graph_of_todays_places"),
     "services/acp_shared/place_cards.py": ("fact_without_card_link",),
     "services/jobs/place_cards_job.py": ("fact_without_card_link",),
