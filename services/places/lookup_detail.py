@@ -17,7 +17,7 @@ from typing import Iterable, Optional
 RULE_VERSION = "aa1495.1"      # raise it when a rule change can answer a name that was refused before
 MAX_SEEN = 3      # technical-constant: what fits the 500 characters of last_error beside the rest
 NON_PLACE = "non_place"        # name_filter: the text is no place, so it is never asked and never a finding
-# The other reason words of a name that ran out of tries (locate, guards.point_ok), in words. Any other text is an error.
+# The other reason words of a name that ran out of tries (locate, guards.point_ok), in words. Any other text: an error.
 _OTHER_WORDS = {
     **dict.fromkeys(("outside_country_bbox", "outside_country_polygon", "out_of_range", "no_point"),
                     "The lookup put this place outside the country, and no map search confirmed another point."),

@@ -73,11 +73,11 @@ AA-997 (S254 geocode audit, fix plan step 1: coordinates come from the geocoder 
        AA-997 P15: a reversal sets back only the names its hide changed and never shows a row the outlier rule
        hides (kept_outlier); a hide_flagged confirm drops a row re-judged (stamp version / accept rule / time,
        country) after its read; a relocate run audits the hidden rows it shows again or whose hide reason moves.
-       AA-1495 relookup {country | tour_ids, include = [unconfirmed, unknown_to_model, other], again = false, confirm = false}:
-       the names no one could place are asked again (services/places/relookup.py). The report makes no call and writes
-       nothing: names, reasons, and the cost of one try of each name. confirm=true needs the newest finished report of the
-       same selection and rule (409 otherwise); it puts back to `pending` only the report's names nothing touched
-       since, keeps their old state in the audit log and queues place_geocode.
+       AA-1495 relookup {country | tour_ids, include = [unconfirmed, unknown_to_model, other], again = false,
+       confirm = false}: the names no one could place are asked again (services/places/relookup.py). The report makes
+       no call and writes nothing: names, reasons, and the cost of one try of each name. confirm=true needs the newest
+       finished report of the same selection and rule (409 otherwise); it puts back to `pending` only the report's
+       names nothing touched since, keeps their old state in the audit log and queues place_geocode.
 
 Every response that shows coordinates carries the Geoapify / OpenStreetMap attribution (ADR 0007).
 """
