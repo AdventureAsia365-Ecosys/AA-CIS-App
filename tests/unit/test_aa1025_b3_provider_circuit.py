@@ -60,9 +60,21 @@ def alerts(monkeypatch):
     (404, "other"), (405, "other"), (408, "other"), (410, "other"), (500, "other"), (502, "other"),
     (503, "other"), (None, "other"),
     (400, None), (409, None), (413, None), (422, None),
-    (40100, "access_denied"), (40200, "quota_exhausted"), (40501, None), (50000, "other"), ("x", "other")])
+    (40100, "access_denied"), (40104, "access_denied"), (40101, None), (40102, None), (40103, None),
+    (40200, "quota_exhausted"), (40501, None), (50000, "other"), ("x", "other")])
 def test_failure_class(status, cls):
     assert pc.failure_class(status) == cls
+
+
+@pytest.mark.parametrize("code,fatal,state", [
+    (40100, True, "access_denied"), (40104, True, "access_denied"), (40200, True, "quota_exhausted"),
+    (40101, False, None), (40102, False, None), (40103, False, None), (40106, False, None)])
+def test_only_an_account_refusal_stops_a_research_run(code, fatal, state):
+    """02/01/2027: one 40101 ("Internal SE Server Error.") paused DataForSEO for every task as a refused key."""
+    from services.seo_intelligence import dataforseo_client as dc
+    for body in ({"status_code": code}, {"status_code": 20000, "tasks": [{"status_code": code}]}):
+        err = dc._dfs_status_error(body)
+        assert (err.fatal, dc.access_state_of(err)) == (fatal, state)
 
 
 # ── the circuit (in process) ────────────────────────────────────────────────────────────────────────────────────
