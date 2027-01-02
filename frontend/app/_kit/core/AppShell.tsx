@@ -31,7 +31,7 @@ export interface AppShellProps
 
 export function AppShell({
   appName, brand, sections, activeId, navScope, forceRail, sideProps, sidebarTop, sidebarFoot, navLabel,
-  crumb, searchLabel, tools, theme, density, langSwitch, account, bottomItems, testIds, embedded, children, ...frame
+  crumb, searchLabel, tools, theme, density, langSwitch, phoneSwitches, account, bottomItems, testIds, embedded, children, ...frame
 }: AppShellProps) {
   return (
     <ShellFrame
@@ -48,7 +48,7 @@ export function AppShell({
       topbar={
         <ShellTopbar
           crumb={crumb} searchLabel={searchLabel} tools={tools} theme={theme} density={density} langSwitch={langSwitch}
-          account={account} testIds={testIds}
+          phoneSwitches={phoneSwitches} account={account} testIds={testIds}
         />
       }
       bottomNav={bottomItems && <BottomBar items={bottomItems} activeId={activeId} embedded={embedded} testId={testIds?.bottom} />}

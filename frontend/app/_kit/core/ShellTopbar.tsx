@@ -11,9 +11,10 @@ import { Menu, Monitor, Moon, Search, Sun } from "lucide-react";
 import { AccountMenu } from "./AccountMenu";
 import { TOPBAR_CSS, type ShellAccount, type ShellChoice, type ShellCrumb } from "./appShell";
 import { APP_SHELL_MESSAGES } from "./appShell.messages";
-import { IconButton, Pressable } from "./Buttons";
+import { IconButton, Pressable, SegmentedControl } from "./Buttons";
 import type { Density } from "./density";
 import { DensitySwitch } from "./DensitySwitch";
+import { KIT_MESSAGES } from "./kit.messages";
 import { LangSwitch } from "./LangSwitch";
 import { useShell } from "./ShellFrame";
 import type { ThemeChoice } from "./theme";
@@ -34,14 +35,18 @@ export interface ShellTopbarProps {
   density?: ShellChoice<Density>;
   /** false: the app sets the language elsewhere (default true). */
   langSwitch?: boolean;
+  /** Where a phone (below 768 px) has the language and theme switches: "bar" (default), or "account", which leaves their
+   *  room in the bar to the page's name. */
+  phoneSwitches?: "bar" | "account";
   account: ShellAccount;
-  /** `crumb` also gives `<crumb>-title`; `account` gives `<account>-panel` and `<account>-detail`. */
+  /** `crumb` also gives `<crumb>-title`; `account` gives `<account>-panel`, `<account>-detail` and `<account>-theme`. */
   testIds?: { bar?: string; menu?: string; crumb?: string; search?: string; theme?: string; account?: string };
 }
 
 export function ShellTopbar({
-  crumb, searchLabel, tools, theme, density, langSwitch = true, account, testIds = {},
+  crumb, searchLabel, tools, theme, density, langSwitch = true, phoneSwitches = "bar", account, testIds = {},
 }: ShellTopbarProps) {
+  const inAccount = phoneSwitches === "account";
   return (
     <>
       <style href="aa-kit-topbar" precedence="default">{TOPBAR_CSS}</style>
@@ -53,16 +58,20 @@ export function ShellTopbar({
         <MenuButton testId={testIds.menu} />
         {crumb && <Crumb crumb={crumb} testId={testIds.crumb} />}
         {/* Takes the free room with or without a search box, so what follows stays at the right edge. */}
-        <div style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "center" }}>
+        <div data-kit-top="middle">
           {searchLabel && <SearchBox label={searchLabel} testId={testIds.search} />}
         </div>
         <div data-kit-top="end">
           {searchLabel && <SearchIcon />}
-          {langSwitch && <LangSwitch />}
+          {langSwitch && <BarSwitch wideOnly={inAccount}><LangSwitch /></BarSwitch>}
           {density && <DensityChoice store={density} />}
-          <ThemeSwitch store={theme} testId={testIds.theme} />
+          <BarSwitch wideOnly={inAccount}><ThemeSwitch store={theme} testId={testIds.theme} /></BarSwitch>
           {tools}
-          <AccountMenu account={account} testId={testIds.account} />
+          <AccountMenu
+            account={account}
+            testId={testIds.account}
+            switches={inAccount && <PhoneSwitches theme={theme} langSwitch={langSwitch} menuTestId={testIds.account} />}
+          />
         </div>
       </header>
     </>
@@ -172,4 +181,44 @@ function ThemeSwitch({ store, testId }: { store: ShellChoice<ThemeChoice>; testI
   );
 }
 
+/** A switch of the bar; `wideOnly` takes it off a phone's bar, in CSS, so the server's HTML is right there. */
+function BarSwitch({ wideOnly, children }: { wideOnly: boolean; children: ReactNode }) {
+  return wideOnly ? <span data-kit-top="wide-only">{children}</span> : children;
+}
+
+/** The same two switches in the account menu, shown on a phone only. Each group has the row's word as its name, so the
+ *  visible word is not read a second time. */
+function PhoneSwitches({ theme, langSwitch, menuTestId }: {
+  theme: ShellChoice<ThemeChoice>; langSwitch: boolean; menuTestId?: string;
+}) {
+  const t = useT(APP_SHELL_MESSAGES);
+  const language = useT(KIT_MESSAGES)("language");
+  return (
+    <div
+      data-kit-top="phone-only"
+      style={{ gap: SPACE.sm, padding: `${SPACE.sm} ${SPACE.md}`, borderTop: `1px solid ${K.line}`, fontSize: TYPE.caption, color: K.muted }}
+    >
+      {langSwitch && (
+        <div style={SWITCH_ROW}>
+          <span aria-hidden="true">{language}</span>
+          <LangSwitch />
+        </div>
+      )}
+      <div style={SWITCH_ROW}>
+        <span aria-hidden="true">{t("theme")}</span>
+        <SegmentedControl
+          size="sm"
+          label={t("theme")}
+          options={THEMES.map(({ key, label }) => ({ value: key, label: t(label) }))}
+          value={useChoice(theme)}
+          onChange={theme.setChoice}
+          testId={menuTestId && `${menuTestId}-theme`}
+        />
+      </div>
+    </div>
+  );
+}
+
+// Wraps: a wide control stands under its word, it is never cut.
+const SWITCH_ROW = { display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: SPACE.xs } as const;
 const PHONE_ICON = { width: 40, height: 40 } as const;

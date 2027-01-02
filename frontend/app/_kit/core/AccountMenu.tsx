@@ -2,11 +2,12 @@
 "use client";
 // app/_kit/core/AccountMenu.tsx
 // AA-1297 — the account menu of the kit top bar: the avatar and the name, and a panel with the name, its line, the
-// app's actions and its `extra`. Only the actions are in role="menu" (a menu holds menu items only). Opening it moves
+// app's actions, the top bar's switches on a phone (`switches`) and the app's `extra`. Only the actions are in role="menu"
+// (a menu holds menu items only); Tab goes on to the rest. Opening it moves
 // the focus to the first action, the arrow keys, Home and End move between them, and Esc or a pick gives the focus
 // back to the button. A press or a focus outside closes it.
 
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import type { ShellAccount, ShellAction } from "./appShell";
 import { APP_SHELL_MESSAGES } from "./appShell.messages";
@@ -61,7 +62,12 @@ function moveFocus(e: KeyboardEvent<HTMLElement>) {
   items[next]?.focus();
 }
 
-export function AccountMenu({ account, testId }: { account: ShellAccount; testId?: string }) {
+export function AccountMenu({ account, switches, testId }: {
+  account: ShellAccount;
+  /** Under the actions: the switches the top bar has no room for (ShellTopbar). Their wrapper is theirs: it may be hidden. */
+  switches?: ReactNode;
+  testId?: string;
+}) {
   const t = useT(APP_SHELL_MESSAGES);
   const panelId = useId();
   const { open, toggle, close, wrap, button, onBlur } = useAccountPanel();
@@ -96,6 +102,7 @@ export function AccountMenu({ account, testId }: { account: ShellAccount; testId
           <div role="menu" aria-label={t("account")} onKeyDown={moveFocus}>
             {actions.map((a) => <ActionRow key={a.id} action={a} close={close} />)}
           </div>
+          {switches}
           {extra && <div style={{ padding: `${SPACE.sm} ${SPACE.md}`, borderTop: `1px solid ${K.line}`, fontSize: TYPE.caption }}>{extra}</div>}
         </div>
       )}

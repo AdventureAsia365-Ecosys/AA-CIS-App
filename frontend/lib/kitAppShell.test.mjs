@@ -241,6 +241,23 @@ test("account button: the name first, the initials not a text, a placeholder whi
   assert.doesNotMatch(loading, /data-kit-top="avatar"/);
 });
 
+test("phoneSwitches: off, the bar is as it was; account, a phone has both switches in the menu and not in the bar", () => {
+  assert.equal(shell({ phoneSwitches: "bar" }), shell(), "bar is the default");
+  assert.doesNotMatch(part(shell(), "header", 'data-kit-top="bar"'), /(wide|phone)-only/);
+  const bar = part(shell({ phoneSwitches: "account", tools: h("i", null, "BELL") }), "header", 'data-kit-top="bar"');
+  assert.match(bar, /data-kit-top="wide-only"><div role="group" aria-label="Language"/);
+  assert.match(bar, /data-kit-top="wide-only">(?:(?!<\/span>).)*<button[^>]*aria-label="Theme: System\. Switch to Light"/);
+  assert.equal(bar.match(/data-kit-top="wide-only"/g).length, 2, "the app's own tools stay");
+  assert.equal(part(shell({ phoneSwitches: "account", langSwitch: false }), "header", 'data-kit-top="bar"').match(/wide-only/g).length, 1);
+  assert.doesNotMatch(bar, /phone-only/, "the menu is closed");
+  const phone = C.TOPBAR_CSS.indexOf("@media (max-width: 767px)");
+  const at = (rule) => C.TOPBAR_CSS.indexOf(`[data-kit-top="bar"] [data-kit-top="${rule}`);
+  assert.ok(at('wide-only"] { display: contents; }') > 0 && at('wide-only"] { display: contents; }') < phone);
+  assert.ok(at('phone-only"] { display: none; }') > 0 && at('phone-only"] { display: none; }') < phone);
+  assert.ok(at('wide-only"] { display: none; }') > phone);
+  assert.ok(at('phone-only"] { display: grid; }') > phone);
+});
+
 test("bottom bar: links with the count in the name, and a Menu button", () => {
   const html = shell({ bottomItems: [item("review", { label: "Review", count: 120, countLabel: "99+ waiting", testId: "bar-review" })] });
   const bar = part(html, "nav", 'data-kit-bottom="page"');

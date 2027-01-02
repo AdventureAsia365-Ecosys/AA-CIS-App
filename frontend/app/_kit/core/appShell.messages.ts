@@ -9,6 +9,7 @@ export const APP_SHELL_MESSAGES = defineMessages(
   {
     openMenu: "Open navigation menu",
     search: "Search",
+    theme: "Theme",
     themeLight: "Light",
     themeDark: "Dark",
     themeSystem: "System",
@@ -24,6 +25,7 @@ export const APP_SHELL_MESSAGES = defineMessages(
   {
     openMenu: "Mở menu điều hướng",
     search: "Tìm kiếm",
+    theme: "Giao diện",
     themeLight: "Sáng",
     themeDark: "Tối",
     themeSystem: "Theo hệ thống",

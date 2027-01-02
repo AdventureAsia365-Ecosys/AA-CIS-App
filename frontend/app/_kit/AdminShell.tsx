@@ -83,6 +83,7 @@ function AdminFrame({ children }: { children: React.ReactNode }) {
       tools={<NotificationsBell />}
       theme={themeStore}
       density={densityStore}
+      phoneSwitches="account"
       banner={() => <StaffViewAsBanner />}
       palette={(c) => <AdminPalette open={c.paletteOpen} onClose={c.closePalette} />}
       testIds={TEST_IDS}
