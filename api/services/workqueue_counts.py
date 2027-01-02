@@ -13,6 +13,9 @@ for that person in CIS, counts only:
   person is the staff row the route resolved (``Viewer.staff_id``), so "assigned to me" is the caller's own rows.
 - **Band per viewer** (AA-1406): a key whose My work group depends on what the viewer may publish
   (:func:`api.routers.admin_my_work.publish_kinds`) is answered only when the viewer's band equals the registry band.
+- **Tabs per role** (AA-1390): a queue is answered only when the page it opens is one of the caller's tabs
+  (:data:`QUEUE_TABS`, :func:`visible`; the tabs from :mod:`api.core.role_tabs`, the same call as the admin session), so
+  another app never links to a page the CIS admin hides from that person. My work itself does not narrow by tab.
 - **Read only.** Every counter runs inside one ``READ ONLY`` transaction with ``statement_timeout``
   :data:`STATEMENT_TIMEOUT_MS` (a write is refused by the database itself); each counter in its own savepoint, so a
   counter that times out or meets a missing table answers ``available: false`` and the others still count.
@@ -40,7 +43,7 @@ import os
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Literal, Optional
+from typing import Any, Collection, Literal, Optional
 
 import asyncpg
 import structlog
@@ -83,6 +86,25 @@ QUEUES: dict[str, str] = {
     "sent_for_approval": "watch",
     "tours_without_cover": "watch",
     "s1_decided_for_you": "watch",
+}
+# AA-1390: the tab (api/core/role_tabs.TABS) of the page each queue opens, None for a page outside the tabs (always
+# shown). The same answer as frontend/lib/roleTabs.ts tabOf on the registry path; a test compares the two.
+QUEUE_TABS: dict[str, Optional[str]] = {
+    "settings_to_approve": "platform/settings",
+    "compliance_exceptions_to_approve": "platform/compliance",
+    "erasure_to_approve": "tenants/data-erasure",
+    "review_assigned_to_me": "review",
+    "review_waiting": "review",
+    "content_to_publish": None,
+    "supply_drafts": "supply-content",
+    "supply_no_description": "supply-content",
+    "aa_content_drafts": "aa-content",
+    "compliance_holds": "tenant-qa/compliance",
+    "ops_open_problems": "overview",
+    "review_held_by_policy": "review",
+    "sent_for_approval": None,
+    "tours_without_cover": "photos",
+    "s1_decided_for_you": "review",
 }
 # Registry due ``dated`` (AA-1368): the queues whose rows carry their own deadline, so ``late`` and ``due_today`` are
 # counts (the counter answers them); every other key is due ``none`` (null). A test keeps this set in step with the
@@ -216,13 +238,20 @@ def _queue(tile: Tile, got: Optional[dict], available: bool) -> dict:
             "due_today": _count(got.get("due_today")) if dated else None, "available": available}
 
 
-async def count_queues(pool: Any, viewer: Viewer) -> list[dict]:
-    """The viewer's queues, counted read-only (one READ ONLY transaction, one savepoint per counter)."""
+def visible(key: str, tabs: Optional[Collection[str]]) -> bool:
+    """Does the caller's tab list show the page queue ``key`` opens? ``None`` = not narrowed (every tab)."""
+    tab = QUEUE_TABS[key]
+    return tabs is None or tab is None or tab in tabs
+
+
+async def count_queues(pool: Any, viewer: Viewer, *, tabs: Optional[Collection[str]]) -> list[dict]:
+    """The viewer's queues, counted read-only (one READ ONLY transaction, one savepoint per counter). ``tabs``: the
+    tabs the person sees (:func:`api.core.role_tabs.tabs_for`), None = not narrowed (required: no caller forgets)."""
     # AA-1406: a tile is served only in its registry band: a viewer who only watches a publisher queue (the content
     # writer's copy of supply_drafts) gets nothing for it here, so another app never shows it as work to decide
     tiles = [t for t in tiles_for(viewer.perms, viewer.role, is_business_owner=viewer.is_business_owner,
                                   publishes=viewer.publishes)
-             if t.key in QUEUES and BASE_BAND.get(t.group) == QUEUES[t.key]]
+             if t.key in QUEUES and BASE_BAND.get(t.group) == QUEUES[t.key] and visible(t.key, tabs)]
     if not tiles:
         return []
     out: list[dict] = []

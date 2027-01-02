@@ -194,6 +194,8 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     **AA-1040:** variant `narration` (a traveller reading what the AI wrote when they asked for it: TripPlanner trip
     narration, EU AI Act Art. 50(1)) and `form="badge"`: the short "AI-assisted" pill (`aiBadgeText`) for cards and
     rows, a `<span role="note">` whose accessible name and tooltip are the variant's sentence (Content studio).
+    **AA-704:** variant `assistant`, beside an AI assistant a person asks questions (the agency assistant of the CRM and
+    Content studio): they are asking an AI system, its answers can be wrong, check on the page it cites.
     **AA-1131 (S283 UI audit K1):** `dataTableRows.tsx` (a DataTable row with `onRowClick` is a tab stop that opens on
     Enter / Space, with the kit focus ring; the page-size select is named "Rows per page"), `Drawer` is a named modal
     dialog (title or `ariaLabel`) with initial focus (`initialFocusRef`), a focus trap and focus return,
@@ -232,10 +234,10 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     "document", and `main="shell"` (it renders the `<main>`) or `"page"` (the page's PageFrame is the `<main>`); the
     nav, identity, sign-out and brand are the apps' own slot components. CIS-local, outside `core/`: `api.ts`,
     `guideContent.ts` (the guide checks, re-exporting the core shape), the shell configuration (`AdminShell`, a
-    ShellFrame with `main="page"`; `Sidebar`, `Topbar`, `BottomNav`, `CommandPalette`, `SessionKeepAlive`), `adminNav.tsx`, `useAdminIdentity.ts`,
+    ShellFrame with `main="page"`; `Sidebar`, `Topbar`, `BottomNav`, `AdminPalette` (the pages, the search and the actions given to the kit palette), `SessionKeepAlive`), `adminNav.tsx`, `useAdminIdentity.ts`,
     `useReviewPendingCount.ts`, `chart.ts` (`CHART_TOOLTIP`, the recharts tooltip style, moved out of `adminUi.tsx`
     in AA-994 S6b), and `theme.ts` / `useTheme.ts` (the core store and hooks bound to `cis_theme`; the
-    root layout's restore script is `themeStore.restoreScript`). Pages import the barrel `app/_kit` (which re-exports
+    root layout's restore script is `themeStore.restoreScript`), and `density.ts` (the core store of the table density bound to `cis_density`, [reference](kit-density.md)). Pages import the barrel `app/_kit` (which re-exports
     core), never `core/` directly; only the root layout and the login form import core files directly (server
     layout, light login bundle); a `messages.ts` may import `defineMessages` from `core/i18n`. `KX`
     (`app/_kit/adminTokens.ts`, AA-1006) names the few `--aa-*` colours the admin draws that core `K` does not

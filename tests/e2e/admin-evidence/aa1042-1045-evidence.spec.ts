@@ -207,7 +207,7 @@ test.describe('AA-1042 / AA-1045 — evidence as the Dev-only E2E CIS admin', ()
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 10000 }).catch(() => {});
     await account.click();
-    await page.getByRole('button', { name: 'Sign out' }).click({ timeout: 5000 });
+    await page.getByRole('menuitem', { name: 'Sign out' }).click({ timeout: 5000 });
     await page.waitForURL((u) => u.origin === CIS_PROD_ORIGIN && u.pathname === '/login', { timeout: 30000 });
   });
 });

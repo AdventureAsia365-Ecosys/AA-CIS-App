@@ -60,5 +60,5 @@ test("the page with the kit gallery opens one list, not one per shell", async ({
   await expect(page.getByTestId("kit-gallery-palette-open")).toBeAttached();
   await page.keyboard.press("?");
   await expect(list(page)).toHaveCount(1);
-  await expect(list(page).getByTestId("kit-shortcut"), "the demo page's keys stay in its own shell").toHaveCount(2);
+  await expect(list(page).getByTestId("kit-shortcut"), "the demo page's keys stay in its own shell: [, Ctrl K and ?").toHaveCount(3);
 });

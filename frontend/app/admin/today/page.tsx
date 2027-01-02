@@ -23,15 +23,20 @@
 // role's tabs, cis.platform.role_tabs; lib/rbac.ts canSeePage), so a role sees only the tiles of its tabs and an
 // administrator every tile. The writer's own queue (the Review Queue rows assigned to her while she may not publish)
 // is its own list "Your queue" above everything else, and is left out of the main list (lib/openItems.ts part).
+// AA-1390 (root ADR 0025 decision 6): what waits for the person in Booking, counted by Booking, is a further source
+// (GET /admin/today/peers, lib/peerRows.ts). Asked after the CIS summary answered, so it never holds the CIS rows back;
+// while Booking is loading or did not answer the list never says "all clear".
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, ExternalLink, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import {
-  Badge, Button, ErrorState, K, NeedsYouNow, PageFrame, PageHeader, apiGet, sans, useAdminIdentity, useLocalized, useT,
-  SPACE, TYPE, type NeedsSource, type Translator,
+  Badge, Button, ErrorState, K, NeedsYouNow, PageFrame, PageHeader, Section, apiGet, needsHasWork, sans, useAdminIdentity, useLocalized, useT,
+  SPACE, TYPE, type KitLinkProps, type NeedsRow, type NeedsSource, type Translator,
 } from "../../_kit";
-import { appPageUrl } from "@/lib/apps";
+import { useTodayPeers } from "../../_kit/useTodayPeers";
+import { BOOKING_ADMIN_URL, appPageUrl } from "@/lib/apps";
+import { bookingRows, bookingSource, type PeersRead, type PeerWords } from "@/lib/peerRows";
 import { TODAY_API, closedAutomaticallyLine, policyRewordLine, type MyWorkSummary } from "@/lib/myWork";
 import {
   deployChip, hasOwnQueue, hidesEngineering, nextWatchTile, platformRows, todayRows, type TodayText,
@@ -41,6 +46,7 @@ import { ROLE_GUIDE, roleGuideHref, roleGuideSection } from "@/lib/roleGuide";
 import { ROLE_GUIDE_VI } from "@/lib/roleGuide.vi";
 import { useRoleTabs } from "../../_kit/useRoleTabs";
 import { MY_WORK } from "./messages";
+import { PEER_MESSAGES } from "./peers.messages";
 import { usePlatformStatus, type PlatformStatus } from "./usePlatformStatus";
 
 const KEY = ["today-open-items"] as const;
@@ -53,7 +59,12 @@ export default function TodayPage() {
   const { role } = useAdminIdentity();
   const tabs = useRoleTabs();   // the shell's source: the API's answer (view-as, a changed role) before the cookie
   const platform = usePlatformStatus(role, tabs, data, t("platformSource"));
-  const refresh = () => { void qc.invalidateQueries({ queryKey: KEY }); if (platform.on) platform.refresh(); };
+  const peers = useTodayPeers(!!data);
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: KEY });
+    if (platform.on) platform.refresh();
+    if (data) void peers.refetch();
+  };
 
   return (
     <PageFrame>
@@ -65,7 +76,7 @@ export default function TodayPage() {
       <PolicyRewordLine data={data} />
       {q.isError && !data
         ? <ErrorState message={errorText(q.error) || t("loadError")} onRetry={refresh} />
-        : <TodayList data={data} failed={q.isError} onRetry={refresh} platform={platform} />}
+        : <TodayList data={data} failed={q.isError} onRetry={refresh} platform={platform} peers={peers} />}
       <ClosedAutomaticallyLine data={data} />
       {hidesEngineering(data) && (
         <p data-testid="today-engineering-hidden" style={note}>{t("engineeringHidden")}</p>
@@ -92,12 +103,46 @@ function useCanOpen(): (path: string) => boolean {
   return (path: string) => canSeePage(role, path, tabs);
 }
 
-/** The kit NeedsYouNow with the rows of the CIS summary and of the status page (lib/openItems.ts); AA-1434: the
- *  writer's own queue first, in its own list. */
-function TodayList({ data, failed, onRetry, platform }: {
+/** The link of a row: a Booking page opens in a new tab, like every other link to Booking; a CIS page stays a
+ *  client-side navigation. */
+function RowLink({ href, children, ...rest }: KitLinkProps) {
+  if (!href.startsWith(`${BOOKING_ADMIN_URL}/`)) return <Link href={href} {...rest}>{children}</Link>;
+  return <a href={href} {...rest} target="_blank" rel="noopener noreferrer">{children}</a>;
+}
+
+/** AA-1390: the words of the Booking rows in the UI language. */
+function useBookingWords(): PeerWords {
+  const p = useT(PEER_MESSAGES);
+  const t = useT(MY_WORK);
+  return { label: (key) => p("row", p(key)), blocked: (state) => p(state), open: t("open") };
+}
+
+/** AA-1434: the writer's own queue. AA-1390: with nothing in it, it speaks for itself only: the kit's "All clear" would
+ *  speak for the whole page, Booking too. After a failed refresh CIS is named as the source that did not answer. */
+function OwnQueue({ rows, source, now }: { rows: NeedsRow[]; source: NeedsSource; now: number }) {
+  const t = useT(MY_WORK);
+  const p = useT(PEER_MESSAGES);
+  if (source.state === "ok" && !rows.some(needsHasWork)) {
+    return (
+      <div data-testid="today-own-queue">
+        <Section title={t("ownQueue")}><p style={{ ...note, margin: 0 }}>{p("nothingAssigned")}</p></Section>
+      </div>
+    );
+  }
+  return (
+    <NeedsYouNow testId="today-own-queue" title={t("ownQueue")} rows={rows} now={now} linkAs={Link}
+      sources={source.state === "ok" ? undefined : [source]} />
+  );
+}
+
+/** The kit NeedsYouNow with the rows of the CIS summary, of the status page (lib/openItems.ts) and of Booking
+ *  (lib/peerRows.ts); AA-1434: the writer's own queue first, in its own list. */
+function TodayList({ data, failed, onRetry, platform, peers }: {
   data: MyWorkSummary | undefined; failed: boolean; onRetry: () => void; platform: PlatformStatus;
+  peers: PeersRead & { refetch: () => unknown };
 }) {
   const t = useT(MY_WORK);
+  const words = useBookingWords();
   const canOpen = useCanOpen();
   const text: TodayText = {
     queueLabel: (key) => t(key as Parameters<typeof t>[0]),
@@ -108,28 +153,27 @@ function TodayList({ data, failed, onRetry, platform }: {
   };
   const own = hasOwnQueue(data, canOpen);
   const cis = todayRows(data, text, { statusSource: platform.on, canOpen, part: own ? "rest" : "all" });
-  const rows = cis && [...cis, ...platformRows(platform.data?.verdict, { label: t("platformNeedsYou"), open: t("open") })];
-  const sources = [cisSource(data, failed, onRetry), ...(platform.source ? [platform.source] : [])];
+  const rows = cis && [
+    ...cis,
+    ...platformRows(platform.data?.verdict, { label: t("platformNeedsYou"), open: t("open") }),
+    ...bookingRows(peers, words),
+  ];
+  const source = cisSource(data, failed, onRetry);
+  const sources = [
+    source, ...(platform.source ? [platform.source] : []), ...bookingSource(peers, () => void peers.refetch()),
+  ];
   const now = data ? Date.parse(data.generated_at) : 0;
   return (
     <div data-testid="today-list" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
       {/* the smoke's ready marker: only once the summary answered, never on the loading skeleton */}
       {data && <span data-testid="today-ready" hidden />}
-      {own && (
-        <NeedsYouNow
-          testId="today-own-queue"
-          title={t("ownQueue")}
-          rows={todayRows(data, text, { canOpen, part: "own" })}
-          now={now}
-          linkAs={Link}
-        />
-      )}
+      {own && <OwnQueue rows={todayRows(data, text, { canOpen, part: "own" }) ?? []} source={source} now={now} />}
       <NeedsYouNow
         rows={rows}
         sources={sources}
         title={own ? t("everythingElse") : undefined}
         now={now}
-        linkAs={Link}
+        linkAs={RowLink}
         nextJob={nextJob(data, canOpen, t)}
       />
     </div>

@@ -270,6 +270,8 @@ def init_sentry(service: str = "api") -> None:
         send_default_pii=False,
         max_request_body_size="never",
         include_local_variables=False,  # AA-941: locals held the staff token and request bodies (see above)
+        # AA-1390 (root ADR 0025 6.3): no sentry-trace / baggage header on a call to another app or a vendor
+        trace_propagation_targets=[],
         traces_sample_rate=0.1,
         profiles_sample_rate=0.1,
         before_send=before_send,

@@ -1,7 +1,7 @@
 "use client";
 // app/_kit/adminNav.tsx
-// AA-752 — the single admin navigation model, shared by the kit Sidebar, Topbar breadcrumb,
-// CommandPalette (Pages group) and BottomNav. Visibility follows lib/rbac.ts PAGE_RULES (AA-656): an
+// AA-752 — the single admin navigation model, shared by the sidebar, the top bar's
+// breadcrumb (useAdminShell.tsx) and the command palette (Pages group). Visibility follows lib/rbac.ts PAGE_RULES (AA-656): an
 // item renders only when the role may open its page.
 //
 // AA-1039 R6 slice 1 (S266, root ADR 0019 d13) — the groups, their order and every href come from lib/adminIa.ts
@@ -138,13 +138,6 @@ export function followExternal(entry: Pick<NavEntry, "href" | "external">): bool
   if (!entry.external) return false;
   window.location.assign(entry.href);
   return true;
-}
-
-/** Does `href` (or any of its `also` routes) match the current pathname? An external entry never does. */
-export function navActive(entry: Pick<NavEntry, "href" | "also" | "external">, pathname: string): boolean {
-  if (entry.external) return false;
-  const all = [entry.href, ...(entry.also ?? [])];
-  return all.some((h) => pathname === h || pathname.startsWith(h + "/"));
 }
 
 /** The entry of the page at `pathname`: the longest matching href wins (/admin/tenants/agencies is CRM agencies,

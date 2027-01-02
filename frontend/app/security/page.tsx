@@ -3,7 +3,7 @@
 // remove an authenticator app (QR code + setup key, then a 6-digit code). Outside the admin shell on purpose: an
 // administrator refused with mfa_required (no admin page opens) reaches it from the sign-in page to enrol. Every
 // action runs on a fresh step-up sign-in kept in /api/auth/security cookies (lib/cognitoSelfService.ts); this page
-// itself holds no secret. Links: the account menu (Topbar) and the mfa_required notice on /login.
+// itself holds no secret. Links: the account menu (the admin shell) and the mfa_required notice on /login.
 import { cookies } from "next/headers";
 import { langFromCookie } from "../_kit/core/i18n";
 import { LANG_COOKIE } from "../_kit/i18n";

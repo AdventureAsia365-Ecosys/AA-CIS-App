@@ -191,7 +191,7 @@ for (const theme of ["light", "dark"]) {
 
 // S308 review: the composited pairs a plain token pair cannot express. The primary button is a gradient of the accent
 // (Buttons.tsx PRIMARY_FILL: the top mixed towards white by --aa-btn-lift, the bottom towards black by --aa-btn-sink),
-// so its label is checked on both stops; the sidebar's active item is the accent at 18 % (Sidebar.tsx navItemLook)
+// so its label is checked on both stops; the sidebar's active item is the accent at 18 % (the kit SideNav)
 // over both stops of the navy sidebar gradient.
 const mixHex = (a, b, pct) => {
   const [p, q] = [parseHex(a), parseHex(b)];
@@ -220,8 +220,8 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
-test("S308 v2: the checked active tint is the one the CIS sidebar draws", () => {
-  const sidebar = readFileSync(new URL("../app/_kit/Sidebar.tsx", import.meta.url), "utf8");
+test("S308 v2: the checked active tint is the one the kit sidebar draws", () => {
+  const sidebar = readFileSync(new URL("../app/_kit/core/SideNav.tsx", import.meta.url), "utf8");
   assert.match(sidebar, new RegExp(`background: alpha\\(K\\.accent, ${ACTIVE_TINT}\\), color: K\\.sideActiveText`));
 });
 

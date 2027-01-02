@@ -49,8 +49,7 @@ test.describe('AA-752 — admin shell', { tag: '@staff' }, () => {
       await page.goto(isAdminRun() ? '/admin/jobs' : '/admin/master-content', { waitUntil: 'domcontentloaded' });
       const logo = page.getByTestId('sidebar-logo');
       await expect(logo).toBeVisible({ timeout: 10000 });
-      // The logo is a client-component button whose onClick (router.push) only works AFTER React
-      // hydrates. Clicking right after domcontentloaded can land before hydration, so the click is
+      // The logo is a router link, whose client navigation only works AFTER React hydrates. Clicking right after domcontentloaded can land before hydration, so the click is
       // a no-op and waitForURL times out (the flake this test had). Wait for a bounded hydration
       // signal — the page's own <main className="aa-admin-main"> mounts only once the client page
       // component has rendered — then retry the click within a bound in case it still raced.
@@ -139,12 +138,12 @@ test.describe('AA-752 — admin shell', { tag: '@staff' }, () => {
       await waitForShellHydrated(page);
       await page.keyboard.press('ControlOrMeta+KeyK');
       const dialog = page.getByRole('dialog', { name: /Global search/i });
-      const input = dialog.getByRole('textbox');
+      const input = dialog.getByRole('combobox');
       await expect(input).toBeVisible({ timeout: 5000 });
       await input.fill(frag);
 
-      // A tour row (its deep link href carries ?tour=) appears for the real name. Bounded.
-      const tourRow = dialog.locator('button', { hasText: new RegExp(frag, 'i') });
+      // A row of the Tours group appears for the real name. Bounded.
+      const tourRow = dialog.getByRole('group', { name: 'Tours' }).getByRole('option', { hasText: new RegExp(frag, 'i') });
       await expect(tourRow.first()).toBeVisible({ timeout: 10000 });
     } finally {
       await context.close();
@@ -229,7 +228,7 @@ test.describe('AA-752 — admin shell', { tag: '@staff' }, () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.waitForTimeout(300);
 
-      await expect(page.locator('.aa-bottom-nav')).toBeVisible({ timeout: 5000 });
+      await expect(page.getByTestId('admin-bottom-nav')).toBeVisible({ timeout: 5000 });
 
       const metrics = await page.evaluate(() => {
         const innerWidth = window.innerWidth;

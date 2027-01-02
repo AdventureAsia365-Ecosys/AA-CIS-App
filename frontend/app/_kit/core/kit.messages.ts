@@ -11,6 +11,10 @@ import { defineMessages } from "./i18n";
 export const KIT_MESSAGES = defineMessages(
   {
     language: "Language",
+    // AA-1295: the DensitySwitch.
+    density: "Table density",
+    densityComfortable: "Comfortable",
+    densityCompact: "Compact",
     loading: "Loading",
     loadingScreen: "Loading...",
     retry: "Retry",
@@ -128,6 +132,9 @@ export const KIT_MESSAGES = defineMessages(
   },
   {
     language: "Ngôn ngữ",
+    density: "Độ dày của bảng",
+    densityComfortable: "Thoáng",
+    densityCompact: "Gọn",
     loading: "Đang tải",
     loadingScreen: "Đang tải...",
     retry: "Thử lại",

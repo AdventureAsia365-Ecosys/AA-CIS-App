@@ -128,6 +128,7 @@ def test_policy_reads_are_admin_only_and_the_s1_reads_stay_open():
         ("GET", "/admin/notifications"), ("GET", "/admin/notifications/count"),
         ("GET", "/admin/session"),   # AA-1127 C3: the shell's read-only hint, every role (notifications.read)
         ("GET", "/admin/page-limits"),   # AA-1255: the limits every form shows, every role (notifications.read)
+        ("GET", "/admin/today/peers"),   # AA-1390: what waits in the other apps, every role (notifications.read)
         # AA-1091: the Reference prices page has its own read capability (customer_success holds no content.read)
         ("GET", "/admin/reference-prices"), ("GET", "/admin/reference-prices/export"),
         ("GET", "/admin/reference-prices/{source_key}/history"),
@@ -232,6 +233,7 @@ def test_content_work_routes_are_the_every_staff_pages():
         "/admin/notifications", "/admin/notifications/count",           # AA-1035 slice 2: notifications.read
         "/admin/session",                                                 # AA-1127 C3: shell hint, every role
         "/admin/page-limits",                                             # AA-1255: the limits the forms show, every role
+        "/admin/today/peers",                                             # AA-1390: what waits in the other apps
         "/admin/aa-content", "/admin/aa-content/{content_id}/draft",      # AA-977: drafts are content work
         "/admin/quality/thresholds",                                      # S279 L2: the score views' bands
         "/admin/my-work/summary",                                         # AA-1156: My work (tiles by capability)

@@ -70,7 +70,6 @@ def _d(table: str, reason: str, **kw) -> TenantTable:
 TENANT_TABLES: tuple[TenantTable, ...] = (
     # ── content and planning (T2 / T7 / T8 / T9, quarter plans)
     _d("acp_deliver.tenant_tour_pages", "tenant tour page URLs"),
-    _d("acp_shared.acp_output_rules", "tenant output rules (NULL tenant = global rules, untouched)"),
     _d("acp_shared.acp_quota_ledger", "tenant quota ledger"),
     _d("acp_shared.angle_gate_request", "T8 angle requests (options follow through the FK)"),
     _d("acp_shared.content_piece", "T9 content pieces (labels and publish rows follow)"),

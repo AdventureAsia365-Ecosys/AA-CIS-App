@@ -7,7 +7,7 @@ Root ADR 0016 decision 4 (one token set) does not change.
 
 | File | Holds | Block in `tokens.css` |
 |---|---|---|
-| `base.tokens.json` | What no theme changes: fonts, type sizes, radius, space, layers, motion; also the 1024 px and reduced-motion values | `:root`, the media query, `html[data-motion="reduce"]` |
+| `base.tokens.json` | What no theme changes: fonts, type sizes, radius, space, layers, motion, table density; also the 1024 px, reduced-motion and per-density values | `:root`, the media query, `html[data-motion="reduce"]`, `[data-density="…"]` |
 | `theme.light.tokens.json` | The light values | `:root, [data-theme="light"]` |
 | `theme.dark.tokens.json` | The dark values, the same names | `[data-theme="dark"]` |
 | `roles.tokens.json` | The roles that refer to a theme token (`fg-primary` is `ink`); also the canvas inside an app shell | `:root, body, [data-theme]`, `[data-kit-shell="frame"]` |
@@ -60,6 +60,13 @@ Eight status roles are references because they are equal on purpose, in both the
 (green), `warning-text` and `warning-soft` (kit-amber), `info-text` (info), `discovery-text` and `discovery-soft`
 (purple), `neutral-text` (neutral-fg). Two colours that only happen to be equal stay two values: `danger-soft` and
 `red-soft` are the same in light and differ in dark.
+
+## Figma variables
+
+The same command writes `frontend/design-tokens/figma/`: the light and dark theme files (one collection, two modes) and
+the theme-free scale. The [README](../../frontend/design-tokens/figma/README.md) there has the import steps, what the
+import needs, and the tokens a Figma variable cannot hold (shadows, easing, fluid sizes, percentages). The flow is one
+way, code to Figma. `lib/kitTokensFigma.mjs` makes the files and `lib/kitTokensFigma.test.mjs` checks them.
 
 ## Code and checks
 

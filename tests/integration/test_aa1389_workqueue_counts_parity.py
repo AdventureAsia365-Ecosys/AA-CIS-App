@@ -1,6 +1,7 @@
 """AA-1389 — the CIS workqueue counts on real Postgres (root ADR 0025 6.4): every counter runs inside a READ ONLY
-transaction (the database itself refuses a write), and the counts equal the My work counts of the same person (parity
-per role fixture: serve keys = My work keys, each count = the My work count).
+transaction (the database itself refuses a write), and the counts equal the My work counts of the same person, limited
+to the tabs the CIS admin shows that role (AA-1390; serve keys = My work keys with a visible page, each count = the My
+work count).
 
 conftest replays every migration. The connection has no outer transaction (a READ ONLY transaction cannot nest in
 asyncpg), and the tests write nothing.
@@ -19,6 +20,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 sys.path.insert(0, os.path.dirname(__file__))
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 
+from api.core import role_tabs  # noqa: E402
 from api.core.staff_authz import principal_from_role  # noqa: E402
 from api.routers import admin_my_work  # noqa: E402
 from api.services import open_items  # noqa: E402
@@ -57,13 +59,15 @@ def _viewer(role: str) -> admin_my_work.Viewer:
 @pytest.mark.parametrize("role", ["admin", "content_lead", "content", "tenant_qa"])
 async def test_serve_counts_equal_my_work_for_each_role(conn, role):
     pool = _OneConnPool(conn)
-    queues = await wc.count_queues(pool, _viewer(role))
+    tabs = role_tabs.tabs_for(role, role_tabs.default_matrix())
+    assert (tabs is None) == (role == "admin")
+    queues = await wc.count_queues(pool, _viewer(role), tabs=tabs)
     req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=pool)), headers={})
     summary = await admin_my_work.my_work_summary(req, principal_from_role(role))
     # AA-1406: a tile is served only in its registry band (a viewer who only watches a publisher queue, e.g. the
     # content role's aa_content_drafts without master.admin, sees it on Today but another app is not sent it)
     my_work = {t.key: t.count for t in summary.tiles
-               if open_items.BASE_BAND.get(t.group) == wc.QUEUES.get(t.key)}
+               if open_items.BASE_BAND.get(t.group) == wc.QUEUES.get(t.key) and wc.visible(t.key, tabs)}
     assert [q["key"] for q in queues] == list(my_work)
     assert all(q["available"] for q in queues), queues
     assert {q["key"]: q["counted"] for q in queues} == my_work
@@ -82,7 +86,7 @@ async def test_a_counter_that_writes_is_refused_by_the_database(conn, monkeypatc
         return [dataclasses.replace(out[0], count=writes), *out[1:]]
 
     monkeypatch.setattr(wc, "tiles_for", tiles)
-    queues = await wc.count_queues(_OneConnPool(conn), _viewer("admin"))
+    queues = await wc.count_queues(_OneConnPool(conn), _viewer("admin"), tabs=None)
     assert queues[0]["available"] is False and queues[0]["counted"] is None
     assert all(q["available"] for q in queues[1:])
     assert await conn.fetchval("SELECT to_regclass('pg_temp.aa1389_probe')") is None
@@ -90,12 +94,12 @@ async def test_a_counter_that_writes_is_refused_by_the_database(conn, monkeypatc
 
 @pytest.mark.asyncio
 async def test_migration_531_seeds_the_switch_and_limits_equal_to_the_compiled_defaults(conn):
-    """CIS 534: the three cis.platform.workqueue.* definitions, single approval, the bounds the code clamps to."""
+    """CIS 534: the three cis.platform.workqueue.serve_* definitions, single approval, the bounds the code clamps to."""
     from shared import settings
 
     rows = await conn.fetch(
         "SELECT key, value_type, min_value, max_value, default_value, approval, scope_kind"
-        " FROM shared.setting_definition WHERE key LIKE 'cis.platform.workqueue.%' ORDER BY key")
+        " FROM shared.setting_definition WHERE key LIKE 'cis.platform.workqueue.serve%' ORDER BY key")
     assert [r["key"] for r in rows] == ["cis.platform.workqueue.serve_enabled",
                                         "cis.platform.workqueue.serve_per_client_per_minute",
                                         "cis.platform.workqueue.serve_per_minute"]

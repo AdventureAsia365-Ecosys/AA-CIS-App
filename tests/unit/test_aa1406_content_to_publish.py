@@ -157,7 +157,7 @@ def test_peer_relay_skips_a_tile_outside_its_registry_band():
     orig = module.tiles_for
     module.tiles_for = spy
     try:
-        queues = asyncio.run(wc.count_queues(_Pool(), viewer))
+        queues = asyncio.run(wc.count_queues(_Pool(), viewer, tabs=None))
     finally:
         module.tiles_for = orig
     keys = {q["key"] for q in queues}

@@ -304,7 +304,9 @@ negative entries), then the pilot fence, E2E caps, custom role and `staff_mfa.ch
 never-linked or inactive row: 200 `access: none` (CIS cannot tell "never signed in" without the e-mail lookup, so it
 never answers `link_required`); the MFA rule: `access: mfa_required`. **Queues** are the My work tiles
 (`tiles_for`, so the business owner never gets `ops_open_problems`) whose keys are in the registry
-`docs/contracts/rules/workqueue.registry.v1.json` (byte copy of the root), each counted by its tile counter in one
+`docs/contracts/rules/workqueue.registry.v1.json` (byte copy of the root) and whose page is one of the person's tabs
+(AA-1390: `role_tabs.session_matrix`, so the business owner's hidden tabs count too; map `QUEUE_TABS`, a page outside
+the tabs is always kept, an unreadable setting serves the seed; My work itself does not narrow by tab), each counted by its tile counter in one
 READ ONLY transaction (`statement_timeout` 1500 ms, a savepoint per counter; a failed counter answers
 `available: false`, never 0; one 1.8 s deadline for every counter of a request, a counter that would start after it
 answers `available: false`). Switches: the admin settings `cis.platform.workqueue.serve_enabled`, `.serve_per_minute`,
@@ -313,3 +315,18 @@ answers `available: false`). Switches: the admin settings `cis.platform.workqueu
 code; unreadable = off). Outside dev / test / local the switch reads as off until root ADR 0025 Phase B is live
 (`PHASE_B_LIVE`, a code change). The live route also needs the API Gateway resource `/workqueue/v1/counts`
 (AA-CIS-Infra).
+
+**The relay: what waits in the other apps, on the CIS Today (AA-1390).** `GET /admin/today/peers`
+(`api/routers/admin_today.py`, every staff role, `Cache-Control: no-store`) asks Booking's own counts route for the
+signed-in person, with that person's verified access token and nothing else (`api/services/workqueue_peers.py`, the twin
+of Booking's `backend/app/workqueue_peers.py`; the CRM block of the registry has no keys, so it is never asked). The
+token comes only from what the staff bearer middleware verified; a break-glass, Preview-client, view-as or preview
+session makes no call. Destination and path are code or environment (`WORKQUEUE_PEER_BOOKING_ORIGIN`), never a setting:
+they decide where a token goes. The answer per app is one of `ok`, `partial`, `stale`, `unavailable`, `rate_limited`,
+`none`, `link_required`, `mfa_required`, `view_as`, `disabled`, always 200: a failed peer never fails Today. Counts are
+kept in the memory of the task only, per verified person. Settings `cis.platform.workqueue.relay_enabled`,
+`.relay_fresh_s`, `.relay_stale_max_s`, `.relay_timeout_ms`, `.relay_max_parallel` (CIS 591, single approval, reader
+`api/services/workqueue_relay_settings.py`, unreadable = off, off outside dev / test / local before Phase B). In the
+admin, `frontend/lib/peerRows.ts` turns the answer into rows of Today (never "All clear" unless Booking answered now)
+and into the number beside Booking in the sidebar's Apps list, which only repeats what Today asked ("–" = not known).
+Tests: `tests/unit/test_aa1390_peers.py`, `frontend/lib/peerRows.test.mjs`, `tests/e2e/admin-routes/today-peers.spec.ts`.

@@ -131,7 +131,7 @@ test.describe('AA-1035 — customer_success E2E staff sees only its book', () =>
     await shot(page, 'admin-only-bounced');
 
     await page.getByRole('button', { name: 'Account menu' }).click();
-    await page.getByRole('button', { name: 'Sign out' }).click({ timeout: 5000 });
+    await page.getByRole('menuitem', { name: 'Sign out' }).click({ timeout: 5000 });
     await page.waitForURL((u) => u.origin === CIS && u.pathname === '/login', { timeout: 30000 });
   });
 });

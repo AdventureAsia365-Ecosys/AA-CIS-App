@@ -9424,6 +9424,155 @@
         "title": "PathSummary",
         "type": "object"
       },
+      "PeerCounts": {
+        "properties": {
+          "age_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds since that answer",
+            "title": "Age S"
+          },
+          "app": {
+            "enum": [
+              "booking",
+              "partner"
+            ],
+            "title": "App",
+            "type": "string"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When CIS last got an answer (UTC)",
+            "title": "Checked At"
+          },
+          "queues": {
+            "items": {
+              "$ref": "#/components/schemas/PeerQueue"
+            },
+            "title": "Queues",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "partial",
+              "stale",
+              "unavailable",
+              "rate_limited",
+              "none",
+              "link_required",
+              "mfa_required",
+              "view_as",
+              "disabled"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "state"
+        ],
+        "title": "PeerCounts",
+        "type": "object"
+      },
+      "PeerQueue": {
+        "description": "One queue of another app, as that app counted it (``counted`` null: no number, never 0).",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "band": {
+            "enum": [
+              "late",
+              "due_today",
+              "decide",
+              "do",
+              "watch"
+            ],
+            "title": "Band",
+            "type": "string"
+          },
+          "counted": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted"
+          },
+          "due_today": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Today"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "late": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late"
+          }
+        },
+        "required": [
+          "key",
+          "band",
+          "counted",
+          "late",
+          "due_today",
+          "available"
+        ],
+        "title": "PeerQueue",
+        "type": "object"
+      },
+      "PeersOut": {
+        "properties": {
+          "peers": {
+            "items": {
+              "$ref": "#/components/schemas/PeerCounts"
+            },
+            "title": "Peers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "peers"
+        ],
+        "title": "PeersOut",
+        "type": "object"
+      },
       "PhotoImportBody": {
         "additionalProperties": false,
         "properties": {
@@ -66137,6 +66286,71 @@
         "summary": "Start a read-only view-as session on this tenant (at most 60 minutes, logged)",
         "tags": [
           "admin-view-as"
+        ]
+      }
+    },
+    "/admin/today/peers": {
+      "get": {
+        "operationId": "today_peers_admin_today_peers_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open-item counts of the signed-in person in the other apps (counts only)",
+        "tags": [
+          "admin"
         ]
       }
     },

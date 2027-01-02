@@ -1,5 +1,5 @@
 "use client";
-// app/_kit/NotificationsBell.tsx — the staff bell of the topbar (moved out of Topbar.tsx by AA-1254). The unread count
+// app/_kit/NotificationsBell.tsx — the staff bell, in the `tools` slot of the top bar (AA-1254). The unread count
 // is polled every 120 s (paused while the tab is hidden); opening the bell reads the newest rows. AA-1254 (root ADR
 // 0025 decision 4.6): each row shows the backend's readable sentence (api/services/notification_labels.py, never the
 // raw event key) and links to the page that handles it when the person may open that page; "View all" opens

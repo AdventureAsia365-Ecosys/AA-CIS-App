@@ -21,3 +21,12 @@ test("an SVG gets the sandbox CSP and nosniff", () => {
     assert.equal(h["X-Content-Type-Options"], "nosniff");
   }
 });
+
+test("AA-1390: an upstream no-store is kept, any other Cache-Control is dropped", () => {
+  for (const cc of ["no-store", "private, no-store", "No-Store, max-age=0"]) {
+    assert.equal(upstreamHeaders("application/json", cc)["Cache-Control"], "no-store");
+  }
+  for (const cc of [null, "", "private, max-age=300", "no-cache", "x-no-store-y"]) {
+    assert.equal("Cache-Control" in upstreamHeaders("application/json", cc), false);
+  }
+});

@@ -119,6 +119,24 @@ const STATES: State[] = [
     open: (m) => m.getByRole('button').click(),
     target: (page) => page.getByTestId('kit-shortcuts'),
   },
+  // AA-1297: the sidebar as the icon rail, after Collapse (every item shown, counts on the icons).
+  {
+    id: 'side-nav-rail',
+    open: (m) => m.getByTestId('kit-gallery-side-nav-collapse').click(),
+    target: (page) => page.getByTestId('kit-gallery-side-nav'),
+  },
+  // AA-1297: the account menu of the top bar: the name and its line, the actions, and what stands under them.
+  {
+    id: 'account-menu-open',
+    open: (m) => m.getByTestId('kit-gallery-account').click(),
+    target: (page) => page.getByTestId('kit-gallery-account-panel'),
+  },
+  // AA-1295: the same demo after "Compact": the first table is denser, the one with its own `compact` is as before.
+  {
+    id: 'density-compact',
+    open: (m) => m.locator('[data-density-option="compact"]').click(),
+    target: (page) => page.getByTestId('kit-gallery-density'),
+  },
 ];
 
 // Playwright turns every run of non-alphanumerics in a snapshot name into one '-', so the names use '-' only.

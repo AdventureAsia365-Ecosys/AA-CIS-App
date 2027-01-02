@@ -89,7 +89,7 @@ test("ADR 0016 decision 1: the portable files are in core, the CIS-specific ones
     assert.ok(core.has(f), `${f} is in core`);
   }
   for (const f of ["api.ts", "guideContent.ts", "SessionKeepAlive.tsx", "adminNav.tsx",
-    "useAdminIdentity.ts", "useReviewPendingCount.ts", "AdminShell.tsx", "Sidebar.tsx", "Topbar.tsx", "BottomNav.tsx"]) {
+    "useAdminIdentity.ts", "useReviewPendingCount.ts", "AdminShell.tsx", "useAdminShell.tsx", "SidebarApps.tsx"]) {
     assert.ok(!core.has(f), `${f} stays CIS-local`);
   }
 });

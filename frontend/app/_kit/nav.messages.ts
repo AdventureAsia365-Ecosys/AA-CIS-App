@@ -1,5 +1,5 @@
 // app/_kit/nav.messages.ts
-// AA-994 — the admin navigation labels (lib/adminIa.ts groups and entries; BottomNav), English and Vietnamese.
+// AA-994 — the admin navigation labels (lib/adminIa.ts groups and entries; the phone's bottom bar), English and Vietnamese.
 // The key IS the English label the nav model carries (lib/adminIa.ts stays English data, matched by tests and the
 // command palette), so `useNavLabel()` (adminNav.tsx) maps any nav label to the UI language; an unknown label is
 // shown as is. AA-1039 (S266): the seven groups of root ADR 0019 d13, plus Trade (AA-1037, d9); lib/adminIa.test.mjs

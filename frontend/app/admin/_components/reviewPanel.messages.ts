@@ -13,6 +13,14 @@ export const RP = defineMessages(
     position: (n: number, total: number) => `${n} of ${total}`,
     waiting: (total: number) => `${total} in the list`,
     keys: "J next · K previous",
+    keyGoesTo: (key: string, control: string) => `${key} goes to ${control}`,
+    // The list of shortcuts (`?`)
+    group: "Review",
+    nextRecord: "Next record",
+    previousRecord: "Previous record",
+    nextFinding: "Next finding",
+    previousFinding: "Previous finding",
+    goTo: (control: string) => `Move to “${control}”, without pressing it`,
   },
   {
     why: "Vì sao mục này ở đây",
@@ -23,5 +31,12 @@ export const RP = defineMessages(
     position: (n: number, total: number) => `${n} trên ${total}`,
     waiting: (total: number) => `${total} mục trong danh sách`,
     keys: "J tới · K lùi",
+    keyGoesTo: (key: string, control: string) => `${key} tới nút ${control}`,
+    group: "Duyệt",
+    nextRecord: "Mục tiếp theo",
+    previousRecord: "Mục trước",
+    nextFinding: "Chỗ tiếp theo",
+    previousFinding: "Chỗ trước",
+    goTo: (control: string) => `Tới nút “${control}”, không bấm nút`,
   },
 );

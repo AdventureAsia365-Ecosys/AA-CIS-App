@@ -23,7 +23,7 @@ import { accountName, withAccountNames } from "@/lib/awsAccounts";
 import { canRetry, diagnoseJob, retryBlocked, runnerHold, stepHref, type Diagnosis } from "@/lib/jobDiagnosis";
 import { principalLabel } from "@/lib/jobPrincipal";
 import {
-  canCancel, fmtSeconds, isJevHeld, jevBlock, releases, runSeconds, stepProgress, type Job, type JobAction, type JevBlock,
+  canCancel, fmtSeconds, isJevHeld, jevBlock, jobQuery, releases, runSeconds, stepProgress, type Job, type JobAction, type JevBlock,
 } from "./jobsShared";
 import { JOBS } from "./messages";
 
@@ -166,8 +166,7 @@ export default function JobDrawer({ jobId, refetchMs, expectedOf, workerAlive, m
   const awsAccounts = useAwsAccounts();
   const accountText = useAccountText();
   const { data: job, isError, error, dataUpdatedAt } = useQuery({
-    queryKey: ["job", jobId],
-    queryFn: () => apiGet<Job>(`/api/admin/job-runner/jobs/${jobId}`, { admin: true }),
+    ...jobQuery(jobId),
     // Before the first response (no data) keep polling so a transient error still retries.
     refetchInterval: (query) => {
       const st = query.state.data?.status;
@@ -179,7 +178,7 @@ export default function JobDrawer({ jobId, refetchMs, expectedOf, workerAlive, m
   const active = job ? job.status === "queued" || job.status === "running" : false;
   const { data: llm } = useQuery({
     queryKey: ["job-llm", jobId, active],
-    queryFn: () => apiGet<LlmCalls>(`/api/admin/job-runner/jobs/${jobId}/llm-calls?limit=200`, { admin: true }),
+    queryFn: () => apiGet<LlmCalls>(`/api/admin/job-runner/jobs/${encodeURIComponent(jobId)}/llm-calls?limit=200`, { admin: true }),
     enabled: !!job,
     refetchInterval: active ? refetchMs : false,
     refetchIntervalInBackground: false,

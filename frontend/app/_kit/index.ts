@@ -115,6 +115,14 @@ export {
 export { KitGallery } from "./core/KitGallery";
 // AA-1008 (S6e): the shell frame every app shell configures (CIS: ./AdminShell).
 export { ShellFrame, useShell, isPaletteShortcut, type ShellControls, type ShellFrameProps, type ShellBreakpoint } from "./core/ShellFrame";
+// AA-1297: the one sidebar, drawn from data (docs/context/kit-app-shell.md). No page uses it yet.
+export { SideNav, type SideNavProps } from "./core/SideNav";
+export type { ShellBrand, ShellItem, ShellItemOpen, ShellSection } from "./core/sideNav";
+// AA-1297: the top bar, the phone's bottom bar, and the whole shell from one config. No page uses them yet.
+export { AppShell, type AppShellProps } from "./core/AppShell";
+export { ShellTopbar, type ShellTopbarProps } from "./core/ShellTopbar";
+export { BottomBar, type BottomBarProps } from "./core/BottomBar";
+export type { ShellAccount, ShellAction, ShellChoice, ShellCrumb } from "./core/appShell";
 export { useSidebarCollapsed, useNavGroups, type NavGroups } from "./core/useSidebar";
 // S264 — collapsible sidebar nav groups (the same component and store in every app's sidebar).
 export { NavGroup, NavGroupHeader, navBadgeText, type NavGroupProps, type NavGroupHeaderProps } from "./core/NavGroup";
@@ -127,6 +135,10 @@ export {
 export { I18nProvider, useLang, useSetLang, useT, useLocalized, useFormat } from "./core/useI18n";
 export { KIT_MESSAGES } from "./core/kit.messages";
 export { LangSwitch } from "./core/LangSwitch";
+// AA-1295: the density of the tables (comfortable / compact); CIS binds its store in ./density.
+export { DensitySwitch } from "./core/DensitySwitch";
+export { createDensityStore, type Density, type DensityStore } from "./core/density";
+export { useDensity } from "./core/useDensity";
 // AA-1127 C3 — the read-only session hint (the shell provides it from GET /admin/session; pages hide write controls).
 export { ReadOnlyProvider, useReadOnly, WriteOnly, ReadOnlyNote } from "./core/ReadOnly";
 // AA-1240 — the one "only <role> can …" state (a display rule; the API stays the authority).
@@ -150,6 +162,11 @@ export { tabFromSearch, searchWithTab, splitOverflow } from "./core/tabsUrl";
 export { Callout, type CalloutProps, type CalloutRole, type CalloutTone } from "./core/Callout";
 // AA-1252 — a card or panel whose read failed (Retry), in place of its content.
 export { LoadError, type LoadErrorProps } from "./core/LoadError";
+// AA-1293 / AA-1294 — the command palette and what a page adds to it and to the `?` list.
+export { CommandPalette, type CommandPaletteProps } from "./core/CommandPalette";
+export type { PaletteAction, PaletteAnswer, PaletteRow, PaletteSource } from "./core/commandPalette";
+export type { Shortcut } from "./core/shortcuts";
+export { usePaletteActions, useShortcuts } from "./core/useShortcuts";
 export { PageNotFound, type PageNotFoundProps } from "./core/PageNotFound";
 // S300 UI audit P2-11 / P2-13 — the record page frame, its label / value rows, and the one-card page.
 export {
@@ -177,10 +194,6 @@ export { KX } from "./adminTokens";
 
 // AA-752 — admin shell (collapsible sidebar, topbar, ⌘K command palette, phone bottom nav).
 export { AdminShell } from "./AdminShell";
-export { Sidebar } from "./Sidebar";
-export { Topbar } from "./Topbar";
-export { CommandPalette } from "./CommandPalette";
-export { BottomNav } from "./BottomNav";
 export * from "./adminNav";
 export { useAdminIdentity } from "./useAdminIdentity";
 export { PageLink } from "./PageLink";

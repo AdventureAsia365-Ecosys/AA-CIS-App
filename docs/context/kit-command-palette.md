@@ -4,9 +4,9 @@ One command palette (Ctrl K / ⌘K) and one list of keyboard shortcuts (`?`) for
 code is in `frontend/app/_kit/core` of this repo; Booking and AA-Partner get byte-identical copies through the kit sync
 (root ADR 0016). See both in the kit gallery (admin Platform > UI kit), entry **Command palette and list of shortcuts**.
 
-**Status:** the kit part is here; each app still opens its own palette until its adoption change. Until then the names
-below are imported from their `core/` files: the barrel exports them in the change that deletes the app's local palette.
-`?` and its list already work in every ShellFrame.
+**Status:** the CIS admin (below) and the Booking staff admin use it. The CRM and the Content studio still open their own
+palettes until their adoption change; until then they import the names below from the `core/` files, because an app's barrel
+exports them in the change that deletes its local palette. `?` and its list already work in every ShellFrame.
 
 ## Register inside the shell
 
@@ -69,9 +69,27 @@ every key without Ctrl or ⌘, `?` too; Ctrl K and its action "Keyboard shortcut
 - **It closes first, then acts.** The focus goes back to where it was, unless the action has moved it.
 - Actions carry `shortcut` only to show the keys; the page registers them with `useShortcuts`.
 
+## In the CIS admin
+
+| What | Where |
+|---|---|
+| Pages of the role's menu, the search (`GET /admin/search`), the action "Retry a job" | `app/_kit/AdminPalette.tsx`, `lib/adminSearch.ts` |
+| `[` folds the sidebar | the kit SideNav (`app/_kit/core/SideNav.tsx`) |
+| J, K: next and previous record (Compliance, Supply copy) or finding (Review Queue) | `admin/_components/ReviewPanel.tsx`, `admin/review/useFindingNav.ts` |
+| A, R: move to the approve and the reject control | `admin/_components/DecisionKeys.tsx` |
+
+**Retry job.** The row next to a failed job opens `/admin/jobs?job=<id>&act=retry`. The Jobs page takes `act` off the
+address, reads the job and asks its usual question; the link alone retries nothing. Only a session that may write
+(`ops.write`) and sees the Jobs page gets the row and the action.
+
+**A while the control is off** goes to what unlocks it: the reason (Compliance), the list of what blocks the publish
+(Supply copy), the step before publishing (Review Queue). Compliance and the Review Queue have no reject, so no R.
+
 ## Checks
 
 - `frontend/lib/kitShortcuts.test.mjs`, `frontend/lib/kitCommandPalette.test.mjs`: the rules and the markup.
 - `tests/e2e/visual/kit-palette.spec.ts`: the gallery entry in a browser, 1440 and 390, with axe.
-- `tests/e2e/admin-routes/shortcuts.spec.ts`: `?`, Ctrl K and the switch in the CIS admin shell.
+- `tests/e2e/admin-routes/shortcuts.spec.ts`: `?`, Ctrl K and the switch in the CIS admin shell; `palette.spec.ts`: its
+  search, retry and `[`; `review-panel.spec.ts`: J, K, A and R.
+- `frontend/lib/adminSearch.test.mjs`: the rows of a search answer, and no second palette or key listener in the admin.
 - The pixel baselines of the entry and its states `palette-open` and `shortcuts-open` ([kit pixel baselines](kit-pixel-baselines.md)).
