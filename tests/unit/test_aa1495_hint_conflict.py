@@ -261,11 +261,11 @@ async def test_a_wrong_point_is_moved(geo, row, page, routes, why):
     *[(_row("Bilaspur", BILASPUR, BILASPUR_HINT, result_type=kind),
        {("Bilaspur", None): [_res("Bilaspur", BILASPUR, "city"), _res("Bilaspur", BILASPUR_HINT)]},
        (_route((31.10, 77.17), (31.63, 76.50), own=False),), "both_fit") for kind in ("suburb", "district")],
-    # the area of a town with no stored type: nothing says it is not the town
     # the same, on the line from Delhi to Manali, and near one located night
     *[(_row("Bilaspur", BILASPUR, BILASPUR_HINT, result_type="suburb"),
        {("Bilaspur", None): [_res("Bilaspur", BILASPUR, "city"), _res("Bilaspur", BILASPUR_HINT)]},
        (_route(*stops, own=False),), "both_fit") for stops in ((DELHI, (32.24, 77.19)), ((31.10, 77.17),))],
+    # the area of a town with no stored type: nothing says it is not the town
     (_row("Bilaspur market", BILASPUR, BILASPUR_HINT, outcome="town_fallback", result_type=None, town="Bilaspur"),
      {("Bilaspur", None): [_res("Bilaspur", BILASPUR_HINT)]}, (), "both_fit"),
     # the night of a tour, between two located nights; the hint is on the other town of that name

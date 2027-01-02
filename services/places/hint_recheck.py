@@ -147,8 +147,8 @@ def verdict(row: dict, routes: tuple, outcome: locate.Outcome) -> tuple[bool, st
                        knows the night of the day itself: the night before or after is often another town;
       town_agrees      it is a suburb, a shop or a road with a town's name, and map search and hint agree on the town
                        itself (geomatch.hint_agrees: the night of its days is not located), and it is off every route.
-    An old point on any route stays, near a stop or on the line between two: a person decides (two temples of
-    one name in two cities of a tour). Nor is a second town of the same name at the hint evidence: a place stored as a
+    Apart from old_not_a_town, an old point on any route stays, near a stop or on the line between two: a person
+    decides (two temples of one name in two cities of a tour). Nor is a second town of the same name at the hint evidence: a place stored as a
     city stays."""
     new = outcome.point
     if new is None:
