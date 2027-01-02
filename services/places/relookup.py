@@ -152,8 +152,9 @@ async def report(conn, sel: dict) -> dict:
     routes = await store.route_anchors(conn, [_key(r) for r in rows])
     done = [r for r in rows if lookup_detail.refused_by_current_rule(r["last_error"], routes.get(_key(r), ()))]
     asked = {_key(r) for r in done}
-    todo = [r for r in rows if _key(r) not in asked]
-    if sel["again"]:    # after the names never asked, the longest waiting first: each round above the cap moves on
+    # the longest waiting first, so each round above the cap moves on (a refusal without a stamp is asked every round)
+    todo = sorted((r for r in rows if _key(r) not in asked), key=lambda r: r["updated_at"])
+    if sel["again"]:
         todo, done = todo + sorted(done, key=lambda r: r["updated_at"]), []
     cap = await policy.relookup_max_names()
     todo, capped = todo[:cap], max(0, len(todo) - cap)

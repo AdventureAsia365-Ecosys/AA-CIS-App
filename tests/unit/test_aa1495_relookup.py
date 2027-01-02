@@ -285,6 +285,12 @@ def test_a_town_accepted_on_a_partial_route_is_a_pin_to_check_and_blocks_nothing
     assert (item.reason, item.day, item.names, item.destination_ids) == ("partial_route", 1, ["Velmora"], ["d1"])
     assert "11.000, 50.000" in item.detail
     assert validity.summarize(tours, items)["catalog"]["gate"]["pass"]
+    # a town the tour only sleeps in has no component: its night is enough, and it enters no other check
+    nights = [comp(2, "Velmora", "d1", "partial_route"), comp(1, "Velmora", "d1", "partial_route")]
+    plain = validity.evaluate(tours, [])
+    with_night = validity.evaluate(tours, [], nights=nights)
+    (night,) = [i for i in with_night if i not in plain]
+    assert (night.check, night.day, night.names) == ("pin_to_check", 1, ["Velmora"])
 
 
 # ── the request ─────────────────────────────────────────────────────────────────────────────────────────────────────

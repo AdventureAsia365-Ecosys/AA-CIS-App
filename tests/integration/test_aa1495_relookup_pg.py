@@ -112,7 +112,7 @@ async def test_report_then_confirm_then_nothing_left(env):
     n_jobs = await e["pool"].fetchval(jobs)
 
     rep = await relookup.run(e["pool"], sel=_sel(e), confirm=False)
-    assert [(r["name"], r["reason"], r["uses"], r["route"]) for r in rep["rows"]] == [
+    assert sorted((r["name"], r["reason"], r["uses"], r["route"]) for r in rep["rows"]) == [
         ("Brack", "unknown_to_model", 2, True), ("Kelda", "outside_country_bbox", 1, True),
         ("Ostrand", "unconfirmed_by_geocoder", 1, True)]
     assert (rep["names"], rep["uses"], rep["tours"], rep["with_route"], rep["capped"]) == (3, 4, 1, 3, 0)
@@ -289,13 +289,32 @@ async def test_tours_select_their_own_names_and_the_cap_leaves_the_rest(env, mon
     monkeypatch.setattr(store, "live_tours_by_ids", live)
     sel = _sel(e, country=None, tour_ids=[e["tour"], dead])
     rep = await relookup.run(e["pool"], sel=sel, confirm=False)
-    assert [r["name"] for r in rep["rows"]] == ["Brack", "Ostrand"] and rep["skipped"] == [dead]
+    assert [r["name"] for r in rep["rows"]] == ["Ostrand", "Brack"] and rep["skipped"] == [dead]
 
     async def one():
         return 1
     monkeypatch.setattr(policy, "relookup_max_names", one)
     rep = await relookup.run(e["pool"], sel=sel, confirm=False)
-    assert ([r["name"] for r in rep["rows"]], rep["capped"]) == (["Brack"], 1)
+    assert ([r["name"] for r in rep["rows"]], rep["capped"]) == (["Ostrand"], 1)
+    async with e["pool"].acquire() as conn:     # asked and refused without a stamp: behind the one still waiting
+        await conn.execute("UPDATE geo.place_name SET last_error = 'outside_country_polygon', updated_at = now() "
+                           "WHERE display_name = 'Ostrand' AND country = $1", e["country"])
+    rep = await relookup.run(e["pool"], sel=sel, confirm=False)
+    assert [r["name"] for r in rep["rows"]] == ["Brack"]
+
+
+@pytest.mark.asyncio
+async def test_a_night_in_a_town_accepted_on_a_partial_route_is_read_for_the_queue(env):
+    e = env
+    velmora, kelda = await e["town"]("Velmora", 10.0, 50.0), await e["town"]("Kelda", 11.0, 50.0)
+    await e["night"](1, "Velmora", velmora)
+    await e["night"](2, "Kelda", kelda)
+    async with e["pool"].acquire() as conn:
+        await conn.execute("UPDATE shared.destinations SET review_reason = 'partial_route' WHERE id = $1::uuid", velmora)
+        rows = [dict(r) for r in await conn.fetch(validity.PARTIAL_ROUTE_NIGHTS_SQL, [e["source"]])]
+    (item,) = validity.partial_route_items({"country": e["country"], "source_id": e["source"], "tour_id": e["tour"],
+                                            "title": "T"}, rows)
+    assert (item.reason, item.day, item.names, item.destination_ids) == ("partial_route", 1, ["Velmora"], [velmora])
 
 
 @pytest.mark.asyncio

@@ -279,7 +279,7 @@ def not_located_items(base: dict, names: list[dict]) -> list[Item]:
 
 
 def partial_route_items(base: dict, comps: list[dict]) -> list[Item]:
-    """V6 of one tour: one finding per place, on the first day that uses it."""
+    """V6 of one tour: one finding per place, on the first day that visits it or sleeps there."""
     first: dict[str, dict] = {}
     for c in sorted(comps, key=lambda x: (int(x["day_index"]), x["name"])):
         if c.get("review_reason") == locate.REVIEW_PARTIAL_ROUTE and c.get("destination_id"):
@@ -297,11 +297,13 @@ def _by_source(rows: Iterable[dict]) -> dict[str, list[dict]]:
     return out
 
 
-def evaluate(tours: list[dict], components: list[dict], unlocated: Iterable[dict] = ()) -> list[Item]:
+def evaluate(tours: list[dict], components: list[dict], unlocated: Iterable[dict] = (),
+             nights: Iterable[dict] = ()) -> list[Item]:
     """tours: {source_id, tour_id, title, country, duration_raw, itinerary}; components: {source_id, day_index, name,
     name_norm, destination_id, destination_name, country, lat, lng, located_by, precision, review_reason,
-    result_type, shape_status}; unlocated: UNLOCATED_SQL rows. Returns every finding, deterministic order."""
-    missing, by_source = _by_source(unlocated), _by_source(components)
+    result_type, shape_status}; unlocated: UNLOCATED_SQL rows; nights: PARTIAL_ROUTE_NIGHTS_SQL rows (V6 only).
+    Returns every finding, deterministic order."""
+    missing, by_source, slept = _by_source(unlocated), _by_source(components), _by_source(nights)
     comp_count: dict[str, int] = {}
     for c in components:
         if c.get("destination_id"):
@@ -372,7 +374,7 @@ def evaluate(tours: list[dict], components: list[dict], unlocated: Iterable[dict
                                   destination_ids=[str(c["destination_id"])] if c.get("destination_id") else [],
                                   **base))
         items.extend(not_located_items(base, missing.get(t["source_id"], [])))
-        items.extend(partial_route_items(base, comps))
+        items.extend(partial_route_items(base, comps + slept.get(t["source_id"], [])))
     return items
 
 
@@ -456,10 +458,21 @@ UNLOCATED_SQL = """
      WHERE pn.status = 'unknown' AND split_part(COALESCE(pn.last_error, ''), ':', 1) <> 'non_place'
 """
 
+# AA-1495: a town accepted on a partial route is often only a night of the tour, with no row in geo.tour_place. Read for
+# V6 alone: as a component it would also enter V2 to V4 and the gate.
+PARTIAL_ROUTE_NIGHTS_SQL = """
+    SELECT td.source_id, td.day_index, d.name, d.name AS destination_name, d.id::text AS destination_id, d.lat, d.lng,
+           d.review_reason
+      FROM geo.tour_day td
+      JOIN shared.destinations d ON d.id = td.overnight_destination_id
+                                AND d.geo_status <> 'suspect' AND d.duplicate_of IS NULL
+     WHERE td.source_id = ANY($1::text[]) AND d.review_reason = 'partial_route'
+"""
 
-async def load(conn, country: Optional[str] = None) -> tuple[list[dict], list[dict], list[dict]]:
-    """Live tours (optionally one country), their resolved components on usable destinations, and the names of theirs
-    no one could place. Runs in its own
+
+async def load(conn, country: Optional[str] = None) -> tuple[list[dict], list[dict], list[dict], list[dict]]:
+    """Live tours (optionally one country), their resolved components on usable destinations, the names of theirs
+    no one could place, and their nights in a town accepted on a partial route. Runs in its own
     transaction with app.tenant_id = AA master (store._catalog_fetch), and names the tenant in the SQL too."""
     async with conn.transaction():
         await conn.execute("SELECT set_config('app.tenant_id', $1, true)", MASTER_TENANT_ID)
@@ -467,14 +480,16 @@ async def load(conn, country: Optional[str] = None) -> tuple[list[dict], list[di
         sources = sorted({t["source_id"] for t in tours})
         comps = [dict(r) for r in await conn.fetch(COMPONENTS_SQL, sources)] if sources else []
         names = [dict(r) for r in await conn.fetch(UNLOCATED_SQL, sources)] if sources else []
-    return tours, comps, names
+        nights = [dict(r) for r in await conn.fetch(PARTIAL_ROUTE_NIGHTS_SQL, sources)] if sources else []
+    return tours, comps, names, nights
 
 
-async def findings(tours: list[dict], comps: list[dict], unlocated: Iterable[dict] = ()) -> tuple[dict, list[Item]]:
+async def findings(tours: list[dict], comps: list[dict], unlocated: Iterable[dict] = (),
+                   nights: Iterable[dict] = ()) -> tuple[dict, list[Item]]:
     """(summary, items) of loaded rows, read in a thread (AA-1474): the whole catalog takes seconds to tens of seconds
     of pure Python, which on the event loop stopped every other request of the API."""
     def read():
-        items = evaluate(tours, comps, unlocated)
+        items = evaluate(tours, comps, unlocated, nights)
         return summarize(tours, items), items
     return await asyncio.to_thread(read)
 
