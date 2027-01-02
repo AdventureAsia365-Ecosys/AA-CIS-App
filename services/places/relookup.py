@@ -150,10 +150,11 @@ async def report(conn, sel: dict) -> dict:
                 conn, country=country_norm(sel["country"]) if sel["country"] else None, keys=keys)
             if r["uses"] and group_of(r["last_error"]) in wanted]
     routes = await store.route_anchors(conn, [_key(r) for r in rows])
-    done = [] if sel["again"] else [r for r in rows if lookup_detail.refused_by_current_rule(
-        r["last_error"], routes.get(_key(r), ()))]
+    done = [r for r in rows if lookup_detail.refused_by_current_rule(r["last_error"], routes.get(_key(r), ()))]
     asked = {_key(r) for r in done}
     todo = [r for r in rows if _key(r) not in asked]
+    if sel["again"]:    # after the names never asked, the longest waiting first: each round above the cap moves on
+        todo, done = todo + sorted(done, key=lambda r: r["updated_at"]), []
     cap = await policy.relookup_max_names()
     todo, capped = todo[:cap], max(0, len(todo) - cap)
     joins = await known_join.match_rows(conn, todo, routes)

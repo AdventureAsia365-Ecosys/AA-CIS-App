@@ -17,7 +17,7 @@ from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 from _audit_cleanup import delete_audit_rows  # noqa: E402
 
 from services.places import geocoder as gc  # noqa: E402
-from services.places import known_join, locate, pipeline, policy, relookup, store, validity  # noqa: E402
+from services.places import known_join, locate, lookup_detail, pipeline, policy, relookup, store, validity  # noqa: E402
 from services.places.names import name_norm  # noqa: E402
 from shared import settings  # noqa: E402
 
@@ -296,6 +296,26 @@ async def test_tours_select_their_own_names_and_the_cap_leaves_the_rest(env, mon
     monkeypatch.setattr(policy, "relookup_max_names", one)
     rep = await relookup.run(e["pool"], sel=sel, confirm=False)
     assert ([r["name"] for r in rep["rows"]], rep["capped"]) == (["Brack"], 1)
+
+
+@pytest.mark.asyncio
+async def test_again_above_the_cap_moves_on_to_the_names_that_waited_longest(env, monkeypatch):
+    e = env
+    refused = f"{locate.REASON_UNCONFIRMED}:{lookup_detail.build(())}"
+    for i, n in enumerate(("Brack", "Kelda", "Ostrand"), start=1):
+        await e["name"](n)
+        await e["place"](i, n)
+    async with e["pool"].acquire() as conn:
+        for n, error, days in (("brack", refused, 1), ("kelda", refused, 3), ("ostrand", "unknown_to_model", 0)):
+            await conn.execute("UPDATE geo.place_name SET last_error = $2, updated_at = now() - make_interval(days => $3) "
+                               "WHERE name_norm = $1 AND country_norm = $4", n, error, days, name_norm(e["country"]))
+
+    async def two():
+        return 2
+    monkeypatch.setattr(policy, "relookup_max_names", two)
+    rep = await relookup.run(e["pool"], sel=_sel(e, again=True), confirm=False)
+    assert ([r["name"] for r in rep["rows"]], rep["capped"]) == (["Ostrand", "Kelda"], 1)
+    assert [r["name"] for r in (await relookup.run(e["pool"], sel=_sel(e), confirm=False))["rows"]] == ["Ostrand"]
 
 
 # ── the settings migration ──────────────────────────────────────────────────────────────────────────────────────────

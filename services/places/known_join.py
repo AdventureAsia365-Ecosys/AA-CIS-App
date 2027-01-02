@@ -44,7 +44,7 @@ async def known_places(conn, country_norms: list[str]) -> list[dict]:
 # on unlinked rows answer it
 _UNKNOWN_NAMES_SQL = """
     SELECT pn.name_norm, pn.country_norm, pn.locality_norm, pn.display_name, pn.country, pn.locality, pn.last_error,
-           pn.tries,
+           pn.tries, pn.updated_at,
            (SELECT count(*) FROM geo.tour_place tp
              WHERE tp.destination_id IS NULL AND (tp.name_norm, tp.country_norm, tp.locality_norm)
                    = (pn.name_norm, pn.country_norm, pn.locality_norm))::int
