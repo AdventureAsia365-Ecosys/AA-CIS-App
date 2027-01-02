@@ -367,6 +367,10 @@ async def test_a_place_far_from_its_hint_moves_only_on_evidence(env, monkeypatch
                     ("Velmora Palace", {"hint": [13.5, 51.0]})):
         await pool.execute("UPDATE shared.destinations SET geocoder_meta = geocoder_meta || $2::jsonb WHERE id = $1::uuid",
                            ids[n], json.dumps(meta))
+    for n in ("Ostrand", "Ostrand Fort", "Velmora Palace"):      # the names the lookup resolved to them
+        await e["name"](n, None, "pending")
+        await pool.execute("UPDATE geo.place_name SET status = 'resolved', destination_id = $3::uuid WHERE name_norm = $1 "
+                           "AND country_norm = $2", name_norm(n), name_norm(e["country"]), ids[n])
     await e["night"](1, "Ostrand", ids["Ostrand"])
     await e["night"](3, "Kelda", ids["Kelda"])
     for day, n in ((1, "Ostrand Fort"), (3, "Velmora Palace")):
@@ -430,6 +434,7 @@ async def test_a_credit_stop_leaves_the_rest_marked(env, monkeypatch):
     d = await e["town"]("Ostrand", 12.0, 50.0)
     await pool.execute("UPDATE shared.destinations SET geocoder_meta = geocoder_meta || $2::jsonb WHERE id = $1::uuid", d,
                        json.dumps({"hint": [10.0, 50.0], "hint_recheck": {"state": "queued"}}))
+    monkeypatch.setattr(locate.guards, "point_ok", lambda *_a: None)
 
     class Stopped(_Map):
         async def confirm(self, *_a, **_k):
