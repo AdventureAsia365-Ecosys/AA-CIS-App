@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1495 (S331) — the place lookup's four settings (CIS 407; tech lead S279: a limit or a switch is
+-- Migration 592: AA-1495 (S331) — the place lookup's four settings (CIS 407; tech lead S279: a limit or a switch is
 -- a setting on Platform > Settings, never a code literal or an env var alone).
 --
 -- Why. Place names the lookup refused are asked again (POST /admin/places/relocate, mode relookup), and the lookup gets
@@ -13,7 +13,7 @@
 --        cis.places.town_search_enabled          on / off, default on
 --        cis.places.partial_route_hint_enabled   on / off, default on
 --      Each carries its plain label and its EN + VI operator guide (CIS 416 rule).
---   2. A post-check of the rows, and register NEXT_cis.
+--   2. A post-check of the rows, and register 592.
 --
 -- Behaviour on apply. None for running code: the compiled defaults ship in this PR. No data changes. DM-6.1: no personal
 -- data. DM-7.1: no new table.
@@ -34,11 +34,11 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
     IF to_regclass('shared.setting_definition') IS NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition missing (apply 407 first)';
+        RAISE EXCEPTION 'migration 592: shared.setting_definition missing (apply 407 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition.guide missing (apply 416 first)';
+        RAISE EXCEPTION 'migration 592: shared.setting_definition.guide missing (apply 416 first)';
     END IF;
 END $$;
 
@@ -72,12 +72,12 @@ BEGIN
                        'cis.places.partial_route_hint_enabled')
            AND app = 'cis' AND approval = 'single' AND enforced
            AND shared.setting_guide_complete(guide)) <> 4 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the four place settings are not the rows of this file';
+        RAISE EXCEPTION 'migration 592: the four place settings are not the rows of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1495: four settings cis.places.* (relookup of unknown place names, towns-only search, partial route)')
+VALUES ('592', now(), 'AA-1495: four settings cis.places.* (relookup of unknown place names, towns-only search, partial route)')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;
