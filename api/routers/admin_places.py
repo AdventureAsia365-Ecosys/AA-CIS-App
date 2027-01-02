@@ -77,7 +77,10 @@ AA-997 (S254 geocode audit, fix plan step 1: coordinates come from the geocoder 
        confirm = false}: the names no one could place are asked again (services/places/relookup.py). The report makes
        no call and writes nothing: names, reasons, and the cost of one try of each name. confirm=true needs the newest
        finished report of the same selection and rule (409 otherwise); it puts back to `pending` only the report's
-       names nothing touched since, keeps their old state in the audit log and queues place_geocode.
+       names nothing touched since, keeps their old state in the audit log and queues place_geocode. `include`
+       `far_from_hint` (never by default) adds the places in use whose point is farther from the model's hint than
+       `cis.places.hint_conflict_km`: searched again without a model call, moved only on evidence against the old
+       point, which the audit log keeps (services/places/hint_recheck.py).
 
 Every response that shows coordinates carries the Geoapify / OpenStreetMap attribution (ADR 0007).
 """

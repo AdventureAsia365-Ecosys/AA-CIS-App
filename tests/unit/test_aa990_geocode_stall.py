@@ -323,6 +323,7 @@ def _job_env(monkeypatch, result, remaining, started=datetime(2026, 10, 26, 15, 
     monkeypatch.setattr(job, "enqueue_after_credit_reset", fake_reset)
     monkeypatch.setattr(store, "log_geocode_calls", none)
     monkeypatch.setattr(store, "pending_names_due", due)
+    monkeypatch.setattr(job.hint_recheck, "queued_due", zero)
     monkeypatch.setattr(store, "geocoder_requests_today", zero)
     ctx = SimpleNamespace(payload={}, pool=_Pool(), job_id="j", progress=None, add_cost=lambda c: None,
                           set_result=lambda r: None)

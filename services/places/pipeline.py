@@ -353,8 +353,7 @@ async def geocode_pending(pool, generate, geocoder, *, limit: int, job_id: Optio
     todo = [locate.Item(k, q, r["country"], r.get("tour_name") or "", r.get("locality"), routes=routes.get(k, ()))
             for r, k, q in todo_rows]
     out["with_route"] = sum(1 for it in todo if it.routes)
-    rules = locate.SearchRules(town_search=await policy.town_search_enabled(),
-                               partial_route=await policy.partial_route_hint_enabled()) if todo else None
+    rules = await policy.search_rules() if todo else None
     touched: list[str] = []
     try:
         for start in range(0, len(todo), locate.BATCH):

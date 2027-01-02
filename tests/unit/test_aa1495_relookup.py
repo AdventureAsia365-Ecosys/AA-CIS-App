@@ -260,7 +260,7 @@ def test_an_unknown_name_is_one_finding_and_blocks_nothing():
     after = validity.summarize(tours, items)
     assert after["catalog"]["gate"] == before["catalog"]["gate"] and after["catalog"]["gate"]["pass"]
     assert after["catalog"]["checks"]["not_located"]["items"] == 2
-    assert set(relookup.REASONS.values()) - {relookup.OTHER} == set(locate.FINAL_REASONS)
+    assert set(relookup.REASONS.values()) - {relookup.OTHER} == {relookup.group_of(r) for r in locate.FINAL_REASONS}
 
 
 @pytest.mark.parametrize("stored,group", [
@@ -393,15 +393,15 @@ def _items(n, name="Velmora", country="India"):
 def test_the_estimate():
     kw = {"cost_per_request": 0.0, "daily_limit": 2500, "town_search": True}
     e = relookup.estimate(_items(316), avg_cost=0.0177, credits_left=2500, **kw)
-    # a town: itself, the towns-only search, then its town searched the same two ways
-    assert (e["model_calls"], e["model_cost_usd"], e["geoapify_credits_max"], e["days"]) == (8, 0.1416, 316 * 4, 1)
+    # a town: itself, the towns-only search and one near the hint, then its town searched the same three ways
+    assert (e["model_calls"], e["model_cost_usd"], e["geoapify_credits_max"], e["days"]) == (8, 0.1416, 316 * 6, 1)
     none = relookup.estimate(_items(1), avg_cost=None, credits_left=2500, **kw)
     assert none["model_cost_usd"] == ESTIMATE_USD[LOCATE_STAGE]
     assert relookup.estimate(_items(316), avg_cost=None, credits_left=100, **kw)["days"] == 2
     assert relookup.estimate([], avg_cost=None, credits_left=100, **kw)["days"] == 0
-    assert relookup.credits_max(locate.Item(("x",), "Velmora to Kelda", "India"), True) == 5
-    assert relookup.credits_max(locate.Item(("x",), "Velmora Fort", "India"), True) == 3
-    assert relookup.credits_max(locate.Item(("x",), "Velmora", "India"), False) == 2
+    assert relookup.credits_max(locate.Item(("x",), "Velmora to Kelda", "India"), True) == 7
+    assert relookup.credits_max(locate.Item(("x",), "Velmora Fort", "India"), True) == 5
+    assert relookup.credits_max(locate.Item(("x",), "Velmora", "India"), False) == 4
 
 
 @pytest.mark.asyncio

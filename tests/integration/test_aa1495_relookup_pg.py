@@ -1,6 +1,7 @@
 """AA-1495 — refused place names looked up again, against real Postgres: the report writes nothing, a confirm puts back
 only the report's names, a name refused by the rule of today waits until a stop near it is located, the log keeps what
-each name was, and a whole pass with a fake map search links the places and nights. The four settings are checked too.
+each name was, and a whole pass with a fake map search links the places and nights. Places whose point is far from
+their hint are asked again and move only on evidence. The settings are checked too.
 Invented country, towns and tours; rows tagged and removed at the end; no call."""
 import glob
 import json
@@ -17,14 +18,14 @@ from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 from _audit_cleanup import delete_audit_rows  # noqa: E402
 
 from services.places import geocoder as gc  # noqa: E402
-from services.places import known_join, locate, lookup_detail, pipeline, policy, relookup, store, validity  # noqa: E402
+from services.places import geomatch, hint_recheck, known_join, locate, lookup_detail, pipeline, policy  # noqa: E402
+from services.places import relookup, store, validity  # noqa: E402
 from services.places.names import name_norm  # noqa: E402
 from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-MIGRATION = glob.glob(os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
-                                   "*_aa1495_place_lookup_settings.sql"))[0]
-VERSION = os.path.basename(MIGRATION).split("_aa1495_")[0]      # the number is given at ship
+MIGRATIONS = [glob.glob(os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations", f"*_aa1495_{n}.sql"))[0]
+              for n in ("place_lookup_settings", "hint_conflict_setting")]       # the number is given at ship
 
 
 @pytest_asyncio.fixture
@@ -89,6 +90,7 @@ async def env():
             await c.execute("DELETE FROM shared.job WHERE kind = 'place_geocode' AND payload ->> 'reason' = 'relookup' "
                             "AND NOT (id = ANY($1::uuid[]))", list(before))
         await delete_audit_rows(pool, "resource_id LIKE $1", f"relookup:{country}:%")
+        await delete_audit_rows(pool, "details ->> 'country' = $1", country)
     finally:
         await pool.close()
 
@@ -117,7 +119,7 @@ async def test_report_then_confirm_then_nothing_left(env):
         ("Ostrand", "unconfirmed_by_geocoder", 1, True)]
     assert (rep["names"], rep["uses"], rep["tours"], rep["with_route"], rep["capped"]) == (3, 4, 1, 3, 0)
     assert rep["by_reason"] == {"unconfirmed_by_geocoder": 1, "unknown_to_model": 1, "other": 1}
-    assert rep["estimate"]["model_calls"] == 1 and rep["estimate"]["geoapify_credits_max"] == 12
+    assert rep["estimate"]["model_calls"] == 1 and rep["estimate"]["geoapify_credits_max"] == 18
     assert (await e["status"]("Ostrand"))["status"] == "unknown" and await e["pool"].fetchval(jobs) == n_jobs
     one = await relookup.run(e["pool"], sel=_sel(e, include=["unconfirmed"]), confirm=False)
     assert [r["name"] for r in one["rows"]] == ["Ostrand"]
@@ -337,6 +339,122 @@ async def test_again_above_the_cap_moves_on_to_the_names_that_waited_longest(env
     assert [r["name"] for r in (await relookup.run(e["pool"], sel=_sel(e), confirm=False))["rows"]] == ["Ostrand"]
 
 
+# ── places whose point and hint disagree ────────────────────────────────────────────────────────────────────────────
+
+class _Known(_Map):
+    """The map search of today: the town is where the hint says; nothing else has an answer."""
+    async def confirm(self, name, lat, lng, country, **kw):
+        res = await super().confirm(name, lat, lng, country, **kw)
+        return res if isinstance(res, gc.Unconfirmed) else gc.Confirmed(
+            res.lat, res.lng, res.country, None, "geoapify", {"result_type": "city", "choice": geomatch.HINT_AGREES})
+
+
+@pytest.mark.asyncio
+async def test_a_place_far_from_its_hint_moves_only_on_evidence(env, monkeypatch):
+    e, pool = env, env["pool"]
+
+    async def no_outliers(*_a):
+        return 0, []
+    monkeypatch.setattr(pipeline, "apply_outlier_rule", no_outliers)
+    monkeypatch.setattr(locate.guards, "point_ok", lambda *_a: None)
+    monkeypatch.setattr(locate.guards, "lenient_country", lambda _t: e["country"])
+    monkeypatch.setattr(locate.guards, "same_country", lambda _a, _b: True)
+    ids = {"Ostrand": await e["town"]("Ostrand", 12.0, 50.0), "Kelda": await e["town"]("Kelda", 13.5, 50.0),
+           "Ostrand Fort": await e["town"]("Ostrand Fort", 12.0, 50.0), "Velmora Palace": await e["town"]("Velmora Palace", 13.5, 50.1),
+           "Unused": await e["town"]("Unused", 12.0, 50.0)}
+    for n, meta in (("Ostrand", {"hint": [10.0, 50.0]}), ("Unused", {"hint": [10.0, 50.0]}),
+                    ("Ostrand Fort", {"hint": [10.02, 50.0], "town": "Ostrand", "outcome": "town_fallback"}),
+                    ("Velmora Palace", {"hint": [13.5, 51.0]})):
+        await pool.execute("UPDATE shared.destinations SET geocoder_meta = geocoder_meta || $2::jsonb WHERE id = $1::uuid",
+                           ids[n], json.dumps(meta))
+    await e["night"](1, "Ostrand", ids["Ostrand"])
+    await e["night"](3, "Kelda", ids["Kelda"])
+    for day, n in ((1, "Ostrand Fort"), (3, "Velmora Palace")):
+        await pool.execute("UPDATE geo.tour_place SET destination_id = $2::uuid WHERE component_id = $1::uuid",
+                           await e["place"](day, n), ids[n])
+
+    async def rows():
+        return {r["name"]: (r["lat"], r["lng"], r["geo_status"], r["geo_precision"], json.loads(r["m"])) for r in await pool.fetch(
+            "SELECT name, lat, lng, geo_status, geo_precision, geocoder_meta::text AS m FROM shared.destinations "
+            "WHERE country = $1", e["country"])}
+    was = await rows()
+
+    plain = await relookup.run(pool, sel=_sel(e), confirm=False)
+    assert (plain["places"], plain["place_rows"]) == (0, [])            # only when named
+    sel = _sel(e, include=["far_from_hint"])
+    rep = await relookup.run(pool, sel=sel, confirm=False)
+    assert sorted((r["name"], r["km"], r["uses"], r["town_area"]) for r in rep["place_rows"]) == [
+        ("Ostrand", 222, 1, False), ("Ostrand Fort", 220, 1, True), ("Velmora Palace", 97, 1, False)]
+    assert (rep["names"], rep["places"], rep["estimate"]["model_calls"], rep["estimate"]["geoapify_credits_max"]) == (
+        0, 3, 0, 3 + 5 + 2)
+    assert await rows() == was
+
+    job = await e["finished"](rep)
+    done = await relookup.run(pool, sel=sel, confirm=True, dry_run_job=job, actor="admin:t", job_id="h1")
+    assert (done["places"], done["places_not_written"]) == (3, 0) and done["geocode_job"]
+    queued = await rows()
+    assert {n: v[:4] for n, v in queued.items()} == {n: v[:4] for n, v in was.items()}      # still in use, unmoved
+    fake = _Known({"Ostrand": (10.0, 50.0)}, e["country"])
+    out = await hint_recheck.run_queued(pool, fake, limit=50, job_id="g1")
+    assert (out["done"], out["moved"], out["kept"], out["failed"]) == (3, 2, 1, 0)
+    now = await rows()
+    assert now["Ostrand"][:2] == (10.0, 50.0) and now["Ostrand"][4]["hint_recheck"]["why"] == "town_agrees"
+    # the town went first, so its fort is judged on the route of today
+    assert now["Ostrand Fort"][:2] == (10.0, 50.0) and now["Ostrand Fort"][4]["hint_recheck"]["why"] == "old_off_route"
+    assert now["Velmora Palace"][:4] == was["Velmora Palace"][:4]       # nothing said the point is wrong
+    assert now["Velmora Palace"][4]["hint_recheck"]["state"] == "kept" and now["Unused"] == was["Unused"]
+
+    log = {d["name"]: d for d in (json.loads(r["details"]) for r in await pool.fetch(
+        "SELECT details FROM acp_shared.audit_log WHERE action = $1 AND details ->> 'country' = $2",
+        hint_recheck.AUDIT_MOVE, e["country"]))}
+    assert set(log) == {"Ostrand", "Ostrand Fort"}
+    assert (log["Ostrand"]["was"]["lat"], log["Ostrand"]["was"]["geocoder_meta"]) == (12.0, was["Ostrand"][4])
+    marked = await pool.fetchval("SELECT details FROM acp_shared.audit_log WHERE resource_id = $1 AND action = $2",
+                                 f"relookup:{e['country']}:h1", relookup.AUDIT_ACTION)
+    assert {p["name"]: p["was"]["lat"] for p in json.loads(marked)["places"]} == {
+        "Ostrand": 12.0, "Ostrand Fort": 12.0, "Velmora Palace": 13.5}
+
+    # the same confirm again pays nothing, and the kept place waits until its route changes
+    again = await relookup.run(pool, sel=sel, confirm=True, dry_run_job=job, actor="admin:t", job_id="h2")
+    assert (again["places"], again["places_not_written"]) == (0, 3)
+    assert await hint_recheck.run_queued(pool, fake, limit=50) == {}
+    rep = await relookup.run(pool, sel=sel, confirm=False)
+    assert (rep["places"], rep["places_already_looked_up"]) == (0, 1)
+    forced = await relookup.run(pool, sel=_sel(e, include=["far_from_hint"], again=True), confirm=False)
+    assert [r["name"] for r in forced["place_rows"]] == ["Velmora Palace"]
+
+
+@pytest.mark.asyncio
+async def test_a_credit_stop_leaves_the_rest_marked(env, monkeypatch):
+    e, pool = env, env["pool"]
+    d = await e["town"]("Ostrand", 12.0, 50.0)
+    await pool.execute("UPDATE shared.destinations SET geocoder_meta = geocoder_meta || $2::jsonb WHERE id = $1::uuid", d,
+                       json.dumps({"hint": [10.0, 50.0], "hint_recheck": {"state": "queued"}}))
+
+    class Stopped(_Map):
+        async def confirm(self, *_a, **_k):
+            raise gc.CreditLimitReached("daily credits")
+    out = await hint_recheck.run_queued(pool, Stopped({}, e["country"]), limit=50)
+    assert out["stopped_credit_limit"] and out["done"] == 0
+    async with pool.acquire() as c:
+        assert await hint_recheck.queued_due(c) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_night_far_from_its_hint_is_read_for_the_queue(env):
+    e = env
+    d = await e["town"]("Ostrand", 12.0, 50.0)
+    await e["night"](2, "Ostrand", d)
+    async with e["pool"].acquire() as c:
+        await c.execute("UPDATE shared.destinations SET geocoder_meta = geocoder_meta || '{\"hint\": [10.0, 50.0]}'::jsonb "
+                        "WHERE id = $1::uuid", d)
+        rows = [dict(r) for r in await c.fetch(validity.FAR_NIGHTS_SQL, [e["source"]], 30)]
+        assert await c.fetch(validity.FAR_NIGHTS_SQL, [e["source"]], 300) == []
+    (item,) = validity.far_from_hint_items({"country": e["country"], "source_id": e["source"], "tour_id": e["tour"],
+                                            "title": "T"}, rows, 30)
+    assert (item.reason, item.day, item.point, item.hint, item.km) == ("far_from_hint", 2, [12.0, 50.0], [10.0, 50.0], 222)
+
+
 # ── the settings migration ──────────────────────────────────────────────────────────────────────────────────────────
 
 INS = ("INSERT INTO shared.setting_value (key, value, version, proposed_by, reason, evidence_ref) "
@@ -375,10 +493,12 @@ async def test_the_settings_rows_are_the_compiled_defaults(conn):
 
 
 @pytest.mark.asyncio
-async def test_registered_and_rerun_changes_nothing(conn):
-    registered = f"SELECT count(*) AS n FROM shared.schema_versions WHERE version = '{VERSION}'"
+@pytest.mark.parametrize("path", MIGRATIONS, ids=["lookup", "hint"])
+async def test_registered_and_rerun_changes_nothing(conn, path):
+    version = os.path.basename(path).split("_aa1495_")[0]
+    registered = f"SELECT count(*) AS n FROM shared.schema_versions WHERE version = '{version}'"
     definitions = "SELECT count(*) AS n FROM shared.setting_definition"
-    body = open(MIGRATION, encoding="utf-8").read().replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0]
+    body = open(path, encoding="utf-8").read().replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0]
     before = await conn.fetchval(definitions)
     await conn.execute(body)
     assert await conn.fetchval(definitions) == before and await conn.fetchval(registered) == 1

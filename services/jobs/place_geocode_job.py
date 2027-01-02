@@ -6,6 +6,10 @@ The ONLY writer of shared.destinations coordinates and of geo.place_name status 
 overwrites an admin-fixed (`manual`) destination. AA-847: every upsert / relink takes the destinations advisory lock
 (serialised with place_dedupe merges); a run that inserted or moved a destination queues place_dedupe.
 
+AA-1495: after the names, the places a confirmed relookup marked because their point and the model's hint disagree
+(services/places/hint_recheck.py, result key `hint_recheck`): geocoder only, no model call; a point moves only on
+evidence against it.
+
 Payload: {"reason"?, "limit"?, "coalesced"?}. Enqueued (debounced, one queued job absorbs the rest)
 by place_extract when names wait. Re-enqueues itself while more names are due.
 
@@ -29,7 +33,7 @@ from typing import Optional
 
 import structlog
 
-from services.places import llm, locate, store
+from services.places import hint_recheck, llm, locate, store
 from services.places.enqueue import (GEOCODE_KIND, GRAPH_KIND, SHAPE_KIND, enqueue_after_credit_reset,
                                      enqueue_debounced, enqueue_dedupe)
 from services.places.geolock import geoapify_lock
@@ -99,6 +103,16 @@ async def run(ctx: JobContext) -> Optional[dict]:
         return await _run_locked(ctx)
 
 
+async def _recheck(ctx: JobContext, geocoder, limit: int, names: dict) -> dict:
+    """The job result keys of hint_recheck.run_queued: its counts, and a stop like the names' own (`names` = the result
+    of the names; after a stop there nothing more is asked)."""
+    if names.get("stopped_credit_limit") or names.get("stopped_geocoder_unavailable"):
+        return {}
+    got = await hint_recheck.run_queued(ctx.pool, geocoder, limit=limit, job_id=ctx.job_id)
+    return {**({"hint_recheck": got} if got else {}),
+            **{k: True for k in ("stopped_credit_limit", "stopped_geocoder_unavailable") if got.get(k)}}
+
+
 async def _run_locked(ctx: JobContext) -> Optional[dict]:
     p = ctx.payload or {}
     limit = max(1, min(int(p.get("limit") or MAX_NAMES_PER_RUN), MAX_NAMES_PER_RUN))
@@ -119,6 +133,7 @@ async def _run_locked(ctx: JobContext) -> Optional[dict]:
     try:
         result = await geocode_pending(ctx.pool, generate, geocoder, limit=limit, job_id=ctx.job_id,
                                        progress=ctx.progress)
+        result.update(await _recheck(ctx, geocoder, limit, result))
     except BudgetExceeded as e:
         ctx.set_result({"status": "stopped_budget", **result})
         await maybe_alert(ctx.pool, geo_budget if e.provider == "geocoder" and geo_budget else llm_budget,
@@ -138,15 +153,16 @@ async def _run_locked(ctx: JobContext) -> Optional[dict]:
     result["geocoder_requests"] = inner.requests
     result["geocoder_cost_usd"] = round(inner.requests * inner.cost_per_request, 6)
     try:
-        if any((result.get("relinked") or {}).values()) or result.get("suspects"):
+        moved = (result.get("hint_recheck") or {}).get("moved")
+        if any((result.get("relinked") or {}).values()) or result.get("suspects") or moved:
             result["graph_job"], _ = await enqueue_debounced(ctx.pool, GRAPH_KIND, reason=KIND, created_by=KIND)
         if result.get("shapes_pending"):   # AA-847: new line destinations wait for their geometry
             result["shape_job"], _ = await enqueue_debounced(ctx.pool, SHAPE_KIND, reason=KIND, created_by=KIND)
-        if result.get("inserted") or result.get("updated"):
+        if result.get("inserted") or result.get("updated") or moved:
             # AA-847 Problem 2: a destination was written or moved → the automatic duplicate merge looks again
             result["dedupe_job"], _ = await enqueue_dedupe(ctx.pool, reason=KIND, created_by=KIND)
         async with ctx.pool.acquire() as conn:
-            remaining = await store.pending_names_due(conn)
+            remaining = await store.pending_names_due(conn) + await hint_recheck.queued_due(conn)
         result["pending_names_due"] = remaining
         if result.get("stopped_geocoder_unavailable"):
             # no key / secret unreadable / HTTP 401-403: an operator must fix it; do not re-enqueue
@@ -161,7 +177,7 @@ async def _run_locked(ctx: JobContext) -> Optional[dict]:
                 result["next_job"], result["next_run_after"] = job, at.isoformat()
             logger.warning("place_geocode_credit_limit", provider=inner.name, deferred=result.get("deferred"),
                            pending=remaining, next_run_after=result.get("next_run_after"))
-        elif remaining and result.get("names"):
+        elif remaining and (result.get("names") or (result.get("hint_recheck") or {}).get("done")):
             result["next_job"], _ = await enqueue_debounced(ctx.pool, KIND, reason=f"{KIND}:continue",
                                                             created_by=KIND, debounce_s=CONTINUE_DEBOUNCE_S)
     except Exception as e:  # noqa: BLE001 — follow-ups are best-effort

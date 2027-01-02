@@ -37,7 +37,7 @@ from typing import Any, Awaitable, Callable, Optional, Protocol, Union
 
 import structlog
 
-from services.places import geomatch, guards
+from services.places import geomatch, guards, hint_gap
 
 logger = structlog.get_logger()
 
@@ -133,7 +133,8 @@ class Geocoder(Protocol):
     async def confirm(self, name: str, lat: Optional[float], lng: Optional[float], country: str, *,
                       native_name: Optional[str] = None, routes: tuple = (), settlement: bool = False,
                       strategy: str = "v1", context: Optional[str] = None, max_queries: Optional[int] = None,
-                      strict: bool = False, town_search: bool = False, partial_route: bool = False) -> Result:
+                      strict: bool = False, town_search: bool = False, partial_route: bool = False,
+                      hint_km: Optional[float] = None) -> Result:
         """Confirmed (a candidate passed the acceptance rule), Unconfirmed (checked, nothing passed) or
         None (this geocoder does not check). Raises on a failed call — the name is retried later.
         AA-997: lat / lng (the model's point) is a hint and may be None; `routes` (guards.route_km) is the reference
@@ -141,7 +142,9 @@ class Geocoder(Protocol):
         query variants with `context` (geomatch.query_plan, ≤ `max_queries` requests) and compact name matching;
         `strict` = a strict acceptance rule (strict_reason checks) instead of v1: True = geomatch.ACCEPT_RULE, or a
         rule name of geomatch.STRICT_RULES. AA-1495: `town_search` = when nothing passes and the name is a town's, one
-        more search that returns towns only; `partial_route` = geomatch.accept's choice `hint_agrees`."""
+        more search that returns towns only; `partial_route` = geomatch.accept's choice `hint_agrees`;
+        `hint_km` = a candidate this far from the model's point is refused (`hint_conflict`), and one more search
+        is made near that point."""
         ...
 
     async def aclose(self) -> None: ...
@@ -321,7 +324,8 @@ class ModelOnlyGeocoder:
     async def confirm(self, name: str, lat: Optional[float], lng: Optional[float], country: str, *,
                       native_name: Optional[str] = None, routes: tuple = (), settlement: bool = False,
                       strategy: str = "v1", context: Optional[str] = None, max_queries: Optional[int] = None,
-                      strict: bool = False, town_search: bool = False, partial_route: bool = False) -> Result:
+                      strict: bool = False, town_search: bool = False, partial_route: bool = False,
+                      hint_km: Optional[float] = None) -> Result:
         return None
 
     async def aclose(self) -> None:
@@ -457,7 +461,8 @@ class GeoapifyGeocoder:
     async def confirm(self, name: str, lat: Optional[float], lng: Optional[float], country: str, *,
                       native_name: Optional[str] = None, routes: tuple = (), settlement: bool = False,
                       strategy: str = "v1", context: Optional[str] = None, max_queries: Optional[int] = None,
-                      strict=False, town_search: bool = False, partial_route: bool = False) -> Result:
+                      strict=False, town_search: bool = False, partial_route: bool = False,
+                      hint_km: Optional[float] = None) -> Result:
         iso = guards.iso2(country)
         rule = geomatch.strict_rule(strict) or geomatch.ACCEPT_RULE_V1
         codes = guards.search_codes(country)
@@ -475,21 +480,25 @@ class GeoapifyGeocoder:
         if native_name and iso in NATIVE_RETRY_ISO2 and geomatch.has_native_script(native_name):
             plan = plan + [(native_name.strip(), native_name.strip())]
         steps = _steps(plan, town_search=town_search, settlement=settlement)
+        planned = len(steps)
         bias = guards.search_bias(routes, lat, lng, name) if v2 else guards.route_bias(routes)
         tried, seen = [], []
-        for text, q, kind in steps:
+        for text, q, kind, near in steps:      # grows by one: the search near the hint
             # the plain search keeps its old call shape (a client written before AA-1495 takes no result_type)
-            payload = await self.search(text, iso, codes=codes, bias=bias, **({"result_type": kind} if kind else {}))
+            typed = {"result_type": kind} if kind else {}
+            payload = await self.search(text, iso, codes=codes, bias=near or bias, **typed)
             cands = geomatch.candidates(payload)
             native = geomatch.has_native_script(q)
             v = (_accept_native(q, cands, lat, lng, iso, ref_name=name, routes=routes, iso_codes=codes,
-                                strict=strict) if native
+                                strict=strict, hint_km=hint_km) if native
                  else geomatch.accept(q, cands, lat, lng, iso, routes=routes, iso_codes=tuple(codes),
                                       settlement=True if settlement else None, compact=v2, strict=strict,
-                                      partial_route=partial_route))
+                                      partial_route=partial_route, hint_km=hint_km))
             tried.append({"query": text, "results": len(cands), "rejected": v.reasons,
                           "top": _brief(cands[0]) if cands else None, **({"type": kind} if kind else {})})
             seen += _seen(cands, v.reasons, lat, lng, routes)
+            if v.accepted is None and len(steps) == planned and _conflict(v.reasons):
+                steps.append(_near_step(steps, (lat, lng)))
             if v.accepted is not None:
                 c = v.accepted
                 ctry = guards.ISO2_COUNTRY.get(c.iso2 or iso)
@@ -515,12 +524,23 @@ class GeoapifyGeocoder:
 
 
 def _steps(plan: list, *, town_search: bool, settlement: bool) -> list[tuple]:
-    """(search text, name judged, result type) of each search in order. AA-1495: a town's name ends with one search
-    among towns only, reached when nothing passed before it."""
-    steps = [(text, q, None) for text, q in plan]
+    """(search text, name judged, result type, own bias) of each search in order. AA-1495: a town's name ends with
+    one search among towns only, reached when nothing passed before it."""
+    steps: list[tuple] = [(text, q, None, None) for text, q in plan]
     if town_search and (settlement or geomatch.is_town_query(plan[0][1])):
-        steps.append((*plan[0], TOWN_TYPE))
+        steps.append((*plan[0], TOWN_TYPE, None))
     return steps
+
+
+def _conflict(reasons: list[str]) -> bool:
+    return any(r.endswith(f":{hint_gap.CONFLICT}") for r in reasons)
+
+
+def _near_step(steps: list[tuple], hint: tuple) -> tuple:
+    """AA-1495: the last search of a name whose answer is far from the model's point: the same name, near that point
+    (among towns only when the plan searches towns). The plan itself is biased to the route."""
+    text, q, _, _ = steps[0]
+    return text, q, steps[-1][2], hint
 
 
 def _brief(c: geomatch.Candidate) -> dict:
@@ -534,14 +554,15 @@ def _seen(cands: list, reasons: list[str], lat: Optional[float], lng: Optional[f
     for r in reasons:
         i, _, why = r.partition(":")
         c = cands[int(i)]
-        out.append({"name": c.name, "type": c.result_type, "why": why,
+        out.append({"name": c.name, "type": c.result_type, "why": why, "at": (c.lat, c.lng),
                     "route_km": guards.route_km(c.lat, c.lng, routes),
                     "hint_km": None if lat is None or lng is None else guards.km(lat, lng, c.lat, c.lng)})
     return out
 
 
 def _accept_native(query: str, cands: list, lat: Optional[float], lng: Optional[float], iso2: str, *,
-                   ref_name: str = "", routes: tuple = (), iso_codes=None, strict=False) -> geomatch.Verdict:
+                   ref_name: str = "", routes: tuple = (), iso_codes=None, strict=False,
+                   hint_km: Optional[float] = None) -> geomatch.Verdict:
     """A native-script query (中文 / 한글) has no Latin tokens to compare. Same rule as geomatch.accept
     otherwise: the radius and the settlement-only `city` rule come from the English name (`ref_name`) and
     the native query's own feature suffix (山莊 / 寺 / 湖 / 사 / 호 …); the candidate's name must contain the
@@ -564,6 +585,7 @@ def _accept_native(query: str, cands: list, lat: Optional[float], lng: Optional[
         else:
             # the radius comes from the English name (`ref_name`)
             dist, why = geomatch.reference_km(c.lat, c.lng, lat, lng, ref_name or query, routes)
+            why = why or geomatch.past_hint(ref_name or query, c, lat, lng, hint_km)
             if rule and why in (None, geomatch.DAY_TRIP):     # AA-997 v2 strict checks (no Latin words: no kind)
                 why = geomatch.strict_reason(ref_name or query, c, 1.0, lat, lng, routes, settlement=settlement,
                                              day_trip=why == geomatch.DAY_TRIP, check_kind=False,

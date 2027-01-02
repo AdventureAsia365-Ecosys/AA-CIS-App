@@ -13,8 +13,10 @@ rows at 53-60 % correct against ~91 % for Geoapify-placed ones. Per name, in ord
   c. else no point: `unconfirmed_by_geocoder`, final (status 'unknown' at once — asking the same again does not help).
   A model null (it does not know the place) gets a geocoder-only search of the name in the item's country when the tour
   has a route to check it against (§7 "geocoder-only fallback"); without one, or when it finds nothing, the null is
-  final too (`unknown_to_model`). `model_only` (tests / emergency switch, no geocoder) still stores the model's point,
-  as 'area' with review_reason `llm_point` (or `unconfirmed_hard_type`).
+  final too (`unknown_to_model`). AA-1495: a point that only the route backs, far from the model's (hint_gap), is not
+  taken; the name is searched once more near the model's point and else refused as `hint_conflict`.
+  `model_only` (tests / emergency switch, no geocoder) still stores the model's point, as 'area' with
+  review_reason `llm_point` (or `unconfirmed_hard_type`).
 The rest of this docstring is the AA-712 / AA-990 design; its "otherwise the model's point is kept" (step 2) is
 replaced by the rules above (model_only excepted).
 Port of AA-TripPlanner-Web backend/extraction/locate.py (AA-675 follow-up, @ 6523816).
@@ -51,7 +53,7 @@ from typing import Awaitable, Callable, Optional
 
 import structlog
 
-from services.places import geomatch, guards, lookup_detail
+from services.places import geomatch, guards, hint_gap, lookup_detail
 from shared.cost_guard import BudgetExceeded
 from shared.llm_client.json_reply import JsonReplyError, first_json_value
 from services.places.names import name_norm
@@ -85,7 +87,8 @@ REASON_MALFORMED = "malformed_answer"     # the value is not [lat, lng, country,
 # any ISO country is accepted here (shared/countries) and then checked by guards.point_ok (bbox + polygon).
 UNKNOWN_COUNTRY = "unknown_country"
 REASON_UNCONFIRMED = "unconfirmed_by_geocoder"   # AA-997: the model proposed a point, no geocoder answer confirmed it
-FINAL_REASONS = frozenset({REASON_NULL, REASON_UNCONFIRMED})   # status 'unknown' at once (no retry loop)
+REASON_HINT_CONFLICT = hint_gap.CONFLICT         # AA-1495: the route and the model's point disagree, nothing fits both
+FINAL_REASONS = frozenset({REASON_NULL, REASON_UNCONFIRMED, REASON_HINT_CONFLICT})   # 'unknown' at once (no retry)
 
 SYSTEM_PROMPT = (
     "You are a geographer for Adventure Asia. For each place named on a tour itinerary you give "
@@ -96,9 +99,10 @@ SYSTEM_PROMPT = (
 
 @dataclass(frozen=True)
 class SearchRules:
-    """AA-1495: the two switches of the admin settings (services/places/policy.py). Off = the rule before them."""
+    """AA-1495: the lookup values of the admin settings (services/places/policy.py). Off = the rule before them."""
     town_search: bool = False       # geocoder.confirm `town_search`
     partial_route: bool = False     # geocoder.confirm `partial_route`
+    hint_km: Optional[float] = None     # geocoder.confirm `hint_km`
 
 
 @dataclass(frozen=True)
@@ -386,7 +390,7 @@ async def _resolve(item: Item, answer, geocoder, external: bool, rules: SearchRu
     kw = {"strategy": strategy} if strategy != STRATEGY_V1 else {}
     res = await geocoder.confirm(item.name, prop.lat, prop.lng, prop.country, native_name=prop.native_name,
                                  routes=item.routes, **kw, **_rule_kw(), **_town_kw(rules),
-                                 **({"partial_route": True} if rules.partial_route else {}))
+                                 **_hint_kw(rules), **({"partial_route": True} if rules.partial_route else {}))
     hit = _confirmed(item, res, prop.country)
     if hit:
         return Outcome(hit)
@@ -396,15 +400,25 @@ async def _resolve(item: Item, answer, geocoder, external: bool, rules: SearchRu
     # measured the town's words inside the name, so "<Town> Fort" or "temples of <Town>" never got the town's area.
     if town and name_norm(town) != name_norm(item.name) and not geomatch.is_generic_phrase(town):
         tres = await geocoder.confirm(town, prop.lat, prop.lng, prop.country, routes=item.routes, settlement=True,
-                                      **_rule_kw(), **_town_kw(rules))
+                                      **_rule_kw(), **_town_kw(rules), **_hint_kw(rules))
         thit = _confirmed(item, tres, prop.country, town=town)
         if thit:
             return Outcome(thit)
     return Outcome(None, reason=_unconfirmed_reason(res, tres), detail=_detail(item, prop, res, tres))
 
 
+async def resolve_stored(item: Item, hint: tuple, town: Optional[str], geocoder, rules: SearchRules) -> Outcome:
+    """AA-1495: a place located before, judged by the rule of today with the model's answer stored at the time (its
+    point, and the town when it stands on one): no model call (services/places/hint_recheck.py)."""
+    return await _resolve(item, Proposal(hint[0], hint[1], item.country, None, town), geocoder, True, rules)
+
+
 def _town_kw(rules: SearchRules) -> dict:
     return {"town_search": True} if rules.town_search else {}
+
+
+def _hint_kw(rules: SearchRules) -> dict:
+    return {"hint_km": rules.hint_km} if rules.hint_km is not None else {}
 
 
 def _detail(item: Item, prop: Optional[Proposal], *results) -> str:
@@ -426,14 +440,18 @@ def _rule_kw() -> dict:
 
 
 def _unconfirmed_reason(*results) -> str:
-    """REASON_UNCONFIRMED, plus the strict-only refusals of the searches (":strict=ambiguous_route,kind") when the
-    strict rule refused a candidate: still final (status unknown — the same search gives the same answer), but the
-    name can be found by its last_error and re-queued if the rule is relaxed (AA-997 v2 review fix)."""
+    """REASON_UNCONFIRMED (REASON_HINT_CONFLICT when a candidate was refused for its distance from the hint), plus the
+    strict-only refusals of the searches (":strict=ambiguous_route,kind") when the strict rule refused a candidate:
+    still final (status unknown — the same search gives the same answer), but the name can be found by its last_error
+    and re-queued if the rule is relaxed (AA-997 v2 review fix)."""
     strict = []
     for res in results:
         for t in ((getattr(res, "meta", None) or {}).get("tried") or []):
             strict += [r for r in geomatch.strict_refusals(t.get("rejected")) if r not in strict]
-    return f"{REASON_UNCONFIRMED}:strict={','.join(strict)}" if strict else REASON_UNCONFIRMED
+    conflict = any(s.get("why") == hint_gap.CONFLICT for res in results
+                   for s in (getattr(res, "meta", None) or {}).get("seen") or ())
+    base = REASON_HINT_CONFLICT if conflict else REASON_UNCONFIRMED
+    return f"{base}:strict={','.join(strict)}" if strict else base
 
 
 def _confirmed(item: Item, res, country: str, *, town: Optional[str] = None) -> Optional[Located]:

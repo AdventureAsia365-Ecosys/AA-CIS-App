@@ -417,10 +417,18 @@ def reference_km(c_lat: float, c_lng: float, lat: Optional[float], lng: Optional
     return d, (None if d <= radius_km(query) else "distance")
 
 
+def past_hint(query: str, c: "Candidate", lat: Optional[float], lng: Optional[float],
+              hint_km: Optional[float]) -> Optional[str]:
+    """AA-1495: `hint_conflict` for a candidate the route accepts that is too far from the model's point (hint_gap): the
+    route alone took "Chicken Island" in Chiang Mai. The two second choices are near the hint by their own rule."""
+    from services.places import hint_gap
+    return hint_gap.CONFLICT if hint_gap.over(query, c.lat, c.lng, lat, lng, hint_km) is not None else None
+
+
 def accept(query: str, cands: list[Candidate], lat: Optional[float], lng: Optional[float], iso2: str = "",
            top_n: int = TOP_N, *, routes=(), iso_codes: Optional[tuple] = None,
            settlement: Optional[bool] = None, strict: bool = False, compact: bool = False,
-           partial_route: bool = False) -> Verdict:
+           partial_route: bool = False, hint_km: Optional[float] = None) -> Verdict:
     """The first of the top `top_n` candidates passing (a) name, (b) type, (c) distance (reference_km); country must
     match `iso2` (or one of `iso_codes`, AA-997: China covers hk / mo) when given (the request filters by country
     already — this is the hard guard). `settlement` forces the `city` rule (the town fallback asks for a town).
@@ -429,7 +437,9 @@ def accept(query: str, cands: list[Candidate], lat: Optional[float], lng: Option
     measures the name with name_sim_v2 (transliteration joins, "Mt" / "in" ignored). `query` is the bare name: a
     context query ("X, Town") is searched with the context but judged on X (geocoder.confirm). `strict` is True (=
     ACCEPT_RULE) or a rule name of STRICT_RULES (strict_rule). AA-1495: `partial_route` (default off) adds the second
-    choice hint_agrees, never for the town fallback: there the query is a site's town, not the name itself."""
+    choice hint_agrees, never for the town fallback: there the query is a site's town, not the name itself. `hint_km`
+    (default None: off) refuses, as `hint_conflict`, a candidate only the route backs (past_hint). The town fallback
+    takes a settlement only: "Delhi Gate" is not the town "Delhi"."""
     rule = strict_rule(strict)
     params = strict_params(rule)
     sim_fn = name_sim_v2 if compact else name_sim
@@ -446,10 +456,12 @@ def accept(query: str, cands: list[Candidate], lat: Optional[float], lng: Option
             reasons.append(f"{i}:country")
         elif not (sim >= 0.999 or (sim >= 0.5 and n_tok >= 2)):
             reasons.append(f"{i}:name")
-        elif c.result_type in REJECT_TYPES or (c.result_type == "city" and not settlement):
+        elif c.result_type in REJECT_TYPES or (c.result_type == "city" and not settlement) or (
+                forced_town and c.result_type not in ADMIN_TYPES):
             reasons.append(f"{i}:type")
         else:
             dist, why = reference_km(c.lat, c.lng, lat, lng, query, routes)
+            why = why or past_hint(query, c, lat, lng, hint_km)
             if why == "off_route" and partial_route and not forced_town and hint_agrees(query, c, lat, lng, routes):
                 why = HINT_AGREES
             if rule and why in (None, DAY_TRIP, HINT_AGREES):
