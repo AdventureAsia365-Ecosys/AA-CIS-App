@@ -33,8 +33,9 @@ class RelocateRequest(BaseModel):
     tour_ids: Optional[list[uuid.UUID]] = Field(     # max_length = the setting's bound; the route checks its value
         None, min_length=1,
         max_length=int(platform_settings.definition(policy.RELOOKUP_MAX_TOURS_KEY).max_value))
-    include: list[Literal["unconfirmed", "unknown_to_model", "other"]] = Field(
-        default_factory=lambda: ["unconfirmed", "unknown_to_model", "other"], min_length=1, max_length=3)
+    # far_from_hint (only when asked): places in use whose point and hint disagree (services/places/hint_recheck.py)
+    include: list[Literal["unconfirmed", "unknown_to_model", "other", "far_from_hint"]] = Field(
+        default_factory=lambda: ["unconfirmed", "unknown_to_model", "other"], min_length=1, max_length=4)
     again: bool = False                                          # also the names today's rule already refused
 
     @field_validator("outcomes")

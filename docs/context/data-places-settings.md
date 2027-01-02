@@ -234,6 +234,17 @@
   makes no call and shows the cost of one try; `confirm` puts back only the report's names and queues `place_geocode`;
   a name today's rule already refused against the same stops is left out; audit `places.relocate.relookup`; settings
   `cis.places.relookup_max_names`, `cis.places.relookup_max_tours`, read by `services/places/policy.py`).
+  **The point and the model's hint must agree** (AA-1495, `services/places/hint_gap.py`, setting
+  `cis.places.hint_conflict_km`, default 30 km, twice that for a long or wide feature, a line is not checked): a
+  candidate that only the route backs and that is farther from the hint is not taken. The next candidates, then one more
+  search near the hint, may fit both; else the name is refused as `hint_conflict` with both points kept. The town
+  fallback takes a settlement only (city / suburb / district), never a shop, a gate or a road with the town's name.
+  Places already on the map are only reported (V6 `far_from_hint`), since either point can be the wrong one. `relookup`
+  with `include: ["far_from_hint"]` (off by default, report first) asks them again without a model call
+  (`services/places/hint_recheck.py`, run by `place_geocode` after the names): a point moves only to an answer that
+  passes the whole rule and on evidence against the old one (not a town, off the route, or a suburb / shop / road where both sources name a town);
+  else the place is left as it is, stamped `geocoder_meta.hint_recheck`. Each move keeps the old point in the audit row
+  `places.relocate.relookup_move`.
   Existing model-placed rows are re-located by the job kind `place_relocate` (`POST /admin/places/relocate`, dry run
   first; flags `off_route` / `llm_point`, optional hide; no model call; 1,000 daily credits kept for place_geocode).
   Its no-call modes hide flagged pins from every reader (`suspect`): `hide` by review reason, `hide_flagged` (S260)
@@ -305,7 +316,7 @@
   merged id to its keeper (TripPlanner answers 301). `place_extract` maps a tour's in-tour duplicates with the same
   decision, rules band only (`dedupe.in_tour_remap`). `services/places/validity.py` is the deterministic report (reason codes V1 duration / V2 same place / V3
   not a pin / V4 day text / V5 a name with no point (AA-1495: `place_not_confirmed`, `place_not_known`, the kept reason
-  in words, every `unknown` name but `non_place:*`) / V6 a pin to check (`partial_route`); V5 and V6 are outside the gate; V2 is `dedupe.decide`: `near_duplicate` = an auto_merge pair not merged yet,
+  in words, every `unknown` name but `non_place:*`) / V6 a pin to check (`partial_route`, `far_from_hint`); V5 and V6 are outside the gate; V2 is `dedupe.decide`: `near_duplicate` = an auto_merge pair not merged yet,
   `possible_duplicate` = a model-band pair, informational), run after every
   `tour_graph_build` (counts in `geo.graph_build.stats.validity`) and on `/admin/places` (To fix,
   the default tab, opened on what blocks the map with `gate=true`, AA-1314, and Coverage; `GET /admin/places/validity|coverage`, `POST /admin/places/validity/fix` dry run by default, apply

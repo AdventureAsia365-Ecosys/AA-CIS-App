@@ -15,6 +15,8 @@ export const PQ = defineMessages(
     noMatchDesc: "Try another word, or pick All findings to search the whole list.",
     nothingBlocks: "Nothing blocks the map",
     nothingBlocksDesc: "Every place of these tours can be shown on the map. Other findings are under All findings.",
+    twoPoints: (pin: string, expected: string, km: number) =>
+      `The pin is at ${pin}. The lookup expected the place at ${expected}, ${km} km away.`,
     theFindings: "the places to fix",
     theCoverage: "the coverage of the places",
   },
@@ -28,6 +30,8 @@ export const PQ = defineMessages(
     noMatchDesc: 'Thử từ khác, hoặc chọn "Mọi phát hiện" để tìm trong cả danh sách.',
     nothingBlocks: "Không có gì chặn bản đồ",
     nothingBlocksDesc: "Mọi địa điểm của các tour này hiện được trên bản đồ. Các phát hiện khác nằm ở Mọi phát hiện.",
+    twoPoints: (pin: string, expected: string, km: number) =>
+      `Điểm ghim ở ${pin}. Lượt tra cứu dự kiến địa điểm ở ${expected}, cách ${km} km.`,
     theFindings: "danh sách địa điểm cần sửa",
     theCoverage: "độ phủ của địa điểm",
   },
@@ -50,6 +54,7 @@ export const REASON_LABEL = defineMessages(
     place_not_confirmed: "Place not found on the map",
     place_not_known: "Place not known",
     partial_route: "Town far from the known nights",
+    far_from_hint: "Pin may be in the wrong place",
   },
   {
     ranged_heading: "Một tiêu đề cho nhiều ngày",
@@ -67,6 +72,7 @@ export const REASON_LABEL = defineMessages(
     place_not_confirmed: "Chưa tìm thấy trên bản đồ",
     place_not_known: "Địa điểm chưa được nhận ra",
     partial_route: "Thị trấn xa các đêm đã biết",
+    far_from_hint: "Điểm ghim có thể sai chỗ",
   },
 );
 
@@ -88,6 +94,7 @@ export const REASON_TODO = defineMessages(
     place_not_confirmed: "Check the spelling in the tour text. If it is right, leave it: the tour shows without this pin until a later lookup finds the place.",
     place_not_known: "Check the spelling, or name the town in the tour text. If both are right, leave it: a later lookup asks again.",
     partial_route: "Check that the point is the town this tour visits. If it is, leave it. If it is a town of the same name elsewhere, tell an administrator.",
+    far_from_hint: "Two sources put this place far apart, and either can be right. If the pin is where the tour goes, leave it. If not, tell an administrator.",
   },
   {
     ranged_heading: "Không cần sửa: mỗi ngày trong khoảng đều dùng nội dung này.",
@@ -105,5 +112,6 @@ export const REASON_TODO = defineMessages(
     place_not_confirmed: "Kiểm tra chính tả trong nội dung tour. Nếu đã đúng thì để nguyên: tour hiển thị không có điểm ghim này cho tới khi lượt tra sau tìm thấy.",
     place_not_known: "Kiểm tra chính tả, hoặc ghi rõ thị trấn trong nội dung tour. Nếu cả hai đã đúng thì để nguyên: lượt tra sau sẽ hỏi lại.",
     partial_route: "Kiểm tra điểm này có đúng là thị trấn tour ghé qua không. Nếu đúng thì để nguyên. Nếu là nơi trùng tên ở chỗ khác, hãy báo quản trị viên.",
+    far_from_hint: "Hai nguồn đặt địa điểm này cách xa nhau, nguồn nào cũng có thể đúng. Nếu điểm ghim đúng nơi tour tới thì để nguyên. Nếu không, hãy báo quản trị viên.",
   },
 );

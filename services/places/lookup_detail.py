@@ -5,7 +5,8 @@
 
 `v` the rule that refused it, `rt` a hash of the route stops it was checked against, `stops` how many there were,
 `anchored` whether the use day's own night was one of them, `hint` the model's point (kept as evidence only, never as a
-place's point), `seen` what the map search returned and why each was refused. A strict rule's `strict=…` stays first.
+place's point), `at` the point refused because it is too far from that hint (reason `hint_conflict`), `seen` what the
+map search returned and why each was refused. A strict rule's `strict=…` stays first.
 services/places/relookup.py reads `v` and `rt` (the same question is not paid twice); services/places/validity.py puts
 it in words for Places > To fix. Pure."""
 from __future__ import annotations
@@ -24,7 +25,8 @@ _OTHER_WORDS = {
     "unknown_country": "The lookup gave a country that could not be read.",
     **dict.fromkeys(("missing_in_answer", "malformed_answer"), "The lookup gave no usable answer for this name."),
 }
-_KEPT = ("unconfirmed_by_geocoder", "unknown_to_model")      # the final refusals: these keep their evidence
+HINT_CONFLICT = "hint_conflict"      # the tour's route and the model's point disagree (hint_gap.CONFLICT)
+_KEPT = ("unconfirmed_by_geocoder", "unknown_to_model", HINT_CONFLICT)      # the final refusals keep their evidence
 _RESERVED = re.compile(r"[:;,/|=\s]+")
 _SEEN_RE = re.compile(r"^(?P<name>.*) (?P<type>[a-z][a-z_]*) (?P<why>[a-z_]+)"
                       r"(?: (?P<km>\d+)km)?(?: hint (?P<hint>\d+)km)?$")
@@ -58,7 +60,8 @@ def _seen_text(s: dict) -> str:
 
 def _ranked(seen: Iterable[dict]) -> list[str]:
     """The candidates with the right name first: they say why, another name only says what else is there."""
-    texts = [_seen_text(s) for s in sorted(seen, key=lambda s: s.get("why") in ("name", "country"))]
+    texts = [_seen_text(s) for s in sorted(seen, key=lambda s: (s.get("why") != HINT_CONFLICT,
+                                                                s.get("why") in ("name", "country")))]
     return list(dict.fromkeys(texts))[:MAX_SEEN]
 
 
@@ -68,6 +71,10 @@ def build(routes: Iterable, hint: Optional[tuple] = None, seen: Iterable[dict] =
     parts = [f"v={RULE_VERSION}", f"rt={route_hash(routes)}", f"stops={_stops(routes)}", f"anchored={int(anchored)}"]
     if hint is not None:
         parts.append(f"hint={hint[0]:.2f} {hint[1]:.2f}")
+    seen = list(seen)
+    at = next((s["at"] for s in seen if s.get("why") == HINT_CONFLICT and s.get("at")), None)
+    if at is not None:
+        parts.append(f"at={at[0]:.2f} {at[1]:.2f}")
     found = _ranked(seen)
     if found:
         parts.append("seen=" + " | ".join(found))
@@ -107,11 +114,15 @@ def _candidate_words(text: str) -> Optional[str]:
         return f"{label} has the name but is not the place itself"
     if why == "off_route" and m["km"]:
         return f"{label} is {m['km']} km from the tour's route"
-    if why == "distance" and m["hint"]:
+    if why in ("distance", HINT_CONFLICT) and m["hint"]:
         return f"{label} is {m['hint']} km from where the place should be"
     if why in ("name", "country"):
         return f"{label} is another place"
     return f"{label} did not pass the checks"
+
+
+def _point(stored: str) -> str:
+    return stored.replace(" ", ", ")
 
 
 def in_words(last_error: Optional[str]) -> str:
@@ -125,6 +136,8 @@ def in_words(last_error: Optional[str]) -> str:
     seen = [w for w in map(_candidate_words, filter(None, d.get("seen", "").split(" | "))) if w]
     if seen:
         out = f"The map search found: {'; '.join(seen)}."
+        if word == HINT_CONFLICT and "at" in d and "hint" in d:
+            out += f" Found at {_point(d['at'])}, expected at {_point(d['hint'])}."
     elif word == "unknown_to_model" and d.get("stops") == "0":
         return "The place is not known, and no night near this day is on the map yet to check a search against."
     else:

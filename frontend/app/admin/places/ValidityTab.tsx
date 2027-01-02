@@ -25,7 +25,7 @@ import { PQ, REASON_LABEL, REASON_TODO } from "./queue.messages";
 type Item = {
   check: string; reason: string; country: string | null; source_id: string; tour_id: string; title: string | null;
   day: number | null; names: string[]; destination_ids: string[]; detail: string | null; keeper_id: string | null;
-  km: number | null;
+  km: number | null; point?: [number, number] | null; hint?: [number, number] | null;
 };
 type Trend = { build_id: string; built_at: string | null; is_current: boolean; validity: Record<string, number> | null };
 type Validity = {
@@ -189,8 +189,10 @@ function ReasonCell({ reason }: { reason: string }) {
 
 function DetailCell({ it, busy, onFix }: { it: Item; busy: boolean; onFix: (b: FixBody) => void }) {
   const t = useT(PL);
+  const q = useT(PQ);
+  const text = it.point && it.hint ? q("twoPoints", it.point.join(", "), it.hint.join(", "), it.km ?? 0) : it.detail ?? "";
   return (
-    <span style={{ fontSize: TYPE.caption, color: K.body }}>{it.detail ?? ""}
+    <span style={{ fontSize: TYPE.caption, color: K.body }}>{text}
       {FIX_OF[it.reason] && (
         <WriteOnly><div><LinkButton size="sm" weight="regular" disabled={busy}
           onClick={() => onFix({ check: FIX_OF[it.reason], source_id: it.source_id, country: it.country, dry_run: true })}>

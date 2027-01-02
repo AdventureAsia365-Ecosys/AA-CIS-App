@@ -12823,11 +12823,12 @@
               "enum": [
                 "unconfirmed",
                 "unknown_to_model",
-                "other"
+                "other",
+                "far_from_hint"
               ],
               "type": "string"
             },
-            "maxItems": 3,
+            "maxItems": 4,
             "minItems": 1,
             "title": "Include",
             "type": "array"

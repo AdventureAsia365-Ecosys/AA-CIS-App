@@ -41,6 +41,9 @@ explicitly — cis_app's RLS policies are USING (true)):
                              answer, a failed call); only a text that is no place (`non_place:*`) is left out
   V6 a pin to check (AA-1495), one finding per tour and place:
      partial_route           a town accepted away from the known nights (review_reason partial_route): a person reads it
+     far_from_hint           the point and the model's hint disagree (hint_gap, setting cis.places.hint_conflict_km):
+                             one of the two is wrong and the distance does not say which. Reported only: never hides,
+                             moves or blocks. A line is left out (its point is one spot on it)
 """
 from __future__ import annotations
 
@@ -52,7 +55,7 @@ from typing import Iterable, Optional
 
 from services.content_generation import day_parse
 from services.places import days as days_mod
-from services.places import dedupe, geomatch, locate, lookup_detail
+from services.places import dedupe, geomatch, hint_gap, locate, lookup_detail, policy
 
 MASTER_TENANT_ID = "00000000-0000-0000-0000-000000000001"
 
@@ -64,7 +67,7 @@ REASONS = {
     V3: ("linear_feature", "area_feature", "linear_without_shape"),
     V4: ("no_day_text", "day_text_not_naming"),
     V5: ("place_not_confirmed", "place_not_known"),
-    V6: ("partial_route",),
+    V6: ("partial_route", "far_from_hint"),
 }
 
 # The pre-flip gate (Done-when 3: no duplicate pin, no trail pin on the map): only the findings a map viewer sees and
@@ -75,7 +78,7 @@ REASONS = {
 # Informational, never blocking: same_destination_names (one destination, several spellings — one pin; it is what a
 # near_duplicate turns into once the in-tour dedupe or the fix points the spellings at the keeper, e.g. Kuang Si),
 # V1 duration and V4 day text (content defects with their own fixes, not a map defect); V5 (a missing pin, not a
-# wrong one) and V6 (a pin two sources agree on).
+# wrong one) and V6 (a pin two sources agree on, or two points of which either may be wrong).
 GATE_REASONS = ("near_duplicate", "linear_feature", "area_feature", "linear_without_shape")
 # geo.place_shape statuses TripPlanner draws as a line (approximate: dashed, labelled "approximate route")
 DRAWN_SHAPE_STATUSES = ("ok", "manual", "approximate")
@@ -263,6 +266,8 @@ class Item:
     detail: Optional[str] = None
     keeper_id: Optional[str] = None
     km: Optional[float] = None
+    point: Optional[list] = None        # far_from_hint: the place's point and the model's, [lat, lng] each
+    hint: Optional[list] = None
 
     def as_dict(self) -> dict:
         return {k: v for k, v in self.__dict__.items()}
@@ -290,6 +295,24 @@ def partial_route_items(base: dict, comps: list[dict]) -> list[Item]:
             for d, c in first.items()]
 
 
+def far_from_hint_items(base: dict, comps: list[dict], limit_km: Optional[float]) -> list[Item]:
+    """V6 of one tour: one finding per place whose point and hint are too far apart, on its first day."""
+    first: dict[str, tuple] = {}
+    for c in sorted(comps, key=lambda x: (int(x["day_index"]), x["name"])):
+        name = c.get("destination_name") or c["name"]
+        gap = hint_gap.over(name, c.get("lat"), c.get("lng"), c.get("hint_lat"), c.get("hint_lng"), limit_km)
+        if gap is not None and c.get("destination_id") and c.get("precision") != "line":
+            first.setdefault(str(c["destination_id"]), (c, name, gap))
+    out = []
+    for d, (c, name, gap) in first.items():
+        point, hint = ([round(float(c[a]), 3), round(float(c[b]), 3)]
+                       for a, b in (("lat", "lng"), ("hint_lat", "hint_lng")))
+        out.append(Item(V6, "far_from_hint", day=int(c["day_index"]), names=[name], destination_ids=[d], km=round(gap),
+                        point=point, hint=hint, detail=f"The pin is at {point[0]}, {point[1]}; the lookup expected the "
+                        f"place at {hint[0]}, {hint[1]}, {gap:.0f} km away.", **base))
+    return out
+
+
 def _by_source(rows: Iterable[dict]) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for r in rows:
@@ -298,10 +321,11 @@ def _by_source(rows: Iterable[dict]) -> dict[str, list[dict]]:
 
 
 def evaluate(tours: list[dict], components: list[dict], unlocated: Iterable[dict] = (),
-             nights: Iterable[dict] = ()) -> list[Item]:
+             nights: Iterable[dict] = (), hint_km: Optional[float] = None) -> list[Item]:
     """tours: {source_id, tour_id, title, country, duration_raw, itinerary}; components: {source_id, day_index, name,
     name_norm, destination_id, destination_name, country, lat, lng, located_by, precision, review_reason,
-    result_type, shape_status}; unlocated: UNLOCATED_SQL rows; nights: PARTIAL_ROUTE_NIGHTS_SQL rows (V6 only).
+    result_type, shape_status, hint_lat, hint_lng}; unlocated: UNLOCATED_SQL rows; nights: PARTIAL_ROUTE_NIGHTS_SQL and
+    FAR_NIGHTS_SQL rows (V6 only); hint_km: the setting of far_from_hint (None: not checked).
     Returns every finding, deterministic order."""
     missing, by_source, slept = _by_source(unlocated), _by_source(components), _by_source(nights)
     comp_count: dict[str, int] = {}
@@ -374,7 +398,9 @@ def evaluate(tours: list[dict], components: list[dict], unlocated: Iterable[dict
                                   destination_ids=[str(c["destination_id"])] if c.get("destination_id") else [],
                                   **base))
         items.extend(not_located_items(base, missing.get(t["source_id"], [])))
-        items.extend(partial_route_items(base, comps + slept.get(t["source_id"], [])))
+        pins = comps + slept.get(t["source_id"], [])
+        items.extend(partial_route_items(base, pins))
+        items.extend(far_from_hint_items(base, pins, hint_km))
     return items
 
 
@@ -431,11 +457,12 @@ LIVE_TOURS_SQL = """
        AND rt.source_status = 'active' AND rt.deleted_at IS NULL
        AND ($2::text IS NULL OR rt.country = $2)
 """
-COMPONENTS_SQL = """
+COMPONENTS_SQL = f"""
     SELECT gp.source_id, gp.day_index, gp.name, gp.name_norm, gp.destination_id::text AS destination_id,
            d.name AS destination_name, d.country, d.lat, d.lng, d.located_by, d.geo_precision AS precision,
            d.review_reason, d.geocoder_meta ->> 'result_type' AS result_type, ps.status AS shape_status,
-           d.geocoder_place_id AS place_id, d.geocoder_meta ->> 'name' AS geocoder_name, d.geo_status
+           d.geocoder_place_id AS place_id, d.geocoder_meta ->> 'name' AS geocoder_name, d.geo_status,
+           {hint_gap.HINT_COLUMNS}
       FROM geo.tour_place gp
       JOIN shared.destinations d ON d.id = gp.destination_id
                                 AND d.geo_status <> 'suspect' AND d.duplicate_of IS NULL
@@ -468,12 +495,22 @@ PARTIAL_ROUTE_NIGHTS_SQL = """
                                 AND d.geo_status <> 'suspect' AND d.duplicate_of IS NULL
      WHERE td.source_id = ANY($1::text[]) AND d.review_reason = 'partial_route'
 """
+# the nights whose point is over the limit from its hint ($2, a first cut), for V6 alone like the ones above
+FAR_NIGHTS_SQL = f"""
+    SELECT td.source_id, td.day_index, d.name, d.name AS destination_name, d.id::text AS destination_id, d.lat, d.lng,
+           d.review_reason, d.geo_precision AS precision, {hint_gap.HINT_COLUMNS}
+      FROM geo.tour_day td
+      JOIN shared.destinations d ON d.id = td.overnight_destination_id
+                                AND d.geo_status <> 'suspect' AND d.duplicate_of IS NULL
+     WHERE td.source_id = ANY($1::text[]) AND {hint_gap.GAP_SQL} > $2::float8
+"""
 
 
-async def load(conn, country: Optional[str] = None) -> tuple[list[dict], list[dict], list[dict], list[dict]]:
+async def load(conn, country: Optional[str] = None) -> tuple[list[dict], list[dict], list[dict], list[dict], float]:
     """Live tours (optionally one country), their resolved components on usable destinations, the names of theirs
-    no one could place, and their nights in a town accepted on a partial route. Runs in its own
+    no one could place, their nights with a pin to check, and the setting of far_from_hint. Runs in its own
     transaction with app.tenant_id = AA master (store._catalog_fetch), and names the tenant in the SQL too."""
+    hint_km = await policy.hint_conflict_km()
     async with conn.transaction():
         await conn.execute("SELECT set_config('app.tenant_id', $1, true)", MASTER_TENANT_ID)
         tours = [dict(r) for r in await conn.fetch(LIVE_TOURS_SQL, MASTER_TENANT_ID, country)]
@@ -481,15 +518,16 @@ async def load(conn, country: Optional[str] = None) -> tuple[list[dict], list[di
         comps = [dict(r) for r in await conn.fetch(COMPONENTS_SQL, sources)] if sources else []
         names = [dict(r) for r in await conn.fetch(UNLOCATED_SQL, sources)] if sources else []
         nights = [dict(r) for r in await conn.fetch(PARTIAL_ROUTE_NIGHTS_SQL, sources)] if sources else []
-    return tours, comps, names, nights
+        nights += [dict(r) for r in await conn.fetch(FAR_NIGHTS_SQL, sources, hint_km)] if sources else []
+    return tours, comps, names, nights, hint_km
 
 
 async def findings(tours: list[dict], comps: list[dict], unlocated: Iterable[dict] = (),
-                   nights: Iterable[dict] = ()) -> tuple[dict, list[Item]]:
+                   nights: Iterable[dict] = (), hint_km: Optional[float] = None) -> tuple[dict, list[Item]]:
     """(summary, items) of loaded rows, read in a thread (AA-1474): the whole catalog takes seconds to tens of seconds
     of pure Python, which on the event loop stopped every other request of the API."""
     def read():
-        items = evaluate(tours, comps, unlocated, nights)
+        items = evaluate(tours, comps, unlocated, nights, hint_km)
         return summarize(tours, items), items
     return await asyncio.to_thread(read)
 
