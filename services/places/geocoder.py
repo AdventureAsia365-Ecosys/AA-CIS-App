@@ -53,6 +53,9 @@ RETRY_MAX_S = 30.0
 # Taiwan / South Korea: the bake-off found 1/6 and 1/4 by English name; a native-script name is tried next.
 NATIVE_RETRY_ISO2 = frozenset({"tw", "kr"})
 CONFIRMED_BY = guards.CONFIRMED_BY
+# AA-1495: the Geoapify `type` of the towns-only search. The normal search returns TOP_N results of every kind, so
+# homonym shops, hospitals or the district can take all the places and the town is never judged.
+TOWN_TYPE = "city"
 # AA-997 v2: query strategy. "v1" = one normalised query, route-middle bias (the S255 behaviour, default);
 # "v2" = geomatch.query_plan variants (≤ V2_MAX_QUERIES requests a name), bias to the model's point when it is on the
 # route (or there is no route), compact name matching. Chosen per job payload (place_relocate `strategy`).
@@ -130,14 +133,15 @@ class Geocoder(Protocol):
     async def confirm(self, name: str, lat: Optional[float], lng: Optional[float], country: str, *,
                       native_name: Optional[str] = None, routes: tuple = (), settlement: bool = False,
                       strategy: str = "v1", context: Optional[str] = None, max_queries: Optional[int] = None,
-                      strict: bool = False) -> Result:
+                      strict: bool = False, town_search: bool = False, partial_route: bool = False) -> Result:
         """Confirmed (a candidate passed the acceptance rule), Unconfirmed (checked, nothing passed) or
         None (this geocoder does not check). Raises on a failed call — the name is retried later.
         AA-997: lat / lng (the model's point) is a hint and may be None; `routes` (guards.route_km) is the reference
         when given; `settlement` asks for a town (the town fallback). AA-997 v2: `strategy` "v2" = hint bias,
         query variants with `context` (geomatch.query_plan, ≤ `max_queries` requests) and compact name matching;
         `strict` = a strict acceptance rule (strict_reason checks) instead of v1: True = geomatch.ACCEPT_RULE, or a
-        rule name of geomatch.STRICT_RULES."""
+        rule name of geomatch.STRICT_RULES. AA-1495: `town_search` = when nothing passes and the name is a town's, one
+        more search that returns towns only; `partial_route` = geomatch.accept's choice `hint_agrees`."""
         ...
 
     async def aclose(self) -> None: ...
@@ -317,7 +321,7 @@ class ModelOnlyGeocoder:
     async def confirm(self, name: str, lat: Optional[float], lng: Optional[float], country: str, *,
                       native_name: Optional[str] = None, routes: tuple = (), settlement: bool = False,
                       strategy: str = "v1", context: Optional[str] = None, max_queries: Optional[int] = None,
-                      strict: bool = False) -> Result:
+                      strict: bool = False, town_search: bool = False, partial_route: bool = False) -> Result:
         return None
 
     async def aclose(self) -> None:
@@ -377,21 +381,25 @@ class GeoapifyGeocoder:
 
     @staticmethod
     def params(text: str, iso2: str, *, codes: Optional[list] = None,
-               bias: Optional[tuple[float, float]] = None) -> dict:
+               bias: Optional[tuple[float, float]] = None, result_type: Optional[str] = None) -> dict:
         """Request parameters WITHOUT the key (safe to log / assert). AA-997: `codes` widens the country filter (China
-        covers hk / mo, guards.search_codes); `bias` = (lat, lng) ranks results near the tour's route first."""
+        covers hk / mo, guards.search_codes); `bias` = (lat, lng) ranks results near the tour's route first.
+        AA-1495: `result_type` keeps one kind of result (TOWN_TYPE)."""
         p = {"text": text, "format": "json", "limit": str(geomatch.TOP_N), "lang": "en"}
         codes = [c for c in (codes or ([iso2] if iso2 else [])) if c]
         if codes:
             p["filter"] = f"countrycode:{','.join(codes)}"
         if bias is not None:
             p["bias"] = f"proximity:{bias[1]:.5f},{bias[0]:.5f}"
+        if result_type:
+            p["type"] = result_type
         return p
 
     async def search(self, text: str, iso2: str, *, codes: Optional[list] = None,
-                     bias: Optional[tuple[float, float]] = None) -> dict:
+                     bias: Optional[tuple[float, float]] = None, result_type: Optional[str] = None) -> dict:
         """One search (with retries on 429 / 5xx / transport errors). Every attempt costs a credit."""
-        params = {**self.params(text, iso2, codes=codes, bias=bias), "apiKey": self._get_key()}
+        params = {**self.params(text, iso2, codes=codes, bias=bias, result_type=result_type),
+                  "apiKey": self._get_key()}
         await check_circuit()               # AA-1025 B3: the shared Geoapify circuit open = nothing is sent
         last, last_status = "unknown", None
         for attempt in range(self.max_retries + 1):
@@ -449,7 +457,7 @@ class GeoapifyGeocoder:
     async def confirm(self, name: str, lat: Optional[float], lng: Optional[float], country: str, *,
                       native_name: Optional[str] = None, routes: tuple = (), settlement: bool = False,
                       strategy: str = "v1", context: Optional[str] = None, max_queries: Optional[int] = None,
-                      strict=False) -> Result:
+                      strict=False, town_search: bool = False, partial_route: bool = False) -> Result:
         iso = guards.iso2(country)
         rule = geomatch.strict_rule(strict) or geomatch.ACCEPT_RULE_V1
         codes = guards.search_codes(country)
@@ -466,18 +474,22 @@ class GeoapifyGeocoder:
             return Unconfirmed({"provider": self.name, "outcome": "skipped_no_reference"})
         if native_name and iso in NATIVE_RETRY_ISO2 and geomatch.has_native_script(native_name):
             plan = plan + [(native_name.strip(), native_name.strip())]
+        steps = _steps(plan, town_search=town_search, settlement=settlement)
         bias = guards.search_bias(routes, lat, lng, name) if v2 else guards.route_bias(routes)
-        tried = []
-        for text, q in plan:
-            payload = await self.search(text, iso, codes=codes, bias=bias)
+        tried, seen = [], []
+        for text, q, kind in steps:
+            # the plain search keeps its old call shape (a client written before AA-1495 takes no result_type)
+            payload = await self.search(text, iso, codes=codes, bias=bias, **({"result_type": kind} if kind else {}))
             cands = geomatch.candidates(payload)
             native = geomatch.has_native_script(q)
             v = (_accept_native(q, cands, lat, lng, iso, ref_name=name, routes=routes, iso_codes=codes,
                                 strict=strict) if native
                  else geomatch.accept(q, cands, lat, lng, iso, routes=routes, iso_codes=tuple(codes),
-                                      settlement=True if settlement else None, compact=v2, strict=strict))
+                                      settlement=True if settlement else None, compact=v2, strict=strict,
+                                      partial_route=partial_route))
             tried.append({"query": text, "results": len(cands), "rejected": v.reasons,
-                          "top": _brief(cands[0]) if cands else None})
+                          "top": _brief(cands[0]) if cands else None, **({"type": kind} if kind else {})})
+            seen += _seen(cands, v.reasons, lat, lng, routes)
             if v.accepted is not None:
                 c = v.accepted
                 ctry = guards.ISO2_COUNTRY.get(c.iso2 or iso)
@@ -492,8 +504,9 @@ class GeoapifyGeocoder:
                         "attribution": ATTRIBUTION, "tried": tried[:-1]}
                 if lat is not None and lng is not None:     # the model's point judged against (a later re-judge)
                     meta["hint"] = [round(lat, 5), round(lng, 5)]
+                meta.update({k: x for k, x in (("searched_type", kind), ("choice", v.choice)) if x})
                 return Confirmed(c.lat, c.lng, ctry, c.place_id, self.name, meta)
-        return Unconfirmed({"provider": self.name, "outcome": "no_match", "tried": tried,
+        return Unconfirmed({"provider": self.name, "outcome": "no_match", "tried": tried, "seen": seen,
                             "rule": rule})
 
     async def aclose(self) -> None:
@@ -501,8 +514,30 @@ class GeoapifyGeocoder:
             await self._http.aclose()
 
 
+def _steps(plan: list, *, town_search: bool, settlement: bool) -> list[tuple]:
+    """(search text, name judged, result type) of each search in order. AA-1495: a town's name ends with one search
+    among towns only, reached when nothing passed before it."""
+    steps = [(text, q, None) for text, q in plan]
+    if town_search and (settlement or geomatch.is_town_query(plan[0][1])):
+        steps.append((*plan[0], TOWN_TYPE))
+    return steps
+
+
 def _brief(c: geomatch.Candidate) -> dict:
     return {"name": c.name, "result_type": c.result_type, "confidence": c.confidence}
+
+
+def _seen(cands: list, reasons: list[str], lat: Optional[float], lng: Optional[float], routes) -> list[dict]:
+    """AA-1495: each refused candidate with its reason and its distance from the route and from the model's point (the
+    evidence services/places/lookup_detail.py keeps when the whole lookup is refused)."""
+    out = []
+    for r in reasons:
+        i, _, why = r.partition(":")
+        c = cands[int(i)]
+        out.append({"name": c.name, "type": c.result_type, "why": why,
+                    "route_km": guards.route_km(c.lat, c.lng, routes),
+                    "hint_km": None if lat is None or lng is None else guards.km(lat, lng, c.lat, c.lng)})
+    return out
 
 
 def _accept_native(query: str, cands: list, lat: Optional[float], lng: Optional[float], iso2: str, *,

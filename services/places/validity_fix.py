@@ -201,7 +201,7 @@ def check_fingerprint(fix: dict, expected: Optional[str]) -> None:
 async def plan(conn, check: str, *, country: Optional[str] = None, source_id: Optional[str] = None) -> dict:
     if check not in CHECKS:
         raise FixError(422, f"check must be one of {CHECKS}")
-    tours, comps = await validity.load(conn, country)
+    tours, comps, *_ = await validity.load(conn, country)      # no fix for a name without a point
     items = _selected(await asyncio.to_thread(validity.evaluate, tours, comps), check, source_id)
     ids = sorted({d for it in items for d in it.destination_ids})
     dests = await _destinations(conn, ids)

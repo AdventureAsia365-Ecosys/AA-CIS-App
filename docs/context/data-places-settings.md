@@ -223,6 +223,17 @@
   nothing), before the paid call and again at the end of the run. For names that are already `unknown`:
   `POST /admin/places/relocate` mode `join_known` (report, then `confirm` writes only the report's pairs; the audit log
   `places.relocate.join_known` keeps each name's earlier status and reason; the graph build it queues carries it on).
+  AA-1495: when nothing confirms a town, one more search asks for towns only (Geoapify `type=city`; setting
+  `cis.places.town_search_enabled`); the town fallback is skipped only when the town is the name itself, so "<Town>
+  Fort" gets the town's area; and a town refused as off the route is taken when the day's own night is not located yet
+  and the map search and the model agree within 25 km (`geomatch.hint_agrees`, `review_reason='partial_route'`, setting
+  `cis.places.partial_route_hint_enabled`). A final refusal keeps its evidence after the reason word of
+  `geo.place_name.last_error` (`services/places/lookup_detail.py`: rule version, route hash, model point, candidates
+  with distances); the model's point is evidence there, never a place's point. Refused and unknown names are asked again
+  by `POST /admin/places/relocate` mode `relookup` (`services/places/relookup.py`: one country or `tour_ids`; the report
+  makes no call and shows the cost of one try; `confirm` puts back only the report's names and queues `place_geocode`;
+  a name today's rule already refused against the same stops is left out; audit `places.relocate.relookup`; settings
+  `cis.places.relookup_max_names`, `cis.places.relookup_max_tours`, read by `services/places/policy.py`).
   Existing model-placed rows are re-located by the job kind `place_relocate` (`POST /admin/places/relocate`, dry run
   first; flags `off_route` / `llm_point`, optional hide; no model call; 1,000 daily credits kept for place_geocode).
   Its no-call modes hide flagged pins from every reader (`suspect`): `hide` by review reason, `hide_flagged` (S260)
@@ -293,7 +304,8 @@
   and the admin fix take one advisory lock (`store.lock_destinations`). `catalog.v_destination_redirect` maps a
   merged id to its keeper (TripPlanner answers 301). `place_extract` maps a tour's in-tour duplicates with the same
   decision, rules band only (`dedupe.in_tour_remap`). `services/places/validity.py` is the deterministic report (reason codes V1 duration / V2 same place / V3
-  not a pin / V4 day text; V2 is `dedupe.decide`: `near_duplicate` = an auto_merge pair not merged yet,
+  not a pin / V4 day text / V5 a name with no point (AA-1495: `place_not_confirmed`, `place_not_known`, the kept reason
+  in words, every `unknown` name but `non_place:*`) / V6 a pin to check (`partial_route`); V5 and V6 are outside the gate; V2 is `dedupe.decide`: `near_duplicate` = an auto_merge pair not merged yet,
   `possible_duplicate` = a model-band pair, informational), run after every
   `tour_graph_build` (counts in `geo.graph_build.stats.validity`) and on `/admin/places` (To fix,
   the default tab, opened on what blocks the map with `gate=true`, AA-1314, and Coverage; `GET /admin/places/validity|coverage`, `POST /admin/places/validity/fix` dry run by default, apply

@@ -35,6 +35,12 @@ explicitly — cis_app's RLS policies are USING (true)):
   V4 the component's own tour-day text does not name it (AA-819, the narration day bug):
      no_day_text             the component's day has no canonical day block
      day_text_not_naming     the day block does not name the component
+  V5 a place or a night with no point (AA-1495), one finding per tour and name, the kept reason in words as its detail:
+     place_not_known         the place is not known (geo.place_name unknown_to_model)
+     place_not_confirmed     every other reason a name is `unknown` (not confirmed, outside its country, no usable
+                             answer, a failed call); only a text that is no place (`non_place:*`) is left out
+  V6 a pin to check (AA-1495), one finding per tour and place:
+     partial_route           a town accepted away from the known nights (review_reason partial_route): a person reads it
 """
 from __future__ import annotations
 
@@ -46,17 +52,19 @@ from typing import Iterable, Optional
 
 from services.content_generation import day_parse
 from services.places import days as days_mod
-from services.places import dedupe, geomatch
+from services.places import dedupe, geomatch, locate, lookup_detail
 
 MASTER_TENANT_ID = "00000000-0000-0000-0000-000000000001"
 
-V1, V2, V3, V4 = "duration", "same_place", "not_a_pin", "day_text"
-CHECKS = (V1, V2, V3, V4)
+V1, V2, V3, V4, V5, V6 = "duration", "same_place", "not_a_pin", "day_text", "not_located", "pin_to_check"
+CHECKS = (V1, V2, V3, V4, V5, V6)
 REASONS = {
     V1: ("ranged_heading", "missing_day_numbers", "duration_text_vs_days", "extra_days"),
     V2: ("same_destination_names", "near_duplicate", "possible_duplicate"),
     V3: ("linear_feature", "area_feature", "linear_without_shape"),
     V4: ("no_day_text", "day_text_not_naming"),
+    V5: ("place_not_confirmed", "place_not_known"),
+    V6: ("partial_route",),
 }
 
 # The pre-flip gate (Done-when 3: no duplicate pin, no trail pin on the map): only the findings a map viewer sees and
@@ -66,7 +74,8 @@ REASONS = {
 # (open question to Nghiệp, proposed yes; approximate shapes are listed separately on /admin/places Lines).
 # Informational, never blocking: same_destination_names (one destination, several spellings — one pin; it is what a
 # near_duplicate turns into once the in-tour dedupe or the fix points the spellings at the keeper, e.g. Kuang Si),
-# V1 duration and V4 day text (content defects with their own fixes, not a map defect).
+# V1 duration and V4 day text (content defects with their own fixes, not a map defect); V5 (a missing pin, not a
+# wrong one) and V6 (a pin two sources agree on).
 GATE_REASONS = ("near_duplicate", "linear_feature", "area_feature", "linear_without_shape")
 # geo.place_shape statuses TripPlanner draws as a line (approximate: dashed, labelled "approximate route")
 DRAWN_SHAPE_STATUSES = ("ok", "manual", "approximate")
@@ -259,13 +268,42 @@ class Item:
         return {k: v for k, v in self.__dict__.items()}
 
 
-def evaluate(tours: list[dict], components: list[dict]) -> list[Item]:
+def not_located_items(base: dict, names: list[dict]) -> list[Item]:
+    """V5 of one tour: one finding per name, on the first day that uses it."""
+    first: dict[tuple, dict] = {}
+    for n in sorted(names, key=lambda x: (int(x["day_index"]), x["name"])):
+        first.setdefault((n["name_norm"], n["country_norm"], n["locality_norm"]), n)
+    return [Item(V5, "place_not_known" if lookup_detail.reason_of(n["last_error"]) == locate.REASON_NULL
+                 else "place_not_confirmed", day=int(n["day_index"]), names=[n["name"]],
+                 detail=lookup_detail.in_words(n["last_error"]), **base) for n in first.values()]
+
+
+def partial_route_items(base: dict, comps: list[dict]) -> list[Item]:
+    """V6 of one tour: one finding per place, on the first day that visits it or sleeps there."""
+    first: dict[str, dict] = {}
+    for c in sorted(comps, key=lambda x: (int(x["day_index"]), x["name"])):
+        if c.get("review_reason") == locate.REVIEW_PARTIAL_ROUTE and c.get("destination_id"):
+            first.setdefault(str(c["destination_id"]), c)
+    return [Item(V6, "partial_route", day=int(c["day_index"]), names=[c.get("destination_name") or c["name"]],
+                 destination_ids=[d], detail=f"Two sources agree on the point {float(c['lat']):.3f}, "
+                 f"{float(c['lng']):.3f}, but it is far from the nights that were on the map.", **base)
+            for d, c in first.items()]
+
+
+def _by_source(rows: Iterable[dict]) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
+    for r in rows:
+        out.setdefault(r["source_id"], []).append(r)
+    return out
+
+
+def evaluate(tours: list[dict], components: list[dict], unlocated: Iterable[dict] = (),
+             nights: Iterable[dict] = ()) -> list[Item]:
     """tours: {source_id, tour_id, title, country, duration_raw, itinerary}; components: {source_id, day_index, name,
     name_norm, destination_id, destination_name, country, lat, lng, located_by, precision, review_reason,
-    result_type, shape_status}. Returns every finding, deterministic order."""
-    by_source: dict[str, list[dict]] = {}
-    for c in components:
-        by_source.setdefault(c["source_id"], []).append(c)
+    result_type, shape_status}; unlocated: UNLOCATED_SQL rows; nights: PARTIAL_ROUTE_NIGHTS_SQL rows (V6 only).
+    Returns every finding, deterministic order."""
+    missing, by_source, slept = _by_source(unlocated), _by_source(components), _by_source(nights)
     comp_count: dict[str, int] = {}
     for c in components:
         if c.get("destination_id"):
@@ -335,6 +373,8 @@ def evaluate(tours: list[dict], components: list[dict]) -> list[Item]:
                 items.append(Item(V4, "day_text_not_naming", day=int(c["day_index"]), names=[c["name"]],
                                   destination_ids=[str(c["destination_id"])] if c.get("destination_id") else [],
                                   **base))
+        items.extend(not_located_items(base, missing.get(t["source_id"], [])))
+        items.extend(partial_route_items(base, comps + slept.get(t["source_id"], [])))
     return items
 
 
@@ -402,24 +442,54 @@ COMPONENTS_SQL = """
       LEFT JOIN geo.place_shape ps ON ps.destination_id = d.id
      WHERE gp.source_id = ANY($1::text[])
 """
+# AA-1495: the places and nights that wait for a name no one could place (COMPONENTS_SQL joins the destination, so it
+# never lists them). A name back in the lookup queue (`pending`) is not a finding until it is refused again.
+UNLOCATED_SQL = """
+    WITH u AS (
+        SELECT tp.source_id, tp.day_index, tp.name_norm AS n, tp.country_norm AS c, tp.locality_norm AS l
+          FROM geo.tour_place tp WHERE tp.source_id = ANY($1::text[]) AND tp.destination_id IS NULL
+        UNION
+        SELECT td.source_id, td.day_index, td.anchor_norm, td.anchor_country_norm, td.anchor_locality_norm
+          FROM geo.tour_day td WHERE td.source_id = ANY($1::text[]) AND td.overnight_destination_id IS NULL
+           AND td.anchor_norm IS NOT NULL)
+    SELECT u.source_id, u.day_index, pn.display_name AS name, pn.name_norm, pn.country_norm, pn.locality_norm,
+           pn.last_error
+      FROM u JOIN geo.place_name pn ON (pn.name_norm, pn.country_norm, pn.locality_norm) = (u.n, u.c, u.l)
+     WHERE pn.status = 'unknown' AND split_part(COALESCE(pn.last_error, ''), ':', 1) <> 'non_place'
+"""
+
+# AA-1495: a town accepted on a partial route is often only a night of the tour, with no row in geo.tour_place. Read for
+# V6 alone: as a component it would also enter V2 to V4 and the gate.
+PARTIAL_ROUTE_NIGHTS_SQL = """
+    SELECT td.source_id, td.day_index, d.name, d.name AS destination_name, d.id::text AS destination_id, d.lat, d.lng,
+           d.review_reason
+      FROM geo.tour_day td
+      JOIN shared.destinations d ON d.id = td.overnight_destination_id
+                                AND d.geo_status <> 'suspect' AND d.duplicate_of IS NULL
+     WHERE td.source_id = ANY($1::text[]) AND d.review_reason = 'partial_route'
+"""
 
 
-async def load(conn, country: Optional[str] = None) -> tuple[list[dict], list[dict]]:
-    """Live tours (optionally one country) and their resolved components on usable destinations. Runs in its own
+async def load(conn, country: Optional[str] = None) -> tuple[list[dict], list[dict], list[dict], list[dict]]:
+    """Live tours (optionally one country), their resolved components on usable destinations, the names of theirs
+    no one could place, and their nights in a town accepted on a partial route. Runs in its own
     transaction with app.tenant_id = AA master (store._catalog_fetch), and names the tenant in the SQL too."""
     async with conn.transaction():
         await conn.execute("SELECT set_config('app.tenant_id', $1, true)", MASTER_TENANT_ID)
         tours = [dict(r) for r in await conn.fetch(LIVE_TOURS_SQL, MASTER_TENANT_ID, country)]
         sources = sorted({t["source_id"] for t in tours})
         comps = [dict(r) for r in await conn.fetch(COMPONENTS_SQL, sources)] if sources else []
-    return tours, comps
+        names = [dict(r) for r in await conn.fetch(UNLOCATED_SQL, sources)] if sources else []
+        nights = [dict(r) for r in await conn.fetch(PARTIAL_ROUTE_NIGHTS_SQL, sources)] if sources else []
+    return tours, comps, names, nights
 
 
-async def findings(tours: list[dict], comps: list[dict]) -> tuple[dict, list[Item]]:
+async def findings(tours: list[dict], comps: list[dict], unlocated: Iterable[dict] = (),
+                   nights: Iterable[dict] = ()) -> tuple[dict, list[Item]]:
     """(summary, items) of loaded rows, read in a thread (AA-1474): the whole catalog takes seconds to tens of seconds
     of pure Python, which on the event loop stopped every other request of the API."""
     def read():
-        items = evaluate(tours, comps)
+        items = evaluate(tours, comps, unlocated, nights)
         return summarize(tours, items), items
     return await asyncio.to_thread(read)
 

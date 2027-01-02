@@ -8,6 +8,8 @@ rows at 53-60 % correct against ~91 % for Geoapify-placed ones. Per name, in ord
      100 km for long features) — or, with no route, against the model's point (the S236 bake-off rule);
   b. else the TOWN the model says the place is in (the answer's town element), searched as a settlement under the same
      reference → the town's point, precision 'area', review_reason `centroid_fallback` (never drawn as the site's pin);
+     AA-1495: a town the normal search misses is searched once more among towns only, and a town far from a partly
+     located route is taken when the geocoder and the model agree (review_reason `partial_route`, SearchRules);
   c. else no point: `unconfirmed_by_geocoder`, final (status 'unknown' at once — asking the same again does not help).
   A model null (it does not know the place) gets a geocoder-only search of the name in the item's country when the tour
   has a route to check it against (§7 "geocoder-only fallback"); without one, or when it finds nothing, the null is
@@ -49,7 +51,7 @@ from typing import Awaitable, Callable, Optional
 
 import structlog
 
-from services.places import geomatch, guards
+from services.places import geomatch, guards, lookup_detail
 from shared.cost_guard import BudgetExceeded
 from shared.llm_client.json_reply import JsonReplyError, first_json_value
 from services.places.names import name_norm
@@ -70,6 +72,7 @@ REVIEW_LINEAR_FEATURE = "linear_feature"
 # AA-997 review reasons (shared.destinations.review_reason, listed on /admin/places)
 REVIEW_LLM_POINT = "llm_point"                # only the model placed it (model_only; or found by the relocate job)
 REVIEW_CENTROID = "centroid_fallback"         # the town's point stands in for the site
+REVIEW_PARTIAL_ROUTE = "partial_route"        # AA-1495: accepted by geomatch.hint_agrees, off a partly located route
 REVIEW_OFF_ROUTE = "off_route"                # far off the tour's route (relocate job, existing rows)
 DEFER_CREDIT_LIMIT = "credit_limit"
 DEFER_UNAVAILABLE = "geocoder_unavailable"
@@ -89,6 +92,13 @@ SYSTEM_PROMPT = (
     "its coordinates and country. You answer only for places you actually know; for anything "
     "you are unsure of you return null. You never invent a location."
 )
+
+
+@dataclass(frozen=True)
+class SearchRules:
+    """AA-1495: the two switches of the admin settings (services/places/policy.py). Off = the rule before them."""
+    town_search: bool = False       # geocoder.confirm `town_search`
+    partial_route: bool = False     # geocoder.confirm `partial_route`
 
 
 @dataclass(frozen=True)
@@ -145,6 +155,12 @@ class Outcome:
     error: Optional[str] = None   # set when the attempt failed (model or geocoder error) → retry later
     reason: Optional[str] = None  # why point is None without an error (unknown / guard)
     deferred: bool = False        # credit guard / geocoder unavailable: stays pending, no try counted (reason)
+    detail: Optional[str] = None  # AA-1495: the evidence of a final refusal (lookup_detail), stored after the reason
+
+    @property
+    def stored_reason(self) -> Optional[str]:
+        """geo.place_name.last_error of a name without a point."""
+        return self.error or (lookup_detail.join(self.reason, self.detail) if self.reason else None)
 
     @property
     def final(self) -> bool:
@@ -281,7 +297,8 @@ def batches(items: list[Item], size: int = BATCH) -> list[list[Item]]:
 GenerateFn = Callable[[str, str], Awaitable[str]]
 
 
-async def locate_many(items: list[Item], generate: GenerateFn, geocoder) -> dict[tuple, Outcome]:
+async def locate_many(items: list[Item], generate: GenerateFn, geocoder,
+                      rules: SearchRules = SearchRules()) -> dict[tuple, Outcome]:
     """Outcome per item key. `generate` raises to stop (e.g. BudgetExceeded propagates)."""
     out: dict[tuple, Outcome] = {}
     stopped: Optional[str] = None     # DEFER_* once the geocoder cannot check any more names this run
@@ -315,7 +332,7 @@ async def locate_many(items: list[Item], generate: GenerateFn, geocoder) -> dict
                 out[i.key] = Outcome(None, reason=stopped, deferred=True)
                 continue
             try:
-                out[i.key] = await _resolve(i, answer.get(i.label, REASON_MISSING), geocoder, external)
+                out[i.key] = await _resolve(i, answer.get(i.label, REASON_MISSING), geocoder, external, rules)
             except CreditLimitReached as e:
                 logger.warning("place_geocoder_credit_limit", provider=geocoder.name, error=str(e)[:200])
                 stopped = DEFER_CREDIT_LIMIT
@@ -333,7 +350,7 @@ async def locate_many(items: list[Item], generate: GenerateFn, geocoder) -> dict
     return out
 
 
-async def _resolve(item: Item, answer, geocoder, external: bool) -> Outcome:
+async def _resolve(item: Item, answer, geocoder, external: bool, rules: SearchRules = SearchRules()) -> Outcome:
     """One name: the geocoder's point for the name, else for its town (area), else none (AA-997, module docstring).
     Raises the geocoder's CreditLimitReached / GeocoderUnavailable / errors (locate_many handles them)."""
     prop = answer if isinstance(answer, Proposal) else None
@@ -351,34 +368,54 @@ async def _resolve(item: Item, answer, geocoder, external: bool) -> Outcome:
         # check the answer; a malformed / missing answer stays retryable as before
         why = answer if prop is None else bad
         if (prop is None and answer != REASON_NULL) or not guards.has_route(item.routes):
-            return Outcome(None, reason=why)
+            return Outcome(None, reason=why, detail=_detail(item, None) if why == REASON_NULL else None)
         country = prop.country if prop else (guards.canonical_country(item.country) or item.country)
-        res = await geocoder.confirm(item.name, None, None, country, routes=item.routes, **_rule_kw())
+        res = await geocoder.confirm(item.name, None, None, country, routes=item.routes, **_rule_kw(),
+                                     **_town_kw(rules))
         hit = _confirmed(item, res, country)
         if hit:
             return Outcome(hit)
         strict = _unconfirmed_reason(res).partition(":")[2]     # "strict=…" when the strict rule refused one
         base = REASON_NULL if prop is None else why
-        return Outcome(None, reason=f"{base}:{strict}" if strict and prop is None else base)
+        return Outcome(None, reason=f"{base}:{strict}" if strict and prop is None else base,
+                       detail=_detail(item, None, res) if base == REASON_NULL else None)
     # AA-997 v2: GEOCODER_STRATEGY=v2 adds query variants + hint bias for new names, GEOCODER_ACCEPT_RULE=aa997.2 the
     # strict acceptance (kwargs sent only when switched on, so a geocoder written before v2 keeps working); the town
     # fallback below stays a plain settlement search (under the same acceptance rule)
     strategy = default_strategy()
     kw = {"strategy": strategy} if strategy != STRATEGY_V1 else {}
     res = await geocoder.confirm(item.name, prop.lat, prop.lng, prop.country, native_name=prop.native_name,
-                                 routes=item.routes, **kw, **_rule_kw())
+                                 routes=item.routes, **kw, **_rule_kw(), **_town_kw(rules),
+                                 **({"partial_route": True} if rules.partial_route else {}))
     hit = _confirmed(item, res, prop.country)
     if hit:
         return Outcome(hit)
     town = prop.town
     tres = None
-    if town and geomatch.name_sim(town, item.name) < 0.999 and not geomatch.is_generic_phrase(town):
+    # AA-1495: skipped only when the town IS the name (the same search again). The old test, name_sim(town, name),
+    # measured the town's words inside the name, so "<Town> Fort" or "temples of <Town>" never got the town's area.
+    if town and name_norm(town) != name_norm(item.name) and not geomatch.is_generic_phrase(town):
         tres = await geocoder.confirm(town, prop.lat, prop.lng, prop.country, routes=item.routes, settlement=True,
-                                      **_rule_kw())
+                                      **_rule_kw(), **_town_kw(rules))
         thit = _confirmed(item, tres, prop.country, town=town)
         if thit:
             return Outcome(thit)
-    return Outcome(None, reason=_unconfirmed_reason(res, tres))
+    return Outcome(None, reason=_unconfirmed_reason(res, tres), detail=_detail(item, prop, res, tres))
+
+
+def _town_kw(rules: SearchRules) -> dict:
+    return {"town_search": True} if rules.town_search else {}
+
+
+def _detail(item: Item, prop: Optional[Proposal], *results) -> str:
+    """The evidence of a refusal: the route, the model's point, the candidates (lookup_detail)."""
+    seen = []
+    for res in results:
+        meta = getattr(res, "meta", None) or {}
+        if isinstance(res, Confirmed):      # passed the rule, refused by the country guard (_confirmed)
+            seen.append({"name": meta.get("name"), "type": meta.get("result_type"), "why": "country"})
+        seen += meta.get("seen") or []
+    return lookup_detail.build(item.routes, (prop.lat, prop.lng) if prop else None, seen)
 
 
 def _rule_kw() -> dict:
@@ -410,7 +447,9 @@ def _confirmed(item: Item, res, country: str, *, town: Optional[str] = None) -> 
         return None
     if town is None:
         kind = geomatch.feature_kind(item.name, (res.meta or {}).get("result_type"))
-        return Located(res.lat, res.lng, ctry, res.located_by, res.place_id, meta=dict(res.meta), kind=kind)
+        partial = (res.meta or {}).get("choice") == geomatch.HINT_AGREES
+        return Located(res.lat, res.lng, ctry, res.located_by, res.place_id, meta=dict(res.meta), kind=kind,
+                       review_reason=REVIEW_PARTIAL_ROUTE if partial else None)
     kind = geomatch.LINEAR if geomatch.feature_kind(item.name) == geomatch.LINEAR else geomatch.AREA
     meta = {**res.meta, "outcome": "town_fallback", "town": town}
     return Located(res.lat, res.lng, ctry, res.located_by, None, meta=meta, review_reason=REVIEW_CENTROID, kind=kind)

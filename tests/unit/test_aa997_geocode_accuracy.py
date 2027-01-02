@@ -195,7 +195,7 @@ class _Geo:
     def __init__(self, results=None):
         self.results, self.calls, self.requests = results or {}, [], 0
 
-    async def confirm(self, name, lat, lng, country, *, native_name=None, routes=(), settlement=False):
+    async def confirm(self, name, lat, lng, country, *, native_name=None, routes=(), settlement=False, **kw):
         self.requests += 1
         self.calls.append({"name": name, "hint": None if lat is None else (lat, lng), "routes": routes,
                            "settlement": settlement})

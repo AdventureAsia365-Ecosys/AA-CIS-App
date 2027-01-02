@@ -17,7 +17,7 @@ import structlog
 from services.places import components as comp_mod
 from services.places import days as days_mod
 from services.places import graph as graph_mod
-from services.places import geomatch, guards, known_join, locate, name_filter, store
+from services.places import geomatch, guards, known_join, locate, name_filter, policy, store
 from services.places.geocoder import default_accept_rule
 from services.places.names import country_norm, locality_key, name_norm
 from shared import countries as _countries
@@ -313,7 +313,7 @@ async def geocode_pending(pool, generate, geocoder, *, limit: int, job_id: Optio
     out = {"names": len(due), "resolved": 0, "inserted": 0, "updated": 0, "kept": 0, "failed": 0,
            "unknown": 0, "deferred": 0, "review": 0, "shapes_pending": 0, "by": {}, "geocoder": geocoder.name,
            "non_place": 0, "non_place_by": {}, "no_point_by": {}, "centroid_fallback": 0, "with_route": 0,
-           "joined_known": 0}
+           "joined_known": 0, "partial_route": 0}
     if not due:
         return out
     keys = [(r["name_norm"], r["country_norm"], r["locality_norm"]) for r in due]
@@ -353,6 +353,8 @@ async def geocode_pending(pool, generate, geocoder, *, limit: int, job_id: Optio
     todo = [locate.Item(k, q, r["country"], r.get("tour_name") or "", r.get("locality"), routes=routes.get(k, ()))
             for r, k, q in todo_rows]
     out["with_route"] = sum(1 for it in todo if it.routes)
+    rules = locate.SearchRules(town_search=await policy.town_search_enabled(),
+                               partial_route=await policy.partial_route_hint_enabled()) if todo else None
     touched: list[str] = []
     try:
         for start in range(0, len(todo), locate.BATCH):
@@ -368,7 +370,7 @@ async def geocode_pending(pool, generate, geocoder, *, limit: int, job_id: Optio
                 out["deferred"] += len(chunk) - left
                 out["stopped_credit_limit"] = True
                 chunk = chunk[:left]
-            outcomes = await locate.locate_many(chunk, generate, geocoder)
+            outcomes = await locate.locate_many(chunk, generate, geocoder, rules)
             async with pool.acquire() as conn:
                 for it in chunk:
                     o = outcomes.get(it.key) or locate.Outcome(None, error="no outcome")
@@ -378,7 +380,7 @@ async def geocode_pending(pool, generate, geocoder, *, limit: int, job_id: Optio
                             else "stopped_credit_limit"] = True
                         continue
                     if o.point is None:
-                        st = await store.mark_name(conn, it.key, error=o.error or o.reason, final=o.final)
+                        st = await store.mark_name(conn, it.key, error=o.stored_reason, final=o.final)
                         out["unknown" if st == "unknown" else "failed"] += 1
                         why = (o.reason or "error").split(":")[0]
                         out["no_point_by"][why] = out["no_point_by"].get(why, 0) + 1
@@ -397,6 +399,7 @@ async def geocode_pending(pool, generate, geocoder, *, limit: int, job_id: Optio
                     out["by"][o.point.located_by] = out["by"].get(o.point.located_by, 0) + 1
                     out["review"] += 1 if o.point.review_reason else 0
                     out["centroid_fallback"] += 1 if o.point.review_reason == locate.REVIEW_CENTROID else 0
+                    out["partial_route"] += 1 if o.point.review_reason == locate.REVIEW_PARTIAL_ROUTE else 0
                     touched.append(dest_id)
             if progress is not None:
                 await progress(step="locate", done=min(start + locate.BATCH, len(todo)), total=len(todo))
