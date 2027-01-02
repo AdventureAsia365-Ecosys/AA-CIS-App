@@ -73,6 +73,11 @@ AA-997 (S254 geocode audit, fix plan step 1: coordinates come from the geocoder 
        AA-997 P15: a reversal sets back only the names its hide changed and never shows a row the outlier rule
        hides (kept_outlier); a hide_flagged confirm drops a row re-judged (stamp version / accept rule / time,
        country) after its read; a relocate run audits the hidden rows it shows again or whose hide reason moves.
+       AA-1495 relookup {country | tour_ids, include = [unconfirmed, unknown_to_model], again = false, confirm = false}:
+       the names no one could place are asked again (services/places/relookup.py). The report makes no call and writes
+       nothing: names, reasons, and the most the lookup can cost. confirm=true needs the newest finished report of the
+       same selection and rule (409 otherwise); it puts back to `pending` only the report's names nothing touched
+       since, keeps their old state in the audit log and queues place_geocode.
 
 Every response that shows coordinates carries the Geoapify / OpenStreetMap attribution (ADR 0007).
 """
@@ -90,7 +95,8 @@ from api.core.staff_authz import staff_policy
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from api.routers.admin import verify_admin_secret
-from services.places import known_join, relocate, validity_cache
+from api.schemas.place_relocate import RelocateRequest
+from services.places import known_join, policy, relocate, relookup, validity_cache
 
 ATTRIBUTION = {"geoapify": "Powered by Geoapify", "geoapify_url": "https://www.geoapify.com/",
                "osm": "© OpenStreetMap contributors", "osm_url": "https://www.openstreetmap.org/copyright"}
@@ -638,87 +644,6 @@ async def dedupe_run(body: DedupeRunRequest, request: Request, x_admin_secret: s
     return {"job_id": job_id, "created": created, "mode": body.mode, "country": body.country}
 
 
-class RelocateRequest(BaseModel):
-    mode: str = Field("dry_run", pattern="^(dry_run|apply|hide|unhide|hide_flagged|join_known)$")
-    located_by: list[str] = Field(default_factory=lambda: ["llm"], min_length=1, max_length=2)
-    country: Optional[str] = Field(None, max_length=80)
-    limit: int = Field(400, ge=1, le=400)
-    hide_unconfirmed: bool = False
-    # AA-997 v2
-    recheck: list[str] = Field(default_factory=list, max_length=4)
-    strategy: str = Field("v1", pattern="^(v1|v2)$")
-    accept_rule: str = Field("v1", pattern="^(v1|aa997\\.[234])$")
-    max_requests: Optional[int] = Field(None, ge=1, le=100_000)
-    reasons: Optional[list[str]] = Field(None, max_length=8)      # hide
-    confirm: bool = False                                        # hide, hide_flagged, join_known: false = report only
-    # AA-997 S260 hide_flagged / unhide
-    outcomes: Optional[list[str]] = Field(None, max_length=3)
-    stamp_versions: list[str] = Field(default_factory=list, max_length=4)
-    stamp_accept: Optional[str] = Field(None, pattern="^(v1|aa997\\.[234])$")
-    by: Optional[list[str]] = Field(None, max_length=4)            # unhide: the policy stamps to revert
-    destination_ids: Optional[list[uuid.UUID]] = Field(None, max_length=500)   # unhide: only these rows
-
-    @field_validator("outcomes")
-    @classmethod
-    def _outcomes(cls, v):
-        from services.places.relocate import HIDE_FLAGGED_OUTCOMES
-        if v is None:
-            return v
-        bad = [x for x in v if x not in HIDE_FLAGGED_OUTCOMES]
-        if bad:
-            raise ValueError(f"outcomes must be in {list(HIDE_FLAGGED_OUTCOMES)}")
-        return sorted(set(v))
-
-    @field_validator("stamp_versions")
-    @classmethod
-    def _stamp_versions(cls, v):
-        bad = [x for x in v if not x.startswith("aa997.") or len(x) > 16]
-        if bad:
-            raise ValueError("stamp_versions are relocate rule versions such as 'aa997.1' or 'aa997.2'")
-        return sorted(set(v))
-
-    @field_validator("by")
-    @classmethod
-    def _by(cls, v):
-        from services.places.relocate import POLICY_STAMPS
-        if v is None:
-            return v
-        bad = [x for x in v if x not in POLICY_STAMPS]
-        if bad:
-            raise ValueError(f"by must be in {list(POLICY_STAMPS)}")
-        return sorted(set(v))
-
-    @field_validator("recheck")
-    @classmethod
-    def _recheck(cls, v):
-        from services.places.relocate import RECHECK_ALLOWED
-        bad = [x for x in v if x not in RECHECK_ALLOWED]
-        if bad:
-            raise ValueError(f"recheck must be in {list(RECHECK_ALLOWED)}")
-        return sorted(set(v))
-
-    @model_validator(mode="after")
-    def _strict_rechecks(self):
-        from services.places.relocate import RECHECK_DRY_RUN_ONLY, RECHECK_STRICT_ONLY, is_strict
-        need = [x for x in self.recheck if x in RECHECK_STRICT_ONLY]
-        if need and not is_strict(self.accept_rule):
-            raise ValueError(f"recheck {need} re-judges stored answers with the strict rule: "
-                             "send accept_rule 'aa997.2', 'aa997.3' or 'aa997.4'")
-        held = [x for x in self.recheck if x in RECHECK_DRY_RUN_ONLY]
-        if held and self.mode == "apply":
-            raise ValueError(f"recheck {held} is dry-run only until a labelled sample clears it")
-        return self
-
-    @field_validator("located_by")
-    @classmethod
-    def _sources(cls, v):
-        from services.places.relocate import LOCATED_BY_ALLOWED
-        bad = [x for x in v if x not in LOCATED_BY_ALLOWED]
-        if bad:
-            raise ValueError(f"located_by must be in {list(LOCATED_BY_ALLOWED)}")
-        return sorted(set(v))
-
-
 # the latest hide_flagged report, whatever its state: a confirm follows it only once it finished (and while it is fresh)
 _LAST_HIDE_FLAGGED_REPORT_SQL = """
     SELECT id::text AS id, status, result, extract(epoch FROM (now() - finished_at))::float8 AS age_s
@@ -751,6 +676,10 @@ _LAST_RELOCATE_DRY_RUN_SQL = """
 """
 
 
+def _relookup_selection(body: RelocateRequest) -> dict:
+    return relookup.selection(country=body.country, tour_ids=body.tour_ids, include=body.include, again=body.again)
+
+
 def _policy_payload(body: RelocateRequest) -> dict:
     """The payload keys of the modes that make no call (place_relocate_job.NO_CALL_MODES)."""
     if body.mode == "hide":
@@ -760,6 +689,8 @@ def _policy_payload(body: RelocateRequest) -> dict:
                 "stamp_accept": body.stamp_accept, "confirm": body.confirm}
     if body.mode == known_join.MODE:
         return {"confirm": body.confirm}
+    if body.mode == relookup.MODE:
+        return {**_relookup_selection(body), "confirm": body.confirm}
     if body.mode != "unhide":
         return {}
     ids = {"destination_ids": sorted({str(i) for i in body.destination_ids})} if body.destination_ids else {}
@@ -773,6 +704,8 @@ async def relocate_run(body: RelocateRequest, request: Request, x_admin_secret: 
     from services.places.enqueue import RELOCATE_KIND
     from shared.jobs.registry import enqueue
     actor = f"admin:{x_admin_user_id or 'unknown'}"
+    if body.tour_ids and len(body.tour_ids) > (most := await policy.relookup_max_tours()):
+        raise HTTPException(status_code=422, detail=f"at most {most} tours in one relookup")
     payload = {"mode": body.mode, "located_by": body.located_by, "country": body.country, "limit": body.limit,
                "hide_unconfirmed": body.hide_unconfirmed, "reason": "admin", "rule_version": relocate.RULE_VERSION}
     if body.recheck:
@@ -810,6 +743,10 @@ async def relocate_run(body: RelocateRequest, request: Request, x_admin_secret: 
             payload["max_rows"] = len(res["ids"])
         if body.mode == known_join.MODE and body.confirm:
             payload["dry_run_job"] = await known_join.report_to_confirm(conn, body.country)
+        if body.mode == relookup.MODE and body.confirm:
+            payload["dry_run_job"] = await known_join.report_to_confirm(
+                conn, None, mode=relookup.MODE, rule_version=relookup.RULE_VERSION,
+                selection=_relookup_selection(body))
         if body.mode == "apply":
             last = await conn.fetchrow(_LAST_RELOCATE_DRY_RUN_SQL)
             res = (_json(last["result"]) or {}) if last is not None else {}

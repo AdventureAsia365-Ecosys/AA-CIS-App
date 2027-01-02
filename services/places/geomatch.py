@@ -25,6 +25,9 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Optional
 
+# dedupe and the tests read these three from here
+from services.places.place_kinds import KIND_OF_WORD, LINEAR_SUBTYPES, PHRASE_KINDS  # noqa: F401
+
 # Generic words dropped before the name similarity — the bake-off's STOP set, unchanged (changing it changes
 # the measured numbers; extend GENERIC_WORDS instead).
 SIM_STOP = frozenset({
@@ -92,83 +95,6 @@ LINE_CLASS_WORDS = {
     "road": frozenset({"road", "highway", "expressway", "railway", "railroad", "street", "avenue", "boulevard"}),
     "trail": frozenset({"trail", "path", "circuit", "loop", "route", "lane"}),
 }
-
-# AA-847 (dedupe) — the KIND of place an English word names, the one class map behind the duplicate-place decision
-# (services/places/dedupe.py) and the validity report. Words of one class are synonyms ("falls" = "waterfall",
-# "pagoda" = "temple"); a kind only ever keeps two names apart or sends the pair to the model, so a missing synonym
-# costs a missed merge, never a wrong one. Every word of FEATURE_WORDS / LINEAR_FEATURE_WORDS / AREA_FEATURE_WORDS /
-# POINT_ON_FEATURE_WORDS that names a kind has a class here (tests/unit/test_aa847_dedupe.py checks it, so the
-# lexicons cannot drift); the local words (wat, tat, tham, ho, cho …) are dedupe's own table.
-_KIND_CLASSES = {
-    "waterfall": ("falls", "fall", "waterfall", "waterfalls", "cascade", "cascades"),
-    "cave": ("cave", "caves", "grotto"),
-    "mountain": ("mount", "mt", "mountain", "mountains", "hill", "hills", "peak", "volcano", "crater"),
-    "glacier": ("glacier",),
-    "rock": ("rock", "rocks"),
-    "lake": ("lake", "pond", "lagoon", "reservoir", "tso"),
-    "river": ("river", "stream", "creek", "waterway"),
-    "island": ("island", "islands", "isle"),
-    "village": ("village",),
-    "valley": ("valley",),
-    "pass": ("pass",),
-    "beach": ("beach",),
-    "bay": ("bay",),
-    "reef": ("reef", "reefs"),
-    "estuary": ("estuary",),
-    "spring": ("spring", "springs"),
-    "park": ("park",),
-    "gorge": ("gorge", "canyon"),
-    "delta": ("delta",),
-    "plateau": ("plateau", "highlands"),
-    "coast": ("coast", "coastline"),
-    "archipelago": ("archipelago",),
-    "market": ("market", "markets", "bazaar"),
-    "bridge": ("bridge",),
-    "museum": ("museum",),
-    "palace": ("palace",),
-    "garden": ("garden", "gardens"),
-    "square": ("square",),
-    "tunnel": ("tunnel", "tunnels"),
-    "dam": ("dam",),
-    "tower": ("tower",),
-    "ruins": ("ruins",),
-    "rapids": ("rapids",),
-    "port": ("pier", "jetty", "port", "harbour", "harbor"),
-    "station": ("station",),
-    "temple": ("temple", "temples", "pagoda", "monastery", "gompa", "shrine", "sanctuary"),
-    "church": ("church", "mosque", "cathedral"),
-    "stupa": ("stupa", "chedi", "zedi"),
-    "fort": ("wall", "gate", "fort", "fortress", "citadel", "dzong"),
-    "monument": ("statue", "monument", "memorial", "mausoleum", "tomb", "cemetery"),
-    "viewpoint": ("viewpoint", "lookout"),
-    "lodging": ("hotel", "lodge", "resort", "homestay", "guesthouse", "camp"),
-    "farm": ("farm", "dairy"),
-    "facility": ("center", "centre", "headquarters", "hq", "visitor", "school", "restaurant", "cafe"),
-    "town": ("town",),
-    # linear kinds (their geometry class is LINEAR; the class is the subtype a merge must share)
-    "road": ("road", "highway", "street", "avenue", "boulevard", "lane", "expressway", "route", "loop"),
-    "trail": ("trail", "path", "trek", "circuit"),
-    "rail": ("railway", "railroad"),
-    "canal": ("canal",),
-    # an AREA kind since the lines lane (S246 review): a range is not a line a traveller follows
-    "range": ("range",),
-}
-KIND_OF_WORD: dict[str, str] = {w: k for k, ws in _KIND_CLASSES.items() for w in ws}
-# Two-word kinds, read before single words (both words consumed): a night market is not the day market next to it, an
-# old town is not the town, a national park is not a park.
-PHRASE_KINDS: dict[tuple[str, str], str] = {
-    ("night", "market"): "night_market", ("night", "markets"): "night_market", ("night", "bazaar"): "night_market",
-    ("floating", "market"): "floating_market",
-    ("old", "town"): "old_town", ("old", "quarter"): "old_town", ("ancient", "town"): "old_town",
-    ("old", "city"): "old_town",
-    ("national", "park"): "national_park", ("marine", "park"): "national_park",
-    ("nature", "reserve"): "reserve", ("wildlife", "sanctuary"): "reserve", ("protected", "area"): "reserve",
-    ("biosphere", "reserve"): "reserve",
-    ("imperial", "city"): "fort", ("forbidden", "city"): "fort", ("city", "palace"): "palace",
-    ("hot", "spring"): "spring", ("hot", "springs"): "spring",
-}
-# Subtype of a linear place by kind class: a merge of two linear places needs the same subtype (road ≠ trail ≠ river).
-LINEAR_SUBTYPES = frozenset({"river", "road", "trail", "rail", "canal"})
 
 
 @lru_cache(maxsize=8192)
@@ -361,6 +287,12 @@ def is_settlement(query: str) -> bool:
     return not (_words(query) & FEATURE_WORDS)
 
 
+def is_town_query(query: str) -> bool:
+    """AA-1495: a settlement query that names no site either (SITE_WORDS knows more site words than FEATURE_WORDS:
+    "... Mandir", "... Bazaar"). Only such a name gets the towns-only search and the `hint_agrees` choice."""
+    return is_settlement(query) and not is_site(query)
+
+
 def radius_km(query: str) -> float:
     return LONG_FEATURE_KM if _words(query) & LONG_FEATURE_WORDS else ACCEPT_KM
 
@@ -434,6 +366,7 @@ class Verdict:
     sim: Optional[float] = None
     km: Optional[float] = None
     reasons: list[str] = field(default_factory=list)   # why each scanned candidate was rejected
+    choice: Optional[str] = None        # the second choice it was accepted by (DAY_TRIP, HINT_AGREES), None: outright
 
 
 def _km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -442,6 +375,19 @@ def _km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
 
 
 DAY_TRIP = "day_trip"   # reference_km: a second-choice pass (see there)
+HINT_AGREES = "hint_agrees"     # accept(partial_route=True): a second-choice pass after DAY_TRIP (see hint_agrees)
+
+
+def hint_agrees(query: str, c: "Candidate", lat: Optional[float], lng: Optional[float], routes=()) -> bool:
+    """AA-1495: a town refused as `off_route` only because its tour is partly located. The stops of days d-1 / d+1 are
+    no route yet when the day's own night is unknown (Indore against Bhopal, 170 km; Bhubaneswar against Kolkata,
+    364 km), so they may not overrule two sources that agree: the query names a town, the candidate is a `city`, and it
+    is within the bake-off radius of the model's point. Any anchored route keeps the refusal (a plain tuple counts as
+    anchored, guards.TourRoute), and so does a site or a suburb."""
+    if lat is None or lng is None or c.result_type != "city" or not is_town_query(query):
+        return False
+    return (not any(getattr(r, "anchored", True) for r in routes or ())
+            and _km(lat, lng, c.lat, c.lng) <= ACCEPT_KM)
 
 
 def reference_km(c_lat: float, c_lng: float, lat: Optional[float], lng: Optional[float], query: str,
@@ -473,7 +419,8 @@ def reference_km(c_lat: float, c_lng: float, lat: Optional[float], lng: Optional
 
 def accept(query: str, cands: list[Candidate], lat: Optional[float], lng: Optional[float], iso2: str = "",
            top_n: int = TOP_N, *, routes=(), iso_codes: Optional[tuple] = None,
-           settlement: Optional[bool] = None, strict: bool = False, compact: bool = False) -> Verdict:
+           settlement: Optional[bool] = None, strict: bool = False, compact: bool = False,
+           partial_route: bool = False) -> Verdict:
     """The first of the top `top_n` candidates passing (a) name, (b) type, (c) distance (reference_km); country must
     match `iso2` (or one of `iso_codes`, AA-997: China covers hk / mo) when given (the request filters by country
     already — this is the hard guard). `settlement` forces the `city` rule (the town fallback asks for a town).
@@ -481,7 +428,8 @@ def accept(query: str, cands: list[Candidate], lat: Optional[float], lng: Option
     that needs the model's point is skipped when there is none (not judgeable is not refused); `compact` (strategy v2)
     measures the name with name_sim_v2 (transliteration joins, "Mt" / "in" ignored). `query` is the bare name: a
     context query ("X, Town") is searched with the context but judged on X (geocoder.confirm). `strict` is True (=
-    ACCEPT_RULE) or a rule name of STRICT_RULES (strict_rule)."""
+    ACCEPT_RULE) or a rule name of STRICT_RULES (strict_rule). AA-1495: `partial_route` (default off) adds the second
+    choice hint_agrees, never for the town fallback: there the query is a site's town, not the name itself."""
     rule = strict_rule(strict)
     params = strict_params(rule)
     sim_fn = name_sim_v2 if compact else name_sim
@@ -491,6 +439,7 @@ def accept(query: str, cands: list[Candidate], lat: Optional[float], lng: Option
     codes = set(iso_codes or ()) | ({iso2} if iso2 else set())
     reasons = []
     fallback: Optional[Verdict] = None      # the first `day_trip` candidate: taken only when none passes outright
+    agreed: Optional[Verdict] = None        # the first `hint_agrees` candidate: only when there is no day trip either
     for i, c in enumerate(cands[:top_n]):
         sim = sim_fn(query, c.name)
         if codes and c.iso2 and c.iso2 not in codes:
@@ -501,16 +450,20 @@ def accept(query: str, cands: list[Candidate], lat: Optional[float], lng: Option
             reasons.append(f"{i}:type")
         else:
             dist, why = reference_km(c.lat, c.lng, lat, lng, query, routes)
-            if rule and why in (None, DAY_TRIP):
-                why = strict_reason(query, c, sim, lat, lng, routes, settlement=settlement,
-                                    forced_town=forced_town, day_trip=why == DAY_TRIP, params=params) or why
+            if why == "off_route" and partial_route and not forced_town and hint_agrees(query, c, lat, lng, routes):
+                why = HINT_AGREES
+            if rule and why in (None, DAY_TRIP, HINT_AGREES):
+                why = strict_reason(query, c, sim, lat, lng, routes, settlement=settlement, forced_town=forced_town,
+                                    day_trip=why in (DAY_TRIP, HINT_AGREES), params=params) or why
             if why == DAY_TRIP and fallback is None:
-                fallback = Verdict(c, i, round(sim, 3), round(dist, 2))
+                fallback = Verdict(c, i, round(sim, 3), round(dist, 2), choice=DAY_TRIP)
+            if why == HINT_AGREES and agreed is None:
+                agreed = Verdict(c, i, round(sim, 3), round(dist, 2), choice=HINT_AGREES)
             if why:
                 reasons.append(f"{i}:{why}")
             else:
                 return Verdict(c, i, round(sim, 3), round(dist, 2), reasons)
-    return with_fallback(fallback, reasons)
+    return with_fallback(fallback or agreed, reasons)
 
 
 # ── AA-997 v2: stricter acceptance (S257 interim audit: relocate `confirmed` only 18/29 right) ─────────────────────
@@ -953,7 +906,7 @@ def query_plan(name: str, *, context: Optional[str] = None, max_queries: int = 3
 
 
 def with_fallback(fallback: Optional[Verdict], reasons: list[str]) -> Verdict:
-    """The `day_trip` second choice when there is one (its reasons list the scan), else no candidate."""
+    """The second choice when there is one (its reasons list the scan), else no candidate."""
     if fallback is None:
         return Verdict(None, reasons=reasons)
-    return Verdict(fallback.accepted, fallback.rank, fallback.sim, fallback.km, reasons)
+    return Verdict(fallback.accepted, fallback.rank, fallback.sim, fallback.km, reasons, fallback.choice)

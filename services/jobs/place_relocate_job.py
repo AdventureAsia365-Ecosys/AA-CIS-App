@@ -1,7 +1,8 @@
 """AA-997 — `place_relocate` job kind (platform, background, cap 1): re-locate destinations whose point came from the
 model through the geocoder-only path (services/places/relocate.py; S254 geocode audit, fix plan step 1).
 
-Payload: {"mode": "dry_run" | "apply" | "hide" | "unhide" | "hide_flagged" | "join_known" (default dry_run),
+Payload: {"mode": "dry_run" | "apply" | "hide" | "unhide" | "hide_flagged" | "join_known" | "relookup" (default
+dry_run),
 "located_by"?: ["llm"] (| "mapbox"),
 "country"?, "limit"? (apply, ≤ 400 a run), "hide_unconfirmed"? (default false), "reason"?,
 AA-997 v2: "recheck"? (outcomes of an earlier rule version to take again: llm_point / off_route / confirmed; default
@@ -16,6 +17,8 @@ a chain queued before a rule change stops instead of running the new rule with a
 (hide_flagged: rows a relocate run stamped llm_point / off_route (| weak_confirm) and left on the model's point,
 located_by as given; report unless confirm, a confirm hides only the unchanged rows of the report dry_run_job),
 "confirm"? / "dry_run_job"? (join_known, AA-1488: services/places/known_join.py),
+"country" or "tour_ids", "include"? / "again"? / "confirm"? / "dry_run_job"? (relookup, AA-1495:
+services/places/relookup.py; a confirm queues place_geocode),
 "by"? / "destination_ids"? (unhide: the policy stamps to revert, only these rows)}.
 Queued by POST /admin/places/relocate.
 
@@ -36,7 +39,7 @@ from typing import Optional
 import structlog
 
 from services.jobs.place_geocode_job import BudgetedGeocoder
-from services.places import known_join, relocate, store
+from services.places import known_join, relocate, relookup, store
 from services.places.enqueue import (GRAPH_KIND, RELOCATE_KIND, enqueue_debounced, enqueue_dedupe,
                                      next_credit_reset)
 from services.places import geocoder as geocoder_mod
@@ -54,8 +57,8 @@ LOCKED_DELAY_S = 120
 CONTINUE_DELAY_S = 15
 
 
-MODES = ("dry_run", "apply", "hide", "unhide", "hide_flagged", known_join.MODE)
-NO_CALL_MODES = ("hide", "unhide", "hide_flagged", known_join.MODE)
+MODES = ("dry_run", "apply", "hide", "unhide", "hide_flagged", known_join.MODE, relookup.MODE)
+NO_CALL_MODES = ("hide", "unhide", "hide_flagged", known_join.MODE, relookup.MODE)
 MAX_UNHIDE_IDS = 500
 
 
@@ -102,6 +105,10 @@ def _policy_payload(mode: str, p: dict) -> dict:
         return {"reasons": relocate.hide_reasons(p.get("reasons")), "confirm": confirm}
     if mode == known_join.MODE:
         return {"confirm": confirm, **report}
+    if mode == relookup.MODE:
+        return {"selection": relookup.selection(country=p.get("country"), tour_ids=p.get("tour_ids"),
+                                                include=p.get("include"), again=p.get("again")),
+                "confirm": confirm, **report}
     if mode == "hide_flagged":
         out = {"outcomes": relocate.hide_flagged_outcomes(p.get("outcomes")),
                "stamp_versions": sorted({str(v) for v in (p.get("stamp_versions") or []) if v}),
@@ -147,8 +154,11 @@ async def _requeue(ctx: JobContext, p: dict, *, run_after: datetime, key: Option
 
 
 async def _run_policy(ctx: JobContext, p: dict) -> dict:
-    """A NO_CALL_MODES run, then the graph rebuild that carries it on."""
+    """A NO_CALL_MODES run, then the graph rebuild that carries it on (relookup: the lookup it queues does that)."""
     actor = (getattr(ctx.job, "created_by", None) or KIND)[:64]
+    if p["mode"] == relookup.MODE:
+        return await relookup.run(ctx.pool, sel=p["selection"], confirm=p["confirm"], actor=actor, job_id=ctx.job_id,
+                                  dry_run_job=p.get("dry_run_job"))
     if p["mode"] == "hide":
         out = await relocate.hide(ctx.pool, reasons=p["reasons"], country=p["country"], confirm=p["confirm"],
                                   actor=actor, job_id=ctx.job_id)

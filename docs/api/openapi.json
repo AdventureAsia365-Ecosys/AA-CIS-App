@@ -12760,6 +12760,11 @@
             "title": "Accept Rule",
             "type": "string"
           },
+          "again": {
+            "default": false,
+            "title": "Again",
+            "type": "boolean"
+          },
           "by": {
             "anyOf": [
               {
@@ -12813,6 +12818,19 @@
             "title": "Hide Unconfirmed",
             "type": "boolean"
           },
+          "include": {
+            "items": {
+              "enum": [
+                "unconfirmed",
+                "unknown_to_model"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Include",
+            "type": "array"
+          },
           "limit": {
             "default": 400,
             "maximum": 400.0,
@@ -12844,7 +12862,7 @@
           },
           "mode": {
             "default": "dry_run",
-            "pattern": "^(dry_run|apply|hide|unhide|hide_flagged|join_known)$",
+            "pattern": "^(dry_run|apply|hide|unhide|hide_flagged|join_known|relookup)$",
             "title": "Mode",
             "type": "string"
           },
@@ -12911,6 +12929,23 @@
             "pattern": "^(v1|v2)$",
             "title": "Strategy",
             "type": "string"
+          },
+          "tour_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tour Ids"
           }
         },
         "title": "RelocateRequest",

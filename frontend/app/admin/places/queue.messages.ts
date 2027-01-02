@@ -47,6 +47,8 @@ export const REASON_LABEL = defineMessages(
     linear_without_shape: "Route with no line yet",
     no_day_text: "Day has no text",
     day_text_not_naming: "Day text does not name the place",
+    place_not_confirmed: "Place not found on the map",
+    place_not_known: "Place not known",
   },
   {
     ranged_heading: "Một tiêu đề cho nhiều ngày",
@@ -61,6 +63,8 @@ export const REASON_LABEL = defineMessages(
     linear_without_shape: "Tuyến chưa có đường vẽ",
     no_day_text: "Ngày không có nội dung",
     day_text_not_naming: "Nội dung ngày không nhắc địa điểm",
+    place_not_confirmed: "Chưa tìm thấy trên bản đồ",
+    place_not_known: "Địa điểm chưa được nhận ra",
   },
 );
 
@@ -79,6 +83,8 @@ export const REASON_TODO = defineMessages(
     linear_without_shape: "Wait for the shape job. If it finds nothing, an administrator sets the line on the Lines tab.",
     no_day_text: "Write the text of this day in the tour.",
     day_text_not_naming: "Name the place in the text of this day, or correct the places of the day.",
+    place_not_confirmed: "Check the spelling in the tour text. If it is right, leave it: the tour shows without this pin until a later lookup finds the place.",
+    place_not_known: "Check the spelling, or name the town in the tour text. If both are right, leave it: a later lookup asks again.",
   },
   {
     ranged_heading: "Không cần sửa: mỗi ngày trong khoảng đều dùng nội dung này.",
@@ -93,5 +99,7 @@ export const REASON_TODO = defineMessages(
     linear_without_shape: "Chờ job vẽ hình. Nếu job không tìm được, quản trị viên đặt đường ở tab Tuyến.",
     no_day_text: "Viết nội dung cho ngày này trong tour.",
     day_text_not_naming: "Nhắc tên địa điểm trong nội dung ngày này, hoặc sửa địa điểm của ngày.",
+    place_not_confirmed: "Kiểm tra chính tả trong nội dung tour. Nếu đã đúng thì để nguyên: tour hiển thị không có điểm ghim này cho tới khi lượt tra sau tìm thấy.",
+    place_not_known: "Kiểm tra chính tả, hoặc ghi rõ thị trấn trong nội dung tour. Nếu cả hai đã đúng thì để nguyên: lượt tra sau sẽ hỏi lại.",
   },
 );

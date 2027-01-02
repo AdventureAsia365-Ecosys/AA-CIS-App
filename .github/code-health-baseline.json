@@ -592,7 +592,6 @@
   "api/routers/admin_a4.py": 826,
   "api/routers/admin_content_quality.py": 2051,
   "api/routers/admin_llm_ops.py": 1878,
-  "api/routers/admin_places.py": 840,
   "api/routers/admin_tenant360.py": 981,
   "api/routers/admin_writing_memory.py": 1221,
   "api/routers/v1_pipeline.py": 822,

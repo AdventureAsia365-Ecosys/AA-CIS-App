@@ -16,7 +16,7 @@ import {
   SearchField, Section, Select, SPACE, TYPE, useConfirm, useFormat, useT, WriteOnly,
 } from "../../_kit";
 import {
-  bucketOf, countryOptions, queueChips, reasonOf, validityUrl, type Bucket, type QueueFilters, type Scope, type Summary,
+  blocksMap, bucketOf, countryOptions, queueChips, reasonOf, validityUrl, type Bucket, type QueueFilters, type Scope, type Summary,
 } from "@/lib/placesQueue";
 import { useCodeText } from "../_components/useCodeText";
 import { PL } from "./messages";
@@ -44,8 +44,9 @@ type Fix = { body: FixBody; result: FixResult };
 /** The query key of every read of the Places page: the Refresh button and an applied fix read them again. */
 export const PLACES_KEY = "admin-places";
 
-const CHECK_LABEL: Record<string, "checkDuration" | "checkSamePlace" | "checkNotAPin" | "checkDayText"> = {
+const CHECK_LABEL: Record<string, "checkDuration" | "checkSamePlace" | "checkNotAPin" | "checkDayText" | "checkNotLocated"> = {
   duration: "checkDuration", same_place: "checkSamePlace", not_a_pin: "checkNotAPin", day_text: "checkDayText",
+  not_located: "checkNotLocated",
 };
 // the fix each reason can take (POST /admin/places/validity/fix `check`)
 const FIX_OF: Record<string, string> = {
@@ -221,7 +222,7 @@ function Findings({ v, filters, loading, busy, onFix, onPage }: {
       cell: ({ row }) => <DetailCell it={row.original} busy={busy} onFix={onFix} /> },
   ], [busy, checkLabel, onFix, t]);
   const empty = filters.q.trim() ? { title: q("noMatch"), text: q("noMatchDesc") }
-    : filters.scope !== "all" ? { title: q("nothingBlocks"), text: q("nothingBlocksDesc") }
+    : blocksMap(filters.scope, v.summary.catalog) ? { title: q("nothingBlocks"), text: q("nothingBlocksDesc") }
       : { title: t("noFindings"), text: t("noFindingsDesc") };
   return (
     <DataTable<Item> tableId="admin-places-validity" data={v.items} columns={columns} loading={loading}

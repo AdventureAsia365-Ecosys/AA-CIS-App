@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql, 553_aa1428_tour_sync_settings.sql, 556_aa1431_role_tabs_setting.sql, 559_aa1402_place_card_sample_settings.sql, 560_aa1186_plan_chat_switch.sql, 561_aa1468_publish_gate_settings.sql, 563_aa1442_t2_rerun_enforced.sql, 564_aa1352_pii_scrub_fence_settings.sql, 566_aa1480_photo_public_url.sql, 568_aa1482_tour_sku_settings.sql, 569_aa1347_shared_trip_wording.sql, 570_aa1307_upload_limit_settings.sql, 571_aa1255_admin_page_limit_settings.sql, 573_aa1474_wave_settings.sql, 575_aa1305_rewrite_run_settings.sql, 576_aa1110_staff_delegate_roles_setting.sql, 578_aa1475_tp_retention_settings.sql, 579_aa1110_business_owner_hidden_tabs_setting.sql, 581_aa1486_planner_brand_settings.sql, 582_aa1300_status_now_items_setting.sql, 583_aa1488_near_duplicate_settings.sql, 585_aa1492_internal_data_settings.sql, 586_aa1490_import_check_settings.sql, 587_aa1491_duplicate_review_settings.sql, 588_aa1494_import_undo_setting.sql, 589_aa1488_preview_keep_setting.sql, 591_aa1390_workqueue_relay_settings.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql, 553_aa1428_tour_sync_settings.sql, 556_aa1431_role_tabs_setting.sql, 559_aa1402_place_card_sample_settings.sql, 560_aa1186_plan_chat_switch.sql, 561_aa1468_publish_gate_settings.sql, 563_aa1442_t2_rerun_enforced.sql, 564_aa1352_pii_scrub_fence_settings.sql, 566_aa1480_photo_public_url.sql, 568_aa1482_tour_sku_settings.sql, 569_aa1347_shared_trip_wording.sql, 570_aa1307_upload_limit_settings.sql, 571_aa1255_admin_page_limit_settings.sql, 573_aa1474_wave_settings.sql, 575_aa1305_rewrite_run_settings.sql, 576_aa1110_staff_delegate_roles_setting.sql, 578_aa1475_tp_retention_settings.sql, 579_aa1110_business_owner_hidden_tabs_setting.sql, 581_aa1486_planner_brand_settings.sql, 582_aa1300_status_now_items_setting.sql, 583_aa1488_near_duplicate_settings.sql, 585_aa1492_internal_data_settings.sql, 586_aa1490_import_check_settings.sql, 587_aa1491_duplicate_review_settings.sql, 588_aa1494_import_undo_setting.sql, 589_aa1488_preview_keep_setting.sql, 591_aa1390_workqueue_relay_settings.sql, NEXT_cis_aa1495_place_lookup_settings.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -10920,6 +10920,150 @@
      "lower": "Thư mục sâu bị bỏ qua và được báo trên trang Sources; file trong đó không bao giờ bị đánh dấu là đã xoá.",
      "when": "Chỉ tăng khi trang Sources báo có thư mục bị bỏ vì quá sâu mà trong đó có ảnh thật.",
      "example": "Với mặc định 12, một thư mục như Nước > Sản phẩm > Loại > Nhóm > Tour (4 tầng) được đọc đủ."
+    }
+   }
+  },
+  {
+   "key": "cis.places.partial_route_hint_enabled",
+   "app": "cis",
+   "area": "content",
+   "label": "Places: accept a town when only part of the route is known",
+   "description": "On: when the night of the day that uses a town is not on the map yet, the nights before and after may not refuse the town if the map search and the model agree on its point within 25 km. The place is flagged partial_route for a person to read. Off: such a town is refused when it is far from those nights. Sites are never accepted this way. Read by services/places/pipeline.py through services/places/policy.py at the start of every lookup run.",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": true,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether a town far from the nights before and after can be accepted when its own night is not on the map yet.",
+     "raise": "On: towns reached by a flight or a long drive get their point, each flagged for a person to read.",
+     "lower": "Off: such a town stays without a point, and so do the sites around it.",
+     "when": "Keep it on while new countries are loaded. Turn it off if flagged towns turn out to be a town of the same name elsewhere.",
+     "example": "With the default on, a town 360 km after the last known night is accepted when two sources put it in the same spot."
+    },
+    "vi": {
+     "what": "Thị trấn ở xa các đêm trước và sau có được nhận khi đêm của chính nó chưa có trên bản đồ hay không.",
+     "raise": "Bật: thị trấn tới bằng chuyến bay hoặc chặng xe dài có toạ độ, mỗi nơi đều gắn cờ để người đọc lại.",
+     "lower": "Tắt: thị trấn như vậy vẫn chưa có toạ độ, và các điểm tham quan quanh nó cũng vậy.",
+     "when": "Nên để bật khi đang nạp nước mới. Tắt khi các thị trấn gắn cờ hoá ra là nơi trùng tên ở chỗ khác.",
+     "example": "Với mặc định bật, một thị trấn cách đêm đã biết gần nhất 360 km được nhận khi hai nguồn cùng đặt nó ở một chỗ."
+    }
+   }
+  },
+  {
+   "key": "cis.places.relookup_max_names",
+   "app": "cis",
+   "area": "content",
+   "label": "Places: names one relookup puts back",
+   "description": "The most place names one confirmed relookup puts back in the lookup queue. Names above it are counted as capped in the report and wait for the next report. Each name can cost a share of one model call and a few map search credits. Read by services/places/relookup.py through services/places/policy.py.",
+   "value_type": "int",
+   "unit": "names",
+   "min_value": 1,
+   "max_value": 2000,
+   "allowed_values": null,
+   "default_value": 400,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many unknown place names one confirmed relookup sends to the lookup again.",
+     "raise": "A large country is done in fewer rounds; one round costs more and uses more of the daily map search credits.",
+     "lower": "Each round is smaller and cheaper; a large country needs more rounds.",
+     "when": "Raise it when the report says many names are capped and the cost shown is acceptable; lower it to try a few names first.",
+     "example": "With the default of 400 and 530 unknown names, the first relookup takes 400 and the next report lists the other 130."
+    },
+    "vi": {
+     "what": "Một lần tra lại đã xác nhận đưa bao nhiêu tên địa điểm chưa nhận ra vào tra cứu lần nữa.",
+     "raise": "Một nước lớn xong trong ít lượt hơn; mỗi lượt tốn hơn và dùng nhiều tín dụng tìm bản đồ trong ngày hơn.",
+     "lower": "Mỗi lượt nhỏ và rẻ hơn; một nước lớn cần nhiều lượt hơn.",
+     "when": "Tăng khi báo cáo cho biết nhiều tên bị cắt và chi phí hiển thị chấp nhận được; giảm để thử vài tên trước.",
+     "example": "Với mặc định 400 và 530 tên chưa nhận ra, lượt đầu lấy 400 tên và báo cáo sau liệt kê 130 tên còn lại."
+    }
+   }
+  },
+  {
+   "key": "cis.places.relookup_max_tours",
+   "app": "cis",
+   "area": "content",
+   "label": "Places: tours one relookup can list",
+   "description": "The most tours one relookup request may name. A longer list is refused; a whole country needs no list. Read by api/routers/admin_places.py through services/places/policy.py.",
+   "value_type": "int",
+   "unit": "tours",
+   "min_value": 1,
+   "max_value": 500,
+   "allowed_values": null,
+   "default_value": 100,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many tours can be picked for one relookup of unknown places.",
+     "raise": "A bigger batch of new tours fits in one request; its report is longer to read.",
+     "lower": "Requests stay small; a large batch is split into several.",
+     "when": "Raise it when an import brings more tours than one request takes; lower it to keep every report short.",
+     "example": "With the default of 100, an import of 95 tours fits in one relookup; one of 140 tours needs two."
+    },
+    "vi": {
+     "what": "Một lần tra lại địa điểm chưa nhận ra được chọn bao nhiêu tour.",
+     "raise": "Một lô tour mới lớn hơn vừa trong một yêu cầu; báo cáo dài hơn khi đọc.",
+     "lower": "Yêu cầu nhỏ gọn; lô lớn phải chia thành nhiều lần.",
+     "when": "Tăng khi một lần nhập có nhiều tour hơn mức một yêu cầu nhận; giảm để báo cáo luôn ngắn.",
+     "example": "Với mặc định 100, một lần nhập 95 tour vừa trong một lượt tra lại; 140 tour cần hai lượt."
+    }
+   }
+  },
+  {
+   "key": "cis.places.town_search_enabled",
+   "app": "cis",
+   "area": "content",
+   "label": "Places: search again among towns only",
+   "description": "On: when the normal map search does not confirm a town, one more search asks for towns only, because shops or the district of the same name can fill the first results. The same name and distance checks judge the answer. Off: one search only. Read by services/places/pipeline.py through services/places/policy.py at the start of every lookup run.",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": true,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether a town the normal map search misses is searched once more, among towns only.",
+     "raise": "On: more towns get their point; a name that is not found uses up to two more map search credits.",
+     "lower": "Off: fewer credits are used; a town hidden behind shops or a district of the same name stays without a point.",
+     "when": "Keep it on. Turn it off if the daily map search credits run out, or if towns are placed wrongly.",
+     "example": "With the default on, a town whose first three results are two hospitals and a district is found by the second search."
+    },
+    "vi": {
+     "what": "Thị trấn mà lượt tìm bản đồ thường bỏ sót có được tìm thêm một lần, chỉ trong các thị trấn, hay không.",
+     "raise": "Bật: nhiều thị trấn có toạ độ hơn; một tên không tìm thấy dùng thêm tối đa hai tín dụng tìm bản đồ.",
+     "lower": "Tắt: dùng ít tín dụng hơn; thị trấn bị các cửa hàng hoặc huyện cùng tên che mất thì vẫn chưa có toạ độ.",
+     "when": "Nên để bật. Tắt khi tín dụng tìm bản đồ trong ngày bị hết, hoặc khi thị trấn bị đặt sai chỗ.",
+     "example": "Với mặc định bật, một thị trấn có ba kết quả đầu là hai bệnh viện và một huyện sẽ được lượt tìm thứ hai thấy."
     }
    }
   },

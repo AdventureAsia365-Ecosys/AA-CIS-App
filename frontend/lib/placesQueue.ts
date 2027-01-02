@@ -1,5 +1,5 @@
 // lib/placesQueue.ts — AA-1314: AA Catalogue › Places opens on a counted work queue, the findings that block the map.
-// The queue scope is one chip: what blocks the map, one of its reasons, or every finding. The counts come from the
+// The queue scope is one chip: what blocks the map, one of its reasons, a place with no point, or every finding. The counts come from the
 // summary of GET /admin/places/validity (services/places/validity.py summarize), never from the loaded page. Pure, so
 // node --test checks it (lib/placesQueue.test.mjs).
 
@@ -8,7 +8,7 @@ export type Gate = { reasons: string[]; items: number; tours: number; pass: bool
 export type Bucket = { tours: number; tours_flagged: number; checks: Record<string, CheckCounts>; gate?: Gate };
 export type Summary = { catalog: Bucket; by_country: Record<string, Bucket> };
 
-/** What the queue lists: everything that blocks the map, every finding, or the findings of one blocking reason. */
+/** What the queue lists: everything that blocks the map, every finding, or the findings of one reason. */
 export type Scope = "gate" | "all" | `reason:${string}`;
 
 export interface QueueFilters { scope: Scope; country: string; check: string; reason: string; q: string; page: number; pageSize: number }
@@ -37,7 +37,15 @@ export function bucketOf(summary: Summary, country: string): Bucket {
   return (country && summary.by_country[country]) || summary.catalog;
 }
 
+/** The empty list means "nothing blocks the map" only when the chip is about what blocks it. */
+export function blocksMap(scope: Scope, b: Bucket): boolean {
+  return scope === "gate" || (b.gate?.reasons ?? []).some((r) => reasonScope(r) === scope);
+}
+
 const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
+
+/** The check of the places with no point: it blocks nothing, and each of its reasons has a chip. */
+const NOT_LOCATED = "not_located";
 
 /** The chips above the queue, in order, each with its count. */
 export function queueChips(b: Bucket): { scope: Scope; count: number }[] {
@@ -46,6 +54,7 @@ export function queueChips(b: Bucket): { scope: Scope; count: number }[] {
   return [
     { scope: "gate", count: b.gate?.items ?? 0 },
     ...(b.gate?.reasons ?? []).map((r) => ({ scope: reasonScope(r), count: ofReason(r) })),
+    ...Object.entries(b.checks[NOT_LOCATED]?.reasons ?? {}).map(([r, count]) => ({ scope: reasonScope(r), count })),
     { scope: "all", count: sum(checks.map((c) => c.items)) },
   ];
 }

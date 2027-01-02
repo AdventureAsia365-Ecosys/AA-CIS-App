@@ -170,33 +170,43 @@ async def _audit(conn, rows: list[dict], *, country, actor: str, job_id, dry_run
                                              "rule_version": RULE_VERSION, "names": rows[i:i + relocate.HIDE_BATCH]})
 
 
-async def _report_pairs(pool, report_job: Optional[str]) -> Optional[dict]:
-    """{name key: destination id} of a finished report; None when the job is not one."""
+async def finished_report(pool, report_job: Optional[str], mode: str) -> Optional[dict]:
+    """The result of a finished report of `mode`; None when the job is not one."""
     row = await pool.fetchrow(relocate._REPORT_JOB_SQL, report_job) if report_job else None
     res = relocate._json_obj(row["result"]) if row is not None else {}
-    if row is None or row["status"] != "succeeded" or res.get("mode") != MODE or res.get("confirm"):
+    if row is None or row["status"] != "succeeded" or res.get("mode") != mode or res.get("confirm"):
         return None
-    return {tuple(r["key"]): r["destination_id"] for r in res.get("rows") or []}
+    return res
 
 
-# the newest finished report, whatever its country: a confirm follows the list that was read last
+async def _report_pairs(pool, report_job: Optional[str]) -> Optional[dict]:
+    """{name key: destination id} of a finished report; None when the job is not one."""
+    res = await finished_report(pool, report_job, MODE)
+    return None if res is None else {tuple(r["key"]): r["destination_id"] for r in res.get("rows") or []}
+
+
+# the newest finished report of a mode, whatever its selection: a confirm follows the list that was read last
 _LAST_REPORT_SQL = """
     SELECT id::text AS id, extract(epoch FROM (now() - finished_at))::float8 AS age_s,
-           result ->> 'rule_version' AS rule_version, result ->> 'country' AS country
+           result ->> 'rule_version' AS rule_version, result ->> 'country' AS country,
+           result -> 'selection' AS selection
       FROM shared.job
-     WHERE kind = 'place_relocate' AND status = 'succeeded' AND payload ->> 'mode' = 'join_known'
+     WHERE kind = 'place_relocate' AND status = 'succeeded' AND payload ->> 'mode' = $1
        AND coalesce((payload ->> 'confirm')::boolean, false) = false
      ORDER BY finished_at DESC NULLS LAST LIMIT 1
 """
 
 
-async def report_to_confirm(conn, country: Optional[str]) -> str:
-    """The id of the report a confirm for `country` follows: the newest finished one, of the same country and rule and
-    not older than relocate.REPORT_MAX_AGE_S; 409 otherwise."""
-    row = await conn.fetchrow(_LAST_REPORT_SQL)
-    if (row is None or row["rule_version"] != RULE_VERSION or (row["country"] or None) != (country or None)
-            or row["age_s"] > relocate.REPORT_MAX_AGE_S):
+async def report_to_confirm(conn, country: Optional[str], *, mode: str = MODE, rule_version: str = RULE_VERSION,
+                            selection: Optional[dict] = None) -> str:
+    """The id of the report a confirm for `country` (or, AA-1495, for a whole `selection`) follows: the newest finished
+    one of `mode`, of the same selection and rule and not older than relocate.REPORT_MAX_AGE_S; 409 otherwise."""
+    row = await conn.fetchrow(_LAST_REPORT_SQL, mode)
+    same = row is not None and ((row["country"] or None) == (country or None) if selection is None
+                                else relocate._json_obj(row["selection"]) == selection)
+    if not same or row["rule_version"] != rule_version or row["age_s"] > relocate.REPORT_MAX_AGE_S:
+        what = "country" if selection is None else "selection"
         raise HTTPException(status_code=409, detail={
-            "error": "run the join_known report of this country first (confirm=false), read it, then confirm",
+            "error": f"run the {mode} report of this {what} first (confirm=false), read it, then confirm",
             "max_age_s": relocate.REPORT_MAX_AGE_S, "last_report": row["id"] if row is not None else None})
     return row["id"]
