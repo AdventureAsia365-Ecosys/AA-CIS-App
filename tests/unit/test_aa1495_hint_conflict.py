@@ -16,7 +16,7 @@ RULES = locate.SearchRules(town_search=True, partial_route=True, hint_km=KM)
 OLD_RULES = locate.SearchRules(town_search=True, partial_route=True)
 
 MAHESHWAR, MAHESHWAR_WRONG = (22.18, 75.59), (24.45, 76.31)
-DELHI, AHMEDABAD_GATE = (28.61, 77.21), (23.04, 72.59)
+DELHI, AHMEDABAD_GATE, BHOPAL = (28.61, 77.21), (23.04, 72.59), (23.26, 77.40)
 KOCHI, KOCHI_ROAD = (9.94, 76.26), (9.62, 76.33)
 CHICKEN, CHIANG_MAI, KRABI = (7.92, 98.93), (18.78, 98.99), (8.06, 98.92)
 UDAIPUR, LAKE_PALACE, LAKE_PALACE_HINT = (24.58, 73.69), (24.575, 73.68), (24.58, 74.58)
@@ -209,10 +209,9 @@ ROAD = {"outcome": "town_fallback", "result_type": "street", "town": "Kochi"}
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("row,page,routes,why", [
-    (_row("Maheshwar", MAHESHWAR_WRONG, MAHESHWAR, result_type="suburb"), MAHESHWAR_MAP, (_route((24.58, 76.17), own=False),), "town_agrees"),
-    # the same, near the straight line of a long leg (Kota to Bhopal) and far from both nights
+    # the night of the day is not located; the one before (Bhopal) is far from the old point
     (_row("Maheshwar", MAHESHWAR_WRONG, MAHESHWAR, result_type="suburb"), MAHESHWAR_MAP,
-     (_route((25.18, 75.83), (23.26, 77.40), own=False),), "town_agrees"),
+     (_route(BHOPAL, own=False),), "town_agrees"),
     # its town is right now, so the fort's old point is off the route
     (_row("Maheshwar Fort", MAHESHWAR_WRONG, MAHESHWAR, outcome="town_fallback", result_type="suburb", town="Maheshwar"),
      MAHESHWAR_MAP, (_route(MAHESHWAR),), "old_off_route"),
@@ -243,7 +242,11 @@ async def test_a_wrong_point_is_moved(geo, row, page, routes, why):
     (_row("Gopal Mandir", GOPAL, GOPAL_HINT), {("Gopal Mandir", None): [_res("Gopal Mandir", UJJAIN, "amenity")]}, (),
      "both_fit"),
     (_row("Gopal Mandir", GOPAL, GOPAL_HINT), {}, (_route(INDORE),), "unconfirmed_by_geocoder"),
-    # within a day trip of a located night, which is no proof against the old point: a person decides
+    # the old point near the night before, or on the line between two nights: a person decides
+    (_row("Maheshwar", MAHESHWAR_WRONG, MAHESHWAR, result_type="suburb"), MAHESHWAR_MAP, (_route((24.58, 76.17), own=False),), "both_fit"),
+    (_row("Maheshwar", MAHESHWAR_WRONG, MAHESHWAR, result_type="suburb"), MAHESHWAR_MAP,
+     (_route((25.18, 75.83), BHOPAL, own=False),), "both_fit"),
+    # within a day trip of a located night, which is no proof against the old point
     (_row("Maheshwar", MAHESHWAR_WRONG, MAHESHWAR, result_type="suburb"), MAHESHWAR_MAP,
      (_route(INDORE, DELHI, own=False),), "both_fit"),
     # only the night before is located, in the other town: the day's own night may well be where the point is
@@ -259,6 +262,10 @@ async def test_a_wrong_point_is_moved(geo, row, page, routes, why):
        {("Bilaspur", None): [_res("Bilaspur", BILASPUR, "city"), _res("Bilaspur", BILASPUR_HINT)]},
        (_route((31.10, 77.17), (31.63, 76.50), own=False),), "both_fit") for kind in ("suburb", "district")],
     # the area of a town with no stored type: nothing says it is not the town
+    # the same, on the line from Delhi to Manali, and near one located night
+    *[(_row("Bilaspur", BILASPUR, BILASPUR_HINT, result_type="suburb"),
+       {("Bilaspur", None): [_res("Bilaspur", BILASPUR, "city"), _res("Bilaspur", BILASPUR_HINT)]},
+       (_route(*stops, own=False),), "both_fit") for stops in ((DELHI, (32.24, 77.19)), ((31.10, 77.17),))],
     (_row("Bilaspur market", BILASPUR, BILASPUR_HINT, outcome="town_fallback", result_type=None, town="Bilaspur"),
      {("Bilaspur", None): [_res("Bilaspur", BILASPUR_HINT)]}, (), "both_fit"),
     # the night of a tour, between two located nights; the hint is on the other town of that name
@@ -289,7 +296,7 @@ def test_the_same_point_and_another_country_move_nothing():
 def test_a_town_moves_only_from_a_point_that_is_no_town(stored, move):
     row = _row("Maheshwar", MAHESHWAR_WRONG, MAHESHWAR, result_type=stored)
     new = locate.Located(*MAHESHWAR, "India", "geoapify", meta={"result_type": "city", "choice": geomatch.HINT_AGREES})
-    got = hint_recheck.verdict(row, (_route(MAHESHWAR_WRONG, own=False),), locate.Outcome(new))
+    got = hint_recheck.verdict(row, (_route(BHOPAL, own=False),), locate.Outcome(new))
     assert got == ((True, "town_agrees") if move else (False, "both_fit"))
 
 
