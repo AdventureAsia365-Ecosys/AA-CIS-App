@@ -35,7 +35,7 @@ def _res(name, at, rtype="city", cc="in"):
 
 
 class _Http:
-    """Geoapify by (text, type), or by (text, "near") for a repeated search biased to the hint."""
+    """Geoapify by (text, type), or by (text, "near") for a repeated search biased to the hint ("near city": of towns)."""
 
     def __init__(self, answers, hint):
         self.answers, self.calls = answers, []
@@ -44,7 +44,7 @@ class _Http:
     async def get(self, _url, params):
         text, kind = params["text"], params.get("type")
         again = any(t == text for t, _ in self.calls)       # the route of a test may pass at the hint itself
-        where = "near" if again and params.get("bias") == self.near else kind
+        where = " ".join(filter(None, ("near", kind))) if again and params.get("bias") == self.near else kind
         self.calls.append((text, where))
         body = {"results": self.answers.get((text, where), [])}
         return SimpleNamespace(status_code=200, json=lambda: body, headers={})
@@ -155,7 +155,17 @@ async def test_the_search_near_the_hint_finds_a_site_whose_name_has_no_site_word
 @pytest.mark.parametrize("settlement,kind", [(False, None), (True, gc.TOWN_TYPE)])
 def test_only_the_town_fallback_asks_near_the_hint_for_towns(settlement, kind):
     steps = gc._steps([("Velmora", "Velmora")], town_search=True, settlement=settlement)
-    assert gc._near_step(steps, DELHI, settlement) == ("Velmora", "Velmora", kind, DELHI)
+    assert gc._near_step(("Velmora", "Velmora"), steps, DELHI, settlement) == ("Velmora", "Velmora", kind, DELHI)
+
+
+@pytest.mark.asyncio
+async def test_the_search_near_the_hint_asks_the_text_that_disagreed(geo):
+    g = geo({("Kelda Camp", None): [_res("Kelda Camp", INDORE, "amenity")],
+             ("Kelda Camp", "near"): [_res("Kelda Camp", UJJAIN, "amenity")]}, UJJAIN)
+    plan = geomatch.normalise("Velmora to Kelda Camp")
+    assert len(plan) > 1 and plan[0] != "Kelda Camp", plan
+    got = await g.confirm("Velmora to Kelda Camp", *UJJAIN, "India", routes=(_route(INDORE), _route(UJJAIN)), hint_km=KM)
+    assert (got.lat, got.lng) == UJJAIN and g._http.calls[-1] == ("Kelda Camp", "near")
 
 
 @pytest.mark.asyncio
@@ -230,6 +240,17 @@ async def test_a_wrong_point_is_moved(geo, row, page, routes, why):
     (_row("Gopal Mandir", GOPAL, GOPAL_HINT), {("Gopal Mandir", None): [_res("Gopal Mandir", UJJAIN, "amenity")]}, (),
      "both_fit"),
     (_row("Gopal Mandir", GOPAL, GOPAL_HINT), {}, (_route(INDORE),), "unconfirmed_by_geocoder"),
+    # only the night before is located, in the other town: the day's own night may well be where the point is
+    (_row("Gopal Mandir", GOPAL, GOPAL_HINT),
+     {("Gopal Mandir", None): [_res("Gopal Mandir", GOPAL, "amenity"), _res("Gopal Mandir", UJJAIN, "amenity")]},
+     (_route(UJJAIN, own=False),), "both_fit"),
+    # a town stored as a suburb or a district, between two located nights
+    *[(_row("Bilaspur", BILASPUR, BILASPUR_HINT, result_type=kind),
+       {("Bilaspur", None): [_res("Bilaspur", BILASPUR, "city"), _res("Bilaspur", BILASPUR_HINT)]},
+       (_route((31.10, 77.17), (31.63, 76.50), own=False),), "both_fit") for kind in ("suburb", "district")],
+    # the area of a town with no stored type: nothing says it is not the town
+    (_row("Bilaspur market", BILASPUR, BILASPUR_HINT, outcome="town_fallback", result_type=None, town="Bilaspur"),
+     {("Bilaspur", None): [_res("Bilaspur", BILASPUR_HINT)]}, (), "both_fit"),
     # the night of a tour, between two located nights; the hint is on the other town of that name
     (_row("Bilaspur", BILASPUR, BILASPUR_HINT, result_type="city"),
      {("Bilaspur", None): [_res("Bilaspur", BILASPUR), _res("Bilaspur", BILASPUR_HINT)]},
@@ -254,7 +275,7 @@ def test_the_same_point_and_another_country_move_nothing():
 
 
 @pytest.mark.parametrize("stored,move", [("suburb", True), ("amenity", True), ("city", False), ("unknown", False),
-                                         (None, False)])
+                                         ("district", False), (None, False)])
 def test_a_town_moves_only_from_a_point_that_is_no_town(stored, move):
     row = _row("Maheshwar", MAHESHWAR_WRONG, MAHESHWAR, result_type=stored)
     new = locate.Located(*MAHESHWAR, "India", "geoapify", meta={"result_type": "city", "choice": geomatch.HINT_AGREES})

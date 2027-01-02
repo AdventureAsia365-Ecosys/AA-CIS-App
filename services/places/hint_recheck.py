@@ -23,7 +23,8 @@ logger = structlog.get_logger()
 INCLUDE = "far_from_hint"
 AUDIT_MOVE = "places.relocate.relookup_move"
 STAMP = "hint_recheck"
-_MAYBE_A_TOWN = (None, "", "unknown", "city")      # a stored result type that says nothing against a town's point
+_NO_TYPE = (None, "", "unknown")
+_MAYBE_A_TOWN = (*_NO_TYPE, "city", "district")      # a stored result type that says nothing against a town's point
 
 _COLUMNS = f"""d.id::text AS id, d.name, d.country, d.lat, d.lng, d.located_by, d.geo_status, d.geo_precision,
            d.review_reason, d.geocoder_place_id, d.confidence, d.name_norm, d.locality_norm, d.geocoder_meta,
@@ -142,9 +143,11 @@ async def queue(conn, rows: list[dict], as_of: str, job_id) -> list[dict]:
 def verdict(row: dict, routes: tuple, outcome: locate.Outcome) -> tuple[bool, str]:
     """(move, why). `outcome` passed the whole rule or carries no point. The old point loses only when
       old_not_a_town   it is the area of a town, taken from a shop, a gate or a road with the town's name;
-      old_off_route    no stop of any tour that uses the place is near it, and the new point is on the route;
+      old_off_route    no stop of any tour that uses the place is near it, and the new point is on the route. Only routes
+                       that know the night of the day itself count: the night before or after is often another town;
       town_agrees      it is a suburb, a shop or a road with a town's name, and map search and hint agree on the town
-                       itself (geomatch.hint_agrees: the night of its days is not located).
+                       itself (geomatch.hint_agrees: the night of its days is not located). A point that fits
+                       between two located nights stays.
     Both points on the route is no evidence against the old one: two temples of one name in two cities of a tour. Nor is
     a second town of the same name at the hint: a place stored as a city stays."""
     new = outcome.point
@@ -155,12 +158,15 @@ def verdict(row: dict, routes: tuple, outcome: locate.Outcome) -> tuple[bool, st
     if guards.km(row["lat"], row["lng"], new.lat, new.lng) <= geomatch.radius_km(row["name"]):
         return False, "same_point"
     meta = relocate._meta(row)
-    if meta.get("outcome") == "town_fallback" and meta.get("result_type") not in geomatch.ADMIN_TYPES:
+    kind, old = meta.get("result_type"), (row["lat"], row["lng"])
+    if meta.get("outcome") == "town_fallback" and kind not in _NO_TYPE and kind not in geomatch.ADMIN_TYPES:
         return True, "old_not_a_town"
-    if (guards.on_route(row["lat"], row["lng"], routes, row["name"]) is False
-            and guards.on_route(new.lat, new.lng, routes, row["name"])):
+    known = tuple(r for r in routes if getattr(r, "anchored", True))
+    if guards.on_route(*old, known, row["name"]) is False and guards.on_route(new.lat, new.lng, known, row["name"]):
         return True, "old_off_route"
-    if (new.meta or {}).get("choice") == geomatch.HINT_AGREES and meta.get("result_type") not in _MAYBE_A_TOWN:
+    between = tuple(r for r in routes if len(r) > 1)
+    if ((new.meta or {}).get("choice") == geomatch.HINT_AGREES and kind not in _MAYBE_A_TOWN
+            and not guards.on_route(*old, between, row["name"])):
         return True, "town_agrees"
     return False, "both_fit"
 
