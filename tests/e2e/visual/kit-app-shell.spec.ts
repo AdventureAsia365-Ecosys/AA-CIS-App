@@ -1,8 +1,9 @@
 // tests/e2e/visual/kit-app-shell.spec.ts
-// AA-1297 — the kit AppShell (gallery entries "app-shell" and "bottom-bar") in a real browser: the visual job's per-PR
+// AA-1297 — the kit AppShell (gallery entries "app-shell", "phone-bar" and "bottom-bar") in a real browser: the visual job's per-PR
 // run (a KIT_GALLERY=1 build, no session, no backend) at 1440 and 390:
 //   - the account menu by keyboard and by mouse: focus in, arrow keys, Esc and a pick give the focus back;
 //   - what the width changes: the search box, the crumb, the menu button and the bottom bar; the drawer opens from both;
+//   - the phone's switches, in the bar or in the account menu (the box shows the phone's look at both widths);
 //   - axe on each state.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
@@ -23,7 +24,8 @@ async function open(page: Page) {
 
 async function expectNoAxeFinding(page: Page) {
   const { violations } = await new AxeBuilder({ page })
-    .include('[data-kit-gallery="app-shell"]').include('[data-kit-gallery="bottom-bar"]').analyze();
+    .include('[data-kit-gallery="app-shell"]').include('[data-kit-gallery="phone-bar"]')
+    .include('[data-kit-gallery="bottom-bar"]').analyze();
   expect(violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? '')).map((v) => v.id)).toEqual([]);
 }
 
@@ -70,6 +72,60 @@ test.describe('kit app shell', () => {
     await item('Settings').click();
     await expect(panel).toBeHidden();
     await expect(page, 'the link is followed').toHaveURL(/#kit-gallery-shell-settings$/);
+  });
+
+  test('a phone: the switches in the account menu leave the page name their room, and work by keyboard', async ({ page }) => {
+    await open(page);
+    const bar = (where: string) => page.getByTestId(`kit-gallery-phone-${where}`);
+    const cut = (where: string) =>
+      page.getByTestId(`kit-gallery-phone-${where}-crumb-title`).evaluate((el) => el.scrollWidth - el.clientWidth);
+    await page.evaluate(() => document.fonts.ready);
+    if ((page.viewportSize()?.width ?? 0) >= 768) {   // the gallery's own margins make the box narrower on a phone
+      expect(await cut('bar'), 'in the bar the name is cut').toBeGreaterThan(0);
+      expect(await cut('account')).toBeLessThanOrEqual(0);
+    }
+    await expect(bar('bar').getByTestId('lang-switch')).toBeVisible();
+    await expect(bar('account').getByTestId('lang-switch')).toBeHidden();
+    await expect(bar('account').getByRole('button', { name: /^Theme/ })).toHaveCount(0);
+
+    const account = page.getByTestId('kit-gallery-phone-account-menu');
+    const panel = page.getByTestId('kit-gallery-phone-account-menu-panel');
+    const language = panel.getByRole('group', { name: 'Language' });
+    const theme = panel.getByRole('radiogroup', { name: 'Theme' });
+    await expect(page.getByTestId('kit-gallery-phone-account-menu-theme'), 'no switch in a closed menu').toHaveCount(0);
+    await account.focus();
+    await page.keyboard.press('Enter');
+    await expect(panel.getByRole('menuitem', { name: 'Settings' })).toBeFocused();
+    await expect(panel.getByRole('menu').getByRole('button'), 'a menu holds menu items only').toHaveCount(0);
+    await expect(panel.getByRole('menu').getByRole('radio')).toHaveCount(0);
+    await expect(page.getByTestId('kit-gallery-phone-account-menu-theme')).toBeVisible();
+    await expectNoAxeFinding(page);
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowDown');
+    await expect(panel.getByRole('menuitem', { name: 'Settings' }), 'the arrows stay in the menu').toBeFocused();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Tab');
+    await expect(language.getByRole('button', { name: 'EN' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(theme.getByRole('radio', { name: 'System' })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(theme.getByRole('radio', { name: 'Light' }), 'the arrows choose the theme').toBeChecked();
+    await expect(theme.getByRole('radio', { name: 'Light' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(panel.getByRole('link', { name: 'Terms of use' })).toBeFocused();
+    await language.getByRole('button', { name: 'VI' }).click();
+    const inVietnamese = panel.getByRole('group', { name: 'Ngôn ngữ' }).getByRole('button', { name: 'VI' });
+    await expect(inVietnamese, 'the menu stays open').toHaveAttribute('aria-pressed', 'true');
+    await expect(panel.getByRole('radiogroup', { name: 'Giao diện' })).toBeVisible();
+    await expectNoAxeFinding(page);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(account).toBeFocused();
+
+    // The default: no switch in the menu, seen or named.
+    await page.getByTestId('kit-gallery-phone-bar-menu').click();
+    await expect(page.getByTestId('kit-gallery-phone-bar-menu-panel').getByRole('radiogroup')).toHaveCount(0);
   });
 
   test('the theme switch goes round', async ({ page }) => {

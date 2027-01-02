@@ -72,6 +72,9 @@ async function checkLook(page: Page, name: string) {
   for (const scheme of ["light", "dark"] as const) {
     await page.evaluate((s) => { document.documentElement.dataset.theme = s; }, scheme);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    // A tab changes its colours over 150 ms: axe (and a screenshot) in the middle of that reads a contrast no person sees.
+    await expect.poll(() => page.evaluate(() => document.getAnimations()
+      .filter((a) => a instanceof CSSTransition && a.playState === "running").length)).toBe(0);
     if (process.env.PLACES_SHOTS) await page.screenshot({ path: `${process.env.PLACES_SHOTS}/${name}-${scheme}.png`, fullPage: true });
     const { violations } = await new AxeBuilder({ page }).include("main").analyze();
     expect(violations.filter((v) => ["serious", "critical"].includes(v.impact ?? "")).map((v) => `${scheme} ${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);

@@ -131,6 +131,12 @@ const STATES: State[] = [
     open: (m) => m.getByTestId('kit-gallery-account').click(),
     target: (page) => page.getByTestId('kit-gallery-account-panel'),
   },
+  // AA-1297: the same menu on a phone that has the language and theme switches in it.
+  {
+    id: 'phone-account-menu-open',
+    open: (m) => m.getByTestId('kit-gallery-phone-account-menu').click(),
+    target: (page) => page.getByTestId('kit-gallery-phone-account-menu-panel'),
+  },
   // AA-1295: the same demo after "Compact": the first table is denser, the one with its own `compact` is as before.
   {
     id: 'density-compact',

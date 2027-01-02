@@ -29,13 +29,13 @@
   },
   "files": {
     "AccountMenu.tsx": {
-      "sha256": "0a05e210f735a5ce88feba5c366f5f792caa11989eb20a600125d92303560b44"
+      "sha256": "2ad5f20aba700605bc564731939c945a7d17bb2ebb658de2c19286ba17002a4a"
     },
     "AiNotice.tsx": {
       "sha256": "af757f20fa8d7a65384fdf61c9456983168f2b50ae644199fdd6dfebed7a55b6"
     },
     "AppShell.tsx": {
-      "sha256": "1b7d5ec239438c712f059f5b9dfb1171d66df2c0a4c8f23d0f85e5227a75da4e"
+      "sha256": "88f6dcee09a1f2a588a2356e64dad78a2c22f458e188fc88c34d5c10aa99908a"
     },
     "Badge.tsx": {
       "sha256": "39a8ed8c866822113315f2ee44b3c87207dd01f1a635c461a6f74d40e58bbed0"
@@ -101,7 +101,7 @@
       "sha256": "2623013ef771e6d2e0ae031cdf1e23b7a4c6f7c82af7a7ac3ad436b8ba13ebe6"
     },
     "KitGalleryAppShell.tsx": {
-      "sha256": "ccebb52eddd9127b6a0c8652f582eea918de718ec29c5c8309f9a4ba917a13d8"
+      "sha256": "46d1e6cccf8a74040a6cbd06c32ae3e957aa55f723d6f74d1096d57b35276253"
     },
     "KitGalleryDensity.tsx": {
       "sha256": "b95ea4e71e76e23e11e802eed532211bc93573c868b0e37f2a8c152c7de18e00"
@@ -215,7 +215,7 @@
       "sha256": "c3758c5b8b6d78486067e1c7daa36976c5f94a20120ab22720f9d4616a89d2e4"
     },
     "ShellTopbar.tsx": {
-      "sha256": "ca8cf60a1aba44b6cf9e5d994240e47843deaf3f92c7c77b0fde090a347c1c06"
+      "sha256": "13bd7d53f033deff09ec54b66c27821c1497eb8b1e4839dcc7852d1f0ee3c08e"
     },
     "ShortcutHelp.tsx": {
       "sha256": "bbee829f1dec009d2897865c0d2d3a3a425eb9b7cf20ac45cd711bc889c853bd"
@@ -248,10 +248,10 @@
       "sha256": "b36c67c8db80c2ae0f39002d8049332d3f76a1ca1f21d48eea5cda329bcf06ef"
     },
     "appShell.messages.ts": {
-      "sha256": "7309a4086a9f8bbff8b54a02fbe67b42b2b56a3869ac33cd1705f4135105f9b8"
+      "sha256": "b4b0f21fe4a995da3e62cd72e8564595b2efe28be3bb4bf06e83bdb033e85d9e"
     },
     "appShell.ts": {
-      "sha256": "d698904a02900d8dfe6aa3c45cb488ef4c08745822dd6195b3086c07e044e725"
+      "sha256": "3d2f259409e08e91787566f1a70825a608d315cbb7e5f01f4faaa4cc664f733b"
     },
     "axe-gate.d.mts": {
       "sha256": "afa9eeb70c7cd6d38f0f1d3b073d83d6aa7c61fe594f8cd38c020d3da65f912e"
@@ -371,7 +371,7 @@
       "sha256": "5e34a3e20763ec62bbeaa0c65df1ff83c74eb16277b9578b64ce41abe3d11f73"
     },
     "kitGalleryAppShell.messages.ts": {
-      "sha256": "75bbd2aa9b6d4d60f22c0202c6b3e7939949658b56bdf9ed7c2c27e7af3ad810"
+      "sha256": "abc110ac0a8b91d847f0b3882a61260623620af678ebb9d45702db269d91e487"
     },
     "kitGalleryDensity.messages.ts": {
       "sha256": "3667a7d706ec6a745900296ae571cd3e60d8ce442d4b7f3c6f772c4ba298fb8b"
