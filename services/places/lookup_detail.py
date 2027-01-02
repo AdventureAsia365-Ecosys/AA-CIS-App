@@ -16,6 +16,15 @@ from typing import Iterable, Optional
 
 RULE_VERSION = "aa1495.1"      # raise it when a rule change can answer a name that was refused before
 MAX_SEEN = 3      # technical-constant: what fits the 500 characters of last_error beside the rest
+NON_PLACE = "non_place"        # name_filter: the text is no place, so it is never asked and never a finding
+# The other reason words of a name that ran out of tries (locate, guards.point_ok), in words. Any other text is an error.
+_OTHER_WORDS = {
+    **dict.fromkeys(("outside_country_bbox", "outside_country_polygon", "out_of_range", "no_point"),
+                    "The lookup put this place outside the country, and no map search confirmed another point."),
+    "unknown_country": "The lookup gave a country that could not be read.",
+    **dict.fromkeys(("missing_in_answer", "malformed_answer"), "The lookup gave no usable answer for this name."),
+}
+_KEPT = ("unconfirmed_by_geocoder", "unknown_to_model")      # the final refusals: these keep their evidence
 _RESERVED = re.compile(r"[:;,/|=\s]+")
 _SEEN_RE = re.compile(r"^(?P<name>.*) (?P<type>[a-z][a-z_]*) (?P<why>[a-z_]+)"
                       r"(?: (?P<km>\d+)km)?(?: hint (?P<hint>\d+)km)?$")
@@ -107,13 +116,16 @@ def _candidate_words(text: str) -> Optional[str]:
 
 def in_words(last_error: Optional[str]) -> str:
     """One or two plain sentences for the person who reads Places > To fix."""
+    word = reason_of(last_error)
+    if last_error and word not in _KEPT:
+        return _OTHER_WORDS.get(word, "The lookup failed before this place could be checked.")
     d = parse(last_error)
     if "v" not in d:
         return "Looked up before the reasons were kept."
     seen = [w for w in map(_candidate_words, filter(None, d.get("seen", "").split(" | "))) if w]
     if seen:
         out = f"The map search found: {'; '.join(seen)}."
-    elif reason_of(last_error) == "unknown_to_model" and d.get("stops") == "0":
+    elif word == "unknown_to_model" and d.get("stops") == "0":
         return "The place is not known, and no night near this day is on the map yet to check a search against."
     else:
         out = "The map search found nothing with this name."

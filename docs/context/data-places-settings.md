@@ -231,7 +231,7 @@
   `geo.place_name.last_error` (`services/places/lookup_detail.py`: rule version, route hash, model point, candidates
   with distances); the model's point is evidence there, never a place's point. Refused and unknown names are asked again
   by `POST /admin/places/relocate` mode `relookup` (`services/places/relookup.py`: one country or `tour_ids`; the report
-  makes no call and shows the most it can cost; `confirm` puts back only the report's names and queues `place_geocode`;
+  makes no call and shows the cost of one try; `confirm` puts back only the report's names and queues `place_geocode`;
   a name today's rule already refused against the same stops is left out; audit `places.relocate.relookup`; settings
   `cis.places.relookup_max_names`, `cis.places.relookup_max_tours`, read by `services/places/policy.py`).
   Existing model-placed rows are re-located by the job kind `place_relocate` (`POST /admin/places/relocate`, dry run
@@ -305,7 +305,7 @@
   merged id to its keeper (TripPlanner answers 301). `place_extract` maps a tour's in-tour duplicates with the same
   decision, rules band only (`dedupe.in_tour_remap`). `services/places/validity.py` is the deterministic report (reason codes V1 duration / V2 same place / V3
   not a pin / V4 day text / V5 a name with no point (AA-1495: `place_not_confirmed`, `place_not_known`, the kept reason
-  in words; outside the gate); V2 is `dedupe.decide`: `near_duplicate` = an auto_merge pair not merged yet,
+  in words, every `unknown` name but `non_place:*`) / V6 a pin to check (`partial_route`); V5 and V6 are outside the gate; V2 is `dedupe.decide`: `near_duplicate` = an auto_merge pair not merged yet,
   `possible_duplicate` = a model-band pair, informational), run after every
   `tour_graph_build` (counts in `geo.graph_build.stats.validity`) and on `/admin/places` (To fix,
   the default tab, opened on what blocks the map with `gate=true`, AA-1314, and Coverage; `GET /admin/places/validity|coverage`, `POST /admin/places/validity/fix` dry run by default, apply

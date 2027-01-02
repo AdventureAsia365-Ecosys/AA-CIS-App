@@ -44,9 +44,9 @@ type Fix = { body: FixBody; result: FixResult };
 /** The query key of every read of the Places page: the Refresh button and an applied fix read them again. */
 export const PLACES_KEY = "admin-places";
 
-const CHECK_LABEL: Record<string, "checkDuration" | "checkSamePlace" | "checkNotAPin" | "checkDayText" | "checkNotLocated"> = {
+const CHECK_LABEL: Record<string, "checkDuration" | "checkSamePlace" | "checkNotAPin" | "checkDayText" | "checkNotLocated" | "checkPinToCheck"> = {
   duration: "checkDuration", same_place: "checkSamePlace", not_a_pin: "checkNotAPin", day_text: "checkDayText",
-  not_located: "checkNotLocated",
+  not_located: "checkNotLocated", pin_to_check: "checkPinToCheck",
 };
 // the fix each reason can take (POST /admin/places/validity/fix `check`)
 const FIX_OF: Record<string, string> = {

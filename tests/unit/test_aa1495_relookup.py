@@ -231,6 +231,11 @@ def test_the_route_hash_follows_the_stops_only():
      "The map search found nothing with this name. No night near this day is on the map yet."),
     ("unknown_to_model:v=a;rt=b;stops=0;anchored=0",
      "The place is not known, and no night near this day is on the map yet to check a search against."),
+    ("outside_country_bbox", "The lookup put this place outside the country, and no map search confirmed another point."),
+    ("unknown_country:Zed", "The lookup gave a country that could not be read."),
+    ("malformed_answer", "The lookup gave no usable answer for this name."),
+    ("geoapify: HTTP 500", "The lookup failed before this place could be checked."),
+    (None, "Looked up before the reasons were kept."),
     ("unknown_to_model:v=a;rt=b;stops=2;anchored=1", "The map search found nothing with this name."),
 ])
 def test_the_reason_in_words(stored, words):
@@ -255,7 +260,31 @@ def test_an_unknown_name_is_one_finding_and_blocks_nothing():
     after = validity.summarize(tours, items)
     assert after["catalog"]["gate"] == before["catalog"]["gate"] and after["catalog"]["gate"]["pass"]
     assert after["catalog"]["checks"]["not_located"]["items"] == 2
-    assert set(validity.NOT_LOCATED) == set(relookup.REASONS.values()) == set(locate.FINAL_REASONS)
+    assert set(relookup.REASONS.values()) - {relookup.OTHER} == set(locate.FINAL_REASONS)
+
+
+@pytest.mark.parametrize("stored,group", [
+    ("unconfirmed_by_geocoder:strict=kind", "unconfirmed_by_geocoder"), ("unknown_to_model", "unknown_to_model"),
+    ("outside_country_polygon", "other"), ("unknown_country:Zed", "other"), ("locate: timeout", "other"),
+    (None, "other"), ("non_place:generic", None)])
+def test_every_reason_but_a_non_place_can_be_asked_again(stored, group):
+    assert relookup.group_of(stored) == group
+
+
+def test_a_town_accepted_on_a_partial_route_is_a_pin_to_check_and_blocks_nothing():
+    tours = [{"source_id": "s1", "tour_id": "s1", "title": "s1", "country": "Zedland", "duration_raw": "2 days",
+              "itinerary": "Day 1 — Velmora\nVelmora.\nDay 2 — Velmora\nVelmora and Kelda."}]
+
+    def comp(day, n, dest, reason):
+        return {"source_id": "s1", "day_index": day, "name": n, "name_norm": n.lower(), "destination_id": dest,
+                "destination_name": n, "country": "Zedland", "lat": 10.0 + day, "lng": 50.0, "precision": "point",
+                "review_reason": reason, "result_type": "city"}
+    items = validity.evaluate(tours, [comp(2, "Velmora", "d1", "partial_route"), comp(1, "Velmora", "d1", "partial_route"),
+                                      comp(2, "Kelda", "d2", "centroid_fallback")])
+    (item,) = [i for i in items if i.check == "pin_to_check"]
+    assert (item.reason, item.day, item.names, item.destination_ids) == ("partial_route", 1, ["Velmora"], ["d1"])
+    assert "11.000, 50.000" in item.detail
+    assert validity.summarize(tours, items)["catalog"]["gate"]["pass"]
 
 
 # ── the request ─────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -36,8 +36,11 @@ explicitly — cis_app's RLS policies are USING (true)):
      no_day_text             the component's day has no canonical day block
      day_text_not_naming     the day block does not name the component
   V5 a place or a night with no point (AA-1495), one finding per tour and name, the kept reason in words as its detail:
-     place_not_confirmed     the map search did not confirm the place (geo.place_name unconfirmed_by_geocoder)
      place_not_known         the place is not known (geo.place_name unknown_to_model)
+     place_not_confirmed     every other reason a name is `unknown` (not confirmed, outside its country, no usable
+                             answer, a failed call); only a text that is no place (`non_place:*`) is left out
+  V6 a pin to check (AA-1495), one finding per tour and place:
+     partial_route           a town accepted away from the known nights (review_reason partial_route): a person reads it
 """
 from __future__ import annotations
 
@@ -49,21 +52,20 @@ from typing import Iterable, Optional
 
 from services.content_generation import day_parse
 from services.places import days as days_mod
-from services.places import dedupe, geomatch, lookup_detail
+from services.places import dedupe, geomatch, locate, lookup_detail
 
 MASTER_TENANT_ID = "00000000-0000-0000-0000-000000000001"
 
-V1, V2, V3, V4, V5 = "duration", "same_place", "not_a_pin", "day_text", "not_located"
-CHECKS = (V1, V2, V3, V4, V5)
+V1, V2, V3, V4, V5, V6 = "duration", "same_place", "not_a_pin", "day_text", "not_located", "pin_to_check"
+CHECKS = (V1, V2, V3, V4, V5, V6)
 REASONS = {
     V1: ("ranged_heading", "missing_day_numbers", "duration_text_vs_days", "extra_days"),
     V2: ("same_destination_names", "near_duplicate", "possible_duplicate"),
     V3: ("linear_feature", "area_feature", "linear_without_shape"),
     V4: ("no_day_text", "day_text_not_naming"),
     V5: ("place_not_confirmed", "place_not_known"),
+    V6: ("partial_route",),
 }
-# geo.place_name.last_error's reason word -> the V5 reason
-NOT_LOCATED = {"unconfirmed_by_geocoder": "place_not_confirmed", "unknown_to_model": "place_not_known"}
 
 # The pre-flip gate (Done-when 3: no duplicate pin, no trail pin on the map): only the findings a map viewer sees and
 # the validity fix clears. near_duplicate (two pins of one place) clears with the duplicate fix; linear_feature with
@@ -73,7 +75,7 @@ NOT_LOCATED = {"unconfirmed_by_geocoder": "place_not_confirmed", "unknown_to_mod
 # Informational, never blocking: same_destination_names (one destination, several spellings — one pin; it is what a
 # near_duplicate turns into once the in-tour dedupe or the fix points the spellings at the keeper, e.g. Kuang Si),
 # V1 duration and V4 day text (content defects with their own fixes, not a map defect); V5 (a missing pin, not a
-# wrong one).
+# wrong one) and V6 (a pin two sources agree on).
 GATE_REASONS = ("near_duplicate", "linear_feature", "area_feature", "linear_without_shape")
 # geo.place_shape statuses TripPlanner draws as a line (approximate: dashed, labelled "approximate route")
 DRAWN_SHAPE_STATUSES = ("ok", "manual", "approximate")
@@ -271,8 +273,21 @@ def not_located_items(base: dict, names: list[dict]) -> list[Item]:
     first: dict[tuple, dict] = {}
     for n in sorted(names, key=lambda x: (int(x["day_index"]), x["name"])):
         first.setdefault((n["name_norm"], n["country_norm"], n["locality_norm"]), n)
-    return [Item(V5, NOT_LOCATED[lookup_detail.reason_of(n["last_error"])], day=int(n["day_index"]),
-                 names=[n["name"]], detail=lookup_detail.in_words(n["last_error"]), **base) for n in first.values()]
+    return [Item(V5, "place_not_known" if lookup_detail.reason_of(n["last_error"]) == locate.REASON_NULL
+                 else "place_not_confirmed", day=int(n["day_index"]), names=[n["name"]],
+                 detail=lookup_detail.in_words(n["last_error"]), **base) for n in first.values()]
+
+
+def partial_route_items(base: dict, comps: list[dict]) -> list[Item]:
+    """V6 of one tour: one finding per place, on the first day that uses it."""
+    first: dict[str, dict] = {}
+    for c in sorted(comps, key=lambda x: (int(x["day_index"]), x["name"])):
+        if c.get("review_reason") == locate.REVIEW_PARTIAL_ROUTE and c.get("destination_id"):
+            first.setdefault(str(c["destination_id"]), c)
+    return [Item(V6, "partial_route", day=int(c["day_index"]), names=[c.get("destination_name") or c["name"]],
+                 destination_ids=[d], detail=f"Two sources agree on the point {float(c['lat']):.3f}, "
+                 f"{float(c['lng']):.3f}, but it is far from the nights that were on the map.", **base)
+            for d, c in first.items()]
 
 
 def _by_source(rows: Iterable[dict]) -> dict[str, list[dict]]:
@@ -357,6 +372,7 @@ def evaluate(tours: list[dict], components: list[dict], unlocated: Iterable[dict
                                   destination_ids=[str(c["destination_id"])] if c.get("destination_id") else [],
                                   **base))
         items.extend(not_located_items(base, missing.get(t["source_id"], [])))
+        items.extend(partial_route_items(base, comps))
     return items
 
 
@@ -437,7 +453,7 @@ UNLOCATED_SQL = """
     SELECT u.source_id, u.day_index, pn.display_name AS name, pn.name_norm, pn.country_norm, pn.locality_norm,
            pn.last_error
       FROM u JOIN geo.place_name pn ON (pn.name_norm, pn.country_norm, pn.locality_norm) = (u.n, u.c, u.l)
-     WHERE pn.status = 'unknown' AND split_part(pn.last_error, ':', 1) = ANY($2::text[])
+     WHERE pn.status = 'unknown' AND split_part(COALESCE(pn.last_error, ''), ':', 1) <> 'non_place'
 """
 
 
@@ -450,7 +466,7 @@ async def load(conn, country: Optional[str] = None) -> tuple[list[dict], list[di
         tours = [dict(r) for r in await conn.fetch(LIVE_TOURS_SQL, MASTER_TENANT_ID, country)]
         sources = sorted({t["source_id"] for t in tours})
         comps = [dict(r) for r in await conn.fetch(COMPONENTS_SQL, sources)] if sources else []
-        names = [dict(r) for r in await conn.fetch(UNLOCATED_SQL, sources, sorted(NOT_LOCATED))] if sources else []
+        names = [dict(r) for r in await conn.fetch(UNLOCATED_SQL, sources)] if sources else []
     return tours, comps, names
 
 

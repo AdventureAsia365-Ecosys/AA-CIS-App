@@ -5,8 +5,9 @@ A refused name is closed on its first try (locate.FINAL_REASONS). It is worth as
 the stops near its days are located now. This module only selects, reports and puts names back to `pending`;
 place_geocode then does the work: join to known places, model, geocoder, guards, relink, graph, budget, daily credits.
 
-- Takes: status `unknown`, reason `unconfirmed_by_geocoder` or `unknown_to_model`, still waited for by an unlinked place
-  or night. Never `non_place:*` and never `suspect` (the hide policy owns those).
+- Takes: status `unknown` with any reason but `non_place:*`, still waited for by an unlinked place or night: the same
+  names Places > To fix lists, so a name asked again that ends in another reason can be asked once more. Never `suspect`
+  (the hide policy owns those).
 - Leaves out a name the rule of today already refused against the stops it has today (lookup_detail), unless `again`.
 - Report first (no call, no write). A confirm writes only the names of its report that nothing touched since.
 - Undo: the audit rows keep each name's status, last_error and tries as they were."""
@@ -25,10 +26,20 @@ from services.places.names import country_norm
 MODE = "relookup"
 RULE_VERSION = lookup_detail.RULE_VERSION
 AUDIT_ACTION = "places.relocate.relookup"
-# the payload's `include` values -> the reason word of geo.place_name.last_error
-REASONS = {"unconfirmed": locate.REASON_UNCONFIRMED, "unknown_to_model": locate.REASON_NULL}
+OTHER = "other"      # a point outside the country, an unreadable country, no usable answer, a failed call
+# the payload's `include` values -> the reason word of geo.place_name.last_error (OTHER: every word but these two)
+REASONS = {"unconfirmed": locate.REASON_UNCONFIRMED, "unknown_to_model": locate.REASON_NULL, "other": OTHER}
 PRICE_DAYS = 30      # technical-constant: the window the price estimate averages over, no limit
-SPLIT_NOTE = "an answer that cannot be read is asked again as two halves: up to 2 more model calls per call"
+SPLIT_NOTE = ("an answer that cannot be read is asked again as two halves: up to 2 more model calls per call; a name "
+              "with no usable answer is asked again on up to 2 later days")
+
+
+def group_of(last_error: Optional[str]) -> Optional[str]:
+    """The REASONS value of a stored reason; None for a text that is no place."""
+    word = lookup_detail.reason_of(last_error)
+    if word == lookup_detail.NON_PLACE:
+        return None
+    return word if word in (locate.REASON_UNCONFIRMED, locate.REASON_NULL) else OTHER
 
 
 def include_list(value) -> list[str]:
@@ -78,7 +89,7 @@ async def _tour_keys(conn, tour_ids: list[str]) -> tuple[list[tuple], list[str]]
 def _by_reason(rows: list[dict]) -> dict[str, int]:
     out = dict.fromkeys(REASONS.values(), 0)
     for r in rows:
-        out[lookup_detail.reason_of(r["last_error"])] += 1
+        out[group_of(r["last_error"])] += 1
     return out
 
 
@@ -137,7 +148,7 @@ async def report(conn, sel: dict) -> dict:
     wanted = {REASONS[i] for i in sel["include"]}
     rows = [r for r in await known_join.unknown_names(
                 conn, country=country_norm(sel["country"]) if sel["country"] else None, keys=keys)
-            if r["uses"] and lookup_detail.reason_of(r["last_error"]) in wanted]
+            if r["uses"] and group_of(r["last_error"]) in wanted]
     routes = await store.route_anchors(conn, [_key(r) for r in rows])
     done = [] if sel["again"] else [r for r in rows if lookup_detail.refused_by_current_rule(
         r["last_error"], routes.get(_key(r), ()))]
@@ -156,7 +167,7 @@ async def report(conn, sel: dict) -> dict:
         "joins_known_free": len(joins), "already_looked_up": {"names": len(done), "by_reason": _by_reason(done)},
         "capped": capped, "estimate": await _estimate(conn, paid),
         "rows": [{"key": list(_key(r)), "name": r["display_name"],
-                  "reason": lookup_detail.reason_of(r["last_error"]), "uses": r["uses"],
+                  "reason": lookup_detail.reason_of(r["last_error"]) or OTHER, "uses": r["uses"],
                   "route": bool(routes.get(_key(r)))} for r in todo]}
 
 
@@ -168,8 +179,8 @@ _REOPEN_SQL = """
          was AS (SELECT pn.name_norm, pn.country_norm, pn.locality_norm, pn.display_name, pn.status, pn.last_error,
                         pn.tries
                    FROM geo.place_name pn JOIN k ON (pn.name_norm, pn.country_norm, pn.locality_norm) = (k.n, k.c, k.l)
-                  WHERE pn.status = 'unknown' AND split_part(pn.last_error, ':', 1) = ANY($4::text[])
-                    AND pn.updated_at <= $5::text::timestamptz
+                  WHERE pn.status = 'unknown' AND split_part(COALESCE(pn.last_error, ''), ':', 1) <> 'non_place'
+                    AND pn.updated_at <= $4::text::timestamptz
                     FOR UPDATE OF pn)
     UPDATE geo.place_name pn SET status = 'pending', tries = 0, next_retry_at = now(), updated_at = now()
       FROM was WHERE (pn.name_norm, pn.country_norm, pn.locality_norm)
@@ -184,8 +195,7 @@ async def _confirm(pool, sel: dict, rep: dict, *, actor: str, job_id, dry_run_jo
     async with pool.acquire() as conn:
         async with conn.transaction():
             await store.lock_destinations(conn)
-            rows = await conn.fetch(_REOPEN_SQL, *store._keys_arrays(keys), [REASONS[i] for i in sel["include"]],
-                                    rep["as_of"])
+            rows = await conn.fetch(_REOPEN_SQL, *store._keys_arrays(keys), rep["as_of"])
             names = [{"key": [r["name_norm"], r["country_norm"], r["locality_norm"]], "name": r["display_name"],
                       "was": {"status": r["was_status"], "last_error": r["was_error"], "tries": r["was_tries"]}}
                      for r in rows]

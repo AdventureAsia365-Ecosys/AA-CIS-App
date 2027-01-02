@@ -103,7 +103,7 @@ async def test_report_then_confirm_then_nothing_left(env):
     await e["night"](1, "Veldmoor", await e["town"]("Veldmoor", 10.0, 50.0))
     for n, err, st in (("Ostrand", "unconfirmed_by_geocoder:strict=kind", "unknown"), ("Brack", "unknown_to_model", "unknown"),
                        ("ger camp", "non_place:generic", "unknown"), ("Hidden Bay", "unconfirmed_by_geocoder", "suspect"),
-                       ("Kelda", "missing_in_answer", "unknown"), ("Gone", "unconfirmed_by_geocoder", "unknown")):
+                       ("Kelda", "outside_country_bbox", "unknown"), ("Gone", "unconfirmed_by_geocoder", "unknown")):
         await e["name"](n, err, st)
         if n != "Gone":                     # no tour has it any more
             await e["place"](2, n)
@@ -113,10 +113,11 @@ async def test_report_then_confirm_then_nothing_left(env):
 
     rep = await relookup.run(e["pool"], sel=_sel(e), confirm=False)
     assert [(r["name"], r["reason"], r["uses"], r["route"]) for r in rep["rows"]] == [
-        ("Brack", "unknown_to_model", 2, True), ("Ostrand", "unconfirmed_by_geocoder", 1, True)]
-    assert (rep["names"], rep["uses"], rep["tours"], rep["with_route"], rep["capped"]) == (2, 3, 1, 2, 0)
-    assert rep["by_reason"] == {"unconfirmed_by_geocoder": 1, "unknown_to_model": 1}
-    assert rep["estimate"]["model_calls"] == 1 and rep["estimate"]["geoapify_credits_max"] == 8
+        ("Brack", "unknown_to_model", 2, True), ("Kelda", "outside_country_bbox", 1, True),
+        ("Ostrand", "unconfirmed_by_geocoder", 1, True)]
+    assert (rep["names"], rep["uses"], rep["tours"], rep["with_route"], rep["capped"]) == (3, 4, 1, 3, 0)
+    assert rep["by_reason"] == {"unconfirmed_by_geocoder": 1, "unknown_to_model": 1, "other": 1}
+    assert rep["estimate"]["model_calls"] == 1 and rep["estimate"]["geoapify_credits_max"] == 12
     assert (await e["status"]("Ostrand"))["status"] == "unknown" and await e["pool"].fetchval(jobs) == n_jobs
     one = await relookup.run(e["pool"], sel=_sel(e, include=["unconfirmed"]), confirm=False)
     assert [r["name"] for r in one["rows"]] == ["Ostrand"]
@@ -127,23 +128,24 @@ async def test_report_then_confirm_then_nothing_left(env):
     wrong = await relookup.run(e["pool"], sel=_sel(e, again=True), confirm=True, dry_run_job=job)
     assert wrong["status"] == "refused_no_report"
     done = await relookup.run(e["pool"], sel=_sel(e), confirm=True, dry_run_job=job, actor="admin:t", job_id="j1")
-    assert (done["names"], done["not_written"]) == (2, 0) and done["geocode_job"]
+    assert (done["names"], done["not_written"]) == (3, 0) and done["geocode_job"]
     got = {n: (await e["status"](n))["status"] for n in ("Ostrand", "Brack", "Later", "ger camp", "Hidden Bay", "Kelda", "Gone")}
     assert got == {"Ostrand": "pending", "Brack": "pending", "Later": "unknown", "ger camp": "unknown",
-                   "Hidden Bay": "suspect", "Kelda": "unknown", "Gone": "unknown"}
+                   "Hidden Bay": "suspect", "Kelda": "pending", "Gone": "unknown"}
     assert (await e["status"]("Ostrand"))["tries"] == 0
     log = await e["pool"].fetch("SELECT details FROM acp_shared.audit_log WHERE resource_id = $1 AND action = $2",
                                 f"relookup:{e['country']}:j1", relookup.AUDIT_ACTION)
     assert {n["name"]: n["was"] for r in log for n in json.loads(r["details"])["names"]} == {
         "Ostrand": {"status": "unknown", "last_error": "unconfirmed_by_geocoder:strict=kind", "tries": 2},
-        "Brack": {"status": "unknown", "last_error": "unknown_to_model", "tries": 2}}
+        "Brack": {"status": "unknown", "last_error": "unknown_to_model", "tries": 2},
+        "Kelda": {"status": "unknown", "last_error": "outside_country_bbox", "tries": 2}}
 
     # refused again meanwhile: the same confirm does not pay for it twice
     async with e["pool"].acquire() as c:
         await store.mark_name(c, (name_norm("Ostrand"), name_norm(e["country"]), ""), error="unconfirmed_by_geocoder",
                               final=True)
     again = await relookup.run(e["pool"], sel=_sel(e), confirm=True, dry_run_job=job, actor="admin:t", job_id="j2")
-    assert (again["names"], again["not_written"]) == (0, 2)
+    assert (again["names"], again["not_written"]) == (0, 3)
 
 
 @pytest.mark.asyncio
@@ -226,11 +228,50 @@ async def test_a_whole_pass_links_places_and_nights_and_the_rest_waits(env, monk
 
     # the name is in the work queue with its reason
     async with pool.acquire() as c:
-        rows = [dict(r) for r in await c.fetch(validity.UNLOCATED_SQL, [e["source"]], sorted(validity.NOT_LOCATED))]
+        rows = [dict(r) for r in await c.fetch(validity.UNLOCATED_SQL, [e["source"]])]
     base = {"country": e["country"], "source_id": e["source"], "tour_id": e["tour"], "title": "T"}
     (item,) = validity.not_located_items(base, rows)
     assert (item.reason, item.names, item.day) == ("place_not_confirmed", ["Brack"], 2)
     assert item.detail == "The map search found: Brack (district) has the name but is not the place itself."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer,bad,stored,words", [
+    ([60.0, 51.0, "X"], "outside_country_polygon", "outside_country_polygon", "The lookup put this place outside"),
+    ([60.0, 51.0, "Nowhere at all"], None, "unknown_country:Nowhere at all", "The lookup gave a country that could not"),
+    (None, None, "missing_in_answer", "The lookup gave no usable answer")])
+async def test_a_name_asked_again_that_ends_in_another_reason_stays_in_reach(env, monkeypatch, answer, bad, stored,
+                                                                             words):
+    e, pool = env, env["pool"]
+    real = store.due_names
+
+    async def only_ours(conn, _limit):
+        return [r for r in await real(conn, 5000) if r["country"] == e["country"]]
+    monkeypatch.setattr(store, "due_names", only_ours)
+    monkeypatch.setattr(locate.guards, "point_ok", lambda *_a: bad)
+    if stored.startswith("outside"):
+        monkeypatch.setattr(locate.guards, "lenient_country", lambda _t: e["country"])
+    await e["name"]("Ostrand")
+    await e["place"](1, "Ostrand")
+
+    async def generate(_system, _user):
+        return json.dumps({"Ostrand": answer} if answer else {"Somewhere": None})
+    rep = await relookup.run(pool, sel=_sel(e), confirm=False)
+    await relookup.run(pool, sel=_sel(e), confirm=True, dry_run_job=await e["finished"](rep), job_id="o1")
+    for _ in range(3):           # three tries, one a day
+        await pool.execute("UPDATE geo.place_name SET next_retry_at = now() WHERE country_norm = $1",
+                           name_norm(e["country"]))
+        await pipeline.geocode_pending(pool, generate, _Map({}, e["country"]), limit=10)
+    row = await e["status"]("Ostrand")
+    assert (row["status"], row["last_error"], row["d"]) == ("unknown", stored, None)
+
+    async with pool.acquire() as c:
+        rows = [dict(r) for r in await c.fetch(validity.UNLOCATED_SQL, [e["source"]])]
+    (item,) = validity.not_located_items({"country": e["country"], "source_id": e["source"], "tour_id": e["tour"],
+                                          "title": "T"}, rows)
+    assert (item.reason, item.names) == ("place_not_confirmed", ["Ostrand"]) and item.detail.startswith(words)
+    for sel in (_sel(e), _sel(e, include=["other"])):
+        assert [r["name"] for r in (await relookup.run(pool, sel=sel, confirm=False))["rows"]] == ["Ostrand"]
 
 
 @pytest.mark.asyncio

@@ -25,12 +25,13 @@ test("the chips count the findings of the report, for the picked country", () =>
   assert.equal(bucketOf(summary, "Nowhere"), summary.catalog);
 });
 
-test("a place with no point has its own chips, outside what blocks the map", () => {
+test("a place with no point and a pin to check have their own chips, outside what blocks the map", () => {
   const b = bucket(4, 3, 5);
   b.checks.not_located = { items: 8, tours: 2, reasons: { place_not_confirmed: 6, place_not_known: 2 } };
+  b.checks.pin_to_check = { items: 1, tours: 1, reasons: { partial_route: 1 } };
   assert.deepEqual(queueChips(b).map((c) => [c.scope, c.count]), [["gate", 7], ["reason:near_duplicate", 4], ["reason:linear_feature", 3],
-    ["reason:place_not_confirmed", 6], ["reason:place_not_known", 2], ["all", 20]]);
-  assert.deepEqual(["gate", "reason:near_duplicate", "reason:place_not_known", "all"].map((s) => blocksMap(s, b)), [true, true, false, false]);
+    ["reason:place_not_confirmed", 6], ["reason:place_not_known", 2], ["reason:partial_route", 1], ["all", 21]]);
+  assert.deepEqual(["gate", "reason:near_duplicate", "reason:place_not_known", "reason:partial_route", "all"].map((s) => blocksMap(s, b)), [true, true, false, false, false]);
 });
 
 test("the queue asks for what blocks the map; a reason chip and all findings ask for theirs", () => {
@@ -53,7 +54,7 @@ test("every reason code of the API has a label and a what-to-do in English and V
   const py = readFileSync(new URL("../../services/places/validity.py", import.meta.url), "utf8");
   const block = py.slice(py.indexOf("REASONS = {"), py.indexOf("}", py.indexOf("REASONS = {")));
   const codes = [...block.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
-  assert.equal(codes.length, 14);
+  assert.equal(codes.length, 15);
   const texts = readFileSync(new URL("../app/admin/places/queue.messages.ts", import.meta.url), "utf8");
   for (const code of codes) {
     assert.equal([...texts.matchAll(new RegExp(`^    ${code}: "`, "gm"))].length, 4, `${code}: label and to-do, EN and VI`);
