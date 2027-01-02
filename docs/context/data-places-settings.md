@@ -242,7 +242,7 @@
   Places already on the map are only reported (V6 `far_from_hint`), since either point can be the wrong one. `relookup`
   with `include: ["far_from_hint"]` (off by default, report first) asks them again without a model call
   (`services/places/hint_recheck.py`, run by `place_geocode` after the names): a point moves only to an answer that
-  passes the whole rule and on evidence against the old one (not a town, off the route, or a town both sources name);
+  passes the whole rule and on evidence against the old one (not a town, off the route, or a suburb / shop / road where both sources name a town);
   else the place is left as it is, stamped `geocoder_meta.hint_recheck`. Each move keeps the old point in the audit row
   `places.relocate.relookup_move`.
   Existing model-placed rows are re-located by the job kind `place_relocate` (`POST /admin/places/relocate`, dry run

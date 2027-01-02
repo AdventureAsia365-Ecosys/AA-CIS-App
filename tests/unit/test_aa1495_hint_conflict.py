@@ -21,6 +21,7 @@ KOCHI, KOCHI_ROAD = (9.94, 76.26), (9.62, 76.33)
 CHICKEN, CHIANG_MAI, KRABI = (7.92, 98.93), (18.78, 98.99), (8.06, 98.92)
 UDAIPUR, LAKE_PALACE, LAKE_PALACE_HINT = (24.58, 73.69), (24.575, 73.68), (24.58, 74.58)
 BUNDI, TARAGARH, TARAGARH_HINT = (25.44, 75.64), (25.45, 75.64), (25.45, 74.63)
+BILASPUR, BILASPUR_HINT = (31.34, 76.76), (22.08, 82.14)          # two towns of one name, 1,121 km apart
 INDORE, UJJAIN, GOPAL, GOPAL_HINT = (22.72, 75.86), (23.18, 75.78), (22.72, 75.85), (23.18, 75.78)
 
 
@@ -142,6 +143,22 @@ async def test_one_more_search_near_the_hint_finds_the_place_that_fits_both(look
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["Kal Bhairava", "Rankoth Vehera", "Kal Bhairava Temple"])
+async def test_the_search_near_the_hint_finds_a_site_whose_name_has_no_site_word(lookup, name):
+    page = {(name, None): [_res(name, INDORE, "amenity")], (name, "near"): [_res(name, UJJAIN, "amenity")]}
+    out, calls = await lookup(name, UJJAIN, None, page, (_route(INDORE), _route(UJJAIN)))
+    assert (out.point.lat, out.point.lng) == UJJAIN and calls[-1] == (name, "near")
+    item = locate.Item((name,), name, "India")
+    assert len(calls) == relookup.credits_max(item, True, has_town=False)
+
+
+@pytest.mark.parametrize("settlement,kind", [(False, None), (True, gc.TOWN_TYPE)])
+def test_only_the_town_fallback_asks_near_the_hint_for_towns(settlement, kind):
+    steps = gc._steps([("Velmora", "Velmora")], town_search=True, settlement=settlement)
+    assert gc._near_step(steps, DELHI, settlement) == ("Velmora", "Velmora", kind, DELHI)
+
+
+@pytest.mark.asyncio
 async def test_a_refusal_keeps_both_points(lookup):
     page = {("Taj Lake Palace", None): [_res("Taj Lake Palace", LAKE_PALACE, "amenity")]}
     out, calls = await lookup("Taj Lake Palace", LAKE_PALACE_HINT, None, page, (_route(UDAIPUR),))
@@ -182,7 +199,7 @@ ROAD = {"outcome": "town_fallback", "result_type": "street", "town": "Kochi"}
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("row,page,routes,why", [
-    (_row("Maheshwar", MAHESHWAR_WRONG, MAHESHWAR), MAHESHWAR_MAP, (_route((24.58, 76.17), own=False),), "town_agrees"),
+    (_row("Maheshwar", MAHESHWAR_WRONG, MAHESHWAR, result_type="suburb"), MAHESHWAR_MAP, (_route((24.58, 76.17), own=False),), "town_agrees"),
     # its town is right now, so the fort's old point is off the route
     (_row("Maheshwar Fort", MAHESHWAR_WRONG, MAHESHWAR, outcome="town_fallback", result_type="suburb", town="Maheshwar"),
      MAHESHWAR_MAP, (_route(MAHESHWAR),), "old_off_route"),
@@ -213,6 +230,13 @@ async def test_a_wrong_point_is_moved(geo, row, page, routes, why):
     (_row("Gopal Mandir", GOPAL, GOPAL_HINT), {("Gopal Mandir", None): [_res("Gopal Mandir", UJJAIN, "amenity")]}, (),
      "both_fit"),
     (_row("Gopal Mandir", GOPAL, GOPAL_HINT), {}, (_route(INDORE),), "unconfirmed_by_geocoder"),
+    # the night of a tour, between two located nights; the hint is on the other town of that name
+    (_row("Bilaspur", BILASPUR, BILASPUR_HINT, result_type="city"),
+     {("Bilaspur", None): [_res("Bilaspur", BILASPUR), _res("Bilaspur", BILASPUR_HINT)]},
+     (_route((31.10, 77.17), (31.63, 76.50), own=False),), "both_fit"),
+    # the same with one located night, far away: still nothing against the point
+    (_row("Bilaspur", BILASPUR, BILASPUR_HINT, result_type="city"),
+     {("Bilaspur", None): [_res("Bilaspur", BILASPUR_HINT)]}, (_route(DELHI, own=False),), "both_fit"),
 ])
 async def test_a_right_point_stays_whatever_the_hint_says(geo, row, page, routes, why):
     hint = (row["hint_lat"], row["hint_lng"])
@@ -227,6 +251,15 @@ def test_the_same_point_and_another_country_move_nothing():
     assert hint_recheck.verdict(row, (), locate.Outcome(near)) == (False, "same_point")
     assert hint_recheck.verdict(row, (), locate.Outcome(locate.Located(*DELHI, "Nepal", "geoapify"))) == (
         False, "other_country")
+
+
+@pytest.mark.parametrize("stored,move", [("suburb", True), ("amenity", True), ("city", False), ("unknown", False),
+                                         (None, False)])
+def test_a_town_moves_only_from_a_point_that_is_no_town(stored, move):
+    row = _row("Maheshwar", MAHESHWAR_WRONG, MAHESHWAR, result_type=stored)
+    new = locate.Located(*MAHESHWAR, "India", "geoapify", meta={"result_type": "city", "choice": geomatch.HINT_AGREES})
+    got = hint_recheck.verdict(row, (_route(MAHESHWAR_WRONG, own=False),), locate.Outcome(new))
+    assert got == ((True, "town_agrees") if move else (False, "both_fit"))
 
 
 @pytest.mark.asyncio

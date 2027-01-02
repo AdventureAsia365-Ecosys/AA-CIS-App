@@ -362,7 +362,7 @@ async def test_a_place_far_from_its_hint_moves_only_on_evidence(env, monkeypatch
     ids = {"Ostrand": await e["town"]("Ostrand", 12.0, 50.0), "Kelda": await e["town"]("Kelda", 13.5, 50.0),
            "Ostrand Fort": await e["town"]("Ostrand Fort", 12.0, 50.0), "Velmora Palace": await e["town"]("Velmora Palace", 13.5, 50.1),
            "Unused": await e["town"]("Unused", 12.0, 50.0)}
-    for n, meta in (("Ostrand", {"hint": [10.0, 50.0]}), ("Unused", {"hint": [10.0, 50.0]}),
+    for n, meta in (("Ostrand", {"hint": [10.0, 50.0], "result_type": "suburb"}), ("Unused", {"hint": [10.0, 50.0]}),
                     ("Ostrand Fort", {"hint": [10.02, 50.0], "town": "Ostrand", "outcome": "town_fallback"}),
                     ("Velmora Palace", {"hint": [13.5, 51.0]})):
         await pool.execute("UPDATE shared.destinations SET geocoder_meta = geocoder_meta || $2::jsonb WHERE id = $1::uuid",
@@ -426,6 +426,33 @@ async def test_a_place_far_from_its_hint_moves_only_on_evidence(env, monkeypatch
     assert (rep["places"], rep["places_already_looked_up"]) == (0, 1)
     forced = await relookup.run(pool, sel=_sel(e, include=["far_from_hint"], again=True), confirm=False)
     assert [r["name"] for r in forced["place_rows"]] == ["Velmora Palace"]
+
+
+@pytest.mark.asyncio
+async def test_a_kept_site_waits_also_when_its_night_was_kept(env, monkeypatch):
+    """The night is far from its own hint too: the report must read the site's route with that night in it, as the run
+    did, or the site is paid again in every round."""
+    e, pool = env, env["pool"]
+    monkeypatch.setattr(locate.guards, "point_ok", lambda *_a: None)
+    ids = {"Kelda": await e["town"]("Kelda", 13.5, 50.0), "Velmora Palace": await e["town"]("Velmora Palace", 13.5, 50.1)}
+    for n, d in ids.items():
+        await pool.execute("UPDATE shared.destinations SET geocoder_meta = geocoder_meta || $2::jsonb WHERE id = $1::uuid",
+                           d, json.dumps({"hint": [13.5, 51.0]}))
+        await e["name"](n, None, "pending")
+        await pool.execute("UPDATE geo.place_name SET status = 'resolved', destination_id = $3::uuid WHERE name_norm = $1 "
+                           "AND country_norm = $2", name_norm(n), name_norm(e["country"]), d)
+    await e["night"](3, "Kelda", ids["Kelda"])
+    await pool.execute("UPDATE geo.tour_place SET destination_id = $2::uuid WHERE component_id = $1::uuid",
+                       await e["place"](3, "Velmora Palace"), ids["Velmora Palace"])
+    sel = _sel(e, include=["far_from_hint"])
+    rep = await relookup.run(pool, sel=sel, confirm=False)
+    assert {r["name"]: r["route"] for r in rep["place_rows"]} == {"Kelda": False, "Velmora Palace": True}
+    done = await relookup.run(pool, sel=sel, confirm=True, dry_run_job=await e["finished"](rep), actor="admin:t", job_id="k1")
+    assert done["places"] == 2
+    out = await hint_recheck.run_queued(pool, _Map({}, e["country"]), limit=50, job_id="k2")
+    assert (out["done"], out["kept"]) == (2, 2)
+    rep = await relookup.run(pool, sel=sel, confirm=False)
+    assert (rep["places"], rep["places_already_looked_up"]) == (0, 2)
 
 
 @pytest.mark.asyncio

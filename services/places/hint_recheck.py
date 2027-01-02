@@ -23,6 +23,7 @@ logger = structlog.get_logger()
 INCLUDE = "far_from_hint"
 AUDIT_MOVE = "places.relocate.relookup_move"
 STAMP = "hint_recheck"
+_MAYBE_A_TOWN = (None, "", "unknown", "city")      # a stored result type that says nothing against a town's point
 
 _COLUMNS = f"""d.id::text AS id, d.name, d.country, d.lat, d.lng, d.located_by, d.geo_status, d.geo_precision,
            d.review_reason, d.geocoder_place_id, d.confidence, d.name_norm, d.locality_norm, d.geocoder_meta,
@@ -85,16 +86,21 @@ async def far_places(conn, *, country_norm: Optional[str], sources: Optional[lis
         gap = hint_gap.over(r["name"], r["lat"], r["lng"], r["hint_lat"], r["hint_lng"], km)
         if r["uses"] and gap is not None and r["geo_precision"] != "line":
             rows.append({**dict(r), "gap_km": round(gap)})
-    routes = await relocate.routes_by_destination(conn, rows)
     todo, done = [], []
     for r in rows:
         st = _stamp_of(r)
-        same = st.get("v") == lookup_detail.RULE_VERSION and st.get("rt") == lookup_detail.route_hash(
-            routes.get(r["id"], ()))
         if st.get("state") == "queued":
             continue                    # a confirm already queued it
-        (done if same and not again else todo).append({**r, "route": guards.has_route(routes.get(r["id"], ()))})
+        routes = await _routes_of(conn, r)
+        same = st.get("v") == lookup_detail.RULE_VERSION and st.get("rt") == lookup_detail.route_hash(routes)
+        (done if same and not again else todo).append({**r, "route": guards.has_route(routes)})
     return todo, done
+
+
+async def _routes_of(conn, row: dict) -> tuple:
+    """The routes of one place. Read one place at a time by the report and the run alike: a call for many places leaves
+    all of them out of each route, so a site would lose its night when that night is far from its own hint too."""
+    return (await relocate.routes_by_destination(conn, [row])).get(row["id"], ())
 
 
 def item_of(row: dict, routes: tuple = ()) -> locate.Item:
@@ -137,8 +143,10 @@ def verdict(row: dict, routes: tuple, outcome: locate.Outcome) -> tuple[bool, st
     """(move, why). `outcome` passed the whole rule or carries no point. The old point loses only when
       old_not_a_town   it is the area of a town, taken from a shop, a gate or a road with the town's name;
       old_off_route    no stop of any tour that uses the place is near it, and the new point is on the route;
-      town_agrees      a town whose own night is not located: map search and hint agree (geomatch.hint_agrees).
-    Both points on the route is no evidence against the old one: two temples of one name in two cities of a tour."""
+      town_agrees      it is a suburb, a shop or a road with a town's name, and map search and hint agree on the town
+                       itself (geomatch.hint_agrees: the night of its days is not located).
+    Both points on the route is no evidence against the old one: two temples of one name in two cities of a tour. Nor is
+    a second town of the same name at the hint: a place stored as a city stays."""
     new = outcome.point
     if new is None:
         return False, (outcome.reason or "no_answer").partition(":")[0]
@@ -152,7 +160,7 @@ def verdict(row: dict, routes: tuple, outcome: locate.Outcome) -> tuple[bool, st
     if (guards.on_route(row["lat"], row["lng"], routes, row["name"]) is False
             and guards.on_route(new.lat, new.lng, routes, row["name"])):
         return True, "old_off_route"
-    if (new.meta or {}).get("choice") == geomatch.HINT_AGREES:
+    if (new.meta or {}).get("choice") == geomatch.HINT_AGREES and meta.get("result_type") not in _MAYBE_A_TOWN:
         return True, "town_agrees"
     return False, "both_fit"
 
@@ -204,7 +212,7 @@ async def run_queued(pool, geocoder, *, limit: int, job_id: Optional[str] = None
     for row in rows:
         try:
             async with pool.acquire() as conn:      # read for each row: a town moved by this run is the route now
-                routes = (await relocate.routes_by_destination(conn, [row])).get(row["id"], ())
+                routes = await _routes_of(conn, row)
             outcome = await locate.resolve_stored(item_of(row, routes), (row["hint_lat"], row["hint_lng"]),
                                                   town_of(row), geocoder, rules)
             async with pool.acquire() as conn:
